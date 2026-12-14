@@ -1260,7 +1260,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
     `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
     out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: the 12 that need fetched data (live data, ui `LiveProps`,
+    Left locked: the 11 that need fetched data (live data, ui `LiveProps`,
     which the app doesn't fetch yet), Top picks (ui's `selling` group, so
     Publish would run the selling checks on it). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
@@ -1269,6 +1269,20 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     with `hidden`. Gates fixtures use `repo-card` as the still-paid section.
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
+    GitHub profile is the first live-data section the app reads itself
+    (#12, `READ_BLOCKS` in src/lib/blocks.ts): its `profile` link is ui's
+    `forApp` setting, which `editable` keeps in the panel (and agents'
+    schema) for a source in `APP_READ_SOURCES` but `readyProps` never
+    passes to the page (ui would put it on the HTML). The server reads
+    GitHub's public API (src/lib/github-profile.ts, 60 reads an hour per
+    address, no token) through `POST /api/sites/<id>/github-profile`
+    (`readGitHubProfileInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
+    the avatar in R2 and stores `data` and `updatedAt` on the section;
+    `appOwnedSettings` makes every save, preset and component link keep
+    or drop them, and agents can't send them. The page shows them only
+    while their login is the link's (`githubProfileShown`), else Publish
+    asks for "Read the profile again" (`NOT_READ_YET`). A pasted
+    github.com/name offers it first and reads it at once.
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →

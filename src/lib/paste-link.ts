@@ -34,9 +34,11 @@ import {
   type EmbedService,
   type MessageChannel,
   type SocialPlatform,
+  githubUser,
 } from '@levuche/ui';
 import { isBookingPage } from './section-links.ts';
 import {
+  appOwnedSettings,
   blockPanel,
   isEditorBlock,
   savedProps,
@@ -116,6 +118,9 @@ export function componentChoice(text: string): LinkChoice | null {
   const read = readComponentLink(text, COMPONENT_LINK_ORIGINS);
   if (!read || !isEditorBlock(read.id)) return null;
   const props = savedProps(read.id, read.settings) ?? {};
+  // What the app reads itself (a GitHub profile's, #12) comes from the
+  // source, never from a link anyone can write.
+  for (const name of appOwnedSettings(read.id)) delete props[name];
   return {
     type: read.id,
     label: blockPanel(read.id)?.label ?? 'Section',
@@ -627,6 +632,30 @@ function messageChoice(link: string): LinkChoice | null {
 }
 
 /**
+ * A GitHub profile's own page (github.com/name, not one of its
+ * repositories): a GitHub profile section, which reads the profile's
+ * followers, repositories and stars from GitHub once added (#12).
+ */
+function githubProfileChoice(link: string): LinkChoice | null {
+  const login = githubUser(link);
+  if (!login) return null;
+  let path: string[];
+  try {
+    path = new URL(link).pathname.split('/').filter(Boolean);
+  } catch {
+    return null;
+  }
+  return path.length === 1
+    ? {
+        type: 'github-profile',
+        label: 'GitHub profile',
+        hint: 'Your followers, repos and stars, read from GitHub',
+        props: { profile: link },
+      }
+    : null;
+}
+
+/**
  * The blocks pasted text can become, the best first. Empty when it isn't a
  * link; one choice when only one block fits, which the editor adds straight
  * away; more when the creator should pick, which the editor offers in a
@@ -641,6 +670,7 @@ function messageChoice(link: string): LinkChoice | null {
  * - A chat link (wa.me, t.me, m.me): a Message button first.
  * - A Google Maps place or Share link: a Map first, with the place's name
  *   and pin where the link has them.
+ * - A GitHub profile's own page: a GitHub profile first, then its card.
  * - A YouTube playlist or a Luma event's own page: a Link card first.
  * - A booking service's page (Calendly, Cal.com and the like): a booking
  *   page first, then the choices of any other page.
@@ -683,7 +713,9 @@ export function linkChoices(text: string): LinkChoice[] {
   const profile = socialProfile(link);
   if (profile) {
     const { name } = SOCIAL_PLATFORM_INFO[profile.platform];
+    const github = githubProfileChoice(link);
     return [
+      ...(github ? [github] : []),
       {
         type: 'social-card',
         label: `${name} card`,

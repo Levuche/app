@@ -468,10 +468,10 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 45 to add and 13 locked in paid packs.
+  // 46 to add and 12 locked in paid packs.
   await expect(count).toHaveText('58 sections');
   await expect(sections).toHaveCount(58);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(13);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(12);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
