@@ -36,6 +36,10 @@ const {
   withPagePicture,
   withPictureCover,
   withPicturePosition,
+  withPictureFade,
+  withPictureBlur,
+  pictureFade,
+  pictureBlur,
   gradientAngle,
   withGradientAngle,
   gradientMoves,
@@ -65,6 +69,8 @@ const {
   GRADIENT_ANGLES,
   PAGE_BACKGROUNDS,
   PICTURE_COVERS,
+  PICTURE_FADES,
+  PICTURE_BLURS,
 } = await import('./design.ts');
 const { appUrl } = await import('./site.ts');
 const { designProblems, publishProblems } = await import('./publish.ts');
@@ -511,6 +517,65 @@ test('a picture of the creator’s own goes behind the page (#3)', () => {
     designPageBackground(withPageBackground(strong, 'dots')),
     'dots'
   );
+});
+
+test('a picture’s cover can fade from one side, and the picture soften (#997)', () => {
+  const src = `${appUrl}/files/0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10`;
+  const plain = withPagePicture(lookDesign('clean'), src);
+  assert.equal(pictureFade(plain), 'none');
+  assert.equal(pictureBlur(plain), 'sharp');
+  assert.equal(pictureFade(lookDesign('clean')), undefined);
+
+  const faded = withPictureFade(plain, 'bottom');
+  assert.equal(designPicture(faded)?.fade, 'bottom');
+  assert.equal(designPicture(faded)?.fadeStrength, 100);
+  assert.equal(pictureFade(faded), 'bottom');
+  // The cover away from that side stays as readable as before.
+  assert.ok(
+    (designPicture(faded)?.dim ?? 0) >= (designPicture(plain)?.dim ?? 0)
+  );
+  assert.equal(designPicture(withPictureFade(faded, 'none'))?.fade, undefined);
+
+  const soft = withPictureBlur(faded, 'soft');
+  assert.equal(designPicture(soft)?.blur, 6);
+  assert.equal(pictureBlur(soft), 'soft');
+  assert.equal(designPicture(withPictureBlur(soft, 'sharp'))?.blur, undefined);
+  assert.deepEqual(readDesign(soft), soft);
+
+  // Cover, position, fade and blur all stay with a new picture.
+  const kept = withPagePicture(
+    withPicturePosition(withPictureCover(soft, 'strong'), 'top'),
+    'https://x.test/b.png'
+  );
+  assert.equal(designPicture(kept)?.fade, 'bottom');
+  assert.equal(designPicture(kept)?.blur, 6);
+  assert.equal(designPicture(kept)?.dim, 94);
+  // Nothing changes without a picture, or for a choice that isn't one.
+  const none = lookDesign('clean');
+  assert.equal(withPictureFade(none, 'top'), none);
+  assert.equal(withPictureBlur(none, 'soft'), none);
+});
+
+test('a faded or softened picture can be read on every look', () => {
+  for (const look of SITE_LOOK_NAMES) {
+    for (const scheme of ['light', 'dark', 'auto'] as const) {
+      const design = withPagePicture(
+        withScheme(lookDesign(look), scheme),
+        'https://x.test/a.png'
+      );
+      for (const fade of PICTURE_FADES)
+        for (const blur of PICTURE_BLURS) {
+          const at = `${look} ${scheme} ${fade.id} ${blur.id}`;
+          const next = withPictureBlur(
+            withPictureFade(design, fade.id),
+            blur.id
+          );
+          assert.deepEqual(designProblems(next), [], at);
+          assert.equal(pictureFade(next), fade.id, at);
+          assert.equal(pictureBlur(next), blur.id, at);
+        }
+    }
+  }
 });
 
 test('a picture can be read on every look, light, dark or the device', () => {

@@ -14,6 +14,8 @@ import {
   lookTheme,
   MAX_FONT_FACES,
   MAX_SITE_CSS,
+  DEFAULT_FADE_STRENGTH,
+  MAX_BLUR,
   MIN_DIM,
   PAGE_SIZING_SETTINGS,
   PAGE_MOTION_SETTINGS,
@@ -32,6 +34,7 @@ import {
   type CleanLayer,
   type ImageBackground,
   type PageBackground,
+  type PictureSide,
   type SiteColors,
   type GridRows,
   type SiteEntrance,
@@ -199,6 +202,29 @@ export const PICTURE_COVERS = [
   { id: 'strong', dim: 94, label: 'More colour' },
 ] as const;
 export type PictureCoverId = (typeof PICTURE_COVERS)[number]['id'];
+
+/**
+ * Which side the page colour over a background picture is strongest on
+ * (ImageBackground's `fade`, at full strength there), easing to the cover's
+ * own strength at the other side, so more of the picture shows away from
+ * the words. Even keeps the same cover all over.
+ */
+export const PICTURE_FADES = [
+  { id: 'none', label: 'Even' },
+  { id: 'top', label: 'Top' },
+  { id: 'bottom', label: 'Bottom' },
+  { id: 'left', label: 'Left' },
+  { id: 'right', label: 'Right' },
+] as const satisfies readonly { id: PictureSide | 'none'; label: string }[];
+export type PictureFadeId = (typeof PICTURE_FADES)[number]['id'];
+
+/** How soft a background picture is drawn: ImageBackground's `blur`, in px. */
+export const PICTURE_BLURS = [
+  { id: 'sharp', blur: 0, label: 'Sharp' },
+  { id: 'soft', blur: 6, label: 'Soft' },
+  { id: 'softer', blur: 14, label: 'Softer' },
+] as const satisfies readonly { id: string; blur: number; label: string }[];
+export type PictureBlurId = (typeof PICTURE_BLURS)[number]['id'];
 
 /** Which way a two-colour gradient runs, toward the buttons' colour. */
 export const GRADIENT_ANGLES = [
@@ -1269,7 +1295,10 @@ export function designPicture(
 export function withPagePicture(
   design: PageDesign,
   src: string,
-  like?: Pick<ImageBackground, 'dim' | 'position'>
+  like?: Pick<
+    ImageBackground,
+    'dim' | 'position' | 'fade' | 'fadeStrength' | 'blur'
+  >
 ): PageDesign {
   if (!isPictureAddress(src)) return design;
   const before = like ?? designPicture(design);
@@ -1280,6 +1309,13 @@ export function withPagePicture(
       src,
       position: before?.position ?? 'center',
       dim: before?.dim ?? MIN_DIM,
+      ...(before?.fade
+        ? {
+            fade: before.fade,
+            fadeStrength: before.fadeStrength ?? DEFAULT_FADE_STRENGTH,
+          }
+        : {}),
+      ...(before?.blur ? { blur: before.blur } : {}),
     },
   });
 }
@@ -1316,6 +1352,57 @@ export function withPicturePosition(
   const picture = designPicture(design);
   if (!picture) return design;
   return { ...design, background: { ...picture, position } };
+}
+
+/**
+ * The design's picture with its cover strongest at one side (#997), or
+ * even all over, made readable.
+ */
+export function withPictureFade(
+  design: PageDesign,
+  fade: PictureFadeId
+): PageDesign {
+  const picture = designPicture(design);
+  if (!picture || !PICTURE_FADES.some((one) => one.id === fade)) return design;
+  const next: ImageBackground = { ...picture };
+  delete next.fade;
+  delete next.fadeStrength;
+  if (fade !== 'none') {
+    next.fade = fade;
+    next.fadeStrength = DEFAULT_FADE_STRENGTH;
+  }
+  return fitBackground({ ...design, background: next });
+}
+
+/** Which side the design's picture cover fades from, or none. */
+export function pictureFade(design: PageDesign): PictureFadeId | undefined {
+  const picture = designPicture(design);
+  if (!picture) return undefined;
+  return picture.fade ?? 'none';
+}
+
+/** The design's picture drawn sharp or softened (#997). */
+export function withPictureBlur(
+  design: PageDesign,
+  blur: PictureBlurId
+): PageDesign {
+  const picture = designPicture(design);
+  const px = PICTURE_BLURS.find((one) => one.id === blur)?.blur;
+  if (!picture || px === undefined) return design;
+  const next: ImageBackground = { ...picture };
+  delete next.blur;
+  if (px > 0) next.blur = Math.min(px, MAX_BLUR);
+  return fitBackground({ ...design, background: next });
+}
+
+/** Which of PICTURE_BLURS the design's picture is drawn at, or is nearest. */
+export function pictureBlur(design: PageDesign): PictureBlurId | undefined {
+  const picture = designPicture(design);
+  if (!picture) return undefined;
+  const px = picture.blur ?? 0;
+  return PICTURE_BLURS.reduce((best, one) =>
+    Math.abs(one.blur - px) < Math.abs(best.blur - px) ? one : best
+  ).id;
 }
 
 /** Which way the design's two-colour gradient runs, if it has one. */

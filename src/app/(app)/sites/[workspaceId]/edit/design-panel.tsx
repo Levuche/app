@@ -59,9 +59,13 @@ import {
   type PageDesign,
   pageForPicked,
   pickedAccent,
+  PICTURE_BLURS,
   PICTURE_COVERS,
+  PICTURE_FADES,
   PICTURE_POSITIONS,
+  pictureBlur,
   pictureCover,
+  pictureFade,
   readableOn,
   SIZING_KEYS,
   sizingFields,
@@ -84,7 +88,9 @@ import {
   withPageBackground,
   withPageLayers,
   withPagePicture,
+  withPictureBlur,
   withPictureCover,
+  withPictureFade,
   withPicturePosition,
   withScheme,
   withSizing,
@@ -564,6 +570,46 @@ export function DesignPanel({
                         checked={picture.position === one.id}
                         onChange={() =>
                           onDesign(withPicturePosition(design, one.id))
+                        }
+                      >
+                        <span className="font-semibold">{one.label}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className={legend}>Fade from</legend>
+                  <p className={`${hint} mb-2`}>
+                    The page colour is strongest on this side, so more of the
+                    picture shows on the other. Put your words on this side.
+                  </p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    {PICTURE_FADES.map((one) => (
+                      <Choice
+                        key={one.id}
+                        name="design-picture-fade"
+                        value={one.id}
+                        checked={pictureFade(design) === one.id}
+                        onChange={() =>
+                          onDesign(withPictureFade(design, one.id))
+                        }
+                      >
+                        <span className="font-semibold">{one.label}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className={legend}>Soften the picture</legend>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    {PICTURE_BLURS.map((one) => (
+                      <Choice
+                        key={one.id}
+                        name="design-picture-blur"
+                        value={one.id}
+                        checked={pictureBlur(design) === one.id}
+                        onChange={() =>
+                          onDesign(withPictureBlur(design, one.id))
                         }
                       >
                         <span className="font-semibold">{one.label}</span>

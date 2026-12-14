@@ -920,8 +920,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   mask on the page's `::before`, so its computed `background-image` stays
   `none` and a test reads the `::before` mask instead; then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
-  `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
-  shows"; then "Your own layers" (C10, ui's `layers`), whose list is
+  `BACKGROUND_PICTURES`), the upload, "Page colour over it", "Which part
+  shows", "Fade from" (`PICTURE_FADES`, `withPictureFade`: ui's `fade` at
+  `DEFAULT_FADE_STRENGTH`) and "Soften the picture" (`PICTURE_BLURS`,
+  `withPictureBlur`: ui's `blur`, within `MAX_BLUR`), each through
+  `fitBackground`, and kept by `withPagePicture` with a new picture. There
+  is no lighter cover than More picture: `fitBackground` raises any fainter
+  `dim` (even ui's `MIN_COVER`) back to what the page's colours need; then "Your own layers" (C10, ui's `layers`), whose list is
   `[data-page-layers]`: `SettingsFields` with ui's
   `BACKGROUND_LAYERS_SETTING` and values `{ type: 'layers', layers }`,
   inside `PictureUploads.Provider` from the panel's `upload`. Every change

@@ -76,6 +76,11 @@ your page colour so words stay readable.
 - Choose how much colour goes over it: **More picture**, **Even** or
   **More colour**.
 - Choose which part shows: top, middle or bottom.
+- **Fade from** a side to make the colour strongest there, so more of the
+  picture shows on the other side. Put your words on the side it fades from.
+  **Even** keeps the same colour all over.
+- **Soften the picture**: **Sharp**, **Soft** or **Softer** blurs it so the
+  words stand out.
 - It never gets so light that words are hard to read.
 - Pick another background and back, and your picture is still there.
 
