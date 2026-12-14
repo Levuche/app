@@ -85,6 +85,10 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'before-after': 'Two pictures to compare with a slider',
   'now-playing': 'What you’re listening to, reading or watching',
   'tech-stack': 'The tools and languages you use',
+  'discount-code': 'A code your visitors copy with one tap',
+  'tile-gallery': 'Pictures and videos in tiles of different sizes',
+  'video-tile': 'A video, wide or tall, that can play on a loop',
+  'audio-player': 'One track to play, from a link to its file',
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
@@ -130,10 +134,6 @@ export function packSectionTypes(pack: PaidPack): string[] {
  * yet, in creators' words, as the Packs board names them.
  */
 const LOCKED_LABELS: Record<string, string> = {
-  'discount-code': 'Discount code',
-  'tile-gallery': 'Tile gallery',
-  'video-tile': 'Video tile',
-  'audio-player': 'Audio player',
   'locked-link': 'Locked link',
   'top-picks': 'Top picks',
   'review-summary': 'Reviews',

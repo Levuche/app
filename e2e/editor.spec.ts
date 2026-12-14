@@ -468,10 +468,10 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with room for a picture:
-  // 41 to add and 17 locked in paid packs.
+  // 45 to add and 13 locked in paid packs.
   await expect(count).toHaveText('58 sections');
   await expect(sections).toHaveCount(58);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(17);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(13);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -519,7 +519,7 @@ test('the Add sidebar finds sections by group and by search', async ({
     note.getByRole('heading', { name: 'Locked link' })
   ).toBeFocused();
   await expect(note).toContainText('It’s in the Growth pack.');
-  await expect(note).toContainText('Growth pack: 4 sections');
+  await expect(note).toContainText('Growth pack: 3 sections');
   await expect(note).toContainText('Settings, under Section packs');
   await expect(note).toContainText(
     'Adding pack sections to a page is coming soon'

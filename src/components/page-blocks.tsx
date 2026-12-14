@@ -58,6 +58,10 @@ import {
   BeforeAfter,
   NowPlaying,
   TechStack,
+  DiscountCode,
+  TileGallery,
+  VideoTile,
+  AudioPlayer,
   blockGridSize,
   customStyleSheet,
 } from '@levuche/ui';
@@ -140,6 +144,10 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'before-after': BeforeAfter,
   'now-playing': NowPlaying,
   'tech-stack': TechStack,
+  'discount-code': DiscountCode,
+  'tile-gallery': TileGallery,
+  'video-tile': VideoTile,
+  'audio-player': AudioPlayer,
 };
 
 /**

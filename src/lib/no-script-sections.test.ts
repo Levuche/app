@@ -180,6 +180,8 @@ test('the no-script check finds presses without a link and controls that need a 
     '<a href="https://example.com/x" data-action="link_click">Go</a>',
     '<a href="mailto:hello@example.com" class="rounded-site-button">Mail</a>',
     '<a href="tel:+15551234567">Call</a>',
+    // ui keeps a control hidden until the page runs a script.
+    '<button type="button" hidden="" data-action="copy_code">Copy</button>',
     '<a href="/posts/1">Post</a>',
     '<a href="#faq">Questions</a>',
     '<a href="data:text/vcard;charset=utf-8,BEGIN" download="me.vcf">Save</a>',

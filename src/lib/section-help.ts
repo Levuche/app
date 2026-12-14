@@ -66,6 +66,10 @@ export const GALLERY_PAGES: readonly string[] = [
   'before-after',
   'now-playing',
   'tech-stack',
+  'discount-code',
+  'tile-gallery',
+  'video-tile',
+  'audio-player',
 ];
 
 /**

@@ -105,6 +105,10 @@ export const EDITOR_BLOCKS = [
   'before-after',
   'now-playing',
   'tech-stack',
+  'discount-code',
+  'tile-gallery',
+  'video-tile',
+  'audio-player',
 ] as const;
 
 /**
@@ -439,6 +443,10 @@ const LABELS: Record<EditorBlockType, string> = {
   'before-after': 'Before and after',
   'now-playing': 'Now playing',
   'tech-stack': 'Tech stack',
+  'discount-code': 'Discount code',
+  'tile-gallery': 'Tile gallery',
+  'video-tile': 'Video tile',
+  'audio-player': 'Audio player',
 };
 
 /**

@@ -1262,9 +1262,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     out, and #197's `pack_grants` keeps them on pages when packs come.
     Left locked: the 12 that need fetched data (live data, ui `LiveProps`,
     which the app doesn't fetch yet), Top picks (ui's `selling` group, so
-    Publish would run the selling checks on it) and the four that still
-    need a script in ui (Discount code, Tile gallery, Video tile, Audio
-    player). Gates fixtures use `repo-card` as the still-paid section.
+    Publish would run the selling checks on it). Discount code, Tile
+    gallery, Video tile and Audio player draw their Copy and play buttons
+    `hidden` until a script runs, with the browser's own player in their
+    place, so `noScriptProblems` (src/test/no-script.ts) skips an element
+    with `hidden`. Gates fixtures use `repo-card` as the still-paid section.
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
