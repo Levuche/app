@@ -3,6 +3,7 @@
 import type { SettingField } from '@levuche/ui';
 import { useContext } from 'react';
 import { ChoiceControl } from './settings/choice';
+import { ClipControl, isClipField } from './settings/clip';
 import { ColourControl } from './settings/colour';
 import { DateTimeControl } from './settings/date-time';
 import { GroupControl } from './settings/group';
@@ -16,6 +17,7 @@ import { SettingNote, type NoteFor } from './settings/setting-note';
 import { TextControl } from './settings/text';
 import { ToggleControl } from './settings/toggle';
 
+export { ClipUploads, type UploadClip } from './settings/clip';
 export {
   PictureUpload,
   PictureUploads,
@@ -77,8 +79,15 @@ export function SettingsFields({
               disabled={disabled}
               unsetLabel={unsetLabel}
               path={path + field.name}
+              siblings={values}
               onChange={(value) => {
                 const next = { ...values };
+                if (value === undefined) delete next[field.name];
+                else next[field.name] = value;
+                onChange(next);
+              }}
+              onChangeWith={(value, others) => {
+                const next = { ...values, ...others };
                 if (value === undefined) delete next[field.name];
                 else next[field.name] = value;
                 onChange(next);
@@ -120,8 +129,14 @@ function FieldNote({ note }: { note: ReturnType<NoteFor> }) {
 export function SettingControl(props: ControlProps) {
   switch (props.field.type) {
     case 'text':
-    case 'link':
       return <TextControl {...props} />;
+    case 'link':
+      // A video background's clip (app#999) can be uploaded too.
+      return isClipField(props.path) ? (
+        <ClipControl {...props} />
+      ) : (
+        <TextControl {...props} />
+      );
     case 'colour':
       return <ColourControl {...props} />;
     case 'picture':

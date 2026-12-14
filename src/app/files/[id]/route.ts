@@ -1,5 +1,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { fileKey, storedFile } from '@/lib/files';
+import { askedRange } from '@/lib/byte-range';
+import { isClipType } from '@/lib/clips';
+import { type FileBucket, fileKey, storedFile } from '@/lib/files';
 import {
   askedWidth,
   copyType,
@@ -92,7 +94,8 @@ async function smallerCopy(
 }
 
 /**
- * An uploaded picture (#24), for creator pages on levuche.page and for the
+ * An uploaded picture (#24), or a clip for a video background (app#999,
+ * clipResponse), for creator pages on levuche.page and for the
  * editor's preview. Public, as the pages that show it are, and never
  * changing, since a new picture gets a new address. Each data centre keeps
  * a copy for a day, so a repeat view there skips D1 and R2.
@@ -143,6 +146,7 @@ export async function GET(
     (await storedFile(db.withSession('first-unconstrained'), id)) ??
     (await storedFile(db, id));
   const bucket = await fileBucket();
+  if (file && isClipType(file.type)) return clipResponse(request, bucket, file);
   const object = file ? await bucket.get(fileKey(file.id)) : null;
   if (!file || !object) return notFound();
 
@@ -194,6 +198,47 @@ export async function GET(
   });
   keep(response.clone().body!, file.type, size);
   return response;
+}
+
+/**
+ * A clip for a video background (app#999), whole or the range of bytes a
+ * browser asks for: Safari plays a video only from a server that answers
+ * ranges. Read from R2 each time, not this data centre's cache, which
+ * keeps whole responses only.
+ */
+async function clipResponse(
+  request: Request,
+  bucket: FileBucket,
+  file: { id: string; type: string; bytes: number }
+) {
+  const range = askedRange(request.headers.get('Range'), file.bytes);
+  const headers = (size: number, extra: Record<string, string> = {}) =>
+    pictureHeaders(file.type, String(size), 'MISS', {
+      'Accept-Ranges': 'bytes',
+      ...extra,
+    });
+  if (range === 'unsatisfiable')
+    return new Response(null, {
+      status: 416,
+      headers: {
+        'Content-Range': `bytes */${file.bytes}`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  const object = await bucket.get(
+    fileKey(file.id),
+    range ? { range } : undefined
+  );
+  if (!object) return notFound();
+  if (!range)
+    return new Response(object.body, { headers: headers(object.size) });
+  const last = range.offset + range.length - 1;
+  return new Response(object.body, {
+    status: 206,
+    headers: headers(range.length, {
+      'Content-Range': `bytes ${range.offset}-${last}/${object.size}`,
+    }),
+  });
 }
 
 const notFound = () =>

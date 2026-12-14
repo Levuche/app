@@ -34,6 +34,13 @@ export type ControlProps = {
   unsetLabel?: string;
   /** The field's own path in the block's settings, as "links.0.label". */
   path: string;
+  /** The values of the fields beside this one, as the panel has them. */
+  siblings?: Record<string, unknown>;
+  /**
+   * Sets this field and some of the fields beside it at once, as a clip
+   * and the still made from it (app#999).
+   */
+  onChangeWith?: (value: unknown, others: Record<string, unknown>) => void;
 };
 
 /**

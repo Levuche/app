@@ -101,7 +101,8 @@ const fileUploads = {
  * The Content-Security-Policy: only the hosts the app needs. Next.js and
  * next-themes put small scripts and styles inline, and Buildbase's screens
  * style themselves inline, so those stay allowed. Creators' pictures and
- * profile pictures can be any https image. A YouTube block plays from
+ * profile pictures can be any https image, and a background clip any https
+ * video. A YouTube block plays from
  * youtube-nocookie.com once a visitor presses play. Sign-in and Buildbase's
  * checkout are full-page redirects and need no entry.
  */
@@ -110,6 +111,9 @@ const contentSecurityPolicy = [
   `script-src 'self' 'unsafe-inline' ${stripe.script} ${cloudflareAnalytics.script} ${newRelic.script} ${crisp.script} ${tagScriptHosts.join(' ')}`,
   `style-src 'self' 'unsafe-inline' ${crisp.script}`,
   "img-src 'self' data: blob: https:",
+  // A video background's clip (app#999): uploaded here, or any https one,
+  // and the file being picked, read in the browser before it's sent.
+  "media-src 'self' blob: https:",
   `font-src 'self' data: ${crisp.script}`,
   `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
   `frame-src 'self' https://www.youtube-nocookie.com ${stripe.frame}`,

@@ -14,6 +14,7 @@ import {
   fileKey,
   finishUpload,
   fontKey,
+  keepClip,
   keepFont,
   keepPicture,
   keptFiles,
@@ -24,6 +25,8 @@ import {
   sweepFiles,
 } from './files.ts';
 import { MAX_FONT_BYTES, MAX_SITE_FONTS } from './fonts.ts';
+import { holds, mp4, MP4_PLACE, webm } from '../test/clips.ts';
+import { MAX_CLIP_BYTES } from './clips.ts';
 import { MAX_PICTURE_BYTES, MAX_SIDE, SITE_STORAGE_BYTES } from './pictures.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-files-'));
@@ -159,6 +162,126 @@ test('a picture is kept once, without its text data', async () => {
   assert.deepEqual(await finishUpload(db, bucket, 'nope', picture), {
     error: 'expired',
   });
+});
+
+/** Sends `bytes` as a clip of `type` (app#999). */
+async function uploadClip(
+  siteId: string,
+  bytes: Uint8Array,
+  bucket: FileBucket,
+  type = 'video/mp4'
+) {
+  const started = await startUpload(db, {
+    siteId,
+    type,
+    bytes: bytes.length,
+    by: 'creator-1',
+    clip: true,
+  });
+  assert.ok('token' in started);
+  return finishUpload(db, bucket, started.token, bytes);
+}
+
+test('a clip is kept once, without its place, beside the pictures', async () => {
+  const site = await newSite('files-clip');
+  const { bucket, objects } = memoryBucket();
+  const clip = mp4({ width: 720, height: 1280, seconds: 10 });
+  const done = await uploadClip(site.id, clip, bucket);
+  assert.ok('file' in done);
+  assert.equal(done.file.type, 'video/mp4');
+  assert.equal(done.file.width, 720);
+  assert.equal(done.file.height, 1280);
+  assert.equal(done.file.bytes, clip.length);
+  const kept = objects.get(fileKey(done.file.id));
+  assert.ok(kept);
+  assert.ok(holds(clip, MP4_PLACE));
+  assert.ok(!holds(kept, MP4_PLACE));
+  assert.equal((await storedFile(db, done.file.id))?.type, 'video/mp4');
+  assert.equal(await storageUsed(db, site.id), clip.length);
+  // Checked on publish as its pictures are.
+  assert.ok((await keptFiles(db, site.id, [done.file.id])).has(done.file.id));
+
+  const webmDone = await uploadClip(site.id, webm(), bucket, 'video/webm');
+  assert.ok('file' in webmDone);
+  assert.equal(webmDone.file.type, 'video/webm');
+});
+
+test('a clip’s type, size and length are checked on the bytes', async () => {
+  const site = await newSite('files-clip-checks');
+  const { bucket } = memoryBucket();
+  // A picture button can't send a clip, or a clip button a picture.
+  assert.deepEqual(
+    await startUpload(db, {
+      siteId: site.id,
+      type: 'video/mp4',
+      bytes: 100,
+      by: 'creator-1',
+    }),
+    { error: 'wrong-type' }
+  );
+  assert.deepEqual(
+    await startUpload(db, {
+      siteId: site.id,
+      type: 'image/png',
+      bytes: 100,
+      by: 'creator-1',
+      clip: true,
+    }),
+    { error: 'wrong-type' }
+  );
+  assert.deepEqual(
+    await startUpload(db, {
+      siteId: site.id,
+      type: 'video/mp4',
+      bytes: MAX_CLIP_BYTES + 1,
+      by: 'creator-1',
+      clip: true,
+    }),
+    { error: 'too-big' }
+  );
+  assert.deepEqual(await uploadClip(site.id, mp4({ seconds: 20 }), bucket), {
+    error: 'too-long',
+    clip: true,
+  });
+  assert.deepEqual(await uploadClip(site.id, mp4({ width: 5000 }), bucket), {
+    error: 'too-large',
+    clip: true,
+  });
+  // A WebM said to be an MP4, a recording with no length, a picture.
+  assert.deepEqual(await uploadClip(site.id, webm(), bucket), {
+    error: 'wrong-type',
+    clip: true,
+  });
+  assert.deepEqual(
+    await uploadClip(
+      site.id,
+      webm({ withDuration: false }),
+      bucket,
+      'video/webm'
+    ),
+    { error: 'broken', clip: true }
+  );
+  assert.deepEqual(await uploadClip(site.id, png(), bucket), {
+    error: 'wrong-type',
+    clip: true,
+  });
+  // A clip isn't kept as a picture, wherever it comes from.
+  assert.deepEqual(
+    await keepPicture(db, bucket, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: mp4(),
+    }),
+    { error: 'wrong-type' }
+  );
+  assert.ok(
+    'file' in
+      (await keepClip(db, bucket, {
+        siteId: site.id,
+        by: 'creator-1',
+        bytes: mp4(),
+      }))
+  );
 });
 
 test('the type, size and dimensions are checked on the bytes', async () => {
