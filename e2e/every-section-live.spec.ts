@@ -217,6 +217,45 @@ const SETTINGS = (
     title: 'Tickets',
   },
   'booking-embed': { src: 'https://cal.com/maya/30min', title: 'Book a call' },
+  // Pack sections kept free for now (#1011).
+  countdown: { to: '2030-01-01T09:00:00Z', title: 'The course opens in' },
+  'logo-strip': { logos: [{ src: picture, alt: 'Morning Mill' }] },
+  'text-strip': { items: ['New pots every Friday', 'Classes'] },
+  'media-kit': {
+    title: 'Work with me',
+    numbers: [{ value: '12K', label: 'Followers' }],
+  },
+  'stats-row': { stats: [{ value: 48, label: 'Classes taught' }] },
+  timeline: { items: [{ date: '2021', title: 'First class' }] },
+  'goal-tracker': { title: 'A new kiln', target: 1200, current: 300 },
+  'progress-list': { items: [{ label: 'Throwing', value: 80 }] },
+  'reel-grid': {
+    reels: [
+      { image: picture, label: 'A bowl', href: 'https://example.com/reel' },
+    ],
+  },
+  'image-carousel': {
+    slides: [
+      { src: picture, alt: 'A blue bowl' },
+      { src: picture, alt: 'A green cup' },
+    ],
+  },
+  'before-after': {
+    before: { src: picture, alt: 'The clay' },
+    after: { src: picture, alt: 'The bowl' },
+  },
+  'now-playing': { kind: 'reading', title: 'A book on glazes' },
+  'tech-stack': { items: [{ name: 'Stoneware' }, { name: 'Porcelain' }] },
+  'discount-code': { code: 'CLAY10', detail: '10% off a class' },
+  'tile-gallery': { items: [{ src: picture, alt: 'A blue bowl' }] },
+  'video-tile': {
+    src: 'https://example.com/videos/bowl.mp4',
+    title: 'Throwing a bowl',
+  },
+  'audio-player': {
+    src: 'https://example.com/audio/episode-1.mp3',
+    title: 'Episode 1',
+  },
 });
 
 /** The section types a page shows, in order, from its HTML, without the
