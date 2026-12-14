@@ -31,8 +31,28 @@ export function androidOpenUrl(pageUrl: string) {
 }
 
 /**
+ * Where a player in a sheet or pop-up plays from (ui#364, app#996): on a
+ * live page it's an <object> that loads only when the sheet opens, so the
+ * page lets these sites, and only these, load in it. The same list as
+ * ui's IN_PAGE_PLAYER_ORIGINS (a test checks they match), kept here so
+ * this file stays free of React.
+ */
+export const PLAYER_ORIGINS = [
+  'https://www.youtube-nocookie.com',
+  'https://open.spotify.com',
+  'https://www.tiktok.com',
+  'https://www.instagram.com',
+  'https://player.vimeo.com',
+  'https://w.soundcloud.com',
+  'https://www.loom.com',
+  'https://embed.music.apple.com',
+  'https://widget.deezer.com',
+] as const;
+
+/**
  * Headers for every answer from a creator site. The page runs no scripts
- * and loads nothing but its pictures and videos from https addresses, and
+ * and loads nothing but its pictures and videos from https addresses, a
+ * player in an open sheet from the players' own sites (PLAYER_ORIGINS), and
  * fonts the creator uploaded from the app (securityHeaders), so a
  * creator's words can never become code. Nothing from the Levuche app
  * reaches it: levuche.page is a site of its own, so the app's session
@@ -46,6 +66,9 @@ export const SECURITY_HEADERS: Record<string, string> = {
     "style-src 'unsafe-inline'",
     'img-src https: data:',
     'media-src https:',
+    // A player in a sheet (app#996): only the players' own sites.
+    `object-src ${PLAYER_ORIGINS.join(' ')}`,
+    `frame-src ${PLAYER_ORIGINS.join(' ')}`,
     "base-uri 'none'",
     // A form section posts to its own page (C7); nothing else posts.
     "form-action 'self'",

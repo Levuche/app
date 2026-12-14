@@ -24,6 +24,7 @@ import {
   finish,
   inAppBrowser,
   pickEncoding,
+  PLAYER_ORIGINS,
   SECURITY_HEADERS,
   securityHeaders,
   sitemapXml,
@@ -3310,4 +3311,26 @@ test('a permanent showcase shows its draft at its address as an example, never i
     .bind(site.id)
     .run();
   assert.equal((await get('https://our-example.levuche.page/')).status, 404);
+});
+
+test('a player in a sheet may load from the players’ own sites, and nowhere else (app#996)', async () => {
+  const { IN_PAGE_PLAYER_ORIGINS } = await import('@levuche/ui');
+  assert.deepEqual([...PLAYER_ORIGINS], [...IN_PAGE_PLAYER_ORIGINS]);
+  const policy = securityHeaders('https://app.levuche.com')[
+    'Content-Security-Policy'
+  ];
+  const rule = (name: string) =>
+    policy
+      .split('; ')
+      .find((one) => one.startsWith(`${name} `))
+      ?.split(' ')
+      .slice(1);
+  for (const name of ['object-src', 'frame-src']) {
+    assert.deepEqual(rule(name), [...IN_PAGE_PLAYER_ORIGINS], name);
+    for (const origin of rule(name) ?? [])
+      assert.match(origin, /^https:\/\/[a-z0-9.-]+$/, name);
+  }
+  // Scripts stay off: nothing names a script source.
+  assert.equal(rule('script-src'), undefined);
+  assert.match(policy, /default-src 'none'/);
 });

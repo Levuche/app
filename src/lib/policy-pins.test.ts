@@ -10,7 +10,11 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
-import { footerPolicyLinks, newestPolicies } from './policy-pins.ts';
+import {
+  footerPolicyLinks,
+  newestPolicies,
+  privacyPolicyLink,
+} from './policy-pins.ts';
 import { policyStore } from './policy-store.ts';
 import { starterBlocks } from './starter.ts';
 
@@ -84,6 +88,33 @@ test('the footer lists the four kinds in order, written or linked, then other pa
     ]
   );
   assert.deepEqual(footerPolicyLinks([], [], ''), []);
+});
+
+test('a form links the written Privacy policy, else the linked one, else none', () => {
+  const linked = [
+    { kind: 'terms', label: 'Terms', href: 'https://a.com/t' },
+    { kind: 'privacy', label: 'Privacy policy', href: 'https://a.com/p' },
+  ];
+  assert.deepEqual(
+    privacyPolicyLink(
+      [{ kind: 'privacy', title: 'How I use your details', slug: 'privacy' }],
+      linked,
+      'https://sam.levuche.page'
+    ),
+    {
+      label: 'How I use your details',
+      href: 'https://sam.levuche.page/privacy',
+    }
+  );
+  assert.deepEqual(
+    privacyPolicyLink(
+      [{ kind: 'terms', title: 'Terms', slug: 't' }],
+      linked,
+      ''
+    ),
+    { label: 'Privacy policy', href: 'https://a.com/p' }
+  );
+  assert.equal(privacyPolicyLink([], linked.slice(0, 1), ''), null);
 });
 
 test('the preview link shows each policy at its newest version, drafts included', async () => {

@@ -14,6 +14,9 @@ import {
   lookTheme,
   MAX_FONT_FACES,
   MAX_SITE_CSS,
+  DEFAULT_FADE_STRENGTH,
+  MAX_BLUR,
+  DRIFT_PATTERNS,
   MIN_DIM,
   PAGE_SIZING_SETTINGS,
   PAGE_MOTION_SETTINGS,
@@ -29,9 +32,12 @@ import {
   type BackgroundCorner,
   type BackgroundLayer,
   type BackgroundPosition,
+  type DriftSpeed,
+  type DriftWay,
   type CleanLayer,
   type ImageBackground,
   type PageBackground,
+  type PictureSide,
   type SiteColors,
   type GridRows,
   type SiteEntrance,
@@ -155,6 +161,12 @@ export const PAGE_BACKGROUNDS = [
     background: { type: 'pattern', pattern: 'grid' },
   },
   {
+    id: 'grain',
+    label: 'Grain',
+    hint: 'A fine grain, like film or paper.',
+    background: { type: 'pattern', pattern: 'grain' },
+  },
+  {
     id: 'stars',
     label: 'Stars',
     hint: 'Little stars joined by faint lines, like constellations.',
@@ -199,6 +211,29 @@ export const PICTURE_COVERS = [
   { id: 'strong', dim: 94, label: 'More colour' },
 ] as const;
 export type PictureCoverId = (typeof PICTURE_COVERS)[number]['id'];
+
+/**
+ * Which side the page colour over a background picture is strongest on
+ * (ImageBackground's `fade`, at full strength there), easing to the cover's
+ * own strength at the other side, so more of the picture shows away from
+ * the words. Even keeps the same cover all over.
+ */
+export const PICTURE_FADES = [
+  { id: 'none', label: 'Even' },
+  { id: 'top', label: 'Top' },
+  { id: 'bottom', label: 'Bottom' },
+  { id: 'left', label: 'Left' },
+  { id: 'right', label: 'Right' },
+] as const satisfies readonly { id: PictureSide | 'none'; label: string }[];
+export type PictureFadeId = (typeof PICTURE_FADES)[number]['id'];
+
+/** How soft a background picture is drawn: ImageBackground's `blur`, in px. */
+export const PICTURE_BLURS = [
+  { id: 'sharp', blur: 0, label: 'Sharp' },
+  { id: 'soft', blur: 6, label: 'Soft' },
+  { id: 'softer', blur: 14, label: 'Softer' },
+] as const satisfies readonly { id: string; blur: number; label: string }[];
+export type PictureBlurId = (typeof PICTURE_BLURS)[number]['id'];
 
 /** Which way a two-colour gradient runs, toward the buttons' colour. */
 export const GRADIENT_ANGLES = [
@@ -1269,7 +1304,10 @@ export function designPicture(
 export function withPagePicture(
   design: PageDesign,
   src: string,
-  like?: Pick<ImageBackground, 'dim' | 'position'>
+  like?: Pick<
+    ImageBackground,
+    'dim' | 'position' | 'fade' | 'fadeStrength' | 'blur'
+  >
 ): PageDesign {
   if (!isPictureAddress(src)) return design;
   const before = like ?? designPicture(design);
@@ -1280,6 +1318,13 @@ export function withPagePicture(
       src,
       position: before?.position ?? 'center',
       dim: before?.dim ?? MIN_DIM,
+      ...(before?.fade
+        ? {
+            fade: before.fade,
+            fadeStrength: before.fadeStrength ?? DEFAULT_FADE_STRENGTH,
+          }
+        : {}),
+      ...(before?.blur ? { blur: before.blur } : {}),
     },
   });
 }
@@ -1316,6 +1361,57 @@ export function withPicturePosition(
   const picture = designPicture(design);
   if (!picture) return design;
   return { ...design, background: { ...picture, position } };
+}
+
+/**
+ * The design's picture with its cover strongest at one side (#997), or
+ * even all over, made readable.
+ */
+export function withPictureFade(
+  design: PageDesign,
+  fade: PictureFadeId
+): PageDesign {
+  const picture = designPicture(design);
+  if (!picture || !PICTURE_FADES.some((one) => one.id === fade)) return design;
+  const next: ImageBackground = { ...picture };
+  delete next.fade;
+  delete next.fadeStrength;
+  if (fade !== 'none') {
+    next.fade = fade;
+    next.fadeStrength = DEFAULT_FADE_STRENGTH;
+  }
+  return fitBackground({ ...design, background: next });
+}
+
+/** Which side the design's picture cover fades from, or none. */
+export function pictureFade(design: PageDesign): PictureFadeId | undefined {
+  const picture = designPicture(design);
+  if (!picture) return undefined;
+  return picture.fade ?? 'none';
+}
+
+/** The design's picture drawn sharp or softened (#997). */
+export function withPictureBlur(
+  design: PageDesign,
+  blur: PictureBlurId
+): PageDesign {
+  const picture = designPicture(design);
+  const px = PICTURE_BLURS.find((one) => one.id === blur)?.blur;
+  if (!picture || px === undefined) return design;
+  const next: ImageBackground = { ...picture };
+  delete next.blur;
+  if (px > 0) next.blur = Math.min(px, MAX_BLUR);
+  return fitBackground({ ...design, background: next });
+}
+
+/** Which of PICTURE_BLURS the design's picture is drawn at, or is nearest. */
+export function pictureBlur(design: PageDesign): PictureBlurId | undefined {
+  const picture = designPicture(design);
+  if (!picture) return undefined;
+  const px = picture.blur ?? 0;
+  return PICTURE_BLURS.reduce((best, one) =>
+    Math.abs(one.blur - px) < Math.abs(best.blur - px) ? one : best
+  ).id;
 }
 
 /** Which way the design's two-colour gradient runs, if it has one. */
@@ -1562,6 +1658,80 @@ export function withStarsTwinkle(
     type: 'pattern';
   };
   return { ...design, background: { ...background, move } };
+}
+
+/**
+ * Which way a page background drifts, slowly and on and on (ui#321), or
+ * none. A pause button comes with it, and it stays still for visitors who
+ * ask for less motion.
+ */
+export const BACKGROUND_DRIFTS = [
+  { id: 'none', label: 'Stay still' },
+  { id: 'up', label: 'Up' },
+  { id: 'down', label: 'Down' },
+  { id: 'start', label: 'Toward the start' },
+  { id: 'end', label: 'Toward the end' },
+] as const satisfies readonly { id: DriftWay | 'none'; label: string }[];
+export type BackgroundDriftId = (typeof BACKGROUND_DRIFTS)[number]['id'];
+
+/** How slowly a drifting page background moves. */
+export const DRIFT_SPEED_CHOICES = [
+  { id: 'slow', label: 'Slow' },
+  { id: 'slower', label: 'Slower' },
+  { id: 'slowest', label: 'Slowest' },
+] as const satisfies readonly { id: DriftSpeed; label: string }[];
+
+/** Whether the design's page background is one that can drift. */
+const canDrift = (design: PageDesign) => {
+  const background = design.background;
+  return (
+    background?.type === 'glow' ||
+    (background?.type === 'pattern' &&
+      (DRIFT_PATTERNS as readonly string[]).includes(background.pattern))
+  );
+};
+
+/** Which way the design's page background drifts, if it's one that can. */
+export function backgroundDrift(
+  design: PageDesign
+): BackgroundDriftId | undefined {
+  if (!canDrift(design)) return undefined;
+  const background = cleanPageBackground(design.background) as
+    { drift?: DriftWay } | undefined;
+  return background?.drift ?? 'none';
+}
+
+/** How slowly the design's page background drifts, if it drifts. */
+export function backgroundDriftSpeed(
+  design: PageDesign
+): DriftSpeed | undefined {
+  const drift = backgroundDrift(design);
+  if (!drift || drift === 'none') return undefined;
+  const background = cleanPageBackground(design.background) as
+    { driftSpeed?: DriftSpeed } | undefined;
+  return background?.driftSpeed ?? 'slow';
+}
+
+/** The design's page background drifting one way, or still. */
+export function withBackgroundDrift(
+  design: PageDesign,
+  drift: BackgroundDriftId,
+  speed?: DriftSpeed
+): PageDesign {
+  if (!canDrift(design) || !BACKGROUND_DRIFTS.some((one) => one.id === drift))
+    return design;
+  const background = { ...design.background } as PageBackground & {
+    drift?: DriftWay;
+    driftSpeed?: DriftSpeed;
+  };
+  delete background.drift;
+  delete background.driftSpeed;
+  if (drift !== 'none') {
+    background.drift = drift;
+    const kept = speed ?? backgroundDriftSpeed(design);
+    if (kept && kept !== 'slow') background.driftSpeed = kept;
+  }
+  return { ...design, background };
 }
 
 /** Where the design's glow starts, if it has one. */

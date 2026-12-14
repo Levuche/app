@@ -1,7 +1,10 @@
 import {
+  embedFor,
   overlayName,
   pageOverlays,
+  playsInPage,
   withoutEmptyOverlays,
+  youtubeId,
   type BlockKind,
   type LinkOverlay,
 } from '@levuche/ui';
@@ -99,4 +102,34 @@ export function overlaySheets(
     );
     return inside.length ? [{ overlay, blocks: inside }] : [];
   });
+}
+
+/** The player sections, each with the setting that holds what it plays. */
+const PLAYERS: Readonly<Record<string, string>> = {
+  'youtube-video': 'video',
+  'spotify-embed': 'url',
+  'soundcloud-embed': 'url',
+  'apple-music-embed': 'url',
+  'deezer-embed': 'url',
+  'tiktok-video': 'url',
+  'instagram-post': 'url',
+  'link-embed': 'url',
+};
+
+/**
+ * Whether a section plays right in its sheet or pop-up on a live page
+ * (ui#364, app#996): a player whose link is one of the players that may
+ * load there (ui's IN_PAGE_PLAYER_ORIGINS). Anywhere else on a live page
+ * it shows a cover that opens the player's own site.
+ */
+export function playsInOverlay(
+  type: string,
+  props: Record<string, unknown>
+): boolean {
+  const key = PLAYERS[type];
+  const link = key ? props[key] : undefined;
+  if (typeof link !== 'string' || !link.trim()) return false;
+  if (type === 'youtube-video') return youtubeId(link) !== null;
+  const embed = embedFor(link, { youtubeId });
+  return Boolean(embed && playsInPage(embed.src));
 }

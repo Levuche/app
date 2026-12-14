@@ -1139,11 +1139,13 @@ with `set_footer`. It isn't drawn inside the editor's page canvas.
   same foot with the draft's links and every policy's newest version; a
   version published before policies came shows Levuche's links only.
 - **Beside forms and at checkout.** `FormPrivacyNote` (the Privacy policy,
-  under a form or newsletter sign-up) and `CheckoutTermsNote` (the Terms and
-  Refund policy, just above the buy button) are in
-  `src/components/legal-note.tsx`. The editor offers no form, newsletter or
-  shop block yet, and live pages run no forms, so nothing draws them yet:
-  the block that brings one puts the note there.
+  "How your details are used") goes under each form section, contact form
+  and newsletter sign-up: `pageBlocks` and `pageOverlaySheets` take
+  `privacy` (`privacyPolicyLink`: the written one at its address on the
+  page, else the creator's link) on the live page and the private preview
+  link, and draw nothing without one. `CheckoutTermsNote` (the Terms and
+  Refund policy, just above the buy button) is in the same file,
+  `src/components/legal-note.tsx`.
 - **A reminder, not a block.** When a page has a block that sells or
   collects visitors' details (from ui's registry: `detailsKind` in
   `src/lib/blocks.ts`) and no Privacy policy link, the editor and the

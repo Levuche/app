@@ -256,11 +256,20 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   New pages start with it on (`store.create` writes `tag_links = 1`);
   pages made before keep theirs. Skipped for a paid link (`isPaidLink`: `sponsored` is `true`, `'affiliate'` or `'hidden'` since ui 0.17.0)
   (link or block), existing `utm_*`/`ref`, mailto/tel, Levuche's hosts.
+  The footer's own links (C13 small links, policies linked elsewhere) get
+  the same tag as `utm_content=footer`: `SiteFooter`'s `tagLinks` →
+  `tagFooterLinks` (src/lib/sharing.ts); every render.tsx footer passes it.
 - Share-tracking parts (#290): `cleanLink()` (src/lib/clean-link.ts, no
   imports) drops ad click ids (fbclid, gclid…) from any link, and a known
-  app's own share parts plus its `utm_*` (Instagram `igsh`, YouTube and
+  app's own share parts (Instagram `igsh`, YouTube and
   Spotify `si`, TikTok `_t`/`_r`/`web_id`…, X `s`/`t`, LinkedIn, Reddit,
-  Pinterest, Snapchat, Facebook). Other parts stay byte for byte. It runs in
+  Pinterest, Snapchat, Facebook). An app's `utm_*` go only when its Share
+  button wrote them (`appUtm`: a share part or click id beside them, or a
+  share `utm_source` such as `share`, `qr`, `ig_web_copy_link`, or
+  `utm_campaign=share_via`). Tags the creator or `tagOutboundLinks` put on
+  an X or LinkedIn link stay: readyProps runs after tagging, so dropping
+  every utm_ there stripped them from the live page. Other parts stay byte
+  for byte. It runs in
   `readyProps` on every link field (live page and preview), in `taggedHref`
   before the already-tagged check, in `linkFromPaste`, and when a link box
   is left. A new app's parts go in its `SHARE_PARTS` with a test.
@@ -424,10 +433,14 @@ in the page's look, from its live version).
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
-media-src https:; base-uri 'none'; form-action 'self'; frame-ancestors
+media-src https:; object-src and frame-src <the nine players>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
-load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). The
+load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). `object-src` and `frame-src` name exactly
+`PLAYER_ORIGINS` (`visitor.ts`), ui's `IN_PAGE_PLAYER_ORIGINS` copied so
+the file stays free of React; `serve.test.ts` fails when the two lists
+differ. A player in a sheet or pop-up is an `<object>` that loads only
+when the sheet opens (ui#364, app#996); widen these only with ui's list. The
 policy ends with `upgrade-insecure-requests`, dropped only when the app is
 on this computer over http (localhost): Safari otherwise moves the page's
 own links and forms to https, which wrangler dev doesn't answer. One
@@ -638,11 +651,15 @@ layouts, preview })` inside `CreatorTheme`. Every place that draws a
 - Decided by the owner's team (2026-11-26): the creator's links first;
   Levuche's Terms, Privacy and Cookie links in small print beside the
   credit line, never removable.
-- `legal-note.tsx`: `FormPrivacyNote` goes right under any form or
-  newsletter sign-up, `CheckoutTermsNote` just above a buy button
-  (PackCheckout's `consent` slot sits there). Not drawn anywhere yet, though
-  the form section, contact form and newsletter sign-up are offered and
-  post on live pages. Wire them in together, for all three.
+- `legal-note.tsx`: `FormPrivacyNote` is drawn right under each form
+  section, contact form and newsletter sign-up (`isPostingBlock`) when
+  `pageBlocks` and `pageOverlaySheets` get `privacy`
+  (`privacyPolicyLink(policies, legalLinks(legal), base)`: written beats
+  linked, as in the footer). The live page (`render.tsx`) and the private
+  link (`draft/[token]`) pass it; the editor and the staff view don't.
+  Nothing shows without a Privacy policy. ui's form blocks have no slot for
+  it, so it sits after the block in the same grid cell. `CheckoutTermsNote`
+  is for just above a buy button (PackCheckout's `consent` slot).
 - A newsletter sign-up shown as a tile keeps its form in a `<details>`
   with no script; on the `?sent=` page that box is closed again, so the
   visitor's "Thanks" sits inside it (ui has no prop to open it yet).

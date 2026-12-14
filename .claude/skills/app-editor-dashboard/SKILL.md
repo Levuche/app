@@ -372,6 +372,28 @@ empty or failed is `TableEmpty` with a `title`, and selected rows get
 `TableBulkBar`. Search waits 200 ms after typing and still works without a
 script. Keep each screen's own page size and pager words.
 
+Dates and times (app#993): `Calendar` (one day, or `mode="range"`; `min`,
+`max`, `isDisabled` returning a reason that shows as a Tip and in the
+day's name, `marks` for a dot with words, `loading`, `months={2}`, `size`
+sm), `DateField`, `DateRangeField` (ready-made ranges apply at once; two
+picked days need Apply; Cancel or Escape leaves it), `TimeField` (a
+combobox with a list every `step` minutes, 24 hour unless `hour12`) and
+`DateTimeField` (day and time under one legend, naming the time zone). The
+rules are in `src/lib/app-dates.ts` with tests: dates read "7 Dec 2026",
+weeks start on Monday, typed dates take "7 dec", "7/12/2026", ISO,
+today, tomorrow; times take "9", "930", "9:30 pm", noon. Each field posts
+what the browser's own would (YYYY-MM-DD, HH:mm, YYYY-MM-DDTHH:mm) under
+its `name` (`fromName`/`toName` for a range), and draws the browser's own
+field until the page's script runs, so a form works without a script and
+its server action doesn't change. Calendars open in a `popover` placed
+like `Menu`; day buttons are 36 px (44 on touch), arrows, Home/End and
+PageUp/PageDown move, Shift with PageUp/PageDown moves a year. Pass a
+fixed `today` in tests and pictures. In use on Answers (Sent between),
+Growth (Sum a day again) and Leads (Look again on). The section
+settings' `DateTimeControl` still uses the browser's own field, inside its
+FieldRow. Every state is in the Dates part of `/controls`
+(`e2e/date-controls.spec.ts`).
+
 ## Tables, search, filters and pages (`src/components/data-table`)
 
 One table for every list in the app, first used by `/staff/showcases`.
@@ -896,10 +918,20 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   "Twinkle as the page opens" (`[data-stars-twinkle]`, `withStarsTwinkle`,
   on by default, at opacity 24) for Stars, ui's `stars` pattern drawn as a
   mask on the page's `::before`, so its computed `background-image` stays
-  `none` and a test reads the `::before` mask instead; then "A picture", with
+  `none` and a test reads the `::before` mask instead; "Drift"
+  (`[data-background-drift]`, `BACKGROUND_DRIFTS` and `DRIFT_SPEED_CHOICES`,
+  `withBackgroundDrift`: ui's `drift` and `driftSpeed`, app#999) for Glow,
+  Dots, Grid and Grain (ui's `DRIFT_PATTERNS`), which keeps moving, so ui
+  draws the page's pause button with it, a CSS switch before any script;
+  then "A picture", with
   `[data-page-picture]` holding "Pick one of ours" (`[data-ready-pictures]`,
-  `BACKGROUND_PICTURES`), the upload, "Page colour over it" and "Which part
-  shows"; then "Your own layers" (C10, ui's `layers`), whose list is
+  `BACKGROUND_PICTURES`), the upload, "Page colour over it", "Which part
+  shows", "Fade from" (`PICTURE_FADES`, `withPictureFade`: ui's `fade` at
+  `DEFAULT_FADE_STRENGTH`) and "Soften the picture" (`PICTURE_BLURS`,
+  `withPictureBlur`: ui's `blur`, within `MAX_BLUR`), each through
+  `fitBackground`, and kept by `withPagePicture` with a new picture. There
+  is no lighter cover than More picture: `fitBackground` raises any fainter
+  `dim` (even ui's `MIN_COVER`) back to what the page's colours need; then "Your own layers" (C10, ui's `layers`), whose list is
   `[data-page-layers]`: `SettingsFields` with ui's
   `BACKGROUND_LAYERS_SETTING` and values `{ type: 'layers', layers }`,
   inside `PictureUploads.Provider` from the panel's `upload`. Every change
@@ -1432,7 +1464,7 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   part picked on the page lands on its field. `setting-panels.test.ts`
   checks every offered section; a new setting that lands on the wrong tab
   goes in one of the name lists there.
-- Words to set apart (`highlight`, ui's `HIGHLIGHT_SETTING`, C15) is a plain
+- Highlighted words (`highlight`, ui's `HIGHLIGHT_SETTING`, C15) is a plain
   text field on Content, beside the title, on every section ui gives it
   (offered now: profile, section heading, text, link, featured link,
   booking and membership cards). The page editor's `readValue` gives the
@@ -1640,7 +1672,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `detailStyle`, #748, ui's `textStyleIssue` on each fill of ui's
   `blockPaint` for the section's tone, colours and card style, so a check
   gets `{ theme, section }` as its third argument; `rowStyle`, #758, ui's
-  `rowStyleIssue` with the section's `iconColor` as the tile; …) and
+  `rowStyleIssue` with the section's `iconColor` as the tile; `buttonStyle`
+  and `rowStyle` pass each of `blockPaint`'s fills as `behind`, so a
+  see-through fill, ui#365's `fillOpacity`, is read as a visitor sees it,
+  app#999; …) and
   reads it on the page's colours (`SCHEME_COLORS` under the design's own,
   light and dark for an `auto` page). `styleWarnings(props, design)` finds
   them at the top of a section and in its list items, by path; the page

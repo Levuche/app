@@ -313,7 +313,7 @@ test('switches, chips, and settings that show once another is set (#177)', async
   const id = await makeSite(page, 'Switches');
   await page.goto(`/sites/${id}/edit`);
   const profile = page.locator('[data-editor-block="creator-header"]');
-  const tick = profile.getByRole('switch', { name: 'Verified tick' });
+  const tick = profile.getByRole('switch', { name: 'Tick beside the name' });
   const words = profile.getByLabel('What screen readers say for the tick');
   await expect(tick).toHaveAttribute('aria-checked', 'false');
   await expect(words).toHaveCount(0);
@@ -322,7 +322,7 @@ test('switches, chips, and settings that show once another is set (#177)', async
   await expect(words).toBeVisible();
   await saved(page);
   // The row's label switches it too.
-  await profile.getByText('Verified tick', { exact: true }).click();
+  await profile.getByText('Tick beside the name', { exact: true }).click();
   await expect(tick).toHaveAttribute('aria-checked', 'false');
   await expect(words).toHaveCount(0);
   await saved(page);

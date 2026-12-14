@@ -138,3 +138,21 @@ export function footerPolicyLinks(
     ...custom.map(({ title, href }) => ({ label: title, href })),
   ];
 }
+
+/**
+ * The page's Privacy policy, for under its forms and newsletter sign-ups
+ * (#10): a written one at its address on the page, else the link the
+ * creator pasted, as the footer has it. Null when there's neither.
+ */
+export function privacyPolicyLink(
+  shown: Pick<ShownPolicy, 'kind' | 'title' | 'slug'>[],
+  linked: { kind: string; label: string; href: string }[],
+  base: string
+): FooterLink | null {
+  const [link] = footerPolicyLinks(
+    shown.filter((one) => one.kind === 'privacy'),
+    linked.filter((one) => one.kind === 'privacy'),
+    base
+  );
+  return link ?? null;
+}

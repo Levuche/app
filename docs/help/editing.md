@@ -46,7 +46,7 @@ many of your first steps are done. **See your steps** opens the full list on
   line that says what's filled in. Tap it to open them.
 - Some settings only show once they matter: the words for a tick show
   once the tick is on.
-- **Words to set apart**, on your profile's tagline, a heading, a text
+- **Highlighted words**, on your profile's tagline, a heading, a text
   section or a card's title, shows those words in italics in your page's
   display font, like "Get paid with _AI_". Type them as they are in the
   title; the `*` marks around them can be there or not.
@@ -69,12 +69,13 @@ many of your first steps are done. **See your steps** opens the full list on
   is. **Pulse** picks whether the dot pulses: **As the status** (only Live
   now does), **A few times** (any status, then it rests) or **None**. It
   never pulses for visitors who ask for less motion.
-- **Tick colour**, on your profile, paints the verified tick, like a blue
-  one. It shows once the verified tick is on.
+- **Tick beside the name**, on your profile, puts a plain tick after your
+  name. Levuche doesn't check anything, so visitors don't see or hear
+  "Verified". **Tick colour** paints it, like a blue one, once it's on.
 - **Photo, tick and name details**, under Style on your profile, puts a
   ring around your photo: pick a **Ring colour** and **Ring width**, and a
   **Gap inside the ring** with its **Gap colour** so the ring seems to
-  float. **Verified tick** moves the tick **On the photo**, at its bottom
+  float. **Where the tick sits** moves the tick **On the photo**, at its bottom
   corner, with its own **Tick size** and a line around it. **Exact name
   size** and **Name letter spacing** set your name to the pixel, in place
   of the name size above. Leave them empty for the usual look.
@@ -168,6 +169,12 @@ style** group under **Style**. Pick the buttons' **Fill** and **Words**
 colours, their **Height**, **Corners**, **Font**, **Weight**, **Text size**
 and **Arrow**. Leave a setting blank to keep the card's.
 
+Buttons and link rows can also take a **Fill strength**, so the card shows
+through, a **Frosted blur** behind a see-through fill, a shadow (**Shadow
+colour**, **Shadow strength**, **Shadow blur**, **Shadow across** and
+**Shadow down**) and an **Edge shape**: straight, wavy, scalloped, zigzag
+or torn paper, with its **Edge depth**.
+
 If the words and the fill are too close to read, the editor says so under
 **Button style** and gives the contrast it found. Buttons need 4.5 to 1. On
 a page that follows the visitor's light or dark setting, it checks both. It
@@ -209,6 +216,20 @@ A link that opens over the page, under **Open over the page**, can also set
 its **Heading weight**, show a **Grab handle at the top** and draw a **Line
 under the heading**.
 
+## Play a video or song in a pop-up
+
+To keep visitors on your page while they watch or listen, put the player
+in a pop-up. Open the video or song section, choose **More** and type a
+name in **Show in a pop-up**, such as `video`. Then point a link on your
+page to `#video`. On your live page the link opens the pop-up and the
+player plays right there: YouTube, Vimeo, Loom, TikTok, Instagram,
+Spotify, SoundCloud, Apple Music and Deezer. Nothing loads from those
+sites until a visitor opens the pop-up. Closing it doesn't stop the sound,
+so a visitor opens it again to pause. The editor marks the section
+**Shows only in the pop-up a link to #video opens, and plays there on your
+live page**. Outside a pop-up, a player on your live page shows its cover
+with a link to play it on its own site.
+
 ## Give a card's title and detail line their own style
 
 An **Action card**, **Featured link** and **Link card** have a **Title
@@ -238,7 +259,23 @@ If the **Icon colour** is too close to the **Icon tile colour**, the editor
 says so under the group and gives the contrast it found. Icons need 3 to 1,
 and the page draws one that's too faint a shade deeper or lighter. If no
 words, light or dark, can be read on the **Row fill**, it says that too:
-words need 4.5 to 1. It still saves, so you can pick the next colour first.
+words need 4.5 to 1. A see-through fill is checked as visitors see it,
+over the card behind it. It still saves, so you can pick the next colour
+first.
+
+## Give a section a background
+
+A section's **Background** group under **Style** takes a gradient, a
+pattern, a picture, layers or a short video, behind its words.
+
+- **Pattern** includes a fine **Grain**, with its **Grain size**.
+- Dots, a grid, waves, grain and glows can **Drift** slowly, on and on.
+  A pause button shows at the section's bottom corner.
+- **Video** plays a clip with no sound, round and round, with a pause
+  button. Paste the address of an MP4 or WebM clip of up to 15 seconds and
+  8 MB, and add a **Picture**: it shows first, and in the clip's place for
+  visitors who ask for less motion or to save data.
+- Nothing moves for visitors whose device asks for less motion.
 
 ## Move and resize a section on the page
 
