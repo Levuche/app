@@ -125,6 +125,8 @@ type Design = {
   picture_fade?: string;
   picture_blur?: string;
   glow_corner?: string;
+  background_drift?: string;
+  drift_speed?: string | null;
   sizing: Record<string, number | null>;
   background_layers?: Record<string, unknown>[];
 };
@@ -165,8 +167,12 @@ test('set_design changes the look, colours, font and background as the tab does'
     font: 'book',
     background: 'glow',
     glow_corner: 'top-right',
+    background_drift: 'up',
+    drift_speed: 'slower',
   });
   assert.equal(design.look, 'soft');
+  assert.equal(design.background_drift, 'up');
+  assert.equal(design.drift_speed, 'slower');
   assert.equal(design.font, 'book');
   assert.equal(design.background, 'glow');
   assert.equal(design.glow_corner, 'top-right');
@@ -349,6 +355,8 @@ test("set_design refuses what the Design tab doesn't offer, and saves nothing", 
     { site_id: MINE, buttons_and_links: 'red; background: url(x)' },
     { site_id: MINE, background: 'stripes' },
     { site_id: MINE, background: 'plain', glow_corner: 'top' },
+    { site_id: MINE, background: 'stars', background_drift: 'up' },
+    { site_id: MINE, background: 'grain', background_drift: 'sideways' },
     { site_id: MINE, gradient_angle: 45, background: 'gradient' },
     { site_id: MINE, scheme: 'light', version: 'dark', page: '#ffffff' },
     { site_id: MINE, own_colours: true },
