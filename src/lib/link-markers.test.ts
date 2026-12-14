@@ -1,6 +1,6 @@
 // C16: link icons and markers, from @levuche/ui's registry. A link's far
 // end (a round arrow, ↗ for another site, or nothing), an icon tile in its
-// own colour, an emoji on a list row, and the verified tick's colour. The
+// own colour, an emoji on a list row, and the tick's colour. The
 // editor, the page and agents take them from ui; a section that sets none of
 // them draws exactly as before. Run with `npm test`.
 import assert from 'node:assert/strict';
@@ -142,13 +142,14 @@ test('a card’s icon tile keeps its own colour through a save', () => {
   assert.match(html, /background-color:#ffd9c2/);
 });
 
-test('the verified tick takes its own colour', () => {
+test('the tick beside the name takes its own colour', () => {
   const html = drawn('creator-header', {
     name: 'Gui',
     verified: true,
     verifiedColor: '#1d9bf0',
   });
-  assert.match(html, /<span role="img"[^>]*color:#ffffff/);
+  // A plain mark since ui 0.23.0 (ui#295): screen readers skip it.
+  assert.match(html, /<span aria-hidden="true" data-tick=""[^>]*color:#ffffff/);
 });
 
 test('agents see the new settings, and a colour that isn’t one is refused', () => {

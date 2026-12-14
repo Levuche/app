@@ -1,4 +1,4 @@
-// C15: the profile tagline's "Words to set apart" on section headings,
+// C15: the profile tagline's "Highlighted words" on section headings,
 // card titles and text sections, from @levuche/ui's shared `highlight`
 // setting. The editor, the page and agents take it from ui's registry; a
 // section that doesn't set it draws exactly as before. Run with `npm test`.
@@ -68,7 +68,7 @@ test('headings, card titles and text sections in the editor take it', () => {
     const field = blockPanel(type)!.settings.find(
       (one) => one.name === 'highlight'
     )!;
-    assert.equal(field.label, 'Words to set apart', type);
+    assert.equal(field.label, 'Highlighted words', type);
     assert.equal(field.type, 'text', type);
   }
 });

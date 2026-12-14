@@ -509,7 +509,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       highlight_font: {
         type: ['string', 'null'],
         description:
-          'The font for words set apart (a section’s highlight setting, “Words to set apart”; asterisks in a title are shown as they are), as body_font takes it, so they can differ from the headings around them. null puts them back on the heading font.',
+          'The font for words set apart (a section’s highlight setting, “Highlighted words”; asterisks in a title are shown as they are), as body_font takes it, so they can differ from the headings around them. null puts them back on the heading font.',
       },
       highlight_colour: {
         type: ['string', 'null'],

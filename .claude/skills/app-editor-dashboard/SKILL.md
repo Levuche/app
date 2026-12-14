@@ -1454,7 +1454,7 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   part picked on the page lands on its field. `setting-panels.test.ts`
   checks every offered section; a new setting that lands on the wrong tab
   goes in one of the name lists there.
-- Words to set apart (`highlight`, ui's `HIGHLIGHT_SETTING`, C15) is a plain
+- Highlighted words (`highlight`, ui's `HIGHLIGHT_SETTING`, C15) is a plain
   text field on Content, beside the title, on every section ui gives it
   (offered now: profile, section heading, text, link, featured link,
   booking and membership cards). The page editor's `readValue` gives the

@@ -46,7 +46,7 @@ many of your first steps are done. **See your steps** opens the full list on
   line that says what's filled in. Tap it to open them.
 - Some settings only show once they matter: the words for a tick show
   once the tick is on.
-- **Words to set apart**, on your profile's tagline, a heading, a text
+- **Highlighted words**, on your profile's tagline, a heading, a text
   section or a card's title, shows those words in italics in your page's
   display font, like "Get paid with _AI_". Type them as they are in the
   title; the `*` marks around them can be there or not.
@@ -69,12 +69,13 @@ many of your first steps are done. **See your steps** opens the full list on
   is. **Pulse** picks whether the dot pulses: **As the status** (only Live
   now does), **A few times** (any status, then it rests) or **None**. It
   never pulses for visitors who ask for less motion.
-- **Tick colour**, on your profile, paints the verified tick, like a blue
-  one. It shows once the verified tick is on.
+- **Tick beside the name**, on your profile, puts a plain tick after your
+  name. Levuche doesn't check anything, so visitors don't see or hear
+  "Verified". **Tick colour** paints it, like a blue one, once it's on.
 - **Photo, tick and name details**, under Style on your profile, puts a
   ring around your photo: pick a **Ring colour** and **Ring width**, and a
   **Gap inside the ring** with its **Gap colour** so the ring seems to
-  float. **Verified tick** moves the tick **On the photo**, at its bottom
+  float. **Where the tick sits** moves the tick **On the photo**, at its bottom
   corner, with its own **Tick size** and a line around it. **Exact name
   size** and **Name letter spacing** set your name to the pixel, in place
   of the name size above. Leave them empty for the usual look.

@@ -113,7 +113,7 @@ every weight. Only upload a font you're allowed to use on the web.
 - **Links and cards under the pointer**: **Lift**, **Deepen the colour**,
   **Zoom the picture**, **Glow** or **Stay still**. Each look comes with
   one; pick another and it stays until you pick a new look. A section can
-  pick its own under **Under the pointer**.
+  pick its own under **Hover effect**.
 - **On tap and click**: **As under the pointer** (the default), **Press
   down** or **Stay still**. To make links and cards press down when
   visitors tap them on a phone, pick **Press down**.
