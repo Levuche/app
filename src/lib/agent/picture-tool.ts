@@ -63,6 +63,8 @@ const REFUSED: Record<
   'too-big': `The picture is bigger than ${megabytes(MAX_PICTURE_BYTES)}.`,
   'too-large': `The picture is wider or taller than ${MAX_SIDE} pixels.`,
   broken: 'The picture’s file is broken.',
+  // Only a clip can be too long; a picture never is.
+  'too-long': 'That address isn’t a JPEG, PNG or WebP picture.',
   full: `The site’s pictures are using all of its ${megabytes(SITE_STORAGE_BYTES)}. The creator can remove some in Levuche.`,
 };
 

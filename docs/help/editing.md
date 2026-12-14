@@ -272,9 +272,14 @@ pattern, a picture, layers or a short video, behind its words.
 - Dots, a grid, waves, grain and glows can **Drift** slowly, on and on.
   A pause button shows at the section's bottom corner.
 - **Video** plays a clip with no sound, round and round, with a pause
-  button. Paste the address of an MP4 or WebM clip of up to 15 seconds and
-  8 MB, and add a **Picture**: it shows first, and in the clip's place for
-  visitors who ask for less motion or to save data.
+  button. **Upload** an MP4 or WebM clip of up to 15 seconds and 8 MB, or
+  choose **Use an address** to paste one kept elsewhere. The **Picture**
+  shows first, and in the clip's place for visitors who ask for less motion
+  or to save data. When the section has no picture yet, uploading a clip
+  sets one from its first frame, which you can replace. A clip from an
+  iPhone saved as a .mov needs saving as MP4 first. Where and when it was
+  filmed is taken out of an uploaded clip.
+- Clips count toward your page's 100 MB for pictures.
 - Nothing moves for visitors whose device asks for less motion.
 
 ## Move and resize a section on the page
