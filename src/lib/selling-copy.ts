@@ -493,6 +493,68 @@ export const CREATOR_SELLING_WORDS = {
     },
   },
 
+  /** The orders table, on Sales and the Orders tab, and an order's sheet (#1036). */
+  ordersTable: {
+    label: 'Your orders',
+    lead: 'Everything bought from your page, newest first. Open an order to see what was bought and to refund it.',
+    filter: 'Show',
+    filters: {
+      all: 'All orders',
+      paid: 'Paid',
+      partially_refunded: 'Partly refunded',
+      refunded: 'Refunded',
+    },
+    columns: {
+      product: 'Product',
+      buyer: 'Buyer',
+      date: 'Date',
+      amount: 'Amount',
+      status: 'Status',
+    },
+    none: 'No orders yet',
+    noneLead: 'They show here as soon as a buyer pays.',
+    noMatch: 'No orders like that',
+    noMatchLead: 'Choose All orders to see the rest.',
+    cantLoad: 'Can’t show your orders right now. Try again in a moment.',
+    tryAgain: 'Try again',
+    previous: 'Newer',
+    next: 'Older',
+    page: (n: number) => `Page ${n}`,
+    open: (title: string) => `Open the order for ${title}`,
+    untitled: 'An order',
+    sheet: {
+      title: (title: string) => `Order: ${title}`,
+      loading: 'Loading…',
+      cantLoad: 'Can’t show this order right now. Try again in a moment.',
+      bought: 'What was bought',
+      buyer: 'Buyer',
+      receipt: 'Receipt sent to',
+      noEmail: 'No email given',
+      paidOn: 'Paid on',
+      money: 'Money',
+      total: 'Buyer paid',
+      fee: 'Levuche’s fee',
+      yours: 'You get, before Stripe’s fees',
+      refunded: 'Refunded',
+      download:
+        'Download: the buyer gets its published files on their order page',
+      refundsMade: 'Refunds made',
+      refund: 'Refund',
+      refundAll: (amount: string) => `Refund ${amount}`,
+      refundLead: (amount: string) =>
+        `This sends ${amount} back to the buyer’s card, and their downloads from this order stop working. It can’t be undone.`,
+      reason: 'Reason (optional, only you and Levuche see it)',
+      cancel: 'Keep the order',
+      refunding: 'Refunding…',
+      refunded_toast: 'Refund sent',
+      cantRefund: 'Couldn’t refund this order.',
+      nothingLeft: 'This order is fully refunded.',
+      notYours: 'Only the owner and admins can refund orders.',
+      platformRefunds:
+        'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
+    },
+  },
+
   /** The fee lines, wherever a creator reads them. */
   saleSplit: SALE_SPLIT,
 

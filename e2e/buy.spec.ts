@@ -236,6 +236,18 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  // The order opens in a sheet at its own address (#1036): what was
+  // bought, the receipt's address and Refund. Back closes it.
+  await sales.locator('[data-order-open]').click();
+  await expect(page).toHaveURL(/[?&]order=/);
+  const orderSheet = page.locator('[data-sheet="order-sheet"]');
+  await expect(orderSheet).toBeVisible();
+  await expect(orderSheet).toContainText('Test wallpapers');
+  await expect(orderSheet).toContainText('buyer@example.com');
+  await expect(orderSheet.locator('[data-order-refund-start]')).toBeVisible();
+  await page.goBack();
+  await expect(orderSheet).toBeHidden();
+
   // Only the owner and admins see sales and buyers (seeSales, docs/ROLES.md).
   // An editor and a viewer get no Sales tab, no sale and no buyer, even at
   // its address, and Settings > Selling tells them to ask an admin; an

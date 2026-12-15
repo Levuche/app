@@ -227,7 +227,10 @@ test('the owner works through Start selling, one step at a time', async ({
   // Orders and refunds.
   await row.locator('[data-selling-tab="orders"]').click();
   await expect(page).toHaveURL(/[?&]tab=orders/);
-  await expect(row.locator('[data-seller-sales]')).toBeAttached();
+  // One orders table (#1036), with no orders yet.
+  await expect(row.locator('[data-orders-table]')).toContainText(
+    'No orders yet'
+  );
   await expect(row.locator('[data-seller-home]')).toHaveCount(0);
 
   // Payments: the seller's Stripe account and how buyers reach them.
