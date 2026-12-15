@@ -171,24 +171,38 @@ export function SaleCard({
           {WORDS.atLeast(formatPrice(card.shown.card))}
         </p>
       ) : null}
-      <SaleSplit split={{ ...card.split, free: false }} labels={labels} />
-      {pwyw && card.suggestedSplit && card.shown.card.suggested ? (
-        <>
-          <p className={hint} data-sale-card-split="suggested">
-            {WORDS.atSuggested(
-              formatPrice({
-                amount: card.shown.card.suggested,
-                currency: card.shown.card.currency,
-              })
-            )}
-          </p>
-          <SaleSplit
-            split={{ ...card.suggestedSplit, free: false }}
-            labels={labels}
-          />
-        </>
-      ) : null}
-      <p className={hint}>{SPLIT.payout}</p>
+      {/* Folded once on sale (#1037); open while the box still asks the
+          creator to confirm it, since the split is part of what they confirm. */}
+      <details
+        key={card.state}
+        open={!confirmed}
+        data-sale-card-split-details
+        className="flex flex-col gap-2"
+      >
+        <summary className="cursor-pointer font-semibold">
+          {WORDS.howItSplits}
+        </summary>
+        <div className="mt-2 flex flex-col gap-2">
+          <SaleSplit split={{ ...card.split, free: false }} labels={labels} />
+          {pwyw && card.suggestedSplit && card.shown.card.suggested ? (
+            <>
+              <p className={hint} data-sale-card-split="suggested">
+                {WORDS.atSuggested(
+                  formatPrice({
+                    amount: card.shown.card.suggested,
+                    currency: card.shown.card.currency,
+                  })
+                )}
+              </p>
+              <SaleSplit
+                split={{ ...card.suggestedSplit, free: false }}
+                labels={labels}
+              />
+            </>
+          ) : null}
+          <p className={hint}>{SPLIT.payout}</p>
+        </div>
+      </details>
       <a
         // sellingPaths(…).buyers, written out to keep gates.ts off the client.
         href={`/sites/${workspaceId}/buyers/${blockId}`}

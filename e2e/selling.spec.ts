@@ -162,6 +162,11 @@ test('selling sections show only for a page in the selling pilot', async ({
   await putOnSale.click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
   await expect(card).toContainText('Goes on sale when you publish');
+  // On sale, the split folds under "How the price splits" (#1037).
+  await expect(card.locator('[data-sale-card-split-details]')).toHaveJSProperty(
+    'open',
+    false
+  );
   await expectNoA11yViolations(page);
 
   // The Publish sheet knows at once, with no reload (#803).

@@ -434,6 +434,38 @@ export function sellingPaths(workspaceId: string) {
 export const packWord = (pack: PaidPack) =>
   PACK_NAMES[pack].replace(/ pack$/, '');
 
+/**
+ * Needs a fix, grouped (#1037): the page-wide lines first (section null),
+ * then one group per section, in the order the gates came. Within a group
+ * the lines keep their order.
+ */
+export interface GateGroup {
+  /** The section's name, or null for the page-wide lines. */
+  section: string | null;
+  /** The section's id, or null for the page-wide lines. */
+  blockId: string | null;
+  gates: SellingGate[];
+}
+
+export function groupGates(gates: SellingGate[]): GateGroup[] {
+  const page: GateGroup = { section: null, blockId: null, gates: [] };
+  const sections = new Map<string, GateGroup>();
+  for (const gate of gates) {
+    if (gate.section === null || !gate.blockId) {
+      page.gates.push(gate);
+      continue;
+    }
+    const group = sections.get(gate.blockId) ?? {
+      section: gate.section,
+      blockId: gate.blockId,
+      gates: [],
+    };
+    group.gates.push(gate);
+    sections.set(gate.blockId, group);
+  }
+  return [...(page.gates.length ? [page] : []), ...sections.values()];
+}
+
 /** A gate as the creator reads it: the line, its one fix button, where it goes. */
 export interface GateLine {
   code: SellingGateCode;

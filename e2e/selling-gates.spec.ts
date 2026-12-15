@@ -119,9 +119,16 @@ test('a page of free sections publishes exactly as before', async ({
   const { id } = await readyPage(page, request);
 
   // The editor's Publish sheet: the usual form, no selling at all.
+  // Above the page, one selling banner counts them and opens the list.
   await page.goto(`${APP}/sites/${id}/edit`);
-  await page.locator('[data-open-publish]').click();
+  const banner = page.locator('[data-selling-banner]');
+  await expect(banner).toHaveCount(1);
+  await expect(banner).toContainText('6 things to fix before this sells');
+  await banner.locator('[data-selling-banner-open]').click();
   const sheet = page.getByRole('dialog', { name: 'Publish your page' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-open-publish]').click();
   await expect(
     sheet.getByRole('button', { name: 'Publish', exact: true })
   ).toBeVisible();
@@ -180,8 +187,8 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   ).toEqual(expect.arrayContaining(['item', 'seller']));
 
   // What's listed: out of the selling pilot, no seller yet, the Seller
-  // terms, the section's sale card, the policies and the contact buyers
-  // write to. Page-wide lines
+  // terms, the policies and the contact buyers write to, then the
+  // section's sale card under the section's name (#1037). Page-wide lines
   // first, in the gate table's order.
   await expect(
     page.getByRole('heading', { name: 'Needs a fix', level: 2 })
@@ -196,10 +203,11 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
     'selling-off',
     'seller-not-ready',
     'terms-stale',
-    'section-unconfirmed',
     'policies-missing',
     'seller-contact-missing',
+    'section-unconfirmed',
   ]);
+  await expect(page.locator('[data-selling-group]')).toHaveCount(2);
   for (const line of await gates.all())
     await expect(line.locator('a, button')).toHaveCount(1);
   await expect(publish).toHaveCount(0);
