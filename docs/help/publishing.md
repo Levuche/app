@@ -37,6 +37,8 @@ admins and editors can discard; a viewer can't.
 3. You'll see "Your changes are discarded. Your draft is the live version
    again." Visitors notice nothing: the live page never changed.
 
+![The Publish screen, with Don't want these changes? and the Discard changes button marked](pictures/publishing-discard.png)
+
 Discarding puts back every change made since the live version went up, by
 you and by your teammates: sections added, changed or removed, their order
 and arrangement, the design, the footer, the policy links and the search

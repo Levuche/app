@@ -242,7 +242,11 @@ test("the overview shows the site's status and copies its link", async ({
   await signInAs(page, newCreator());
   await makeSite(page, 'Overview', handle);
 
-  await expect(page.getByText('Not live yet', { exact: true })).toBeVisible();
+  // The overview's own status: the page pill in the menu says it too, once
+  // the list of pages has loaded.
+  await expect(
+    page.getByRole('main').getByText('Not live yet', { exact: true })
+  ).toBeVisible();
   // The address shows on the link card and in the sharing picture preview.
   await expect(
     page.getByRole('paragraph').filter({ hasText: `${handle}.levuche.page` })
