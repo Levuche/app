@@ -119,16 +119,11 @@ test('a page of free sections publishes exactly as before', async ({
   const { id } = await readyPage(page, request);
 
   // The editor's Publish sheet: the usual form, no selling at all.
-  // Above the page, one selling banner counts them and opens the list.
+  // No selling banner above the page.
   await page.goto(`${APP}/sites/${id}/edit`);
-  const banner = page.locator('[data-selling-banner]');
-  await expect(banner).toHaveCount(1);
-  await expect(banner).toContainText('6 things to fix before this sells');
-  await banner.locator('[data-selling-banner-open]').click();
-  const sheet = page.getByRole('dialog', { name: 'Publish your page' });
-  await expect(sheet).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-selling-banner]')).toHaveCount(0);
   await page.locator('[data-open-publish]').click();
+  const sheet = page.getByRole('dialog', { name: 'Publish your page' });
   await expect(
     sheet.getByRole('button', { name: 'Publish', exact: true })
   ).toBeVisible();
@@ -231,9 +226,13 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   );
 
   // The editor's Publish sheet lists the same lines; a section's fix
-  // opens the section in place.
+  // opens the section in place. Above the page, one selling banner counts
+  // them and opens that list (#1037).
   await page.goto(`${APP}/sites/${id}/edit`);
-  await page.locator('[data-open-publish]').click();
+  const banner = page.locator('[data-selling-banner]');
+  await expect(banner).toHaveCount(1);
+  await expect(banner).toContainText('6 things to fix before this sells');
+  await banner.locator('[data-selling-banner-open]').click();
   const sheet = page.getByRole('dialog', { name: 'Publish your page' });
   await expect(sheet.locator('[data-selling-gate]')).toHaveCount(6);
   await expect(
