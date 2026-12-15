@@ -130,7 +130,7 @@ test('ui’s own hint: a list of values, or filled (Levuche/ui#133)', () => {
 });
 
 test('a pattern’s grain size and drift hide once the Kind isn’t Pattern', () => {
-  const background = blockPanel('link-card')!.settings.find(
+  const background = blockPanel('link-card')!.look.find(
     (f) => f.name === 'background'
   );
   assert.ok(background?.type === 'group' && background.fields);
@@ -140,7 +140,7 @@ test('a pattern’s grain size and drift hide once the Kind isn’t Pattern', ()
     assert.ok(field, name);
     return fieldShows(field, fields, values as Record<string, unknown>);
   };
-  const grain = { type: 'pattern', pattern: 'grain', drift: 'slow' };
+  const grain = { type: 'pattern', pattern: 'grain', drift: 'up' };
   assert.equal(show('grainSize', grain), true);
   assert.equal(show('drift', grain), true);
   // Switched to Video, the pattern keeps its value but its settings hide.
