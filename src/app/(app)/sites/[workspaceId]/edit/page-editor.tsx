@@ -138,6 +138,7 @@ import {
   publishLabel,
   SellingCantCheck,
   sellingBlocks,
+  SellingBanner,
   SellingLines,
   SellingSummary,
 } from '@/components/selling-publish';
@@ -1909,6 +1910,14 @@ export function PageEditor({
       </TopBarActions>
 
       {notice}
+
+      {/* The one selling banner (#1037): the count opens Publish's list. */}
+      {readOnly || !canPublish || publishing.showcase ? null : (
+        <SellingBanner
+          check={sellingCheck}
+          onOpen={() => publishSheet.current?.showModal()}
+        />
+      )}
 
       {setup && !readOnly && !publishing.published ? (
         <SetupStrip

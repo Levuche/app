@@ -585,6 +585,8 @@ export const CREATOR_SELLING_WORDS = {
     confirmBox: 'I confirm the above',
     putOnSale: 'Put on sale',
     seeWhatBuyersSee: 'See what buyers see',
+    /** The fee breakdown, folded once the section is on sale (#1037). */
+    howItSplits: 'How the price splits',
     confirmAgain:
       'Changing the product or its price asks you to confirm again.',
     priceChanged: (newPrice: Money) =>
@@ -748,6 +750,22 @@ export const CREATOR_SELLING_WORDS = {
     /** An AI agent's next step (publish_site) while selling lines stand. */
     agentFixFirst:
       'Selling needs a fix before this page can go live, and only the creator can make it, in Levuche. Give them publish_url.',
+    /**
+     * Needs a fix, grouped (#1037): the page-wide lines under one heading,
+     * then each section's lines under the section's name.
+     */
+    groups: { page: 'Your page and payments' },
+    /**
+     * The editor's one selling banner (#1037): how many lines stand
+     * between this page and selling, and a way to see them.
+     */
+    banner: {
+      line: (count: number) =>
+        count === 1
+          ? '1 thing to fix before this sells'
+          : `${count} things to fix before this sells`,
+      open: 'See what to fix',
+    },
     /** A warning, never a block: Publish stays on. */
     payoutsPaused: {
       line: 'Stripe has paused payouts for this page. Buyers can still pay; see Settings > Selling.',
