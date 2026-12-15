@@ -1284,8 +1284,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     `forApp` setting, which `editable` keeps in the panel (and agents'
     schema) for a source in `APP_READ_SOURCES` but `readyProps` never
     passes to the page (ui would put it on the HTML). The server reads
-    GitHub's public API (src/lib/github-profile.ts, 60 reads an hour per
-    address, no token) through `POST /api/sites/<id>/github-profile`
+    GitHub's public API (src/lib/github-profile.ts; 60 reads an hour per
+    address without a key, and Workers share addresses, so the Worker
+    secret `GITHUB_TOKEN` raises it to 5,000; the key goes to
+    `api.github.com` only, `headers` in `FetchOptions` never follow a
+    redirect to another host; a refusal is told apart as no profile (404)
+    or GitHub's limit (403, 429), and logged with its status) through
+    `POST /api/sites/<id>/github-profile`
     (`readGitHubProfileInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
     the avatar in R2 and stores `data` and `updatedAt` on the section;
     `appOwnedSettings` makes every save, preset and component link keep

@@ -44,6 +44,13 @@ export interface FetchOptions {
   timeoutMs?: number;
   /** Only https, on the first address and every redirect (#787). */
   httpsOnly?: boolean;
+  /**
+   * More headers, as a key for an API. Sent only to the first address's
+   * own host, never to a redirect elsewhere.
+   */
+  headers?: Record<string, string>;
+  /** Told the status when the answer is a refusal, as 403 or 404. */
+  onRefused?: (status: number) => void;
 }
 
 /** Host names that never lead to a public page. */
@@ -74,6 +81,15 @@ export function canFetchLink(link: string): boolean {
   return !PRIVATE_NAMES.test(host);
 }
 
+/** An address's host, or '' when it isn't one. */
+function hostOf(link: string): string {
+  try {
+    return new URL(link).host.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Fetches `link` by hand, one redirect at a time, so each address it is
  * sent to is checked before it's asked for. The answer, with the address it
@@ -85,6 +101,7 @@ async function fetchChecked(
   options: FetchOptions
 ): Promise<{ response: Response; url: string } | null> {
   const run = options.fetch ?? fetch;
+  const host = hostOf(link);
   let url = link;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     if (!canFetchLink(url)) return null;
@@ -97,6 +114,7 @@ async function fetchChecked(
           Accept: accept,
           // A plain name, so sites can tell what is asking.
           'User-Agent': 'Mozilla/5.0 (compatible; LevucheLinkCard/1.0)',
+          ...(options.headers && hostOf(url) === host ? options.headers : {}),
         },
         signal: AbortSignal.timeout(options.timeoutMs ?? FETCH_MS),
       });
@@ -116,6 +134,7 @@ async function fetchChecked(
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
+      options.onRefused?.(response.status);
       return null;
     }
     return { response, url };
