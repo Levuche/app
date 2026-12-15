@@ -57,6 +57,7 @@ payment details.
 | `0043_agent_request_routing`  | #786. `agent_requests` copied into a new table (SQLite can't change a CHECK) to add the `selling` group and `waiting_on` (`you`, `owner`, `owner_or_admin`, default `you`), `waiting_outside` (`stripe`, `buildbase` or NULL), `agent_name` (≤80) and `decided_by` (filled from `user_id` for decided rows); indexes made again plus `agent_requests_by_page` for a page's waiting requests. `consents` and `sale_confirmations` gain `request_id` (32 hex or NULL) and `agent_name` (≤80 or NULL) with ADD COLUMN, so their insert-only triggers stay.                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `0044_background_clips`       | app#999. `files` and `uploads` copied into new tables (SQLite can't change a CHECK) to add `video/mp4` and `video/webm`: clips for a video background are kept beside the pictures, so storage, `keptFiles`, `sweepFiles` and `purgeDeletedSites` count them. No table refers to either.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `0045_discarded_drafts`       | app#1061. `discarded_drafts` (site as key → `sites` ON DELETE CASCADE, `snapshot` JSON in a version's shape, `discarded_by`, `discarded_at`, `draft_changed_at`): the draft as it was when Discard changes put it back to the live version, one per site. It counts only while `sites.draft_changed_at` still equals its `draft_changed_at` and that is the live version's `published_at`; `sweepFiles` deletes the rest and keeps a counted one's pictures and fonts; `purgeDeletedSites` deletes its row. `agent_changes` gains `discarded_at` (NULL, or the discard that put the change back): `agentChanges` leaves those out.                                                                                                                                                                                                                                                                                                                                  |
+| `0046_discarded_live`         | app#1062. `discarded_drafts.live_version` (NULL in rows from before: a discard of every change), the version that was live at the discard. A kept draft counts only while that version is still live and `sites.draft_changed_at` equals the row's `draft_changed_at` (`KEPT_FITS` in `db.ts`), so a discard of one part, which leaves the draft changed, can be put back too, and a rollback or a publish ends it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Conventions: TEXT ids, ISO timestamps
@@ -211,8 +212,27 @@ draft changed' END)`. When someone saved meanwhile, `json()` raises
   `draft_saves` (`draftSaveStore.stamps`, one statement for the batch), so
   the refusal names who discarded. `legal.contact` is never written by
   either: it isn't part of a version. A new column that is part of the
-  draft and of `SiteSnapshot` goes into `draftChanges`, `liveAsDraft` and
-  `draftWrites`, with a line in `discard-draft.test.ts`.
+  draft and of `SiteSnapshot` goes into `draftChanges`, `liveAsDraft`,
+  `withoutChanges` and `draftWrites`, with a line in `discard-draft.test.ts`
+  and a line in `change-lines.ts` (its words on Publish).
+- Discarding some of it (app#1062): `discardDraft(siteId, by, seen, keys)`
+  takes `DraftChange` keys (`block:<id>`, `order:<page>`,
+  `layout:<page>:<screen>`, `frame:<page>`, `page:<page>`,
+  `sharing:<page>`, `design`, `footer`, `policy-links`, `sharing-look`,
+  `tag-links`) and writes `withoutChanges(draft, live, keys)`, the draft
+  with just those parts as the live version has them, through the same
+  `draftWrites` and guard. Keys the draft no longer differs in are
+  ignored, and with none left it answers `nothing`. While other changes
+  are left it sets `sites.draft_changed_at` to now, never earlier than a
+  millisecond after the time it read, so the draft still reads as changed
+  and every screen drawn before is stale; the kept row takes the same
+  time. With nothing left it ends as a whole discard does. One row per
+  site, so each discard, whole or part, replaces what could be put back.
+  `discarded()` answers the difference the put back would bring
+  (`draftChanges(kept, draft)`), for the words on Publish. Agents' rows
+  get `discarded_at` only for the parts picked (`agentChangesOf`): a
+  section's rows by block id, the order line, `layout`, `design`,
+  `policy`, and `sharing` only once no sharing part is left changed.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles

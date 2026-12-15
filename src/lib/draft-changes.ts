@@ -253,6 +253,118 @@ export function draftChanges(
 }
 
 /**
+ * The draft with only the changes named by `keys` put back to the live
+ * version (app#1062): what Discard on one line of What changed writes.
+ * `live` is liveAsDraft's answer and `keys` are DraftChange keys; a key
+ * that names no change is ignored. With every change's key, the answer is
+ * `live` itself.
+ *
+ * - A changed section becomes the live one, in the place it has now.
+ * - An added section is taken off.
+ * - A removed section comes back after the nearest section that came
+ *   before it live and is on the page now, or first when none is.
+ * - The order puts the sections both have back in their live order, in the
+ *   places those sections hold now, so an added section stays where it is.
+ *
+ * An arrangement may name a section that's gone or miss one that's back:
+ * the page fits every arrangement before it's drawn (src/lib/arrange.ts).
+ */
+export function withoutChanges(
+  draft: SiteSnapshot,
+  live: SiteSnapshot,
+  keys: readonly string[]
+): SiteSnapshot {
+  const picked = new Set(keys);
+  const lives = new Map(live.pages.map((page) => [page.id, page]));
+  const pages = draft.pages.map((page) => {
+    const was = lives.get(page.id);
+    if (!was) return page;
+    const before = new Map(was.blocks.map((block) => [block.id, block]));
+    let blocks = page.blocks.flatMap((block) => {
+      if (!picked.has(`block:${block.id}`)) return [block];
+      const old = before.get(block.id);
+      return old ? [old] : [];
+    });
+    was.blocks.forEach((block, index) => {
+      if (!picked.has(`block:${block.id}`)) return;
+      if (blocks.some((now) => now.id === block.id)) return;
+      let at = 0;
+      for (let earlier = index - 1; earlier >= 0; earlier--) {
+        const found = blocks.findIndex(
+          (now) => now.id === was.blocks[earlier].id
+        );
+        if (found >= 0) {
+          at = found + 1;
+          break;
+        }
+      }
+      blocks.splice(at, 0, block);
+    });
+    if (picked.has(`order:${page.id}`)) {
+      const here = new Map(blocks.map((block) => [block.id, block]));
+      const inLiveOrder = was.blocks.flatMap((block) => {
+        const now = here.get(block.id);
+        return now ? [now] : [];
+      });
+      let next = 0;
+      blocks = blocks.map((block) =>
+        before.has(block.id) ? inLiveOrder[next++] : block
+      );
+    }
+    const layouts = { ...page.layouts };
+    for (const screen of ['phone', 'tablet', 'desktop']) {
+      if (!picked.has(`layout:${page.id}:${screen}`)) continue;
+      if (was.layouts[screen] === undefined) delete layouts[screen];
+      else layouts[screen] = was.layouts[screen];
+    }
+    const whole = picked.has(`page:${page.id}`);
+    const sharing = picked.has(`sharing:${page.id}`);
+    return {
+      ...page,
+      title: whole ? was.title : page.title,
+      hidden: whole ? was.hidden : page.hidden,
+      frame: picked.has(`frame:${page.id}`) ? was.frame : page.frame,
+      shareTitle: sharing ? was.shareTitle : page.shareTitle,
+      shareDescription: sharing ? was.shareDescription : page.shareDescription,
+      blocks,
+      layouts,
+    };
+  });
+  let legal: LegalLinks | undefined = draft.legal;
+  if (picked.has('policy-links')) {
+    // The live links, with the draft's own footer and contact details.
+    legal = { ...(live.legal ?? {}) };
+    if (draft.legal?.footer === undefined) delete legal.footer;
+    else legal.footer = draft.legal.footer;
+    if (draft.legal?.contact === undefined) delete legal.contact;
+    else legal.contact = draft.legal.contact;
+  }
+  if (picked.has('footer')) {
+    legal = { ...(legal ?? {}) };
+    if (live.legal?.footer === undefined) delete legal.footer;
+    else legal.footer = live.legal.footer;
+  }
+  let settings = draft.settings;
+  if (picked.has('sharing-look')) {
+    settings = { ...settings };
+    for (const key of ['sharePicture', 'barColor', 'siteIcon'] as const) {
+      const value = live.settings?.[key];
+      if (value) settings[key] = value;
+      else delete settings[key];
+    }
+  }
+  if (picked.has('tag-links'))
+    settings = { ...settings, tagLinks: Boolean(live.settings?.tagLinks) };
+  return {
+    ...draft,
+    theme: picked.has('design') ? live.theme : draft.theme,
+    legal,
+    settings,
+    pages,
+  };
+}
+
+/**
  * The parts of the draft a write over these changes saves again, as
  * draft_saves names them (#437): a teammate whose open screen then saves
  * over one of them is refused, and told who changed it. A page's title has

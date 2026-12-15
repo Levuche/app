@@ -12,6 +12,7 @@ import {
   draftChanges,
   liveAsDraft,
   samePages,
+  withoutChanges,
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { sellingRecords } from './selling/records.ts';
@@ -411,7 +412,13 @@ export async function readDraft(
 
 /** What became of a write over the whole draft (discardDraft, putBackDraft). */
 export type DraftWrite =
-  | { ok: true; changes: DraftChange[] }
+  | {
+      ok: true;
+      /** The changes written over. */
+      changes: DraftChange[];
+      /** What the draft still changes from the live version afterwards. */
+      left: DraftChange[];
+    }
   | {
       ok: false;
       /**
@@ -429,6 +436,62 @@ export interface DiscardedDraft {
   /** The Buildbase user who discarded. */
   by: string;
   at: string;
+  /** What putting it back would change in the draft as it is now. */
+  changes: DraftChange[];
+}
+
+/**
+ * The AI agents' changes a discard of `picked` sets aside (app#1062), as
+ * one WHERE clause over agent_changes and its values, bound from ?4 on: a
+ * section's by its id, a page's order and layout by the page, and the
+ * site's by what changed. The sharing words, the sharing look and link
+ * tagging are one line on the Publish screen, so it goes only when none
+ * of the three still differs (`left`). Null when it names none.
+ */
+function agentChangesOf(
+  picked: readonly DraftChange[],
+  left: readonly DraftChange[]
+): { where: string; values: string[] } | null {
+  const SHARING = ['sharing', 'sharing-look', 'tag-links'];
+  const blocks = picked.flatMap((change) =>
+    change.blockId ? [change.blockId] : []
+  );
+  const pages = (kind: DraftChange['kind']) =>
+    picked.flatMap((change) =>
+      change.kind === kind && change.pageId ? [change.pageId] : []
+    );
+  const actions = [
+    picked.some((change) => change.kind === 'design') ? 'design' : '',
+    picked.some((change) => change.kind === 'policy-links') ? 'policy' : '',
+    picked.some((change) => SHARING.includes(change.kind)) &&
+    !left.some((change) => SHARING.includes(change.kind))
+      ? 'sharing'
+      : '',
+  ].filter(Boolean);
+  const lists = [
+    {
+      where: `(action != 'reordered' AND block_id IN ?)`,
+      ids: blocks,
+    },
+    {
+      // A page's line: a new order, or a change that names no section.
+      where: `((action = 'reordered' OR (block_id IS NULL
+        AND action IN ('added', 'changed', 'removed'))) AND page_id IN ?)`,
+      ids: pages('order'),
+    },
+    { where: `(action = 'layout' AND page_id IN ?)`, ids: pages('frame') },
+    { where: 'action IN ?', ids: actions },
+  ].filter((list) => list.ids.length);
+  if (lists.length === 0) return null;
+  return {
+    // Each list is one value, from ?4 on.
+    where: lists
+      .map((list, index) =>
+        list.where.replace('?', `(SELECT value FROM json_each(?${index + 4}))`)
+      )
+      .join(' OR '),
+    values: lists.map((list) => JSON.stringify(list.ids)),
+  };
 }
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -444,6 +507,18 @@ const UNCHANGED = `SELECT json(CASE WHEN EXISTS (
   SELECT 1 FROM sites WHERE id = ?2 AND workspace_id = ?1
   AND status != 'deleted' AND draft_changed_at = ?3 AND live_version IS ?4)
   THEN '1' ELSE 'the draft changed' END)`;
+
+/**
+ * Whether a discarded draft (d) can still be put back over its site (s):
+ * nothing has changed the draft since that discard, and the version that
+ * was live then still is. A row from before live_version (migration 0046)
+ * was a discard of every change, which left the draft as old as that
+ * version's publish.
+ */
+const KEPT_FITS = `s.draft_changed_at = d.draft_changed_at
+  AND (d.live_version = s.live_version OR (d.live_version IS NULL
+    AND d.draft_changed_at = (SELECT v.published_at FROM versions v
+      WHERE v.site_id = s.id AND v.number = s.live_version)))`;
 
 /** Whether a batch stopped at UNCHANGED. */
 const stoppedAsChanged = (error: unknown) =>
@@ -1392,6 +1467,12 @@ export function siteStore(
      * can undo it. Afterwards the draft no longer differs from what
      * visitors see (hasDraftChanges).
      *
+     * With `keys` (app#1062), only those changes are put back
+     * (withoutChanges) and the rest of the draft stays: Discard on one
+     * line of What changed. The draft still reads as changed unless they
+     * were all of it. A key that names no change now is left out, and
+     * with none that does the answer is `nothing`.
+     *
      * Not touched: a policy's own draft, selling settings (the contact
      * details buyers see among them) and anything that isn't part of the
      * draft. What AI agents changed and is now discarded leaves
@@ -1409,18 +1490,31 @@ export function siteStore(
     async discardDraft(
       siteId: string,
       by: string,
-      seen?: string
+      seen?: string,
+      keys?: readonly string[]
     ): Promise<DraftWrite> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const found = await this.sinceLive(siteId);
         if (!found || !found.site.livePublishedAt)
           return { ok: false, reason: 'gone' };
-        const { site, draft, live, changes } = found;
+        const { site, draft, live } = found;
+        const changes = keys
+          ? found.changes.filter((change) => keys.includes(change.key))
+          : found.changes;
         // Nothing to discard comes first: the second of two people who
         // discard at once is told just that, not that the draft changed.
         if (changes.length === 0) return { ok: false, reason: 'nothing' };
         if (seen !== undefined && site.draftChangedAt !== seen)
           return { ok: false, reason: 'changed' };
+        const target = keys
+          ? withoutChanges(
+              draft,
+              live,
+              changes.map((change) => change.key)
+            )
+          : live;
+        const left = keys ? draftChanges(target, live) : [];
+        const agents = left.length ? agentChangesOf(changes, left) : null;
         const at = new Date().toISOString();
         try {
           await db.batch([
@@ -1430,39 +1524,82 @@ export function siteStore(
             db
               .prepare(
                 `INSERT INTO discarded_drafts
-                 (site_id, snapshot, discarded_by, discarded_at, draft_changed_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 (site_id, snapshot, discarded_by, discarded_at,
+                  draft_changed_at, live_version)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
                  ON CONFLICT (site_id) DO UPDATE SET snapshot = excluded.snapshot,
                    discarded_by = excluded.discarded_by,
                    discarded_at = excluded.discarded_at,
-                   draft_changed_at = excluded.draft_changed_at`
+                   draft_changed_at = excluded.draft_changed_at,
+                   live_version = excluded.live_version`
               )
               .bind(
                 siteId,
                 JSON.stringify(draft),
                 by,
                 at,
-                site.livePublishedAt
+                site.livePublishedAt,
+                site.liveVersion
               ),
-            ...draftWrites(db, siteId, draft, live),
-            db
-              .prepare(
-                `UPDATE agent_changes SET discarded_at = ?2
-                 WHERE site_id = ?1 AND discarded_at IS NULL AND changed_at > ?3`
-              )
-              .bind(siteId, at, site.livePublishedAt),
+            ...draftWrites(db, siteId, draft, target),
+            ...(left.length === 0
+              ? [
+                  db
+                    .prepare(
+                      `UPDATE agent_changes SET discarded_at = ?2
+                       WHERE site_id = ?1 AND discarded_at IS NULL
+                       AND changed_at > ?3`
+                    )
+                    .bind(siteId, at, site.livePublishedAt),
+                ]
+              : agents
+                ? [
+                    db
+                      .prepare(
+                        `UPDATE agent_changes SET discarded_at = ?2
+                         WHERE site_id = ?1 AND discarded_at IS NULL
+                         AND changed_at > ?3 AND (${agents.where})`
+                      )
+                      .bind(siteId, at, site.livePublishedAt, ...agents.values),
+                  ]
+                : []),
             ...draftSaveStore(db, { workspaceId }).stamps(
               siteId,
               changedParts(changes),
               by
             ),
-            // Last, after the triggers on its pages and sections: the draft
-            // is the live version again, as old as its publish.
-            db
-              .prepare('UPDATE sites SET draft_changed_at = ?2 WHERE id = ?1')
-              .bind(siteId, site.livePublishedAt),
+            // Last, after the triggers on its pages and sections. With
+            // nothing left changed the draft is the live version again, as
+            // old as its publish. Otherwise it changed just now, and never
+            // before that publish, so it still reads as changed.
+            ...(left.length === 0
+              ? [
+                  db
+                    .prepare(
+                      'UPDATE sites SET draft_changed_at = ?2 WHERE id = ?1'
+                    )
+                    .bind(siteId, site.livePublishedAt),
+                ]
+              : [
+                  db
+                    .prepare(
+                      `UPDATE sites SET draft_changed_at = max(${NOW},
+                         strftime('%Y-%m-%dT%H:%M:%fZ', ?2, '+0.001 seconds'))
+                       WHERE id = ?1`
+                    )
+                    .bind(siteId, site.livePublishedAt),
+                  // The kept draft can be put back while the draft is as
+                  // this discard left it.
+                  db
+                    .prepare(
+                      `UPDATE discarded_drafts SET draft_changed_at =
+                         (SELECT draft_changed_at FROM sites WHERE id = ?1)
+                       WHERE site_id = ?1`
+                    )
+                    .bind(siteId),
+                ]),
           ]);
-          return { ok: true, changes };
+          return { ok: true, changes, left };
         } catch (error) {
           if (!stoppedAsChanged(error)) throw error;
         }
@@ -1473,21 +1610,25 @@ export function siteStore(
     /**
      * The draft the last discard kept, while it can still be put back: only
      * until the draft is changed again or another version goes live. Null
-     * otherwise, and for another workspace's site.
+     * otherwise, and for another workspace's site (KEPT_FITS). With what
+     * putting it back would change, so the screen can say what that is.
      */
     async discarded(siteId: string): Promise<DiscardedDraft | null> {
-      return db
+      const kept = await db
         .prepare(
-          `SELECT d.discarded_by AS by, d.discarded_at AS at
+          `SELECT d.discarded_by AS by, d.discarded_at AS at, d.snapshot
            FROM discarded_drafts d JOIN sites s ON s.id = d.site_id
            WHERE d.site_id = ?2 AND s.workspace_id = ?1
            AND s.status != 'deleted'
-           AND s.draft_changed_at = d.draft_changed_at
-           AND d.draft_changed_at = (SELECT v.published_at FROM versions v
-             WHERE v.site_id = s.id AND v.number = s.live_version)`
+           AND ${KEPT_FITS}`
         )
         .bind(workspaceId, siteId)
-        .first<DiscardedDraft>();
+        .first<{ by: string; at: string; snapshot: string }>();
+      const draft = kept ? await readDraft(db, siteId) : null;
+      if (!kept || !draft) return null;
+      const back = JSON.parse(kept.snapshot) as SiteSnapshot;
+      if (!samePages(draft, back)) return null;
+      return { by: kept.by, at: kept.at, changes: draftChanges(back, draft) };
     },
 
     /**
@@ -1499,18 +1640,16 @@ export function siteStore(
      */
     async putBackDraft(siteId: string, by: string): Promise<DraftWrite> {
       const site = await get(siteId);
-      if (
-        !site ||
-        site.status === 'deleted' ||
-        site.draftChangedAt !== site.livePublishedAt
-      )
+      if (!site || site.status === 'deleted')
         return { ok: false, reason: 'gone' };
       const kept = await db
         .prepare(
-          `SELECT snapshot, discarded_at AS at FROM discarded_drafts
-           WHERE site_id = ?1 AND draft_changed_at = ?2`
+          `SELECT d.snapshot, d.discarded_at AS at
+           FROM discarded_drafts d JOIN sites s ON s.id = d.site_id
+           WHERE d.site_id = ?1 AND s.draft_changed_at = ?2
+           AND s.live_version IS ?3 AND ${KEPT_FITS}`
         )
-        .bind(siteId, site.draftChangedAt)
+        .bind(siteId, site.draftChangedAt, site.liveVersion)
         .first<{ snapshot: string; at: string }>();
       const draft = await readDraft(db, siteId);
       if (!kept || !draft) return { ok: false, reason: 'gone' };
@@ -1545,7 +1684,7 @@ export function siteStore(
             .prepare(`UPDATE sites SET draft_changed_at = ${NOW} WHERE id = ?1`)
             .bind(siteId),
         ]);
-        return { ok: true, changes };
+        return { ok: true, changes, left: [] };
       } catch (error) {
         if (!stoppedAsChanged(error)) throw error;
         return { ok: false, reason: 'busy' };
