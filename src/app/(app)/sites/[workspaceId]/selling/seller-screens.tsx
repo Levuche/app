@@ -1,6 +1,11 @@
 'use client';
 
-import { SellerHome, SellerItems, SellerSales } from '@buildbase/sdk/react';
+import {
+  SellerHome,
+  SellerItems,
+  SellerSales,
+  SellerStats,
+} from '@buildbase/sdk/react';
 
 /*
  * Buildbase's own seller screens (#187), for the page's workspace: the
@@ -78,6 +83,15 @@ export function SellerOrders({
         title={null}
         description={null}
       />
+    </div>
+  );
+}
+
+/** The seller's own sales figures, on Settings > Selling's Overview (#1034). */
+export function SellerFigures({ workspaceId }: { workspaceId: string }) {
+  return (
+    <div data-seller-stats className="min-w-0">
+      <SellerStats subject={workspaceId} title={null} />
     </div>
   );
 }

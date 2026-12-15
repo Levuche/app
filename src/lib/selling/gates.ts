@@ -36,6 +36,7 @@ import {
 } from '../selling-copy.ts';
 import { cardCurrent, type SaleCard, type TermsState } from './current.ts';
 import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
+import { sellingTabPath } from './tabs.ts';
 
 /** A section of the draft, as saved. */
 export interface DraftBlock {
@@ -411,8 +412,14 @@ export function sellingPaths(workspaceId: string) {
     buy: `${at}/publish#buy`,
     /** Start selling (#187): set up, agree to the Seller terms. */
     startSelling: `${at}/selling`,
-    /** Settings > Selling (#187): the seller's status and payouts. */
-    sellingSettings: `${at}/settings?open=selling#selling`,
+    /** Settings > Selling (#187): its Overview tab (#1034). */
+    sellingSettings: sellingTabPath(workspaceId, 'overview'),
+    /** Settings > Selling's Products tab (#1034): products and their files. */
+    sellingProducts: sellingTabPath(workspaceId, 'products'),
+    /** Settings > Selling's Orders tab (#1034): orders and refunds. */
+    sellingOrders: sellingTabPath(workspaceId, 'orders'),
+    /** Settings > Selling's Payments tab (#1034): Stripe, payouts, contact. */
+    sellingPayments: sellingTabPath(workspaceId, 'payments'),
     policies: `${at}/settings?open=policies#policies`,
     /** Settings > Section packs (#196). */
     packs: `${at}/settings?open=packs#packs`,
@@ -487,11 +494,11 @@ export function gateLine(
     case 'policies-missing':
       return to(paths.policies, words.fix?.() ?? '');
     case 'seller-contact-missing':
-      // Set in Settings > Selling, beside the seller's payments.
-      return to(paths.sellingSettings, words.fix?.() ?? '');
+      // Set in Settings > Selling's Payments tab, beside the seller's payments.
+      return to(paths.sellingPayments, words.fix?.() ?? '');
     case 'product-empty':
-      // The product is made in Settings > Selling (SellerItems).
-      return to(paths.sellingSettings, words.fix?.() ?? '');
+      // The product is made in Settings > Selling's Products tab (SellerItems).
+      return to(paths.sellingProducts, words.fix?.() ?? '');
     default:
       // selling-off and every section's line open the section.
       return { code: gate.code, line, ...opens(words.fix?.() ?? '') };

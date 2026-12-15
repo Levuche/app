@@ -167,7 +167,7 @@ const sellerApi = (ctx: Ctx): SellerItemsApi =>
 
 /** Where the creator manages products and files themselves. */
 const productsScreen = (workspaceId: string) =>
-  `${appUrl}${sellingPaths(workspaceId).sellingSettings}`;
+  `${appUrl}${sellingPaths(workspaceId).sellingProducts}`;
 
 /**
  * The site, when the creator may manage what's sold from it (`sell`: the

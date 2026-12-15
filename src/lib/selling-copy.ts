@@ -374,6 +374,22 @@ export const CREATOR_SELLING_WORDS = {
     askAdmin: 'Ask an admin of this page about payments, payouts and refunds.',
     files: 'Files buyers download',
     contact: 'Contact details buyers see',
+    /** The row's tabs (#1034), one task each. */
+    tabsLabel: 'Selling',
+    tabs: {
+      overview: 'Overview',
+      products: 'Products',
+      orders: 'Orders',
+      payments: 'Payments',
+    },
+    /** Overview's sales figures. */
+    stats: 'Your sales',
+    /** The side column: the account's state and what's left. */
+    status: 'Your selling',
+    canSell: 'Your page can sell.',
+    left: 'What’s left',
+    nothingLeft: 'Nothing left to set up.',
+    finish: 'Finish in Start selling',
   },
 
   /**
