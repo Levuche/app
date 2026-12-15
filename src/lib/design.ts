@@ -1263,11 +1263,13 @@ export function withPageLayers(
 
 /**
  * The design with a page background from PAGE_BACKGROUNDS, made readable
- * on its colours. A glow keeps the corner it had.
+ * on its colours. A glow keeps the corner it had, or takes `keptCorner`
+ * (the editor's last one) when it's coming back from another background.
  */
 export function withPageBackground(
   design: PageDesign,
-  id: PageBackgroundId
+  id: PageBackgroundId,
+  keptCorner?: BackgroundCorner
 ): PageDesign {
   const choice = PAGE_BACKGROUNDS.find((one) => one.id === id);
   if (!choice) return design;
@@ -1277,7 +1279,9 @@ export function withPageBackground(
     return next;
   }
   const corner =
-    design.background?.type === 'glow' ? design.background.corner : undefined;
+    (design.background?.type === 'glow'
+      ? design.background.corner
+      : undefined) ?? keptCorner;
   next.background =
     choice.background.type === 'glow' && corner
       ? { ...choice.background, corner }

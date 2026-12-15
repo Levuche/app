@@ -126,3 +126,16 @@ test('a press’s body is read strictly', () => {
   assert.equal(readShown({ ...body, termsVersion: '' }), null);
   assert.equal(readShown(null), null);
 });
+
+test('the card’s Seller terms link opens the section for what it sells', async () => {
+  const { sellerTermsHref } = await import('./decisions.ts');
+  const site = 'https://dev.levuche.com';
+  assert.equal(
+    sellerTermsHref(site, 'download'),
+    `${site}/seller-terms#downloads`
+  );
+  // A kind levuche.com has no section for yet: the top of the terms.
+  assert.equal(sellerTermsHref(site, 'course'), `${site}/seller-terms`);
+  assert.equal(sellerTermsHref(site, 'toString'), `${site}/seller-terms`);
+  assert.equal(sellerTermsHref(site), `${site}/seller-terms`);
+});
