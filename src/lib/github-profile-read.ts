@@ -37,7 +37,8 @@ const GONE = 'This section is gone. Reload to see the latest.';
  */
 export const readGitHubProfileInto = siteAction(
   'edit',
-  { workspace: fromFirst, refused: (error) => ({ error }) },
+  // A read, not a save: it doesn't count toward the saves a minute.
+  { workspace: fromFirst, refused: (error) => ({ error }), limited: false },
   async (
     access,
     workspaceId: string,

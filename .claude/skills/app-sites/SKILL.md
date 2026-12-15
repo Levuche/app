@@ -74,7 +74,9 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    one. Selling words on a page come from `src/lib/selling-copy.ts`, shown
    only where `sellingOpen(site)` is true.
 3. Not a valid handle address → "No page here" (404).
-4. `findSite(db, handle)`:
+4. `findSite(db, handle)` (for a visitor's GET, `findSiteNearby`: the
+   nearest D1 read replica first, and only a live site is taken from it;
+   any other state is asked again of the primary, as is a form or a buy):
 
 | State      | Shows                                                         | HTTP |
 | ---------- | ------------------------------------------------------------- | ---- |
@@ -764,6 +766,15 @@ page starts using classes from a new app component, add that file to the
 
 ## Pitfalls
 
+- A visitor's page lookup reads a D1 read replica (`findSiteNearby`,
+  scale check Dec 2026), which can lag the primary by a moment. Only a
+  live answer is trusted from it; paused, taken down, redirected or not
+  found is asked again of the primary, so nobody is turned away or sent a
+  cached 301 on an old answer. What lag can still do: a page just
+  published may show its previous version, or a page just taken down
+  show briefly, until the replica catches up. A form post or a buy always
+  reads the primary. Don't move another lookup to a replica without the
+  same "only trust the good answer" rule.
 - The sites Worker keeps dashboard variables on deploy only because
   `sites/wrangler.jsonc` has top-level `"keep_vars": true` (#772). Without
   it each deploy removed `SELLING` and `CHECKOUT_HOSTS` and `/buy` said it

@@ -71,6 +71,9 @@ export const buyAddOn = siteAction(
     workspace: fromForm,
     refused: (_whoCan, slug: string, form: FormData): never =>
       done(fromForm(form), slug, 'not-allowed'),
+    // A purchase goes back with a fixed outcome, which can't say "too
+    // fast", and Stripe's checkout is in front of it anyway.
+    limited: false,
   },
   async (
     { paid, paidKnown, packs, noBadge }: SiteAccess,

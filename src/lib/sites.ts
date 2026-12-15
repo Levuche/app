@@ -29,6 +29,8 @@ import {
   type Need,
   SITE_EDIT,
 } from '@/lib/permissions';
+import { retryBusy } from '@/lib/busy-retry';
+import { savesUsedUp } from '@/lib/limiters';
 import { guardWith } from '@/lib/site-action';
 import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
 import type { FileBucket } from '@/lib/files';
@@ -173,8 +175,8 @@ const loadSite = cache(async (workspaceId: string) => {
   if (!/^[0-9a-f]{24}$/.test(workspaceId)) notFound();
   const user = await requireUser();
   const [workspace, me, db] = await Promise.all([
-    bb.workspace.get(workspaceId),
-    bb.workspace.permissions(workspaceId),
+    retryBusy(() => bb.workspace.get(workspaceId)),
+    retryBusy(() => bb.workspace.permissions(workspaceId)),
     database(),
   ]).catch((error: { status?: number }) => {
     if (error.status === 403 || error.status === 404) notFound();
@@ -275,4 +277,8 @@ export type SiteAccess = Awaited<ReturnType<typeof getSite>>;
  * who may take it (site-action.ts). A refusal also refreshes the screen, so
  * a role lowered while the page was open redraws it read-only (#437).
  */
-export const siteAction = guardWith(getSite, { onRefused: refresh });
+export const siteAction = guardWith(getSite, {
+  onRefused: refresh,
+  // Saves a minute per person (SAVE_LIMITER): a stuck script is refused.
+  tooFast: (access) => savesUsedUp(access.userId),
+});

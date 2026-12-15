@@ -378,3 +378,43 @@ test('when Analytics Engine can’t be read, the same days come from D1, marked'
   );
   assert.equal(direct.totals.views, 8);
 });
+
+test('a big night is written in few batches, unknown sites left out', async () => {
+  const site = await newSite('rollup-many');
+  const many = Array.from({ length: 1000 }, (_, n) => ({
+    siteId: site,
+    day: '2026-12-10',
+    kind: 'view',
+    dim: 'path',
+    value: `/p${n}`,
+    count: n + 1,
+  }));
+  // A page deleted since, and a key twice: the last count is kept.
+  many.push({ ...many[0], siteId: 'site_gone' });
+  many.push({ ...many[1], count: 99 });
+  let batches = 0;
+  const counting = new Proxy(db, {
+    get(target, key) {
+      const value = Reflect.get(target, key);
+      if (key === 'batch')
+        return (statements: Parameters<D1Database['batch']>[0]) => {
+          batches += 1;
+          return target.batch(statements);
+        };
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const written = await writeRollup(counting, many);
+  assert.equal(written, 1000);
+  assert.equal(batches, 1);
+  const { results } = await db
+    .prepare(
+      `SELECT COUNT(*) AS n, SUM(count) AS total FROM page_stats_daily
+       WHERE site_id = ?1 AND day = '2026-12-10'`
+    )
+    .bind(site)
+    .all<{ n: number; total: number }>();
+  assert.deepEqual(results[0], { n: 1000, total: 500500 - 2 + 99 });
+  // Run again for the same day: the same rows, counts replaced.
+  assert.equal(await writeRollup(db, many), 1000);
+});

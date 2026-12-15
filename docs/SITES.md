@@ -645,7 +645,10 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   dev and production) runs `runRollup` (`src/lib/page-stats-rollup.ts`):
   yesterday's points by site, kind and dimension into `page_stats_daily`
   in D1 ([DATABASE.md](DATABASE.md)), then deletes rows older than 25
-  months. 12 months on the Stats tab come from there (`readStats`), and so
+  months. Rows go in 16 to an INSERT and 100 INSERTs to a `db.batch()`
+  (a batch counts as one of the Worker's 1,000 D1 queries), so a million
+  rows fit one night; a failed rollup is logged and the reminders still
+  run. 12 months on the Stats tab come from there (`readStats`), and so
   do the days of a short range when Analytics Engine can't be read. To run
   a missed day again: `runRollup(config, db, { day: 'YYYY-MM-DD' })`, from
   the staff view (#464) while Analytics Engine still has it (3 months).

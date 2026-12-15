@@ -534,8 +534,10 @@ step an agent can't take (`prompts.test.ts`). A prompt only gives the
 agent text; every tool still checks itself.
 
 Each creator and agent gets 120 calls a minute (`AGENT_LIMITER` in
-`wrangler.jsonc`, through the kit's `rateLimit` hook): past that, `/mcp`
-answers 429 with `Retry-After: 60`. Every tool call is logged with its
+`wrangler.jsonc`, through the kit's `rateLimit` hook), and each creator
+120 a minute across all their agents together (`AGENT_USER_LIMITER`), so
+running several agents can't multiply it: past either, `/mcp` answers 429
+with `Retry-After: 60`. Every tool call is logged with its
 tool, outcome, time taken, agent and error code, never the values sent
 (`onToolCall` in `stack.ts`, in the Worker's logs); changes to a draft are
 also kept in `agent_changes` for the Publish screen.

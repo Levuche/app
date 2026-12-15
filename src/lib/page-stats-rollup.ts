@@ -114,6 +114,16 @@ export async function rollupRows(
   return { ok: true, rows };
 }
 
+/** Rows in one INSERT: 16 rows of 6 values stays under D1's 100 bound values. */
+export const ROWS_PER_STATEMENT = 16;
+/**
+ * Statements in one `db.batch()`. A batch counts as one query against D1's
+ * 1,000 queries per Worker invocation, so 1,600 rows a batch writes over a
+ * million rows a night (10,000 pages at 100 rows each) in about 625
+ * batches, each a short transaction that lets page reads in between.
+ */
+export const STATEMENTS_PER_BATCH = 100;
+
 /**
  * Writes rows, replacing what a day had: safe to run again for the same
  * day (INSERT … ON CONFLICT DO UPDATE). Rows for sites no longer in D1 are
@@ -123,18 +133,50 @@ export async function writeRollup(
   db: D1Database,
   rows: RollupRow[]
 ): Promise<number> {
-  const statements = rows.map((row) =>
-    db
-      .prepare(
-        `INSERT INTO page_stats_daily (site_id, day, kind, dim, value, count)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM sites WHERE id = ?1)
-         ON CONFLICT (site_id, day, kind, dim, value) DO UPDATE SET count = excluded.count`
-      )
-      .bind(row.siteId, row.day, row.kind, row.dim, row.value, row.count)
-  );
+  // One row per key, the last kept as before: an INSERT can't update the
+  // same row twice.
+  const byKey = new Map<string, RollupRow>();
+  for (const row of rows)
+    byKey.set(
+      JSON.stringify([row.siteId, row.day, row.kind, row.dim, row.value]),
+      row
+    );
+  rows = [...byKey.values()];
+  const statements = [];
+  for (let at = 0; at < rows.length; at += ROWS_PER_STATEMENT) {
+    const some = rows.slice(at, at + ROWS_PER_STATEMENT);
+    const values = some
+      .map((_, n) => {
+        const p = n * 6;
+        return `(?${p + 1}, ?${p + 2}, ?${p + 3}, ?${p + 4}, ?${p + 5}, ?${p + 6})`;
+      })
+      .join(', ');
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO page_stats_daily (site_id, day, kind, dim, value, count)
+           SELECT column1, column2, column3, column4, column5, column6
+           FROM (VALUES ${values})
+           WHERE EXISTS (SELECT 1 FROM sites WHERE id = column1)
+           ON CONFLICT (site_id, day, kind, dim, value) DO UPDATE SET count = excluded.count`
+        )
+        .bind(
+          ...some.flatMap((row) => [
+            row.siteId,
+            row.day,
+            row.kind,
+            row.dim,
+            row.value,
+            row.count,
+          ])
+        )
+    );
+  }
   let written = 0;
-  for (let i = 0; i < statements.length; i += 50) {
-    const results = await db.batch(statements.slice(i, i + 50));
+  for (let i = 0; i < statements.length; i += STATEMENTS_PER_BATCH) {
+    const results = await db.batch(
+      statements.slice(i, i + STATEMENTS_PER_BATCH)
+    );
     written += results.reduce((n, r) => n + (r.meta?.changes ?? 0), 0);
   }
   return written;

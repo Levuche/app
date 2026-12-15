@@ -13,7 +13,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { buildbase } from '@/lib/buildbase-config';
 import { appUrl } from '@/lib/site';
 import { agentSkill } from '@/lib/agent-discovery';
-import { agentCallsUsedUp } from '@/lib/limiters';
+import { agentCallsUsedUp, creatorAgentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket } from '@/lib/sites';
 import { agentRevocations } from './revocations';
 import { agentTools, BUILTIN_TOOLS, MCP_PATH, MCP_SERVER } from './catalog';
@@ -141,15 +141,19 @@ export async function agentStack(): Promise<AgentStack | null> {
           files: await fileBucket().catch(() => undefined),
         }),
         // AGENT_LIMITER: calls a minute per creator and agent, so one agent
-        // in a loop can't wear the app down. Off the Worker, no limit.
+        // in a loop can't wear the app down; AGENT_USER_LIMITER: the same
+        // for all of a creator's agents together, so several at once can't
+        // multiply it. Off the Worker, no limit.
         rateLimit: async (auth) => {
           const clientId = auth?.claims?.client_id;
           if (!auth?.userId) return true;
-          return (await agentCallsUsedUp(
-            `${auth.userId}:${typeof clientId === 'string' ? clientId : ''}`
-          ))
-            ? { ok: false, retryAfter: 60 }
-            : true;
+          const [agent, creator] = await Promise.all([
+            agentCallsUsedUp(
+              `${auth.userId}:${typeof clientId === 'string' ? clientId : ''}`
+            ),
+            creatorAgentCallsUsedUp(auth.userId),
+          ]);
+          return agent || creator ? { ok: false, retryAfter: 60 } : true;
         },
         // The agent sees a tool's own message; anything else (a database
         // or Buildbase error) stays in the logs.
