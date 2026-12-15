@@ -1,31 +1,33 @@
 'use client';
 
 import {
-  type PaymentStatus,
   type SaleView,
   sellerMayRefund,
   useRefundSale,
-  useSales,
 } from '@buildbase/sdk/react';
-import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { LocalTime } from '@/components/local-time';
 import { useToast } from '@/components/app-ui/toast';
 import {
   Table,
   TableBody,
   TableCell,
-  TableEmpty,
   TableFrame,
-  TableHead,
   TableHeader,
-  TableLoading,
   TableRow,
 } from '@/components/data-table/table';
 import { DialogActions, Sheet } from '@/components/sheet';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
-import { readSale, readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
+import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
+import { orderNumber } from '@/lib/selling/orders-view';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const WORDS = CREATOR_SELLING_WORDS.ordersTable;
@@ -33,11 +35,8 @@ const STANDING = CREATOR_SELLING_WORDS.sales.standing;
 const hint = 'text-lv-text-2 text-app-small m-0';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
-/** Orders a page of the table holds. */
-const PER_PAGE = 25;
-const PARAM = 'order';
-const FILTERS = ['all', 'paid', 'partially_refunded', 'refunded'] as const;
-type Filter = (typeof FILTERS)[number];
+/** The order the sheet shows, in the address. */
+export const ORDER_PARAM = 'order';
 
 const money = (amount: number, currency: string) =>
   formatPrice({ amount, currency });
@@ -48,49 +47,48 @@ const standingWords = (standing: string) =>
 /** The address with `?order=` set to `id`, or without it. */
 function addressFor(id: string | null): string {
   const url = new URL(window.location.href);
-  if (id) url.searchParams.set(PARAM, id);
-  else url.searchParams.delete(PARAM);
+  if (id) url.searchParams.set(ORDER_PARAM, id);
+  else url.searchParams.delete(ORDER_PARAM);
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
 /*
- * The seller's orders (#1036), one table on the Sales screen and on
- * Settings > Selling's Orders tab: product, buyer, date, amount and
- * status, newest first, 25 a page, from Buildbase's list of the
- * workspace's sales. Orders never paid aren't sales and don't show
- * (readSale). A row opens an order sheet: what was bought, who it went to,
- * the money and Refund. The sheet's order is in the address (`?order=`).
+ * The rows of Selling > Orders (#1065) and the order sheet. The screen
+ * reads every order on the server, searches, filters, sorts and pages them
+ * (ordersShown) and draws the toolbar, the sorting headers and the pages;
+ * this draws the page of rows it hands over, each one a button that opens
+ * the order in a sheet (`?order=`). `opened` is the order the address
+ * names, from all of them, so one on another page still opens.
  *
  * Buyers' names and emails are only for the owner and admins (`seeSales`,
- * checked by the page that shows this); Buildbase checks
- * `workspace:selling:view` on the read and `workspace:selling:manage` on a
- * refund. `canRefund` (`sell`) only hides what they couldn't do anyway.
+ * checked by the screen); Buildbase checks `workspace:selling:view` on the
+ * read and `workspace:selling:manage` on a refund. `canRefund` (`sell`)
+ * only hides what they couldn't do anyway.
  */
 export function OrdersTable({
   workspaceId,
   canRefund,
+  rows,
+  opened,
+  head,
+  toolbar,
+  footer,
+  empty,
 }: {
   workspaceId: string;
   canRefund: boolean;
+  rows: SaleDetail[];
+  opened: SaleDetail | null;
+  head: ReactNode;
+  toolbar: ReactNode;
+  footer: ReactNode;
+  /** The row an empty page shows (a TableEmpty), when `rows` is empty. */
+  empty: ReactNode;
 }) {
-  const [filter, setFilter] = useState<Filter>('all');
-  const [page, setPage] = useState(1);
+  const router = useRouter();
   const params = useSearchParams();
-  const open = params.get(PARAM) || null;
+  const open = params.get(ORDER_PARAM) || null;
   const pushed = useRef(false);
-
-  const { sales, hasNextPage, loading, error, refetch, replace } = useSales(
-    workspaceId,
-    {
-      page,
-      limit: PER_PAGE,
-      paymentStatus: filter === 'all' ? undefined : (filter as PaymentStatus),
-    }
-  );
-  const rows = sales.flatMap((sale) => {
-    const row = readSale(sale);
-    return row ? [row] : [];
-  });
 
   const show = useCallback((id: string) => {
     window.history.pushState(null, '', addressFor(id));
@@ -103,100 +101,37 @@ export function OrdersTable({
     } else window.history.replaceState(null, '', addressFor(null));
   }, []);
 
-  const toolbar = (
-    <label className="flex min-w-0 items-center gap-2">
-      <span className="font-semibold">{WORDS.filter}</span>
-      <select
-        value={filter}
-        onChange={(event) => {
-          setFilter(event.target.value as Filter);
-          setPage(1);
-        }}
-        className="border-lv-line bg-lv-surface rounded-app-md min-h-10 border px-3"
-        data-orders-filter
-      >
-        {FILTERS.map((one) => (
-          <option key={one} value={one}>
-            {WORDS.filters[one]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
-  const footer =
-    page > 1 || hasNextPage ? (
-      <div className="flex items-center justify-between gap-2">
-        <span className={hint}>{WORDS.page(page)}</span>
-        <span className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((n) => Math.max(1, n - 1))}
-            className={buttonClasses('outline')}
-          >
-            {WORDS.previous}
-          </button>
-          <button
-            type="button"
-            disabled={!hasNextPage || loading}
-            onClick={() => setPage((n) => n + 1)}
-            className={buttonClasses('outline')}
-          >
-            {WORDS.next}
-          </button>
-        </span>
-      </div>
-    ) : null;
+  const listed =
+    rows.find((row) => row.id === open) ??
+    (opened && opened.id === open ? opened : null);
 
   return (
     <div data-orders-table className="flex min-w-0 flex-col gap-3">
-      <p className="m-0">{WORDS.lead}</p>
       {/* Buyers' names and emails: never in session recordings. */}
       <div data-clarity-mask="true" className="min-w-0">
         <TableFrame toolbar={toolbar} footer={footer}>
           <Table label={WORDS.label} stack>
             <TableHeader>
-              <TableRow>
-                <TableHead>{WORDS.columns.product}</TableHead>
-                <TableHead>{WORDS.columns.buyer}</TableHead>
-                <TableHead>{WORDS.columns.date}</TableHead>
-                <TableHead numeric>{WORDS.columns.amount}</TableHead>
-                <TableHead>{WORDS.columns.status}</TableHead>
-              </TableRow>
+              <TableRow>{head}</TableRow>
             </TableHeader>
-            {loading && rows.length === 0 ? (
-              <TableLoading columns={5} rows={3} />
-            ) : (
-              <TableBody>
-                {error ? (
-                  <TableEmpty
-                    colSpan={5}
-                    kind="error"
-                    title={WORDS.cantLoad}
-                    actions={
-                      <button
-                        type="button"
-                        onClick={() => void refetch()}
-                        className={buttonClasses('outline')}
-                      >
-                        {WORDS.tryAgain}
-                      </button>
-                    }
-                  />
-                ) : rows.length === 0 ? (
-                  <TableEmpty
-                    colSpan={5}
-                    kind={filter === 'all' ? 'first-use' : 'no-results'}
-                    title={filter === 'all' ? WORDS.none : WORDS.noMatch}
-                  >
-                    {filter === 'all' ? WORDS.noneLead : WORDS.noMatchLead}
-                  </TableEmpty>
-                ) : (
-                  rows.map((row) => {
+            <TableBody>
+              {rows.length === 0
+                ? empty
+                : rows.map((row) => {
                     const title = row.title || WORDS.untitled;
                     return (
                       <TableRow key={row.id} data-sale={row.id}>
+                        <TableCell
+                          label={WORDS.columns.date}
+                          className="whitespace-nowrap"
+                        >
+                          <LocalTime iso={row.at} />
+                        </TableCell>
+                        <TableCell label={WORDS.columns.order}>
+                          <span className="text-lv-text-2 font-mono text-[0.8125rem] tracking-wide">
+                            {orderNumber(row.id)}
+                          </span>
+                        </TableCell>
                         <TableCell>
                           <button
                             type="button"
@@ -218,26 +153,32 @@ export function OrdersTable({
                           <span className="[overflow-wrap:anywhere]">
                             {row.buyer.name ??
                               CREATOR_SELLING_WORDS.sales.noName}
-                            {row.buyer.email ? (
-                              <>
-                                <br />
-                                <a
-                                  className={link}
-                                  href={`mailto:${row.buyer.email}`}
-                                >
-                                  {row.buyer.email}
-                                </a>
-                              </>
-                            ) : null}
                           </span>
                         </TableCell>
-                        <TableCell label={WORDS.columns.date}>
-                          <LocalTime iso={row.at} />
+                        <TableCell label={WORDS.columns.email}>
+                          {row.buyer.email ? (
+                            <a
+                              className={`${link} font-normal [overflow-wrap:anywhere]`}
+                              href={`mailto:${row.buyer.email}`}
+                            >
+                              {row.buyer.email}
+                            </a>
+                          ) : (
+                            <span className="text-lv-text-3">
+                              {WORDS.sheet.noEmail}
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell label={WORDS.columns.amount} numeric>
                           {money(row.total, row.currency)}
                         </TableCell>
-                        <TableCell label={WORDS.columns.status}>
+                        <TableCell label={WORDS.columns.yours} numeric>
+                          {money(row.sellerAmount, row.currency)}
+                        </TableCell>
+                        <TableCell
+                          label={WORDS.columns.status}
+                          data-order-status={row.standing}
+                        >
                           {standingWords(row.standing)}
                           {row.refunded && row.standing !== 'refunded' ? (
                             <span className="text-lv-text-2">
@@ -250,10 +191,8 @@ export function OrdersTable({
                         </TableCell>
                       </TableRow>
                     );
-                  })
-                )}
-              </TableBody>
-            )}
+                  })}
+            </TableBody>
           </Table>
         </TableFrame>
       </div>
@@ -261,12 +200,9 @@ export function OrdersTable({
         workspaceId={workspaceId}
         canRefund={canRefund}
         id={open}
-        listed={sales.find((sale) => sale._id === open) ?? null}
+        listed={listed}
         onClose={close}
-        onRefunded={(sale) => {
-          replace(sale);
-          void refetch();
-        }}
+        onRefunded={() => router.refresh()}
       />
     </div>
   );
@@ -274,8 +210,8 @@ export function OrdersTable({
 
 /**
  * One order in a sheet: what was bought, who it went to, the money and
- * Refund. It shows the order as the table listed it; an order opened by
- * its address and not on this page of the table says it can't show it.
+ * Refund. It shows the order as the screen read it; an order the
+ * address names that the screen didn't read says it can't show it.
  */
 function OrderSheet({
   workspaceId,
@@ -288,14 +224,15 @@ function OrderSheet({
   workspaceId: string;
   canRefund: boolean;
   id: string | null;
-  listed: SaleView | null;
+  listed: SaleDetail | null;
   onClose: () => void;
-  onRefunded: (sale: SaleView) => void;
+  onRefunded: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [kept, setKept] = useState<SaleView | null>(null);
-  const sale = listed ?? (kept && kept._id === id ? kept : null);
-  const detail = sale ? readSaleDetail(sale) : null;
+  // After a refund, the order as Buildbase answered it, until the screen
+  // reads them all again.
+  const [kept, setKept] = useState<SaleDetail | null>(null);
+  const detail = kept && kept.id === id ? kept : listed;
 
   useEffect(() => {
     const el = dialog.current;
@@ -318,7 +255,7 @@ function OrderSheet({
         if (id) onClose();
       }}
     >
-      {!id ? null : !detail || !sale ? (
+      {!id ? null : !detail ? (
         <p className={hint} data-order-sheet-missing>
           {WORDS.sheet.cantLoad}
         </p>
@@ -327,11 +264,11 @@ function OrderSheet({
           key={detail.id}
           workspaceId={workspaceId}
           canRefund={canRefund}
-          sale={sale}
           detail={detail}
           onRefunded={(next) => {
-            setKept(next);
-            onRefunded(next);
+            const read = readSaleDetail(next);
+            if (read) setKept(read);
+            onRefunded();
           }}
         />
       )}
@@ -342,13 +279,11 @@ function OrderSheet({
 function OrderDetail({
   workspaceId,
   canRefund,
-  sale,
   detail,
   onRefunded,
 }: {
   workspaceId: string;
   canRefund: boolean;
-  sale: SaleView;
   detail: SaleDetail;
   onRefunded: (sale: SaleView) => void;
 }) {
@@ -471,7 +406,10 @@ function OrderDetail({
         <h3 className={head}>{WORDS.sheet.refund}</h3>
         {detail.refundable <= 0 ? (
           <p className={hint}>{WORDS.sheet.nothingLeft}</p>
-        ) : !sellerMayRefund(sale) ? (
+        ) : !sellerMayRefund({ shape: detail.shape } as Pick<
+            SaleView,
+            'shape'
+          >) ? (
           <p className={hint}>{WORDS.sheet.platformRefunds}</p>
         ) : !canRefund ? (
           <p className={hint}>{WORDS.sheet.notYours}</p>

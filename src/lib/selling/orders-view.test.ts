@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  orderNumber,
+  ordersCsv,
+  ordersShown,
+  orderTexts,
+} from './orders-view.ts';
+import type { SaleDetail } from './sales.ts';
+
+/** An order as the screen reads it; made up. */
+const order = (n: number, over: Partial<SaleDetail> = {}): SaleDetail => ({
+  id: `00000000000000000000000${n}`.slice(-24),
+  at: `2026-12-0${n}T04:00:00.000Z`,
+  standing: 'paid',
+  title: `Product ${n}`,
+  more: 0,
+  buyer: { name: `Buyer ${n}`, email: `buyer${n}@example.com` },
+  total: n * 100,
+  refunded: 0,
+  currency: 'usd',
+  lines: [
+    {
+      key: 'l1',
+      title: `Product ${n}`,
+      variant: null,
+      typeKey: 'download',
+      quantity: 1,
+      total: n * 100,
+      refunded: 0,
+    },
+  ],
+  appFee: n * 4,
+  sellerAmount: n * 96,
+  refundable: n * 100,
+  refunds: [],
+  shape: 'storefront',
+  ...over,
+});
+
+const STANDING: Record<string, string> = {
+  paid: 'Paid',
+  refunded: 'Refunded',
+  'partly-refunded': 'Partly refunded',
+};
+const words = {
+  standing: (standing: string) => STANDING[standing] ?? standing,
+  money: (amount: number) => `$${(amount / 100).toFixed(2)}`,
+};
+
+const query = (over: Record<string, unknown> = {}) => ({
+  q: '',
+  state: '',
+  page: 1,
+  rest: {},
+  ...over,
+});
+
+const orders = [
+  order(1),
+  order(2, {
+    standing: 'refunded',
+    refunded: 200,
+    buyer: { name: null, email: 'zoe@example.com' },
+  }),
+  order(3, {
+    title: 'Presets',
+    lines: [
+      {
+        key: 'l',
+        title: 'Presets',
+        variant: 'Large',
+        typeKey: 'download',
+        quantity: 2,
+        total: 300,
+        refunded: 0,
+      },
+    ],
+  }),
+];
+const ids = (shown: { page: { rows: SaleDetail[] } }) =>
+  shown.page.rows.map((one) => one.id.slice(-1));
+
+test('an order is named by the end of its id, in capitals', () => {
+  assert.equal(orderNumber('6b20e1f14a0032cfc004dda8'), 'C004DDA8');
+});
+
+test('an order is found by its buyer, email, number, product, money, status or day (#1065)', () => {
+  const texts = orderTexts(orders[2], words).join(' ');
+  for (const one of [
+    'Buyer 3',
+    'buyer3@example.com',
+    'Presets',
+    'Large',
+    '$3.00',
+    '$2.88',
+    'Paid',
+    '2026-12-03',
+    '3 December 2026',
+    orderNumber(orders[2].id),
+  ])
+    assert.ok(texts.includes(one), one);
+  assert.deepEqual(ids(ordersShown(orders, query({ q: 'zoe@' }), words)), [
+    '2',
+  ]);
+  assert.deepEqual(
+    ids(ordersShown(orders, query({ q: 'large presets' }), words)),
+    ['3']
+  );
+  assert.deepEqual(
+    ids(ordersShown(orders, query({ q: 'december 2026 refunded' }), words)),
+    ['2']
+  );
+  assert.deepEqual(ids(ordersShown(orders, query({ q: 'nobody' }), words)), []);
+});
+
+test('newest first, filtered by standing, counted from the search, and any column sorts', () => {
+  assert.deepEqual(ids(ordersShown(orders, query(), words)), ['3', '2', '1']);
+  const refunded = ordersShown(orders, query({ state: 'refunded' }), words);
+  assert.deepEqual(ids(refunded), ['2']);
+  assert.equal(refunded.counts[''], 3);
+  assert.equal(refunded.counts.paid, 2);
+  assert.equal(refunded.counts.refunded, 1);
+  assert.equal(refunded.counts.disputed, 0);
+  assert.equal(
+    ordersShown(orders, query({ state: 'shipped' }), words).state,
+    ''
+  );
+  assert.deepEqual(
+    ids(ordersShown(orders, query({ rest: { sort: 'amount' } }), words)),
+    ['1', '2', '3']
+  );
+  // No name goes last, whichever way.
+  assert.deepEqual(
+    ids(ordersShown(orders, query({ rest: { sort: '-buyer' } }), words)),
+    ['3', '1', '2']
+  );
+  assert.deepEqual(
+    ids(ordersShown(orders, query({ rest: { sort: 'nonsense' } }), words)),
+    ['3', '2', '1']
+  );
+});
+
+test('orders are cut into pages, and every match is kept for the download', () => {
+  const many = Array.from({ length: 9 }, (_, i) => order(i + 1));
+  const shown = ordersShown(many, query({ page: 2 }), words, 4);
+  assert.equal(shown.page.rows.length, 4);
+  assert.equal(shown.page.page, 2);
+  assert.equal(shown.page.pages, 3);
+  assert.equal(shown.matched.length, 9);
+});
+
+test('the CSV has a row an order, with its lines, buyer and money', () => {
+  const lines = ordersCsv([orders[2]], words)
+    .replace(/^﻿/, '')
+    .trim()
+    .split(/\r?\n/);
+  assert.match(lines[0], /^Order,Paid at \(UTC\),Products,Buyer,Email,Status,/);
+  assert.equal(
+    lines[1],
+    `${orders[2].id},2026-12-03T04:00:00.000Z,"Presets, Large × 2",Buyer 3,buyer3@example.com,Paid,USD,$3.00,$0.00,$2.88`
+  );
+});

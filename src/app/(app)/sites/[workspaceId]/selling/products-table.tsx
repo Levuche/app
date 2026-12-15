@@ -12,8 +12,8 @@ import {
   useSellerStats,
 } from '@buildbase/sdk/react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useToast } from '@/components/app-ui/toast';
 import {
   Table,
@@ -21,21 +21,31 @@ import {
   TableCell,
   TableEmpty,
   TableFrame,
-  TableHead,
   TableHeader,
   TableLoading,
   TableRow,
 } from '@/components/data-table/table';
+import {
+  type TableFilter,
+  TableFilters,
+  TablePagination,
+  TableSearch,
+  TableSortHead,
+} from '@/components/data-table/table-controls';
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
 import { DOWNLOAD_TYPE } from '@/lib/selling/download-files';
 import {
   type PageSection,
-  PRODUCTS_PER_PAGE,
+  PRODUCT_COLUMNS,
+  PRODUCT_STATES,
+  PRODUCTS_READ_MAX,
   productRows,
+  productsShown,
   soldByItem,
   soldSince,
 } from '@/lib/selling/product-rows';
+import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
 
@@ -62,10 +72,12 @@ const sectionPath = (workspaceId: string, blockId: string) =>
   `/sites/${workspaceId}/edit?block=${encodeURIComponent(blockId)}`;
 
 /*
- * Settings > Selling's Products tab (#1035): one table of the seller's
+ * Selling > Products (#1035, #1065): one table of the seller's
  * products from Buildbase (its list of the workspace's own items), with
  * each one's price, status, the sections of the page that show it and how
- * many it sold in the last 12 months. Opening a row, or New product, opens
+ * many it sold in the last 12 months, searched by any of those, filtered
+ * by status, sorted by any column and 25 a page, in the app's own table
+ * and its address. Opening a row, or New product, opens
  * a sheet with Buildbase's own product form (ItemEditor: save, publish,
  * unlist, delete) and, for a download, the files buyers get. The sheet's
  * product is in the address (`?product=`), so Back closes it and a link
@@ -87,23 +99,20 @@ export function ProductsTable({
   canManage: boolean;
   onPage: Record<string, PageSection[]>;
 }) {
-  const [typed, setTyped] = useState('');
-  const [q, setQ] = useState('');
-  const [page, setPage] = useState(1);
-  // The sheet's product is in the address (`?product=`): Next keeps its
-  // search params in step with pushState, so Back closes the sheet.
+  // Search, filter, sort and page are in the address (?q=&state=&sort=
+  // &page=), the app's table controls change it; the sheet's product is
+  // there too (`?product=`): Next keeps its search params in step with
+  // pushState, so Back closes the sheet.
   const params = useSearchParams();
+  const base = usePathname();
   const open: Open = params.get(PARAM) || null;
+  const query = useMemo(() => {
+    const read = readTableQuery(Object.fromEntries(params.entries()));
+    const rest = { ...read.rest };
+    delete rest[PARAM];
+    return { ...read, rest };
+  }, [params]);
   const pushed = useRef(false);
-
-  // Search as they type, once they stop for a moment.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQ(typed.trim());
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [typed]);
 
   const show = useCallback((next: Open) => {
     window.history.pushState(null, '', addressFor(next));
@@ -122,9 +131,11 @@ export function ProductsTable({
     } else window.history.replaceState(null, '', addressFor(null));
   }, []);
 
+  // Every product at once (up to PRODUCTS_READ_MAX), so search, filters and
+  // sorting cover all of them, not one of Buildbase's pages.
   const { items, hasNextPage, loading, error, refetch } = useSellerItems(
     workspaceId,
-    { q: q || undefined, page, limit: PRODUCTS_PER_PAGE }
+    { page: 1, limit: PRODUCTS_READ_MAX }
   );
   const range = useMemo(() => {
     const now = new Date();
@@ -141,83 +152,97 @@ export function ProductsTable({
     sold,
     words: PRICE,
   });
-  const typeName = (key: string) =>
-    itemTypes.find((one) => one.key === key)?.name ?? key;
+  const words = {
+    type: (key: string) =>
+      itemTypes.find((one) => one.key === key)?.name ?? key,
+    status: (status: string) => WORDS.statuses[status] ?? status,
+  };
+  const shown = productsShown(rows, query, words);
+  const kept = { ...query, state: shown.state };
+  const filters: TableFilter[] = [
+    { key: '', label: WORDS.all, count: shown.counts[''] },
+    ...PRODUCT_STATES.filter(
+      (state) => shown.counts[state] > 0 || state === shown.state
+    ).map((state) => ({
+      key: state,
+      label: WORDS.statuses[state] ?? state,
+      count: shown.counts[state],
+    })),
+  ];
+  const searched = Boolean(query.q || shown.state);
 
   const toolbar = (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <label className="min-w-0 flex-1">
-        <span className="sr-only">{WORDS.search}</span>
-        <input
-          type="search"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          placeholder={WORDS.search}
-          className="border-lv-line bg-lv-surface rounded-app-md min-h-10 w-full min-w-0 border px-3"
-          data-products-search
+    <div className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <TableSearch
+          query={kept}
+          label={WORDS.search}
+          placeholder={WORDS.searchHint}
         />
-      </label>
-      {canManage ? (
-        <button
-          type="button"
-          onClick={() => show(NEW)}
-          className={buttonClasses('primary')}
-          data-products-new
-        >
-          {WORDS.newProduct}
-        </button>
+        {canManage ? (
+          <button
+            type="button"
+            onClick={() => show(NEW)}
+            className={buttonClasses('primary')}
+            data-products-new
+          >
+            {WORDS.newProduct}
+          </button>
+        ) : null}
+      </div>
+      <TableFilters
+        base={base}
+        query={kept}
+        filters={filters}
+        label={WORDS.filtersLabel}
+      />
+    </div>
+  );
+
+  const footer = (
+    <div className="flex flex-col gap-1">
+      <TablePagination
+        base={base}
+        query={kept}
+        shown={shown.page}
+        noun={WORDS.noun}
+      />
+      {hasNextPage ? (
+        <p className={hint} data-products-more>
+          {WORDS.more(rows.length)}
+        </p>
       ) : null}
     </div>
   );
 
-  const footer =
-    page > 1 || hasNextPage ? (
-      <div className="flex items-center justify-between gap-2">
-        <span className={hint}>{WORDS.page(page)}</span>
-        <span className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((n) => Math.max(1, n - 1))}
-            className={buttonClasses('outline')}
-          >
-            {WORDS.previous}
-          </button>
-          <button
-            type="button"
-            disabled={!hasNextPage || loading}
-            onClick={() => setPage((n) => n + 1)}
-            className={buttonClasses('outline')}
-          >
-            {WORDS.next}
-          </button>
-        </span>
-      </div>
-    ) : null;
-
   return (
     <div data-products-table className="flex min-w-0 flex-col gap-3">
-      <p className="m-0">{WORDS.lead}</p>
       {!canManage ? <p className={hint}>{WORDS.readOnly}</p> : null}
       <TableFrame toolbar={toolbar} footer={footer}>
         <Table label={WORDS.label} stack>
           <TableHeader>
             <TableRow>
-              <TableHead>{WORDS.columns.product}</TableHead>
-              <TableHead>{WORDS.columns.type}</TableHead>
-              <TableHead numeric>{WORDS.columns.price}</TableHead>
-              <TableHead>{WORDS.columns.status}</TableHead>
-              <TableHead>{WORDS.columns.onPage}</TableHead>
-              <TableHead numeric>{WORDS.columns.sold}</TableHead>
+              {PRODUCT_COLUMNS.map((column) => (
+                <TableSortHead
+                  key={column}
+                  label={WORDS.columns[column]}
+                  column={column}
+                  sort={shown.sort}
+                  base={base}
+                  query={kept}
+                  numeric={column === 'price' || column === 'sold'}
+                  firstDesc={column === 'price' || column === 'sold'}
+                />
+              ))}
             </TableRow>
           </TableHeader>
           {loading && rows.length === 0 ? (
-            <TableLoading columns={6} rows={3} />
+            <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
           ) : (
             <TableBody>
               {error ? (
                 <TableEmpty
-                  colSpan={6}
+                  colSpan={PRODUCT_COLUMNS.length}
                   kind="error"
                   title={WORDS.cantLoad}
                   actions={
@@ -230,16 +255,20 @@ export function ProductsTable({
                     </button>
                   }
                 />
-              ) : rows.length === 0 ? (
+              ) : shown.page.rows.length === 0 ? (
                 <TableEmpty
-                  colSpan={6}
-                  kind={q ? 'no-results' : 'first-use'}
-                  title={q ? WORDS.noMatch : WORDS.none}
+                  colSpan={PRODUCT_COLUMNS.length}
+                  kind={rows.length ? 'no-results' : 'first-use'}
+                  title={rows.length ? WORDS.noMatch : WORDS.none}
                 >
-                  {q ? WORDS.noMatchLead : WORDS.noneLead}
+                  {rows.length
+                    ? searched
+                      ? WORDS.noMatchLead
+                      : null
+                    : WORDS.noneLead}
                 </TableEmpty>
               ) : (
-                rows.map((row) => {
+                shown.page.rows.map((row) => {
                   const title = row.title || WORDS.untitled;
                   return (
                     <TableRow key={row.id} data-product-row={row.id}>
@@ -255,7 +284,7 @@ export function ProductsTable({
                         </button>
                       </TableCell>
                       <TableCell label={WORDS.columns.type}>
-                        {typeName(row.typeKey)}
+                        {words.type(row.typeKey)}
                       </TableCell>
                       <TableCell label={WORDS.columns.price} numeric>
                         {row.price || (

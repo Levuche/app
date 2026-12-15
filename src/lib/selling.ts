@@ -43,7 +43,12 @@ import {
 } from './selling/gates.ts';
 import type { OwnedPacks } from './packs.ts';
 import { sellingRecords } from './selling/records.ts';
-import { readSalesPage, type SalesPage } from './selling/sales.ts';
+import {
+  readSaleDetail,
+  readSalesPage,
+  type SaleDetail,
+  type SalesPage,
+} from './selling/sales.ts';
 import { sectionName } from './section-menu.ts';
 import {
   type TermsChangeCard,
@@ -392,6 +397,55 @@ export async function readSales({
   const read = readSalesPage(await answer.json());
   if (!read) throw new SellingUnreadable('the sales', 'shape');
   return read;
+}
+
+/**
+ * Every paid order of the workspace, newest first, as their sheets show
+ * them (#1065): Buildbase's sales list takes no search, so Selling >
+ * Orders reads them whole and searches, filters and sorts them itself.
+ * Up to `max` orders (50 a page); `more` when there were more than that.
+ * Read as the creator's session: Buildbase checks
+ * `workspace:selling:view` again. Nothing is kept.
+ */
+export async function readAllSales({
+  serverUrl,
+  sessionId,
+  workspaceId,
+  max,
+  fetchFn = fetch,
+}: {
+  serverUrl: string;
+  sessionId: string | null | undefined;
+  workspaceId: string;
+  max: number;
+  fetchFn?: typeof fetch;
+}): Promise<{ orders: SaleDetail[]; more: boolean }> {
+  if (!sessionId) throw new SellingUnreadable('the sales', 'no session');
+  const orders: SaleDetail[] = [];
+  const pages = Math.max(1, Math.ceil(max / 50));
+  for (let page = 1; page <= pages; page++) {
+    const query = new URLSearchParams({ limit: '50', page: String(page) });
+    const answer = await fetchFn(
+      `${serverUrl.replace(/\/+$/, '')}/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/sales?${query}`,
+      {
+        headers: { 'x-session-id': sessionId, accept: 'application/json' },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    );
+    if (!answer.ok) throw new SellingUnreadable('the sales', answer.status);
+    const body = (await answer.json()) as {
+      docs?: unknown;
+      hasNextPage?: unknown;
+    };
+    if (!Array.isArray(body.docs))
+      throw new SellingUnreadable('the sales', 'shape');
+    for (const doc of body.docs) {
+      const order = readSaleDetail(doc);
+      if (order) orders.push(order);
+    }
+    if (body.hasNextPage !== true) return { orders, more: false };
+  }
+  return { orders, more: true };
 }
 
 /** The packs seam's answer when the caller didn't say: none owned. */

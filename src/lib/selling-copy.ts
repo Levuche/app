@@ -379,7 +379,7 @@ export const CREATOR_SELLING_WORDS = {
       orders: {
         name: 'Orders',
         intro:
-          'Everything bought from your page, newest first. Open an order to see it or refund it. We read these fresh each time and don’t keep a copy.',
+          'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
       },
       payouts: {
         name: 'Payouts',
@@ -395,6 +395,12 @@ export const CREATOR_SELLING_WORDS = {
       },
     },
     left: 'Still to set up',
+    latest: {
+      title: 'Latest orders',
+      all: 'See all orders',
+      none: 'No orders yet. They show here as soon as a buyer pays.',
+      cantLoad: 'Can’t show your latest orders right now.',
+    },
   },
 
   /**
@@ -451,9 +457,19 @@ export const CREATOR_SELLING_WORDS = {
   /** The Products tab's table and a product's sheet (#1035). */
   productsTable: {
     label: 'Your products',
-    lead: 'Every product you sell. Open one to change it, put it on sale or add the files a buyer downloads.',
     search: 'Search products',
+    searchHint: 'Name, type, price, status or section',
     newProduct: 'New product',
+    filtersLabel: 'Show products',
+    all: 'All',
+    statuses: {
+      published: 'On sale',
+      unlisted: 'Link only',
+      draft: 'Draft',
+      pending_review: 'Waiting for review',
+      rejected: 'Not approved',
+      archived: 'Archived',
+    } as Record<string, string>,
     columns: {
       product: 'Product',
       type: 'Type',
@@ -462,6 +478,9 @@ export const CREATOR_SELLING_WORDS = {
       onPage: 'On your page',
       sold: 'Sold (12 months)',
     },
+    noun: 'products',
+    more: (n: number) =>
+      `Showing your first ${n} products. Search to find the others.`,
     notOnPage: 'Not on your page',
     free: 'Free',
     noPrice: 'No price yet',
@@ -470,13 +489,10 @@ export const CREATOR_SELLING_WORDS = {
     none: 'No products yet',
     noneLead:
       'Make your first product, then show it in a section of your page.',
-    noMatch: 'No products match your search',
-    noMatchLead: 'Try other words, or clear the search.',
+    noMatch: 'No products like that',
+    noMatchLead: 'Try other words, or choose All.',
     cantLoad: 'Can’t show your products right now. Try again in a moment.',
     tryAgain: 'Try again',
-    previous: 'Previous',
-    next: 'Next',
-    page: (n: number) => `Page ${n}`,
     open: (title: string) => `Open ${title}`,
     readOnly: 'Only the owner and admins can change products.',
     sheet: {
@@ -501,30 +517,36 @@ export const CREATOR_SELLING_WORDS = {
   /** The orders table, on Sales and the Orders tab, and an order's sheet (#1036). */
   ordersTable: {
     label: 'Your orders',
-    lead: 'Everything bought from your page, newest first. Open an order to see what was bought and to refund it.',
-    filter: 'Show',
+    search: 'Search orders',
+    searchHint: 'Buyer, email, order number, product, amount or date',
+    filtersLabel: 'Show orders',
     filters: {
-      all: 'All orders',
+      all: 'All',
       paid: 'Paid',
-      partially_refunded: 'Partly refunded',
+      'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
+      disputed: 'Disputed',
     },
     columns: {
+      date: 'Date',
+      order: 'Order',
       product: 'Product',
       buyer: 'Buyer',
-      date: 'Date',
-      amount: 'Amount',
+      email: 'Email',
+      amount: 'Buyer paid',
+      yours: 'You get',
       status: 'Status',
     },
+    noun: 'orders',
+    download: 'Download CSV',
+    more: (n: number) =>
+      `Showing your newest ${n.toLocaleString('en')} orders. Download them, or ask us for older ones.`,
     none: 'No orders yet',
     noneLead: 'They show here as soon as a buyer pays.',
     noMatch: 'No orders like that',
-    noMatchLead: 'Choose All orders to see the rest.',
+    noMatchLead: 'Try other words, or choose All.',
     cantLoad: 'Can’t show your orders right now. Try again in a moment.',
     tryAgain: 'Try again',
-    previous: 'Newer',
-    next: 'Older',
-    page: (n: number) => `Page ${n}`,
     open: (title: string) => `Open the order for ${title}`,
     untitled: 'An order',
     sheet: {

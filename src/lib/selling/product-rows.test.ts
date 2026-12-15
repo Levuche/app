@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../../test/load-ui.ts';
 
-const { productRows, sectionsByItem, soldByItem, soldSince } =
+const { productRows, productsShown, sectionsByItem, soldByItem, soldSince } =
   await import('./product-rows.ts');
 
 const words = {
@@ -31,6 +31,7 @@ test('a row has the title, type, status and first price in words', () => {
     typeKey: 'download',
     status: 'published',
     price: '$5',
+    amount: 500,
     onPage: [],
     sold: 0,
   });
@@ -118,4 +119,79 @@ test('units add up across an item’s variants', () => {
 
 test('the sold range starts 364 days back', () => {
   assert.equal(soldSince(new Date('2026-12-15T10:00:00Z')), '2025-12-16');
+});
+
+test('products are searched by any column, counted, filtered and sorted (#1065)', () => {
+  const rows = productRows(
+    [
+      item('a', { title: 'Wallpapers', status: 'published' }),
+      item('b', {
+        title: 'Ebook',
+        status: 'draft',
+        variants: [
+          {
+            id: 'standard',
+            prices: [{ id: 'p', mode: 'fixed', amount: 900, currency: 'usd' }],
+          },
+        ],
+      }),
+      item('c', { title: 'Presets', status: 'published', variants: [] }),
+    ],
+    {
+      onPage: { a: [{ label: 'Featured product', blockId: 's1' }] },
+      sold: { a: 3, b: 7 },
+      words,
+    }
+  );
+  const STATUS: Record<string, string> = {
+    published: 'On sale',
+    draft: 'Draft',
+  };
+  const productWords = {
+    type: (key: string) => (key === 'download' ? 'Download' : key),
+    status: (status: string) => STATUS[status] ?? status,
+  };
+  const query = (over: Record<string, unknown> = {}) => ({
+    q: '',
+    state: '',
+    page: 1,
+    rest: {},
+    ...over,
+  });
+  const titles = (shown: { page: { rows: { title: string }[] } }) =>
+    shown.page.rows.map((row) => row.title);
+  const shownBy = (over: Record<string, unknown>) =>
+    titles(productsShown(rows, query(over), productWords));
+
+  // Buildbase's order until a header sorts.
+  assert.deepEqual(shownBy({}), ['Wallpapers', 'Ebook', 'Presets']);
+  // By status words, section name and price words.
+  assert.deepEqual(shownBy({ q: 'on sale' }), ['Wallpapers', 'Presets']);
+  assert.deepEqual(shownBy({ q: 'featured' }), ['Wallpapers']);
+  assert.deepEqual(shownBy({ q: '$9' }), ['Ebook']);
+  const drafts = productsShown(rows, query({ state: 'draft' }), productWords);
+  assert.equal(drafts.state, 'draft');
+  assert.deepEqual(titles(drafts), ['Ebook']);
+  assert.equal(drafts.counts[''], 3);
+  assert.equal(drafts.counts.published, 2);
+  assert.equal(
+    productsShown(rows, query({ state: 'nonsense' }), productWords).state,
+    ''
+  );
+  // Price as money, largest first; no price last either way.
+  assert.deepEqual(shownBy({ rest: { sort: '-price' } }), [
+    'Ebook',
+    'Wallpapers',
+    'Presets',
+  ]);
+  assert.deepEqual(shownBy({ rest: { sort: 'sold' } }), [
+    'Presets',
+    'Wallpapers',
+    'Ebook',
+  ]);
+  assert.deepEqual(shownBy({ rest: { sort: 'product' } }), [
+    'Ebook',
+    'Presets',
+    'Wallpapers',
+  ]);
 });
