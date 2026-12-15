@@ -41,6 +41,29 @@ export const CREATOR_AGREEMENTS = {
 export type CreatorAgreement = keyof typeof CREATOR_AGREEMENTS;
 
 /**
+ * The Seller terms' own section for each kind of product, by Buildbase
+ * type key: levuche.com gives each one a heading anchor
+ * (`/seller-terms#downloads`, website `SELLER_TERMS_ANCHORS`). Add a kind
+ * here only once levuche.com has its section.
+ */
+export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
+  download: 'downloads',
+};
+
+/**
+ * The Seller terms on levuche.com, at the section for `typeKey` when it
+ * has one (the sale card, #189), else at the top.
+ */
+export function sellerTermsHref(websiteUrl: string, typeKey?: string): string {
+  const page = `${websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
+  const section =
+    typeKey && Object.hasOwn(SELLER_TERMS_SECTIONS, typeKey)
+      ? SELLER_TERMS_SECTIONS[typeKey]
+      : null;
+  return section ? `${page}#${section}` : page;
+}
+
+/**
  * What a buyer agrees to on /buy (buyer_consents.kind): the EU
  * digital-content waiver, by its wording version.
  */
