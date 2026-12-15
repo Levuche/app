@@ -402,6 +402,45 @@ test('pictures nothing uses are removed, once an hour old', async () => {
     assert.ok(await storedFile(db, kept.file.id));
 });
 
+test('a discarded draft’s pictures are kept while it can be put back (app#1061)', async () => {
+  const site = await newSite('files-discarded');
+  const store = siteStore(db, { workspaceId: 'files-discarded' });
+  const { bucket } = memoryBucket();
+  const tried = await upload(site.id, png(), bucket);
+  assert.ok('file' in tried);
+  const [home] = await store.pages(site.id);
+  assert.equal(await store.publish(site.id, 'creator-1', null), 1);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const block = await store.addBlock(home.id, 'site-image', {
+    src: `https://app.levuche.com/files/${tried.file.id}`,
+  });
+  assert.ok(block);
+  await db
+    .prepare(
+      "UPDATE files SET created_at = '2000-01-01T00:00:00.000Z' WHERE id = ?1"
+    )
+    .bind(tried.file.id)
+    .run();
+
+  // Discarded: nothing in the draft or a version names the picture, but
+  // the draft that does can still be put back.
+  assert.equal((await store.discardDraft(site.id, 'creator-1')).ok, true);
+  assert.equal(await sweepFiles(db, bucket, site.id), 0);
+  assert.ok(await storedFile(db, tried.file.id));
+  assert.ok(await store.discarded(site.id));
+
+  // The draft moves on: the kept draft and its picture go.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.ok(await store.addBlock(home.id, 'text', { text: 'On' }));
+  assert.equal(await sweepFiles(db, bucket, site.id), 1);
+  assert.equal(await storedFile(db, tried.file.id), null);
+  const kept = await db
+    .prepare('SELECT count(*) AS n FROM discarded_drafts WHERE site_id = ?1')
+    .bind(site.id)
+    .first<{ n: number }>();
+  assert.equal(kept?.n, 0);
+});
+
 test('a site’s own sharing picture and icon (C17) are kept while set', async () => {
   const site = await newSite('files-sharing-look');
   const store = siteStore(db, { workspaceId: 'files-sharing-look' });

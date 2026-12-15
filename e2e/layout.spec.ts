@@ -108,6 +108,82 @@ test.describe('layout', () => {
     ]);
   });
 
+  test('Discard changes on Publish, its confirm and Changes discarded hold together at every width', async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    await signInAs(page, newCreator());
+    const { id } = await livePage(page, request, 'Discard check');
+    const publish = `${APP}/sites/${id}/publish`;
+    // A draft that differs from the live version in several parts, so the
+    // sentence saying what goes back is a long one.
+    await page.goto(`${APP}/sites/${id}/edit`);
+    await page
+      .getByLabel(/^Name \(needed\)$/)
+      .fill('Discard check, renamed for the layout');
+    await expect(page.locator('[data-save]')).toHaveText('Saved');
+    await page.goto(`${APP}/sites/${id}/settings?open=footer#footer`);
+    const footer = page.locator('[data-footer-settings]');
+    await footer.getByLabel('Credits').fill('Photos by Ana');
+    await footer.getByRole('button', { name: 'Save footer' }).click();
+    await expect(footer.locator('[data-footer-status]')).toHaveText(
+      'Saved. Every page shows it once you publish.'
+    );
+
+    // The section that offers it.
+    await page.goto(publish);
+    await expect(page.locator('[data-discard-changes]')).toContainText(
+      '1 section and the footer'
+    );
+    await checkAll(page, testInfo, [publish]);
+
+    // The confirm, opened at each width.
+    const failures: string[] = [];
+    for (const [scheme, widths] of [
+      ['light', WIDTHS],
+      ['dark', DARK_WIDTHS],
+    ] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(publish, { waitUntil: 'load' });
+        await page.locator('[data-discard-changes] > button').click();
+        const dialog = page.getByRole('dialog', {
+          name: 'Discard your changes?',
+        });
+        await expect(dialog).toBeVisible();
+        // Both buttons are inside the dialog and inside the screen.
+        for (const name of ['Keep my changes', 'Discard changes']) {
+          const box = await dialog.getByRole('button', { name }).boundingBox();
+          expect(box, `${name} at ${width}`).toBeTruthy();
+          expect(box!.x, `${name} at ${width}`).toBeGreaterThanOrEqual(0);
+          expect(
+            box!.x + box!.width,
+            `${name} at ${width}`
+          ).toBeLessThanOrEqual(width);
+          expect(box!.height, `${name} at ${width}`).toBeGreaterThanOrEqual(32);
+        }
+        try {
+          await expectCleanLayout(
+            page,
+            testInfo,
+            `discard-confirm-${width}-${scheme}`,
+            { within: '#discard-changes' }
+          );
+        } catch (error) {
+          failures.push((error as Error).message.split('\n\n')[0]);
+        }
+      }
+    }
+    expect(failures, failures.join('\n\n')).toEqual([]);
+
+    // Discarded: the note with Put the changes back.
+    await page.getByRole('button', { name: 'Discard changes' }).last().click();
+    await expect(page.locator('[data-discarded-changes]')).toBeVisible();
+    await checkAll(page, testInfo, [publish]);
+  });
+
   test('the top bar fits a long page name beside Publish at every width', async ({
     page,
   }, testInfo) => {

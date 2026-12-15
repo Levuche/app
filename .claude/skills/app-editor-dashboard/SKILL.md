@@ -2116,6 +2116,48 @@ too, and `blockProblems` stops publishing when one won't open ("The link to
 editor's sheet shows "Look over the changes" (a link here) instead of its
 form while `publishing.byAgents` (docs/AGENTS.md).
 
+### Discard changes (app#1061)
+
+- **Where**: under "Your draft", for whoever may edit (`allows('edit')`:
+  owner, admins, editors; a viewer sees neither part). `section#discard`
+  is one of two: `data-discard-changes` ("Don’t want these changes?", with
+  what goes back from `changesInWords(sinceLive.changes)`, such as "2
+  sections and the design") while the site is live and `store.sinceLive`
+  finds a difference; else `data-discarded-changes` ("Changes discarded",
+  who and when, "Put the changes back") while `store.discarded` answers.
+  Neither shows for a page never published. The editor's Update sheet
+  links here ("Discard them on Publish", `/publish#discard`).
+- **The words come from the difference, not from `hasDraftChanges`**: a
+  draft typed over and typed back has a newer `draft_changed_at` and
+  nothing to discard, so the section stays away while Publish is still
+  offered.
+- **The confirm** is `publish/discard-changes.tsx`: a `Sheet` that says the
+  version the draft goes back to and what that puts back, "Keep my
+  changes" first with the `autofocus` attribute (set in a ref, so
+  `showModal()` starts on the safe button each time), then a `PressOnce`
+  "Discard changes" in `danger-fill` ("Discarding…" while it's sent). Its
+  `key` is the draft's changed time plus `?done=`, so the dialog is a new,
+  closed one whenever the screen is drawn again; without it a refused
+  discard came back with the dialog still open over the reason.
+- **Actions** (`publish/actions.ts`, `siteAction('edit', …)`):
+  `discardChanges` sends the hidden `seen` (the `draft_changed_at` the
+  screen drew) to `store.discardDraft`; `putChangesBack` calls
+  `store.putBackDraft`. Both end in `done()`. Outcomes in `outcome.ts`:
+  `discarded`, `put-back`, `discard-changed` (the draft was saved after
+  the screen was drawn: nothing discarded), `discard-busy` (three tries,
+  each met a newer save), `discard-nothing` (already the live version, as
+  for the second of two people who discard at once) and `not-put-back`.
+  How the write is made whole is in `app-data` ("Writing the whole draft
+  at once").
+- **Not part of it**: a policy's own draft (the section says so when one
+  has changes), the contact details buyers see, products, short links and
+  the page's address. None of them is in a version.
+- **Tests**: `src/lib/draft-changes.test.ts`, `src/lib/discard-draft.test.ts`
+  (every part, a save landing during a discard, two discards at once, 60
+  sections), `e2e/publish.spec.ts` from "changes are discarded after a
+  confirm" on (phone, tablet and computer), and the three states in
+  `e2e/layout.spec.ts`.
+
 ### Selling checks on Publish (#192)
 
 - One list, `sellingGates(draft, context)` (`src/lib/selling/gates.ts`,

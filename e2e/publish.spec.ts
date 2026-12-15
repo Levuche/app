@@ -420,3 +420,347 @@ test('a viewer sees the versions but cannot publish', async ({
     page.locator('[data-version="1"]').getByRole('button')
   ).toHaveCount(0);
 });
+
+// Discard changes (#1061): the whole draft goes back to the live version,
+// after a confirm, and comes back until the draft is changed again.
+
+const NAME = /^Name \(needed\)$/;
+
+async function rename(page: Page, id: string, name: string) {
+  await page.goto(`/sites/${id}/edit`);
+  await page.getByLabel(NAME).fill(name);
+  await saved(page);
+}
+
+/** A page live as version 1 under `name`, its draft renamed since. */
+async function changedSinceLive(
+  page: Page,
+  request: APIRequestContext,
+  name: string
+) {
+  const id = await makeSite(page, name);
+  await removeEmptyBlocks(page, id);
+  await markPaid(request, id);
+  await publish(page, id);
+  await rename(page, id, `${name}, edited`);
+  return id;
+}
+
+const discardSection = (page: Page) => page.locator('[data-discard-changes]');
+const discardedSection = (page: Page) =>
+  page.locator('[data-discarded-changes]');
+const discardDialog = (page: Page) =>
+  page.getByRole('dialog', { name: 'Discard your changes?' });
+
+/** Opens the confirm; the safe button has focus. */
+async function askToDiscard(page: Page) {
+  await discardSection(page).locator('> button').click();
+  await expect(
+    discardDialog(page).getByRole('button', { name: 'Keep my changes' })
+  ).toBeFocused();
+}
+
+const confirmDiscard = (page: Page) =>
+  discardDialog(page).getByRole('button', { name: 'Discard changes' }).click();
+
+test('changes are discarded after a confirm, and can be put back', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Second thoughts');
+
+  // The editor's Update sheet leads there.
+  await page.goto(`/sites/${id}/edit`);
+  await page.locator('[data-open-publish]').click();
+  await page
+    .getByRole('dialog', { name: 'Update your page' })
+    .getByRole('link', { name: 'Discard them on Publish' })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish#discard$`));
+  await expect(discardSection(page)).toContainText(
+    'Discard them and your draft goes back to version 1, the one visitors see. That puts back 1 section.'
+  );
+  await expect(discardedSection(page)).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // The confirm says what goes back. Keeping changes nothing.
+  await askToDiscard(page);
+  await expect(discardDialog(page)).toContainText(
+    'Your draft goes back to version 1, the one visitors see. That puts back 1 section.'
+  );
+  await expectNoA11yViolations(page);
+  await discardDialog(page)
+    .getByRole('button', { name: 'Keep my changes' })
+    .click();
+  await expect(discardDialog(page)).toBeHidden();
+  await expect(discardSection(page)).toBeVisible();
+  // Escape keeps them too.
+  await askToDiscard(page);
+  await page.keyboard.press('Escape');
+  await expect(discardDialog(page)).toBeHidden();
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.getByLabel(NAME)).toHaveValue('Second thoughts, edited');
+
+  // Discarding puts the live name back, and nothing is left to publish.
+  await page.goto(`/sites/${id}/publish`);
+  await askToDiscard(page);
+  await confirmDiscard(page);
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your changes are discarded. Your draft is the live version again.'
+  );
+  await expect(
+    page.getByText('Nothing has changed since version 1.')
+  ).toBeVisible();
+  await expect(discardSection(page)).toHaveCount(0);
+  await expect(discardedSection(page)).toContainText(
+    'You discarded this draft’s changes just now. They can be put back until the draft is changed again.'
+  );
+  await expectNoA11yViolations(page);
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.getByLabel(NAME)).toHaveValue('Second thoughts');
+  await page.goto(`/sites/${id}`);
+  await expect(page.locator('[data-next="publish"]')).toHaveCount(0);
+
+  // Put back, the change is in the draft again, to publish or discard.
+  await page.goto(`/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Put the changes back' }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your changes are back in your draft.'
+  );
+  await expect(discardedSection(page)).toHaveCount(0);
+  await expect(discardSection(page)).toBeVisible();
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.getByLabel(NAME)).toHaveValue('Second thoughts, edited');
+
+  // Published, there is nothing to discard and nothing to put back.
+  await publish(page, id);
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 2 is live.'
+  );
+  await expect(discardSection(page)).toHaveCount(0);
+  await expect(discardedSection(page)).toHaveCount(0);
+});
+
+test('a discarded draft can’t be put back once the draft has changed', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Moved on');
+  await page.goto(`/sites/${id}/publish`);
+  await askToDiscard(page);
+  await confirmDiscard(page);
+  await expect(discardedSection(page)).toBeVisible();
+
+  // A second tab still offers Put back while the draft is changed.
+  const stale = await page.context().newPage();
+  await stale.goto(`/sites/${id}/publish`);
+  await expect(discardedSection(stale)).toBeVisible();
+  await rename(page, id, 'Moved on for good');
+
+  await stale.getByRole('button', { name: 'Put the changes back' }).click();
+  await expect(stale.getByRole('status').first()).toHaveText(
+    'Your draft has changed since you discarded, so those changes can’t be put back.'
+  );
+  await expect(discardedSection(stale)).toHaveCount(0);
+  // The new change is the one to discard now.
+  await expect(discardSection(stale)).toBeVisible();
+  await stale.goto(`/sites/${id}/edit`);
+  await expect(stale.getByLabel(NAME)).toHaveValue('Moved on for good');
+  await stale.close();
+});
+
+test('a discard confirmed after a teammate’s change discards nothing', async ({
+  browser,
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Shared draft');
+  const editor = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: editor, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+  const other = await (await browser.newContext()).newPage();
+  await signInAs(other, editor);
+
+  // The owner has the confirm open while the editor changes the draft.
+  await page.goto(`/sites/${id}/publish`);
+  await askToDiscard(page);
+  await rename(other, id, 'Shared draft, by the editor');
+  await confirmDiscard(page);
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your draft changed after you opened this page, so nothing was discarded. Look at what it holds now, then discard.'
+  );
+  await expect(discardDialog(page)).toBeHidden();
+  await other.reload();
+  await expect(other.getByLabel(NAME)).toHaveValue(
+    'Shared draft, by the editor'
+  );
+
+  // The owner discards what the screen shows now. The editor's screen still
+  // shows the old name, so their next save is refused and names who
+  // changed the section.
+  await askToDiscard(page);
+  await confirmDiscard(page);
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your changes are discarded. Your draft is the live version again.'
+  );
+  await other.getByLabel(NAME).fill('Shared draft, typed over');
+  await expect(other.locator('[data-save="error"]')).toHaveText(
+    /^Sam Rivera changed this section just now, so your last change wasn’t saved\./
+  );
+  await other.reload();
+  await expect(other.getByLabel(NAME)).toHaveValue('Shared draft');
+
+  // The editor sees who discarded, and may put the changes back.
+  await other.goto(`/sites/${id}/publish`);
+  await expect(discardedSection(other)).toContainText(
+    'Sam Rivera discarded this draft’s changes'
+  );
+  await other.getByRole('button', { name: 'Put the changes back' }).click();
+  await expect(other.getByRole('status').first()).toHaveText(
+    'Your changes are back in your draft.'
+  );
+  await other.context().close();
+});
+
+test('two people who discard at once: one discards, the other had nothing left', async ({
+  browser,
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Both at once');
+  const editor = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: editor, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+  const other = await (await browser.newContext()).newPage();
+  await signInAs(other, editor);
+
+  await Promise.all(
+    [page, other].map(async (one) => {
+      await one.goto(`/sites/${id}/publish`);
+      await askToDiscard(one);
+    })
+  );
+  await Promise.all(
+    [page, other].map(async (one) => {
+      await confirmDiscard(one);
+      await one.waitForURL(/[?&]done=discard/);
+    })
+  );
+  const said = await Promise.all(
+    [page, other].map((one) => one.getByRole('status').first().textContent())
+  );
+  expect(said.sort()).toEqual([
+    'There was nothing to discard: your draft already is the live version.',
+    'Your changes are discarded. Your draft is the live version again.',
+  ]);
+  // Both see the same draft, the live one, and one way to put it back.
+  for (const one of [page, other]) {
+    await one.goto(`/sites/${id}/publish`);
+    await expect(discardedSection(one)).toBeVisible();
+    await expect(discardSection(one)).toHaveCount(0);
+  }
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.getByLabel(NAME)).toHaveValue('Both at once');
+  await other.context().close();
+});
+
+test('a slow discard is sent once, and one that never arrives changes nothing', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Slow line');
+  await page.goto(`/sites/${id}/publish`);
+
+  // The request never reaches the server: nothing is discarded.
+  const isAction = (headers: Record<string, string>) =>
+    Boolean(headers['next-action']);
+  await page.route('**/*', (route) =>
+    isAction(route.request().headers()) ? route.abort() : route.continue()
+  );
+  await askToDiscard(page);
+  const lost = page.waitForEvent('requestfailed', (sent) =>
+    isAction(sent.headers())
+  );
+  await confirmDiscard(page);
+  await lost;
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.goto(`/sites/${id}/publish`);
+  await expect(discardSection(page)).toBeVisible();
+  await expect(discardedSection(page)).toHaveCount(0);
+
+  // A slow answer: the button holds and says so, so a second press can't
+  // send it again. A second discard would answer that nothing was left.
+  await page.route('**/*', async (route) => {
+    if (isAction(route.request().headers()))
+      await new Promise((done) => setTimeout(done, 2_000));
+    await route.continue();
+  });
+  await askToDiscard(page);
+  await confirmDiscard(page);
+  const busy = discardDialog(page).getByRole('button', {
+    name: 'Discarding…',
+  });
+  await expect(busy).toBeDisabled();
+  await busy.click({ force: true, timeout: 1_000 }).catch(() => {});
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your changes are discarded. Your draft is the live version again.'
+  );
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.getByLabel(NAME)).toHaveValue('Slow line');
+});
+
+test('a viewer can’t discard changes or put them back', async ({
+  browser,
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Hands off');
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+  const other = await (await browser.newContext()).newPage();
+  await signInAs(other, viewer);
+
+  await other.goto(`/sites/${id}/publish`);
+  await expect(
+    other.getByText('You can look at this page, but not change it.')
+  ).toBeVisible();
+  await expect(discardSection(other)).toHaveCount(0);
+
+  // Nor after the owner discards.
+  await page.goto(`/sites/${id}/publish`);
+  await askToDiscard(page);
+  await confirmDiscard(page);
+  await expect(discardedSection(page)).toBeVisible();
+  await other.reload();
+  await expect(discardedSection(other)).toHaveCount(0);
+  await expect(
+    other.getByRole('button', { name: 'Put the changes back' })
+  ).toHaveCount(0);
+  await other.context().close();
+});
+
+test('a page that was never published has nothing to discard', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Not live yet');
+  await removeEmptyBlocks(page, id);
+  await page.goto(`/sites/${id}/publish`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(discardSection(page)).toHaveCount(0);
+  await expect(discardedSection(page)).toHaveCount(0);
+});

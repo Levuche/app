@@ -2838,6 +2838,17 @@ export function PageEditor({
                     ? publishLabel(sellingCheck, publishWord)
                     : 'Saving your last change…'}
                 </PressOnce>
+                {published ? (
+                  <p className="text-lv-text-2 text-app-small m-0">
+                    Don’t want these changes?{' '}
+                    <Link
+                      href={`/sites/${workspaceId}/publish#discard`}
+                      className="text-lv-link font-semibold underline-offset-4 hover:underline"
+                    >
+                      Discard them on Publish
+                    </Link>
+                  </p>
+                ) : null}
               </form>
             )}
           </Sheet>

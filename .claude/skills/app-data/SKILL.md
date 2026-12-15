@@ -56,6 +56,7 @@ payment details.
 | `0042_lead_showcases`         | Leads phase 2 (numbered after dev's `0041_showcase_no_end`). `leads` gains `showcase_tested_at`, `showcase_tested_by`, `showcase_test_notes`; `lead_events` is copied into a new table (SQLite can't change a CHECK: triggers dropped first, rows copied, indexes and both triggers made again) to add the types `site_linked`, `site_unlinked`, `showcase_made`, `showcase_tested`, `share_link_made` and `via = 'system'`. The showcase, its links and its claim stay in `sites`, `showcase_links` and `showcase_claims`: `src/lib/lead-pages.ts` reads them through `leads.site_id`, so nothing is kept twice. `syncLeadShowcases` sets claimed (a `claimed` claim on the page, never over do_not_contact) and expired (showcase ended unclaimed while showcase_ready, messaged or replied) as user `system`. `showcase_for` now holds any lead platform (`platform:handle` as `lead_accounts` normalizes it).                                                   |
 | `0043_agent_request_routing`  | #786. `agent_requests` copied into a new table (SQLite can't change a CHECK) to add the `selling` group and `waiting_on` (`you`, `owner`, `owner_or_admin`, default `you`), `waiting_outside` (`stripe`, `buildbase` or NULL), `agent_name` (≤80) and `decided_by` (filled from `user_id` for decided rows); indexes made again plus `agent_requests_by_page` for a page's waiting requests. `consents` and `sale_confirmations` gain `request_id` (32 hex or NULL) and `agent_name` (≤80 or NULL) with ADD COLUMN, so their insert-only triggers stay.                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `0044_background_clips`       | app#999. `files` and `uploads` copied into new tables (SQLite can't change a CHECK) to add `video/mp4` and `video/webm`: clips for a video background are kept beside the pictures, so storage, `keptFiles`, `sweepFiles` and `purgeDeletedSites` count them. No table refers to either.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `0045_discarded_drafts`       | app#1061. `discarded_drafts` (site as key → `sites` ON DELETE CASCADE, `snapshot` JSON in a version's shape, `discarded_by`, `discarded_at`, `draft_changed_at`): the draft as it was when Discard changes put it back to the live version, one per site. It counts only while `sites.draft_changed_at` still equals its `draft_changed_at` and that is the live version's `published_at`; `sweepFiles` deletes the rest and keeps a counted one's pictures and fonts; `purgeDeletedSites` deletes its row. `agent_changes` gains `discarded_at` (NULL, or the discard that put the change back): `agentChanges` leaves those out.                                                                                                                                                                                                                                                                                                                                  |
 | `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Conventions: TEXT ids, ISO timestamps
@@ -188,6 +189,30 @@ seen)`, and on `shortLinkStore` `update(…, seen)` / `remove(…, seen)` with
   through `recordAgentChange` (`agentPart` maps the change). A new shared
   part gets its `PART` entry, a `seen` argument on its store write, and goes
   through `savePart`; `purgeDeletedSites` clears its rows.
+- Writing the whole draft at once (app#1061, Discard changes):
+  `siteStore.sinceLive(siteId)` gives the draft, the live version in the
+  draft's shape (`liveAsDraft` drops the YouTube covers copied at publish
+  and keeps the draft's own value for what an old version doesn't hold)
+  and `draftChanges` between them (`src/lib/draft-changes.ts`, pure, keyed
+  by block id). `discardDraft(siteId, by, seen?)` and `putBackDraft(siteId,
+by)` write with `draftWrites(from, to)` in **one `db.batch`**, which D1
+  runs as a transaction, and the batch's first statement is the `UNCHANGED`
+  guard: `SELECT json(CASE WHEN EXISTS (…the site with the
+draft_changed_at and live_version that were read…) THEN '1' ELSE 'the
+draft changed' END)`. When someone saved meanwhile, `json()` raises
+  "malformed JSON" and the whole batch rolls back (`stoppedAsChanged`), so
+  a discard never mixes with a save. Use the same guard for any other
+  write of many draft rows that must not land on a draft that moved. The
+  batch ends by setting `sites.draft_changed_at` itself (the live version's
+  `published_at` after a discard, now after a put back), after the
+  triggers on `pages`, `blocks` and `layouts` have set it. Changed blocks
+  get a new `updated_at`, so an editor screen still showing the old values
+  is refused (`updateBlockIf`), and each changed part is stamped in
+  `draft_saves` (`draftSaveStore.stamps`, one statement for the batch), so
+  the refusal names who discarded. `legal.contact` is never written by
+  either: it isn't part of a version. A new column that is part of the
+  draft and of `SiteSnapshot` goes into `draftChanges`, `liveAsDraft` and
+  `draftWrites`, with a line in `discard-draft.test.ts`.
 - Limits: `MAX_BLOCKS = 60`, `MAX_SHORT_LINKS = 50`.
 
 ## Handles
@@ -237,7 +262,8 @@ address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, t
 checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
 metadata out, room left). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
-version or theme names, and anything under an hour old). `keptFiles(db,
+version, theme or discarded draft that can still be put back names
+(app#1061), and anything under an hour old). `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one
 uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.
@@ -443,7 +469,7 @@ owner's call.
 ## Tests
 
 `src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts`,
-`delete-site.test.ts`, `selling/records.test.ts` run migrations
+`delete-site.test.ts`, `discard-draft.test.ts`, `selling/records.test.ts` run migrations
 into a temp dir and use `getPlatformProxy`. Files they import must run in
 plain Node (relative `.ts` imports, no Next). Plain Node can't load
 @levuche/ui on `dev` (its loader comes with app#87), so a pure helper that

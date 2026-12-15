@@ -470,6 +470,11 @@ says what's left before your page can go out, or lets you publish it with a
 note. After the first time it's called **Update your page**. See
 [Publishing your page](publishing.md).
 
+Don't want the changes you've made since your page last went live?
+**Discard them on Publish**, in the same place, opens the Publish screen,
+where you can put your whole draft back to the live version (see
+[Discard your changes](publishing.md#discard-your-changes)).
+
 ## If something goes wrong
 
 - **"Your last change didn't save. Check your connection."**: check that

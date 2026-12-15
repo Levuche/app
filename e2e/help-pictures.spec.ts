@@ -233,6 +233,18 @@ test('a picture of each main screen, for the guides', async ({
     page.getByRole('heading', { level: 1, name: 'AI agents' })
   ).toBeVisible();
   await picture(page, 'ai-agents-screen');
+
+  // Discard changes (app#1061): a change since the live version, then the
+  // part of Publish that offers to put the draft back (publishing.md).
+  await page.goto(`/sites/${id}/edit`);
+  await page.getByLabel(/^Name \(needed\)$/).fill('Corner Bakery and Café');
+  await saved(page);
+  await page.goto(`/sites/${id}/publish`);
+  await expect(page.locator('[data-discard-changes]')).toBeVisible();
+  await toTop(page, '[data-discard-changes]');
+  await mark(page, '[data-discard-changes] > button');
+  await picture(page, 'publishing-discard');
+  await unmark(page);
 });
 
 test('pictures of the own-domain screens, for its guide', async ({

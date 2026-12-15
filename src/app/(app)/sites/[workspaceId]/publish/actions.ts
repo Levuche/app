@@ -68,6 +68,54 @@ function done(
 }
 
 /**
+ * Discard changes (#1061) is a change to the draft, so it takes what
+ * editing takes (SITE_EDIT: the owner, admins and editors), checked by the
+ * same guard.
+ */
+const EDIT = { workspace: fromForm, refused: refusedByThrowing };
+
+/**
+ * Puts the whole draft back to the live version, when it's still the draft
+ * the screen showed (`seen`). The draft as it was is kept until the draft
+ * changes again, for putChangesBack.
+ */
+export const discardChanges = siteAction(
+  'edit',
+  EDIT,
+  async ({ site, userId }, form: FormData) => {
+    const workspaceId = String(form.get('workspaceId'));
+    const store = siteStore(await database(), { workspaceId });
+    const result = await store.discardDraft(
+      site.id,
+      userId,
+      String(form.get('seen') ?? '') || undefined
+    );
+    done(
+      workspaceId,
+      result.ok
+        ? 'discarded'
+        : result.reason === 'changed'
+          ? 'discard-changed'
+          : result.reason === 'busy'
+            ? 'discard-busy'
+            : 'discard-nothing'
+    );
+  }
+);
+
+/** Puts the last discarded draft back, while nothing has changed since. */
+export const putChangesBack = siteAction(
+  'edit',
+  EDIT,
+  async ({ site, userId }, form: FormData) => {
+    const workspaceId = String(form.get('workspaceId'));
+    const store = siteStore(await database(), { workspaceId });
+    const result = await store.putBackDraft(site.id, userId);
+    done(workspaceId, result.ok ? 'put-back' : 'not-put-back');
+  }
+);
+
+/**
  * Publishes the draft as the next version, when it passes every check:
  * the draft's own, then the selling checks (#192) for a page that sells or
  * has pack sections. A page of free sections publishes as before: the

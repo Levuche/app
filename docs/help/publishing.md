@@ -24,6 +24,34 @@ it (see [Working as a team](team.md)).
 Each time you publish, the page your visitors see is replaced with your
 draft, and a new version is kept.
 
+## Discard your changes
+
+Tried something in your draft and don't want it? Once your page is live,
+you can put the whole draft back to the version your visitors see. Owners,
+admins and editors can discard; a viewer can't.
+
+1. Choose **Publish**. Under **Your draft**, **Don't want these changes?**
+   says what would go back, such as "2 sections and the design".
+2. Choose **Discard changes**. Read what goes back, then choose **Discard
+   changes** again, or **Keep my changes** to leave your draft as it is.
+3. You'll see "Your changes are discarded. Your draft is the live version
+   again." Visitors notice nothing: the live page never changed.
+
+![The Publish screen, with Don't want these changes? and the Discard changes button marked](pictures/publishing-discard.png)
+
+Discarding puts back every change made since the live version went up, by
+you and by your teammates: sections added, changed or removed, their order
+and arrangement, the design, the footer, the policy links and the search
+and sharing settings. A policy's own draft and the contact details buyers
+see stay as they are.
+
+Changed your mind? **Changes discarded** on the same screen has **Put the
+changes back**. It stays until the draft is changed again, by anyone on the
+page. After that the discarded changes are gone for good.
+
+In the editor, **Update your page** has a link to it too: **Discard them on
+Publish**.
+
 ## Buy your page
 
 Building your page and sharing a [preview link](preview-link.md) are free.
@@ -65,6 +93,14 @@ pasted link adds, such as a song or a video, stay free, so no pack lists them.
 - **"We couldn't check whether this page is bought"**: nothing is charged
   or sold until we can. Reload the page in a moment.
 - **"That didn't publish."**: reload the page and try again.
+- **"Your draft changed after you opened this page, so nothing was
+  discarded."**: you or a teammate saved a change while the screen was open.
+  Look at what would go back now, then choose **Discard changes** again.
+- **"There was nothing to discard"**: your draft already is the live
+  version, for instance because a teammate discarded just before you.
+- **"Your draft has changed since you discarded, so those changes can't be
+  put back."**: a change was saved after the discard, so the discarded
+  draft is no longer kept.
 - **"Your page is taken down"**: the new version is ready, and visitors see it
   once the owner or an admin chooses **Put back online** (see
   [taking your page down](sites.md#take-your-page-down)).

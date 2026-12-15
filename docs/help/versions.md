@@ -22,6 +22,9 @@ you gets a version of your own, and the newer one is live.
 Your draft stays as it is, so the changes you're working on aren't lost.
 [Publish](publishing.md) again whenever you're ready.
 
+To put your draft back to the live version as well, see
+[Discard your changes](publishing.md#discard-your-changes).
+
 ## If something goes wrong
 
 - **There's no Go back to this one button**: you're a viewer, or your page is paused.

@@ -6,6 +6,13 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
 import { sameLook, type ShareWords, type SharingLook } from './sharing.ts';
+import {
+  changedParts,
+  type DraftChange,
+  draftChanges,
+  liveAsDraft,
+  samePages,
+} from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
@@ -400,6 +407,171 @@ export async function readDraft(
       ),
     })),
   };
+}
+
+/** What became of a write over the whole draft (discardDraft, putBackDraft). */
+export type DraftWrite =
+  | { ok: true; changes: DraftChange[] }
+  | {
+      ok: false;
+      /**
+       * `nothing`: the draft already is what it would become. `changed`:
+       * the draft isn't the one the person was shown any more. `busy`: the
+       * draft kept changing while it was read. `gone`: there's nothing to
+       * write it from (no live version, no discarded draft that still
+       * fits) or it isn't this workspace's. Nothing was written.
+       */
+      reason: 'nothing' | 'changed' | 'busy' | 'gone';
+    };
+
+/** A discarded draft that can still be put back (siteStore.discarded). */
+export interface DiscardedDraft {
+  /** The Buildbase user who discarded. */
+  by: string;
+  at: string;
+}
+
+const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+
+/**
+ * Stops a batch, and so undoes all of it, unless the site's draft and live
+ * version are still the ones the caller read (`seen`): json() refuses
+ * anything that isn't JSON, which is the only way a statement can stop the
+ * batch it's in. So a write worked out from a read of the draft lands only
+ * on that same draft, never over a save that came in between.
+ */
+const UNCHANGED = `SELECT json(CASE WHEN EXISTS (
+  SELECT 1 FROM sites WHERE id = ?2 AND workspace_id = ?1
+  AND status != 'deleted' AND draft_changed_at = ?3 AND live_version IS ?4)
+  THEN '1' ELSE 'the draft changed' END)`;
+
+/** Whether a batch stopped at UNCHANGED. */
+const stoppedAsChanged = (error: unknown) =>
+  /malformed JSON/i.test(String(error));
+
+const SCREENS = ['phone', 'tablet', 'desktop'];
+
+/**
+ * The statements that turn the draft `from` into `to`, for one batch behind
+ * UNCHANGED: only the parts that differ are written. A section both have
+ * is changed in place, so what follows it by id (its style preset, its
+ * sale) still does; one only `to` has comes back under its own id. Both
+ * must hold the same pages (samePages).
+ */
+function draftWrites(
+  db: D1Database,
+  siteId: string,
+  from: SiteSnapshot,
+  to: SiteSnapshot
+) {
+  const own = 'page_id IN (SELECT id FROM pages WHERE site_id = ?1)';
+  const before = new Map(from.pages.map((page) => [page.id, page]));
+  const statements = to.pages.flatMap((page) => {
+    const was = before.get(page.id);
+    if (!was) return [];
+    const old = new Map(
+      was.blocks.map((block, position) => [block.id, { block, position }])
+    );
+    const kept = new Set(page.blocks.map((block) => block.id));
+    return [
+      db
+        .prepare(
+          `UPDATE pages SET title = ?3, hidden = ?4, frame = ?5,
+           share_title = ?6, share_description = ?7, updated_at = ${NOW}
+           WHERE id = ?2 AND site_id = ?1 AND (title != ?3 OR hidden != ?4
+             OR frame != ?5 OR share_title IS NOT ?6
+             OR share_description IS NOT ?7)`
+        )
+        .bind(
+          siteId,
+          page.id,
+          page.title,
+          Number(page.hidden),
+          page.frame,
+          page.shareTitle ?? null,
+          page.shareDescription ?? null
+        ),
+      ...(was.blocks.some((block) => !kept.has(block.id))
+        ? [
+            db
+              .prepare(
+                `DELETE FROM blocks WHERE page_id = ?2 AND ${own}
+                 AND id NOT IN (SELECT value FROM json_each(?3))`
+              )
+              .bind(siteId, page.id, JSON.stringify([...kept])),
+          ]
+        : []),
+      ...page.blocks.flatMap((block, position) => {
+        const now = old.get(block.id);
+        const props = JSON.stringify(block.props);
+        if (
+          now &&
+          now.position === position &&
+          now.block.type === block.type &&
+          JSON.stringify(now.block.props) === props
+        )
+          return [];
+        return [
+          db
+            .prepare(
+              `INSERT INTO blocks (id, page_id, type, props, position)
+               SELECT ?3, id, ?4, ?5, ?6 FROM pages
+               WHERE id = ?2 AND site_id = ?1
+               ON CONFLICT (id) DO UPDATE SET type = excluded.type,
+                 props = excluded.props, position = excluded.position,
+                 updated_at = CASE
+                   WHEN type = excluded.type AND props = excluded.props
+                   THEN updated_at ELSE ${NEXT_UPDATED_AT} END
+               WHERE page_id = excluded.page_id`
+            )
+            .bind(siteId, page.id, block.id, block.type, props, position),
+        ];
+      }),
+      ...SCREENS.flatMap((screen) => {
+        const items = page.layouts[screen];
+        const json = items === undefined ? null : JSON.stringify(items);
+        const had = was.layouts[screen];
+        if (json === (had === undefined ? null : JSON.stringify(had)))
+          return [];
+        return [
+          json === null
+            ? db
+                .prepare(
+                  `DELETE FROM layouts WHERE page_id = ?2 AND screen = ?3
+                   AND ${own}`
+                )
+                .bind(siteId, page.id, screen)
+            : db
+                .prepare(
+                  `INSERT INTO layouts (page_id, screen, items)
+                   SELECT id, ?3, ?4 FROM pages WHERE id = ?2 AND site_id = ?1
+                   ON CONFLICT (page_id, screen) DO UPDATE
+                   SET items = excluded.items, updated_at = ${NOW}`
+                )
+                .bind(siteId, page.id, screen, json),
+        ];
+      }),
+    ];
+  });
+  const look = to.settings ?? {};
+  return [
+    ...statements,
+    db
+      .prepare(
+        `UPDATE sites SET theme = ?2, legal = ?3, tag_links = ?4,
+         share_picture = ?5, bar_color = ?6, site_icon = ?7,
+         updated_at = ${NOW} WHERE id = ?1`
+      )
+      .bind(
+        siteId,
+        JSON.stringify(to.theme),
+        JSON.stringify(to.legal ?? {}),
+        Number(Boolean(look.tagLinks)),
+        look.sharePicture ?? null,
+        look.barColor ?? null,
+        look.siteIcon ?? null
+      ),
+  ];
 }
 
 export function siteStore(
@@ -885,7 +1057,8 @@ export function siteStore(
 
     /**
      * What AI agents changed in the draft after `since` (the live version's
-     * time; null for every change), oldest first: the newest 500.
+     * time; null for every change), oldest first: the newest 500. Changes
+     * the creator has since discarded (discardDraft) are left out.
      */
     agentChanges: async (
       siteId: string,
@@ -898,6 +1071,7 @@ export function siteStore(
              block_type AS blockType, action, client_id AS clientId,
              changed_at AS changedAt FROM agent_changes
              WHERE ${OWN_SITE} AND site_id = ?2 AND changed_at > ?3
+             AND discarded_at IS NULL
              ORDER BY changed_at DESC, id DESC LIMIT 500`
           )
           .bind(workspaceId, siteId, since ?? '')
@@ -1173,6 +1347,209 @@ export function siteStore(
         .bind(workspaceId, siteId, number)
         .run();
       return meta.changes > 0;
+    },
+
+    /**
+     * The site's draft beside the live version as the draft would hold it
+     * (liveAsDraft), and each part of the draft that differs from it. Null
+     * when nothing is live, the site isn't this workspace's, or the two
+     * don't hold the same pages, so one can't be written over the other.
+     */
+    async sinceLive(siteId: string) {
+      const site = await get(siteId);
+      if (!site || site.status === 'deleted' || site.liveVersion === null)
+        return null;
+      const [version, covers] = await db.batch<Record<string, unknown>>([
+        db
+          .prepare(
+            `SELECT v.snapshot FROM versions v JOIN sites s
+             ON s.id = v.site_id AND s.live_version = v.number
+             WHERE s.id = ?2 AND s.workspace_id = ?1`
+          )
+          .bind(workspaceId, siteId),
+        db
+          .prepare(
+            'SELECT file_id AS file FROM video_covers WHERE site_id = ?1'
+          )
+          .bind(siteId),
+      ]);
+      const snapshot = (version.results[0] as { snapshot: string } | undefined)
+        ?.snapshot;
+      const draft = await readDraft(db, siteId);
+      if (!snapshot || !draft) return null;
+      const live = liveAsDraft(
+        JSON.parse(snapshot) as SiteSnapshot,
+        draft,
+        new Set(covers.results.map((row) => String(row.file)))
+      );
+      if (!samePages(draft, live)) return null;
+      return { site, draft, live, changes: draftChanges(draft, live) };
+    },
+
+    /**
+     * Discard changes (app#1061): puts the whole draft back to the live
+     * version, in one batch, and keeps the draft as it was so putBackDraft
+     * can undo it. Afterwards the draft no longer differs from what
+     * visitors see (hasDraftChanges).
+     *
+     * Not touched: a policy's own draft, selling settings (the contact
+     * details buyers see among them) and anything that isn't part of the
+     * draft. What AI agents changed and is now discarded leaves
+     * agentChanges. Each part put back is noted as saved by `by`
+     * (draft_saves), so a teammate's open screen that then saves over one
+     * is refused and told who changed it.
+     *
+     * The write lands only on the draft it was worked out from: a save
+     * that comes in meanwhile makes it read again, and after three tries
+     * it answers `busy` with nothing changed. With `seen`, the draft's
+     * changed time as the person's screen showed it, a draft that has
+     * moved on since isn't discarded at all (`changed`): they confirmed
+     * what they saw, not what someone saved after.
+     */
+    async discardDraft(
+      siteId: string,
+      by: string,
+      seen?: string
+    ): Promise<DraftWrite> {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const found = await this.sinceLive(siteId);
+        if (!found || !found.site.livePublishedAt)
+          return { ok: false, reason: 'gone' };
+        const { site, draft, live, changes } = found;
+        // Nothing to discard comes first: the second of two people who
+        // discard at once is told just that, not that the draft changed.
+        if (changes.length === 0) return { ok: false, reason: 'nothing' };
+        if (seen !== undefined && site.draftChangedAt !== seen)
+          return { ok: false, reason: 'changed' };
+        const at = new Date().toISOString();
+        try {
+          await db.batch([
+            db
+              .prepare(UNCHANGED)
+              .bind(workspaceId, siteId, site.draftChangedAt, site.liveVersion),
+            db
+              .prepare(
+                `INSERT INTO discarded_drafts
+                 (site_id, snapshot, discarded_by, discarded_at, draft_changed_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (site_id) DO UPDATE SET snapshot = excluded.snapshot,
+                   discarded_by = excluded.discarded_by,
+                   discarded_at = excluded.discarded_at,
+                   draft_changed_at = excluded.draft_changed_at`
+              )
+              .bind(
+                siteId,
+                JSON.stringify(draft),
+                by,
+                at,
+                site.livePublishedAt
+              ),
+            ...draftWrites(db, siteId, draft, live),
+            db
+              .prepare(
+                `UPDATE agent_changes SET discarded_at = ?2
+                 WHERE site_id = ?1 AND discarded_at IS NULL AND changed_at > ?3`
+              )
+              .bind(siteId, at, site.livePublishedAt),
+            ...draftSaveStore(db, { workspaceId }).stamps(
+              siteId,
+              changedParts(changes),
+              by
+            ),
+            // Last, after the triggers on its pages and sections: the draft
+            // is the live version again, as old as its publish.
+            db
+              .prepare('UPDATE sites SET draft_changed_at = ?2 WHERE id = ?1')
+              .bind(siteId, site.livePublishedAt),
+          ]);
+          return { ok: true, changes };
+        } catch (error) {
+          if (!stoppedAsChanged(error)) throw error;
+        }
+      }
+      return { ok: false, reason: 'busy' };
+    },
+
+    /**
+     * The draft the last discard kept, while it can still be put back: only
+     * until the draft is changed again or another version goes live. Null
+     * otherwise, and for another workspace's site.
+     */
+    async discarded(siteId: string): Promise<DiscardedDraft | null> {
+      return db
+        .prepare(
+          `SELECT d.discarded_by AS by, d.discarded_at AS at
+           FROM discarded_drafts d JOIN sites s ON s.id = d.site_id
+           WHERE d.site_id = ?2 AND s.workspace_id = ?1
+           AND s.status != 'deleted'
+           AND s.draft_changed_at = d.draft_changed_at
+           AND d.draft_changed_at = (SELECT v.published_at FROM versions v
+             WHERE v.site_id = s.id AND v.number = s.live_version)`
+        )
+        .bind(workspaceId, siteId)
+        .first<DiscardedDraft>();
+    },
+
+    /**
+     * Put my changes back (app#1061): writes the draft the last discard
+     * kept over the draft again, in one batch, and forgets the copy. Only
+     * while nothing has changed the draft since that discard (`gone`
+     * otherwise). The contact details buyers see stay as they are now. The
+     * AI agents' changes that discard set aside count again.
+     */
+    async putBackDraft(siteId: string, by: string): Promise<DraftWrite> {
+      const site = await get(siteId);
+      if (
+        !site ||
+        site.status === 'deleted' ||
+        site.draftChangedAt !== site.livePublishedAt
+      )
+        return { ok: false, reason: 'gone' };
+      const kept = await db
+        .prepare(
+          `SELECT snapshot, discarded_at AS at FROM discarded_drafts
+           WHERE site_id = ?1 AND draft_changed_at = ?2`
+        )
+        .bind(siteId, site.draftChangedAt)
+        .first<{ snapshot: string; at: string }>();
+      const draft = await readDraft(db, siteId);
+      if (!kept || !draft) return { ok: false, reason: 'gone' };
+      const back = JSON.parse(kept.snapshot) as SiteSnapshot;
+      const legal: LegalLinks = { ...(back.legal ?? {}) };
+      if (draft.legal?.contact === undefined) delete legal.contact;
+      else legal.contact = draft.legal.contact;
+      const target = { ...back, legal };
+      if (!samePages(draft, target)) return { ok: false, reason: 'gone' };
+      const changes = draftChanges(target, draft);
+      try {
+        await db.batch([
+          db
+            .prepare(UNCHANGED)
+            .bind(workspaceId, siteId, site.draftChangedAt, site.liveVersion),
+          ...draftWrites(db, siteId, draft, target),
+          db
+            .prepare(
+              `UPDATE agent_changes SET discarded_at = NULL
+               WHERE site_id = ?1 AND discarded_at = ?2`
+            )
+            .bind(siteId, kept.at),
+          db
+            .prepare('DELETE FROM discarded_drafts WHERE site_id = ?1')
+            .bind(siteId),
+          ...draftSaveStore(db, { workspaceId }).stamps(
+            siteId,
+            changedParts(changes),
+            by
+          ),
+          db
+            .prepare(`UPDATE sites SET draft_changed_at = ${NOW} WHERE id = ?1`)
+            .bind(siteId),
+        ]);
+        return { ok: true, changes };
+      } catch (error) {
+        if (!stoppedAsChanged(error)) throw error;
+        return { ok: false, reason: 'busy' };
+      }
     },
 
     /** The site's private preview token, or null while the link is off. */

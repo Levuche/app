@@ -206,6 +206,32 @@ export function draftSaveStore(
         .run();
     },
 
+    /**
+     * The statements that note `userId` as the one who just saved each of
+     * `parts`, for a batch that writes them all at once (discardDraft): one
+     * statement, or none when there are no parts. The caller has checked
+     * the site is this workspace's.
+     */
+    stamps(siteId: string, parts: readonly Part[], userId: string) {
+      if (parts.length === 0) return [];
+      return [
+        db
+          .prepare(
+            `INSERT INTO draft_saves (site_id, what, user_id, via)
+             SELECT s.id, p.value, ?4, 'person' FROM sites s, json_each(?3) p
+             WHERE s.id = ?2 AND s.workspace_id = ?1
+             ON CONFLICT (site_id, what) DO UPDATE SET user_id = excluded.user_id,
+               via = excluded.via, saved_at = excluded.saved_at`
+          )
+          .bind(
+            workspaceId,
+            siteId,
+            JSON.stringify(parts.map((part) => part.what)),
+            userId
+          ),
+      ];
+    },
+
     /** The last save of `part`; null when none is known. */
     async last(siteId: string, part: Part): Promise<DraftSave | null> {
       return db
