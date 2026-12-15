@@ -390,8 +390,12 @@ enough for the Computer one. The board says so when that is the case.
   keeps the site's name for you to change. When the page changes, or you
   change the card's link, choose **Read the page again** in the card's
   settings: the title, line, picture and icon the page has now replace the
-  card's, and anything the page doesn't have stays as you left it. Your
-  live page changes when you next publish. A pasted song, video or post
+  card's, and anything the page doesn't have stays as you left it.
+  Levuche also reads each card's page again about once a week and brings
+  in a new title, line, picture or icon, but only where the card still
+  shows what came from the page: anything you typed or picked stays as you
+  left it. These changes are in your draft, so your live page changes when
+  you next publish. A pasted song, video or post
   fills in its title and cover picture the same way. On your live page it
   shows that cover with a link to play it on its own site; one with no
   cover, a calendar and a booking page shown in the page appear there as a
