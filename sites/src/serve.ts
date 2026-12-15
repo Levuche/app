@@ -310,6 +310,9 @@ export interface ForSale {
   currency: string;
   /** Its buy page, a path on the creator's address. */
   buyHref: string;
+  /** Pay what you want (#1038): the card names the least, not a price. */
+  priceMode?: 'fixed' | 'pwyw';
+  minimum?: number | null;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -1650,6 +1653,9 @@ const forSale = (
         amount: sale.amount,
         currency: sale.currency,
         buyHref: buyPath(site.base, blockId),
+        ...(sale.priceMode === 'pwyw'
+          ? { priceMode: 'pwyw' as const, minimum: sale.minimum ?? null }
+          : {}),
       },
     ])
   );

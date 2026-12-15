@@ -63,6 +63,11 @@ export function publishedSellingBlock(
 /** What one buy press needs from Buildbase's item, at the pinned price. */
 export interface BuyItem {
   title: string;
+  /**
+   * The item's summary as the seller wrote it (#1038), for the buy page
+   * when the section has no words of its own; empty when none.
+   */
+  summary: string;
   /** The seller's name in Buildbase; empty when none is stored. */
   sellerName: string;
   /** The item's refund text, as the seller wrote it. */
@@ -303,6 +308,7 @@ export function readBuyItem(
     live,
     buy: {
       title: live.title,
+      summary: typeof body.summary === 'string' ? body.summary.trim() : '',
       sellerName:
         typeof seller.displayName === 'string' ? seller.displayName.trim() : '',
       refundPolicy:

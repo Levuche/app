@@ -406,7 +406,11 @@ export default async function StartSellingPage({
 
         <Step step="payments" start={start}>
           <p className="m-0">{STEP.payments.body}</p>
-          <SellerPayments workspaceId={workspaceId} canManage />
+          <SellerPayments
+            workspaceId={workspaceId}
+            canManage
+            pageName={site.name}
+          />
         </Step>
 
         <Step step="policies" start={start}>
