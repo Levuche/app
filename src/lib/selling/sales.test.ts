@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readSale, readSalesPage, salesPageOf } from './sales.ts';
+import {
+  readSale,
+  readSaleDetail,
+  readSalesPage,
+  salesPageOf,
+} from './sales.ts';
 
 const id = (n: number) => n.toString(16).padStart(24, '0');
 
@@ -127,4 +132,59 @@ test('the page asked for is a whole number from 1 to 10,000', () => {
   assert.equal(salesPageOf('0'), 1);
   assert.equal(salesPageOf('2.5'), 1);
   assert.equal(salesPageOf('99999'), 1);
+});
+
+test('an order’s sheet reads its lines, money and what is left to refund (#1036)', () => {
+  const detail = readSaleDetail(
+    sale({
+      paymentStatus: 'partially_refunded',
+      refunded: 200,
+      lines: [
+        {
+          lineKey: 'l1',
+          itemTitle: 'Test wallpapers',
+          variantLabel: 'Large',
+          typeKey: 'download',
+          quantity: 1,
+          total: 1200,
+          refunded: 200,
+        },
+      ],
+      refunds: [
+        { id: 'r1', amount: 200, createdAt: '2026-12-09T04:00:00.000Z' },
+        { id: 'r2', amount: 0, createdAt: '2026-12-09T05:00:00.000Z' },
+      ],
+    })
+  );
+  assert.ok(detail);
+  assert.equal(detail.standing, 'partly-refunded');
+  assert.deepEqual(detail.lines, [
+    {
+      key: 'l1',
+      title: 'Test wallpapers',
+      variant: 'Large',
+      typeKey: 'download',
+      quantity: 1,
+      total: 1200,
+      refunded: 200,
+    },
+  ]);
+  assert.equal(detail.appFee, 48);
+  assert.equal(detail.sellerAmount, 1152);
+  assert.equal(detail.refundable, 1000);
+  assert.deepEqual(detail.refunds, [
+    { at: '2026-12-09T04:00:00.000Z', amount: 200 },
+  ]);
+});
+
+test('an order never paid has no sheet, and a refunded one has nothing left to refund', () => {
+  assert.equal(
+    readSaleDetail(sale({ paymentStatus: 'unpaid', checkout: 'open' })),
+    null
+  );
+  assert.equal(
+    readSaleDetail(sale({ paymentStatus: 'refunded', refunded: 1200 }))
+      ?.refundable,
+    0
+  );
 });
