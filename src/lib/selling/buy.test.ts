@@ -173,6 +173,7 @@ test("Buildbase's item is read for the buy page, stock and all", () => {
   const body = {
     _id: ITEM.id,
     title: 'Test product',
+    summary: ' A short guide. ',
     typeKey: 'download',
     status: 'published',
     seller: { subject: { type: 'workspace', id: 'ws1' }, displayName: ' Ana ' },
@@ -201,6 +202,7 @@ test("Buildbase's item is read for the buy page, stock and all", () => {
   ]);
   assert.deepEqual(read.buy, {
     title: 'Test product',
+    summary: 'A short guide.',
     sellerName: 'Ana',
     refundPolicy: 'Within 14 days.',
     buyerCountries: ['US'],

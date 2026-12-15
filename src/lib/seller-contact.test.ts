@@ -83,3 +83,21 @@ test('Write to opens the buyer’s email, with the order as the subject', () => 
   );
   assert.equal(writeToHref('nope'), null);
 });
+
+test('an email in the address field is refused, and never shown (#1038)', () => {
+  assert.deepEqual(
+    readSellerContact({
+      contact: { email: 'me@example.com', address: 'me@example.com' },
+    }),
+    { email: 'me@example.com' }
+  );
+  const typed = checkSellerContact({
+    email: 'me@example.com',
+    address: ' other@example.com ',
+  });
+  assert.ok(typed.errors?.address);
+  assert.deepEqual(
+    checkSellerContact({ email: 'me@example.com', address: '1 Road\nTown' }),
+    { contact: { email: 'me@example.com', address: '1 Road\nTown' } }
+  );
+});

@@ -86,6 +86,8 @@ test('the buy page’s amount box has the least, most and suggested amount', () 
     decimals: 2,
     minimumText: '$5',
     maximumText: '$50',
+    min: '5.00',
+    max: '50.00',
     suggested: '9.00',
   });
   // What the buyer typed comes back as they typed it.
@@ -95,6 +97,7 @@ test('the buy page’s amount box has the least, most and suggested amount', () 
     currencyLabel: 'USD',
     decimals: 2,
     minimumText: '$5',
+    min: '5.00',
     suggested: '5.00',
   });
   // Yen has no decimals.
@@ -111,6 +114,7 @@ test('the buy page’s amount box has the least, most and suggested amount', () 
       currencyLabel: 'JPY',
       decimals: 0,
       minimumText: '¥500',
+      min: '500',
       suggested: '1000',
     }
   );

@@ -16,16 +16,24 @@ export function SellerPayments({
   workspaceId,
   canManage,
   showStats = false,
+  pageName,
 }: {
   workspaceId: string;
   canManage: boolean;
   showStats?: boolean;
+  /**
+   * The page's name, as the name buyers see when selling starts (#1038).
+   * Without it, the name can come from the payments account and be cut
+   * short, in capitals, on the buy page, order page and receipt.
+   */
+  pageName?: string;
 }) {
   return (
     <div data-seller-home className="min-w-0">
       <SellerHome
         subject={workspaceId}
         canManage={canManage}
+        defaultDisplayName={pageName?.trim() || undefined}
         showStats={showStats}
         title={null}
         description={null}

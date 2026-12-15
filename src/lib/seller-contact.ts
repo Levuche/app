@@ -51,6 +51,13 @@ const cleanAddress = (value: unknown): string =>
     : '';
 
 /**
+ * True for an address that is only an email (#1038): the address field is
+ * for a postal or business address, and an email there would read as one.
+ */
+const isOnlyEmail = (address: string): boolean =>
+  !address.includes('\n') && /^\S+@\S+\.\S+$/.test(address);
+
+/**
  * The seller's contact from the page's policy links (`sites.legal`, or a
  * published version's legal), or null when there's no email that passes.
  */
@@ -62,6 +69,7 @@ export function readSellerContact(legal: unknown): SellerContact | null {
   const address = cleanAddress(legal.contact.address);
   const fits =
     address &&
+    !isOnlyEmail(address) &&
     address.length <= MAX_CONTACT_ADDRESS &&
     address.split('\n').length <= MAX_CONTACT_ADDRESS_LINES;
   return fits ? { email, address } : { email };
@@ -88,7 +96,10 @@ export function checkSellerContact(typed: {
   if (!email) errors.email = 'Add the email buyers can write to.';
   else if (!isContactEmail(email))
     errors.email = 'Use a full email address, such as you@example.com.';
-  if (address.length > MAX_CONTACT_ADDRESS)
+  if (isOnlyEmail(address))
+    errors.address =
+      'Use a postal or business address here, or leave it empty. Your email goes above.';
+  else if (address.length > MAX_CONTACT_ADDRESS)
     errors.address = `Use up to ${MAX_CONTACT_ADDRESS} characters.`;
   else if (address.split('\n').length > MAX_CONTACT_ADDRESS_LINES)
     errors.address = `Use up to ${MAX_CONTACT_ADDRESS_LINES} lines.`;

@@ -231,6 +231,9 @@ export function buyAmount(
       decimals: number;
       minimumText: string;
       maximumText?: string;
+      /** The box's least and most, as typed (ui's BuyAmount.min/max, #1038). */
+      min: string;
+      max?: string;
       suggested?: string;
       value?: string;
     }
@@ -245,6 +248,10 @@ export function buyAmount(
     decimals: minorDigits(currency),
     minimumText: money(terms.minimum ?? terms.amount),
     ...(terms.maximum !== null ? { maximumText: money(terms.maximum) } : {}),
+    min: amountTyped(terms.minimum ?? terms.amount, currency),
+    ...(terms.maximum !== null
+      ? { max: amountTyped(terms.maximum, currency) }
+      : {}),
     suggested: amountTyped(
       terms.suggested ?? terms.minimum ?? terms.amount,
       currency
