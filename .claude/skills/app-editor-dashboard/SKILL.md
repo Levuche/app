@@ -1398,7 +1398,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 sale-card-load.ts`: the item, fee rule and terms version in effect read
   together, the card from `cardOf`, which follows the variant's price now
   after a price change, the split from `feeSplitForNow` with
-  `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`). It draws
+  `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`; the split's
+  currency is the sold price's, so `SaleSplit` prints it with that
+  currency's decimals, `sale-card-load.test.ts`). Kit 0.6.0's `feeSplit`
+  can't replace `feeSplitForNow` as it is: kit's `FeeRule` has no cap,
+  Buildbase's rule has `maximum`, and the only mapping so far
+  (`kitFeeRule`) answers null for a capped rule, which here would be
+  `no-fees` (no card, no Put on sale). It waits on a decision (kit gains a
+  cap, or caps are refused). It draws
   `SaleSplit` from `@levuche/ui` (for pay what you want, #357, the price
   in words, then a split at the least and one at the suggested amount,
   `saleCard.atLeast`/`atSuggested`; `src/lib/selling/price-terms.ts`
@@ -1406,7 +1413,11 @@ sale-card-load.ts`: the item, fee rule and terms version in effect read
   amount box, Levuche/ui#190, takes such prices out of the picker and the
   card everywhere at once when off; the buyer preview shows the box too),
   the download facts, the small print with
-  the Creator rules link (the Seller terms page), an unticked "I confirm
+  the Creator rules link (the Seller terms at the section for the card's
+  type, `sellerTermsHref` in `decisions.ts`: `/seller-terms#downloads` for
+  a download, the top of the page for a type levuche.com has no section
+  for; add a type to `SELLER_TERMS_SECTIONS` only once the website's
+  `SELLER_TERMS_ANCHORS` has it), an unticked "I confirm
   the above" box and Put on sale (Confirm new price when stale), disabled
   until the box is ticked. The press posts `{ blockId, confirmed: true,
 shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
@@ -1531,7 +1542,11 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   (`settings/option-icons.tsx`) for `align`, `radius`, `shadow`,
   `avatarShape`, `ratio`, `postRatio`, `buttonVariant`; buttons with names
   for up to 4 options of at most 14 characters (30 together); else the
-  browser's `<select>`. `multiple` stays checkboxes (#177). All rows are
+  browser's `<select>`. `multiple` stays checkboxes (#177). ui's `tiles`
+  hint draws a row even where no drawing exists, so a row of names can be
+  long (a background's Kind and Pattern): a button with a name is never
+  narrower than its words, and the row wraps onto a second line rather
+  than squeezing them over each other. All rows are
   `Segments` (`settings/segments.tsx`): `role="radiogroup"` named by the
   row's label (`getByRole('radiogroup', { name: 'Size', exact: true })`),
   one tab stop, arrows and Home/End move and pick. A choice with no
@@ -1554,7 +1569,11 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   setting always shows. Covered: the tick's words with the tick, a turn's speed with
   words to turn, Paid and nofollow with a link, the featured label, the
   download words, a picture's words with a picture, map style and caption
-  with the map, the email subject with email. A hidden one keeps its
+  with the map, the email subject with email. A setting shows only while
+  the one it depends on shows too (it follows the chain), because ui's
+  `when` names only the nearest setting: a background's Grain size and
+  Drift hang on `pattern`, which keeps its value after Kind moves to
+  Video, so without the chain they stayed in sight. A hidden one keeps its
   value and is drawn as an empty `data-setting` with `data-shows-with`, so
   a part picked for it focuses the setting it waits on. The tick's words
   sit on Content, under the tick, not on More.
@@ -2138,8 +2157,9 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   (`src/components/press-once.tsx`): disabled and reading "Publishing…"
   while the form is sent, so a double press doesn't publish a copy as
   the next version; so is the editor's Publish sheet button (also held
-  while the last change saves). "You get about" joins each row once kit
-  releases `feeSplit` (#189). The hidden `sellingSeen` is `salesSeen`;
+  while the last change saves). "You get about" joins each row once the
+  app's split moves to kit's `feeSplit` (#192, held by the cap above), from
+  the same function as the sale card so the two agree. The hidden `sellingSeen` is `salesSeen`;
   `publishSite` answers `done=selling-changed` when the sales differ, and
   `done=selling-<code>` / `selling-cant-check` when a gate holds
   (`sellingRefusalWords` words them). It then pins the sales' confirmation

@@ -24,9 +24,9 @@ import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { buyAddOn } from '../buy-actions';
 import { agreeOnStart } from './actions';
-import { DownloadFiles } from './download-files';
-import { startSellingFor } from './load';
-import { SellerPayments, SellerProducts } from './seller-screens';
+import { productsOnPage, startSellingFor } from './load';
+import { ProductsTable } from './products-table';
+import { SellerPayments } from './seller-screens';
 
 const WORDS = CREATOR_SELLING_WORDS.startSelling;
 const STEP = WORDS.steps;
@@ -436,14 +436,11 @@ export default async function StartSellingPage({
 
         <Step step="firstProduct" start={start}>
           <p className="m-0">{STEP.firstProduct.body}</p>
-          <SellerProducts
+          <ProductsTable
             workspaceId={workspaceId}
             canManage={allows('sell')}
+            onPage={await productsOnPage(access)}
           />
-          <h3 className="text-app-body-strong m-0 font-semibold">
-            {CREATOR_SELLING_WORDS.downloadFiles.title}
-          </h3>
-          <DownloadFiles workspaceId={workspaceId} canManage={allows('sell')} />
         </Step>
       </ol>
     </Frame>

@@ -189,9 +189,10 @@ test('the owner works through Start selling, one step at a time', async ({
     'data-step-state',
     'current'
   );
-  await expect(page.locator('[data-seller-items]')).toBeAttached();
-  // Beside it, where each download's files are uploaded (#779): none yet.
-  await expect(page.locator('[data-download-files-none]')).toBeVisible();
+  // The products table (#1035), with no products yet.
+  await expect(page.locator('[data-products-table]')).toContainText(
+    'No products yet'
+  );
   await settled();
 
   // A product made: the page can sell.
@@ -237,14 +238,26 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(row.locator('[data-seller-home]')).toBeVisible();
   await expect(row.locator('[data-seller-contact]')).toBeVisible();
 
-  // Products: the download made above is listed for its files.
+  // Products (#1035): the download made above is a row of the table, and
+  // opening it shows it in a sheet, with its files, at its own address.
   await page.goto(
     `${APP}/sites/${id}/settings?open=selling&tab=products#selling`
   );
-  await expect(row.locator('[data-seller-items]')).toBeAttached();
-  await expect(
-    row.locator('[data-download-files] [data-download]')
-  ).toContainText('Made-up guide');
+  const product = row.locator('[data-product-row]', {
+    hasText: 'Made-up guide',
+  });
+  await expect(product).toBeVisible();
+  await expect(product).toContainText('Not on your page');
+  await expectNoA11yViolations(page, '[data-products-table]');
+  await product.locator('[data-product-open]').click();
+  await expect(page).toHaveURL(/[?&]product=/);
+  const sheet = page.locator('[data-sheet="product-sheet"]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-product-files]')).toBeAttached();
+  // Back closes it.
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).not.toHaveURL(/[?&]product=/);
 });
 
 test('a page not bought yet starts with buying it', async ({
