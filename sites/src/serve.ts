@@ -4,6 +4,7 @@
 // is left to a Renderer (sites/src/render.tsx), so this file has no React
 // and is tested on its own (sites/src/serve.test.ts).
 import type { D1Database } from '@cloudflare/workers-types';
+import type { FileBucket } from '../../src/lib/files.ts';
 import type {
   PageSnapshot,
   SiteSnapshot,
@@ -127,6 +128,11 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   PAGE_STATS_DATASET?: string;
   /** Cloudflare's API; set only by tests to a stand-in. */
   CF_API_BASE?: string;
+  /**
+   * The app's pictures (R2), for the nightly link-card refresh only (#5).
+   * Missing in local dev and tests, where the refresh doesn't run.
+   */
+  FILES?: FileBucket;
   /**
    * Secrets: the Buildbase template ids of the own-domain reminder emails
    * (#590), "year ends soon" and "year ended". They differ between dev and

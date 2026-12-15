@@ -71,7 +71,8 @@
   },
   // The nightly page stats job (#460): yesterday's points into D1's daily
   // totals. Needs the secret CF_ANALYTICS_TOKEN (docs/SITES.md "Reading").
-  "triggers": { "crons": ["0 3 * * *"] },
+  // At 03:30, the link-card refresh (#5, worker.ts LINK_CARD_CRON).
+  "triggers": { "crons": ["0 3 * * *", "30 3 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -86,6 +87,10 @@
   "analytics_engine_datasets": [
     { "binding": "PAGE_STATS", "dataset": "levuche_page_stats" },
   ],
+  // The app's pictures, for the nightly link-card refresh only (#5,
+  // src/lib/link-card-refresh.ts): it keeps a link's new picture in the
+  // site's own pictures, as the editor does. Pages never read it.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "levuche-files" }],
   // A form section's sends (C7, sites/src/forms.ts): 5 a minute from one
   // visitor to one site, counted in memory by Cloudflare and never kept.
   // The answer emails need the BUILDBASE_API_TOKEN secret (docs/SITES.md,
@@ -129,7 +134,7 @@
         "STATS_PING_OFF": "",
         "PAGE_STATS_DATASET": "levuche_page_stats_dev",
       },
-      "triggers": { "crons": ["0 3 * * *"] },
+      "triggers": { "crons": ["0 3 * * *", "30 3 * * *"] },
       "d1_databases": [
         {
           "binding": "DB",
@@ -139,6 +144,9 @@
       ],
       "analytics_engine_datasets": [
         { "binding": "PAGE_STATS", "dataset": "levuche_page_stats_dev" },
+      ],
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "levuche-files-dev" },
       ],
       "ratelimits": [
         {

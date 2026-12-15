@@ -1247,6 +1247,40 @@ page, any published version or the theme names it, and for its first hour
 in any case, so a picture being chosen isn't lost. Storage counts kept
 pictures and uploads still on their way.
 
+## Link-card refresh
+
+A link card's title, line, picture and icon come from its page when its
+link is pasted, or with Read the page again (#5). The sites Worker reads
+each link card's page again about once a week, on its own Cron Trigger
+(`30 3 * * *`, dev and production, `src/lib/link-card-refresh.ts`), and
+brings the card **in the draft** up to date; the live page changes only
+when someone publishes (owner, 15 Dec 2026). Nobody is told: the section
+shows among the draft's changes on Publish.
+
+- **What changes.** Only a field that still holds what came from the
+  page. `link_card_reads` keeps, per card and field, what the page last
+  gave and what the card held from it. A title or line the creator typed,
+  a picture they picked and a field they cleared stay theirs. On a card's
+  first read a title or line counts as the page's when it is the page's
+  word for word, and a picture or icon when its bytes match the page's
+  picture (read back from R2). A new picture drops the old one's
+  description unless the page gives one.
+- **When.** At most 100 cards a night (`NIGHTLY_LIMIT`), never read first
+  and then the longest waiting, so each comes round about once a week
+  (`REFRESH_DAYS`). Not a section saved in the last two hours, nor one on a
+  deleted or paused page or a page set to go at the next publish. A page
+  that can't be read counts a miss and waits its week; a link the server
+  may not read (`canFetchLink`) is noted and left.
+- **Saving.** The same `updated_at` check as every save: if anyone saves
+  the section while its page is read, theirs stays. A save is noted in
+  `draft_saves` with `via` 'refresh', so a refused save says
+  "Levuche’s link-card refresh changed this section…". New pictures are
+  kept like any other (`keepPicture`, same limits, `uploaded_by`
+  'levuche'); replaced ones go with `sweepFiles`. The Worker's `FILES`
+  binding is the app's picture bucket, used for nothing else.
+- **Log.** One line a night, `Link-card refresh`, with how many were read,
+  updated, the same, unread, without a link, or saved meanwhile.
+
 ## The switcher and settings
 
 `SiteSwitcher` (`src/components/site-switcher.tsx`) is Buildbase's
