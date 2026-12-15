@@ -6,8 +6,13 @@ import '../test/load-ui.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { readGitHubUser, readGitHubProfile, starsOnPage } =
-  await import('./github-profile.ts');
+const {
+  githubHeaders,
+  githubMiss,
+  readGitHubUser,
+  readGitHubProfile,
+  starsOnPage,
+} = await import('./github-profile.ts');
 const { githubProfileData, githubProfileShown } =
   await import('./github-profile-data.ts');
 const { blockProblems, keepAppOwned, NOT_READ_YET, readyProps, savedProps } =
@@ -112,6 +117,67 @@ test('stars are left out when GitHub won’t list the repositories', async () =>
     await readGitHubProfile('https://example.com/ada', { fetch: run }),
     null
   );
+});
+
+type Seen = { url: string; auth: string | null; accept: string | null };
+
+test('GitHub’s key goes to GitHub’s API alone, never on a redirect away', async () => {
+  const seen: Seen[] = [];
+  const run = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const headers = new Headers(init?.headers);
+    seen.push({
+      url,
+      auth: headers.get('authorization'),
+      accept: headers.get('accept'),
+    });
+    if (url === `${API}/users/ada-example`)
+      return new Response(JSON.stringify({ ...USER, public_repos: 5000 }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    if (url.startsWith('https://elsewhere.example.org/'))
+      return new Response('missing', { status: 404 });
+    // A made-up redirect to another host.
+    return new Response(null, {
+      status: 302,
+      headers: { location: 'https://elsewhere.example.org/users/ada' },
+    });
+  }) as typeof fetch;
+  const read = await readGitHubProfile('ada-example', {
+    fetch: run,
+    token: 'test-key',
+  });
+  assert.equal(read?.login, 'Ada-Example');
+  assert.equal(seen[0].auth, 'Bearer test-key');
+  assert.equal(seen[0].accept, 'application/vnd.github+json');
+  // Without a key, nothing is sent for one.
+  assert.equal(githubHeaders(' ').Authorization, undefined);
+  seen.length = 0;
+  await readGitHubProfile('someone-else', { fetch: run, token: 'test-key' });
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].url, 'https://elsewhere.example.org/users/ada');
+  assert.equal(seen[1].auth, null);
+});
+
+test('a refusal says why: no such profile, or GitHub’s limit', async () => {
+  const refusing = (status: number) =>
+    (async () => new Response('no', { status })) as typeof fetch;
+  for (const [status, miss] of [
+    [404, 'no-profile'],
+    [403, 'limit'],
+    [429, 'limit'],
+    [500, 'unread'],
+  ] as const) {
+    let refused: number | undefined;
+    const read = await readGitHubProfile('ada-example', {
+      fetch: refusing(status),
+      onRefused: (got) => void (refused = got),
+    });
+    assert.equal(read, null);
+    assert.equal(githubMiss(refused), miss);
+  }
+  // No answer at all.
+  assert.equal(githubMiss(undefined), 'unread');
 });
 
 test('a profile with many repositories counts no stars', async () => {
