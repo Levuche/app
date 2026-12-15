@@ -8,7 +8,6 @@ import {
   feeRuleConfig,
   feeSchedule,
   loadFeeRule,
-  readScheduleExamples,
   SCHEDULE_EXAMPLES,
   SCHEDULE_STRIPE_ESTIMATE,
 } from '@/lib/selling/fee-schedule';
@@ -19,14 +18,11 @@ export const dynamic = 'force-dynamic';
 const CORS = { 'Access-Control-Allow-Origin': '*' };
 
 export async function GET() {
-  const examples =
-    readScheduleExamples(process.env.FEE_SCHEDULE_EXAMPLES) ??
-    SCHEDULE_EXAMPLES;
   const estimate =
     readStripeEstimate(process.env.STRIPE_FEE_ESTIMATE) ??
     SCHEDULE_STRIPE_ESTIMATE;
   const rule = await loadFeeRule(feeRuleConfig());
-  const schedule = feeSchedule(rule, estimate, examples);
+  const schedule = feeSchedule(rule, estimate, SCHEDULE_EXAMPLES);
   if (!schedule)
     return Response.json(
       { error: 'The fee schedule is not available right now.' },

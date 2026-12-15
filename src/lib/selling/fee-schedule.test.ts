@@ -5,39 +5,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const {
-  MAX_EXAMPLES,
   SCHEDULE_EXAMPLES,
   SCHEDULE_STRIPE_ESTIMATE,
   feeRuleConfig,
   feeSchedule,
   loadFeeRule,
-  readScheduleExamples,
 } = await import('./fee-schedule.ts');
 
 const EXAMPLES = { currency: 'usd', amountsMinor: [1234, 5678] };
 const RULE = { percentBps: 400, fixed: [], minimum: [], maximum: [] };
 const ESTIMATE = { percentBps: 300, fixedMinor: 25, currency: 'usd' };
-
-test('the example prices are read from the deploy setting', () => {
-  assert.deepEqual(
-    readScheduleExamples('{"currency":"USD","amountsMinor":[1234,5678]}'),
-    EXAMPLES
-  );
-  for (const bad of [
-    undefined,
-    '',
-    'not json',
-    '{"currency":"usd","amountsMinor":[]}',
-    '{"currency":"usd","amountsMinor":[0]}',
-    '{"currency":"usd","amountsMinor":[1.5]}',
-    '{"currency":"dollars","amountsMinor":[100]}',
-    JSON.stringify({
-      currency: 'usd',
-      amountsMinor: Array.from({ length: MAX_EXAMPLES + 1 }, () => 100),
-    }),
-  ])
-    assert.equal(readScheduleExamples(bad), null, String(bad));
-});
 
 test('the schedule has the shape levuche.com/fees reads', () => {
   const rule = {
@@ -121,10 +98,6 @@ test('the org key comes from BUILDBASE_API_TOKEN', () => {
 });
 
 test('the prices and estimate kept in code make a schedule', () => {
-  assert.deepEqual(
-    readScheduleExamples(JSON.stringify(SCHEDULE_EXAMPLES)),
-    SCHEDULE_EXAMPLES
-  );
   const schedule = feeSchedule(
     RULE,
     SCHEDULE_STRIPE_ESTIMATE,

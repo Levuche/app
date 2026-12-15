@@ -11,8 +11,7 @@
  *   here;
  * - Stripe's estimate is `SCHEDULE_STRIPE_ESTIMATE` below, unless the
  *   deploy sets `STRIPE_FEE_ESTIMATE`;
- * - the prices the table shows are `SCHEDULE_EXAMPLES` below, unless the
- *   deploy sets `FEE_SCHEDULE_EXAMPLES`, JSON `{ currency, amountsMinor }`.
+ * - the prices the table shows are `SCHEDULE_EXAMPLES` below.
  *
  * The two kept here rarely change (owner, 15 Dec 2026), so they live in
  * the code rather than in each deploy's settings.
@@ -40,7 +39,7 @@ export interface FeeSchedule {
   examples: number[];
 }
 
-/** The prices from the deploy's `FEE_SCHEDULE_EXAMPLES`. */
+/** The prices the table shows, in minor units of one currency. */
 export interface ScheduleExamples {
   currency: string;
   amountsMinor: number[];
@@ -63,42 +62,11 @@ export const SCHEDULE_STRIPE_ESTIMATE: StripeFeeEstimate = {
   currency: 'usd',
 };
 
-/** The most prices the website's table takes. */
-export const MAX_EXAMPLES = 12;
-
 /** How long the fee rule lookup may take before the route gives up. */
 const TIMEOUT_MS = 4000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** `FEE_SCHEDULE_EXAMPLES`, read; null when it isn't set or doesn't read. */
-export function readScheduleExamples(
-  value: string | undefined
-): ScheduleExamples | null {
-  if (!value) return null;
-  try {
-    const given: unknown = JSON.parse(value);
-    if (
-      !isRecord(given) ||
-      typeof given.currency !== 'string' ||
-      !/^[a-zA-Z]{3}$/.test(given.currency) ||
-      !Array.isArray(given.amountsMinor) ||
-      given.amountsMinor.length === 0 ||
-      given.amountsMinor.length > MAX_EXAMPLES ||
-      !given.amountsMinor.every(
-        (amount) => Number.isSafeInteger(amount) && (amount as number) > 0
-      )
-    )
-      return null;
-    return {
-      currency: given.currency.toLowerCase(),
-      amountsMinor: given.amountsMinor as number[],
-    };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The schedule from its three parts, or null when any is missing or doesn't

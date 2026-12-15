@@ -411,9 +411,9 @@ set by the owner. Unset, no worked example is shown.
 levuche.com/fees draws its worked examples from the app's
 `/api/selling/fee-schedule` (#250). Its example prices and Stripe's estimate
 are kept in `src/lib/selling/fee-schedule.ts` ($5 to $100, and Stripe's US
-card rate), since they rarely change; `FEE_SCHEDULE_EXAMPLES` (JSON
-`{"currency":"usd","amountsMinor":[…]}`) or `STRIPE_FEE_ESTIMATE` on the app
-Worker replace them. The fee itself is Buildbase's fee rule, which the route
+card rate), since they rarely change; `STRIPE_FEE_ESTIMATE` on the app
+Worker, which other screens read too, replaces the estimate. The fee itself
+is Buildbase's fee rule, which the route
 reads from the org API (`GET /api/marketplace/settings`) with
 `BUILDBASE_API_TOKEN`: its API role also needs `marketplace_settings:read`,
 an admin right like the one the staff pause needs. Without it, or with a cap
