@@ -209,15 +209,39 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(page.locator('[data-step-state="done"]')).toHaveCount(5);
   await expectNoA11yViolations(page, '[data-start-selling]');
 
-  // Settings > Selling now holds the seller's own screens.
+  // Settings > Selling now holds the seller's own screens, a tab each
+  // (#1034): Overview first, with what's left beside it.
   await page.goto(`${APP}/sites/${id}/settings?open=selling#selling`);
   const row = page.locator('[data-setting-row="selling"]');
   await expect(row).toContainText('Payments, payouts, orders and refunds');
   await expect(row.locator('[data-selling-settings]')).toBeVisible();
+  await expect(row.locator('[data-selling-tab="overview"]')).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expect(row.locator('[data-seller-stats]')).toBeAttached();
+  await expect(row.locator('[data-selling-left-none]')).toBeVisible();
+  await expectNoA11yViolations(page, '[data-selling-settings]');
+
+  // Orders and refunds.
+  await row.locator('[data-selling-tab="orders"]').click();
+  await expect(page).toHaveURL(/[?&]tab=orders/);
   await expect(row.locator('[data-seller-sales]')).toBeAttached();
+  await expect(row.locator('[data-seller-home]')).toHaveCount(0);
+
+  // Payments: the seller's Stripe account and how buyers reach them.
+  await page.goto(
+    `${APP}/sites/${id}/settings?open=selling&tab=payments#selling`
+  );
   await settled();
   await expect(row.locator('[data-seller-home]')).toBeVisible();
-  // The download made above is listed for its files.
+  await expect(row.locator('[data-seller-contact]')).toBeVisible();
+
+  // Products: the download made above is listed for its files.
+  await page.goto(
+    `${APP}/sites/${id}/settings?open=selling&tab=products#selling`
+  );
+  await expect(row.locator('[data-seller-items]')).toBeAttached();
   await expect(
     row.locator('[data-download-files] [data-download]')
   ).toContainText('Made-up guide');

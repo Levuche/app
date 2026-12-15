@@ -474,6 +474,8 @@ test('every code: the sheet’s line, the server’s refusal and the agent’s o
           paths.buy,
           paths.startSelling,
           paths.sellingSettings,
+          paths.sellingProducts,
+          paths.sellingPayments,
           paths.policies,
           paths.packs,
           gate.blockId ? paths.section(gate.blockId) : '',
