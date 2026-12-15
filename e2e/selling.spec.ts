@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { WEBSITE } from './website';
 
 // Selling's switches (#186) against the stand-in Buildbase server and a
 // local D1: a page shows selling sections in Add a section only once staff
@@ -155,7 +156,10 @@ test('selling sections show only for a page in the selling pilot', async ({
   await expect(card).toHaveAttribute('data-sale-card', 'ready');
   await expect(card).toContainText('Not on sale yet');
   await expect(card).toContainText('$12');
-  await expect(card.getByRole('link', { name: 'Creator rules' })).toBeVisible();
+  // It opens the Seller terms at the section for downloads (#189).
+  await expect(
+    card.getByRole('link', { name: 'Creator rules' })
+  ).toHaveAttribute('href', `${WEBSITE}/seller-terms#downloads`);
   const putOnSale = card.getByRole('button', { name: 'Put on sale' });
   await expect(putOnSale).toBeDisabled();
   await card.getByLabel('I confirm the above').check();

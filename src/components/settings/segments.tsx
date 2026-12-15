@@ -77,9 +77,11 @@ export function Segments({
       aria-describedby={describedBy}
       aria-disabled={disabled || undefined}
       className={
+        // A row wraps onto a second line when its names don't fit the
+        // panel, rather than squeezing them over each other.
         swatches
           ? 'min-h-app-control flex flex-wrap items-center gap-1'
-          : 'bg-lv-surface-2 rounded-app-md min-h-app-control flex gap-0.5 p-0.5'
+          : 'bg-lv-surface-2 rounded-app-md min-h-app-control flex flex-wrap gap-0.5 p-0.5'
       }
       onKeyDown={onKeyDown}
     >
@@ -107,7 +109,7 @@ export function Segments({
                         ? 'border-lv-focus ring-lv-focus/25 ring-2'
                         : 'hover:border-lv-line-strong border-transparent'
                     }`
-                  : `rounded-app-sm grid min-h-7 min-w-8 flex-1 cursor-pointer place-items-center border-0 px-2 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) motion-reduce:transition-none ${
+                  : `rounded-app-sm grid min-h-7 flex-1 cursor-pointer ${segment.picture ? 'min-w-8' : 'min-w-fit whitespace-nowrap'} place-items-center border-0 px-2 font-[inherit] font-medium transition-[background-color,color] duration-(--lv-duration-fast) motion-reduce:transition-none ${
                       on
                         ? 'bg-lv-surface text-lv-text shadow-app-xs'
                         : 'text-lv-text-2 hover:text-lv-text bg-transparent'

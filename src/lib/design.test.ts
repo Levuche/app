@@ -350,6 +350,19 @@ test('a glow keeps its corner, and the background follows a new look', () => {
   assert.equal(glowCorner(glow), 'top-right');
   assert.equal(glowCorner(withPageBackground(glow, 'glow')), 'top-right');
   assert.equal(glowCorner(withPageBackground(glow, 'dots')), undefined);
+  // Away to dots and back, the editor hands back the corner it kept.
+  const dots = withPageBackground(glow, 'dots', 'top-right');
+  assert.notEqual(dots.background?.type, 'glow');
+  assert.equal(glowCorner(withPageBackground(dots, 'glow')), 'top');
+  assert.equal(
+    glowCorner(withPageBackground(dots, 'glow', 'top-right')),
+    'top-right'
+  );
+  // The glow's own corner wins over a kept one.
+  assert.equal(
+    glowCorner(withPageBackground(glow, 'glow', 'top-left')),
+    'top-right'
+  );
   const night = withLook(glow, 'night');
   assert.equal(night.look, 'night');
   assert.equal(glowCorner(night), 'top-right');

@@ -4,7 +4,7 @@ import { SALE_SPLIT_LABELS, SaleSplit } from '@levuche/ui';
 import { useEffect, useId, useState } from 'react';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
-import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
+import { sellerTermsHref } from '@/lib/selling/decisions';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
 import type { SaleCardView } from '@/lib/selling/sale-card';
@@ -16,9 +16,6 @@ const WORDS = CREATOR_SELLING_WORDS.saleCard;
 const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
 const hint = 'text-lv-text-2 text-app-small m-0';
 const link = 'text-lv-link font-semibold';
-
-/** The Creator rules are part of the Seller terms (plan section 7). */
-const termsHref = `${site.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
 
 const MISSING: Record<SaleCardMissing, string> = {
   'no-product': WORDS.missing.noProduct,
@@ -121,6 +118,9 @@ export function SaleCard({
   const stale = card.state === 'stale';
   const confirmed = card.state === 'confirmed';
   const small = WORDS.smallPrint(card.feePercent);
+  // The Creator rules are part of the Seller terms (plan section 7); the
+  // link opens the section for what this card sells (#189).
+  const termsHref = sellerTermsHref(site.websiteUrl, card.shown.card.typeKey);
 
   const press = async () => {
     if (!ticked || pressing) return;

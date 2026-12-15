@@ -47,14 +47,33 @@ export function dependsOn(
  * Whether `field` shows, given the values beside it. A field left out reads
  * as its default (a download button is on unless turned off). ui's `when`
  * (0.12.0) is `{ field, is: [values] }` or `{ field, filled: true }`.
+ *
+ * A field shows only while the setting it depends on shows too: a pattern's
+ * grain size and drift hang on the pattern, which hangs on the Kind, so
+ * they hide once the Kind is Video, though the pattern keeps its value.
  */
 export function fieldShows(
   field: SettingField,
   fields: readonly SettingField[],
-  values: Values
+  values: Values,
+  seen: ReadonlySet<string> = new Set()
 ): boolean {
   const on = dependsOn(field, fields);
   if (!on) return true;
+  if (!meetsOwnCondition(field, on, fields, values)) return false;
+  // A setting that (by mistake) depends on itself, round about, still shows.
+  if (seen.has(field.name)) return true;
+  const other = fields.find((f) => f.name === on)!;
+  return fieldShows(other, fields, values, new Set(seen).add(field.name));
+}
+
+/** Whether the setting `field` depends on (`on`) has the value it needs. */
+function meetsOwnCondition(
+  field: SettingField,
+  on: string,
+  fields: readonly SettingField[],
+  values: Values
+): boolean {
   const other = fields.find((f) => f.name === on);
   const value =
     values[on] ?? (other && 'default' in other ? other.default : undefined);
