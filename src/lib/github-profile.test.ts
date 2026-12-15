@@ -135,6 +135,8 @@ test('GitHub’s key goes to GitHub’s API alone, never on a redirect away', as
       return new Response(JSON.stringify({ ...USER, public_repos: 5000 }), {
         headers: { 'content-type': 'application/json' },
       });
+    if (url.startsWith('https://elsewhere.example.org/'))
+      return new Response('missing', { status: 404 });
     // A made-up redirect to another host.
     return new Response(null, {
       status: 302,
