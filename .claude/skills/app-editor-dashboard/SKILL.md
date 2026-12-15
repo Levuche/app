@@ -2157,7 +2157,10 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   inside the list) says who discarded what and offers "Put the changes
   back", the same `putChangesBack` as after a whole discard. Buttons keep
   the app's sizes (44 px on touch); each has its line's name for screen
-  readers ("Discard: Profile (Sam R.)").
+  readers ("Discard: Profile (Sam R.)"). "See it" and "Discard" sit in one
+  group that doesn't shrink, so where the line is too narrow for both
+  (under about 420 px) they move under the line's words together. Without
+  the group, 390 px put "See it" beside the words and "Discard" below.
 - **Outcomes**: `discarded-part` (others are left), `discarded` (that was
   the last change), `discard-part-nothing` (someone put that part back
   first), and `discard-changed` / `discard-busy` as for a whole discard.

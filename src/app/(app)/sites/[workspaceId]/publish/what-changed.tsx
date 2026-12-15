@@ -14,6 +14,8 @@ import { discardChange, putChangesBack } from './actions';
  * where the line just was.
  *
  * Each line is its own form, so it works before the page's scripts load.
+ * See it and Discard sit in one group, so on a narrow screen they move
+ * under the line's words together, never one beside them and one below.
  */
 export function WhatChanged({
   workspaceId,
@@ -43,9 +45,11 @@ export function WhatChanged({
       <p className="m-0">
         Your draft differs from version {version}, the one visitors see, in{' '}
         {lines.length === 1 ? 'this part' : `these ${lines.length} parts`}.
-        {canDiscard
-          ? ' Discard one to put that part back as visitors see it. The rest of your draft stays.'
-          : ''}
+        {!canDiscard
+          ? ''
+          : lines.length === 1
+            ? ' Discard it to put that part back as visitors see it.'
+            : ' Discard one to put that part back as visitors see it. The rest of your draft stays.'}
       </p>
       {putBack ? (
         <form
@@ -78,29 +82,31 @@ export function WhatChanged({
               </span>
               <span className="text-lv-text-2 text-app-small">{line.what}</span>
             </span>
-            {line.see ? (
-              <Link
-                className={buttonClasses('ghost')}
-                href={`/sites/${workspaceId}/${line.see}`}
-              >
-                See it
-                <span className="sr-only">: {lineName(line)}</span>
-              </Link>
-            ) : null}
-            {canDiscard ? (
-              <form action={discardChange} className="contents">
-                <input type="hidden" name="workspaceId" value={workspaceId} />
-                <input type="hidden" name="seen" value={seen} />
-                <input type="hidden" name="key" value={line.key} />
-                <PressOnce
-                  className={buttonClasses('outline')}
-                  busy="Discarding…"
+            <span className="flex shrink-0 items-center gap-x-3">
+              {line.see ? (
+                <Link
+                  className={buttonClasses('ghost')}
+                  href={`/sites/${workspaceId}/${line.see}`}
                 >
-                  Discard
+                  See it
                   <span className="sr-only">: {lineName(line)}</span>
-                </PressOnce>
-              </form>
-            ) : null}
+                </Link>
+              ) : null}
+              {canDiscard ? (
+                <form action={discardChange} className="contents">
+                  <input type="hidden" name="workspaceId" value={workspaceId} />
+                  <input type="hidden" name="seen" value={seen} />
+                  <input type="hidden" name="key" value={line.key} />
+                  <PressOnce
+                    className={buttonClasses('outline')}
+                    busy="Discarding…"
+                  >
+                    Discard
+                    <span className="sr-only">: {lineName(line)}</span>
+                  </PressOnce>
+                </form>
+              ) : null}
+            </span>
           </li>
         ))}
       </ul>
