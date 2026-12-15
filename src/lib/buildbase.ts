@@ -33,7 +33,7 @@ export const bb = BuildBase({
 });
 
 /** Who each session is, for a few seconds (src/lib/session-memo.ts). */
-const profiles = sessionMemo<IUserProfile>();
+const profiles = sessionMemo<IUserProfile>({ name: 'profiles' });
 
 /**
  * The signed-in person, checked with Buildbase on the server. The cookie

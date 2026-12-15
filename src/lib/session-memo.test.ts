@@ -49,3 +49,37 @@ test('sessions are kept apart, and the oldest goes when full', async () => {
   assert.equal(memo.size, 2);
   assert.equal(await memo.get('one', async () => 'again'), 'again');
 });
+
+test('an answer that a sign-out overtook is not kept', async () => {
+  let clock = 0;
+  const memo = sessionMemo<string>({ now: () => clock });
+  let asked = 0;
+  const load = async () => {
+    asked += 1;
+    // Signed out while Buildbase was still answering.
+    await memo.forget('session-c');
+    clock += 1;
+    return 'maya';
+  };
+  assert.equal(await memo.get('session-c', load), 'maya');
+  assert.equal(memo.size, 0);
+  await memo.get('session-c', async () => {
+    asked += 1;
+    return null;
+  });
+  assert.equal(asked, 2);
+});
+
+test('memos with one name share what they remember and forget', async () => {
+  const name = `shared-${Math.random()}`;
+  const pages = sessionMemo<string>({ name });
+  const signOutRoute = sessionMemo<string>({ name });
+  await pages.get('session-d', async () => 'sam');
+  await signOutRoute.forget('session-d');
+  let asked = 0;
+  await pages.get('session-d', async () => {
+    asked += 1;
+    return null;
+  });
+  assert.equal(asked, 1);
+});

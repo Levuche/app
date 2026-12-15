@@ -31,7 +31,10 @@ Who a session is is remembered in the Worker's memory for 30 seconds
 (`src/lib/session-memo.ts`, keyed by a hash of the session id), so clicking
 through the dashboard doesn't ask Buildbase on every request; signing out of
 the app forgets it at once, and a session ended elsewhere can still be taken
-for up to 30 seconds. A role on a page is still asked every request
+for up to 30 seconds. The memo is kept on `globalThis`, because a route
+handler and a page can load the module separately in one server, and a
+sign-out also stops an answer already on its way from being kept (auth.spec,
+"signing out ends the session on levuche.com too"). A role on a page is still asked every request
 (`getSite`). A busy answer from Buildbase (429, 502, 503, 504) is asked once
 more after a short wait (`src/lib/busy-retry.ts`).
 

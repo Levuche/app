@@ -8,18 +8,46 @@
 // memory: nothing is written anywhere. A session ended elsewhere (signing
 // out on levuche.com) can still be taken here for up to SESSION_MEMO_MS;
 // signing out of the app forgets it at once in this Worker.
+//
+// One store per name, kept on globalThis: Next can load this module more than
+// once in one server (a route handler and a page are built as separate
+// entries), and the sign-out route must forget what pages remembered. A
+// sign-out also marks the session for SESSION_MEMO_MS, so an answer that was
+// already on its way when it signed out is not kept.
 
 export const SESSION_MEMO_MS = 30_000;
 const MAX_ENTRIES = 1_000;
 
 type Entry<T> = { value: T; until: number };
 
+type Store = {
+  entries: Map<string, Entry<unknown>>;
+  ended: Map<string, number>;
+};
+
+const STORES = Symbol.for('levuche.sessionMemo');
+
+function store(name: string | undefined): Store {
+  const fresh = (): Store => ({ entries: new Map(), ended: new Map() });
+  if (!name) return fresh();
+  const all = ((globalThis as Record<symbol, unknown>)[STORES] ??=
+    new Map()) as Map<string, Store>;
+  let found = all.get(name);
+  if (!found) {
+    found = fresh();
+    all.set(name, found);
+  }
+  return found;
+}
+
 export function sessionMemo<T>({
+  name,
   ttl = SESSION_MEMO_MS,
   max = MAX_ENTRIES,
   now = Date.now,
-}: { ttl?: number; max?: number; now?: () => number } = {}) {
-  const entries = new Map<string, Entry<T>>();
+}: { name?: string; ttl?: number; max?: number; now?: () => number } = {}) {
+  const { entries: kept, ended } = store(name);
+  const entries = kept as Map<string, Entry<T>>;
 
   return {
     async get(sessionId: string, load: () => Promise<T | null>) {
@@ -27,9 +55,14 @@ export function sessionMemo<T>({
       const kept = entries.get(key);
       if (kept && kept.until > now()) return kept.value;
       entries.delete(key);
+      const asked = now();
       const value = await load();
-      // Only a signed-in answer is kept: a signed-out one is asked again.
-      if (value !== null) {
+      const endedAt = ended.get(key);
+      if (endedAt !== undefined && endedAt + ttl <= now()) ended.delete(key);
+      const signedOutSince = endedAt !== undefined && endedAt >= asked;
+      // Only a signed-in answer is kept, and not one that a sign-out
+      // overtook: a signed-out one is asked again.
+      if (value !== null && !signedOutSince) {
         if (entries.size >= max) {
           const oldest = entries.keys().next().value;
           if (oldest !== undefined) entries.delete(oldest);
@@ -39,7 +72,13 @@ export function sessionMemo<T>({
       return value;
     },
     async forget(sessionId: string) {
-      entries.delete(await hash(sessionId));
+      const key = await hash(sessionId);
+      entries.delete(key);
+      if (ended.size >= max) {
+        const oldest = ended.keys().next().value;
+        if (oldest !== undefined) ended.delete(oldest);
+      }
+      ended.set(key, now());
     },
     get size() {
       return entries.size;

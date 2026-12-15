@@ -882,6 +882,12 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   (`src/components/teammates-note.tsx`, `teammatesAtWork(access)`) shows on
   /publish and in the editor's publish sheet who else changed the draft in
   the last 10 minutes; it never blocks publishing.
+- **Memory shared by routes and pages** (Dec 2026): Next can load a module
+  more than once in one server (a route handler and a page are separate
+  entries), so a module-level `Map` the sign-out route clears may not be the
+  one pages read. Keep such state on `globalThis` under a `Symbol.for` key,
+  as `src/lib/session-memo.ts` does; e2e caught it in auth.spec ("signing
+  out ends the session on levuche.com too").
 - **Saving too fast** (scale check, Dec 2026): `siteAction` asks
   `SAVE_LIMITER` (120 saves a minute per person, in `wrangler.jsonc`;
   `savesUsedUp` in `src/lib/limiters.ts`, which lets the save through if
