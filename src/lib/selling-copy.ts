@@ -467,7 +467,7 @@ export const CREATOR_SELLING_WORDS = {
       unlisted: 'Link only',
       draft: 'Draft',
       pending_review: 'Waiting for review',
-      rejected: 'Not approved',
+      rejected: 'Turned down',
       archived: 'Archived',
     } as Record<string, string>,
     columns: {
