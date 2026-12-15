@@ -6,6 +6,8 @@ import { test } from 'node:test';
 
 const {
   MAX_EXAMPLES,
+  SCHEDULE_EXAMPLES,
+  SCHEDULE_STRIPE_ESTIMATE,
   feeRuleConfig,
   feeSchedule,
   loadFeeRule,
@@ -116,4 +118,18 @@ test('the org key comes from BUILDBASE_API_TOKEN', () => {
     feeRuleConfig({ BUILDBASE_API_TOKEN: ' org:key ' }, 'https://bb/'),
     { serverUrl: 'https://bb', token: 'org:key' }
   );
+});
+
+test('the prices and estimate kept in code make a schedule', () => {
+  assert.deepEqual(
+    readScheduleExamples(JSON.stringify(SCHEDULE_EXAMPLES)),
+    SCHEDULE_EXAMPLES
+  );
+  const schedule = feeSchedule(
+    RULE,
+    SCHEDULE_STRIPE_ESTIMATE,
+    SCHEDULE_EXAMPLES
+  );
+  assert.equal(schedule?.currency, 'USD');
+  assert.deepEqual(schedule?.examples, SCHEDULE_EXAMPLES.amountsMinor);
 });
