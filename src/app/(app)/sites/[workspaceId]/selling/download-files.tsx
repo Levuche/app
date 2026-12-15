@@ -130,7 +130,7 @@ function DownloadRow({
 }
 
 /** The product's files, or the way to give it some. */
-function DownloadFilesOf({
+export function DownloadFilesOf({
   workspaceId,
   product,
   canManage,

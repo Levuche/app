@@ -443,6 +443,56 @@ export const CREATOR_SELLING_WORDS = {
       'A file you just uploaded shows here once it has been checked. This page looks again by itself.',
   },
 
+  /** The Products tab's table and a product's sheet (#1035). */
+  productsTable: {
+    label: 'Your products',
+    lead: 'Every product you sell. Open one to change it, put it on sale or add the files a buyer downloads.',
+    search: 'Search products',
+    newProduct: 'New product',
+    columns: {
+      product: 'Product',
+      type: 'Type',
+      price: 'Price',
+      status: 'Status',
+      onPage: 'On your page',
+      sold: 'Sold (12 months)',
+    },
+    notOnPage: 'Not on your page',
+    free: 'Free',
+    noPrice: 'No price yet',
+    soldUnknown: '–',
+    untitled: 'Untitled product',
+    none: 'No products yet',
+    noneLead:
+      'Make your first product, then show it in a section of your page.',
+    noMatch: 'No products match your search',
+    noMatchLead: 'Try other words, or clear the search.',
+    cantLoad: 'Can’t show your products right now. Try again in a moment.',
+    tryAgain: 'Try again',
+    previous: 'Previous',
+    next: 'Next',
+    page: (n: number) => `Page ${n}`,
+    open: (title: string) => `Open ${title}`,
+    readOnly: 'Only the owner and admins can change products.',
+    sheet: {
+      close: 'Close',
+      newTitle: 'New product',
+      files: 'Files buyers download',
+      filesLead:
+        'Upload the files, then publish them. Buyers get them on their order page.',
+      filesAfterSave: 'Save the product first, then add its files here.',
+      noType: 'Can’t open the product form right now. Try again in a moment.',
+      loading: 'Loading…',
+      cantLoad: 'Can’t show this product right now. Try again in a moment.',
+      onPage: 'On your page',
+      notOnPage:
+        'Not on your page yet. Add a Featured product or Product list section in the editor and pick it there.',
+      openEditor: 'Open the editor',
+      saved: 'Saved',
+      deleted: 'Product deleted',
+    },
+  },
+
   /** The fee lines, wherever a creator reads them. */
   saleSplit: SALE_SPLIT,
 

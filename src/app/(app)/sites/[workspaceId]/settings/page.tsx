@@ -414,7 +414,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
             {said}
           </p>
           {!editable ? <ReadOnlyNotice ownerName={ownerName} /> : null}
-          <div data-settings className="flex max-w-180 min-w-0 flex-col gap-6">
+          {/* Selling's tables want the room (#1035): wider while it's open. */}
+          <div
+            data-settings
+            className="flex max-w-180 min-w-0 flex-col gap-6 has-[[data-setting-row=selling][open]]:max-w-300"
+          >
             <Group title={GROUPS[0].title}>
               <SettingRow
                 id="name"
