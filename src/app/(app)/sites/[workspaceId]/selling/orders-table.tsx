@@ -245,6 +245,7 @@ function OrderSheet({
     <Sheet
       ref={dialog}
       id="order-sheet"
+      broad
       title={
         detail
           ? WORDS.sheet.title(detail.title || WORDS.untitled)
@@ -309,7 +310,7 @@ function OrderDetail({
     onRefunded(next);
   };
 
-  const section = 'border-lv-line flex flex-col gap-2 border-t pt-4';
+  const section = 'flex min-w-0 flex-col gap-2';
   const head = 'text-app-body m-0 font-semibold';
   const facts = 'm-0 grid gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]';
 
@@ -317,154 +318,163 @@ function OrderDetail({
     <div
       data-order-sheet={detail.id}
       data-clarity-mask="true"
-      className="flex min-w-0 flex-col gap-4"
+      className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-2"
     >
-      <p className="m-0 font-semibold">{standingWords(detail.standing)}</p>
+      <p className="m-0 font-semibold lg:col-span-2">
+        {standingWords(detail.standing)}
+      </p>
 
-      <section className={section}>
-        <h3 className={head}>{WORDS.sheet.bought}</h3>
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {detail.lines.map((line) => (
-            <li key={line.key} className="flex flex-col gap-0.5">
-              <span className="flex justify-between gap-4">
-                <span className="[overflow-wrap:anywhere]">
-                  {line.title || WORDS.untitled}
-                  {line.variant ? `, ${line.variant}` : ''}
-                  {line.quantity > 1 ? ` × ${line.quantity}` : ''}
+      <div className="flex min-w-0 flex-col gap-8">
+        <section className={section}>
+          <h3 className={head}>{WORDS.sheet.bought}</h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {detail.lines.map((line) => (
+              <li key={line.key} className="flex flex-col gap-0.5">
+                <span className="flex justify-between gap-4">
+                  <span className="[overflow-wrap:anywhere]">
+                    {line.title || WORDS.untitled}
+                    {line.variant ? `, ${line.variant}` : ''}
+                    {line.quantity > 1 ? ` × ${line.quantity}` : ''}
+                  </span>
+                  <span className="tabular-nums">{money(line.total, cur)}</span>
                 </span>
-                <span className="tabular-nums">{money(line.total, cur)}</span>
-              </span>
-              {line.typeKey === 'download' ? (
-                <span className={hint}>{WORDS.sheet.download}</span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </section>
+                {line.typeKey === 'download' ? (
+                  <span className={hint}>{WORDS.sheet.download}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className={section}>
-        <dl className={facts}>
-          <dt className="font-semibold">{WORDS.sheet.buyer}</dt>
-          <dd className="m-0 [overflow-wrap:anywhere]">
-            {detail.buyer.name ?? CREATOR_SELLING_WORDS.sales.noName}
-          </dd>
-          <dt className="font-semibold">{WORDS.sheet.receipt}</dt>
-          <dd className="m-0 [overflow-wrap:anywhere]">
-            {detail.buyer.email ? (
-              <a className={link} href={`mailto:${detail.buyer.email}`}>
-                {detail.buyer.email}
-              </a>
-            ) : (
-              WORDS.sheet.noEmail
-            )}
-          </dd>
-          <dt className="font-semibold">{WORDS.sheet.paidOn}</dt>
-          <dd className="m-0">
-            <LocalTime iso={detail.at} />
-          </dd>
-        </dl>
-      </section>
-
-      <section className={section}>
-        <h3 className={head}>{WORDS.sheet.money}</h3>
-        <dl className={facts}>
-          <dt>{WORDS.sheet.total}</dt>
-          <dd className="m-0 tabular-nums">{money(detail.total, cur)}</dd>
-          <dt>{WORDS.sheet.fee}</dt>
-          <dd className="m-0 tabular-nums">{money(detail.appFee, cur)}</dd>
-          <dt>{WORDS.sheet.yours}</dt>
-          <dd className="m-0 tabular-nums">
-            {money(detail.sellerAmount, cur)}
-          </dd>
-          {detail.refunded ? (
+        <section className={section}>
+          <h3 className={head}>{WORDS.sheet.money}</h3>
+          <dl className={facts}>
+            <dt>{WORDS.sheet.total}</dt>
+            <dd className="m-0 tabular-nums">{money(detail.total, cur)}</dd>
+            <dt>{WORDS.sheet.fee}</dt>
+            <dd className="m-0 tabular-nums">{money(detail.appFee, cur)}</dd>
+            <dt>{WORDS.sheet.yours}</dt>
+            <dd className="m-0 tabular-nums">
+              {money(detail.sellerAmount, cur)}
+            </dd>
+            {detail.refunded ? (
+              <>
+                <dt>{WORDS.sheet.refunded}</dt>
+                <dd className="m-0 tabular-nums">
+                  {money(detail.refunded, cur)}
+                </dd>
+              </>
+            ) : null}
+          </dl>
+          {detail.refunds.length ? (
             <>
-              <dt>{WORDS.sheet.refunded}</dt>
-              <dd className="m-0 tabular-nums">
-                {money(detail.refunded, cur)}
-              </dd>
+              <h4 className="text-app-small m-0 font-semibold">
+                {WORDS.sheet.refundsMade}
+              </h4>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {detail.refunds.map((one, index) => (
+                  <li key={index} className="flex justify-between gap-4">
+                    {one.at ? <LocalTime iso={one.at} /> : <span />}
+                    <span className="tabular-nums">
+                      {money(one.amount, cur)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </>
           ) : null}
-        </dl>
-        {detail.refunds.length ? (
-          <>
-            <h4 className="text-app-small m-0 font-semibold">
-              {WORDS.sheet.refundsMade}
-            </h4>
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
-              {detail.refunds.map((one, index) => (
-                <li key={index} className="flex justify-between gap-4">
-                  {one.at ? <LocalTime iso={one.at} /> : <span />}
-                  <span className="tabular-nums">{money(one.amount, cur)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </section>
+        </section>
+      </div>
 
-      <section className={section} data-order-refund>
-        <h3 className={head}>{WORDS.sheet.refund}</h3>
-        {detail.refundable <= 0 ? (
-          <p className={hint}>{WORDS.sheet.nothingLeft}</p>
-        ) : !sellerMayRefund({ shape: detail.shape } as Pick<
-            SaleView,
-            'shape'
-          >) ? (
-          <p className={hint}>{WORDS.sheet.platformRefunds}</p>
-        ) : !canRefund ? (
-          <p className={hint}>{WORDS.sheet.notYours}</p>
-        ) : !asking ? (
-          <button
-            type="button"
-            onClick={() => setAsking(true)}
-            className={buttonClasses('outline', 'self-start')}
-            data-order-refund-start
-          >
-            {WORDS.sheet.refundAll(left)}
-          </button>
-        ) : (
-          <div className="flex flex-col gap-3" data-order-refund-confirm>
-            <p className="m-0">{WORDS.sheet.refundLead(left)}</p>
-            <label className="flex flex-col gap-1">
-              <span>{WORDS.sheet.reason}</span>
-              <textarea
-                value={reason}
-                maxLength={500}
-                rows={2}
-                onChange={(event) => setReason(event.target.value)}
-                className="border-lv-line bg-lv-surface rounded-app-md border px-3 py-2"
-              />
-            </label>
-            {failed ? (
-              <p role="alert" className="m-0">
-                {WORDS.sheet.cantRefund}
-                {error ? ` ${error}` : ''}
-              </p>
-            ) : null}
-            <DialogActions>
-              <button
-                type="button"
-                disabled={refunding}
-                onClick={() => setAsking(false)}
-                className={buttonClasses('outline')}
-              >
-                {WORDS.sheet.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={refunding}
-                onClick={() => void send()}
-                className={buttonClasses('danger-fill')}
-                data-order-refund-send
-              >
-                {refunding
-                  ? WORDS.sheet.refunding
-                  : WORDS.sheet.refundAll(left)}
-              </button>
-            </DialogActions>
-          </div>
-        )}
-      </section>
+      <div className="flex min-w-0 flex-col gap-8">
+        <section className={section}>
+          <h3 className={head}>{WORDS.sheet.buyerTitle}</h3>
+          <dl className={facts}>
+            <dt className="font-semibold">{WORDS.sheet.buyer}</dt>
+            <dd className="m-0 [overflow-wrap:anywhere]">
+              {detail.buyer.name ?? CREATOR_SELLING_WORDS.sales.noName}
+            </dd>
+            <dt className="font-semibold">{WORDS.sheet.receipt}</dt>
+            <dd className="m-0 [overflow-wrap:anywhere]">
+              {detail.buyer.email ? (
+                <a className={link} href={`mailto:${detail.buyer.email}`}>
+                  {detail.buyer.email}
+                </a>
+              ) : (
+                WORDS.sheet.noEmail
+              )}
+            </dd>
+            <dt className="font-semibold">{WORDS.sheet.paidOn}</dt>
+            <dd className="m-0">
+              <LocalTime iso={detail.at} />
+            </dd>
+          </dl>
+        </section>
+
+        <section className={section} data-order-refund>
+          <h3 className={head}>{WORDS.sheet.refund}</h3>
+          {detail.refundable <= 0 ? (
+            <p className={hint}>{WORDS.sheet.nothingLeft}</p>
+          ) : !sellerMayRefund({ shape: detail.shape } as Pick<
+              SaleView,
+              'shape'
+            >) ? (
+            <p className={hint}>{WORDS.sheet.platformRefunds}</p>
+          ) : !canRefund ? (
+            <p className={hint}>{WORDS.sheet.notYours}</p>
+          ) : !asking ? (
+            <button
+              type="button"
+              onClick={() => setAsking(true)}
+              className={buttonClasses('outline', 'self-start')}
+              data-order-refund-start
+            >
+              {WORDS.sheet.refundAll(left)}
+            </button>
+          ) : (
+            <div className="flex flex-col gap-3" data-order-refund-confirm>
+              <p className="m-0">{WORDS.sheet.refundLead(left)}</p>
+              <label className="flex flex-col gap-1">
+                <span>{WORDS.sheet.reason}</span>
+                <textarea
+                  value={reason}
+                  maxLength={500}
+                  rows={2}
+                  onChange={(event) => setReason(event.target.value)}
+                  className="border-lv-line bg-lv-surface rounded-app-md border px-3 py-2"
+                />
+              </label>
+              {failed ? (
+                <p role="alert" className="m-0">
+                  {WORDS.sheet.cantRefund}
+                  {error ? ` ${error}` : ''}
+                </p>
+              ) : null}
+              <DialogActions>
+                <button
+                  type="button"
+                  disabled={refunding}
+                  onClick={() => setAsking(false)}
+                  className={buttonClasses('outline')}
+                >
+                  {WORDS.sheet.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={refunding}
+                  onClick={() => void send()}
+                  className={buttonClasses('danger-fill')}
+                  data-order-refund-send
+                >
+                  {refunding
+                    ? WORDS.sheet.refunding
+                    : WORDS.sheet.refundAll(left)}
+                </button>
+              </DialogActions>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -502,6 +502,7 @@ export const CREATOR_SELLING_WORDS = {
       filesLead:
         'Upload the files, then publish them. Buyers get them on their order page.',
       filesAfterSave: 'Save the product first, then add its files here.',
+      aside: 'Where it shows and its files',
       noType: 'Can’t open the product form right now. Try again in a moment.',
       loading: 'Loading…',
       cantLoad: 'Can’t show this product right now. Try again in a moment.',
@@ -554,7 +555,8 @@ export const CREATOR_SELLING_WORDS = {
       loading: 'Loading…',
       cantLoad: 'Can’t show this order right now. Try again in a moment.',
       bought: 'What was bought',
-      buyer: 'Buyer',
+      buyer: 'Name',
+      buyerTitle: 'Buyer',
       receipt: 'Receipt sent to',
       noEmail: 'No email given',
       paidOn: 'Paid on',

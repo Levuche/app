@@ -57,6 +57,7 @@ export function Sheet({
   side,
   wide,
   detail,
+  broad,
   children,
   onClose,
 }: {
@@ -67,6 +68,9 @@ export function Sheet({
   side?: boolean;
   wide?: boolean;
   detail?: boolean;
+  /** With detail: about 90% of the screen, for a record that reads in two
+   * columns, like a product or an order. */
+  broad?: boolean;
   children: ReactNode;
   onClose?: () => void;
 }) {
@@ -95,15 +99,28 @@ export function Sheet({
           surface,
           motion,
           detail
-            ? 'mx-0 my-0 h-dvh max-h-none w-full max-w-none border-y-0 not-open:translate-x-8 not-open:opacity-0 open:flex open:flex-col sm:ms-auto sm:w-[min(44rem,100vw)] sm:border-e-0 starting:open:translate-x-8 starting:open:opacity-0'
+            ? cn(
+                'mx-0 my-0 h-dvh max-h-none w-full max-w-none border-y-0 not-open:translate-x-8 not-open:opacity-0 open:flex open:flex-col sm:ms-auto sm:border-e-0 starting:open:translate-x-8 starting:open:opacity-0',
+                broad ? 'sm:w-[min(90vw,90rem)]' : 'sm:w-[min(44rem,100vw)]'
+              )
             : 'rounded-t-app-xl sm:rounded-e-app-xl mx-0 mt-auto mb-0 h-[92dvh] max-h-none w-full max-w-none border-b-0 not-open:translate-y-8 not-open:opacity-0 open:flex open:flex-col sm:my-0 sm:h-dvh sm:w-[25rem] sm:rounded-none sm:border-y-0 sm:border-s-0 sm:not-open:-translate-x-8 sm:not-open:translate-y-0 starting:open:translate-y-8 starting:open:opacity-0 sm:starting:open:-translate-x-8 sm:starting:open:translate-y-0'
         )}
       >
-        <div className="flex shrink-0 flex-col gap-1 p-5 pb-3">
+        <div
+          className={cn(
+            'flex shrink-0 flex-col gap-1 p-5 pb-3',
+            broad && 'border-lv-line sm:border-b sm:px-8 sm:py-5'
+          )}
+        >
           {head}
           {under}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div
+          className={cn(
+            'flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]',
+            broad && 'sm:px-8 sm:pt-6'
+          )}
+        >
           {children}
         </div>
       </dialog>
