@@ -39,8 +39,11 @@ export function sitePlace(workspaceId: string, place: SitePlace): PlaceMatch {
   const base = `/sites/${workspaceId}`;
   switch (place) {
     case 'home':
-      // Start selling sat under Home's tab (#438).
-      return { href: base, exact: true, also: [`${base}/selling`] };
+      return { href: base, exact: true };
+    case 'sales':
+      // Selling (#1065): its own area, Start selling in it, and the old
+      // Sales tab's address, which redirects there.
+      return { href: `${base}/selling`, also: [`${base}/sales`] };
     case 'page':
       // The buyers of a section and the publish screen were the Page tab's.
       return {

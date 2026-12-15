@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SELLING_TABS, sellingTabOf, sellingTabPath } from './tabs.ts';
+import {
+  SELLING_TABS,
+  sellingTabAt,
+  sellingTabOf,
+  sellingTabPath,
+} from './tabs.ts';
 
-test('a tab comes from the address, Overview otherwise', () => {
+test('a screen comes from the address, Overview otherwise', () => {
   for (const tab of SELLING_TABS) assert.equal(sellingTabOf(tab), tab);
   assert.equal(sellingTabOf(['orders', 'products']), 'orders');
   assert.equal(sellingTabOf(undefined), 'overview');
@@ -10,13 +15,20 @@ test('a tab comes from the address, Overview otherwise', () => {
   assert.equal(sellingTabOf('__proto__'), 'overview');
 });
 
-test('Overview keeps the row’s old address; the others add their tab', () => {
-  assert.equal(
-    sellingTabPath('w1', 'overview'),
-    '/sites/w1/settings?open=selling#selling'
-  );
-  assert.equal(
-    sellingTabPath('w1', 'orders'),
-    '/sites/w1/settings?open=selling&tab=orders#selling'
-  );
+test('the old Payments tab is Payouts now', () => {
+  assert.equal(sellingTabOf('payments'), 'payouts');
+});
+
+test('Overview is /selling; the others are under it', () => {
+  assert.equal(sellingTabPath('w1', 'overview'), '/sites/w1/selling');
+  assert.equal(sellingTabPath('w1', 'orders'), '/sites/w1/selling/orders');
+  assert.equal(sellingTabPath('w1', 'setup'), '/sites/w1/selling/setup');
+});
+
+test('an address names its screen', () => {
+  for (const tab of SELLING_TABS)
+    assert.equal(sellingTabAt(sellingTabPath('w1', tab)), tab);
+  assert.equal(sellingTabAt('/sites/w1/selling/'), 'overview');
+  assert.equal(sellingTabAt('/sites/w1/selling/nope'), null);
+  assert.equal(sellingTabAt('/sites/w1/settings'), null);
 });

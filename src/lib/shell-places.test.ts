@@ -10,12 +10,19 @@ import {
 
 const id = '0123456789abcdef01234567';
 
-test("a page's Home is its own address and Start selling only", () => {
+test("a page's Home is its own address only", () => {
   const home = sitePlace(id, 'home');
   assert.equal(isHere(`/sites/${id}`, home), true);
   assert.equal(isHere(`/sites/${id}/`, home), true);
-  assert.equal(isHere(`/sites/${id}/selling`, home), true);
+  assert.equal(isHere(`/sites/${id}/selling`, home), false);
   assert.equal(isHere(`/sites/${id}/stats`, home), false);
+});
+
+test('Selling holds its screens, Start selling and the old Sales address', () => {
+  const selling = sitePlace(id, 'sales');
+  for (const path of ['selling', 'selling/orders', 'selling/setup', 'sales'])
+    assert.equal(isHere(`/sites/${id}/${path}`, selling), true, path);
+  assert.equal(isHere(`/sites/${id}/settings`, selling), false);
 });
 
 test('Page holds the editor, buyers and publishing', () => {

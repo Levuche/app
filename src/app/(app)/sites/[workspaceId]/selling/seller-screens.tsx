@@ -43,7 +43,7 @@ export function SellerPayments({
   );
 }
 
-/** The seller's own sales figures, on Settings > Selling's Overview (#1034). */
+/** The seller's own sales figures, on Selling > Overview (#1065). */
 export function SellerFigures({ workspaceId }: { workspaceId: string }) {
   return (
     <div data-seller-stats className="min-w-0">
