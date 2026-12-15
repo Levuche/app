@@ -34,7 +34,7 @@ const item = (currency: string, amount: number) => ({
 const load = (
   currency: string,
   amount: number,
-  estimate: Record<string, unknown>
+  estimate: Record<string, unknown> | null
 ) =>
   loadSaleCard({
     db: NO_PRESSES,
@@ -60,7 +60,7 @@ const load = (
         },
       ],
     },
-    env: { STRIPE_FEE_ESTIMATE: JSON.stringify(estimate) },
+    env: estimate ? { STRIPE_FEE_ESTIMATE: JSON.stringify(estimate) } : {},
     now: new Date('2026-12-15T00:00:00.000Z'),
   });
 
@@ -121,4 +121,10 @@ test('an estimate with a fixed part in another currency makes no lines', async (
     }),
     { missing: 'no-fees' }
   );
+});
+
+test('with no estimate set, the card still has its lines (production sets none)', async () => {
+  const card = await load('USD', 1000, null);
+  assert.ok('ok' in card, JSON.stringify(card));
+  assert.equal(card.ok.split.currency, 'usd');
 });

@@ -25,7 +25,7 @@ import {
   type BuildbaseFeeRule,
   feeRuleHash,
   readFeeRule,
-  readStripeEstimate,
+  stripeEstimateFor,
 } from './selling/fees.ts';
 import {
   type SellerTermsVersion,
@@ -682,7 +682,7 @@ export async function loadTermsChange(
   return termsChangeCard({
     ...asked,
     live,
-    estimate: readStripeEstimate(load.env.STRIPE_FEE_ESTIMATE),
+    estimate: stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE),
     sales: pinned.map((sale) => ({
       blockId: sale.blockId,
       section: sectionName(types.get(sale.blockId) ?? 'featured-pack'),

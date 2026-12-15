@@ -720,8 +720,8 @@ so Home still draws when stats can't be read.
   `loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
   (`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
   page that never agreed to the Seller terms. Nets use
-  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
-  deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit` replaces.
+  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus
+  `stripeEstimateFor`), which kit's `feeSplit` replaces.
   e2e: `seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
@@ -1403,7 +1403,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 sale-card-load.ts`: the item, fee rule and terms version in effect read
   together, the card from `cardOf`, which follows the variant's price now
   after a price change, the split from `feeSplitForNow` with
-  `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`; the split's
+  `stripeEstimateFor`, the state from `latestConfirmation`; the split's
   currency is the sold price's, so `SaleSplit` prints it with that
   currency's decimals, `sale-card-load.test.ts`). Kit 0.6.0's `feeSplit`
   can't replace `feeSplitForNow` as it is: kit's `FeeRule` has no cap,
@@ -2258,7 +2258,7 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
   `SELLER_TERMS_VERSIONS` and its hash must match, else no form and a
   staff alert to `REPORT_ALERT_TO`) and the page's policies. sellerTerms
-  shows the made-up fee example (`SELLING_FEE_EXAMPLE`, drawn with
+  shows the made-up fee example (`exampleSaleFor`, drawn with
   `SaleSplit`), the terms in `<details data-terms-text>` and
   `[data-agree-form]` only when the fee rule loaded too: a required
   "I’m 18 or over and agree…" box and Agree and continue, the server
@@ -2653,6 +2653,17 @@ ui's `withItemLayout(type, props)` runs in three places in `blocks.ts`:
 so a raw read (agents' `get_section`) can still show `columns`.
 `choiceControl`'s row of buttons may hold up to six numbers, for the
 counts per screen.
+
+### Stripe's estimate and the fee example have defaults in code
+
+Read Stripe's estimate with `stripeEstimateFor(env.STRIPE_FEE_ESTIMATE)`
+and the Start selling example with `exampleSaleFor(env.SELLING_FEE_EXAMPLE)`,
+never the bare `read…` helpers. Production sets neither variable (owner,
+15 Dec 2026: they rarely change, so they live in code), and a bare read
+there left the sale card with no lines (`no-fees`) and Start selling saying
+the fee can't be shown. The defaults are `STRIPE_ESTIMATE_DEFAULT`
+(`fees.ts`) and `EXAMPLE_SALE_DEFAULT` (`fee-example.ts`); a deploy's
+setting still wins.
 
 ## When you learn something
 

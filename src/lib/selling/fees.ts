@@ -2,8 +2,9 @@
  * Levuche's fee on a sale, as Buildbase's one fee rule holds it (plan D2,
  * #198). No fee number is ever written here or anywhere in the app: the
  * rule is read from Buildbase at run time (`selling.feeRule` on the
- * workspace's selling answer), and Stripe's card fee estimate comes from
- * the deploy's setting `STRIPE_FEE_ESTIMATE`, never from code.
+ * workspace's selling answer). Stripe's card fee estimate is the deploy's
+ * setting `STRIPE_FEE_ESTIMATE` when set, else `STRIPE_ESTIMATE_DEFAULT`
+ * below (Stripe's published US card rate, owner, 15 Dec 2026).
  *
  * TODO(Levuche/kit#20): once kit is released with `feeSplit`, move the app
  * to that tag and replace `feeSplitForNow` with kit's `feeSplit` (and
@@ -134,8 +135,8 @@ export function parseFeeRule(text: string | null): BuildbaseFeeRule | null {
 /**
  * Stripe's estimate from the deploy's `STRIPE_FEE_ESTIMATE` setting, a JSON
  * object `{ percentBps, fixedMinor, currency }`; null when it isn't set or
- * doesn't read. Its numbers are Stripe's and live in the deploy's settings,
- * never in the repo.
+ * doesn't read. Most callers want `stripeEstimateFor`, which falls back to
+ * the default below.
  */
 export function readStripeEstimate(
   value: string | undefined
@@ -159,6 +160,28 @@ export function readStripeEstimate(
   } catch {
     return null;
   }
+}
+
+/**
+ * Stripe's US card rate as Levuche estimates it: 2.9% + 30 cents
+ * (stripe.com/pricing, read 15 Dec 2026). It varies by card and country, so
+ * every screen calls it an estimate. It rarely changes, so it lives here
+ * rather than in each deploy's settings (owner, 15 Dec 2026).
+ */
+export const STRIPE_ESTIMATE_DEFAULT: StripeFeeEstimate = {
+  percentBps: 290,
+  fixedMinor: 30,
+  currency: 'usd',
+};
+
+/**
+ * The estimate every screen uses: the deploy's `STRIPE_FEE_ESTIMATE` when
+ * it is set and reads, else `STRIPE_ESTIMATE_DEFAULT`. Production sets no
+ * such setting, so without the default the sale card, Start selling and
+ * Publish had no estimate to split a price with.
+ */
+export function stripeEstimateFor(setting: string | undefined) {
+  return readStripeEstimate(setting) ?? STRIPE_ESTIMATE_DEFAULT;
 }
 
 /** `amount × bps / 10 000`, halves up, in exact integer arithmetic. */
