@@ -13,6 +13,7 @@ import {
   loadStartSelling,
   type StartSelling,
 } from '@/lib/selling/start-selling';
+import { type PageSection, sectionsByItem } from '@/lib/selling/product-rows';
 import { appUrl } from '@/lib/site';
 import { database, type SiteAccess } from '@/lib/sites';
 import { emailConfig, sendTransactionalEmail } from '@/lib/transactional-email';
@@ -76,4 +77,24 @@ export async function startSellingFor({
     },
     onTermsChanged: tellStaff,
   });
+}
+
+/**
+ * The page's sections that show each product, by item id (#1035), from
+ * its draft: what the Products table's "On your page" says. Empty when the
+ * draft can't be read, so the table says "Not on your page" rather than
+ * failing.
+ */
+export async function productsOnPage(
+  access: SiteAccess
+): Promise<Record<string, PageSection[]>> {
+  try {
+    const { site } = access;
+    const draft = await siteStore(await database(), {
+      workspaceId: site.workspaceId,
+    }).draft(site.id);
+    return sectionsByItem(draft);
+  } catch {
+    return {};
+  }
 }

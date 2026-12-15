@@ -12,14 +12,13 @@ import {
 } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { database, type SiteAccess } from '@/lib/sites';
-import { DownloadFiles } from './download-files';
-import { startSellingFor } from './load';
+import { productsOnPage, startSellingFor } from './load';
+import { ProductsTable } from './products-table';
 import { SellerContactForm } from './seller-contact';
 import {
   SellerFigures,
   SellerOrders,
   SellerPayments,
-  SellerProducts,
 } from './seller-screens';
 
 const WORDS = CREATOR_SELLING_WORDS.settingsRow;
@@ -192,20 +191,13 @@ export async function SellingSettingsRow({
                   <SellerFigures workspaceId={workspaceId} />
                 </Part>
               ) : tab === 'products' ? (
-                <>
-                  <Part title={WORDS.products}>
-                    <SellerProducts
-                      workspaceId={workspaceId}
-                      canManage={allows('sell')}
-                    />
-                  </Part>
-                  <Part title={WORDS.files}>
-                    <DownloadFiles
-                      workspaceId={workspaceId}
-                      canManage={allows('sell')}
-                    />
-                  </Part>
-                </>
+                <Part title={WORDS.products}>
+                  <ProductsTable
+                    workspaceId={workspaceId}
+                    canManage={allows('sell')}
+                    onPage={await productsOnPage(access)}
+                  />
+                </Part>
               ) : tab === 'orders' ? (
                 <Part title={WORDS.sales}>
                   <SellerOrders

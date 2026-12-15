@@ -1,0 +1,133 @@
+/*
+ * The Products tab's table (#1035): one row per product, from Buildbase's
+ * list of the seller's own items, with the sections of the page that show
+ * it and how many it sold.
+ *
+ * Plain TypeScript with only type imports from the app, so node's test
+ * runner loads it.
+ */
+import type { DraftLike } from './gates.ts';
+import { sellingSections } from './gates.ts';
+import { livePriceWords, readLivePrice } from './price-terms.ts';
+import { itemSellOf } from './products.ts';
+
+/** How many products a page of the table holds. */
+export const PRODUCTS_PER_PAGE = 25;
+
+/** A section of the page that shows a product: its name and block id. */
+export interface PageSection {
+  label: string;
+  blockId: string;
+}
+
+/** One row of the Products table. */
+export interface ProductRow {
+  id: string;
+  title: string;
+  typeKey: string;
+  /** Buildbase's status: draft, published, unlisted and so on. */
+  status: string;
+  /** The first variant's first price in words, or '' when it has none. */
+  price: string;
+  /** The page's sections that show it, in page order. */
+  onPage: PageSection[];
+  /** Units kept by buyers over the sales range, or null when not known. */
+  sold: number | null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const firstPrice = (item: Record<string, unknown>): unknown => {
+  const variants = Array.isArray(item.variants) ? item.variants : [];
+  for (const variant of variants) {
+    if (!isRecord(variant) || !Array.isArray(variant.prices)) continue;
+    const price = variant.prices.find(isRecord);
+    if (price) return price;
+  }
+  return null;
+};
+
+/**
+ * The section names of the draft that pick each item, by item id: what
+ * "On your page" says. A section with no product picked names none.
+ */
+export function sectionsByItem(
+  draft: DraftLike | null
+): Record<string, PageSection[]> {
+  const shown: Record<string, PageSection[]> = {};
+  if (!draft) return shown;
+  for (const section of sellingSections(draft)) {
+    const sell = itemSellOf(section.sell);
+    if (!sell) continue;
+    (shown[sell.itemId] ??= []).push({
+      label: section.label,
+      blockId: section.blockId,
+    });
+  }
+  return shown;
+}
+
+/**
+ * Units sold by item id, from Buildbase's top items as bestSellersOf
+ * keeps them (a sale refunded in full is no sale): one row per variant,
+ * so an item's variants add up.
+ */
+export function soldByItem(
+  rows: readonly { itemId: string; units: number }[]
+): Record<string, number> {
+  const sold: Record<string, number> = {};
+  for (const row of rows) sold[row.itemId] = (sold[row.itemId] ?? 0) + row.units;
+  return sold;
+}
+
+/**
+ * The table's rows, in Buildbase's order. `sold` is null when the sales
+ * figures didn't load: then every row says it doesn't know, never 0.
+ */
+export function productRows(
+  items: readonly unknown[],
+  {
+    onPage,
+    sold,
+    words,
+  }: {
+    onPage: Readonly<Record<string, readonly PageSection[]>>;
+    sold: Readonly<Record<string, number>> | null;
+    words: { payWhatYouWant: (least: string) => string };
+  }
+): ProductRow[] {
+  return items.flatMap((item) => {
+    if (!isRecord(item) || typeof item._id !== 'string' || !item._id)
+      return [];
+    const id = item._id;
+    const price = firstPrice(item);
+    const live = price ? readLivePrice(price) : null;
+    return [
+      {
+        id,
+        title: typeof item.title === 'string' ? item.title.trim() : '',
+        typeKey: typeof item.typeKey === 'string' ? item.typeKey : '',
+        status: typeof item.status === 'string' ? item.status : '',
+        price:
+          live && live.currency && (live.amount !== null || live.mode)
+            ? live.mode === 'free'
+              ? ''
+              : livePriceWords(live, words)
+            : '',
+        onPage: [...(onPage[id] ?? [])],
+        sold: sold ? (sold[id] ?? 0) : null,
+      },
+    ];
+  });
+}
+
+/** Days the Sold column covers: a year, inside Buildbase's 366-day most. */
+export const SOLD_DAYS = 364;
+
+/** The first day (YYYY-MM-DD) of the Sold column's range, ending `now`. */
+export function soldSince(now: Date): string {
+  return new Date(now.getTime() - SOLD_DAYS * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
