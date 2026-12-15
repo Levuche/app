@@ -250,3 +250,23 @@ test('anything the check can’t answer fails closed', () => {
   );
   assert.equal(sellingRefusal({ state: 'cant-check' }), 'selling-cant-check');
 });
+
+test('groupGates puts the page-wide lines first, then each section', async () => {
+  const { groupGates } = await import('./gates.ts');
+  const groups = groupGates([
+    { code: 'selling-off', blockId: 'b1', section: null },
+    { code: 'section-unconfirmed', blockId: 'b1', section: 'Featured product' },
+    { code: 'policies-missing', blockId: null, section: null },
+    { code: 'product-empty', blockId: 'b2', section: 'Product list' },
+    { code: 'pack-missing', blockId: 'b1', section: 'Featured product' },
+  ]);
+  assert.deepEqual(
+    groups.map((group) => [group.section, group.gates.map((g) => g.code)]),
+    [
+      [null, ['selling-off', 'policies-missing']],
+      ['Featured product', ['section-unconfirmed', 'pack-missing']],
+      ['Product list', ['product-empty']],
+    ]
+  );
+  assert.deepEqual(groupGates([]), []);
+});

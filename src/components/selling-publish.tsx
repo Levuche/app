@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import {
   dayWords,
   gateLine,
+  groupGates,
   type SellingCheck,
   type SellingContext,
   sellingPaths,
@@ -17,9 +19,12 @@ const WORDS = CREATOR_SELLING_WORDS.publish;
 /**
  * The selling checks' Needs a fix lines (#192, SellingPublishFlow), on the
  * editor's Publish sheet and the publish screen: one line per gate with its
- * one fix button, as `<li>`s for the list both already have. A fix that
- * opens a section calls `onOpenSection` where the editor gives one (it
- * opens the section in place), and links to it otherwise.
+ * one fix button, as `<li>`s for the list both already have. Grouped by
+ * section (#1037): the page-wide lines under one heading, then each
+ * section's lines under its name, so a page with three products reads as
+ * three short groups. A fix that opens a section calls `onOpenSection`
+ * where the editor gives one (it opens the section in place), and links to
+ * it otherwise.
  */
 export function SellingLines({
   check,
@@ -33,31 +38,80 @@ export function SellingLines({
   onOpenSection?: (blockId: string) => void;
 }) {
   if (check.state !== 'checked') return null;
-  return check.gates.map((gate, at) => {
-    const shown = gateLine(gate, { workspaceId, prices: context?.prices });
-    return (
-      <li
-        key={`${gate.code}:${gate.blockId ?? at}`}
-        data-needs-fix
-        data-selling-gate={gate.code}
-      >
-        {shown.line}{' '}
-        {shown.blockId && onOpenSection ? (
-          <button
-            type="button"
-            className={link}
-            onClick={() => onOpenSection(shown.blockId ?? '')}
+  const groups = groupGates(check.gates);
+  // One group of page-wide lines needs no heading.
+  const headed = groups.length > 1 || groups[0]?.section != null;
+  return groups.map((group) => (
+    <Fragment key={group.blockId ?? 'page'}>
+      {headed ? (
+        <li
+          data-selling-group={group.blockId ?? 'page'}
+          className="text-lv-text-2 text-app-small list-none font-semibold"
+        >
+          {group.section ?? WORDS.groups.page}
+        </li>
+      ) : null}
+      {group.gates.map((gate, at) => {
+        const shown = gateLine(gate, { workspaceId, prices: context?.prices });
+        return (
+          <li
+            key={`${gate.code}:${gate.blockId ?? at}`}
+            data-needs-fix
+            data-selling-gate={gate.code}
           >
-            {shown.fix}
-          </button>
-        ) : (
-          <Link className={link} href={shown.href}>
-            {shown.fix}
-          </Link>
-        )}
-      </li>
-    );
-  });
+            {shown.line}{' '}
+            {shown.blockId && onOpenSection ? (
+              <button
+                type="button"
+                className={link}
+                onClick={() => onOpenSection(shown.blockId ?? '')}
+              >
+                {shown.fix}
+              </button>
+            ) : (
+              <Link className={link} href={shown.href}>
+                {shown.fix}
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </Fragment>
+  ));
+}
+
+/**
+ * The editor's one selling banner (#1037): how many things stand between
+ * the page and selling, and a button that opens the Publish sheet's list.
+ * Nothing while selling is clear, free or still being checked.
+ */
+export function SellingBanner({
+  check,
+  onOpen,
+}: {
+  check: SellingCheck;
+  onOpen: () => void;
+}) {
+  if (check.state !== 'checked' || !check.gates.length) return null;
+  return (
+    <div
+      role="note"
+      data-selling-banner
+      className="bg-lv-accent-soft text-lv-on-accent-soft rounded-app-lg flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
+    >
+      <p className="m-0 font-semibold" data-selling-banner-count>
+        {WORDS.banner.line(check.gates.length)}
+      </p>
+      <button
+        type="button"
+        data-selling-banner-open
+        className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 font-[inherit] font-semibold underline underline-offset-4"
+        onClick={onOpen}
+      >
+        {WORDS.banner.open}
+      </button>
+    </div>
+  );
 }
 
 /**

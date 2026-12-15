@@ -41,3 +41,32 @@ export async function agentCallsUsedUp(key: string) {
     return false;
   }
 }
+
+/** Whether `key` has used up its tries on the rate limit binding `name`. */
+async function usedUp(name: string, key: string) {
+  try {
+    const { env } = getCloudflareContext();
+    const limiter = (env as unknown as Record<string, Limiter | undefined>)[
+      name
+    ];
+    const result = await limiter?.limit({ key });
+    return Boolean(result && !result.success);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a creator (`userId`) has used up their agent calls a minute across
+ * all their agents together, on the AGENT_USER_LIMITER binding, so running
+ * several agents can't multiply AGENT_LIMITER (scale check, Dec 2026).
+ */
+export const creatorAgentCallsUsedUp = (userId: string) =>
+  usedUp('AGENT_USER_LIMITER', userId);
+
+/**
+ * Whether a person (`userId`) has used up their dashboard saves a minute, on
+ * the SAVE_LIMITER binding: more than anyone types, less than a stuck
+ * script (scale check, Dec 2026).
+ */
+export const savesUsedUp = (userId: string) => usedUp('SAVE_LIMITER', userId);

@@ -15,7 +15,8 @@ import { database, type SiteAccess } from '@/lib/sites';
 import { productsOnPage, startSellingFor } from './load';
 import { ProductsTable } from './products-table';
 import { SellerContactForm } from './seller-contact';
-import { SellerFigures, SellerOrders, SellerPayments } from './seller-screens';
+import { SellerFigures, SellerPayments } from './seller-screens';
+import { OrdersTable } from './orders-table';
 
 const WORDS = CREATOR_SELLING_WORDS.settingsRow;
 const STEPS = CREATOR_SELLING_WORDS.startSelling.steps;
@@ -196,9 +197,9 @@ export async function SellingSettingsRow({
                 </Part>
               ) : tab === 'orders' ? (
                 <Part title={WORDS.sales}>
-                  <SellerOrders
+                  <OrdersTable
                     workspaceId={workspaceId}
-                    canManage={allows('sell')}
+                    canRefund={allows('sell')}
                   />
                 </Part>
               ) : (

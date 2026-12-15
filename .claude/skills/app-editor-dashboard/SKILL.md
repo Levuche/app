@@ -882,6 +882,25 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   (`src/components/teammates-note.tsx`, `teammatesAtWork(access)`) shows on
   /publish and in the editor's publish sheet who else changed the draft in
   the last 10 minutes; it never blocks publishing.
+- **Memory shared by routes and pages** (Dec 2026): Next can load a module
+  more than once in one server (a route handler and a page are separate
+  entries), so a module-level `Map` the sign-out route clears may not be the
+  one pages read. Keep such state on `globalThis` under a `Symbol.for` key,
+  as `src/lib/session-memo.ts` does; e2e caught it in auth.spec ("signing
+  out ends the session on levuche.com too").
+- **Saving too fast** (scale check, Dec 2026): `siteAction` asks
+  `SAVE_LIMITER` (120 saves a minute per person, in `wrangler.jsonc`;
+  `savesUsedUp` in `src/lib/limiters.ts`, which lets the save through if
+  the limiter fails) after the role check, and refuses with `TOO_FAST`
+  ("You're saving faster than Levuche allows. Wait a minute, then try
+  again.") through the action's own refusal, so it shows where that
+  action's other refusals do and nothing is saved. Not counted: actions
+  that can only throw (publish, Seller terms, taking a page down), reads
+  and the add-on purchase (`limited: false` on the guard). An action whose
+  refusal goes back with a fixed `?done=` code must map `TOO_FAST` to its
+  own code (the policy page's `too-fast`) or set `limited: false`, or the
+  person reads the wrong reason. 120 rather than 60 because the policy
+  editor autosaves every 1.2 s.
 - **Access changes while a screen is open** (#437): a refusal from
   `siteAction` also calls Next's `refresh()`, so a lowered role redraws the
   screen read-only while the refusal's words show. Someone taken off the
@@ -1284,8 +1303,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     `forApp` setting, which `editable` keeps in the panel (and agents'
     schema) for a source in `APP_READ_SOURCES` but `readyProps` never
     passes to the page (ui would put it on the HTML). The server reads
-    GitHub's public API (src/lib/github-profile.ts, 60 reads an hour per
-    address, no token) through `POST /api/sites/<id>/github-profile`
+    GitHub's public API (src/lib/github-profile.ts; 60 reads an hour per
+    address without a key, and Workers share addresses, so the Worker
+    secret `GITHUB_TOKEN` raises it to 5,000; the key goes to
+    `api.github.com` only, `headers` in `FetchOptions` never follow a
+    redirect to another host; a refusal is told apart as no profile (404)
+    or GitHub's limit (403, 429), and logged with its status) through
+    `POST /api/sites/<id>/github-profile`
     (`readGitHubProfileInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
     the avatar in R2 and stores `data` and `updatedAt` on the section;
     `appOwnedSettings` makes every save, preset and component link keep

@@ -11,6 +11,7 @@ import {
   guardWith,
   refusedAsMessage,
   refusedByThrowing,
+  TOO_FAST,
 } from './site-action.ts';
 
 /** A stand-in getSite: one membership per workspace, and the ids asked for. */
@@ -148,4 +149,72 @@ test('a refusal, and only a refusal, redraws the screen (#437)', async () => {
   assert.equal(redrawn, 0);
   assert.equal((await rename('lowered')).ok, false);
   assert.equal(redrawn, 1);
+});
+
+test('someone saving too fast is refused in words, and nothing runs', async () => {
+  const editor = { role: 'editor', permissions: ['app:site:edit'] };
+  let asked = 0;
+  let ran = 0;
+  const guard = guardWith(
+    async (workspaceId: string) => ({
+      workspaceId,
+      may: (need: Need) => meets(editor, need),
+    }),
+    {
+      tooFast: async () => {
+        asked += 1;
+        return true;
+      },
+    }
+  );
+  const save = guard(
+    'edit',
+    { workspace: fromForm, refused: refusedAsMessage },
+    async (_access, _previous: null, _data: FormData): Promise<Saved> => {
+      ran += 1;
+      return { ok: true, message: 'saved' };
+    }
+  );
+  assert.deepEqual(await save(null, form('a')), {
+    ok: false,
+    message: TOO_FAST,
+  });
+  assert.equal(ran, 0);
+  // An action that can only throw isn't limited: it would show an error page.
+  const publish = guard(
+    'edit',
+    { workspace: fromForm, refused: refusedByThrowing },
+    async (_access, _data: FormData) => {
+      ran += 1;
+    }
+  );
+  await publish(form('a'));
+  assert.equal(ran, 1);
+  assert.equal(asked, 1);
+});
+
+test('the save limit is only asked of someone who may take the action', async () => {
+  let asked = 0;
+  const guard = guardWith(
+    async (workspaceId: string) => ({ workspaceId, may: () => false }),
+    {
+      tooFast: async () => {
+        asked += 1;
+        return true;
+      },
+    }
+  );
+  const save = guard(
+    'edit',
+    { workspace: fromForm, refused: refusedAsMessage },
+    async (_access, _previous: null, _data: FormData): Promise<Saved> => ({
+      ok: true,
+      message: 'saved',
+    })
+  );
+  assert.deepEqual(await save(null, form('a')), {
+    ok: false,
+    message: WHO_CAN.edit,
+  });
+  assert.equal(asked, 0);
 });

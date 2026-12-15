@@ -102,7 +102,11 @@ function TermsText({ body }: { body: string }) {
   );
 }
 
-/** One step: its number and title, ticked once done, open while it's to do. */
+/**
+ * One step of the stepper (#1037): the step to do now is open as a card;
+ * the others fold to one line, a done one with a tick, so the whole list
+ * fits on a screen.
+ */
 function Step({
   step,
   start,
@@ -115,37 +119,59 @@ function Step({
   const at = START_STEPS.indexOf(step);
   const done = start.steps[at].done;
   const current = start.current === step;
+  const marker = (
+    <span
+      aria-hidden
+      className={`flex shrink-0 items-center justify-center rounded-full border font-semibold ${
+        current ? 'size-8' : 'text-app-small size-6'
+      } ${
+        done
+          ? 'bg-lv-success border-lv-success text-white'
+          : current
+            ? 'border-lv-text'
+            : 'border-lv-line text-lv-text-2'
+      }`}
+    >
+      {done ? <CheckIcon /> : at + 1}
+    </span>
+  );
+  if (!current)
+    return (
+      <li
+        id={step}
+        data-step={step}
+        data-step-state={done ? 'done' : 'later'}
+        className="flex scroll-mt-4 items-center gap-3 px-1 py-1.5"
+      >
+        {marker}
+        <span className={done ? 'text-lv-text' : 'text-lv-text-2'}>
+          <span className="sr-only">
+            {WORDS.stepOf(at + 1, START_STEPS.length)}:{' '}
+          </span>
+          {done ? STEP[step].done : STEP[step].title}
+        </span>
+      </li>
+    );
   return (
     <li
       id={step}
       data-step={step}
-      data-step-state={done ? 'done' : current ? 'current' : 'later'}
-      aria-current={current ? 'step' : undefined}
-      className="border-lv-line bg-lv-surface rounded-app-lg p-card flex scroll-mt-4 flex-col gap-3 border"
+      data-step-state="current"
+      aria-current="step"
+      className="border-lv-line bg-lv-surface rounded-app-lg p-card my-2 flex scroll-mt-4 flex-col gap-3 border"
     >
       <div className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className={`flex size-8 shrink-0 items-center justify-center rounded-full border font-semibold ${
-            done
-              ? 'bg-lv-success border-lv-success text-white'
-              : current
-                ? 'border-lv-text'
-                : 'border-lv-line text-lv-text-2'
-          }`}
-        >
-          {done ? <CheckIcon /> : at + 1}
-        </span>
+        {marker}
         <div className="flex min-w-0 flex-col">
           <span className={hint}>
             {WORDS.stepOf(at + 1, START_STEPS.length)}
           </span>
           <h2 className="text-app-heading m-0 font-semibold">
-            {done ? STEP[step].done : STEP[step].title}
+            {STEP[step].title}
           </h2>
         </div>
       </div>
-      {current ? children : null}
+      {children}
     </li>
   );
 }
@@ -268,7 +294,7 @@ export default async function StartSellingPage({
 
       <ol
         aria-label={WORDS.stepsLabel}
-        className="m-0 flex max-w-180 list-none flex-col gap-4 p-0"
+        className="m-0 flex max-w-180 list-none flex-col gap-0.5 p-0 has-[[data-products-table]]:max-w-300"
       >
         <Step step="buyPage" start={start}>
           <p className="m-0">{STEP.buyPage.body}</p>

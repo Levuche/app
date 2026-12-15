@@ -493,6 +493,68 @@ export const CREATOR_SELLING_WORDS = {
     },
   },
 
+  /** The orders table, on Sales and the Orders tab, and an order's sheet (#1036). */
+  ordersTable: {
+    label: 'Your orders',
+    lead: 'Everything bought from your page, newest first. Open an order to see what was bought and to refund it.',
+    filter: 'Show',
+    filters: {
+      all: 'All orders',
+      paid: 'Paid',
+      partially_refunded: 'Partly refunded',
+      refunded: 'Refunded',
+    },
+    columns: {
+      product: 'Product',
+      buyer: 'Buyer',
+      date: 'Date',
+      amount: 'Amount',
+      status: 'Status',
+    },
+    none: 'No orders yet',
+    noneLead: 'They show here as soon as a buyer pays.',
+    noMatch: 'No orders like that',
+    noMatchLead: 'Choose All orders to see the rest.',
+    cantLoad: 'Can’t show your orders right now. Try again in a moment.',
+    tryAgain: 'Try again',
+    previous: 'Newer',
+    next: 'Older',
+    page: (n: number) => `Page ${n}`,
+    open: (title: string) => `Open the order for ${title}`,
+    untitled: 'An order',
+    sheet: {
+      title: (title: string) => `Order: ${title}`,
+      loading: 'Loading…',
+      cantLoad: 'Can’t show this order right now. Try again in a moment.',
+      bought: 'What was bought',
+      buyer: 'Buyer',
+      receipt: 'Receipt sent to',
+      noEmail: 'No email given',
+      paidOn: 'Paid on',
+      money: 'Money',
+      total: 'Buyer paid',
+      fee: 'Levuche’s fee',
+      yours: 'You get, before Stripe’s fees',
+      refunded: 'Refunded',
+      download:
+        'Download: the buyer gets its published files on their order page',
+      refundsMade: 'Refunds made',
+      refund: 'Refund',
+      refundAll: (amount: string) => `Refund ${amount}`,
+      refundLead: (amount: string) =>
+        `This sends ${amount} back to the buyer’s card, and their downloads from this order stop working. It can’t be undone.`,
+      reason: 'Reason (optional, only you and Levuche see it)',
+      cancel: 'Keep the order',
+      refunding: 'Refunding…',
+      refunded_toast: 'Refund sent',
+      cantRefund: 'Couldn’t refund this order.',
+      nothingLeft: 'This order is fully refunded.',
+      notYours: 'Only the owner and admins can refund orders.',
+      platformRefunds:
+        'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
+    },
+  },
+
   /** The fee lines, wherever a creator reads them. */
   saleSplit: SALE_SPLIT,
 
@@ -523,6 +585,8 @@ export const CREATOR_SELLING_WORDS = {
     confirmBox: 'I confirm the above',
     putOnSale: 'Put on sale',
     seeWhatBuyersSee: 'See what buyers see',
+    /** The fee breakdown, folded once the section is on sale (#1037). */
+    howItSplits: 'How the price splits',
     confirmAgain:
       'Changing the product or its price asks you to confirm again.',
     priceChanged: (newPrice: Money) =>
@@ -686,6 +750,22 @@ export const CREATOR_SELLING_WORDS = {
     /** An AI agent's next step (publish_site) while selling lines stand. */
     agentFixFirst:
       'Selling needs a fix before this page can go live, and only the creator can make it, in Levuche. Give them publish_url.',
+    /**
+     * Needs a fix, grouped (#1037): the page-wide lines under one heading,
+     * then each section's lines under the section's name.
+     */
+    groups: { page: 'Your page and payments' },
+    /**
+     * The editor's one selling banner (#1037): how many lines stand
+     * between this page and selling, and a way to see them.
+     */
+    banner: {
+      line: (count: number) =>
+        count === 1
+          ? '1 thing to fix before this sells'
+          : `${count} things to fix before this sells`,
+      open: 'See what to fix',
+    },
     /** A warning, never a block: Publish stays on. */
     payoutsPaused: {
       line: 'Stripe has paused payouts for this page. Buyers can still pay; see Settings > Selling.',

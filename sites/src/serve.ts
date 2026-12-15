@@ -348,7 +348,7 @@ type SiteState =
 
 /** A handle's site and its state, in one read. */
 export async function findSite(
-  db: D1Database,
+  db: Pick<D1Database, 'prepare'>,
   handle: string
 ): Promise<SiteState> {
   const row = await db
@@ -409,6 +409,39 @@ export async function findSite(
     domain: row.domain ?? null,
     example: row.example === 1,
   };
+}
+
+/**
+ * `findSite` for a visitor's page view, asked of the nearest read replica
+ * first, so page views spread over D1's copies instead of all queueing on
+ * the one primary (D1 runs one query at a time per instance, about 1,000
+ * small ones a second). Only a live site is taken from the copy, which may
+ * be a little behind: anything else (free, moved, removed, paused,
+ * offline) is asked again of the primary, so a copy that hasn't caught up
+ * never turns a visitor away or caches a redirect. A copy that fails is
+ * asked of the primary too. A page published or taken down a moment ago
+ * may show its previous state for as long as the copy lags (usually well
+ * under a second).
+ */
+export async function findSiteNearby(
+  db: D1Database,
+  handle: string
+): Promise<SiteState> {
+  const nearby = (
+    db as D1Database & {
+      withSession?: (constraint: string) => Pick<D1Database, 'prepare'>;
+    }
+  ).withSession?.('first-unconstrained');
+  if (nearby) {
+    const state = await findSite(nearby, handle).catch(() => null);
+    if (
+      state?.kind === 'site' &&
+      state.status === 'live' &&
+      state.liveVersion !== null
+    )
+      return state;
+  }
+  return findSite(db, handle);
 }
 
 /**
@@ -829,7 +862,12 @@ export async function serve(
 
   let state: SiteState;
   try {
-    state = await findSite(env.DB, site.handle);
+    // A visitor's page view reads a nearby copy; a form, a buy and the
+    // rest read the primary, as they act on what they read.
+    state =
+      post || buyPost
+        ? await findSite(env.DB, site.handle)
+        : await findSiteNearby(env.DB, site.handle);
   } catch (error) {
     // The database is out of reach: the page's last copy in this data
     // centre answers, if there is one, rather than an error page.
