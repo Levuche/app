@@ -260,9 +260,10 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
     'true'
   );
   await page.goto(ordersPath);
+  // Money sorts largest first on the first press.
   await page.locator('[data-sort="amount"]').click();
-  await expect(page).toHaveURL(/[?&]sort=amount/);
-  await expect(page.locator('th[aria-sort="ascending"]')).toContainText(
+  await expect(page).toHaveURL(/[?&]sort=-amount/);
+  await expect(page.locator('th[aria-sort="descending"]')).toContainText(
     'Buyer paid'
   );
   await expect(sales).toHaveCount(1);
