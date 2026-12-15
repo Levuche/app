@@ -46,6 +46,8 @@ discard, a viewer can't.
    was.
 4. Publish when the list holds only what you want to go live.
 
+![The Publish screen, with What changed and the Discard button on a line marked](pictures/publishing-what-changed.png)
+
 Discarded the wrong one? The top of the list says what was discarded last,
 with **Put the changes back**. It stays until the draft is changed again,
 by anyone on the page, so put a change back before you discard the next
