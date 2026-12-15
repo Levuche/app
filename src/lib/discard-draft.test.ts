@@ -505,3 +505,377 @@ test('a full page of sections discards in one go', async () => {
   assert.equal((await store.putBackDraft(siteId, 'sam')).ok, true);
   assert.equal((await store.blocks(home.id)).length, 60);
 });
+
+// Discard on one line of What changed (app#1062): discardDraft with keys.
+
+/** One of every kind of change on a published site's draft. */
+async function everyChange() {
+  const made = await published();
+  const { store, siteId, home } = made;
+  const live = await store.draft(siteId);
+  assert.ok(live);
+  const [header, second, third] = await store.blocks(home.id);
+  await store.updateBlock(header.id, { name: 'Testing' });
+  await store.removeBlock(second.id);
+  const added = await store.addBlock(home.id, 'text', { text: 'Try' });
+  assert.ok(added);
+  await store.orderBlocks(home.id, [added.id, third.id, header.id]);
+  await store.saveLayout(
+    home.id,
+    'phone',
+    [{ i: header.id, x: 0, y: 0, w: 2, h: 2 }],
+    null
+  );
+  await store.setFrame(home.id, 'column', 'beside');
+  await store.setTheme(siteId, { look: 'night' });
+  await store.setPageSharing(home.id, { title: 'Try', description: 'Me' });
+  await store.setTagLinks(siteId, false);
+  await store.setSharingLook(siteId, {
+    picture: null,
+    barColor: '#101010',
+    icon: null,
+  });
+  await store.changeLegal(siteId, (links) => ({
+    ...links,
+    footer: { note: 'Try' },
+  }));
+  await tick();
+  return { ...made, live, header, second, third, added };
+}
+
+const keysNow = async (store: ReturnType<typeof siteStore>, siteId: string) =>
+  ((await store.sinceLive(siteId))?.changes ?? []).map((c) => c.key);
+
+test('discarding one change puts back that part alone, and the draft still reads as changed', async () => {
+  const { store, siteId, home, header, third, added } = await everyChange();
+  const all = await keysNow(store, siteId);
+  assert.equal(all.length, 11);
+  const tried = await store.draft(siteId);
+  const seen = (await store.get(siteId))?.draftChangedAt;
+
+  const result = await store.discardDraft(siteId, 'sam', seen, [
+    `block:${header.id}`,
+  ]);
+  assert.ok(result.ok);
+  assert.deepEqual(
+    result.changes.map((change) => change.key),
+    [`block:${header.id}`]
+  );
+  assert.equal(result.left.length, 10);
+  assert.deepEqual(
+    await keysNow(store, siteId),
+    all.filter((key) => key !== `block:${header.id}`)
+  );
+  // The section is the live one again, in the place the draft gave it.
+  assert.deepEqual(
+    (await store.blocks(home.id)).map((block) => [block.id, block.props]),
+    [
+      [added.id, { text: 'Try' }],
+      [third.id, third.props],
+      [header.id, { name: 'Sam' }],
+    ]
+  );
+  const site = await store.get(siteId);
+  assert.ok(site?.livePublishedAt);
+  assert.ok(hasDraftChanges(site));
+  assert.ok(site.draftChangedAt > site.livePublishedAt);
+
+  // What was discarded can be put back, and says what it is.
+  const kept = await store.discarded(siteId);
+  assert.equal(kept?.by, 'sam');
+  assert.deepEqual(
+    kept?.changes.map((change) => change.key),
+    [`block:${header.id}`]
+  );
+  await tick();
+  assert.equal((await store.putBackDraft(siteId, 'sam')).ok, true);
+  assert.deepEqual(await store.draft(siteId), tried);
+  assert.deepEqual(await keysNow(store, siteId), all);
+  assert.equal(await store.discarded(siteId), null);
+});
+
+test('each kind of change can be discarded alone, one after another, down to the live version', async () => {
+  const { store, siteId, live } = await everyChange();
+  let left = await keysNow(store, siteId);
+  while (left.length) {
+    // The last one first, so sections go before the site's settings do.
+    const key = left.at(-1) as string;
+    const seen = (await store.get(siteId))?.draftChangedAt;
+    const result = await store.discardDraft(siteId, 'sam', seen, [key]);
+    assert.ok(result.ok, key);
+    const now = await keysNow(store, siteId);
+    assert.deepEqual(
+      now,
+      left.filter((other) => other !== key),
+      key
+    );
+    const site = await store.get(siteId);
+    assert.ok(site);
+    assert.equal(hasDraftChanges(site), now.length > 0, key);
+    left = now;
+    await tick();
+  }
+  assert.deepEqual(await store.draft(siteId), live);
+  // The last one discarded can still be put back.
+  assert.equal((await store.discarded(siteId))?.changes.length, 1);
+});
+
+test('a removed section comes back under its own id, and an added one is taken off', async () => {
+  const { store, siteId, home, header, second, third, added } =
+    await everyChange();
+  assert.ok(
+    (
+      await store.discardDraft(siteId, 'sam', undefined, [
+        `block:${second.id}`,
+        `block:${added.id}`,
+      ])
+    ).ok
+  );
+  // Back after the section that came before it live.
+  assert.deepEqual(
+    (await store.blocks(home.id)).map((block) => block.id),
+    [third.id, header.id, second.id]
+  );
+  assert.deepEqual((await store.blocks(home.id)).at(-1)?.props, second.props);
+  // The order is still the draft's own change.
+  assert.ok((await keysNow(store, siteId)).includes(`order:${home.id}`));
+});
+
+test('several changes discarded at once are kept as one, to put back together', async () => {
+  const { store, siteId, header, added } = await everyChange();
+  const all = await keysNow(store, siteId);
+  const tried = await store.draft(siteId);
+  const some = ['design', 'footer', `block:${added.id}`];
+  assert.ok((await store.discardDraft(siteId, 'sam', undefined, some)).ok);
+  assert.deepEqual(
+    await keysNow(store, siteId),
+    all.filter((key) => !some.includes(key))
+  );
+  // A second discard keeps only itself: the first can no longer come back.
+  await tick();
+  assert.ok(
+    (await store.discardDraft(siteId, 'ana', undefined, [`block:${header.id}`]))
+      .ok
+  );
+  const kept = await store.discarded(siteId);
+  assert.equal(kept?.by, 'ana');
+  assert.equal(kept?.changes.length, 1);
+  await tick();
+  assert.ok((await store.putBackDraft(siteId, 'sam')).ok);
+  const now = await store.draft(siteId);
+  assert.ok(now && tried);
+  assert.notDeepEqual(now, tried);
+  assert.deepEqual(
+    await keysNow(store, siteId),
+    all.filter((key) => !some.includes(key))
+  );
+});
+
+test('a part that is already live, an old screen and another workspace discard nothing', async () => {
+  const { store, siteId, home, header } = await everyChange();
+  const before = await store.draft(siteId);
+  const seen = (await store.get(siteId))?.draftChangedAt;
+  assert.deepEqual(
+    await store.discardDraft(siteId, 'sam', seen, ['block:nope', 'x']),
+    { ok: false, reason: 'nothing' }
+  );
+  assert.deepEqual(await store.discardDraft(siteId, 'sam', seen, []), {
+    ok: false,
+    reason: 'nothing',
+  });
+  // A teammate saves after the screen was drawn.
+  await tick();
+  await store.updateBlock(header.id, { name: 'Ana was here' });
+  assert.deepEqual(await store.discardDraft(siteId, 'sam', seen, ['design']), {
+    ok: false,
+    reason: 'changed',
+  });
+  const other = siteStore(db, { workspaceId: 'ws-someone-else' });
+  assert.deepEqual(
+    await other.discardDraft(siteId, 'eve', undefined, ['design']),
+    { ok: false, reason: 'gone' }
+  );
+  const now = await store.draft(siteId);
+  assert.ok(now && before);
+  assert.deepEqual((await store.blocks(home.id)).at(-1)?.props, {
+    name: 'Ana was here',
+  });
+  now.pages[0].blocks = before.pages[0].blocks;
+  assert.deepEqual(now, before);
+});
+
+test('two people who discard the same change at once: one does, the other had nothing left', async () => {
+  const { store, siteId } = await everyChange();
+  const all = await keysNow(store, siteId);
+  for (const key of ['design', 'footer', 'tag-links']) {
+    const results = await Promise.all([
+      store.discardDraft(siteId, 'sam', undefined, [key]),
+      store.discardDraft(siteId, 'ana', undefined, [key]),
+    ]);
+    assert.equal(results.filter((result) => result.ok).length, 1, key);
+    const [lost] = results.filter((result) => !result.ok);
+    assert.ok(!lost.ok && ['nothing', 'busy'].includes(lost.reason), key);
+    await tick();
+  }
+  assert.deepEqual(
+    await keysNow(store, siteId),
+    all.filter((key) => !['design', 'footer', 'tag-links'].includes(key))
+  );
+});
+
+test('two people who discard different changes at once never undo each other', async () => {
+  const { store, siteId, header, added } = await everyChange();
+  const all = await keysNow(store, siteId);
+  const mine = `block:${header.id}`;
+  const theirs = `block:${added.id}`;
+  const [one, two] = await Promise.all([
+    store.discardDraft(siteId, 'sam', undefined, [mine]),
+    store.discardDraft(siteId, 'ana', undefined, [theirs]),
+    store.setTheme(siteId, { look: 'dawn' }),
+  ]);
+  // Each either landed whole or is told it didn't: never half.
+  const gone = [...(one.ok ? [mine] : []), ...(two.ok ? [theirs] : [])];
+  for (const result of [one, two])
+    assert.ok(result.ok || result.reason === 'busy', JSON.stringify(result));
+  assert.deepEqual(
+    await keysNow(store, siteId),
+    all.filter((key) => !gone.includes(key))
+  );
+  assert.deepEqual((await store.draft(siteId))?.theme, { look: 'dawn' });
+});
+
+test('a screen opened before a part was discarded can’t save over it (#437)', async () => {
+  const { workspaceId, store, siteId, header, third } = await everyChange();
+  const opened = (await store.blocks((await store.pages(siteId))[0].id)).find(
+    (block) => block.id === header.id
+  );
+  assert.ok(opened);
+  await tick();
+  assert.ok(
+    (await store.discardDraft(siteId, 'ana', undefined, [`block:${header.id}`]))
+      .ok
+  );
+  // The editor that still shows "Testing" is refused, and told who.
+  assert.deepEqual(
+    await store.updateBlockIf(header.id, { name: 'Late' }, opened.updatedAt),
+    { ok: false, reason: 'changed' }
+  );
+  const saves = draftSaveStore(db, { workspaceId });
+  assert.equal(
+    (await saves.last(siteId, PART.block(header.id)))?.userId,
+    'ana'
+  );
+  // A section nobody discarded still saves from that screen.
+  assert.equal(
+    (await store.updateBlockIf(third.id, { ok: 1 }, third.updatedAt)).ok,
+    true
+  );
+});
+
+test('an AI agent’s change leaves the list only when its own part is discarded', async () => {
+  const { store, siteId, home, header, added } = await everyChange();
+  const site = await store.get(siteId);
+  assert.ok(site?.livePublishedAt);
+  const since = site.livePublishedAt;
+  const record = (
+    action: Parameters<typeof store.recordAgentChange>[1]['action'],
+    blockId: string | null = null,
+    blockType: string | null = null
+  ) =>
+    store.recordAgentChange(siteId, {
+      pageId: home.id,
+      blockId,
+      blockType,
+      action,
+      clientId: 'client-1',
+      userId: 'sam',
+    });
+  await record('changed', header.id, 'creator-header');
+  await record('added', added.id, 'text');
+  await record('reordered');
+  await record('design');
+  await record('layout');
+  await record('sharing');
+  const actions = async () =>
+    (await store.agentChanges(siteId, since)).map((change) => change.action);
+  assert.deepEqual(await actions(), [
+    'changed',
+    'added',
+    'reordered',
+    'design',
+    'layout',
+    'sharing',
+  ]);
+
+  const discard = async (...keys: string[]) => {
+    assert.ok((await store.discardDraft(siteId, 'sam', undefined, keys)).ok);
+    await tick();
+  };
+  await discard(`block:${header.id}`);
+  assert.deepEqual(await actions(), [
+    'added',
+    'reordered',
+    'design',
+    'layout',
+    'sharing',
+  ]);
+  // Putting it back brings the agent's line back with it.
+  assert.ok((await store.putBackDraft(siteId, 'sam')).ok);
+  assert.equal((await actions()).length, 6);
+  await tick();
+
+  await discard('design', `order:${home.id}`);
+  assert.deepEqual(await actions(), ['changed', 'added', 'layout', 'sharing']);
+  await discard(`frame:${home.id}`);
+  assert.deepEqual(await actions(), ['changed', 'added', 'sharing']);
+  // Search and sharing is one line for three parts: it stays while any of
+  // them still differs.
+  await discard('tag-links');
+  assert.deepEqual(await actions(), ['changed', 'added', 'sharing']);
+  await discard('sharing-look');
+  assert.deepEqual(await actions(), ['changed', 'added', 'sharing']);
+  await discard(`sharing:${home.id}`);
+  assert.deepEqual(await actions(), ['changed', 'added']);
+  await discard(`block:${added.id}`);
+  assert.deepEqual(await actions(), ['changed']);
+});
+
+test('a part discarded can’t be put back once the rest is published', async () => {
+  const { store, siteId, header } = await everyChange();
+  assert.ok(
+    (await store.discardDraft(siteId, 'sam', undefined, [`block:${header.id}`]))
+      .ok
+  );
+  assert.ok(await store.discarded(siteId));
+  await tick();
+  assert.equal(await store.publish(siteId, 'sam', null), 2);
+  assert.equal(await store.discarded(siteId), null);
+  assert.deepEqual(await store.putBackDraft(siteId, 'sam'), {
+    ok: false,
+    reason: 'gone',
+  });
+  assert.deepEqual(await keysNow(store, siteId), []);
+});
+
+test('the last change discarded leaves the draft as the live version', async () => {
+  const { store, siteId, home } = await published();
+  const live = await store.draft(siteId);
+  const [header] = await store.blocks(home.id);
+  await store.updateBlock(header.id, { name: 'Only this' });
+  await tick();
+  const result = await store.discardDraft(siteId, 'sam', undefined, [
+    `block:${header.id}`,
+  ]);
+  assert.ok(result.ok);
+  assert.deepEqual(result.left, []);
+  const site = await store.get(siteId);
+  assert.ok(site);
+  assert.equal(hasDraftChanges(site), false);
+  assert.deepEqual(await store.draft(siteId), live);
+  // And it comes back like any discard.
+  assert.equal((await store.discarded(siteId))?.changes.length, 1);
+  assert.ok((await store.putBackDraft(siteId, 'sam')).ok);
+  assert.deepEqual((await store.blocks(home.id))[0].props, {
+    name: 'Only this',
+  });
+});

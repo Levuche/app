@@ -103,6 +103,41 @@ export const discardChanges = siteAction(
   }
 );
 
+/**
+ * Discard on one line of What changed (#1062): puts back only the change
+ * named by `key`, when the draft is still the one the screen showed
+ * (`seen`). The rest of the draft stays as it is, and the draft as it was
+ * is kept for putChangesBack, like any discard. A key that names no
+ * change discards nothing.
+ */
+export const discardChange = siteAction(
+  'edit',
+  EDIT,
+  async ({ site, userId }, form: FormData) => {
+    const workspaceId = String(form.get('workspaceId'));
+    const key = String(form.get('key') ?? '').slice(0, 200);
+    const store = siteStore(await database(), { workspaceId });
+    const result = await store.discardDraft(
+      site.id,
+      userId,
+      String(form.get('seen') ?? '') || undefined,
+      [key]
+    );
+    done(
+      workspaceId,
+      result.ok
+        ? result.left.length
+          ? 'discarded-part'
+          : 'discarded'
+        : result.reason === 'changed'
+          ? 'discard-changed'
+          : result.reason === 'busy'
+            ? 'discard-busy'
+            : 'discard-part-nothing'
+    );
+  }
+);
+
 /** Puts the last discarded draft back, while nothing has changed since. */
 export const putChangesBack = siteAction(
   'edit',

@@ -475,9 +475,9 @@ test('changes are discarded after a confirm, and can be put back', async ({
   await page.locator('[data-open-publish]').click();
   await page
     .getByRole('dialog', { name: 'Update your page' })
-    .getByRole('link', { name: 'Discard them on Publish' })
+    .getByRole('link', { name: 'See what changed on Publish' })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish#discard$`));
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish#changes$`));
   await expect(discardSection(page)).toContainText(
     'Discard them and your draft goes back to version 1, the one visitors see. That puts back 1 section.'
   );
@@ -514,7 +514,7 @@ test('changes are discarded after a confirm, and can be put back', async ({
   ).toBeVisible();
   await expect(discardSection(page)).toHaveCount(0);
   await expect(discardedSection(page)).toContainText(
-    'You discarded this draft’s changes just now. They can be put back until the draft is changed again.'
+    'You discarded 1 section just now. That can be put back until the draft is changed again.'
   );
   await expectNoA11yViolations(page);
   await page.goto(`/sites/${id}/edit`);
@@ -618,7 +618,7 @@ test('a discard confirmed after a teammate’s change discards nothing', async (
   // The editor sees who discarded, and may put the changes back.
   await other.goto(`/sites/${id}/publish`);
   await expect(discardedSection(other)).toContainText(
-    'Sam Rivera discarded this draft’s changes'
+    'Sam Rivera discarded 1 section'
   );
   await other.getByRole('button', { name: 'Put the changes back' }).click();
   await expect(other.getByRole('status').first()).toHaveText(
@@ -763,4 +763,332 @@ test('a page that was never published has nothing to discard', async ({
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(discardSection(page)).toHaveCount(0);
   await expect(discardedSection(page)).toHaveCount(0);
+});
+
+// What changed (#1062): a line for each part of the draft that differs
+// from the live version, with See it and Discard on each.
+
+const whatChanged = (page: Page) => page.locator('[data-what-changed]');
+/** The line of What changed that holds `words`. */
+const changeLine = (page: Page, words: string) =>
+  whatChanged(page).getByRole('listitem').filter({ hasText: words });
+const discardLine = (page: Page, words: string) =>
+  changeLine(page, words)
+    .getByRole('button', { name: /^Discard/ })
+    .click();
+const PART_DISCARDED =
+  'That change is discarded. The rest of your draft is as it was.';
+
+/** Adds a Text section that says `words`, and waits for the save. */
+async function addText(page: Page, id: string, words: string) {
+  await page.goto(`/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Add a section', exact: true })
+    .getByRole('button', {
+      name: 'Text Paragraphs and lists, with bold and links',
+    })
+    .click();
+  await page.getByRole('textbox', { name: /^Text/ }).fill(words);
+  await saved(page);
+}
+
+/** Changes the footer's credits line, a part of the draft outside the editor. */
+async function changeFooter(page: Page, id: string, credits: string) {
+  await page.goto(`/sites/${id}/settings?open=footer#footer`);
+  const footer = page.locator('[data-footer-settings]');
+  await footer.getByLabel('Credits').fill(credits);
+  await footer.getByRole('button', { name: 'Save footer' }).click();
+  await expect(footer.locator('[data-footer-status]')).toHaveText(
+    'Saved. Every page shows it once you publish.'
+  );
+}
+
+test('What changed lists each part, and Discard puts back one and keeps the rest', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  // A real change (the name), a test (a Text section) and the footer.
+  const id = await changedSinceLive(page, request, 'Some of it');
+  await addText(page, id, 'Only a test');
+  await changeFooter(page, id, 'Photos by Ana');
+
+  await page.goto(`/sites/${id}/publish`);
+  await expect(whatChanged(page)).toContainText(
+    'Your draft differs from version 1, the one visitors see, in these 3 parts.'
+  );
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(3);
+  await expect(changeLine(page, 'Profile')).toContainText('Some of it, edited');
+  await expect(changeLine(page, 'Profile')).toContainText('Changed');
+  await expect(changeLine(page, 'Only a test')).toContainText('Text');
+  await expect(changeLine(page, 'Only a test')).toContainText('Added');
+  await expect(changeLine(page, 'Footer')).toContainText('Changed');
+  await expectNoA11yViolations(page);
+
+  // See it opens that section in the editor.
+  await changeLine(page, 'Only a test')
+    .getByRole('link', { name: /^See it/ })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/edit\\?block=`));
+  await expect(page.getByRole('textbox', { name: /^Text/ })).toHaveValue(
+    'Only a test'
+  );
+
+  // Discard the test alone: the name and the footer stay changed.
+  await page.goto(`/sites/${id}/publish`);
+  await discardLine(page, 'Only a test');
+  await expect(page.getByRole('status').first()).toHaveText(PART_DISCARDED);
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(2);
+  await expect(changeLine(page, 'Only a test')).toHaveCount(0);
+  await expect(discardSection(page)).toContainText('1 section and the footer');
+  await expect(discardedSection(page)).toContainText(
+    'You discarded 1 section just now. That can be put back until the draft is changed again.'
+  );
+  await expectNoA11yViolations(page);
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.getByLabel(NAME)).toHaveValue('Some of it, edited');
+  await expect(page.locator('[data-editor-block="text-block"]')).toHaveCount(0);
+
+  // Put back, the test section is in the draft again.
+  await page.goto(`/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Put the changes back' }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your changes are back in your draft.'
+  );
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(3);
+  await expect(discardedSection(page)).toHaveCount(0);
+
+  // One line at a time, down to the live version.
+  await discardLine(page, 'Footer');
+  await expect(page.getByRole('status').first()).toHaveText(PART_DISCARDED);
+  await expect(discardedSection(page)).toContainText(
+    'You discarded the footer just now.'
+  );
+  await discardLine(page, 'Only a test');
+  await expect(page.getByRole('status').first()).toHaveText(PART_DISCARDED);
+  await expect(whatChanged(page)).toContainText('in this part.');
+  await discardLine(page, 'Profile');
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your changes are discarded. Your draft is the live version again.'
+  );
+  await expect(whatChanged(page)).toHaveCount(0);
+  await expect(discardSection(page)).toHaveCount(0);
+  await expect(
+    page.getByText('Nothing has changed since version 1.')
+  ).toBeVisible();
+  // Only the last one discarded can still come back.
+  await expect(discardedSection(page)).toContainText(
+    'You discarded 1 section just now.'
+  );
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.getByLabel(NAME)).toHaveValue('Some of it');
+});
+
+test('a removed section comes back when its line is discarded', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Bring it back');
+  await removeEmptyBlocks(page, id);
+  await addText(page, id, 'Fresh bread every Saturday');
+  await markPaid(request, id);
+  await publish(page, id);
+
+  await page.goto(`/sites/${id}/edit`);
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Text' }).click();
+  await saved(page);
+  await rename(page, id, 'Bring it back, renamed');
+
+  await page.goto(`/sites/${id}/publish`);
+  const removed = changeLine(page, 'Fresh bread every Saturday');
+  await expect(removed).toContainText('Removed');
+  // A section that's gone has nowhere to be seen.
+  await expect(removed.getByRole('link')).toHaveCount(0);
+  await discardLine(page, 'Fresh bread every Saturday');
+  await expect(page.getByRole('status').first()).toHaveText(PART_DISCARDED);
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(1);
+
+  await page.goto(`/sites/${id}/edit`);
+  await expect(page.locator('[data-editor-block="text-block"]')).toHaveCount(1);
+  await expect(page.getByLabel(NAME)).toHaveValue('Bring it back, renamed');
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: /^Text/ })).toHaveValue(
+    'Fresh bread every Saturday'
+  );
+});
+
+test('a viewer sees what changed but can’t discard any of it', async ({
+  browser,
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Look only');
+  await changeFooter(page, id, 'Photos by Ana');
+  const viewer = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: viewer, role: 'viewer' },
+  });
+  expect(added.ok()).toBe(true);
+  const other = await (await browser.newContext()).newPage();
+  await signInAs(other, viewer);
+
+  await other.goto(`/sites/${id}/publish`);
+  await expect(whatChanged(other).getByRole('listitem')).toHaveCount(2);
+  await expect(whatChanged(other).getByRole('button')).toHaveCount(0);
+  await expect(whatChanged(other)).not.toContainText('Discard one');
+  await expectNoA11yViolations(other);
+
+  // Nor a way to put back what the owner discards.
+  await page.goto(`/sites/${id}/publish`);
+  await discardLine(page, 'Footer');
+  await expect(discardedSection(page)).toBeVisible();
+  await other.reload();
+  await expect(whatChanged(other).getByRole('listitem')).toHaveCount(1);
+  await expect(discardedSection(other)).toHaveCount(0);
+  await other.context().close();
+});
+
+test('a line discarded after a teammate’s change discards nothing', async ({
+  browser,
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Shared list');
+  await changeFooter(page, id, 'Photos by Ana');
+  const editor = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: editor, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+  const other = await (await browser.newContext()).newPage();
+  await signInAs(other, editor);
+
+  // The owner's list is on screen while the editor changes the draft.
+  await page.goto(`/sites/${id}/publish`);
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(2);
+  await rename(other, id, 'Shared list, by the editor');
+  await discardLine(page, 'Footer');
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Your draft changed after you opened this page, so nothing was discarded. Look at what it holds now, then discard.'
+  );
+  await expect(changeLine(page, 'Footer')).toBeVisible();
+  await expect(changeLine(page, 'Profile')).toContainText(
+    'Shared list, by the editor'
+  );
+
+  // The list is the draft as it is now, so the same press goes through,
+  // and the editor's change is untouched.
+  await discardLine(page, 'Footer');
+  await expect(page.getByRole('status').first()).toHaveText(PART_DISCARDED);
+  await other.reload();
+  await expect(other.getByLabel(NAME)).toHaveValue(
+    'Shared list, by the editor'
+  );
+
+  // The editor sees who discarded what, and may put it back.
+  await other.goto(`/sites/${id}/publish`);
+  await expect(discardedSection(other)).toContainText(
+    'Sam Rivera discarded the footer'
+  );
+  await other.getByRole('button', { name: 'Put the changes back' }).click();
+  await expect(other.getByRole('status').first()).toHaveText(
+    'Your changes are back in your draft.'
+  );
+  await expect(changeLine(other, 'Footer')).toBeVisible();
+  await other.context().close();
+});
+
+test('two people who discard the same line at once: one does, the other had nothing left', async ({
+  browser,
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Same line');
+  await changeFooter(page, id, 'Photos by Ana');
+  const editor = newCreator();
+  const added = await request.post(`${MOCK}/e2e/members`, {
+    data: { workspaceId: id, session: editor, role: 'editor' },
+  });
+  expect(added.ok()).toBe(true);
+  const other = await (await browser.newContext()).newPage();
+  await signInAs(other, editor);
+
+  await Promise.all(
+    [page, other].map(async (one) => {
+      await one.goto(`/sites/${id}/publish`);
+      await expect(changeLine(one, 'Footer')).toBeVisible();
+    })
+  );
+  await Promise.all(
+    [page, other].map(async (one) => {
+      await discardLine(one, 'Footer');
+      await one.waitForURL(/[?&]done=discard/);
+    })
+  );
+  const said = await Promise.all(
+    [page, other].map((one) => one.getByRole('status').first().textContent())
+  );
+  expect(said.sort()).toEqual([
+    PART_DISCARDED,
+    'That part already is as visitors see it, so nothing was discarded.',
+  ]);
+  // Both see the same draft: the name still changed, the footer live.
+  for (const one of [page, other]) {
+    await one.goto(`/sites/${id}/publish`);
+    await expect(whatChanged(one).getByRole('listitem')).toHaveCount(1);
+    await expect(changeLine(one, 'Profile')).toBeVisible();
+  }
+  await other.context().close();
+});
+
+test('a slow discard of one line is sent once, and one that never arrives changes nothing', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Slow list');
+  await changeFooter(page, id, 'Photos by Ana');
+  await page.goto(`/sites/${id}/publish`);
+
+  // The request never reaches the server: nothing is discarded.
+  const isAction = (headers: Record<string, string>) =>
+    Boolean(headers['next-action']);
+  await page.route('**/*', (route) =>
+    isAction(route.request().headers()) ? route.abort() : route.continue()
+  );
+  const lost = page.waitForEvent('requestfailed', (sent) =>
+    isAction(sent.headers())
+  );
+  await discardLine(page, 'Footer');
+  await lost;
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.goto(`/sites/${id}/publish`);
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(2);
+  await expect(discardedSection(page)).toHaveCount(0);
+
+  // A slow answer: the button holds and says so, so a second press can't
+  // send it again.
+  await page.route('**/*', async (route) => {
+    if (isAction(route.request().headers()))
+      await new Promise((done) => setTimeout(done, 2_000));
+    await route.continue();
+  });
+  await discardLine(page, 'Footer');
+  const busy = changeLine(page, 'Footer').getByRole('button', {
+    name: 'Discarding…',
+  });
+  await expect(busy).toBeDisabled();
+  await busy.click({ force: true, timeout: 1_000 }).catch(() => {});
+  await expect(page.getByRole('status').first()).toHaveText(PART_DISCARDED);
+  await page.unrouteAll({ behavior: 'wait' });
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(1);
+  await expect(changeLine(page, 'Profile')).toBeVisible();
 });

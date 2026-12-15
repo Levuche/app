@@ -2102,7 +2102,10 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   finds a difference; else `data-discarded-changes` ("Changes discarded",
   who and when, "Put the changes back") while `store.discarded` answers.
   Neither shows for a page never published. The editor's Update sheet
-  links here ("Discard them on Publish", `/publish#discard`).
+  links to the list above it ("See what changed on Publish",
+  `/publish#changes`). "Changes discarded" says what the put back would
+  bring (`changesInWords(discarded.changes)`), since the last discard may
+  have been one part.
 - **The words come from the difference, not from `hasDraftChanges`**: a
   draft typed over and typed back has a newer `draft_changed_at` and
   nothing to discard, so the section stays away while Publish is still
@@ -2133,6 +2136,37 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   sections), `e2e/publish.spec.ts` from "changes are discarded after a
   confirm" on (phone, tablet and computer), and the three states in
   `e2e/layout.spec.ts`.
+
+### What changed (app#1062)
+
+- **Where**: `section#changes` (`data-what-changed`,
+  `publish/what-changed.tsx`), just above "Your draft", while the site is
+  live and `sinceLive.changes` isn't empty. Everyone on the site sees the
+  list; only `allows('edit')` gets "Discard" and the put-back note.
+- **The lines** come from `changeLines(changes, draft, live)` in
+  `src/lib/change-lines.ts`: the section's name as the editor's list has
+  it (`blockPanel(type).label`), a few of its words (`sectionHint().holds`,
+  from the live version for a removed one), "Changed", "Added" or
+  "Removed", and where "See it" goes (the editor at `?block=<id>` or
+  `?tab=design`, a Settings row at `?open=<row>#<id>`; none for a removed
+  section). A new kind of `DraftChange` needs its line here, or the
+  type-check fails.
+- **Discard on a line** is a plain form per line (`discardChange`, hidden
+  `key` and `seen`), so it works without scripts; `PressOnce` holds it at
+  "Discarding…". No confirm: the list's first row (`data-discarded-changes`
+  inside the list) says who discarded what and offers "Put the changes
+  back", the same `putChangesBack` as after a whole discard. Buttons keep
+  the app's sizes (44 px on touch); each has its line's name for screen
+  readers ("Discard: Profile (Sam R.)").
+- **Outcomes**: `discarded-part` (others are left), `discarded` (that was
+  the last change), `discard-part-nothing` (someone put that part back
+  first), and `discard-changed` / `discard-busy` as for a whole discard.
+- **Tests**: `withoutChanges` in `src/lib/draft-changes.test.ts` (each kind
+  alone, where a removed section comes back, 400 random mixes),
+  `src/lib/discard-draft.test.ts` from "one change is discarded" on (each
+  kind in D1, two people, a stale screen, agents' lines, put back and its
+  end), `src/lib/change-lines.test.ts`, `e2e/publish.spec.ts` from "What
+  changed lists each part" on, and the list in `e2e/layout.spec.ts`.
 
 ### Selling checks on Publish (#192)
 

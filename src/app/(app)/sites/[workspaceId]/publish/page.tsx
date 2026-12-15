@@ -31,6 +31,7 @@ import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
+import { changeLines } from '@/lib/change-lines';
 import { changesInWords } from '@/lib/draft-changes';
 import { ago } from '@/lib/draft-saves';
 import { siteAddress } from '@/lib/handle';
@@ -57,6 +58,7 @@ import { ownVisitHref } from '@/lib/visit-marks';
 import { buyAddOn } from '../buy-actions';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
+import { WhatChanged } from './what-changed';
 import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
 import { readOnlyWords } from '@/components/role-notice';
@@ -148,6 +150,16 @@ export default async function PublishPage({ params, searchParams }: Props) {
   // What discarding would put back, in a few words; empty for nothing.
   const discardable = canDiscard
     ? changesInWords(sinceLive?.changes ?? [])
+    : '';
+  // What changed (#1062): a line for each part, for everyone on the team.
+  const changeList = sinceLive
+    ? changeLines(sinceLive.changes, sinceLive.draft, sinceLive.live)
+    : [];
+  // Who discarded last, to start a sentence: "You", "Sam Rivera".
+  const discarder = discarded
+    ? who(discarded.by) === 'you'
+      ? 'You'
+      : who(discarded.by).replace(/^./, (letter) => letter.toUpperCase())
     : '';
   const byAgents = draft ? agentChangeLines(agentChanges, draft) : [];
   const changed = hasDraftChanges(site) || policiesChanged(policies);
@@ -370,6 +382,23 @@ export default async function PublishPage({ params, searchParams }: Props) {
           </section>
         ) : null}
 
+        {changeList.length && sinceLive && site.liveVersion !== null ? (
+          <WhatChanged
+            workspaceId={workspaceId}
+            version={site.liveVersion}
+            lines={changeList}
+            seen={sinceLive.site.draftChangedAt}
+            canDiscard={canDiscard}
+            putBack={
+              discarded
+                ? `${discarder} discarded ${
+                    changesInWords(discarded.changes) || 'a change'
+                  } ${ago(discarded.at)}. That can be put back until the draft is changed again.`
+                : null
+            }
+          />
+        ) : null}
+
         <section
           aria-labelledby="publish-now"
           className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border"
@@ -524,13 +553,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
               Changes discarded
             </h2>
             <p className="m-0">
-              {who(discarded.by) === 'you'
-                ? 'You'
-                : who(discarded.by).replace(/^./, (letter) =>
-                    letter.toUpperCase()
-                  )}{' '}
-              discarded this draft’s changes {ago(discarded.at)}. They can be
-              put back until the draft is changed again.
+              {discarder} discarded{' '}
+              {changesInWords(discarded.changes) || 'this draft’s changes'}{' '}
+              {ago(discarded.at)}. That can be put back until the draft is
+              changed again.
             </p>
             <form action={putChangesBack}>
               {hidden}

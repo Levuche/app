@@ -81,7 +81,9 @@ page (set once at Make a page by `setReferral`, never shown in the app), and
 `0034_showcase_claim_hold.sql` for `showcase_claims.held_until`, the
 one-claimer-at-a-time hold on a showcase, and `0045_discarded_drafts.sql`
 for the draft kept when its changes are discarded (`discarded_drafts`) and
-`agent_changes.discarded_at` (#1061, [SITES.md](SITES.md#publishing)):
+`agent_changes.discarded_at` (#1061, [SITES.md](SITES.md#publishing)), and
+`0046_discarded_live.sql` for `discarded_drafts.live_version`, the
+version that was live at the discard (#1062):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -111,7 +113,7 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 | `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                                                                       |
 | `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                                                                          |
 | `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand or through an AI agent, and when                                                            |
-| `discarded_drafts`   | site: the draft as it was when its changes were last discarded (#1061), who discarded and when; put back only while `sites.draft_changed_at` is still what the discard left                           |
+| `discarded_drafts`   | site: the draft as it was when all or one part of its changes was last discarded (#1061, #1062); put back only while `draft_changed_at` is what the discard left and `live_version` is still live     |
 | `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                                                                      |
 | `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                    |
 | `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                |

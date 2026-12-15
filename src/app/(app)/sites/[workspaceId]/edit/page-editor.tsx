@@ -2831,13 +2831,14 @@ export function PageEditor({
                 </PressOnce>
                 {published ? (
                   <p className="text-lv-text-2 text-app-small m-0">
-                    Don’t want these changes?{' '}
+                    Don’t want some of these changes?{' '}
                     <Link
-                      href={`/sites/${workspaceId}/publish#discard`}
+                      href={`/sites/${workspaceId}/publish#changes`}
                       className="text-lv-link font-semibold underline-offset-4 hover:underline"
                     >
-                      Discard them on Publish
+                      See what changed on Publish
                     </Link>
+                    , where you can discard any or all of them.
                   </p>
                 ) : null}
               </form>

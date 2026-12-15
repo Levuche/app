@@ -268,6 +268,28 @@ Access bypass for this one path on app-dev.
   agents' changes that were discarded leave the Publish list
   (`agent_changes.discarded_at`) and come back with a put back. The live
   page and its versions never change.
+- **What changed** (#1062, everyone on the site sees it, whoever may edit
+  discards): above "Your draft" the Publish screen lists each part of the
+  draft that differs from the live version, one line per `DraftChange`
+  (`changeLines` in `src/lib/change-lines.ts`: a section changed, added or
+  removed with a few of its words, the order, an arrangement per screen,
+  the page layout, the page's name and search setting, the design, the
+  footer, the policy links, the sharing words, the sharing picture with
+  the site icon and bar colour, link tagging). "See it" opens that part in
+  the editor or Settings; "Discard" on a line sends its key to
+  `discardDraft(siteId, by, seen, [key])`, which writes
+  `withoutChanges(draft, live, keys)` over the draft in the same guarded
+  batch as Discard changes: that part as the live version has it, the
+  rest untouched. A changed section gets its live props, an added one is
+  removed, a removed one comes back after the live section before it; the
+  order line puts the sections both have in live order and leaves added
+  ones in their slots. No confirm per line: the list says what was
+  discarded last with "Put the changes back" (the one kept draft in
+  `discarded_drafts`, so only the last discard, whole or part, can be put
+  back, and only until the draft changes again). After a part the draft
+  still differs, so `draft_changed_at` moves forward, never back to the
+  publish time. An AI agent's line leaves the Publish list only when its
+  own part was discarded.
 - **Private preview link:** `/draft/<token>` on the app shows the draft's
   home page to anyone with the link, signed in or not, as it would go live.
   It's sent with `noindex`, `no-store` and `no-referrer`. Turning it off

@@ -241,6 +241,11 @@ test('a picture of each main screen, for the guides', async ({
   await saved(page);
   await page.goto(`/sites/${id}/publish`);
   await expect(page.locator('[data-discard-changes]')).toBeVisible();
+  // What changed (app#1062): the list above it, with Discard on its line.
+  await toTop(page, '[data-what-changed]');
+  await mark(page, '[data-what-changed] li button');
+  await picture(page, 'publishing-what-changed');
+  await unmark(page);
   await toTop(page, '[data-discard-changes]');
   await mark(page, '[data-discard-changes] > button');
   await picture(page, 'publishing-discard');

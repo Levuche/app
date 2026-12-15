@@ -50,6 +50,11 @@ export function outcome(
   // Discard changes (#1061).
   if (done === 'discarded')
     return 'Your changes are discarded. Your draft is the live version again.';
+  // One line of What changed (#1062).
+  if (done === 'discarded-part')
+    return 'That change is discarded. The rest of your draft is as it was.';
+  if (done === 'discard-part-nothing')
+    return 'That part already is as visitors see it, so nothing was discarded.';
   if (done === 'put-back') return 'Your changes are back in your draft.';
   if (done === 'discard-changed')
     return 'Your draft changed after you opened this page, so nothing was discarded. Look at what it holds now, then discard.';
