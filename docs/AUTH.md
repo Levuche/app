@@ -26,8 +26,14 @@ The cookie is named and set by `@levuche/kit` (`bb-session-id`, or
 `bb-session-id-<environment>` for a development environment) with
 `Domain=levuche.com`, so levuche.com, dev.levuche.com, app.levuche.com and
 app-dev.levuche.com all read it. Every request checks the session with
-Buildbase on the server (`getUser()`, once per request); the cookie alone is
-never trusted.
+Buildbase on the server (`getUser()`); the cookie alone is never trusted.
+Who a session is is remembered in the Worker's memory for 30 seconds
+(`src/lib/session-memo.ts`, keyed by a hash of the session id), so clicking
+through the dashboard doesn't ask Buildbase on every request; signing out of
+the app forgets it at once, and a session ended elsewhere can still be taken
+for up to 30 seconds. A role on a page is still asked every request
+(`getSite`). A busy answer from Buildbase (429, 502, 503, 504) is asked once
+more after a short wait (`src/lib/busy-retry.ts`).
 
 | Piece                                       | File                                                        |
 | ------------------------------------------- | ----------------------------------------------------------- |

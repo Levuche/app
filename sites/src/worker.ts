@@ -39,6 +39,8 @@ async function answer(
  * while Analytics Engine still has it (docs/SITES.md "Reading").
  */
 async function nightly(env: SitesEnv) {
+  // A failed rollup is logged and the night goes on: the domain reminders
+  // below must still go out, and a missed day can be run again.
   const result = await runRollup(
     {
       token: env.CF_ANALYTICS_TOKEN,
@@ -47,7 +49,11 @@ async function nightly(env: SitesEnv) {
       apiBase: env.CF_API_BASE || undefined,
     },
     env.DB
-  );
+  ).catch((error: unknown) => ({
+    ok: false as const,
+    reason: 'write-failed',
+    error: error instanceof Error ? error.message : 'unknown',
+  }));
   console.log(JSON.stringify({ message: 'Page stats rollup', ...result }));
   const reminders = await sendDomainReminders(env.DB, {
     config: mailConfig(env),

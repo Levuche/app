@@ -38,6 +38,20 @@
       "namespace_id": "47105",
       "simple": { "limit": 120, "period": 60 },
     },
+    // Calls a minute per creator across all their agents, so several agents
+    // at once can't multiply the per-agent limit (scale check, Dec 2026).
+    {
+      "name": "AGENT_USER_LIMITER",
+      "namespace_id": "47111",
+      "simple": { "limit": 120, "period": 60 },
+    },
+    // Dashboard saves a minute per person: more than anyone types (the
+    // policy editor saves at most every 1.2 s), less than a stuck script.
+    {
+      "name": "SAVE_LIMITER",
+      "namespace_id": "47112",
+      "simple": { "limit": 120, "period": 60 },
+    },
   ],
   // The app's own database: sites, pages, blocks, layouts and published
   // versions (docs/DATABASE.md). Migrations in migrations/ run on deploy.
@@ -89,6 +103,20 @@
         {
           "name": "AGENT_LIMITER",
           "namespace_id": "47205",
+          "simple": { "limit": 120, "period": 60 },
+        },
+        // Calls a minute per creator across all their agents, so several agents
+        // at once can't multiply the per-agent limit (scale check, Dec 2026).
+        {
+          "name": "AGENT_USER_LIMITER",
+          "namespace_id": "47211",
+          "simple": { "limit": 120, "period": 60 },
+        },
+        // Dashboard saves a minute per person: more than anyone types (the
+        // policy editor saves at most every 1.2 s), less than a stuck script.
+        {
+          "name": "SAVE_LIMITER",
+          "namespace_id": "47212",
           "simple": { "limit": 120, "period": 60 },
         },
       ],

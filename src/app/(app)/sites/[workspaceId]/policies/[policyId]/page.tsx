@@ -5,6 +5,7 @@ import { GuideLink } from '@/components/guide-link';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import { policyDay } from '@/lib/policies';
+import { TOO_FAST } from '@/lib/site-action';
 import { pageOf } from '@/lib/table';
 import {
   Table,
@@ -69,6 +70,7 @@ const DONE: Record<string, string> = {
   'not-on-page':
     'That didn’t reach your live page. Reload the page and try again.',
   'read-only': 'Only the owner, admins and editors can change policies.',
+  'too-fast': TOO_FAST,
 };
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';

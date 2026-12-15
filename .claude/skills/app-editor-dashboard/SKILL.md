@@ -882,6 +882,19 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   (`src/components/teammates-note.tsx`, `teammatesAtWork(access)`) shows on
   /publish and in the editor's publish sheet who else changed the draft in
   the last 10 minutes; it never blocks publishing.
+- **Saving too fast** (scale check, Dec 2026): `siteAction` asks
+  `SAVE_LIMITER` (120 saves a minute per person, in `wrangler.jsonc`;
+  `savesUsedUp` in `src/lib/limiters.ts`, which lets the save through if
+  the limiter fails) after the role check, and refuses with `TOO_FAST`
+  ("You're saving faster than Levuche allows. Wait a minute, then try
+  again.") through the action's own refusal, so it shows where that
+  action's other refusals do and nothing is saved. Not counted: actions
+  that can only throw (publish, Seller terms, taking a page down), reads
+  and the add-on purchase (`limited: false` on the guard). An action whose
+  refusal goes back with a fixed `?done=` code must map `TOO_FAST` to its
+  own code (the policy page's `too-fast`) or set `limited: false`, or the
+  person reads the wrong reason. 120 rather than 60 because the policy
+  editor autosaves every 1.2 s.
 - **Access changes while a screen is open** (#437): a refusal from
   `siteAction` also calls Next's `refresh()`, so a lowered role redraws the
   screen read-only while the refusal's words show. Someone taken off the
