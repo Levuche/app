@@ -15,11 +15,7 @@ import { database, type SiteAccess } from '@/lib/sites';
 import { productsOnPage, startSellingFor } from './load';
 import { ProductsTable } from './products-table';
 import { SellerContactForm } from './seller-contact';
-import {
-  SellerFigures,
-  SellerOrders,
-  SellerPayments,
-} from './seller-screens';
+import { SellerFigures, SellerOrders, SellerPayments } from './seller-screens';
 
 const WORDS = CREATOR_SELLING_WORDS.settingsRow;
 const STEPS = CREATOR_SELLING_WORDS.startSelling.steps;

@@ -77,7 +77,8 @@ export function soldByItem(
   rows: readonly { itemId: string; units: number }[]
 ): Record<string, number> {
   const sold: Record<string, number> = {};
-  for (const row of rows) sold[row.itemId] = (sold[row.itemId] ?? 0) + row.units;
+  for (const row of rows)
+    sold[row.itemId] = (sold[row.itemId] ?? 0) + row.units;
   return sold;
 }
 
@@ -98,8 +99,7 @@ export function productRows(
   }
 ): ProductRow[] {
   return items.flatMap((item) => {
-    if (!isRecord(item) || typeof item._id !== 'string' || !item._id)
-      return [];
+    if (!isRecord(item) || typeof item._id !== 'string' || !item._id) return [];
     const id = item._id;
     const price = firstPrice(item);
     const live = price ? readLivePrice(price) : null;

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../../test/load-ui.ts';
 
-const { productRows, sectionsByItem, soldByItem, soldSince } = await import(
-  './product-rows.ts'
-);
+const { productRows, sectionsByItem, soldByItem, soldSince } =
+  await import('./product-rows.ts');
 
-const words = { payWhatYouWant: (least: string) => `Pay what you want, from ${least}` };
+const words = {
+  payWhatYouWant: (least: string) => `Pay what you want, from ${least}`,
+};
 
 const item = (id: string, extra: Record<string, unknown> = {}) => ({
   _id: id,
@@ -41,7 +42,13 @@ test('pay what you want reads as its least; no price reads as nothing', () => {
       {
         id: 'v',
         prices: [
-          { id: 'p', mode: 'pwyw', minimum: 100, suggested: 500, currency: 'usd' },
+          {
+            id: 'p',
+            mode: 'pwyw',
+            minimum: 100,
+            suggested: 500,
+            currency: 'usd',
+          },
         ],
       },
     ],
@@ -53,7 +60,11 @@ test('pay what you want reads as its least; no price reads as nothing', () => {
 });
 
 test('sold is null for every row when the figures did not load', () => {
-  const rows = productRows([item('a'), item('b')], { onPage: {}, sold: null, words });
+  const rows = productRows([item('a'), item('b')], {
+    onPage: {},
+    sold: null,
+    words,
+  });
   assert.deepEqual(
     rows.map((one) => one.sold),
     [null, null]
@@ -62,13 +73,18 @@ test('sold is null for every row when the figures did not load', () => {
 
 test('rows without an id are left out', () => {
   assert.equal(
-    productRows([null, {}, { _id: '' }, 'x'], { onPage: {}, sold: {}, words }).length,
+    productRows([null, {}, { _id: '' }, 'x'], { onPage: {}, sold: {}, words })
+      .length,
     0
   );
 });
 
 test('the sections that pick an item, in page order', () => {
-  const sell = (itemId: string) => ({ itemId, variantId: 'standard', priceId: 'price' });
+  const sell = (itemId: string) => ({
+    itemId,
+    variantId: 'standard',
+    priceId: 'price',
+  });
   const draft = {
     pages: [
       {

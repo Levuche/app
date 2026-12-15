@@ -463,7 +463,8 @@ export const CREATOR_SELLING_WORDS = {
     soldUnknown: '–',
     untitled: 'Untitled product',
     none: 'No products yet',
-    noneLead: 'Make your first product, then show it in a section of your page.',
+    noneLead:
+      'Make your first product, then show it in a section of your page.',
     noMatch: 'No products match your search',
     noMatchLead: 'Try other words, or clear the search.',
     cantLoad: 'Can’t show your products right now. Try again in a moment.',
@@ -477,13 +478,15 @@ export const CREATOR_SELLING_WORDS = {
       close: 'Close',
       newTitle: 'New product',
       files: 'Files buyers download',
-      filesLead: 'Upload the files, then publish them. Buyers get them on their order page.',
+      filesLead:
+        'Upload the files, then publish them. Buyers get them on their order page.',
       filesAfterSave: 'Save the product first, then add its files here.',
       noType: 'Can’t open the product form right now. Try again in a moment.',
       loading: 'Loading…',
       cantLoad: 'Can’t show this product right now. Try again in a moment.',
       onPage: 'On your page',
-      notOnPage: 'Not on your page yet. Add a Featured product or Product list section in the editor and pick it there.',
+      notOnPage:
+        'Not on your page yet. Add a Featured product or Product list section in the editor and pick it there.',
       openEditor: 'Open the editor',
       saved: 'Saved',
       deleted: 'Product deleted',
