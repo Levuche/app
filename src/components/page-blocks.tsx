@@ -85,8 +85,8 @@ import {
   type ReadyBlock,
 } from '@/lib/page-overlays';
 import { PRODUCT_PRICE_SHOWN } from '@/lib/selling/products';
-import { formatPrice } from '@/lib/billing';
-import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { priceWords } from '@/lib/selling/price-terms';
 
 /** Social icons with a name beside a globe grow from round icons to pills. */
 const NAMED_PILLS = '[&_[data-link-named]]:w-auto [&_[data-link-named]]:px-3';
@@ -313,7 +313,7 @@ const onSale = (
 ) => (
   <FeaturedPack
     {...(props as ComponentProps<typeof FeaturedPack>)}
-    price={formatPrice(sale)}
+    price={priceWords(sale, BUYER_SELLING_WORDS.price)}
     action={<OnSaleLink href={sale.buyHref} label={props.buttonLabel} />}
     headingAs="p"
   />
@@ -324,6 +324,9 @@ export interface SectionSale {
   amount: number;
   currency: string;
   buyHref: string;
+  /** Pay what you want (#1038): the card reads "Pay what you want, from …". */
+  priceMode?: 'fixed' | 'pwyw';
+  minimum?: number | null;
 }
 
 /** One ready block's section, as pageBlocks and the pop-ups draw it. */

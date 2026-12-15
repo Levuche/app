@@ -238,7 +238,7 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   await expect(sheet).toBeHidden();
 
   // A download whose file is still a draft gives buyers nothing (#357):
-  // its line sends the creator to their products in Settings > Selling.
+  // its line sends the creator to Settings > Selling's Products tab.
   expect(
     (
       await request.post(`${MOCK}/e2e/item`, {
@@ -251,7 +251,10 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   await expect(empty).toContainText('has nothing for buyers to get yet.');
   await expect(
     empty.getByRole('link', { name: 'Open your products' })
-  ).toHaveAttribute('href', `/sites/${id}/settings?open=selling#selling`);
+  ).toHaveAttribute(
+    'href',
+    `/sites/${id}/settings?open=selling&tab=products#selling`
+  );
   await expect(
     page.locator('[data-selling-gate="section-unconfirmed"]')
   ).toHaveCount(0);

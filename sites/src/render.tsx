@@ -28,7 +28,6 @@ import {
 import { PolicyView } from '../../src/components/policy-view';
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
-import { formatPrice } from '../../src/lib/billing';
 import { legalLinks } from '../../src/lib/legal';
 import { privacyPolicyLink } from '../../src/lib/policy-pins';
 import { readSellerContact } from '../../src/lib/seller-contact';
@@ -670,7 +669,7 @@ export const render: Renderer = {
           title={view.title}
           detail={view.detail}
           image={view.image}
-          price={view.price ? formatPrice(view.price) : null}
+          price={view.price ? view.priceLine || null : null}
           amount={view.amount}
           seller={view.seller}
           contact={readSellerContact(snapshot.legal)}

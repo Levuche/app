@@ -408,6 +408,18 @@ version's text changed, the team is told at `REPORT_ALERT_TO`.
 Start selling shows beside the terms: JSON `{"amountMinor":…,"currency":"usd"}`,
 set by the owner. Unset, no worked example is shown.
 
+levuche.com/fees draws its worked examples from the app's
+`/api/selling/fee-schedule` (#250). Its example prices and Stripe's estimate
+are kept in `src/lib/selling/fee-schedule.ts` ($5 to $100, and Stripe's US
+card rate), since they rarely change; `STRIPE_FEE_ESTIMATE` on the app
+Worker, which other screens read too, replaces the estimate. The fee itself
+is Buildbase's fee rule, which the route
+reads from the org API (`GET /api/marketplace/settings`) with
+`BUILDBASE_API_TOKEN`: its API role also needs `marketplace_settings:read`,
+an admin right like the one the staff pause needs. Without it, or with a cap
+on the fee in that currency (the website's table has no cap), the route
+answers 503 and the fees page says the examples can't be shown.
+
 `SELLING_SKIP_AGREEMENTS` (a Worker secret, like `SELLING`) is for the dev
 app only: set to `on`, a page there counts as agreed to the Seller terms and
 as having its terms, refund and privacy policies, so a test page can sell

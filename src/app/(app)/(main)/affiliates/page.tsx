@@ -39,7 +39,11 @@ export default async function AffiliatesPage() {
         </div>
       </ScreenHeader>
       {program ? (
-        <AffiliateScreen programId={program.id} linkUrl={websiteUrl} />
+        <AffiliateScreen
+          programId={program.id}
+          linkUrl={websiteUrl}
+          termsUrl={`${websiteUrl}/affiliate-terms`}
+        />
       ) : (
         <p className="text-lv-text-2 m-0" data-affiliate-closed>
           The affiliate program isn’t open yet. Please come back soon.

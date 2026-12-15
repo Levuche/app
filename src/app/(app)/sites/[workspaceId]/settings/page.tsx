@@ -70,6 +70,7 @@ import {
 } from '../policies/policy-cards';
 import { outcome } from '../publish/outcome';
 import { SellingSettingsRow } from '../selling/settings-row';
+import { sellingTabOf } from '@/lib/selling/tabs';
 import { sellingVisible } from '@/lib/selling/switches';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import {
@@ -91,6 +92,8 @@ type Props = {
     pack?: string | string[];
     why?: string | string[];
     vpage?: string | string[];
+    /** Settings > Selling's tab (#1034). */
+    tab?: string | string[];
   }>;
 };
 
@@ -613,7 +616,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 />
               </SettingRow>
 
-              <SellingSettingsRow access={access} open={open('selling')} />
+              <SellingSettingsRow
+                access={access}
+                open={open('selling')}
+                tab={sellingTabOf(query.tab)}
+              />
             </Group>
             <Group title={GROUPS[3].title}>
               <SettingRow

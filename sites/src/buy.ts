@@ -36,10 +36,14 @@ import {
 import {
   buyAmount,
   type PriceTerms,
+  priceWords,
   termsOf,
 } from '../../src/lib/selling/price-terms.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
-import type { BuyStateCode } from '../../src/lib/selling-copy.ts';
+import {
+  BUYER_SELLING_WORDS,
+  type BuyStateCode,
+} from '../../src/lib/selling-copy.ts';
 import { shareText } from '../../src/lib/sharing.ts';
 import type { RateLimit } from './forms.ts';
 import type { Located } from './locate.ts';
@@ -89,6 +93,11 @@ export interface BuyView {
    * types their own between minimum and maximum (#357).
    */
   price: ({ amount: number; currency: string } & Partial<PriceTerms>) | null;
+  /**
+   * The price in the buyer's words: "$5.00", or "Pay what you want, from
+   * $1.00" (#1038). Empty when not open.
+   */
+  priceLine?: string;
   seller: string;
   refundText: string;
   /** The form's address, a path on this site. */
@@ -350,7 +359,8 @@ export async function serveBuy({
       state,
       title: read?.buy.title || shows.title || pageName,
       image: shows.image,
-      detail: shows.detail,
+      // The section's own words, or the product's summary (#1038).
+      detail: shows.detail || read?.buy.summary || null,
       price:
         state === 'open' && sale
           ? {
@@ -364,8 +374,12 @@ export async function serveBuy({
       action,
       ...extra,
     };
+    const priced = {
+      ...built,
+      priceLine: priceWords(built.price, BUYER_SELLING_WORDS.price),
+    };
     const amount = buyAmount(built.price, built.values?.amount);
-    return amount ? { ...built, amount } : built;
+    return amount ? { ...priced, amount } : priced;
   };
   const page = (
     state: BuyView['state'],

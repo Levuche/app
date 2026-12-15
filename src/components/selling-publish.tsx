@@ -112,7 +112,7 @@ export function PayoutsPaused({
     >
       {WORDS.payoutsPaused.line}{' '}
       <Link
-        href={sellingPaths(workspaceId).sellingSettings}
+        href={sellingPaths(workspaceId).sellingPayments}
         className="font-semibold underline underline-offset-4"
       >
         {WORDS.payoutsPaused.button}
