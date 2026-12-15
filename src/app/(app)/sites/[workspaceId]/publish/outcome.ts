@@ -47,6 +47,18 @@ export function outcome(
     return 'That didn’t publish. Reload the page and try again.';
   if (done === 'not-changed')
     return 'That version didn’t go live. Reload the page and try again.';
+  // Discard changes (#1061).
+  if (done === 'discarded')
+    return 'Your changes are discarded. Your draft is the live version again.';
+  if (done === 'put-back') return 'Your changes are back in your draft.';
+  if (done === 'discard-changed')
+    return 'Your draft changed after you opened this page, so nothing was discarded. Look at what it holds now, then discard.';
+  if (done === 'discard-busy')
+    return 'Your draft was being changed just then, so nothing was discarded. Try again in a moment.';
+  if (done === 'discard-nothing')
+    return 'There was nothing to discard: your draft already is the live version.';
+  if (done === 'not-put-back')
+    return 'Your draft has changed since you discarded, so those changes can’t be put back.';
   if (done === 'policy-removed') return 'The policy is removed.';
   return null;
 }

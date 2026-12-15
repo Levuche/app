@@ -249,6 +249,25 @@ Access bypass for this one path on app-dev.
   when; "Go back to this one" on an older one makes it live again and keeps the
   draft. Home says "Live", and offers "Review and publish" while the draft
   differs from the live version.
+- **Discard changes** (#1061, whoever may edit): once a site is live and
+  its draft differs from the live version, the Publish screen has "Don’t
+  want these changes?" with what would go back in a few words
+  (`changesInWords` over `draftChanges` in `src/lib/draft-changes.ts`),
+  and the editor's Update sheet links to it. Discard changes asks first
+  (a dialog, the safe button focused), then `siteStore.discardDraft` writes
+  the live version's sections, order, arrangement, design, footer, policy
+  links and sharing settings over the draft in one batch, block ids kept.
+  The batch stops, with nothing written, when the draft was saved since it
+  was read, and the press carries the draft's changed time the screen
+  showed (`seen`), so a teammate's newer save is never discarded unseen.
+  The draft as it was is kept in `discarded_drafts`: "Changes discarded"
+  offers "Put the changes back" (`putBackDraft`) until the draft is changed
+  again or another version goes live. A policy's own draft, the contact
+  details buyers see, a page's address, products and short links aren't
+  part of the draft a version holds, so discarding leaves them alone. AI
+  agents' changes that were discarded leave the Publish list
+  (`agent_changes.discarded_at`) and come back with a put back. The live
+  page and its versions never change.
 - **Private preview link:** `/draft/<token>` on the app shows the draft's
   home page to anyone with the link, signed in or not, as it would go live.
   It's sent with `noindex`, `no-store` and `no-referrer`. Turning it off
@@ -1044,7 +1063,9 @@ with nothing to change.
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"
   note has an Undo button (and Ctrl+Z) that takes the block off again; a
-  removed section's "Removed …" note puts it back the same way.
+  removed section's "Removed …" note puts it back the same way. The whole
+  draft goes back to the live version with Discard changes on Publish
+  ([Publishing](#publishing), #1061).
 - **The settings panel** is drawn from each block's settings in the
   @levuche/ui registry (`blockPanel`, drawn by
   `src/components/settings-fields.tsx`), plus a few of the shared look

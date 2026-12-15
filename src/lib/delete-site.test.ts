@@ -125,6 +125,11 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     )
     .bind(fontId, site.id)
     .run();
+  // A discarded draft, kept so it could be put back (app#1061).
+  const [home] = await store.pages(site.id);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.ok(await store.addBlock(home.id, 'text', { text: 'Try' }));
+  assert.equal((await store.discardDraft(site.id, 'u')).ok, true);
   await store.deleteSite(site.id);
   await db
     .prepare('UPDATE sites SET deleted_at = ?2 WHERE id = ?1')
@@ -166,6 +171,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'version_policies',
     'short_links',
     'page_stats_daily',
+    'discarded_drafts',
   ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);
@@ -180,6 +186,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('policies', recent.site.id), 1);
   assert.equal(await count('short_links', recent.site.id), 1);
   assert.equal(await count('page_stats_daily', recent.site.id), 1);
+  assert.equal(await count('discarded_drafts', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.
