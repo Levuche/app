@@ -128,3 +128,43 @@ test('ui’s own hint: a list of values, or filled (Levuche/ui#133)', () => {
   } as unknown as Field;
   assert.equal(fieldShows(outside, fields, {}), true);
 });
+
+test('a pattern’s grain size and drift hide once the Kind isn’t Pattern', () => {
+  const background = blockPanel('link-card')!.settings.find(
+    (f) => f.name === 'background'
+  );
+  assert.ok(background?.type === 'group' && background.fields);
+  const fields = background.fields;
+  const show = (name: string, values: object) => {
+    const field = fields.find((f) => f.name === name);
+    assert.ok(field, name);
+    return fieldShows(field, fields, values as Record<string, unknown>);
+  };
+  const grain = { type: 'pattern', pattern: 'grain', drift: 'slow' };
+  assert.equal(show('grainSize', grain), true);
+  assert.equal(show('drift', grain), true);
+  // Switched to Video, the pattern keeps its value but its settings hide.
+  const video = { ...grain, type: 'video' };
+  assert.equal(show('pattern', video), false);
+  assert.equal(show('grainSize', video), false);
+  assert.equal(show('drift', video), false);
+  if (fields.some((f) => f.name === 'driftSpeed'))
+    assert.equal(show('driftSpeed', video), false);
+});
+
+test('a setting that depends on itself, round about, still shows', () => {
+  const a = {
+    name: 'a',
+    label: 'A',
+    type: 'text',
+    when: { field: 'b', filled: true },
+  } as unknown as Field;
+  const b = {
+    name: 'b',
+    label: 'B',
+    type: 'text',
+    when: { field: 'a', filled: true },
+  } as unknown as Field;
+  assert.equal(fieldShows(a, [a, b], { a: 'x', b: 'y' }), true);
+  assert.equal(fieldShows(a, [a, b], { a: 'x' }), false);
+});

@@ -202,6 +202,9 @@ export function DesignPanel({
   // The last picture, so picking another background and back keeps it,
   // with its cover and position.
   const [lastPicture, setLastPicture] = useState<typeof picture>();
+  // The last glow's corner, so picking another background and back to the
+  // glow keeps it rather than going back to Top.
+  const [lastCorner, setLastCorner] = useState<typeof corner>();
   // Picked "A picture" with none yet: the pictures to pick from wait.
   const [picking, setPicking] = useState(false);
   // Picked "Your own layers": the list stays open, even while it matches a
@@ -403,9 +406,10 @@ export function DesignPanel({
               checked={background === one.id}
               onChange={() => {
                 if (picture) setLastPicture(picture);
+                if (corner) setLastCorner(corner);
                 setPicking(false);
                 setOwnLayers(false);
-                onDesign(withPageBackground(design, one.id));
+                onDesign(withPageBackground(design, one.id, lastCorner));
               }}
             >
               <span className="font-semibold">{one.label}</span>
@@ -417,6 +421,7 @@ export function DesignPanel({
             value="picture"
             checked={background === 'picture'}
             onChange={() => {
+              if (corner) setLastCorner(corner);
               setOwnLayers(false);
               if (lastPicture)
                 onDesign(withPagePicture(design, lastPicture.src, lastPicture));

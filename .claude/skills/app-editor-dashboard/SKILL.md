@@ -1512,7 +1512,11 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   (`settings/option-icons.tsx`) for `align`, `radius`, `shadow`,
   `avatarShape`, `ratio`, `postRatio`, `buttonVariant`; buttons with names
   for up to 4 options of at most 14 characters (30 together); else the
-  browser's `<select>`. `multiple` stays checkboxes (#177). All rows are
+  browser's `<select>`. `multiple` stays checkboxes (#177). ui's `tiles`
+  hint draws a row even where no drawing exists, so a row of names can be
+  long (a background's Kind and Pattern): a button with a name is never
+  narrower than its words, and the row wraps onto a second line rather
+  than squeezing them over each other. All rows are
   `Segments` (`settings/segments.tsx`): `role="radiogroup"` named by the
   row's label (`getByRole('radiogroup', { name: 'Size', exact: true })`),
   one tab stop, arrows and Home/End move and pick. A choice with no
@@ -1535,7 +1539,11 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   setting always shows. Covered: the tick's words with the tick, a turn's speed with
   words to turn, Paid and nofollow with a link, the featured label, the
   download words, a picture's words with a picture, map style and caption
-  with the map, the email subject with email. A hidden one keeps its
+  with the map, the email subject with email. A setting shows only while
+  the one it depends on shows too (it follows the chain), because ui's
+  `when` names only the nearest setting: a background's Grain size and
+  Drift hang on `pattern`, which keeps its value after Kind moves to
+  Video, so without the chain they stayed in sight. A hidden one keeps its
   value and is drawn as an empty `data-setting` with `data-shows-with`, so
   a part picked for it focuses the setting it waits on. The tick's words
   sit on Content, under the tick, not on More.
