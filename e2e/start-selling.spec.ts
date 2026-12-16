@@ -239,9 +239,20 @@ test('the owner works through Start selling, one step at a time', async ({
   await settled();
   await expect(page.locator('[data-seller-home]')).toBeVisible();
 
-  // Seller details: how buyers reach the seller.
+  // Seller details: how buyers reach the seller, and (#799) the details on
+  // the invoice buyers download. Until those are saved, buyers get none.
   await menu('details').click();
   await expect(page.locator('[data-seller-contact]')).toBeVisible();
+  const invoicing = page.locator('[data-seller-invoicing]');
+  await expect(invoicing).toContainText('Add your details');
+  await invoicing.getByLabel('Legal name').fill('Made-up Studio');
+  await invoicing.getByLabel('Postal address').fill('1 Example Street');
+  await invoicing.getByRole('button', { name: 'Save' }).click();
+  await expect(invoicing).toContainText('Invoice details saved.');
+  await expect(invoicing).toContainText(
+    'Invoices of your sales can be issued.'
+  );
+  await expectNoA11yViolations(page, '[data-seller-invoicing-section]');
 
   // Products (#1035): the download made above is a row of the table, and
   // opening it shows it in a sheet, with its files, at its own address.

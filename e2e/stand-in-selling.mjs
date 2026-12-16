@@ -254,6 +254,8 @@ export function createSelling({
   const items = new Map();
   /** Order id -> { workspaceId, token, order, successUrl, cancelUrl }. */
   const orders = new Map();
+  /** Each workspace seller's invoice details (#799), as last saved. */
+  const invoicing = new Map();
   /** Checkout and pause calls, oldest first. */
   const calls = [];
   /** Seller and item reads (the app's publish checks), oldest first. */
@@ -947,6 +949,30 @@ export function createSelling({
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
           },
         },
+      };
+    }
+
+    // #799: the seller's invoice details, which <SellerInvoicing> reads
+    // and saves on Selling > Seller details. Saved as given; Buildbase's own
+    // checks of the details are its business, not this stand-in's.
+    const [, invoicingWorkspace] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/selling\/invoicing$/
+      ) ?? [];
+    if (invoicingWorkspace && (method === 'GET' || method === 'PUT')) {
+      const refused = member?.(invoicingWorkspace);
+      if (refused) return refused;
+      if (method === 'PUT') {
+        const { invoiceIssuer } = (await read()) ?? {};
+        if (!invoiceIssuer?.legalName || !invoiceIssuer?.address)
+          return invalid('invoiceIssuer', 'legalName and address are needed');
+        invoicing.set(invoicingWorkspace, invoiceIssuer);
+        log({ kind: 'save-invoicing', workspaceId: invoicingWorkspace });
+      }
+      const invoiceIssuer = invoicing.get(invoicingWorkspace) ?? null;
+      return {
+        status: 200,
+        body: { invoiceIssuer, issuedBy: 'seller', ready: !!invoiceIssuer },
       };
     }
 
