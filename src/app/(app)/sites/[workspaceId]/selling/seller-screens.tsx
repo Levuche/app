@@ -86,7 +86,10 @@ export function PayoutsAccount({
 }) {
   const { seller, selling, loading, error, syncing, sync } =
     useSelling(workspaceId);
-  if (loading && !seller)
+  // Before the first read starts (the session is still loading), the hook
+  // has no seller, no error and is not loading yet: that is a wait, not a
+  // failure, so it shows the waiting card and not "can't show".
+  if (!seller && (loading || !error))
     return (
       <Card data-payouts-account aria-busy>
         <p className="text-lv-text-2 m-0">{ACCOUNT.label}</p>
@@ -192,7 +195,8 @@ export function SellerTax({
   canManage: boolean;
 }) {
   const { data, loading, error } = useSellerTax(workspaceId);
-  if (loading && !data) return <div data-seller-tax aria-busy />;
+  // As for the payments account: no data and no error yet is a wait.
+  if (!data && (loading || !error)) return <div data-seller-tax aria-busy />;
   if (!data)
     return (
       <p role="alert" className="m-0" data-seller-tax data-seller-tax-error>
