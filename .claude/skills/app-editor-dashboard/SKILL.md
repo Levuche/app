@@ -981,7 +981,14 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `withHighlightColor`). A colour that fails `highlightColorProblem` (ui's
   `highlightColorIssue`, text contrast, every version of an auto page) isn't
   kept and the field says why; `designTheme` drops one a later page colour
-  made unreadable; a new look clears both. A section's own `highlightColor`
+  made unreadable; a new look clears both. Headings and subheadings (#3)
+  take their own colours the same way: `headingColor` and
+  `subheadingColor`, two `HeadingColorField`s
+  (`[data-design-heading-colour]`) under Words set apart,
+  `designHeadingColor`, `withHeadingColor(design, kind, colour)` and
+  `headingColorProblem` (ui's `headingColorIssue`). ui draws them only on
+  headings without a colour of their own, outside cards with their own
+  fill, coloured tones and sections with their own colours. A section's own `highlightColor`
   (in `LOOK_NAMES`) is checked on its tone in `publishProblems`; and
   "Movement" (`[data-design-motion]`, C12: "How
   sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's

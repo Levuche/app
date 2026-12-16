@@ -35,6 +35,7 @@ import {
   DESIGN_SCHEMES,
   designColors,
   designEntrance,
+  designHeadingColor,
   designHighlightColor,
   designHover,
   designMotionChoice,
@@ -58,8 +59,10 @@ import {
   gradientMoves,
   hasOwnColors,
   hexCode,
+  headingColorProblem,
   highlightColorProblem,
   PAGE_BACKGROUNDS,
+  type HeadingColorKind,
   type PageDesign,
   pageForPicked,
   pickedAccent,
@@ -82,6 +85,7 @@ import {
   withGlowCorner,
   withGradientAngle,
   withGradientMove,
+  withHeadingColor,
   withHighlightColor,
   withHover,
   withMotionChoice,
@@ -371,6 +375,20 @@ export function DesignPanel({
             }
           />
           <HighlightColorField
+            design={design}
+            fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
+            readOnly={readOnly}
+            onDesign={onDesign}
+          />
+          <HeadingColorField
+            kind="heading"
+            design={design}
+            fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
+            readOnly={readOnly}
+            onDesign={onDesign}
+          />
+          <HeadingColorField
+            kind="subheading"
             design={design}
             fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
             readOnly={readOnly}
@@ -1094,6 +1112,90 @@ function HighlightColorField({
               }}
             >
               Use the words’ own colour
+            </button>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
+/** The words for each heading colour in the Design tab (#3). */
+const HEADING_COLOR_WORDS: Record<
+  HeadingColorKind,
+  { label: string; plural: string; unset: string; reset: string }
+> = {
+  heading: {
+    label: 'Headings',
+    plural: 'headings',
+    unset:
+      'Your name and section titles take the text colour until you pick one.',
+    reset: 'Use the text colour for headings',
+  },
+  subheading: {
+    label: 'Subheadings',
+    plural: 'subheadings',
+    unset:
+      'Titles inside sections, like a card’s or a question’s, take the text colour until you pick one.',
+    reset: 'Use the text colour for subheadings',
+  },
+};
+
+/**
+ * A colour for the page's headings (#3): `heading` for the creator's name
+ * and section titles, `subheading` for the titles inside sections. Left
+ * unset they keep the text colour. A heading given its own colour, and one
+ * on a card with its own fill, a coloured band or a section with its own
+ * colours, keeps that. A colour that wouldn't read isn't kept, and says why.
+ */
+function HeadingColorField({
+  kind,
+  design,
+  fallback,
+  readOnly,
+  onDesign,
+}: {
+  kind: HeadingColorKind;
+  design: PageDesign;
+  fallback: string;
+  readOnly: boolean;
+  onDesign: (design: PageDesign) => void;
+}) {
+  const [refused, setRefused] = useState<string | null>(null);
+  const own = designHeadingColor(design, kind);
+  const words = HEADING_COLOR_WORDS[kind];
+  return (
+    <div className="flex flex-col gap-2" data-design-heading-colour={kind}>
+      <ColorField
+        id={`design-${kind}-colour`}
+        label={words.label}
+        value={own ?? undefined}
+        fallback={fallback}
+        presets={[]}
+        presetsLabel={`Ready colours for ${words.plural}`}
+        onChange={(hex) => {
+          const problem = headingColorProblem(design, hex);
+          if (problem) {
+            setRefused(
+              `${hex} reads at ${problem.ratio} to 1 on your ${design.scheme === 'auto' ? `${problem.version} ` : ''}page, and ${words.plural} need ${problem.needed} to 1. Try a ${problem.version === 'dark' ? 'lighter' : 'darker'} shade.`
+            );
+            return;
+          }
+          setRefused(null);
+          onDesign(withHeadingColor(design, kind, hex));
+        }}
+        note={refused ?? (own ? undefined : words.unset)}
+        noteAction={
+          own && !readOnly ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'self-start px-3')}
+              onClick={() => {
+                setRefused(null);
+                onDesign(withHeadingColor(design, kind, null));
+              }}
+            >
+              {words.reset}
             </button>
           ) : null
         }

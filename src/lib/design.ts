@@ -7,6 +7,7 @@ import {
   firstFontFamily,
   fixContrast,
   fontPreloads,
+  headingColorIssue,
   highlightColorIssue,
   fixPageBackground,
   isSafeColor,
@@ -85,6 +86,20 @@ export type PageDesign = SiteTheme & {
   rows?: 'even';
   picked?: Partial<Record<DesignVersion, string>>;
 };
+
+/**
+ * The two heading colours (#3): `heading` for the creator's name and the
+ * section titles (h1, h2), `subheading` for the titles inside sections (h3
+ * to h6).
+ */
+export type HeadingColorKind = 'heading' | 'subheading';
+
+const HEADING_COLOR_KEY = {
+  heading: 'headingColor',
+  subheading: 'subheadingColor',
+} as const satisfies Record<HeadingColorKind, keyof SiteTheme>;
+
+const HEADING_COLOR_KEYS = Object.values(HEADING_COLOR_KEY);
 
 const PLAIN = SITE_LOOKS.clean.theme.font!;
 const ROUNDED = SITE_LOOKS.soft.theme.font!;
@@ -424,6 +439,14 @@ export function readDesign(raw: unknown): PageDesign {
       ? colorHex(raw.highlightColor)
       : null;
   if (highlightColor) design.highlightColor = highlightColor;
+  // Colours for headings and the titles inside sections (#3), as plain
+  // colour codes.
+  for (const key of HEADING_COLOR_KEYS) {
+    const value = raw[key];
+    const hex =
+      typeof value === 'string' && isSafeColor(value) ? colorHex(value) : null;
+    if (hex) design[key] = hex;
+  }
   const textSize = oneOf(SITE_TEXT_SIZES, raw.textSize);
   if (textSize && textSize !== 'normal') design.textSize = textSize;
   // Fonts the creator uploaded (C11), only from this app's own storage.
@@ -877,6 +900,57 @@ export function withHighlightColor(
   const hex = isSafeColor(color) ? colorHex(color) : null;
   if (!hex || highlightColorProblem(design, hex)) return design;
   return { ...next, highlightColor: hex };
+}
+
+/** A heading colour, as #rrggbb, or null for the headings' own. */
+export function designHeadingColor(
+  design: PageDesign,
+  kind: HeadingColorKind
+): string | null {
+  return design[HEADING_COLOR_KEY[kind]] ?? null;
+}
+
+/**
+ * Why a heading colour wouldn't read on the page, in light or dark (for a
+ * page that follows the device, either), or null when it reads. Headings
+ * sit on the page and on cards and quiet bands, so they need what text
+ * needs.
+ */
+export function headingColorProblem(
+  design: PageDesign,
+  color: string
+): { version: DesignVersion; ratio: number; needed: number } | null {
+  const versions: DesignVersion[] =
+    design.scheme === 'auto'
+      ? ['light', 'dark']
+      : [designScheme(design) === 'dark' ? 'dark' : 'light'];
+  for (const version of versions) {
+    const issue = headingColorIssue(color, {
+      colors: designColors(design, version),
+    });
+    if (issue) return { version, ratio: issue.ratio, needed: issue.needed };
+  }
+  return null;
+}
+
+/**
+ * The design with a heading colour, or with those headings back on the
+ * page's text colour (null). A colour that wouldn't read is left out.
+ */
+export function withHeadingColor(
+  design: PageDesign,
+  kind: HeadingColorKind,
+  color: string | null
+): PageDesign {
+  const key = HEADING_COLOR_KEY[kind];
+  const next: PageDesign = { ...design };
+  if (color === null) {
+    delete next[key];
+    return next;
+  }
+  const hex = isSafeColor(color) ? colorHex(color) : null;
+  if (!hex || headingColorProblem(design, hex)) return design;
+  return { ...next, [key]: hex };
 }
 
 /**
@@ -1790,6 +1864,11 @@ export function designTheme(design: PageDesign): PageTheme {
     highlightColorProblem(design, theme.highlightColor)
   )
     delete theme.highlightColor;
+  // So does a heading colour: those headings go back to the text colour.
+  for (const key of HEADING_COLOR_KEYS) {
+    const color = theme[key];
+    if (color && headingColorProblem(design, color)) delete theme[key];
+  }
   const base: SiteTheme & { look?: SiteLookName } = baseOf(design);
   delete base.look;
   delete base.darkColors;

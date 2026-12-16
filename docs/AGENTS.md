@@ -298,6 +298,17 @@ unreadable takes it off, with a `note` in the answer. A new look clears
 both. A section can have its own colour (`highlightColor` in its look),
 which publishing checks on that section's tone.
 
+Headings take a colour of their own too (#3): `heading_colour` for the
+creator's name and section titles (h1, h2) and `subheading_colour` for the
+titles inside sections (h3 to h6), saved as the theme's `headingColor` and
+`subheadingColor`. Each is checked as `highlight_colour` is (ui's
+`headingColorIssue`, text contrast in every version of the page) and
+refused with the ratio; a later page colour that makes one unreadable takes
+it off, with a `note`. A heading with its own colour, and headings on a
+card with its own fill, a coloured tone or a section with its own colours,
+keep theirs. A new look clears both. `get_design` answers both, null when
+unset.
+
 A section's look also takes `space` (`top` and `bottom`, 0 to 96 px), the
 space above and below it in place of the page's space between sections
 (#755). Only a one-column page uses it; on a page with the profile beside
