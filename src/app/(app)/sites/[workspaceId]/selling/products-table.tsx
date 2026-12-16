@@ -90,6 +90,19 @@ const sectionPath = (workspaceId: string, blockId: string) =>
  * Buildbase checks `workspace:selling:manage` on every write; `canManage`
  * (`sell`: the owner and admins) only hides what they couldn't do anyway.
  */
+// Buildbase's item editor draws each group of fields as a bordered box.
+// In the wide sheet the groups sit in two columns as plain headed groups,
+// and the editor's own Back button goes, since the sheet has Close.
+// Tailwind reads these whole, so each class is written out in full.
+const flatEditor = [
+  'min-w-0',
+  '[&_[data-testid=bb-item-editor]]:grid [&_[data-testid=bb-item-editor]]:items-start [&_[data-testid=bb-item-editor]]:gap-x-8 [&_[data-testid=bb-item-editor]]:gap-y-7 lg:[&_[data-testid=bb-item-editor]]:grid-cols-2',
+  '[&_[data-testid=bb-item-editor]>*]:col-span-full [&_[data-testid=bb-item-editor]>*]:my-0 lg:[&_[data-testid=bb-item-editor]>fieldset]:col-span-1',
+  '[&_[data-testid=bb-item-editor]>div:first-child_button]:hidden',
+  '[&_fieldset]:rounded-none [&_fieldset]:border-0 [&_fieldset]:p-0',
+  '[&_legend]:mb-2 [&_legend]:px-0 [&_legend]:text-app-body [&_legend]:font-semibold',
+].join(' ');
+
 export function ProductsTable({
   workspaceId,
   canManage,
@@ -393,6 +406,7 @@ function ProductSheet({
       id="product-sheet"
       title={title}
       detail
+      broad
       onClose={() => {
         if (open) onClose();
       }}
@@ -406,83 +420,84 @@ function ProductSheet({
       ) : (
         <div
           data-product-sheet={isNew ? NEW : id}
-          className="flex min-w-0 flex-col gap-6"
+          className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]"
         >
-          {type ? (
-            <ItemEditor
-              key={isNew ? NEW : id}
-              subject={workspaceId}
-              type={type}
-              item={isNew ? null : item}
-              canManage={canManage}
-              onChanged={changed}
-              onBack={onClose}
-            />
-          ) : (
-            // Without the item types there's no form to draw; where the
-            // page shows it and its files still do.
-            <p role="alert" className="m-0" data-product-sheet-no-type>
-              {WORDS.sheet.noType}
-            </p>
-          )}
-          {isNew ? (
-            <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
-          ) : (
-            <>
-              <section
-                className="border-lv-line flex flex-col gap-2 border-t pt-4"
-                data-product-on-page
-              >
-                <h3 className="text-app-body m-0 font-semibold">
-                  {WORDS.sheet.onPage}
-                </h3>
-                {sections.length ? (
-                  <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                    {sections.map((one) => (
-                      <li key={one.blockId}>
-                        <Link
-                          href={sectionPath(workspaceId, one.blockId)}
-                          className="text-lv-accent underline underline-offset-2"
-                        >
-                          {one.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <>
-                    <p className={hint}>{WORDS.sheet.notOnPage}</p>
-                    <Link
-                      href={`/sites/${workspaceId}/edit`}
-                      className={buttonClasses('outline', 'self-start')}
-                    >
-                      {WORDS.sheet.openEditor}
-                    </Link>
-                  </>
-                )}
-              </section>
-              {item && item.typeKey === DOWNLOAD_TYPE ? (
-                <section
-                  className="border-lv-line flex flex-col gap-3 border-t pt-4"
-                  data-product-files
-                >
+          <div className={flatEditor}>
+            {type ? (
+              <ItemEditor
+                key={isNew ? NEW : id}
+                subject={workspaceId}
+                type={type}
+                item={isNew ? null : item}
+                canManage={canManage}
+                onChanged={changed}
+                onBack={onClose}
+              />
+            ) : (
+              // Without the item types there's no form to draw; where the
+              // page shows it and its files still do.
+              <p role="alert" className="m-0" data-product-sheet-no-type>
+                {WORDS.sheet.noType}
+              </p>
+            )}
+          </div>
+          <aside
+            className="xl:border-lv-line flex min-w-0 flex-col gap-6 xl:sticky xl:top-0 xl:border-s xl:ps-8"
+            aria-label={WORDS.sheet.aside}
+          >
+            {isNew ? (
+              <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
+            ) : (
+              <>
+                <section className="flex flex-col gap-2" data-product-on-page>
                   <h3 className="text-app-body m-0 font-semibold">
-                    {WORDS.sheet.files}
+                    {WORDS.sheet.onPage}
                   </h3>
-                  <p className={hint}>{WORDS.sheet.filesLead}</p>
-                  <DownloadFilesOf
-                    workspaceId={workspaceId}
-                    product={{
-                      id: item._id,
-                      title: item.title ?? '',
-                      status: item.status,
-                    }}
-                    canManage={canManage}
-                  />
+                  {sections.length ? (
+                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                      {sections.map((one) => (
+                        <li key={one.blockId}>
+                          <Link
+                            href={sectionPath(workspaceId, one.blockId)}
+                            className="text-lv-accent underline underline-offset-2"
+                          >
+                            {one.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <>
+                      <p className={hint}>{WORDS.sheet.notOnPage}</p>
+                      <Link
+                        href={`/sites/${workspaceId}/edit`}
+                        className={buttonClasses('outline', 'self-start')}
+                      >
+                        {WORDS.sheet.openEditor}
+                      </Link>
+                    </>
+                  )}
                 </section>
-              ) : null}
-            </>
-          )}
+                {item && item.typeKey === DOWNLOAD_TYPE ? (
+                  <section className="flex flex-col gap-3" data-product-files>
+                    <h3 className="text-app-body m-0 font-semibold">
+                      {WORDS.sheet.files}
+                    </h3>
+                    <p className={hint}>{WORDS.sheet.filesLead}</p>
+                    <DownloadFilesOf
+                      workspaceId={workspaceId}
+                      product={{
+                        id: item._id,
+                        title: item.title ?? '',
+                        status: item.status,
+                      }}
+                      canManage={canManage}
+                    />
+                  </section>
+                ) : null}
+              </>
+            )}
+          </aside>
         </div>
       )}
     </Sheet>
