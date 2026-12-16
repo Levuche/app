@@ -201,11 +201,13 @@ everyone who sees the list may export and delete it.
   of record), and Put on sale refuses anyone without `sell`, an editor
   included: editors lay out a selling section but don't put it on sale.
   Screens decide with `getSite().allows(action)`, the same check.
-  Start selling (`/sites/<id>/selling`, #187) shows its steps to the
-  owner only; others there are told to ask the owner. Settings > Selling
-  shows to `seeSales` (owner and admins): Stripe and payouts manageable by
-  the owner, products, a download's files, refunds and the contact details
-  buyers see by `sell`. Buildbase checks each again. The buy and order
+  Start selling (`/sites/<id>/selling/setup`, #187) shows its steps to the
+  owner only; others there are told to ask the owner. The Selling area
+  (`/sites/<id>/selling`, #1065: Overview, Products, Orders, Payouts,
+  Seller details) and its menu item show to `seeSales` (owner and admins);
+  anyone else who opens it lands on Start selling. Stripe and payouts are
+  manageable by the owner, products, a download's files, refunds and the
+  contact details buyers see by `sell`. Buildbase checks each again. The buy and order
   pages show those contact details to anyone who opens them, like the
   seller's name.
 - AI agents (#439) have their person's role on each page, checked on every

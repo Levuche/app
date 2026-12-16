@@ -1,27 +1,46 @@
 /**
- * The tabs of Settings > Selling (#1034): one task each, so each fits one
- * screen. The tab is in the address (`?open=selling&tab=orders`), so links
- * from the editor, Publish, agents and emails open the right one.
+ * The Selling area's screens (#1065): its own place in the menu, with a
+ * sub-menu like Settings', one screen each. Each screen has its own
+ * address under /sites/<id>/selling, so links from the editor, Publish,
+ * agents and emails open the right one. The old Settings > Selling tabs
+ * (#1034, `?open=selling&tab=…`) and the Sales tab redirect here.
  */
 export const SELLING_TABS = [
   'overview',
   'products',
   'orders',
-  'payments',
+  'payouts',
+  'details',
+  'setup',
 ] as const;
 
 export type SellingTab = (typeof SELLING_TABS)[number];
 
-/** The tab a `?tab=` value names; Overview for anything else. */
+/** The screens an old `?tab=` named, under their new names. */
+const OLD_TABS: Record<string, SellingTab> = { payments: 'payouts' };
+
+/** The screen a `?tab=` value names; Overview for anything else. */
 export function sellingTabOf(value: string | string[] | undefined): SellingTab {
   const one = Array.isArray(value) ? value[0] : value;
+  if (one && Object.hasOwn(OLD_TABS, one)) return OLD_TABS[one];
   return (SELLING_TABS as readonly string[]).includes(one ?? '')
     ? (one as SellingTab)
     : 'overview';
 }
 
-/** A tab's address under a page; Overview keeps the row's old address. */
+/** A screen's address under a page; Overview is /selling itself. */
 export function sellingTabPath(workspaceId: string, tab: SellingTab): string {
-  const query = tab === 'overview' ? '' : `&tab=${tab}`;
-  return `/sites/${workspaceId}/settings?open=selling${query}#selling`;
+  const base = `/sites/${workspaceId}/selling`;
+  return tab === 'overview' ? base : `${base}/${tab}`;
+}
+
+/** The screen an address under /sites/<id>/selling is, or null. */
+export function sellingTabAt(pathname: string): SellingTab | null {
+  const match = /^\/sites\/[^/]+\/selling(?:\/([^/?#]+))?\/?$/.exec(pathname);
+  if (!match) return null;
+  return match[1] === undefined
+    ? 'overview'
+    : (SELLING_TABS as readonly string[]).includes(match[1])
+      ? (match[1] as SellingTab)
+      : null;
 }

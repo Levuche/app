@@ -103,8 +103,9 @@ export async function shellSite(
     state: changes ? 'Changes not live yet' : SITE_STATUS[site.status].label,
     live: live && !changes,
     places,
-    // Sales shows by its own address too, as the old tab did, so a link
-    // to it never lands on a screen with no place lit.
+    // Selling (#1065) shows by its own address too, so a link to Start
+    // selling, which anyone on the team may follow, never lands on a
+    // screen with no place lit.
     salesPlace: showSales
       ? null
       : {

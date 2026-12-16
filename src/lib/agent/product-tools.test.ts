@@ -493,8 +493,7 @@ test('upload_product_file copies public https files of a download’s kind', asy
         ctx()
       ),
     (error: unknown) =>
-      error instanceof McpToolError &&
-      /settings\?open=selling/.test(error.message)
+      error instanceof McpToolError && /\/selling\/products/.test(error.message)
   );
 
   // Sent as base64, still being checked: finished with upload_id.

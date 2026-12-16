@@ -116,10 +116,10 @@ test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #4
       ),
       path || 'home'
     ).toBe(true);
-    // A page that doesn't sell has no Sales tab (e2e/buy.spec.ts checks the
+    // A page that doesn't sell has no Selling item (e2e/buy.spec.ts checks the
     // seven tabs of one that does).
     await expect(
-      tabs.getByRole('link', { name: 'Sales', includeHidden: true })
+      tabs.getByRole('link', { name: 'Selling', includeHidden: true })
     ).toHaveCount(0);
   }
 });
