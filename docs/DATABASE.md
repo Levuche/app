@@ -86,7 +86,9 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 version that was live at the discard (#1062), and
 `0047_link_card_refresh.sql` for `link_card_reads`, what the link-card
 refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
-[SITES.md](SITES.md#link-card-refresh)):
+[SITES.md](SITES.md#link-card-refresh)), and `0048_meta_sign_ups.sql` for
+`meta_sign_ups`, the sign-ups already sent to Meta
+([DEPLOY.md](DEPLOY.md#meta-ads-pixel-and-conversions-api)):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -130,6 +132,7 @@ refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
 | `link_card_reads`    | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                 |
 | `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                 |
 | `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)                                                    |
+| `meta_sign_ups`      | person whose Levuche sign-up went to Meta's Conversions API: their Buildbase user id and when; never their email (once per person)                                                                    |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator, or by Levuche when Buildbase took its payment back:

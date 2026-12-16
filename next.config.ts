@@ -66,6 +66,9 @@ const tagConnectHosts = [
   'https://*.analytics.google.com',
   'https://www.google.com',
   'https://*.clarity.ms',
+  // Meta's pixel reports here as an image, which img-src already allows;
+  // a send by beacon or fetch needs connect-src too.
+  'https://www.facebook.com',
 ];
 
 /**

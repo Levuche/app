@@ -2,7 +2,7 @@
 
 import { ApiVersion, type IWorkspace } from '@buildbase/sdk';
 import { CookieBanner, SaaSOSProvider } from '@buildbase/sdk/react';
-import { captureReferral } from '@buildbase/sdk/tracking';
+import { captureReferral, type TrackingEvent } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
 import { loadConnectAndInitialize } from '@stripe/connect-js/pure';
 import { usePathname, useRouter } from 'next/navigation';
@@ -10,6 +10,12 @@ import { useEffect } from 'react';
 import { NewRelicUser } from '@/components/new-relic-user';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
+import {
+  CONSENT_COOKIE,
+  marketingConsent,
+  readCookie,
+  SIGN_UP_ROUTE,
+} from '@/lib/meta-conversions';
 import { isPrivatePath } from '@/lib/private-paths';
 import { appUrl, site } from '@/lib/site';
 
@@ -66,6 +72,27 @@ const mcp = agentsOn
     }
   : undefined;
 
+/**
+ * A new creator's sign-up, handed to the app's server with the event id the
+ * browser's pixel used, so Meta also gets it from the server and counts the
+ * two as one (src/lib/meta-conversions.ts). Only with the visitor's yes to
+ * marketing cookies; the server checks that again. Fire and forget, and the
+ * SDK still sends its own browser event (nothing is returned).
+ */
+function onTrackingEvent(event: TrackingEvent) {
+  if (event.name !== 'sign_up') return;
+  if (!marketingConsent(readCookie(document.cookie, CONSENT_COOKIE))) return;
+  void fetch(SIGN_UP_ROUTE, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ eventId: event.eventId, url: location.href }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/** The tags, and the sign-up's copy for Meta's server side. */
+const tracking = { onEvent: onTrackingEvent };
+
 /** POSTs JSON to one of the app's /api/auth routes. */
 async function post(path: string, body: unknown) {
   const res = await fetch(`/api/auth/${path}`, {
@@ -116,8 +143,9 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       // cookies off; every other tag waits for the visitor's yes in the
       // cookie banner. With nothing attached, nothing loads. Production has
       // its own sign-in client, so a tag attached there only loads on
-      // app.levuche.com.
-      tracking={{}}
+      // app.levuche.com. A sign-up also goes to Meta from the server
+      // (onTrackingEvent above).
+      tracking={tracking}
       // Stripe's own set-up, payouts and refund screens inside Buildbase's
       // seller screens (Start selling and Settings > Selling, #187). The
       // `pure` entry loads Connect.js from Stripe only when a seller screen
