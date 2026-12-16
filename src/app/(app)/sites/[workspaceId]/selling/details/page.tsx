@@ -30,8 +30,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function SellerDetails({ params }: Props) {
   const { workspaceId } = await params;
-  const { access } = await sellingScreen(workspaceId, { needsSale: false });
+  const { access, start } = await sellingScreen(workspaceId, {
+    needsSale: false,
+  });
   const canManage = access.allows('sell');
+  // Buildbase keeps invoice details on the seller, which only exists once
+  // payments are set up: before that its form could only answer "You have
+  // not started selling yet." Null `start` (Buildbase didn't answer) still
+  // shows the form, which offers Retry.
+  const beforePayments = Boolean(start && !start.facts.canSell);
   const contact = readSellerContact(
     await siteStore(await database(), { workspaceId }).legal(access.site.id)
   );
@@ -60,12 +67,23 @@ export default async function SellerDetails({ params }: Props) {
           {INVOICING.title}
         </h3>
         <p className={lead}>{INVOICING.lead}</p>
-        {!canManage ? (
-          <p className={lead} data-seller-invoicing-read-only>
-            {INVOICING.readOnly}
+        {beforePayments ? (
+          <p className={lead} data-seller-invoicing-not-yet>
+            {INVOICING.notYet}
           </p>
-        ) : null}
-        <SellerInvoiceDetails workspaceId={workspaceId} canManage={canManage} />
+        ) : (
+          <>
+            {!canManage ? (
+              <p className={lead} data-seller-invoicing-read-only>
+                {INVOICING.readOnly}
+              </p>
+            ) : null}
+            <SellerInvoiceDetails
+              workspaceId={workspaceId}
+              canManage={canManage}
+            />
+          </>
+        )}
       </section>
     </SellingFrame>
   );

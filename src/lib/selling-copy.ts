@@ -495,6 +495,7 @@ export const CREATOR_SELLING_WORDS = {
     title: 'Invoice details',
     lead: 'Your legal name and address go on the invoice buyers download from their order page. Until you add them, buyers can’t download one.',
     readOnly: 'Only the owner and admins can change these.',
+    notYet: 'You can add these once payments are set up.',
   },
 
   /**
