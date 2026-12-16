@@ -5,6 +5,7 @@ import {
   AffiliateJoin,
   useAffiliate,
 } from '@buildbase/sdk/react';
+import { useTracking } from '@buildbase/sdk/tracking';
 
 const note = 'text-lv-text-2 text-app-small m-0';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
@@ -18,6 +19,10 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
  * Under the join card, a line says that joining means agreeing to the
  * affiliate terms, with a link to them (website#306): the terms say "By
  * joining you agree to them", and Buildbase's join card doesn't show them.
+ *
+ * Joining fires `lead` (source `affiliate_form`), which the ad tags attached
+ * in the Buildbase console send as Meta's Lead (docs/DEPLOY.md, "Meta ads"),
+ * after the visitor's yes to marketing cookies.
  */
 export function AffiliateScreen({
   programId,
@@ -30,6 +35,7 @@ export function AffiliateScreen({
   termsUrl: string;
 }) {
   const { data, loading, refetch } = useAffiliate();
+  const { track } = useTracking();
   const joined = data.some((row) => row.programId === programId);
 
   if (loading && data.length === 0)
@@ -45,7 +51,14 @@ export function AffiliateScreen({
           programId={programId}
           linkUrl={linkUrl}
           chooseCode
-          onJoined={() => void refetch()}
+          onJoined={() => {
+            try {
+              track('lead', { source: 'affiliate_form' });
+            } catch {
+              // Tracking must never stop the join.
+            }
+            void refetch();
+          }}
         />
         <p data-affiliate-terms className={note}>
           By joining, you agree to the{' '}
