@@ -319,6 +319,9 @@ test("an agent lists its tools and the creator's pages", async ({
       'create_policy',
       'update_policy',
       'discard_policy_draft',
+      'list_draft_changes',
+      'discard_draft_changes',
+      'put_back_discarded_changes',
       'remove_policy',
       'set_policy_link',
       'set_footer',
@@ -646,6 +649,146 @@ test('the creator looks over what an agent changed before it goes live', async (
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.waitForURL(/[?&]done=published-1/);
   await expect(list).toHaveCount(0);
+});
+
+test('an agent discards part of the draft; the creator sees it, and can put it back (#1083)', async ({
+  page,
+  request,
+}) => {
+  const session = `e2e-agent-discard-${Date.now()}`;
+  const siteId = await boughtSite(page, request, session);
+  const site = { site_id: siteId };
+  const token = await tokenFor(session, {
+    scope: ['sites:read', 'sites:edit'],
+  });
+
+  // Nothing live yet: nothing to go back to.
+  const early = await tool(request, token, 'list_draft_changes', site);
+  expect(early.changes).toEqual([]);
+  expect(early.note).toContain('Nothing is live yet');
+
+  // The agent clears what needs a fix, and the creator publishes version 1.
+  const ready = await tool(request, token, 'publish_site', site);
+  for (const fix of ready.needs_fixing)
+    if (fix.section_id)
+      await tool(request, token, 'remove_section', {
+        site_id: siteId,
+        section_id: fix.section_id,
+      });
+  await page.goto(`/sites/${siteId}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=published-1/);
+
+  // Two changes since: a section added, and the design.
+  const { section } = await tool(request, token, 'add_section', {
+    site_id: siteId,
+    type: 'section-heading',
+    settings: { title: 'Only testing' },
+  });
+  await tool(request, token, 'set_design', { site_id: siteId, look: 'soft' });
+  const listed = await tool(request, token, 'list_draft_changes', site);
+  expect(
+    listed.changes.map((one: { change_key: string }) => one.change_key).sort()
+  ).toEqual([`block:${section.section_id}`, 'design'].sort());
+  expect(listed.can_put_back).toBeNull();
+
+  // The creator has the Publish screen open on both.
+  await page.goto(`/sites/${siteId}/publish`);
+  const changes = page.locator('[data-what-changed]');
+  const design = changes.locator('li[data-change="design"]');
+  const added = changes.locator('li[data-change="section-added"]');
+  await expect(design).toHaveCount(1);
+  await expect(added).toHaveCount(1);
+
+  // A read-only agent can list, and can't discard.
+  const reader = await tokenFor(session, { scope: ['sites:read'] });
+  expect(
+    (await tool(request, reader, 'list_draft_changes', site)).changes
+  ).toHaveLength(2);
+  const refused = await call(
+    request,
+    'tools/call',
+    {
+      name: 'discard_draft_changes',
+      arguments: { ...site, seen: listed.seen, change_keys: ['design'] },
+    },
+    reader
+  );
+  expect(refused.status()).toBe(403);
+
+  // Leaving the parts out never means all of them.
+  const vague = await call(
+    request,
+    'tools/call',
+    {
+      name: 'discard_draft_changes',
+      arguments: { ...site, seen: listed.seen },
+    },
+    token
+  );
+  expect((await vague.json()).result.isError).toBe(true);
+
+  // The agent discards the design alone.
+  const done = await tool(request, token, 'discard_draft_changes', {
+    ...site,
+    seen: listed.seen,
+    change_keys: ['design'],
+  });
+  expect(done.discarded).toHaveLength(1);
+  expect(done.still_changed).toBe(1);
+
+  // What it read before is stale now: nothing more is discarded on it.
+  const stale = await call(
+    request,
+    'tools/call',
+    {
+      name: 'discard_draft_changes',
+      arguments: { ...site, seen: listed.seen, all: true },
+    },
+    token
+  );
+  expect((await stale.json()).result.isError).toBe(true);
+
+  // The screen drawn before the discard publishes nothing, and says who
+  // discarded what.
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.waitForURL(/[?&]done=agent-changed/);
+  await expect(page.getByText('nothing was published')).toBeVisible();
+  await expect(page.locator('[data-discarded-changes]')).toContainText(
+    'An AI agent you connected discarded the design'
+  );
+  await expect(design).toHaveCount(0);
+  await expect(added).toHaveCount(1);
+
+  // The creator puts it back, and the agent reads the draft as it was.
+  await page.getByRole('button', { name: 'Put the changes back' }).click();
+  await expect(
+    page.getByText('Your changes are back in your draft.')
+  ).toBeVisible();
+  await expect(design).toHaveCount(1);
+  const again = await tool(request, token, 'list_draft_changes', site);
+  expect(again.changes).toHaveLength(2);
+  expect(again.can_put_back).toBeNull();
+
+  // All of it, asked for in so many words, and put back by the agent.
+  const all = await tool(request, token, 'discard_draft_changes', {
+    ...site,
+    seen: again.seen,
+    all: true,
+  });
+  expect(all.still_changed).toBe(0);
+  const none = await tool(request, token, 'list_draft_changes', site);
+  expect(none.changes).toEqual([]);
+  expect(none.can_put_back.by_agent).toBe(true);
+  await page.goto(`/sites/${siteId}/publish`);
+  await expect(page.locator('[data-discarded-changes]')).toContainText(
+    'An AI agent you connected discarded'
+  );
+  const back = await tool(request, token, 'put_back_discarded_changes', site);
+  expect(back.put_back).toBeTruthy();
+  expect(
+    (await tool(request, token, 'list_draft_changes', site)).changes
+  ).toHaveLength(2);
 });
 
 test('an agent asks to publish, and the creator confirms it in Levuche', async ({

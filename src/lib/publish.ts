@@ -200,6 +200,22 @@ export interface AgentChangeLine {
 export const AGENT_LINKS_SHOWN = 5;
 
 /**
+ * What the Publish screen showed of AI agents' work on the draft, for its
+ * form to carry and publishSite to compare (docs/AGENTS.md): the newest
+ * change an agent made and, while one stands, the agent's last discard
+ * (app#1083). A discard leaves no line in the list, since it only puts
+ * parts back to the live version, but it changes what a publish sends out,
+ * so one made after the screen was drawn stops the publish as a change does.
+ */
+export function agentSeenMark(
+  newestChange: string | undefined,
+  discarded: { agent: string | null; at: string } | null
+): string {
+  const change = newestChange ?? '';
+  return discarded?.agent ? `${change}|${discarded.at}` : change;
+}
+
+/**
  * What AI agents changed since the live version, as the creator should see
  * it before publishing (docs/AGENTS.md): one line per section, by what it
  * comes to now (added, then changed, is "added"; added, then removed, is

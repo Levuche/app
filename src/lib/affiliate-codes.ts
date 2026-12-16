@@ -1,5 +1,5 @@
 // A person's own code in the Levuche affiliate program, kept in D1
-// (`affiliate_codes`, migration 0048) so their pages' badges can carry it
+// (`affiliate_codes`, migration 0049) so their pages' badges can carry it
 // (`sites.badge_ref`) and the app can show their link without asking
 // Buildbase on every screen. The code only ever comes from Buildbase's
 // answer to the person's own session on the server (src/lib/my-affiliate.ts),

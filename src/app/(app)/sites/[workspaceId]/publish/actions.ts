@@ -7,7 +7,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
 import { keptFiles, sweepFiles } from '@/lib/files';
 import { policyStore } from '@/lib/policy-store';
-import { draftFiles, publishProblems } from '@/lib/publish';
+import { agentSeenMark, draftFiles, publishProblems } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import {
   needsSellingCheck,
@@ -191,12 +191,17 @@ export const publishSite = siteAction(
     if (refused) done(workspaceId, refused);
     if (!paid) done(workspaceId, 'needs-buying');
     // The creator approves what AI agents changed (docs/AGENTS.md): if one
-    // changed the draft after the list was shown, nothing goes out. The
-    // editor's own sheet sends no list, so any agent change stops it.
-    const newest = (await store.agentChanges(site.id, site.livePublishedAt)).at(
-      -1
-    );
-    if (String(form.get('agentSeen') ?? '') !== (newest?.changedAt ?? ''))
+    // changed the draft after the list was shown, or discarded part of it
+    // (#1083), nothing goes out. The editor's own sheet sends no list, so
+    // any agent change, and an agent's discard that still stands, stops it.
+    const [agentChanges, discarded] = await Promise.all([
+      store.agentChanges(site.id, site.livePublishedAt),
+      store.discarded(site.id),
+    ]);
+    if (
+      String(form.get('agentSeen') ?? '') !==
+      agentSeenMark(agentChanges.at(-1)?.changedAt, discarded)
+    )
       done(workspaceId, 'agent-changed');
     const kept = draft ? await keptFiles(db, site.id, draftFiles(draft)) : null;
     if (!draft || publishProblems(draft, kept ?? undefined).length > 0)

@@ -42,6 +42,7 @@ import { myAffiliate } from '@/lib/my-affiliate';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import {
   agentChangeLines,
+  agentSeenMark,
   DESIGN_FIX,
   draftFiles,
   draftPrivacyReminder,
@@ -157,11 +158,16 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const changeList = sinceLive
     ? changeLines(sinceLive.changes, sinceLive.draft, sinceLive.live)
     : [];
-  // Who discarded last, to start a sentence: "You", "Sam Rivera".
+  // Who discarded last, to start a sentence: "You", "Sam Rivera", or the
+  // AI agent that did it for them (#1083), never as if they pressed it.
   const discarder = discarded
-    ? who(discarded.by) === 'you'
-      ? 'You'
-      : who(discarded.by).replace(/^./, (letter) => letter.toUpperCase())
+    ? discarded.agent
+      ? who(discarded.by) === 'you'
+        ? 'An AI agent you connected'
+        : `An AI agent ${who(discarded.by)} connected`
+      : who(discarded.by) === 'you'
+        ? 'You'
+        : who(discarded.by).replace(/^./, (letter) => letter.toUpperCase())
     : '';
   const byAgents = draft ? agentChangeLines(agentChanges, draft) : [];
   const changed = hasDraftChanges(site) || policiesChanged(policies);
@@ -466,11 +472,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 (site.liveVersion === null || changed) ? (
                 <form action={publishSite} className="flex flex-col gap-3">
                   {hidden}
-                  {/* The AI agents' changes as listed: publishing stops if there are newer ones. */}
+                  {/* The AI agents' changes and discard as shown: publishing stops if there are newer ones. */}
                   <input
                     type="hidden"
                     name="agentSeen"
-                    value={agentChanges.at(-1)?.changedAt ?? ''}
+                    value={agentSeenMark(
+                      agentChanges.at(-1)?.changedAt,
+                      discarded
+                    )}
                   />
                   {/* The Put on sale presses shown: publishing stops if they change. */}
                   {sells ? (

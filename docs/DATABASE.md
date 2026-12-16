@@ -86,9 +86,13 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 version that was live at the discard (#1062), and
 `0047_link_card_refresh.sql` for `link_card_reads`, what the link-card
 refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
-[SITES.md](SITES.md#link-card-refresh)), and `0048_affiliate_badge.sql` for
-`affiliate_codes`, each person's own Levuche affiliate code as Buildbase last
-gave it, and `sites.badge_ref`, the owner's code the live badge carries:
+[SITES.md](SITES.md#link-card-refresh)),
+`0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
+agent that made the discard for its creator, NULL for a person's (#1083,
+[AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
+`0049_affiliate_badge.sql` for `affiliate_codes`, each person's own Levuche
+affiliate code as Buildbase last gave it, and `sites.badge_ref`, the owner's
+code the live badge carries:
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -205,7 +209,7 @@ day and the rest as `(other)`, written by the sites Worker's nightly job
 time of day, nothing about one visit. Rows older than 25 months are
 deleted by the same job (D4), and a purged site's go with it.
 
-`affiliate_codes` (0048) keeps each person's own Levuche affiliate code
+`affiliate_codes` (0049) keeps each person's own Levuche affiliate code
 (upper case) or none, read on the server from Buildbase's `/me/affiliates`
 with their session (`src/lib/my-affiliate.ts`), never from the browser:
 when they join, open /affiliates, or open Home or Settings with a row older
