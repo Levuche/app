@@ -664,8 +664,9 @@ export async function claimsPaying(
  * Moves a paid claim's page into the claimer's workspace (#567): a page's
  * data all hangs off its site id, so this is the site's workspace_id, in
  * one statement that only moves a page still waiting as a showcase. It
- * becomes an ordinary, unpublished page there, its share links end, and
- * the claim is 'claimed'. When another claim got there first, or the page
+ * becomes an ordinary, unpublished page there, its share links end, its
+ * badge takes the claimer's affiliate code as D1 keeps it (the claimer owns
+ * their new workspace), and the claim is 'claimed'. When another claim got there first, or the page
  * was removed, paused or deleted meanwhile, the claim is 'lost' and the
  * team refunds it. Call only once Buildbase says the claim's workspace
  * holds the page fee. Safe to call again.
@@ -680,12 +681,13 @@ export async function finishClaim(
       `UPDATE sites SET workspace_id = ?2, showcase_for = NULL,
        showcase_by = NULL, showcase_ends_at = NULL, preview_token = NULL,
        showcase_made_at = NULL,
+       badge_ref = (SELECT code FROM affiliate_codes WHERE user_id = ?4),
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?1 AND workspace_id = ?3 AND showcase_for IS NOT NULL
        AND showcase_removed_at IS NULL AND showcase_permanent = 0
        AND status = 'unpublished'`
     )
-    .bind(claim.siteId, claim.workspaceId, claim.fromWorkspaceId)
+    .bind(claim.siteId, claim.workspaceId, claim.fromWorkspaceId, claim.userId)
     .run();
   const status = meta.changes > 0 ? 'claimed' : 'lost';
   await db.batch([

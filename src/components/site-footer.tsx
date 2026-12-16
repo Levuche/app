@@ -47,6 +47,7 @@ export function SiteFooter({
   handle,
   website = site.websiteUrl,
   tagLinks = false,
+  affiliate,
 }: {
   /** The site's saved policy links (SiteSnapshot.legal). */
   legal: unknown;
@@ -72,9 +73,17 @@ export function SiteFooter({
    * as the page's sections, as `utm_content=footer` (tagFooterLinks).
    */
   tagLinks?: boolean;
+  /**
+   * The page owner's affiliate code (`sites.badge_ref`), on a published
+   * page: "Made with Levuche" then carries `ref=<code>`, as the badge does.
+   * Levuche's policies and Report this page never do.
+   */
+  affiliate?: string | null;
 }) {
   const own = (href: string, slot: LevucheLinkSlot) =>
-    handle ? levucheLink(href, slot, handle) : href;
+    handle
+      ? levucheLink(href, slot, handle, slot === 'made_with' ? affiliate : null)
+      : href;
   const ownHosts = hostOf(base);
   const tag = <T extends { href: string }>(links: T[]) =>
     tagLinks ? tagFooterLinks(links, ownHosts, handle) : links;

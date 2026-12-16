@@ -353,6 +353,10 @@ Page views and clicks also go to Analytics Engine
 - **Speed.** Each version is drawn once per data centre and kept in the
   Cache API under its version number, so a publish or a rollback never
   needs a purge. Browsers keep it with an ETag of the version.
+  The owner's affiliate code on the badge (`sites.badge_ref`) is part of
+  the page's own state: it goes in the ETag (`-r<code>`) and the cache key,
+  the same for every visitor, so a changed code is drawn once and never
+  splits the cache per visitor.
   `npm run sites:speed -- <address>` times the first and later requests.
 - **Search.** `robots.txt` and `sitemap.xml` for live sites, policy pages
   included; pages kept to their link are left out of the sitemap and sent with `noindex`. A site

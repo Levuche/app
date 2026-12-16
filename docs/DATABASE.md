@@ -86,7 +86,9 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 version that was live at the discard (#1062), and
 `0047_link_card_refresh.sql` for `link_card_reads`, what the link-card
 refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
-[SITES.md](SITES.md#link-card-refresh)):
+[SITES.md](SITES.md#link-card-refresh)), and `0048_affiliate_badge.sql` for
+`affiliate_codes`, each person's own Levuche affiliate code as Buildbase last
+gave it, and `sites.badge_ref`, the owner's code the live badge carries:
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -128,6 +130,7 @@ refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                          |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                               |
 | `link_card_reads`    | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                 |
+| `affiliate_codes`    | signed-in person (Buildbase user id): their active Levuche affiliate code, or none, as read from Buildbase with their own session, and when                                                           |
 | `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                 |
 | `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)                                                    |
 
@@ -201,6 +204,16 @@ day and the rest as `(other)`, written by the sites Worker's nightly job
 `INSERT … ON CONFLICT DO UPDATE`, so a re-run is safe. Only totals: no
 time of day, nothing about one visit. Rows older than 25 months are
 deleted by the same job (D4), and a purged site's go with it.
+
+`affiliate_codes` (0048) keeps each person's own Levuche affiliate code
+(upper case) or none, read on the server from Buildbase's `/me/affiliates`
+with their session (`src/lib/my-affiliate.ts`), never from the browser:
+when they join, open /affiliates, or open Home or Settings with a row older
+than six hours. `sites.badge_ref` is the copy the sites Worker reads: the
+workspace owner's code only, set on every page whose workspace Buildbase
+says they own (`setBadgeRef`), on a new page (`takeBadgeRef`) and on a
+claimed showcase; never on a showcase. NULL means the badge carries no
+`ref`.
 
 Form entries get their own table in a later migration.
 

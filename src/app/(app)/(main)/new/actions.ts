@@ -131,6 +131,10 @@ export async function createSite(
   // kept it: recorded for the affiliate program, never shown.
   const referral = referralFrom(form.get('ref'), form.get('refAt'));
   if (referral) await store.setReferral(site.id, referral);
+  // Their own affiliate code, if they've joined, on the new page's badge:
+  // they made the workspace, so they own it. Kept in D1 from Buildbase's
+  // answer to their session (src/lib/my-affiliate.ts), never from the form.
+  await store.takeBadgeRef(site.id, user.id);
   // A copy of an example is one column, as levuche.com draws it; a page of
   // tiles keeps the usual frame and takes the example's arrangement.
   if (start.copied) {

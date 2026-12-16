@@ -16,6 +16,12 @@ const TIMEOUT_MS = 5000;
 export interface AffiliateProgram {
   id: string;
   name: string;
+  /**
+   * What it pays, as a whole or decimal percent of what people pay (30 for
+   * 30%), when it pays a percent; null for a fixed amount or an answer
+   * without one. Said in the app's "Earn …" line, never typed into copy.
+   */
+  percent: number | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -35,7 +41,16 @@ export function appProgramFrom(
   const doc = isRecord(body) && isRecord(body.data) ? body.data : body;
   if (!isRecord(doc) || doc._id !== id || doc.active !== true) return null;
   if (!isRecord(doc.owner) || doc.owner.type !== 'app') return null;
-  return { id, name: typeof doc.name === 'string' ? doc.name : '' };
+  const bps = doc.percentBps;
+  const percent =
+    doc.kind === 'percent' &&
+    typeof bps === 'number' &&
+    Number.isInteger(bps) &&
+    bps > 0 &&
+    bps <= 10000
+      ? bps / 100
+      : null;
+  return { id, name: typeof doc.name === 'string' ? doc.name : '', percent };
 }
 
 /**

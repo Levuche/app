@@ -34,6 +34,7 @@ import {
   SITE_ICON_SIDE,
   siteIconHash,
   siteIconPath,
+  refCode,
   type ShareCard,
 } from '../../src/lib/sharing.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
@@ -219,6 +220,11 @@ export interface Renderer {
     example?: boolean;
     /** Draw the floating "Get your own page" badge (#8). Off when left out. */
     badge?: boolean;
+    /**
+     * The page owner's affiliate code (`sites.badge_ref`), carried as
+     * `ref=` by the badge and "Made with Levuche"; none when left out.
+     */
+    affiliate?: string | null;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -235,6 +241,8 @@ export interface Renderer {
     look?: PageLook;
     /** Draw the floating "Get your own page" badge (#8). Off when left out. */
     badge?: boolean;
+    /** The page owner's affiliate code, as for `page`. */
+    affiliate?: string | null;
   }): string | Promise<string>;
   /**
    * The checkout summary at `/buy/<section id>` (#190): drawn for one
@@ -249,6 +257,8 @@ export interface Renderer {
     policies: ShownPolicy[];
     look?: PageLook;
     view: BuyView;
+    /** The page owner's affiliate code, for "Made with Levuche". */
+    affiliate?: string | null;
   }): string | Promise<string>;
   /**
    * The order page at `/order` (#191): one guest order, read by its token,
@@ -343,6 +353,11 @@ type SiteState =
       hideFromSearch: boolean;
       /** The live page shows the "Get your own page" badge (#8). */
       showBadge: boolean;
+      /**
+       * The page owner's affiliate code (`sites.badge_ref`): the badge and
+       * "Made with Levuche" carry it as `ref=`. Null for none.
+       */
+      badgeRef: string | null;
       /** Its own domain, when it's ready and its year is paid (#593). */
       domain: string | null;
       /**
@@ -362,6 +377,7 @@ export async function findSite(
       `SELECT h.kind, h.site_id AS siteId, h.free_at AS freeAt,
          s.status, s.live_version AS liveVersion,
          s.hide_from_search AS hideFromSearch, s.show_badge AS showBadge,
+         s.badge_ref AS badgeRef,
          (s.showcase_for IS NOT NULL AND s.showcase_permanent = 1
           AND s.showcase_removed_at IS NULL) AS example,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
@@ -385,6 +401,7 @@ export async function findSite(
       publishedAt: string | null;
       hideFromSearch: 0 | 1 | null;
       showBadge: 0 | 1 | null;
+      badgeRef: string | null;
       domain: string | null;
       example: 0 | 1 | null;
     }>();
@@ -412,6 +429,8 @@ export async function findSite(
     hideFromSearch: row.hideFromSearch === 1,
     // Shown unless switched off: a row from before the column shows it.
     showBadge: row.showBadge !== 0,
+    // Only a code's own shape: the page's own row, so never per visitor.
+    badgeRef: row.badgeRef ? refCode(row.badgeRef) : null,
     domain: row.domain ?? null,
     example: row.example === 1,
   };
@@ -1039,6 +1058,7 @@ export async function serve(
   const version = live.liveVersion!;
   const hidden = live.hideFromSearch;
   const badge = live.showBadge;
+  const affiliate = live.badgeRef;
   // A person's GET is counted (#167): not HEAD, the robots that read a link
   // before anyone opens it, prefetches or scripts (#456). A visitor who
   // sent Global Privacy Control or Do Not Track writes no point at all (D5).
@@ -1144,6 +1164,7 @@ export async function serve(
         policies,
         look: await pageLook(snapshot, site),
         view: outcome.view,
+        affiliate: live.badgeRef,
       }),
       outcome.status,
       buyHeaders('text/html; charset=utf-8')
@@ -1220,6 +1241,7 @@ export async function serve(
           refresh: outcome.kind === 'next' ? outcome.next : undefined,
           states: nowStates,
           sales: forSale(pinnedSales, site),
+          affiliate: live.badgeRef,
         }),
         app,
         env.DB
@@ -1402,11 +1424,13 @@ export async function serve(
   // a publish or a rollback changes the version, so the old copy is never
   // asked for again. Hiding the site from search gets its own copy, so does
   // hiding the badge (#8), which also applies at once, and so does a visitor from a country where link pings are off (D9).
+  // The owner's affiliate code on the badge is the page's own state too,
+  // the same for every visitor: a new code gets a new copy.
   // A visitor with page states (C14) gets the copy drawn for those states,
   // which is theirs alone: never kept by anyone between them and the site.
   const noPings = pingOff(env.STATS_PING_OFF, countryOf(request));
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': states.length
       ? 'private, max-age=0, must-revalidate'
@@ -1459,7 +1483,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -1477,6 +1501,7 @@ export async function serve(
     website,
     hidden,
     badge,
+    affiliate,
     pings: !noPings,
     sentForm,
     states: keptStates,
@@ -1561,6 +1586,8 @@ async function draw(
     hidden: boolean;
     /** Draw the "Get your own page" badge (#8). */
     badge: boolean;
+    /** The page owner's affiliate code, for the badge and "Made with Levuche". */
+    affiliate?: string | null;
     pings: boolean;
     /** The form section just sent (C7): its thank-you is drawn. */
     sentForm?: string | null;
@@ -1609,6 +1636,7 @@ async function draw(
     policies,
     look,
     badge: how.badge,
+    affiliate: how.affiliate ?? null,
   };
   const sentForm = how.sentForm ?? null;
   const drawn = page

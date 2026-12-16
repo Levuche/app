@@ -2,6 +2,7 @@ import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { Metadata } from 'next';
 import { readAffiliateProgram } from '@/lib/affiliate-program';
 import { requireUser } from '@/lib/buildbase';
+import { refreshMyAffiliate } from '@/lib/my-affiliate';
 import { buildbase } from '@/lib/buildbase-config';
 import { websiteUrl } from '@/lib/site';
 import { AffiliateScreen } from './affiliate-screen';
@@ -16,16 +17,23 @@ export const dynamic = 'force-dynamic';
  * so no page role applies (docs/ROLES.md, Affiliates). The program is the
  * app's own in Buildbase, named by NEXT_PUBLIC_AFFILIATE_PROGRAM_ID
  * (src/lib/affiliate-program.ts); with none open, the screen says so and
- * offers nothing to join.
+ * offers nothing to join. Each visit, and each join, also asks Buildbase
+ * for the person's own code on the server and puts it on the "Get your own
+ * page" badge of every page they own (src/lib/my-affiliate.ts).
  */
 export default async function AffiliatesPage() {
   await requireUser();
-  const program = await readAffiliateProgram({
-    serverUrl: buildbase.serverUrl,
-    orgId: buildbase.orgId,
-    environment: buildbase.environment,
-    programId: process.env.NEXT_PUBLIC_AFFILIATE_PROGRAM_ID,
-  });
+  const [program] = await Promise.all([
+    readAffiliateProgram({
+      serverUrl: buildbase.serverUrl,
+      orgId: buildbase.orgId,
+      environment: buildbase.environment,
+      programId: process.env.NEXT_PUBLIC_AFFILIATE_PROGRAM_ID,
+    }),
+    // Their own code as Buildbase has it now, on every page they own, so a
+    // new code (or leaving) reaches their pages' badges when they look here.
+    refreshMyAffiliate({ pages: 'always' }),
+  ]);
 
   return (
     <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
+import { keepCode } from './affiliate-codes.ts';
 import { siteStore } from './db.ts';
 import {
   claimOf,
@@ -278,7 +279,18 @@ test('a paid claim moves the page into the claimer’s workspace; a second one l
   assert.deepEqual(await claimsPaying(db, 'creator1'), [first]);
   assert.equal(await claimOf(db, first.id, 'creator2'), null);
 
+  // The claimer is an affiliate: their page's badge takes their code.
+  await keepCode(db, 'creator1', 'CREATOR1');
   assert.equal(await finishClaim(db, first), 'claimed');
+  assert.equal(
+    (
+      await db
+        .prepare('SELECT badge_ref AS ref FROM sites WHERE id = ?1')
+        .bind(site.id)
+        .first<{ ref: string | null }>()
+    )?.ref,
+    'CREATOR1'
+  );
   // Again changes nothing.
   assert.equal(
     await finishClaim(db, (await claimOf(db, first.id, 'creator1'))!),

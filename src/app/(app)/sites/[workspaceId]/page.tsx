@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { after } from 'next/server';
 import { PowerIcon, PublishIcon } from '@/components/app-icons';
+import { AffiliateLine } from '@/components/affiliate-line';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
@@ -23,6 +24,7 @@ import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { aRole, ROLE, ROLE_LETS_YOU } from '@/lib/permissions';
 import { siteStats } from '@/lib/page-stats-env';
+import { myAffiliate } from '@/lib/my-affiliate';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -138,7 +140,7 @@ export default async function SitePage({ params, searchParams }: Props) {
       : null;
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, theme, written, stats] = await Promise.all([
+  const [blocks, legal, theme, written, stats, affiliate] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
     store.theme(site.id),
@@ -148,6 +150,9 @@ export default async function SitePage({ params, searchParams }: Props) {
     site.liveVersion !== null
       ? siteStats(site.id, 7).catch(() => null)
       : undefined,
+    // Their own affiliate link, or a line to join, under Your link once the
+    // page is live: about the person, so any role sees their own.
+    site.status === 'live' ? myAffiliate() : null,
   ]);
   const editor = can(SITE_EDIT);
   // A new Seller terms or fee version to agree to (#198), for a page that
@@ -391,6 +396,7 @@ export default async function SitePage({ params, searchParams }: Props) {
                   share={live ? (next ? 'outline' : 'primary') : undefined}
                 />
               </div>
+              <AffiliateLine affiliate={affiliate} />
               {domain && domainNow === 'lapsed' ? (
                 <p className="m-0" data-domain-lapsed>
                   Your domain’s year ended, so {domain.hostname} sends visitors

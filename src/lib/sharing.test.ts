@@ -8,6 +8,7 @@ import {
   iconHash,
   levucheLink,
   MAX_SHARE_TITLE,
+  refCode,
   readSharingLook,
   shareCard,
   shareHash,
@@ -297,6 +298,36 @@ test('links to Levuche’s own sites say they came from a creator page', () => {
     'https://app.levuche.com/new?utm_source=levuche_page&utm_medium=creator_page&utm_campaign=claim'
   );
   assert.equal(levucheLink('not a link', 'logo'), 'not a link');
+});
+
+test('the badge and Made with Levuche carry the owner’s affiliate code', () => {
+  // The badge's address, as page-badge.tsx builds it.
+  assert.equal(
+    levucheLink(
+      'https://app.levuche.com/new?like=sam',
+      'badge',
+      'sam',
+      'MAYA_K'
+    ),
+    'https://app.levuche.com/new?like=sam&utm_source=levuche_page&utm_medium=creator_page&utm_campaign=badge&utm_content=sam&ref=MAYA_K'
+  );
+  assert.equal(
+    levucheLink('https://levuche.com', 'made_with', 'sam', ' maya-k '),
+    'https://levuche.com/?utm_source=levuche_page&utm_medium=creator_page&utm_campaign=made_with&utm_content=sam&ref=MAYA-K'
+  );
+  // No code, or something that isn't one: the link as before.
+  for (const ref of [undefined, null, '', 'ab', 'a'.repeat(33), 'x&y=1'])
+    assert.equal(
+      levucheLink('https://app.levuche.com/new?like=sam', 'badge', 'sam', ref),
+      'https://app.levuche.com/new?like=sam&utm_source=levuche_page&utm_medium=creator_page&utm_campaign=badge&utm_content=sam'
+    );
+});
+
+test('an affiliate code is kept upper case, or refused', () => {
+  assert.equal(refCode(' maya_k '), 'MAYA_K');
+  assert.equal(refCode('A1-'), 'A1-');
+  for (const value of ['', 'ab', 'a'.repeat(33), 'maya k', '<x>', 'é12'])
+    assert.equal(refCode(value), null);
 });
 
 test('a tagline’s *italic* and **bold** marks never reach shared text (B2)', () => {
