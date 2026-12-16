@@ -2,7 +2,7 @@
   "name": "levuche-app",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE.md",
   "engines": {
     "node": ">=22"
   },

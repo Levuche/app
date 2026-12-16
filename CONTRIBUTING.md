@@ -2,7 +2,7 @@
 
 Thanks for helping make Levuche better. This repository is the Levuche app at app.levuche.com: the dashboard where creators connect their social accounts, build their pages, sell and get paid, and the page editor.
 
-It's public so that anyone can see how Levuche is built, and so that creators, buyers and developers can tell us what's broken and what's missing. The code and content are not open source ([LICENSE](LICENSE)), and that shapes how you can help.
+It's public so that anyone can see how Levuche is built, and so that creators, buyers and developers can tell us what's broken and what's missing. The code and content are source-available under the PolyForm Noncommercial License 1.0.0, not open source ([LICENSE.md](LICENSE.md)), and that shapes how you can help.
 
 > Issues, discussions and pull requests are public. Never post passwords, API keys, card or bank details, order numbers, or anyone's personal information, your own included.
 
