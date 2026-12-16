@@ -31,8 +31,8 @@
     "sites:speed": "node sites/speed.mjs"
   },
   "dependencies": {
-    "@buildbase/sdk": "^1.14.0",
-    "@levuche/kit": "github:Levuche/kit#v0.6.0",
+    "@buildbase/sdk": "^1.18.0",
+    "@levuche/kit": "github:Levuche/kit#v0.6.1",
     "@levuche/ui": "github:Levuche/ui#v0.23.0",
     "@stripe/connect-js": "^3.5.1",
     "clsx": "^2.1.1",
