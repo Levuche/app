@@ -1,9 +1,10 @@
 // The sites Worker (#23): serves every published creator site at
 // <handle>.levuche.page, apart from the app (docs/SITES.md, "Serving
 // sites"). It reads the app's database, and writes only a short link's
-// click count, the answers a form section takes (C7) and the nightly
-// page stats totals.
+// click count, the answers a form section takes (C7), the nightly
+// page stats totals and the link-card refresh's drafts (#5).
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
+import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
 import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
@@ -68,6 +69,31 @@ async function nightly(env: SitesEnv) {
   );
 }
 
+/**
+ * The link-card refresh's own Cron Trigger (#5), half an hour after the
+ * nightly job: it reads link cards' pages again and brings their drafts up
+ * to date (src/lib/link-card-refresh.ts). A run of its own, so its database
+ * calls don't share a Worker run's limit with the stats rollup.
+ */
+const LINK_CARD_CRON = '30 3 * * *';
+
+async function linkCardNight(env: SitesEnv) {
+  if (!env.FILES) {
+    console.log(
+      JSON.stringify({ message: 'Link-card refresh', skipped: 'no-bucket' })
+    );
+    return;
+  }
+  const cards = await runLinkCardRefresh({
+    db: env.DB,
+    bucket: env.FILES,
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+  }).catch((error: unknown) => ({
+    failed: error instanceof Error ? error.message : 'unknown',
+  }));
+  console.log(JSON.stringify({ message: 'Link-card refresh', ...cards }));
+}
+
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
 
 /** The org API key and server for emails, or null when they're off. */
@@ -117,11 +143,13 @@ const worker = {
     });
   },
   async scheduled(
-    _controller: unknown,
+    controller: { cron?: string },
     env: SitesEnv,
     context: { waitUntil(promise: Promise<unknown>): void }
   ) {
-    context.waitUntil(nightly(env));
+    context.waitUntil(
+      controller.cron === LINK_CARD_CRON ? linkCardNight(env) : nightly(env)
+    );
   },
 };
 

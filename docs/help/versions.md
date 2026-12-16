@@ -23,7 +23,7 @@ Your draft stays as it is, so the changes you're working on aren't lost.
 [Publish](publishing.md) again whenever you're ready.
 
 To put your draft back to the live version as well, see
-[Discard your changes](publishing.md#discard-your-changes).
+[Discard all your changes](publishing.md#discard-all-your-changes).
 
 ## If something goes wrong
 

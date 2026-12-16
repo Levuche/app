@@ -108,7 +108,7 @@ test.describe('layout', () => {
     ]);
   });
 
-  test('Discard changes on Publish, its confirm and Changes discarded hold together at every width', async ({
+  test('What changed and Discard changes on Publish, the confirm and Changes discarded hold together at every width', async ({
     page,
     request,
   }, testInfo) => {
@@ -136,7 +136,23 @@ test.describe('layout', () => {
     await expect(page.locator('[data-discard-changes]')).toContainText(
       '1 section and the footer'
     );
+    await expect(page.locator('[data-what-changed] li')).toHaveCount(2);
     await checkAll(page, testInfo, [publish]);
+
+    // What changed (#1062) with one line discarded: the note that offers
+    // Put the changes back sits above the lines that are left.
+    await page
+      .locator('[data-what-changed] li')
+      .filter({ hasText: 'Footer' })
+      .getByRole('button', { name: /^Discard/ })
+      .click();
+    await expect(
+      page.locator('[data-what-changed] [data-discarded-changes]')
+    ).toBeVisible();
+    await checkAll(page, testInfo, [publish]);
+    await page.goto(publish);
+    await page.getByRole('button', { name: 'Put the changes back' }).click();
+    await expect(page.locator('[data-what-changed] li')).toHaveCount(2);
 
     // The confirm, opened at each width.
     const failures: string[] = [];

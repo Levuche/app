@@ -81,7 +81,12 @@ page (set once at Make a page by `setReferral`, never shown in the app), and
 `0034_showcase_claim_hold.sql` for `showcase_claims.held_until`, the
 one-claimer-at-a-time hold on a showcase, and `0045_discarded_drafts.sql`
 for the draft kept when its changes are discarded (`discarded_drafts`) and
-`agent_changes.discarded_at` (#1061, [SITES.md](SITES.md#publishing)):
+`agent_changes.discarded_at` (#1061, [SITES.md](SITES.md#publishing)), and
+`0046_discarded_live.sql` for `discarded_drafts.live_version`, the
+version that was live at the discard (#1062), and
+`0047_link_card_refresh.sql` for `link_card_reads`, what the link-card
+refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
+[SITES.md](SITES.md#link-card-refresh)):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -110,8 +115,8 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 | `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                                                                                            |
 | `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                                                                       |
 | `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                                                                          |
-| `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand or through an AI agent, and when                                                            |
-| `discarded_drafts`   | site: the draft as it was when its changes were last discarded (#1061), who discarded and when; put back only while `sites.draft_changed_at` is still what the discard left                           |
+| `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand, through an AI agent or by the link-card refresh, and when                                  |
+| `discarded_drafts`   | site: the draft as it was when all or one part of its changes was last discarded (#1061, #1062); put back only while `draft_changed_at` is what the discard left and `live_version` is still live     |
 | `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                                                                      |
 | `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                    |
 | `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                |
@@ -122,6 +127,7 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                 |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                          |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                               |
+| `link_card_reads`    | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                 |
 | `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                 |
 | `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)                                                    |
 

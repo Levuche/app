@@ -390,8 +390,12 @@ enough for the Computer one. The board says so when that is the case.
   keeps the site's name for you to change. When the page changes, or you
   change the card's link, choose **Read the page again** in the card's
   settings: the title, line, picture and icon the page has now replace the
-  card's, and anything the page doesn't have stays as you left it. Your
-  live page changes when you next publish. A pasted song, video or post
+  card's, and anything the page doesn't have stays as you left it.
+  Levuche also reads each card's page again about once a week and brings
+  in a new title, line, picture or icon, but only where the card still
+  shows what came from the page: anything you typed or picked stays as you
+  left it. These changes are in your draft, so your live page changes when
+  you next publish. A pasted song, video or post
   fills in its title and cover picture the same way. On your live page it
   shows that cover with a link to play it on its own site; one with no
   cover, a calendar and a booking page shown in the page appear there as a
@@ -470,10 +474,11 @@ says what's left before your page can go out, or lets you publish it with a
 note. After the first time it's called **Update your page**. See
 [Publishing your page](publishing.md).
 
-Don't want the changes you've made since your page last went live?
-**Discard them on Publish**, in the same place, opens the Publish screen,
-where you can put your whole draft back to the live version (see
-[Discard your changes](publishing.md#discard-your-changes)).
+Don't want some of the changes you've made since your page last went
+live? **See what changed on Publish**, in the same place, opens the Publish
+screen, where each changed part has its own **Discard**, and **Discard
+changes** puts your whole draft back to the live version (see
+[See what changed, and discard some of it](publishing.md#see-what-changed-and-discard-some-of-it)).
 
 ## If something goes wrong
 
