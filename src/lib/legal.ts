@@ -83,12 +83,58 @@ export type HrefCheck = (href: string) => boolean;
  * production pages, dev.levuche.com for dev pages (#292).
  */
 export const levucheLegal = (
-  website: string
+  website: string,
+  words: Pick<FooterPolicyWords, LevucheLegalWord> = ENGLISH_FOOTER_WORDS
 ): ReadonlyArray<{ label: string; href: string }> => [
-  { label: 'Levuche Terms', href: `${website}/terms` },
-  { label: 'Levuche Privacy', href: `${website}/privacy` },
-  { label: 'Cookie policy', href: `${website}/cookies` },
+  { label: words.levucheTerms, href: `${website}/terms` },
+  { label: words.levuchePrivacy, href: `${website}/privacy` },
+  { label: words.cookiePolicy, href: `${website}/cookies` },
 ];
+
+/**
+ * The page-words key (@levuche/ui's `props` group) that names each kind of
+ * the creator's own policy links in their page's footer, in the page's
+ * language (#10).
+ */
+export const LEGAL_WORD_KEYS = {
+  privacy: 'privacyPolicy',
+  terms: 'termsPolicy',
+  refund: 'refundPolicy',
+  notice: 'legalNotice',
+} as const satisfies Record<LegalKind, string>;
+
+type LevucheLegalWord = 'levucheTerms' | 'levuchePrivacy' | 'cookiePolicy';
+
+/**
+ * The footer's policy words, as @levuche/ui's page words (`props`) give
+ * them in the page's language. Kept as a plain type so node's tests need no ui.
+ */
+export type FooterPolicyWords = Record<
+  (typeof LEGAL_WORD_KEYS)[LegalKind] | LevucheLegalWord,
+  string
+>;
+
+/** The footer's policy words in English, as ui's WORDS_EN has them. */
+export const ENGLISH_FOOTER_WORDS: FooterPolicyWords = {
+  privacyPolicy: 'Privacy policy',
+  termsPolicy: 'Terms',
+  refundPolicy: 'Refund policy',
+  legalNotice: 'Legal notice',
+  levucheTerms: 'Levuche Terms',
+  levuchePrivacy: 'Levuche Privacy',
+  cookiePolicy: 'Cookie policy',
+};
+
+/**
+ * The creator's linked policies named in the page's language (#10): a
+ * German page's footer says "Impressum", not "Legal notice". Only the
+ * kinds' own names change; a page the creator wrote keeps its title.
+ */
+export const inPageLanguage = (
+  links: LegalLink[],
+  words: Pick<FooterPolicyWords, (typeof LEGAL_WORD_KEYS)[LegalKind]>
+): LegalLink[] =>
+  links.map((one) => ({ ...one, label: words[LEGAL_WORD_KEYS[one.kind]] }));
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
