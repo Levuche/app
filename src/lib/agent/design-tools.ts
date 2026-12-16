@@ -55,8 +55,10 @@ import {
   designLayers,
   designFontChoices,
   designHeadingFont,
+  designHeadingColor,
   designHighlightColor,
   designHighlightFont,
+  headingColorProblem,
   highlightColorProblem,
   designPageBackground,
   designPicture,
@@ -100,6 +102,7 @@ import {
   withGlowCorner,
   withGradientAngle,
   withHeadingFont,
+  withHeadingColor,
   withHighlightColor,
   withHighlightFont,
   withHover,
@@ -319,6 +322,8 @@ function designAnswer(design: PageDesign) {
     heading_font: designHeadingFont(design),
     highlight_font: designHighlightFont(design),
     highlight_colour: designHighlightColor(design),
+    heading_colour: designHeadingColor(design, 'heading'),
+    subheading_colour: designHeadingColor(design, 'subheading'),
     text_size: designTextSize(design),
     own_fonts: ownFontNames(design).map((name) => ({
       name,
@@ -502,7 +507,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font and highlight_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -538,6 +543,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         type: ['string', 'null'],
         description:
           'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as text does (4.5 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Cards keep their words’ colour; a section can have its own (highlightColor in set_section’s look). null puts them back on the words’ own colour.',
+      },
+      heading_colour: {
+        type: ['string', 'null'],
+        description:
+          'The colour of the creator’s name and section titles (h1, h2), as #rrggbb, for the whole page. It must read on the page as text does (4.5 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. A heading with its own colour (the accent, a name tint) keeps it, and so do headings on a card with its own fill, a coloured band or a section with its own colours. null puts them back on the text colour.',
+      },
+      subheading_colour: {
+        type: ['string', 'null'],
+        description:
+          'The colour of the titles inside sections (h3 to h6: a card’s, a question’s, a step’s), as #rrggbb, for the whole page, read and kept as heading_colour is. null puts them back on the text colour.',
       },
       text_size: {
         type: 'string',
@@ -685,6 +700,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'heading_font',
       'highlight_font',
       'highlight_colour',
+      'heading_colour',
+      'subheading_colour',
       'text_size',
       'buttons_and_links',
       'page',
@@ -905,6 +922,28 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       }
     } else if (has('highlight_colour'))
       design = withHighlightColor(design, null);
+    // Heading colours (#3), after the look and the colours too.
+    for (const [field, kind, named] of [
+      ['heading_colour', 'heading', 'headings'],
+      ['subheading_colour', 'subheading', 'subheadings'],
+    ] as const) {
+      if (!has(field)) continue;
+      const colour = sent[field];
+      if (colour === null) {
+        design = withHeadingColor(design, kind, null);
+        continue;
+      }
+      if (typeof colour !== 'string' || !HEX.test(colour)) {
+        problems.push(`${field} is a colour as #rrggbb, or null.`);
+        continue;
+      }
+      const problem = headingColorProblem(design, colour);
+      if (problem)
+        problems.push(
+          `${field} ${colour} reads at ${problem.ratio} to 1 on the ${problem.version} page; ${named} need ${problem.needed} to 1. Pick a ${problem.version === 'dark' ? 'lighter' : 'darker'} shade.`
+        );
+      else design = withHeadingColor(design, kind, colour);
+    }
 
     if (sent.background === 'picture') {
       const src = sent.picture as string;
@@ -1093,6 +1132,20 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         ? design.highlightColor
         : null;
     if (unreadHighlight) design = withHighlightColor(design, null);
+    // So does a heading colour, which goes back to the text colour.
+    const unreadHeadings = (
+      [
+        ['heading_colour', 'heading', 'Headings'],
+        ['subheading_colour', 'subheading', 'Subheadings'],
+      ] as const
+    ).flatMap(([field, kind, named]) => {
+      const colour = designHeadingColor(design, kind);
+      if (!colour || !headingColorProblem(design, colour)) return [];
+      design = withHeadingColor(design, kind, null);
+      return [
+        `${named} went back to the text colour: ${colour} no longer reads on the new page colours. Send ${field} again with a shade that does.`,
+      ];
+    });
 
     const saved = readDesign(design);
     if (JSON.stringify(saved) !== JSON.stringify(before)) {
@@ -1108,9 +1161,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     return {
       site_id: sent.site_id,
       design: designAnswer(saved),
-      ...(unreadHighlight
+      ...(unreadHighlight || unreadHeadings.length
         ? {
-            note: `Words set apart went back to their own colour: ${unreadHighlight} no longer reads on the new page colours. Send highlight_colour again with a shade that does.`,
+            note: [
+              ...(unreadHighlight
+                ? [
+                    `Words set apart went back to their own colour: ${unreadHighlight} no longer reads on the new page colours. Send highlight_colour again with a shade that does.`,
+                  ]
+                : []),
+              ...unreadHeadings,
+            ].join(' '),
           }
         : {}),
       // A page this narrow never shows a computer's arrangement (#534).

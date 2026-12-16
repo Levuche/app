@@ -516,6 +516,7 @@ export const render: Renderer = {
     sales,
     badge,
     example,
+    affiliate,
   }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
@@ -573,7 +574,7 @@ export const render: Renderer = {
             example ? (
               <PageBadge app={app} handle={site.handle} example />
             ) : badge ? (
-              <PageBadge app={app} handle={site.handle} />
+              <PageBadge app={app} handle={site.handle} affiliate={affiliate} />
             ) : null
           }
           footer={
@@ -585,6 +586,7 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
+              affiliate={affiliate}
             />
           }
         />
@@ -603,6 +605,7 @@ export const render: Renderer = {
     policies,
     look,
     badge,
+    affiliate,
   }) {
     const home = snapshot.pages.find((one) => one.path === '');
     const { title: siteName } = home
@@ -625,7 +628,11 @@ export const render: Renderer = {
           theme={designTheme(design)}
           pageName={siteName}
           home={`${site.base}/`}
-          badge={badge ? <PageBadge app={app} handle={site.handle} /> : null}
+          badge={
+            badge ? (
+              <PageBadge app={app} handle={site.handle} affiliate={affiliate} />
+            ) : null
+          }
           footer={
             <SiteFooter
               legal={snapshot.legal}
@@ -635,13 +642,24 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
+              affiliate={affiliate}
             />
           }
         />
       ),
     });
   },
-  buy({ site, snapshot, inApp, app, website, policies, look, view }) {
+  buy({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    policies,
+    look,
+    view,
+    affiliate,
+  }) {
     const home = snapshot.pages.find((one) => one.path === '');
     const { title: siteName } = home
       ? shareText(home, site.handle)
@@ -695,6 +713,7 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
+              affiliate={affiliate}
             />
           }
         />

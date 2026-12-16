@@ -528,6 +528,39 @@ list, report details on `/staff`, the order view and the name and email in
 the account menu. Mark any new screen showing visitors', buyers' or
 teammates' details the same way.
 
+## Meta ads: pixel and Conversions API
+
+Meta runs entirely through Buildbase's Tracking & tags, like Google
+Analytics: no pixel id, token or Meta call lives in the app. In the
+Buildbase console, Settings > Tracking & tags:
+
+1. Add a Meta Pixel row with the pixel's id, and attach it to every
+   sign-in client the ads should count (the app's and levuche.com's), dev
+   first.
+2. On that row, turn on Server-side conversions and paste the Conversions
+   API token from Events Manager. Buildbase then sends purchases and trials
+   from its own servers under the browser's event id, so Meta counts each
+   once. Use its Test event code while testing, and clear it after.
+
+A purchase reaches Meta as a website event, with the visitor's consent and
+Meta's browser ids, only because the checkout starts in the browser
+(`BuyForm`, through the SDK), which writes them onto the Stripe session.
+A checkout started on the server goes as a `system_generated` event that
+Meta can't tie to an ad, and is skipped as "consent unknown" unless the
+row sends when the buyer was never asked. The browser's own Purchase fires
+on the page the checkout returns to (`CheckoutReturn`).
+
+From the browser, after a yes to marketing cookies, Buildbase sends
+`sign_up` as CompleteRegistration and the app's `lead` (joining the
+affiliate program) as Lead. Sign-ups go from the browser only: Buildbase's
+server-side conversions cover money events, so a sign-up in a browser that
+blocks the pixel isn't counted.
+
+Meta's script host comes from the SDK's list (`TAG_SCRIPT_ORIGINS`);
+`www.facebook.com` is under `img-src https:` and in `connect-src`. A
+creator's buyers never reach Levuche's pixel: their sales are on
+levuche.page, which loads no pixel.
+
 ## Errors (New Relic)
 
 Errors and page timings from creators' browsers go to New Relic Browser

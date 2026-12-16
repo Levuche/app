@@ -22,6 +22,7 @@ import {
   takenHandles,
 } from './db.ts';
 import { inspiredSource } from './inspired.ts';
+import { keepCode, keptCode } from './affiliate-codes.ts';
 import { starterBlocks } from './starter.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-db-'));
@@ -983,4 +984,58 @@ test('a new page keeps the affiliate who brought it, once (affiliate program)', 
     .bind(theirs.id)
     .first<{ code: string | null }>();
   assert.equal(row?.code, null);
+});
+
+test('the owner’s affiliate code is kept per person and put on their own pages', async () => {
+  const badgeRef = async (siteId: string) =>
+    (
+      await db
+        .prepare('SELECT badge_ref AS ref FROM sites WHERE id = ?1')
+        .bind(siteId)
+        .first<{ ref: string | null }>()
+    )?.ref ?? null;
+
+  // Kept for the person; a first answer, and a new code, count as changes.
+  assert.equal(await keptCode(db, 'user-aff'), null);
+  assert.equal(await keepCode(db, 'user-aff', 'MAYA_K'), true);
+  assert.equal(await keepCode(db, 'user-aff', 'MAYA_K'), false);
+  assert.equal((await keptCode(db, 'user-aff'))?.code, 'MAYA_K');
+  assert.equal(await keepCode(db, 'user-none', null), true);
+  assert.equal((await keptCode(db, 'user-none'))?.code, null);
+  // D1 refuses anything that isn't a code as Buildbase keeps it.
+  await assert.rejects(keepCode(db, 'user-bad', 'maya k'));
+
+  // A page made or claimed takes its owner's kept code, or none.
+  const store = siteStore(db, { workspaceId: 'ws-aff' });
+  const page = await store.create('aff-page');
+  assert.ok(page);
+  assert.equal(await badgeRef(page.id), null);
+  await store.takeBadgeRef(page.id, 'user-aff');
+  assert.equal(await badgeRef(page.id), 'MAYA_K');
+  await store.takeBadgeRef(page.id, 'user-none');
+  assert.equal(await badgeRef(page.id), null);
+
+  // The whole workspace at once, and only that workspace.
+  const other = siteStore(db, { workspaceId: 'ws-aff-other' });
+  const theirs = await other.create('aff-other');
+  assert.ok(theirs);
+  await store.setBadgeRef('MAYA_K');
+  assert.equal(await badgeRef(page.id), 'MAYA_K');
+  assert.equal(await badgeRef(theirs.id), null);
+  await other.takeBadgeRef(page.id, 'user-aff');
+  await store.setBadgeRef(null);
+  assert.equal(await badgeRef(page.id), null);
+  await assert.rejects(store.setBadgeRef('<x>'));
+
+  // A showcase never carries one.
+  const team = siteStore(db, { workspaceId: 'ws-aff-team' });
+  const showcase = await team.create('aff-showcase');
+  assert.ok(showcase);
+  await db
+    .prepare("UPDATE sites SET showcase_for = 'instagram:aff' WHERE id = ?1")
+    .bind(showcase.id)
+    .run();
+  await team.setBadgeRef('MAYA_K');
+  await team.takeBadgeRef(showcase.id, 'user-aff');
+  assert.equal(await badgeRef(showcase.id), null);
 });

@@ -60,9 +60,12 @@ const {
   withOwnFont,
   withoutOwnFont,
   withTextSize,
+  designHeadingColor,
   designHighlightColor,
   designHighlightFont,
+  headingColorProblem,
   highlightColorProblem,
+  withHeadingColor,
   withHighlightColor,
   withHighlightFont,
   ACCENT_PRESETS,
@@ -966,6 +969,45 @@ test('a colour for words set apart that stops reading isn’t drawn', () => {
   // The page turned dark around it: the words go back to their own colour.
   const dark = withBackground(light, '#111111', 'light');
   assert.equal(designTheme(dark).highlightColor, undefined);
+});
+
+test('headings and subheadings take a colour of their own', () => {
+  let design = lookDesign('clean');
+  assert.equal(designHeadingColor(design, 'heading'), null);
+  assert.equal(designHeadingColor(design, 'subheading'), null);
+  design = withHeadingColor(design, 'heading', '#9A3E16');
+  design = withHeadingColor(design, 'subheading', '#1F4E79');
+  assert.equal(designHeadingColor(design, 'heading'), '#9a3e16');
+  assert.equal(designHeadingColor(design, 'subheading'), '#1f4e79');
+  const theme = designTheme(readDesign(design));
+  assert.equal(theme.headingColor, '#9a3e16');
+  assert.equal(theme.subheadingColor, '#1f4e79');
+  const style = siteThemeStyle(theme) as Record<string, string>;
+  assert.equal(style['--site-heading-color'], '#9a3e16');
+  assert.equal(style['--site-subheading-color'], '#1f4e79');
+  // A colour too light to read on a light page isn't kept, nor a word.
+  assert.ok(headingColorProblem(design, '#f6e0d0'));
+  assert.equal(withHeadingColor(design, 'heading', '#f6e0d0'), design);
+  assert.equal(withHeadingColor(design, 'subheading', 'url(x)'), design);
+  // Back to the text colour, one at a time.
+  const back = withHeadingColor(design, 'heading', null);
+  assert.equal(back.headingColor, undefined);
+  assert.equal(back.subheadingColor, '#1f4e79');
+  // A new look clears both.
+  const moved = withLook(design, 'bold');
+  assert.equal(moved.headingColor, undefined);
+  assert.equal(moved.subheadingColor, undefined);
+  // Nothing unsafe is read from a save.
+  const read = readDesign({
+    headingColor: 'url(x)',
+    subheadingColor: 'red; } h1 { display: none',
+  });
+  assert.equal(read.headingColor, undefined);
+  assert.equal(read.subheadingColor, undefined);
+  // The page turned dark around them: headings go back to the text colour.
+  const dark = withBackground(design, '#111111', 'light');
+  assert.equal(designTheme(dark).headingColor, undefined);
+  assert.equal(designTheme(dark).subheadingColor, undefined);
 });
 
 test('a section’s own colour for words set apart has to read on it', () => {

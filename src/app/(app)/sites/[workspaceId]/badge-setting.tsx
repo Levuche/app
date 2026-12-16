@@ -7,14 +7,14 @@ import { dayWords } from '@/lib/domains';
 import { NO_BADGE_FEATURE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { saveShowBadge } from './actions';
-import { buyAddOn } from './buy-actions';
+import { BuyForm } from './buy-form';
 
 /**
  * The floating "Get your own page" badge (#8), in Settings > Footer. Every
  * live page shows it in its bottom-left corner. A page that holds the
  * yearly no-badge add-on can switch it off, and the change shows at once,
  * with no publish. Without the add-on, those who manage the page's billing
- * see its price and Buy (buyAddOn checks again); everyone else is told to
+ * see its price and Buy (the server checks again, prepareBuy); everyone else is told to
  * ask an admin. When what the page holds can't be read, nothing is offered.
  */
 export function BadgeSetting({
@@ -104,8 +104,9 @@ export function BadgeSetting({
         </p>
       ) : null}
       {owned && shown.price && canBuy ? (
-        <form
-          action={buyAddOn.bind(null, NO_BADGE_FEATURE)}
+        <BuyForm
+          feature={NO_BADGE_FEATURE}
+          workspaceId={workspaceId}
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -120,7 +121,7 @@ export function BadgeSetting({
             Renewing costs {shown.price}; the new year starts when this one
             ends.
           </p>
-        </form>
+        </BuyForm>
       ) : null}
       {owned ? null : shown.owned === null ? (
         <p className="m-0" data-badge-unknown="">
@@ -129,8 +130,9 @@ export function BadgeSetting({
         </p>
       ) : shown.price ? (
         canBuy ? (
-          <form
-            action={buyAddOn.bind(null, NO_BADGE_FEATURE)}
+          <BuyForm
+            feature={NO_BADGE_FEATURE}
+            workspaceId={workspaceId}
             className="flex flex-col gap-2"
           >
             <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -145,7 +147,7 @@ export function BadgeSetting({
               You pay on a secure checkout page, then come back here. Your
               receipts are kept under Payment.
             </p>
-          </form>
+          </BuyForm>
         ) : (
           <p className="m-0" data-badge-ask="">
             Hiding the badge costs {shown.price}. Ask an admin of this page to

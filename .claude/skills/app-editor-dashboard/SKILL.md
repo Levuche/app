@@ -567,7 +567,8 @@ the "Somewhere else" row is client-side and has Copy only, so no QR
 encoder reaches the browser. Nothing is saved: every team member sees and
 copies them. Hooks: `[data-bio-link=<id>]`, `[data-bio-address]`,
 `[data-bio-qr]`, `[data-bio-custom]`, `[data-bio-hint=<tag>]`. The Stats
-empty state links here first. e2e: `e2e/bio-links.spec.ts`.
+empty state links here first. e2e: `e2e/bio-links.spec.ts`. Under the
+list, `AffiliateLine` (the person's own affiliate link, see Home).
 
 ## Growth (`/staff/stats`, #464)
 
@@ -726,6 +727,19 @@ so Home still draws when stats can't be read.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
+- Under it, once live, `AffiliateLine` (`src/components/affiliate-line.tsx`,
+  `[data-affiliate-line="joined"|"join"]`): the person's own affiliate link
+  (`[data-affiliate-link]`, levuche.com/?ref=CODE) with a compact
+  `CopyAddress` "Copy your affiliate link", or one quiet line "Earn N% when
+  people you bring buy a page" linking to /affiliates. `myAffiliate()`
+  (`src/lib/my-affiliate.ts`) reads it on the server: the kept row in
+  `affiliate_codes` when under six hours old, else Buildbase's
+  `/me/affiliates` with the person's session (which also refreshes
+  `sites.badge_ref` on their own pages when the code changed). null (no
+  program, Buildbase down) shows nothing. About the person, not the page:
+  every role sees their own. Same line on Publish's `data-live-link` card
+  after the first publish (`done=published-1`) and under Settings > Links
+  for your bios. No modal.
 - Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]`; the
   right `<aside aria-label="Preview">` (xl only) holds `PagePreview`, which
   draws the page at 390 px into a 300×520 box inside `<PreviewMode>`,
@@ -792,7 +806,7 @@ so Home still draws when stats can't be read.
   once, refused without the add-on), "Paid until <date>" (`badgeShown().until`,
   from the held rows like domains' `paidUntilFrom`) and "Renew for another
   year" while Buildbase still sells one (one-time 365-day offer, two held at
-  most); without it "Hide the badge for $X a year" (buyAddOn,
+  most); without it "Hide the badge for $X a year" (`BuyForm`,
   `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
   adds ", no badge" when hidden.
   Then **More**, closed, holding
@@ -831,7 +845,7 @@ so Home still draws when stats can't be read.
 A screen of its own under the Settings tab (owner's ask, 8 Dec 2026),
 opened from Settings' "Your own domain" row and Home's lapsed notice.
 States (`data-domain-state`): `not-bought`, `no-domain`, `checking`,
-`pointing`, `live`, `lapsed`. Buy and Renew use `buyAddOn('domain')`
+`pointing`, `live`, `lapsed`. Buy and Renew use `BuyForm` with `feature="domain"`
 (`buy`), which returns to `?done=paid|not-paid|...`; Add, Check again and
 Remove use `siteAction('manage')` in `domain/actions.ts`. A form that
 disappears with its state (Remove) redirects with `?done=removed` so the
@@ -981,7 +995,14 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `withHighlightColor`). A colour that fails `highlightColorProblem` (ui's
   `highlightColorIssue`, text contrast, every version of an auto page) isn't
   kept and the field says why; `designTheme` drops one a later page colour
-  made unreadable; a new look clears both. A section's own `highlightColor`
+  made unreadable; a new look clears both. Headings and subheadings (#3)
+  take their own colours the same way: `headingColor` and
+  `subheadingColor`, two `HeadingColorField`s
+  (`[data-design-heading-colour]`) under Words set apart,
+  `designHeadingColor`, `withHeadingColor(design, kind, colour)` and
+  `headingColorProblem` (ui's `headingColorIssue`). ui draws them only on
+  headings without a colour of their own, outside cards with their own
+  fill, coloured tones and sections with their own colours. A section's own `highlightColor`
   (in `LOOK_NAMES`) is checked on its tone in `publishProblems`; and
   "Movement" (`[data-design-motion]`, C12: "How
   sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's
@@ -2103,7 +2124,8 @@ copies YouTube's cover for each video section with none into the site's
 pictures and passes it as `covers`: the version shows it, the draft keeps
 what the creator chose (`withCovers` in `db.ts`). Agents' `publish_draft`
 does the same. Right after publishing, a `data-live-link` card
-"Your page is live" with the link and a primary Share. Earlier versions
+"Your page is live" with the link and a primary Share; after the first
+publish it also has `AffiliateLine` (see Home). Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 
 What AI agents changed since the live version shows above the form, in a
@@ -2159,6 +2181,14 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - **Not part of it**: a policy's own draft (the section says so when one
   has changes), the contact details buyers see, products, short links and
   the page's address. None of them is in a version.
+- **A discard an AI agent made (app#1083)**: `discarded.agent` is the
+  agent's client id, and both notices then start "An AI agent you
+  connected discarded …" (or "An AI agent Sam Rivera connected"), never
+  "You discarded". The Publish form's hidden `agentSeen` is
+  `agentSeenMark(newest agent change, discarded)` (`src/lib/publish.ts`),
+  and `publishSite` compares the same: an agent's discard made after the
+  screen was drawn stops the publish with `agent-changed`, as an agent's
+  change does. Keep the two calls the same. Tools: skill `app-agents`.
 - **Tests**: `src/lib/draft-changes.test.ts`, `src/lib/discard-draft.test.ts`
   (every part, a save landing during a discard, two discards at once, 60
   sections), `e2e/publish.spec.ts` from "changes are discarded after a
@@ -2323,20 +2353,37 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   production's Buildbase environment or at production's app address; tests
   in `current.test.ts` and `start-selling.test.ts`.
 
-The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
-plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
-`checkout_opened` (`value` in major units from `priceValue`, `currency`).
-It is disabled while its form is pending (`useFormStatus`) and reads
-"Opening checkout…", so a double press opens one checkout, not two.
-The checkout starts on the server, so the Buildbase SDK's own
-`checkout_started` never fires for it; keep this event, it's the second
-step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
-a name, email or page address.
+The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): the
+submit inside `BuyForm` for the `site` add-on that also sends the analytics
+event `checkout_opened` (`value` in major units from `priceValue`,
+`currency`). It is disabled while its form is pending (`useFormStatus`,
+which covers BuyForm's own async action too) and reads "Opening checkout…",
+so a double press opens one checkout, not two. Keep this event even though
+the SDK now sends its own `checkout_started`: it's the second step of the
+staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never a name, email
+or page address.
 
 ## Buying: the page and section packs (`buy-actions.ts`, #196)
 
-- One server action, `buyAddOn(slug, form)`, bound per form
-  (`buyAddOn.bind(null, 'pack-media')`). The slug comes from the browser,
+- Every buy form is `BuyForm` (`buy-form.tsx`, `feature` and `workspaceId`
+  props, a hidden `workspaceId` field and a submit inside). It starts the
+  checkout in the browser: `prepareBuy(slug, form)` runs the guard and
+  checks below on the server and answers either `{ to }` (where a refusal
+  goes) or the add-on request, then the SDK's `usePurchaseAddOn` opens
+  Stripe (`redirect: false`, then `window.location.assign`). Started there,
+  the Stripe session carries the SDK's `bb_` tracking (consent, Meta's
+  `fbp`/`fbc`, page URL, device, `bb_event_id`), so Buildbase's server sends
+  the Purchase to Meta as a website event, deduplicated with the browser's
+  (Dec 16 2026: started on the server it went as `system_generated` with no
+  browser ids, so Meta couldn't tie the sale to an ad). Don't go back to a
+  plain `<form action={buyAddOn…}>`. `buyAddOn` stays only as BuyForm's
+  fallback when sign-in isn't configured (no SDK provider).
+  `CheckoutReturn` (`src/components/checkout-return.tsx`) calls
+  `useCheckoutCompleted` on the return pages (Publish, Settings, Domain)
+  for `done=paid|pack-paid|badge-paid`; the SDK sends the browser Purchase
+  once Buildbase confirms it, once per checkout.
+- The checks are `checkBuy` in `buy-actions.ts`, shared by `buyAddOn` and
+  `prepareBuy`. The slug comes from the browser,
   so only `site` and the four `pack-<name>` features are taken
   (`isAddOnFeature`). The offer is found by the feature it grants
   (`addOnOffer`, `addOnFor`), never by slug, name or price; prices live in
@@ -2352,7 +2399,7 @@ a name, email or page address.
   the page bought ("Your payment is being confirmed", "There's nothing
   more to pay", no Buy button); or `cant-check` when Buildbase sent no
   composed entitlement (`getSite().paidKnown`, `entitlementIsKnown`), so
-  nothing is sold. `buyAddOn` refuses a bought page with
+  nothing is sold. `checkBuy` refuses a bought page with
   `done=already-paid` and an unknown one with `done=unknown`, both saying
   nothing was charged. e2e covers both boxes in `publish.spec.ts`.
 - Owned packs come from `getSite().packs` (`ownedPacks` in
@@ -2368,7 +2415,7 @@ a name, email or page address.
 - Settings > Section packs (`section-packs.tsx`, row `packs`) lists each
   pack, owned or with its price and "Buy the [Pack] pack for [price]"
   (admins) or "Ask an admin of this page to buy it." Its Buy is a plain
-  submit, not `BuyButton`: `checkout_opened` counts pages only, for the
+  submit inside `BuyForm`, not `BuyButton`: `checkout_opened` counts pages only, for the
   staff funnel.
 - `src/lib/packs.ts` has no Buildbase client and no @levuche/ui, so the
   editor's client code imports it; keep `featureState` out of it (it

@@ -45,6 +45,12 @@ is set. Every look has a light and a dark version.
   colours turn brighter to suit it.
 - If words would be hard to read on your colours, they change on their
   own.
+- Give **Headings** (your name and section titles) and **Subheadings**
+  (titles inside sections, like a card's or a question's) a colour of
+  their own. A colour too light or too dark to read isn't kept, and the
+  field says why. Headings on a card with its own colour, or in a coloured
+  section, keep their colour. **Use the text colour for headings** puts
+  them back. A new look clears both.
 - **Use … colours again** puts the look's own colours back.
 - If your page matches the visitor's device, choose **Light version** or
   **Dark version** to change that version's colours. The preview shows the

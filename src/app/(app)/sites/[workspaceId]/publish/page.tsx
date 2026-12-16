@@ -4,7 +4,9 @@ import { AgentChangeList } from '@/components/agent-change-list';
 import { TeammatesNote } from '@/components/teammates-note';
 import { teammatesAtWork } from '@/lib/saved-part';
 import { BuyButton } from '@/components/buy-button';
+import { CheckoutReturn } from '@/components/checkout-return';
 import { TrackOutcome } from '@/components/track-outcome';
+import { AffiliateLine } from '@/components/affiliate-line';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
@@ -37,9 +39,11 @@ import { ago } from '@/lib/draft-saves';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
+import { myAffiliate } from '@/lib/my-affiliate';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import {
   agentChangeLines,
+  agentSeenMark,
   DESIGN_FIX,
   draftFiles,
   draftPrivacyReminder,
@@ -55,7 +59,7 @@ import { addOnFor, database, getSite, SITE_PUBLISH } from '@/lib/sites';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
-import { buyAddOn } from '../buy-actions';
+import { BuyForm } from '../buy-form';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
 import { WhatChanged } from './what-changed';
@@ -155,11 +159,16 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const changeList = sinceLive
     ? changeLines(sinceLive.changes, sinceLive.draft, sinceLive.live)
     : [];
-  // Who discarded last, to start a sentence: "You", "Sam Rivera".
+  // Who discarded last, to start a sentence: "You", "Sam Rivera", or the
+  // AI agent that did it for them (#1083), never as if they pressed it.
   const discarder = discarded
-    ? who(discarded.by) === 'you'
-      ? 'You'
-      : who(discarded.by).replace(/^./, (letter) => letter.toUpperCase())
+    ? discarded.agent
+      ? who(discarded.by) === 'you'
+        ? 'An AI agent you connected'
+        : `An AI agent ${who(discarded.by)} connected`
+      : who(discarded.by) === 'you'
+        ? 'You'
+        : who(discarded.by).replace(/^./, (letter) => letter.toUpperCase())
     : '';
   const byAgents = draft ? agentChangeLines(agentChanges, draft) : [];
   const changed = hasDraftChanges(site) || policiesChanged(policies);
@@ -276,8 +285,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
           Ask an admin of this page to buy it. Then you can publish.
         </p>
       ) : offer?.purchasable && offer.price && cost ? (
-        <form
-          action={buyAddOn.bind(null, SITE_FEATURE)}
+        <BuyForm
+          feature={SITE_FEATURE}
+          workspaceId={workspaceId}
           className="flex flex-col gap-2"
         >
           {hidden}
@@ -292,7 +302,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
             You pay on a secure checkout page, then come back here to publish.
             Your receipt is kept in Settings, under Payment.
           </p>
-        </form>
+        </BuyForm>
       ) : (
         <p className="m-0">{whyNotForSale(offer)}</p>
       )}
@@ -300,6 +310,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
   );
   const justLive =
     site.status === 'live' && /^(published|live)-\d+$/.test(String(done));
+  // Right after the page's first publish, the person's own affiliate link
+  // (or a line to join) under the live link: about them, not the page.
+  const affiliate =
+    justLive && String(done) === 'published-1' ? await myAffiliate() : null;
   // What agents asked on this page that waits on them, or that their own
   // agent asked (#786): a publish, going live, selling.
   const agentAsks = await waitingRequests([
@@ -312,6 +326,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={doneNow} />
+      <CheckoutReturn done={doneNow} />
       <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-4 p-4 md:p-6">
         <ScreenHeader
           title="Publish"
@@ -342,6 +357,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
               </a>
             </p>
             <CopyAddress address={address} share="primary" />
+            <AffiliateLine affiliate={affiliate} />
           </section>
         ) : null}
         {!editable ? (
@@ -459,11 +475,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 (site.liveVersion === null || changed) ? (
                 <form action={publishSite} className="flex flex-col gap-3">
                   {hidden}
-                  {/* The AI agents' changes as listed: publishing stops if there are newer ones. */}
+                  {/* The AI agents' changes and discard as shown: publishing stops if there are newer ones. */}
                   <input
                     type="hidden"
                     name="agentSeen"
-                    value={agentChanges.at(-1)?.changedAt ?? ''}
+                    value={agentSeenMark(
+                      agentChanges.at(-1)?.changedAt,
+                      discarded
+                    )}
                   />
                   {/* The Put on sale presses shown: publishing stops if they change. */}
                   {sells ? (

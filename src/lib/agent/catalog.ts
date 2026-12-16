@@ -8,6 +8,7 @@ import {
   type McpToolInfo,
 } from '@buildbase/sdk/mcp';
 import { designTools } from './design-tools.ts';
+import { discardTools } from './discard-tools.ts';
 import { draftTools } from './draft-tools.ts';
 import { GROUP_SCOPES, getRequest } from './held.ts';
 import { linkPolicyTools } from './link-policy-actions.ts';
@@ -50,6 +51,7 @@ export const agentTools = [
   ...readTools,
   ...searchFetchTools,
   ...draftTools,
+  ...discardTools,
   ...designTools,
   ...policyTools,
   ...sellingTools,
@@ -109,6 +111,9 @@ const GROUP_OF: Record<string, Group> = {
   list_form_answers: 'pages',
   get_page_stats: 'pages',
   publish_site: 'pages',
+  list_draft_changes: 'pages',
+  discard_draft_changes: 'pages',
+  put_back_discarded_changes: 'pages',
   list_sections: 'sections',
   get_section_schema: 'sections',
   get_section_catalog: 'sections',

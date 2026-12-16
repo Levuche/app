@@ -245,6 +245,21 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   needs the yearly `no-badge` add-on (app-data, Settings > Footer); the
   billing webhook's `badge-back` sets it shown again when that ends. Never
   drawn in app previews, the draft link or showcase pages.
+- Owner's affiliate code on the badge (16 Dec 2026): `findSite` reads
+  `sites.badge_ref` (the workspace owner's code, app-data), checked again
+  with `refCode` (`src/lib/sharing.ts`); `render.page`, `policy`, `buy` and
+  the form-send page get it as `affiliate`, and `PageBadge` (`badgeHref`)
+  and `SiteFooter`'s "Made with Levuche" add `ref=<code>` (`levucheLink`'s
+  fourth argument; Levuche's policies, Report and the showcase "Example
+  page" badge never do). It is the page's own state, the same for every
+  visitor, so the ETag gets `-r<code>` and the cache key `&r=<code>`: a new
+  code is a new copy at once, no publish, and the cache is never split per
+  visitor. The link table's keys don't change (`footer.badge`,
+  `footer.made_with`: slots come from `utm_campaign`). Signed out,
+  `/new?like=…&ref=…` is rewritten to `/like/<handle>` with its address
+  kept, the root layout's `BuildbaseProvider` runs `captureReferral` there,
+  and `newPageAddress` carries `ref` on to Make a page; self-referrals are
+  Buildbase's to refuse.
 - JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
   (`structured-data.ts`) in the head: `ProfilePage` with the creator as
   `Person` (`profile()` of the page, else of the home page, else

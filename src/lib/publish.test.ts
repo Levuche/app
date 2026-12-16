@@ -6,6 +6,7 @@ import '../test/load-ui.ts';
 import type { SiteSnapshot } from './db.ts';
 
 const {
+  agentSeenMark,
   DESIGN_FIX,
   designProblems,
   draftFiles,
@@ -221,4 +222,21 @@ test('an existing page gets the same reminder as before', () => {
     props: { ...membership, sell: PRODUCT },
   });
   assert.equal(draftPrivacyReminder(page), 'sells');
+});
+
+test("what the Publish screen showed of agents' work: the newest change, and a discard of theirs (#1083)", () => {
+  const at = '2026-01-02T03:04:05.000Z';
+  const later = '2026-01-02T03:05:00.000Z';
+  assert.equal(agentSeenMark(undefined, null), '');
+  assert.equal(agentSeenMark(at, null), at);
+  // A person's discard is not an agent's work.
+  assert.equal(agentSeenMark(at, { agent: null, at: later }), at);
+  // An agent's discard counts, with or without a change of its own.
+  const both = agentSeenMark(at, { agent: 'client-1', at: later });
+  const alone = agentSeenMark(undefined, { agent: 'client-1', at: later });
+  assert.notEqual(both, at);
+  assert.notEqual(alone, '');
+  assert.notEqual(both, alone);
+  // The editor's own sheet sends no mark: an agent's discard stops it.
+  assert.notEqual(alone, agentSeenMark(undefined, null));
 });

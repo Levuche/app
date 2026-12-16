@@ -32,7 +32,8 @@ import {
   paidUntilOf,
 } from '@/lib/site-domain';
 import { database, getSite, listAddOns } from '@/lib/sites';
-import { buyAddOn } from '../buy-actions';
+import { CheckoutReturn } from '@/components/checkout-return';
+import { BuyForm } from '../buy-form';
 import { CheckDomain, ConnectDomain, RemoveDomain } from './domain-forms';
 
 type Props = {
@@ -177,7 +178,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
   const buyForm = (label: string) =>
     offer?.purchasable && offer.price ? (
       <Allowed access={access} action="buy">
-        <form action={buyAddOn.bind(null, 'domain')}>
+        <BuyForm feature="domain" workspaceId={workspaceId}>
           <input type="hidden" name="workspaceId" value={workspaceId} />
           <BuyButton
             className={buttonClasses('primary', 'self-start')}
@@ -186,12 +187,13 @@ export default async function DomainPage({ params, searchParams }: Props) {
           >
             {label}
           </BuyButton>
-        </form>
+        </BuyForm>
       </Allowed>
     ) : null;
 
   return (
     <>
+      <CheckoutReturn done={first(query.done)} />
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="flex max-w-180 flex-col gap-2">
           <Link

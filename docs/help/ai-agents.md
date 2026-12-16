@@ -36,12 +36,20 @@ what your page is for, and the agent works through it step by step.
 - Fill a link card from the page it links to: its title, description and
   picture, as the editor does.
 - Change your page's design, as on the **Design** tab: a look, light or
-  dark, your colours, fonts for headings and words, the text size and the
+  dark, your colours, colours and fonts for headings and words, the text size and the
   page background. An agent can also upload a font file you give it.
 - Change your page's layout on bigger screens, and the title and
   description search engines and apps show.
 - Write drafts of your policies, such as a Privacy policy or Terms, and
   link to policy pages you keep elsewhere.
+- See what your draft changes since the version your visitors see, and
+  discard some of those changes, or all of them, when you ask it to, as
+  **Discard** does on **Publish** (see
+  [See what changed, and discard some of it](publishing.md#see-what-changed-and-discard-some-of-it)).
+  Your live page doesn't change. **Publish** then says an AI agent
+  discarded them, with **Put the changes back**, until the draft is
+  changed again. So if it discarded the wrong thing, put it back before
+  you or the agent change anything else.
 
 - Publish your page, go back to an earlier version, take it offline or
   hide it from search, make or change short links, and publish a policy or
@@ -77,8 +85,9 @@ it** opens a section in the editor, and its links are written out in full,
 so you can see where each one goes. Look them over, then choose
 **Publish**.
 
-If the agent changes your draft again while you're looking, nothing is
-published: the screen shows its new changes for you to check first.
+If the agent changes your draft again while you're looking, or discards
+part of it, nothing is published: the screen shows what it did for you to
+check first.
 
 ## Choose what an agent may do without asking
 

@@ -15,9 +15,28 @@ const program = (over: Record<string, unknown> = {}) => ({
 });
 
 test("takes the app's own active program, wrapped or not", () => {
-  const want = { id, name: 'Levuche affiliate program' };
+  const want = { id, name: 'Levuche affiliate program', percent: null };
   assert.deepEqual(appProgramFrom(program(), id), want);
   assert.deepEqual(appProgramFrom({ data: program() }, id), want);
+});
+
+test('says the percent a percent program pays, and nothing for a fixed one', () => {
+  assert.equal(
+    appProgramFrom(program({ kind: 'percent', percentBps: 3000 }), id)?.percent,
+    30
+  );
+  assert.equal(
+    appProgramFrom(program({ kind: 'percent', percentBps: 1250 }), id)?.percent,
+    12.5
+  );
+  for (const over of [
+    { kind: 'fixed', fixedAmount: 500, percentBps: null },
+    { kind: 'percent', percentBps: null },
+    { kind: 'percent', percentBps: 0 },
+    { kind: 'percent', percentBps: 20000 },
+    { kind: 'percent', percentBps: '3000' },
+  ])
+    assert.equal(appProgramFrom(program(over), id)?.percent, null);
 });
 
 test('a paused program, a seller’s or another id is not the Levuche one', () => {

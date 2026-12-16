@@ -433,6 +433,34 @@ test('what an AI agent changed leaves the list when discarded, and returns when 
   );
 });
 
+test('a discard an AI agent made is kept as the agent’s; a person’s is not (#1083)', async () => {
+  const { store, siteId, home } = await published();
+  const [header] = await store.blocks(home.id);
+  await store.updateBlock(header.id, { name: 'Testing' });
+  await store.setTheme(siteId, { look: 'night' });
+  await tick();
+
+  // One part, by an agent: who connected it, and which connection.
+  const part = await store.discardDraft(
+    siteId,
+    'sam',
+    (await store.get(siteId))?.draftChangedAt,
+    [`block:${header.id}`],
+    'client-1'
+  );
+  assert.equal(part.ok, true);
+  let kept = await store.discarded(siteId);
+  assert.equal(kept?.by, 'sam');
+  assert.equal(kept?.agent, 'client-1');
+
+  // The next discard, by a person, replaces it: no agent on the kept copy.
+  await tick();
+  assert.equal((await store.discardDraft(siteId, 'sam')).ok, true);
+  kept = await store.discarded(siteId);
+  assert.equal(kept?.by, 'sam');
+  assert.equal(kept?.agent, null);
+});
+
 test('the contact details buyers see and a section’s own cover survive a discard', async () => {
   const { store, siteId, home } = await published();
   await store.changeLegal(

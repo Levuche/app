@@ -1040,6 +1040,54 @@ test('set_design gives words set apart a font and a colour', async () => {
   assert.equal(back.design.highlight_colour, null);
 });
 
+test('set_design gives headings and subheadings a colour', async () => {
+  type Set = TypeDesign & {
+    heading_colour: string | null;
+    subheading_colour: string | null;
+  };
+  const { design } = await call<{ design: Set }>(setDesign, {
+    site_id: MINE,
+    look: 'clean',
+    scheme: 'light',
+    heading_colour: '#9A3E16',
+    subheading_colour: '#1F4E79',
+  });
+  assert.equal(design.heading_colour, '#9a3e16');
+  assert.equal(design.subheading_colour, '#1f4e79');
+  const current = await store().current();
+  assert.ok(current);
+  const saved = readDesign(await store().theme(current.id));
+  assert.equal(saved.headingColor, '#9a3e16');
+  assert.equal(saved.subheadingColor, '#1f4e79');
+  // One that wouldn't read is refused, saying why, and so is a word.
+  for (const input of [
+    { site_id: MINE, heading_colour: '#f6e0d0' },
+    { site_id: MINE, subheading_colour: '#f6e0d0' },
+    { site_id: MINE, heading_colour: 'orange' },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+  // A darker page makes both unreadable: they go, and the answer says so.
+  const dark = await call<{ design: Set; note?: string }>(setDesign, {
+    site_id: MINE,
+    page: '#111111',
+  });
+  assert.equal(dark.design.heading_colour, null);
+  assert.equal(dark.design.subheading_colour, null);
+  assert.match(dark.note ?? '', /Headings went back to the text colour/);
+  assert.match(dark.note ?? '', /Subheadings went back to the text colour/);
+  // Set again, then taken off with null.
+  await call(setDesign, {
+    site_id: MINE,
+    page: '#ffffff',
+    heading_colour: '#9a3e16',
+  });
+  const back = await call<{ design: Set }>(setDesign, {
+    site_id: MINE,
+    heading_colour: null,
+  });
+  assert.equal(back.design.heading_colour, null);
+});
+
 /** An R2 bucket in memory. */
 function memoryBucket() {
   const objects = new Map<string, Uint8Array>();
