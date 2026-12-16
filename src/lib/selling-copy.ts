@@ -396,7 +396,7 @@ export const CREATOR_SELLING_WORDS = {
       details: {
         name: 'Seller details',
         intro:
-          'Buyers see these at checkout and on their order page, and can write to you about an order or a refund.',
+          'How buyers reach you, and the details on the invoice they download.',
       },
       bank: {
         name: 'Bank account',
@@ -474,6 +474,7 @@ export const CREATOR_SELLING_WORDS = {
    * and on the order page. Not on a board yet.
    */
   sellerContact: {
+    title: 'Contact details',
     lead: 'Buyers see these at checkout and on their order page, and can write to you about an order or a refund.',
     email: 'Email buyers write to',
     address: 'Address buyers see (optional)',
@@ -484,6 +485,16 @@ export const CREATOR_SELLING_WORDS = {
     saving: 'Saving…',
     saved: 'Saved. Buyers see them once you publish.',
     fix: 'Nothing changed. Fix what’s marked.',
+  },
+
+  /**
+   * The seller's invoice details (#799), on Selling > Seller details: what
+   * Buildbase prints on the invoice a buyer downloads from the order page.
+   */
+  sellerInvoicing: {
+    title: 'Invoice details',
+    lead: 'Your legal name and address go on the invoice buyers download from their order page. Until you add them, buyers can’t download one.',
+    readOnly: 'Only the owner and admins can change these.',
   },
 
   /**
