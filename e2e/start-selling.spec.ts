@@ -138,6 +138,15 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(page.locator('[data-seller-home]')).toBeAttached();
   await settled();
 
+  // Seller details before payments: the contact form is open, and the
+  // invoice details wait for the seller Buildbase keeps them on.
+  await page.goto(`${APP}/sites/${id}/selling/details`);
+  await expect(page.locator('[data-seller-contact]')).toBeVisible();
+  await expect(page.locator('[data-seller-invoicing-not-yet]')).toHaveText(
+    'You can add these once payments are set up.'
+  );
+  await expect(page.locator('[data-seller-invoicing]')).toHaveCount(0);
+
   // One row, for the text shown, and the owner is the page's holder.
   const rows = d1Rows(
     `SELECT c.version, c.text_hash, c.via, s.selling_holder = c.user_id AS held
