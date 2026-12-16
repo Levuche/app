@@ -1088,6 +1088,53 @@ test('set_design gives headings and subheadings a colour', async () => {
   assert.equal(back.design.heading_colour, null);
 });
 
+test('set_design gives an Auto page’s dark version its own heading colours', async () => {
+  type Set = TypeDesign & {
+    heading_colour: string | null;
+    dark_heading_colour: string | null;
+    dark_subheading_colour: string | null;
+  };
+  // A light page has no dark version: the dark colours are refused.
+  await fails(
+    setDesign,
+    {
+      site_id: MINE,
+      look: 'clean',
+      scheme: 'light',
+      dark_heading_colour: '#F2A97E',
+    },
+    'invalid_arguments'
+  );
+  const { design } = await call<{ design: Set }>(setDesign, {
+    site_id: MINE,
+    look: 'clean',
+    scheme: 'auto',
+    heading_colour: '#9A3E16',
+    dark_heading_colour: '#F2A97E',
+  });
+  // Each is checked on its own version, so both are kept.
+  assert.equal(design.heading_colour, '#9a3e16');
+  assert.equal(design.dark_heading_colour, '#f2a97e');
+  assert.equal(design.dark_subheading_colour, null);
+  const current = await store().current();
+  assert.ok(current);
+  const saved = readDesign(await store().theme(current.id));
+  assert.equal(saved.darkHeadingColor, '#f2a97e');
+  // One that wouldn't read on the dark page is refused, saying so.
+  await fails(
+    setDesign,
+    { site_id: MINE, dark_subheading_colour: '#1F4E79' },
+    'invalid_arguments'
+  );
+  // Taken off with null.
+  const back = await call<{ design: Set }>(setDesign, {
+    site_id: MINE,
+    dark_heading_colour: null,
+  });
+  assert.equal(back.design.dark_heading_colour, null);
+  assert.equal(back.design.heading_colour, '#9a3e16');
+});
+
 /** An R2 bucket in memory. */
 function memoryBucket() {
   const objects = new Map<string, Uint8Array>();

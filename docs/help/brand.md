@@ -50,7 +50,10 @@ is set. Every look has a light and a dark version.
   their own. A colour too light or too dark to read isn't kept, and the
   field says why. Headings on a card with its own colour, or in a coloured
   section, keep their colour. **Use the text colour for headings** puts
-  them back. A new look clears both.
+  them back. A new look clears both. If your page matches the visitor's
+  device, each version has its own: choose **Light version** or **Dark
+  version** first, then pick the colour for that version. A dark version
+  with none of its own keeps its headings in its text colour.
 - **Use … colours again** puts the look's own colours back.
 - If your page matches the visitor's device, choose **Light version** or
   **Dark version** to change that version's colours. The preview shows the

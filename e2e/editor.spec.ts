@@ -986,6 +986,78 @@ test('a creator gives headings and subheadings their own colours (#3)', async ({
   await saved(page);
 });
 
+test('an Auto page gives each version its own heading colour (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Heading colours both ways');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const backToEditing = async () => {
+    const edit = page.locator('[data-back-to-editing]');
+    if (await edit.isVisible()) await edit.click();
+  };
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-look="clean"]').click();
+  await page
+    .locator('[data-design-schemes]')
+    .getByRole('radio', { name: /^Match the visitor’s device/ })
+    .check();
+  const versions = page.getByRole('group', { name: 'Colours for' });
+  const headings = page.getByLabel('Headings: colour code', { exact: true });
+
+  // The light version takes a maroon that would never read on the dark one.
+  await versions.getByRole('radio', { name: 'Light version' }).check();
+  await headings.fill('#9A3E16');
+  await headings.press('Enter');
+  await expect(headings).toHaveValue('#9a3e16');
+  await saved(page);
+
+  // The dark version starts with none of its own, refuses the maroon and
+  // takes a lighter shade.
+  await versions.getByRole('radio', { name: 'Dark version' }).check();
+  await expect(
+    page.locator('[data-design-heading-colour="heading"]')
+  ).toContainText('take the text colour until you pick one');
+  await headings.fill('#9A3E16');
+  await headings.press('Enter');
+  await expect(
+    page.locator('[data-design-heading-colour="heading"]')
+  ).toContainText('on your dark page');
+  await headings.fill('#F2A97E');
+  await headings.press('Enter');
+  await expect(headings).toHaveValue('#f2a97e');
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // The preview of each version draws its own.
+  await seePreview(page);
+  await expect(preview).toHaveAttribute('data-site', 'dark');
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--site-heading-color:\s*#f2a97e/
+  );
+  await backToEditing();
+  await versions.getByRole('radio', { name: 'Light version' }).check();
+  await seePreview(page);
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--site-heading-color:\s*#9a3e16/
+  );
+  await backToEditing();
+
+  // Kept with the draft.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Colours for' })
+    .getByRole('radio', { name: 'Dark version' })
+    .check();
+  await expect(
+    page.getByLabel('Headings: colour code', { exact: true })
+  ).toHaveValue('#f2a97e');
+});
+
 test('a viewer sees the page but cannot change it', async ({
   page,
   request,
