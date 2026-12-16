@@ -163,6 +163,13 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   answers 1413 (Enterprise only) and the connect fails.
 - Don't write `*/*` inside a `/** */` comment in a `.ts` file: it ends
   the comment and node's type stripping fails on the next line.
+- The link-card refresh (#5, `src/lib/link-card-refresh.ts`) has its own
+  Cron Trigger (`30 3 * * *`, matched by `controller.cron` in
+  `scheduled`), so its D1 calls get a Worker run's own 1,000; it changes
+  only the draft and only fields still as the page gave them. It needs the
+  `FILES` R2 binding (the app's picture bucket) on the sites Worker and
+  logs `skipped: 'no-bucket'` without it. Don't export a non-class value
+  from `worker.ts`: Cloudflare reads named exports as entrypoints.
 - Renewal reminders (#590) run in the nightly `scheduled` job, not in a
   Buildbase workflow: workflows have no add-on trigger and a wait is
   cleared after 30 days. `sendDomainReminders`

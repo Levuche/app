@@ -360,36 +360,41 @@ export const CREATOR_SELLING_WORDS = {
   },
 
   /**
-   * Settings > Selling (#187): one row opening the seller's status and
-   * payouts, and their orders and refunds. Not on a board.
+   * The Selling area (#1065): its own place in the menu, with a sub-menu
+   * like Settings'. Each screen's name and the line under it.
    */
-  settingsRow: {
-    name: 'Selling',
-    value: 'Payments, payouts, orders and refunds',
-    setUp: 'Set up selling to see payments, payouts and orders here.',
-    startSelling: 'Start selling',
-    seller: 'Payments and payouts',
-    sales: 'Orders and refunds',
-    products: 'Products',
-    askAdmin: 'Ask an admin of this page about payments, payouts and refunds.',
-    files: 'Files buyers download',
-    contact: 'Contact details buyers see',
-    /** The row's tabs (#1034), one task each. */
-    tabsLabel: 'Selling',
-    tabs: {
-      overview: 'Overview',
-      products: 'Products',
-      orders: 'Orders',
-      payments: 'Payments',
+  area: {
+    menuLabel: 'Selling pages',
+    groups: { selling: 'Selling', setUp: 'Set up' },
+    screens: {
+      overview: {
+        name: 'Overview',
+        intro: 'How your page is selling.',
+      },
+      products: {
+        name: 'Products',
+        intro:
+          'What your page sells. Open a product to change it, add its files or put it on sale.',
+      },
+      orders: {
+        name: 'Orders',
+        intro:
+          'Everything bought from your page, newest first. Open an order to see it or refund it. We read these fresh each time and don’t keep a copy.',
+      },
+      payouts: {
+        name: 'Payouts',
+        intro: 'Your payments account, your balance and where payouts go.',
+      },
+      details: {
+        name: 'Seller details',
+        intro: 'How buyers reach you about an order or a refund.',
+      },
+      setup: {
+        name: 'Start selling',
+        intro: 'The steps before your page can sell.',
+      },
     },
-    /** Overview's sales figures. */
-    stats: 'Your sales',
-    /** The side column: the account's state and what's left. */
-    status: 'Your selling',
-    canSell: 'Your page can sell.',
-    left: 'What’s left',
-    nothingLeft: 'Nothing left to set up.',
-    finish: 'Finish in Start selling',
+    left: 'Still to set up',
   },
 
   /**
@@ -611,7 +616,7 @@ export const CREATOR_SELLING_WORDS = {
       noProduct: 'Pick a product to put this section on sale.',
       /** A draft product an assistant picked (#787). */
       productDraft:
-        'This product is still a draft, so it isn’t on sale. Publish it in Products in Settings, then put it on sale here.',
+        'This product is still a draft, so it isn’t on sale. Publish it in Selling, under Products, then put it on sale here.',
       productGone:
         'That product isn’t published any more, or has no price. Pick another.',
       cantCheck: 'Can’t check your product right now.',
@@ -663,7 +668,7 @@ export const CREATOR_SELLING_WORDS = {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
       refunds:
-        'Refunds are yours. Each sale and its buyer’s email are on the Sales tab.',
+        'Refunds are yours. Each order and its buyer’s email are in Selling, under Orders.',
     },
   },
 
@@ -768,7 +773,7 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** A warning, never a block: Publish stays on. */
     payoutsPaused: {
-      line: 'Stripe has paused payouts for this page. Buyers can still pay; see Settings > Selling.',
+      line: 'Stripe has paused payouts for this page. Buyers can still pay; see Selling, under Payouts.',
       button: 'Open Selling',
     },
     summary: {
@@ -789,12 +794,8 @@ export const CREATOR_SELLING_WORDS = {
    * (`seeSales`). Not on a board yet.
    */
   sales: {
-    tab: 'Sales',
-    title: 'Sales',
-    metaTitle: (page: string) => `Sales for ${page}`,
-    intro:
-      'Everything bought from your page, newest first, with each buyer’s name and email. We read these fresh each time and don’t keep a copy.',
-    onlyAdmins: 'Only the owner and admins can see sales and buyers.',
+    /** The menu item (#1065): the Selling area, where Sales was. */
+    tab: 'Selling',
     none: 'No sales yet. They show here as soon as a buyer pays.',
     unreadable: 'We can’t read your sales right now. Try again in a moment.',
     columns: {

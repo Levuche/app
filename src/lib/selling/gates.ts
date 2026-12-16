@@ -410,16 +410,18 @@ export function sellingPaths(workspaceId: string) {
   return {
     /** The publish screen's buy box (#19). */
     buy: `${at}/publish#buy`,
-    /** Start selling (#187): set up, agree to the Seller terms. */
-    startSelling: `${at}/selling`,
-    /** Settings > Selling (#187): its Overview tab (#1034). */
+    /** Selling > Start selling (#187, #1065): set up, agree to the Seller terms. */
+    startSelling: sellingTabPath(workspaceId, 'setup'),
+    /** Selling > Overview (#1065): the seller's figures. */
     sellingSettings: sellingTabPath(workspaceId, 'overview'),
-    /** Settings > Selling's Products tab (#1034): products and their files. */
+    /** Selling > Products (#1065): products and their files. */
     sellingProducts: sellingTabPath(workspaceId, 'products'),
-    /** Settings > Selling's Orders tab (#1034): orders and refunds. */
+    /** Selling > Orders (#1065): orders and refunds. */
     sellingOrders: sellingTabPath(workspaceId, 'orders'),
-    /** Settings > Selling's Payments tab (#1034): Stripe, payouts, contact. */
-    sellingPayments: sellingTabPath(workspaceId, 'payments'),
+    /** Selling > Payouts (#1065): Stripe, the balance and payouts. */
+    sellingPayments: sellingTabPath(workspaceId, 'payouts'),
+    /** Selling > Seller details (#1065): how buyers reach the seller. */
+    sellerDetails: sellingTabPath(workspaceId, 'details'),
     policies: `${at}/settings?open=policies#policies`,
     /** Settings > Section packs (#196). */
     packs: `${at}/settings?open=packs#packs`,
@@ -526,10 +528,10 @@ export function gateLine(
     case 'policies-missing':
       return to(paths.policies, words.fix?.() ?? '');
     case 'seller-contact-missing':
-      // Set in Settings > Selling's Payments tab, beside the seller's payments.
-      return to(paths.sellingPayments, words.fix?.() ?? '');
+      // Set in Selling > Seller details (#1065).
+      return to(paths.sellerDetails, words.fix?.() ?? '');
     case 'product-empty':
-      // The product is made in Settings > Selling's Products tab (SellerItems).
+      // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');
     default:
       // selling-off and every section's line open the section.

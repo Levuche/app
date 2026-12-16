@@ -88,7 +88,7 @@ test('the owner works through Start selling, one step at a time', async ({
     expect(broke).toEqual([]);
   };
   const { id, handle } = await pilotPage(page, request, { paid: true });
-  await page.goto(`${APP}/sites/${id}/selling`);
+  await page.goto(`${APP}/sites/${id}/selling/setup`);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Start selling' })
   ).toBeVisible();
@@ -121,7 +121,7 @@ test('the owner works through Start selling, one step at a time', async ({
   // The box has to be ticked: the browser won't send it otherwise.
   const agree = terms.getByRole('button', { name: 'Agree and continue' });
   await agree.click();
-  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling$`));
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup$`));
   await terms
     .getByRole('checkbox', { name: /I’m 18 or over and agree to the/ })
     .check();
@@ -162,7 +162,7 @@ test('the owner works through Start selling, one step at a time', async ({
       })
     ).ok()
   ).toBe(true);
-  await page.goto(`${APP}/sites/${id}/selling`);
+  await page.goto(`${APP}/sites/${id}/selling/setup`);
   await expect(step(page, 'payments')).toHaveAttribute(
     'data-step-state',
     'done'
@@ -184,7 +184,7 @@ test('the owner works through Start selling, one step at a time', async ({
       privacy: 'https://example.com/privacy',
     })}' WHERE id = ${siteOf(handle)}`
   );
-  await page.goto(`${APP}/sites/${id}/selling`);
+  await page.goto(`${APP}/sites/${id}/selling/setup`);
   await expect(step(page, 'firstProduct')).toHaveAttribute(
     'data-step-state',
     'current'
@@ -203,50 +203,50 @@ test('the owner works through Start selling, one step at a time', async ({
       })
     ).ok()
   ).toBe(true);
-  await page.goto(`${APP}/sites/${id}/selling`);
+  await page.goto(`${APP}/sites/${id}/selling/setup`);
   await expect(page.locator('[data-ready]')).toContainText(
     'Your page can sell.'
   );
   await expect(page.locator('[data-step-state="done"]')).toHaveCount(5);
   await expectNoA11yViolations(page, '[data-start-selling]');
 
-  // Settings > Selling now holds the seller's own screens, a tab each
-  // (#1034): Overview first, with what's left beside it.
-  await page.goto(`${APP}/sites/${id}/settings?open=selling#selling`);
-  const row = page.locator('[data-setting-row="selling"]');
-  await expect(row).toContainText('Payments, payouts, orders and refunds');
-  await expect(row.locator('[data-selling-settings]')).toBeVisible();
-  await expect(row.locator('[data-selling-tab="overview"]')).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
-  await expect(row.locator('[data-seller-stats]')).toBeAttached();
-  await expect(row.locator('[data-selling-left-none]')).toBeVisible();
-  await expectNoA11yViolations(page, '[data-selling-settings]');
+  // Selling is its own area now (#1065), with a sub-menu: Overview first,
+  // and nothing left to set up.
+  const menu = (tab: string) =>
+    page.locator(`[data-selling-area] [data-sub-menu-item="${tab}"]:visible`);
+  await page.goto(`${APP}/sites/${id}/selling`);
+  await expect(page.locator('[data-selling-screen="overview"]')).toBeVisible();
+  await expect(menu('overview')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-seller-stats]')).toBeAttached();
+  await expect(page.locator('[data-selling-left]')).toHaveCount(0);
+  await expectNoA11yViolations(page, '[data-selling-area]');
 
   // Orders and refunds.
-  await row.locator('[data-selling-tab="orders"]').click();
-  await expect(page).toHaveURL(/[?&]tab=orders/);
+  await menu('orders').click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/orders$`));
   // One orders table (#1036), with no orders yet.
-  await expect(row.locator('[data-orders-table]')).toContainText(
+  await expect(page.locator('[data-orders-table]')).toContainText(
     'No orders yet'
   );
-  await expect(row.locator('[data-seller-home]')).toHaveCount(0);
+  await expect(page.locator('[data-seller-home]')).toHaveCount(0);
 
-  // Payments: the seller's Stripe account and how buyers reach them.
+  // Payouts: the seller's Stripe account. The old Payments tab's address
+  // opens it.
   await page.goto(
     `${APP}/sites/${id}/settings?open=selling&tab=payments#selling`
   );
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/payouts`));
   await settled();
-  await expect(row.locator('[data-seller-home]')).toBeVisible();
-  await expect(row.locator('[data-seller-contact]')).toBeVisible();
+  await expect(page.locator('[data-seller-home]')).toBeVisible();
+
+  // Seller details: how buyers reach the seller.
+  await menu('details').click();
+  await expect(page.locator('[data-seller-contact]')).toBeVisible();
 
   // Products (#1035): the download made above is a row of the table, and
   // opening it shows it in a sheet, with its files, at its own address.
-  await page.goto(
-    `${APP}/sites/${id}/settings?open=selling&tab=products#selling`
-  );
-  const product = row.locator('[data-product-row]', {
+  await page.goto(`${APP}/sites/${id}/selling/products`);
+  const product = page.locator('[data-product-row]', {
     hasText: 'Made-up guide',
   });
   await expect(product).toBeVisible();
@@ -268,21 +268,17 @@ test('a page not bought yet starts with buying it', async ({
   request,
 }) => {
   const { id } = await pilotPage(page, request, { paid: false });
+  // Selling opens Start selling until the page can sell.
   await page.goto(`${APP}/sites/${id}/selling`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup$`));
   const buy = step(page, 'buyPage');
   await expect(buy).toHaveAttribute('data-step-state', 'current');
   await expect(buy.getByRole('button', { name: /^Buy for / })).toBeVisible();
   await expect(page.locator('[data-agree-form]')).toHaveCount(0);
 
-  // Settings > Selling points to Start selling until the page can sell.
+  // The old Settings > Selling row's address opens it too.
   await page.goto(`${APP}/sites/${id}/settings?open=selling#selling`);
-  const row = page.locator('[data-setting-row="selling"]');
-  await expect(row).toContainText(
-    'Set up selling to see payments, payouts and orders here.'
-  );
-  await expect(
-    row.getByRole('link', { name: 'Start selling' })
-  ).toHaveAttribute('href', `/sites/${id}/selling`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup`));
 });
 
 test('only the owner agrees: an admin is told to ask them', async ({

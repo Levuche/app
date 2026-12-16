@@ -58,7 +58,7 @@ export const agreeOnStart = siteAction(
         recordHolder(db, site.id, user.id, new Set(access.memberNames.keys())),
     });
     revalidatePath(`/sites/${workspaceId}`, 'layout');
-    redirect(`/sites/${workspaceId}/selling?done=${outcome}#sellerTerms`);
+    redirect(`/sites/${workspaceId}/selling/setup?done=${outcome}#sellerTerms`);
   }
 );
 

@@ -216,7 +216,7 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
     page
       .locator('[data-selling-gate="seller-not-ready"]')
       .getByRole('link', { name: 'Start selling' })
-  ).toHaveAttribute('href', `/sites/${id}/selling`);
+  ).toHaveAttribute('href', `/sites/${id}/selling/setup`);
   await page
     .locator('[data-selling-gate="policies-missing"]')
     .getByRole('link', { name: 'Write them' })
@@ -258,10 +258,7 @@ test('a page that sells lists what needs a fix, each with one fix, and the serve
   await expect(empty).toContainText('has nothing for buyers to get yet.');
   await expect(
     empty.getByRole('link', { name: 'Open your products' })
-  ).toHaveAttribute(
-    'href',
-    `/sites/${id}/settings?open=selling&tab=products#selling`
-  );
+  ).toHaveAttribute('href', `/sites/${id}/selling/products`);
   await expect(
     page.locator('[data-selling-gate="section-unconfirmed"]')
   ).toHaveCount(0);

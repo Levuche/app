@@ -64,8 +64,15 @@ export const PART = {
   }),
 } as const;
 
-/** A person saving on a screen, or an AI agent saving for them. */
-export type SavedVia = 'person' | 'agent';
+/**
+ * A person saving on a screen, an AI agent saving for them, or Levuche's
+ * link-card refresh (#5, link-card-refresh.ts), which saves as user
+ * `REFRESH_USER`.
+ */
+export type SavedVia = 'person' | 'agent' | 'refresh';
+
+/** The user id draft_saves holds for a save made by the link-card refresh. */
+export const REFRESH_USER = 'levuche';
 
 /** The last save of one part. */
 export interface DraftSave {
@@ -99,10 +106,12 @@ const capital = (words: string) =>
 
 /**
  * Who made a save, for the start of a sentence: "Sam", "Sam’s AI agent",
- * "You, in another tab or window,", "Your AI agent", "A former teammate".
+ * "You, in another tab or window,", "Your AI agent", "A former teammate",
+ * "Levuche’s link-card refresh".
  * `who` is getSite's: "you", a teammate's name or "a former teammate".
  */
 export function saver(save: DraftSave, who: (userId: string) => string) {
+  if (save.via === 'refresh') return 'Levuche’s link-card refresh';
   const name = who(save.userId);
   if (save.via === 'agent')
     return name === 'you' ? 'Your AI agent' : `${capital(name)}’s AI agent`;
