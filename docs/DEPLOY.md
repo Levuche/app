@@ -538,9 +538,9 @@ Buildbase console, Settings > Tracking & tags:
    sign-in client the ads should count (the app's and levuche.com's), dev
    first.
 2. On that row, turn on Server-side conversions and paste the Conversions
-   API token from Events Manager. Buildbase then sends purchases and trials
-   from its own servers under the browser's event id, so Meta counts each
-   once. Use its Test event code while testing, and clear it after.
+   API token from Events Manager. Buildbase then sends purchases, trials
+   and sign-ups from its own servers under the browser's event id, so Meta
+   counts each once. Use its Test event code while testing, and clear it after.
 
 A purchase reaches Meta as a website event, with the visitor's consent and
 Meta's browser ids, only because the checkout starts in the browser
@@ -552,9 +552,12 @@ on the page the checkout returns to (`CheckoutReturn`).
 
 From the browser, after a yes to marketing cookies, Buildbase sends
 `sign_up` as CompleteRegistration and the app's `lead` (joining the
-affiliate program) as Lead. Sign-ups go from the browser only: Buildbase's
-server-side conversions cover money events, so a sign-up in a browser that
-blocks the pixel isn't counted.
+affiliate program) as Lead. Since Buildbase SDK 1.19.0 the SDK also
+reports each sign-up to Buildbase's server, which sends CompleteRegistration
+to Meta under the same event id, so a sign-up in a browser that blocks the
+pixel still counts. The server sends it after a yes to marketing; when the
+visitor was never asked, it follows the row's "Send when the buyer was
+never asked"; a no is never sent. The lead stays browser only.
 
 Meta's script host comes from the SDK's list (`TAG_SCRIPT_ORIGINS`);
 `www.facebook.com` is under `img-src https:` and in `connect-src`. A
