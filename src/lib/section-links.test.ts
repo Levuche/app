@@ -78,7 +78,16 @@ test('a YouTube section says what kind of link it was given', () => {
       'video',
       'https://www.youtube.com/playlist?list=PL123'
     ) ?? '',
-    /YouTube playlist\. Use the link of one video in it/
+    /YouTube list can’t play here\. Use a public playlist’s link/
+  );
+  // A playlist's own link plays it, from its first video (ui 0.25.0).
+  assert.equal(
+    problem(
+      'youtube-video',
+      'video',
+      'https://www.youtube.com/playlist?list=PLabcdefghijklmnop'
+    ),
+    null
   );
   assert.match(
     problem(

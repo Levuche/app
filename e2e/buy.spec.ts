@@ -390,8 +390,26 @@ test('a visitor pays what they want, between the least and the most', async ({
   await expect(box).toHaveAccessibleDescription('At least $5 Up to $50');
   await expectNoA11yViolations(page);
 
-  // Too little, or too much: drawn again with what to pay, and no checkout.
+  // The browser holds the box to the product's least and most (ui 0.25.0
+  // passes them as its min and max), so too little or too much isn't sent.
+  const outOfRange = () =>
+    box.evaluate((el: HTMLInputElement) => ({
+      under: el.validity.rangeUnderflow,
+      over: el.validity.rangeOverflow,
+    }));
+  await box.fill('2');
+  await press(page);
+  await expect(page).toHaveURL(buyUrl);
+  expect(await outOfRange()).toEqual({ under: true, over: false });
+  await box.fill('60');
+  expect(await outOfRange()).toEqual({ under: false, over: true });
+
+  // The server checks it too: sent anyway, too little or too much is drawn
+  // again with what to pay, and no checkout.
   const tryAmount = async (amount: string) => {
+    await box.evaluate((el: HTMLInputElement) => {
+      if (el.form) el.form.noValidate = true;
+    });
     await box.fill(amount);
     await press(page);
   };

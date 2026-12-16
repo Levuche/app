@@ -27,6 +27,7 @@ import {
   ticketsFor,
   tiktokEmbed,
   youtubeId,
+  youtubePlaylistId,
   type Embed,
   type EmbedService,
   type MessageChannel,
@@ -166,14 +167,15 @@ const shortLink = (own: EmbedService) =>
 
 /** What's wrong with a YouTube section's video link, or null. */
 function youtubeProblem(link: string): string | null {
-  if (youtubeId(link)) return null;
+  // ui 0.25.0 plays a playlist's own link from its first video.
+  if (youtubeId(link) || youtubePlaylistId(link)) return null;
   const host = hostOf(link);
   if (isHost(host, 'youtube.com', 'youtu.be')) {
     const path = safePath(link);
     if (/^\/(@|channel\/|c\/|user\/)/.test(path))
       return 'That’s a YouTube channel, not a video. For a channel, use a Social card.';
     if (path.startsWith('/playlist') || /[?&]list=/.test(link))
-      return 'That’s a YouTube playlist. Use the link of one video in it.';
+      return 'That YouTube list can’t play here. Use a public playlist’s link, or one video’s.';
   }
   const other = otherPlayer(link, 'youtube');
   if (other) return wrongService(other, 'youtube');
