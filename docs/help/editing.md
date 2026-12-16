@@ -223,7 +223,9 @@ in a pop-up. Open the video or song section, choose **More** and type a
 name in **Show in a pop-up**, such as `video`. Then point a link on your
 page to `#video`. On your live page the link opens the pop-up and the
 player plays right there: YouTube, Vimeo, Loom, TikTok, Instagram,
-Spotify, SoundCloud, Apple Music and Deezer. Nothing loads from those
+Spotify, SoundCloud, Apple Music, Deezer and Apple Podcasts, and a post
+from X or Threads shows there. A Twitch video opens on Twitch instead,
+since its player needs your page's address. Nothing loads from those
 sites until a visitor opens the pop-up. Closing it doesn't stop the sound,
 so a visitor opens it again to pause. The editor marks the section
 **Shows only in the pop-up a link to #video opens, and plays there on your

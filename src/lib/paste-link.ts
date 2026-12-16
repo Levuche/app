@@ -171,6 +171,25 @@ const PLAYERS: Record<
   },
   vimeo: { type: 'link-embed', label: 'Video', hint: 'Plays in your page' },
   loom: { type: 'link-embed', label: 'Video', hint: 'Plays in your page' },
+  // ui 0.25.0: the any-link section plays these too (app#12).
+  applepodcasts: {
+    type: 'link-embed',
+    label: 'Podcast player',
+    hint: 'Plays in your page',
+  },
+  // Twitch's player needs the page's address, which a live page (no
+  // script) can't fill in, so its button opens the video on Twitch there.
+  twitch: {
+    type: 'link-embed',
+    label: 'Twitch video',
+    hint: 'Opens on Twitch from your page',
+  },
+  x: { type: 'link-embed', label: 'Post from X', hint: 'Shows in your page' },
+  threads: {
+    type: 'link-embed',
+    label: 'Threads post',
+    hint: 'Shows in your page',
+  },
 };
 
 /**

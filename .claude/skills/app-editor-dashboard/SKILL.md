@@ -1727,7 +1727,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   agent's change, checked against the section as it will be
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
-  `PLAYERS` entry or a rule in `sectionFieldProblem`.
+  `PLAYERS` entry or a rule in `sectionFieldProblem`. `PLAYERS` in
+  `paste-link.ts` is a `Record<EmbedService, …>`, so each service ui adds
+  to `EMBED_SERVICES` fails the type check until it has an entry (ui
+  0.25.0 added Apple Podcasts, Twitch, X and Threads, all to `link-embed`).
 - A line under any setting (#755): `SettingNote` (`components/settings/setting-note.ts`)
   is a context of `(path) => { text, tone } | null`, tone `note`, `warning`
   or `problem`. `SectionSettings` provides it from its `settingNote` prop and

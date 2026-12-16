@@ -442,7 +442,7 @@ in the page's look, from its live version).
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
-media-src https:; object-src and frame-src <the nine players>; base-uri 'none'; form-action 'self'; frame-ancestors
+media-src https:; object-src and frame-src <the twelve players>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
 load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). `object-src` and `frame-src` name exactly
