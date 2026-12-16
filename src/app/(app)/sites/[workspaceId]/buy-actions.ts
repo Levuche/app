@@ -59,11 +59,64 @@ function done(workspaceId: string, feature: string, outcome: string): never {
 }
 
 /**
+ * What a buy may go ahead with: the add-on to buy, or the outcome that
+ * says why not (owned already, not known, not for sale…). The same checks
+ * for both ways a checkout starts: buyAddOn on the server and prepareBuy
+ * for the browser.
+ */
+async function checkBuy(
+  { paid, paidKnown, packs, noBadge }: SiteAccess,
+  workspaceId: string,
+  slug: string
+): Promise<{ offer: AddOn } | { outcome: string }> {
+  if (!isAddOnFeature(slug)) return { outcome: '' };
+  const pack = packOfFeature(slug);
+  if (pack) {
+    // Fail closed: what the page owns must be known before selling it more.
+    if (!packs.known) return { outcome: 'unknown' };
+    if (ownsPack(packs, pack)) return { outcome: 'owned' };
+  } else if (slug === DOMAIN_FEATURE) {
+    // A domain is for a page that can go live (#590). Renewing early is
+    // fine: Buildbase starts the next year when this one ends, and its
+    // cap (two held) refuses a third.
+    if (!paid) return { outcome: 'page-not-bought' };
+  } else if (slug === SITE_FEATURE) {
+    // Never sold twice: bought already, or not known (fail closed, as packs).
+    if (paid) return { outcome: 'already-paid' };
+    if (!paidKnown) return { outcome: 'unknown' };
+  } else if (slug === NO_BADGE_FEATURE) {
+    // Fail closed while what the page holds is unknown. Holding a year is
+    // fine: the next starts when it ends, and Buildbase's cap (two held)
+    // refuses a third, as for domains.
+    if (noBadge === null) return { outcome: 'unknown' };
+  }
+  const offer = await addOnFor(workspaceId, slug);
+  if (!offer?.purchasable) return { outcome: 'not-for-sale' };
+  return { offer };
+}
+
+type AddOn = NonNullable<Awaited<ReturnType<typeof addOnFor>>>;
+
+/** What Buildbase is asked for, from the server or from the browser. */
+function purchaseOf(workspaceId: string, slug: string, offer: AddOn) {
+  return {
+    offerSlug: offer.slug,
+    currency: offer.price?.currency,
+    successUrl: fromCheckout(workspaceId, slug, 'paid'),
+    cancelUrl: fromCheckout(workspaceId, slug, 'not-paid'),
+    metadata: { workspaceId, feature: slug },
+  };
+}
+
+/**
  * Opens Buildbase's checkout for the add-on that switches `slug` on (bound
  * by the form that calls it: `buyAddOn.bind(null, 'pack-media')`), and
  * comes back whether the creator pays or not. `slug` comes from the
  * browser, so only the page's own feature, the four packs' and the domain
- * year's are taken.
+ * year's are taken. Started here, the checkout carries none of the
+ * browser's tracking, so BuyForm uses it only where the Buildbase SDK isn't
+ * set up (sign-in not configured); everywhere else it starts the checkout
+ * in the browser after prepareBuy.
  */
 export const buyAddOn = siteAction(
   'buy',
@@ -75,48 +128,23 @@ export const buyAddOn = siteAction(
     // fast", and Stripe's checkout is in front of it anyway.
     limited: false,
   },
-  async (
-    { paid, paidKnown, packs, noBadge }: SiteAccess,
-    slug: string,
-    form: FormData
-  ): Promise<never> => {
+  async (access: SiteAccess, slug: string, form: FormData): Promise<never> => {
     // The page the guard loaded and checked.
     const workspaceId = fromForm(form);
-    if (!isAddOnFeature(slug)) redirect(`/sites/${workspaceId}`);
-    const pack = packOfFeature(slug);
-    if (pack) {
-      // Fail closed: what the page owns must be known before selling it more.
-      if (!packs.known) done(workspaceId, slug, 'unknown');
-      if (ownsPack(packs, pack)) done(workspaceId, slug, 'owned');
-    } else if (slug === DOMAIN_FEATURE) {
-      // A domain is for a page that can go live (#590). Renewing early is
-      // fine: Buildbase starts the next year when this one ends, and its
-      // cap (two held) refuses a third.
-      if (!paid) done(workspaceId, slug, 'page-not-bought');
-    } else if (slug === SITE_FEATURE) {
-      // Never sold twice: bought already, or not known (fail closed, as packs).
-      if (paid) done(workspaceId, slug, 'already-paid');
-      if (!paidKnown) done(workspaceId, slug, 'unknown');
-    } else if (slug === NO_BADGE_FEATURE) {
-      // Fail closed while what the page holds is unknown. Holding a year is
-      // fine: the next starts when it ends, and Buildbase's cap (two held)
-      // refuses a third, as for domains.
-      if (noBadge === null) done(workspaceId, slug, 'unknown');
+    const checked = await checkBuy(access, workspaceId, slug);
+    if ('outcome' in checked) {
+      if (!checked.outcome) redirect(`/sites/${workspaceId}`);
+      done(workspaceId, slug, checked.outcome);
     }
-
-    const offer = await addOnFor(workspaceId, slug);
-    if (!offer?.purchasable) done(workspaceId, slug, 'not-for-sale');
+    const { offer } = checked;
 
     let next: string;
     let why: string | null = null;
     try {
-      const answer = await bb.addOns.purchase(workspaceId, {
-        offerSlug: offer.slug,
-        currency: offer.price?.currency,
-        successUrl: fromCheckout(workspaceId, slug, 'paid'),
-        cancelUrl: fromCheckout(workspaceId, slug, 'not-paid'),
-        metadata: { workspaceId, feature: slug },
-      });
+      const answer = await bb.addOns.purchase(
+        workspaceId,
+        purchaseOf(workspaceId, slug, offer)
+      );
       next =
         answer.kind === 'checkout'
           ? answer.url
@@ -147,5 +175,58 @@ export const buyAddOn = siteAction(
       );
     }
     redirect(next);
+  }
+);
+
+/**
+ * What the browser needs to start a checkout itself (BuyForm): the request
+ * for the Buildbase SDK, and where to go after. Started in the browser, the
+ * SDK adds the visit's tracking (consent, the Meta and other ad ids, the
+ * page, the event id) to the Stripe session, so Buildbase's server sends
+ * the purchase to the ad networks as a website event, with the same id as
+ * the browser's own purchase event (docs/DEPLOY.md, Meta ads). Same guard
+ * and checks as buyAddOn; when they say no it answers only where to go.
+ */
+export type BuyPlan =
+  | { to: string }
+  | {
+      request: ReturnType<typeof purchaseOf>;
+      /** Where a checkout that needs no payment goes. */
+      paidTo: string;
+      /** Where a checkout that didn't open goes; `{why}` takes the tag. */
+      notBoughtTo: string;
+      notBoughtWhyTo: string;
+    };
+
+export const prepareBuy = siteAction(
+  'buy',
+  {
+    workspace: fromForm,
+    refused: (_whoCan, slug: string, form: FormData): BuyPlan => ({
+      to: backTo(fromForm(form), slug, 'not-allowed'),
+    }),
+    limited: false,
+  },
+  async (
+    access: SiteAccess,
+    slug: string,
+    form: FormData
+  ): Promise<BuyPlan> => {
+    const workspaceId = fromForm(form);
+    const checked = await checkBuy(access, workspaceId, slug);
+    if ('outcome' in checked) {
+      revalidatePath(`/sites/${workspaceId}`, 'layout');
+      return {
+        to: checked.outcome
+          ? backTo(workspaceId, slug, checked.outcome)
+          : `/sites/${workspaceId}`,
+      };
+    }
+    return {
+      request: purchaseOf(workspaceId, slug, checked.offer),
+      paidTo: backTo(workspaceId, slug, 'paid'),
+      notBoughtTo: backTo(workspaceId, slug, 'not-bought'),
+      notBoughtWhyTo: backTo(workspaceId, slug, 'not-bought&why={why}'),
+    };
   }
 );

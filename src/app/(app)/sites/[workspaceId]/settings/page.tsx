@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { TrackedSubmit } from '@/components/tracked-submit';
+import { CheckoutReturn } from '@/components/checkout-return';
 import { TrackOutcome } from '@/components/track-outcome';
 import { colorHex, isSafeHref, SCHEME_COLORS } from '@levuche/ui';
 import type { Metadata } from 'next';
@@ -380,6 +381,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={first(query.done)} />
+      <CheckoutReturn done={first(query.done)} />
       <main className="font-app flex w-full flex-1">
         {/* The settings menu, docked beside the content from 1024 px
               (#912), as the Settings board draws it. */}

@@ -4,6 +4,7 @@ import { AgentChangeList } from '@/components/agent-change-list';
 import { TeammatesNote } from '@/components/teammates-note';
 import { teammatesAtWork } from '@/lib/saved-part';
 import { BuyButton } from '@/components/buy-button';
+import { CheckoutReturn } from '@/components/checkout-return';
 import { TrackOutcome } from '@/components/track-outcome';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
@@ -56,7 +57,7 @@ import { addOnFor, database, getSite, SITE_PUBLISH } from '@/lib/sites';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
-import { buyAddOn } from '../buy-actions';
+import { BuyForm } from '../buy-form';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
 import { WhatChanged } from './what-changed';
@@ -282,8 +283,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
           Ask an admin of this page to buy it. Then you can publish.
         </p>
       ) : offer?.purchasable && offer.price && cost ? (
-        <form
-          action={buyAddOn.bind(null, SITE_FEATURE)}
+        <BuyForm
+          feature={SITE_FEATURE}
+          workspaceId={workspaceId}
           className="flex flex-col gap-2"
         >
           {hidden}
@@ -298,7 +300,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
             You pay on a secure checkout page, then come back here to publish.
             Your receipt is kept in Settings, under Payment.
           </p>
-        </form>
+        </BuyForm>
       ) : (
         <p className="m-0">{whyNotForSale(offer)}</p>
       )}
@@ -318,6 +320,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
   return (
     <>
       <TrackOutcome workspaceId={workspaceId} done={doneNow} />
+      <CheckoutReturn done={doneNow} />
       <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-4 p-4 md:p-6">
         <ScreenHeader
           title="Publish"

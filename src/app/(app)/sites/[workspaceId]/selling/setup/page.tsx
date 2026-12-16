@@ -23,7 +23,7 @@ import { site as levuche } from '@/lib/site';
 import { addOnFor, getSite } from '@/lib/sites';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
-import { buyAddOn } from '../../buy-actions';
+import { BuyForm } from '../../buy-form';
 import { agreeOnStart } from '../actions';
 import { productsOnPage, startSellingFor } from '../load';
 import { ProductsTable } from '../products-table';
@@ -320,8 +320,9 @@ export default async function StartSellingPage({
         <Step step="buyPage" start={start}>
           <p className="m-0">{STEP.buyPage.body}</p>
           {offer?.purchasable && offer.price ? (
-            <form
-              action={buyAddOn.bind(null, SITE_FEATURE)}
+            <BuyForm
+              feature={SITE_FEATURE}
+              workspaceId={workspaceId}
               className="flex flex-col gap-2"
             >
               <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -333,7 +334,7 @@ export default async function StartSellingPage({
                 {STEP.buyPage.button(formatPrice(offer.price))}
               </BuyButton>
               <p className={hint}>{STEP.buyPage.note}</p>
-            </form>
+            </BuyForm>
           ) : (
             <Link
               href={paths.buy}

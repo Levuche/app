@@ -792,7 +792,7 @@ so Home still draws when stats can't be read.
   once, refused without the add-on), "Paid until <date>" (`badgeShown().until`,
   from the held rows like domains' `paidUntilFrom`) and "Renew for another
   year" while Buildbase still sells one (one-time 365-day offer, two held at
-  most); without it "Hide the badge for $X a year" (buyAddOn,
+  most); without it "Hide the badge for $X a year" (`BuyForm`,
   `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
   adds ", no badge" when hidden.
   Then **More**, closed, holding
@@ -831,7 +831,7 @@ so Home still draws when stats can't be read.
 A screen of its own under the Settings tab (owner's ask, 8 Dec 2026),
 opened from Settings' "Your own domain" row and Home's lapsed notice.
 States (`data-domain-state`): `not-bought`, `no-domain`, `checking`,
-`pointing`, `live`, `lapsed`. Buy and Renew use `buyAddOn('domain')`
+`pointing`, `live`, `lapsed`. Buy and Renew use `BuyForm` with `feature="domain"`
 (`buy`), which returns to `?done=paid|not-paid|...`; Add, Check again and
 Remove use `siteAction('manage')` in `domain/actions.ts`. A form that
 disappears with its state (Remove) redirects with `?done=removed` so the
@@ -2331,20 +2331,37 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   production's Buildbase environment or at production's app address; tests
   in `current.test.ts` and `start-selling.test.ts`.
 
-The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): a
-plain submit for `buyAddOn.bind(null, 'site')` that also sends the analytics event
-`checkout_opened` (`value` in major units from `priceValue`, `currency`).
-It is disabled while its form is pending (`useFormStatus`) and reads
-"Opening checkout…", so a double press opens one checkout, not two.
-The checkout starts on the server, so the Buildbase SDK's own
-`checkout_started` never fires for it; keep this event, it's the second
-step of the staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never
-a name, email or page address.
+The buy box's button is `BuyButton` (`src/components/buy-button.tsx`): the
+submit inside `BuyForm` for the `site` add-on that also sends the analytics
+event `checkout_opened` (`value` in major units from `priceValue`,
+`currency`). It is disabled while its form is pending (`useFormStatus`,
+which covers BuyForm's own async action too) and reads "Opening checkout…",
+so a double press opens one checkout, not two. Keep this event even though
+the SDK now sends its own `checkout_started`: it's the second step of the
+staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never a name, email
+or page address.
 
 ## Buying: the page and section packs (`buy-actions.ts`, #196)
 
-- One server action, `buyAddOn(slug, form)`, bound per form
-  (`buyAddOn.bind(null, 'pack-media')`). The slug comes from the browser,
+- Every buy form is `BuyForm` (`buy-form.tsx`, `feature` and `workspaceId`
+  props, a hidden `workspaceId` field and a submit inside). It starts the
+  checkout in the browser: `prepareBuy(slug, form)` runs the guard and
+  checks below on the server and answers either `{ to }` (where a refusal
+  goes) or the add-on request, then the SDK's `usePurchaseAddOn` opens
+  Stripe (`redirect: false`, then `window.location.assign`). Started there,
+  the Stripe session carries the SDK's `bb_` tracking (consent, Meta's
+  `fbp`/`fbc`, page URL, device, `bb_event_id`), so Buildbase's server sends
+  the Purchase to Meta as a website event, deduplicated with the browser's
+  (Dec 16 2026: started on the server it went as `system_generated` with no
+  browser ids, so Meta couldn't tie the sale to an ad). Don't go back to a
+  plain `<form action={buyAddOn…}>`. `buyAddOn` stays only as BuyForm's
+  fallback when sign-in isn't configured (no SDK provider).
+  `CheckoutReturn` (`src/components/checkout-return.tsx`) calls
+  `useCheckoutCompleted` on the return pages (Publish, Settings, Domain)
+  for `done=paid|pack-paid|badge-paid`; the SDK sends the browser Purchase
+  once Buildbase confirms it, once per checkout.
+- The checks are `checkBuy` in `buy-actions.ts`, shared by `buyAddOn` and
+  `prepareBuy`. The slug comes from the browser,
   so only `site` and the four `pack-<name>` features are taken
   (`isAddOnFeature`). The offer is found by the feature it grants
   (`addOnOffer`, `addOnFor`), never by slug, name or price; prices live in
@@ -2360,7 +2377,7 @@ a name, email or page address.
   the page bought ("Your payment is being confirmed", "There's nothing
   more to pay", no Buy button); or `cant-check` when Buildbase sent no
   composed entitlement (`getSite().paidKnown`, `entitlementIsKnown`), so
-  nothing is sold. `buyAddOn` refuses a bought page with
+  nothing is sold. `checkBuy` refuses a bought page with
   `done=already-paid` and an unknown one with `done=unknown`, both saying
   nothing was charged. e2e covers both boxes in `publish.spec.ts`.
 - Owned packs come from `getSite().packs` (`ownedPacks` in
@@ -2376,7 +2393,7 @@ a name, email or page address.
 - Settings > Section packs (`section-packs.tsx`, row `packs`) lists each
   pack, owned or with its price and "Buy the [Pack] pack for [price]"
   (admins) or "Ask an admin of this page to buy it." Its Buy is a plain
-  submit, not `BuyButton`: `checkout_opened` counts pages only, for the
+  submit inside `BuyForm`, not `BuyButton`: `checkout_opened` counts pages only, for the
   staff funnel.
 - `src/lib/packs.ts` has no Buildbase client and no @levuche/ui, so the
   editor's client code imports it; keep `featureState` out of it (it

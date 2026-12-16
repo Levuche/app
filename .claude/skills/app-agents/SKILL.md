@@ -140,7 +140,7 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   its `run` refuses unless `actor.via` is 'dashboard', and the confirm
   action redirects the creator to the checkout and keeps the request's
   outcome without its address (`keptOutcome`). `buy_section_pack` takes
-  an `http(s)` checkout address, as Settings > Section packs (`buyAddOn`)
+  an `http(s)` checkout address, as Settings > Section packs (`BuyForm`)
   does, because the e2e stand-in's checkout is `http://localhost:3101`;
   `buy_site` still takes https only, so it can't be confirmed in e2e.
 - **Every draft change is recorded**: a section tool that saves calls

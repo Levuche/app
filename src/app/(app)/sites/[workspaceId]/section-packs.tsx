@@ -2,7 +2,7 @@ import { LockIcon } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
 import { packFeature, type PackShown } from '@/lib/packs';
 import { packSections } from '@/lib/section-menu';
-import { buyAddOn } from './buy-actions';
+import { BuyForm } from './buy-form';
 
 /** "Growth pack and Media pack". */
 const listed = (names: string[]) =>
@@ -22,7 +22,7 @@ export function packsValue(shown: readonly PackShown[]) {
 /**
  * Settings > Section packs (#196): the packs this page owns and the ones it
  * can buy, each with what's in it and its price from Buildbase. Only those
- * who manage the page's billing see Buy; buyAddOn checks again. A plain
+ * who manage the page's billing see Buy; the server checks again (prepareBuy). A plain
  * submit, not BuyButton, so the staff funnel's checkout_opened counts
  * pages only. If what the page owns can't be read, nothing is offered.
  */
@@ -76,8 +76,9 @@ export function SectionPacks({
               </p>
               {!one.owned && one.price ? (
                 canBuy ? (
-                  <form
-                    action={buyAddOn.bind(null, packFeature(one.pack))}
+                  <BuyForm
+                    feature={packFeature(one.pack)}
+                    workspaceId={workspaceId}
                     className="flex flex-col gap-2"
                   >
                     <input
@@ -91,7 +92,7 @@ export function SectionPacks({
                     >
                       Buy the {one.name} for {one.price}
                     </button>
-                  </form>
+                  </BuyForm>
                 ) : (
                   <p className="text-app-small m-0">
                     Ask an admin of this page to buy it.

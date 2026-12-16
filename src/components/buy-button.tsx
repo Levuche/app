@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 
 /**
- * The submit button that opens the checkout for a page. The checkout is started on the server (buyAddOn), where the Buildbase SDK can't see it, so
- * this reports `checkout_opened` itself: the step between "page created" and
+ * The submit button that opens the checkout for a page, inside BuyForm. The
+ * SDK reports the checkout to the ad networks; this reports `checkout_opened`: the step between "page created" and
  * "paid" in the staff funnel (docs/FUNNEL.md). Like every analytics event it
  * reaches only the tags the visitor's cookie choice allows, and carries no
  * name, email or page address.
