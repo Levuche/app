@@ -1010,6 +1010,55 @@ test('headings and subheadings take a colour of their own', () => {
   assert.equal(designTheme(dark).subheadingColor, undefined);
 });
 
+test('a page that follows the device has heading colours for each version', () => {
+  let design = withScheme(lookDesign('clean'), 'auto');
+  assert.equal(design.scheme, 'auto');
+  // The light version's maroon doesn't read on the dark page, but it's
+  // checked on the light one alone, so it's kept.
+  assert.equal(headingColorProblem(design, '#9A3E16', 'light'), null);
+  assert.equal(headingColorProblem(design, '#9A3E16', 'dark')?.version, 'dark');
+  design = withHeadingColor(design, 'heading', '#9A3E16', 'light');
+  assert.equal(designHeadingColor(design, 'heading', 'light'), '#9a3e16');
+  assert.equal(designHeadingColor(design, 'heading', 'dark'), null);
+  // A dark colour too dark to read there isn't kept; a light one is.
+  assert.equal(withHeadingColor(design, 'heading', '#9A3E16', 'dark'), design);
+  design = withHeadingColor(design, 'heading', '#F2A97E', 'dark');
+  design = withHeadingColor(design, 'subheading', '#1F4E79', 'light');
+  assert.equal(designHeadingColor(design, 'heading', 'dark'), '#f2a97e');
+  assert.equal(designHeadingColor(design, 'heading', 'light'), '#9a3e16');
+  const theme = designTheme(readDesign(design));
+  assert.equal(theme.headingColor, '#9a3e16');
+  assert.equal(theme.darkHeadingColor, '#f2a97e');
+  assert.equal(theme.subheadingColor, '#1f4e79');
+  // No dark colour of its own: the dark version's text colour, not the
+  // light version's blue, which was never checked on it.
+  assert.equal(
+    theme.darkSubheadingColor,
+    designColors(design, 'dark').text ?? '#f4f4f8'
+  );
+  const style = siteThemeStyle(theme) as Record<string, string>;
+  assert.equal(style['--site-light-heading-color'], '#9a3e16');
+  assert.equal(style['--site-dark-heading-color'], '#f2a97e');
+  // Back to the text colour in one version, the other stays.
+  const back = withHeadingColor(design, 'heading', null, 'dark');
+  assert.equal(back.darkHeadingColor, undefined);
+  assert.equal(back.headingColor, '#9a3e16');
+  // A light or dark page has no dark version's colours, from a save or a
+  // change of scheme.
+  assert.equal(
+    readDesign({ darkHeadingColor: '#f2a97e' }).darkHeadingColor,
+    undefined
+  );
+  const light = withScheme(design, 'light');
+  assert.equal(light.darkHeadingColor, undefined);
+  assert.equal(designHeadingColor(light, 'heading', 'dark'), '#9a3e16');
+  assert.equal(designTheme(light).darkHeadingColor, undefined);
+  // A new look clears every one.
+  const moved = withLook(design, 'bold');
+  assert.equal(moved.headingColor, undefined);
+  assert.equal(moved.darkHeadingColor, undefined);
+});
+
 test('a section’s own colour for words set apart has to read on it', () => {
   const draft = (highlightColor: string) =>
     ({

@@ -1002,7 +1002,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `designHeadingColor`, `withHeadingColor(design, kind, colour)` and
   `headingColorProblem` (ui's `headingColorIssue`). ui draws them only on
   headings without a colour of their own, outside cards with their own
-  fill, coloured tones and sections with their own colours. A section's own `highlightColor`
+  fill, coloured tones and sections with their own colours. On an `auto`
+  page each version has its own (ui 0.27.0's `darkHeadingColor`,
+  `darkSubheadingColor`): the field takes the "Colours for" version
+  (`version` on every helper, keyed by version so a refusal resets), and
+  `designTheme` gives a dark version with none of its own its text colour,
+  because ui would otherwise carry over the light colour, checked on light
+  only. `withScheme` drops the dark ones off `auto`. A section's own `highlightColor`
   (in `LOOK_NAMES`) is checked on its tone in `publishProblems`; and
   "Movement" (`[data-design-motion]`, C12: "How
   sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's

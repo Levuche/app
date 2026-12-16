@@ -126,7 +126,12 @@ base), the creator's policy links from `snapshot.legal`, then small print
 "Made with Levuche", Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
 or dev.levuche.com on dev; can't be removed) and "Report this page"
-(`${APP_URL}/report/<handle>`, `nofollow`).
+(`${APP_URL}/report/<handle>`, `nofollow`). The footer's own words (the
+policy kinds' names, "Made with Levuche", Levuche's links, "Report this
+page") come from ui's page words (`usePageWords('props')`, through
+`inPageLanguage` and `levucheLegal(website, words)` in `src/lib/legal.ts`);
+the creator's own titles stay as written. They are English until the page
+gets its language's words (`<CreatorTheme words>`, app #280).
 See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 `X-Levuche-Cache: hit`. A publish or rollback changes the version, so

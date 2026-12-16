@@ -381,15 +381,19 @@ export function DesignPanel({
             onDesign={onDesign}
           />
           <HeadingColorField
+            key={`heading-${shownVersion}`}
             kind="heading"
             design={design}
+            version={shownVersion}
             fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
             readOnly={readOnly}
             onDesign={onDesign}
           />
           <HeadingColorField
+            key={`subheading-${shownVersion}`}
             kind="subheading"
             design={design}
+            version={shownVersion}
             fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
             readOnly={readOnly}
             onDesign={onDesign}
@@ -1151,18 +1155,21 @@ const HEADING_COLOR_WORDS: Record<
 function HeadingColorField({
   kind,
   design,
+  version,
   fallback,
   readOnly,
   onDesign,
 }: {
   kind: HeadingColorKind;
   design: PageDesign;
+  /** On a page that follows the device, the version being changed. */
+  version: DesignVersion;
   fallback: string;
   readOnly: boolean;
   onDesign: (design: PageDesign) => void;
 }) {
   const [refused, setRefused] = useState<string | null>(null);
-  const own = designHeadingColor(design, kind);
+  const own = designHeadingColor(design, kind, version);
   const words = HEADING_COLOR_WORDS[kind];
   return (
     <div className="flex flex-col gap-2" data-design-heading-colour={kind}>
@@ -1174,7 +1181,7 @@ function HeadingColorField({
         presets={[]}
         presetsLabel={`Ready colours for ${words.plural}`}
         onChange={(hex) => {
-          const problem = headingColorProblem(design, hex);
+          const problem = headingColorProblem(design, hex, version);
           if (problem) {
             setRefused(
               `${hex} reads at ${problem.ratio} to 1 on your ${design.scheme === 'auto' ? `${problem.version} ` : ''}page, and ${words.plural} need ${problem.needed} to 1. Try a ${problem.version === 'dark' ? 'lighter' : 'darker'} shade.`
@@ -1182,7 +1189,7 @@ function HeadingColorField({
             return;
           }
           setRefused(null);
-          onDesign(withHeadingColor(design, kind, hex));
+          onDesign(withHeadingColor(design, kind, hex, version));
         }}
         note={refused ?? (own ? undefined : words.unset)}
         noteAction={
@@ -1192,7 +1199,7 @@ function HeadingColorField({
               className={buttonClasses('quiet', 'self-start px-3')}
               onClick={() => {
                 setRefused(null);
-                onDesign(withHeadingColor(design, kind, null));
+                onDesign(withHeadingColor(design, kind, null, version));
               }}
             >
               {words.reset}

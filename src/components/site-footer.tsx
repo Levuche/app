@@ -1,6 +1,11 @@
-import { CreatorFooter, isSafeHref } from '@levuche/ui';
+import { CreatorFooter, isSafeHref, usePageWords } from '@levuche/ui';
 import { footerProps, readFooter } from '@/lib/footer';
-import { customLinks, legalLinks, levucheLegal } from '@/lib/legal';
+import {
+  customLinks,
+  inPageLanguage,
+  legalLinks,
+  levucheLegal,
+} from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
 import {
   levucheLink,
@@ -38,6 +43,9 @@ const legalSlot = (href: string): LevucheLinkSlot => {
  * policy, which a creator can't take off, and "Report this page" (#33)
  * where `report` gives its address. Goes inside the creator's theme
  * (CreatorPage's `footer`), on the live page and the private preview.
+ * Its own words (the policy kinds' names, "Made with Levuche", Levuche's
+ * policies and "Report this page") come from ui's page words in the page's
+ * language; the creator's own titles stay as they wrote them.
  */
 export function SiteFooter({
   legal,
@@ -87,6 +95,7 @@ export function SiteFooter({
   const ownHosts = hostOf(base);
   const tag = <T extends { href: string }>(links: T[]) =>
     tagLinks ? tagFooterLinks(links, ownHosts, handle) : links;
+  const words = usePageWords('props');
   const footer = footerProps(readFooter(legal), base);
   return (
     <CreatorFooter
@@ -95,7 +104,7 @@ export function SiteFooter({
       links={tag(
         footerPolicyLinks(
           policies,
-          legalLinks(legal, isSafeHref),
+          inPageLanguage(legalLinks(legal, isSafeHref), words),
           base,
           customLinks(legal, isSafeHref)
         )
@@ -103,9 +112,9 @@ export function SiteFooter({
       credit={
         <span className="flex flex-wrap items-center gap-x-3">
           <a href={own(website, 'made_with')} className={small}>
-            Made with Levuche
+            {words.madeWith}
           </a>
-          {levucheLegal(website).map((link) => (
+          {levucheLegal(website, words).map((link) => (
             <a
               key={link.href}
               href={own(link.href, legalSlot(link.href))}
@@ -116,7 +125,7 @@ export function SiteFooter({
           ))}
           {report ? (
             <a href={own(report, 'report')} rel="nofollow" className={small}>
-              Report this page
+              {words.reportPage}
             </a>
           ) : null}
         </span>
