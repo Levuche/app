@@ -27,6 +27,7 @@ import {
   type BuildbaseFeeRule,
   type StripeFeeEstimate,
   readFeeRule,
+  STRIPE_ESTIMATE_DEFAULT,
 } from './fees.ts';
 
 /** The schedule as levuche.com/fees reads it (website `FeeSchedule`). */
@@ -51,16 +52,9 @@ export const SCHEDULE_EXAMPLES: ScheduleExamples = {
   amountsMinor: [500, 1000, 2500, 5000, 10000],
 };
 
-/**
- * Stripe's US card rate as levuche.com/fees estimates it: 2.9% + 30 cents
- * (stripe.com/pricing, read 15 Dec 2026). It varies by card and country, so
- * the page calls it an estimate.
- */
-export const SCHEDULE_STRIPE_ESTIMATE: StripeFeeEstimate = {
-  percentBps: 290,
-  fixedMinor: 30,
-  currency: 'usd',
-};
+/** Stripe's estimate levuche.com/fees uses: the app's one default. */
+export const SCHEDULE_STRIPE_ESTIMATE: StripeFeeEstimate =
+  STRIPE_ESTIMATE_DEFAULT;
 
 /** How long the fee rule lookup may take before the route gives up. */
 const TIMEOUT_MS = 4000;

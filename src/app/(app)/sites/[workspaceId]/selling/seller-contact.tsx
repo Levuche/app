@@ -45,7 +45,6 @@ export function SellerContactForm({
     >
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <SeenField value={seen} />
-      <p className="m-0">{WORDS.lead}</p>
       {!canManage ? (
         <p className={hint} data-seller-contact-read-only>
           {WORDS.readOnly}

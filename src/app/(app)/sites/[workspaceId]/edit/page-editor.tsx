@@ -138,6 +138,7 @@ import {
   publishLabel,
   SellingCantCheck,
   sellingBlocks,
+  SellingBanner,
   SellingLines,
   SellingSummary,
 } from '@/components/selling-publish';
@@ -1910,6 +1911,14 @@ export function PageEditor({
 
       {notice}
 
+      {/* The one selling banner (#1037): the count opens Publish's list. */}
+      {readOnly || !canPublish || publishing.showcase ? null : (
+        <SellingBanner
+          check={sellingCheck}
+          onOpen={() => publishSheet.current?.showModal()}
+        />
+      )}
+
       {setup && !readOnly && !publishing.published ? (
         <SetupStrip
           workspaceId={workspaceId}
@@ -2829,6 +2838,18 @@ export function PageEditor({
                     ? publishLabel(sellingCheck, publishWord)
                     : 'Saving your last change…'}
                 </PressOnce>
+                {published ? (
+                  <p className="text-lv-text-2 text-app-small m-0">
+                    Don’t want some of these changes?{' '}
+                    <Link
+                      href={`/sites/${workspaceId}/publish#changes`}
+                      className="text-lv-link font-semibold underline-offset-4 hover:underline"
+                    >
+                      See what changed on Publish
+                    </Link>
+                    , where you can discard any or all of them.
+                  </p>
+                ) : null}
               </form>
             )}
           </Sheet>

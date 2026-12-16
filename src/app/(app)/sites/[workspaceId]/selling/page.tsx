@@ -1,451 +1,165 @@
-import { SALE_SPLIT_LABELS, SaleSplit } from '@levuche/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { BuyButton } from '@/components/buy-button';
-import { CheckIcon } from '@/components/app-icons';
-import { formatPrice, priceValue, SITE_FEATURE } from '@/lib/billing';
-import { buttonClasses } from '@/lib/button';
-import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
-import { feeExample, readFeeExample } from '@/lib/selling/fee-example';
-import { readStripeEstimate } from '@/lib/selling/fees';
-import { sellingPaths } from '@/lib/selling/gates';
 import {
-  START_STEPS,
-  type StartSelling,
-  type StartStep,
-} from '@/lib/selling/start-selling';
-import type { StartAgreeOutcome } from '@/lib/selling/start-agree';
-import { sellingVisible } from '@/lib/selling/switches';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/data-table';
+import { LocalTime } from '@/components/local-time';
+import { buildbase } from '@/lib/buildbase-config';
+import { currentSessionId } from '@/lib/buildbase';
+import { readAllSales } from '@/lib/selling';
+import { sellingPaths } from '@/lib/selling/gates';
+import { ORDER_WORDS } from '@/lib/selling/order-words';
+import { orderNumber } from '@/lib/selling/orders-view';
+import type { SaleDetail } from '@/lib/selling/sales';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
-import { site as levuche } from '@/lib/site';
-import { addOnFor, getSite } from '@/lib/sites';
-import { WaitingRequests } from '@/components/waiting-requests';
-import { waitingRequests } from '@/lib/waiting-requests';
-import { buyAddOn } from '../buy-actions';
-import { agreeOnStart } from './actions';
-import { DownloadFiles } from './download-files';
-import { startSellingFor } from './load';
-import { SellerPayments, SellerProducts } from './seller-screens';
+import { getSite } from '@/lib/sites';
+import { CantCheck, SellingFrame, SetupPending, sellingScreen } from './screen';
+import { SellerFigures } from './seller-screens';
 
-const WORDS = CREATOR_SELLING_WORDS.startSelling;
-const STEP = WORDS.steps;
-const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
-const OUTCOMES = Object.keys(WORDS.outcome) as StartAgreeOutcome[];
-
+const AREA = CREATOR_SELLING_WORDS.area;
+const STEPS = CREATOR_SELLING_WORDS.startSelling.steps;
+const COLUMNS = CREATOR_SELLING_WORDS.ordersTable.columns;
+/** Orders the Overview lists. */
+const LATEST = 5;
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
-const hint = 'text-lv-text-2 text-app-small m-0';
-const sellerTermsHref = `${levuche.websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
-const levucheTermsHref = `${levuche.websiteUrl}/terms`;
 
-type Props = {
-  params: Promise<{ workspaceId: string }>;
-  searchParams: Promise<{ done?: string | string[] }>;
-};
+type Props = { params: Promise<{ workspaceId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { site } = await getSite((await params).workspaceId);
-  return { title: `${WORDS.pageTitle}: ${site.name}` };
-}
-
-/** The page around each state: a title and what's said. */
-function Frame({ children }: { children: ReactNode }) {
-  return (
-    <main
-      data-start-selling
-      className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6"
-    >
-      <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
-        {WORDS.title}
-      </h1>
-      {children}
-    </main>
-  );
+  return { title: `${AREA.screens.overview.name}: ${site.name}` };
 }
 
 /**
- * The Seller terms as published, as plain text: a line starting with #
- * is a heading, lines starting with - or * a list, anything else a
- * paragraph. Nothing in the doc becomes HTML.
+ * Selling > Overview (#1065): the seller's figures, the latest orders,
+ * and what's left of Start selling while anything is. A page that can't
+ * sell yet says what's still to set up, with a button to carry on.
  */
-function TermsText({ body }: { body: string }) {
-  const blocks = body
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-  const plain = (line: string) => line.replace(/\*\*|__/g, '');
-  return (
-    <div className="flex flex-col gap-3">
-      {blocks.map((block, at) => {
-        const lines = block.split('\n').map((line) => line.trim());
-        if (/^#{1,6}\s/.test(lines[0]))
-          return (
-            <h3 key={at} className="text-app-body m-0 font-semibold">
-              {plain(lines[0].replace(/^#{1,6}\s+/, ''))}
-            </h3>
-          );
-        if (lines.every((line) => /^[-*]\s/.test(line)))
-          return (
-            <ul key={at} className="m-0 flex list-disc flex-col gap-1 ps-6">
-              {lines.map((line, one) => (
-                <li key={one}>{plain(line.replace(/^[-*]\s+/, ''))}</li>
-              ))}
-            </ul>
-          );
-        return (
-          <p key={at} className="m-0">
-            {plain(lines.join(' '))}
-          </p>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One step: its number and title, ticked once done, open while it's to do. */
-function Step({
-  step,
-  start,
-  children,
-}: {
-  step: StartStep;
-  start: StartSelling;
-  children?: ReactNode;
-}) {
-  const at = START_STEPS.indexOf(step);
-  const done = start.steps[at].done;
-  const current = start.current === step;
-  return (
-    <li
-      id={step}
-      data-step={step}
-      data-step-state={done ? 'done' : current ? 'current' : 'later'}
-      aria-current={current ? 'step' : undefined}
-      className="border-lv-line bg-lv-surface rounded-app-lg p-card flex scroll-mt-4 flex-col gap-3 border"
-    >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className={`flex size-8 shrink-0 items-center justify-center rounded-full border font-semibold ${
-            done
-              ? 'bg-lv-success border-lv-success text-white'
-              : current
-                ? 'border-lv-text'
-                : 'border-lv-line text-lv-text-2'
-          }`}
-        >
-          {done ? <CheckIcon /> : at + 1}
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <span className={hint}>
-            {WORDS.stepOf(at + 1, START_STEPS.length)}
-          </span>
-          <h2 className="text-app-heading m-0 font-semibold">
-            {done ? STEP[step].done : STEP[step].title}
-          </h2>
-        </div>
-      </div>
-      {current ? children : null}
-    </li>
-  );
-}
-
-/**
- * Start selling (#187): the checklist the page's owner works through once
- * to sell from it, each step ticked when done: buy the page, agree to the
- * Seller terms, set up payments with Stripe, add the policies, add a
- * first product. Only the owner sees it (`connectPayouts`, decided in
- * #431); anyone else is told to ask them. Everything is read fresh and
- * fails closed: if anything didn't answer, nothing is ticked or offered.
- */
-export default async function StartSellingPage({
-  params,
-  searchParams,
-}: Props) {
+export default async function SellingOverview({ params }: Props) {
   const { workspaceId } = await params;
-  const access = await getSite(workspaceId);
-  const { site, allows, ownerName, paid, isOwner } = access;
-  const paths = sellingPaths(workspaceId);
-  // Selling requests from agents (#786), first as the next step: Seller
-  // terms and payments wait on the owner, what's on sale on an owner or
-  // admin. A teammate whose agent asked sees who it waits on.
-  const selling = async () =>
-    (
-      await waitingRequests([
-        { workspaceId, seat: { isOwner, canSell: allows('sell') } },
-      ])
-    ).filter((item) => item.group === 'selling');
-
-  if (!sellingVisible(site, process.env))
+  const { start, pending } = await sellingScreen(workspaceId);
+  if (pending && start)
     return (
-      <Frame>
-        <p className="m-0 max-w-180" data-not-open>
-          {WORDS.notOpen}
-        </p>
-      </Frame>
+      <SellingFrame tab="overview">
+        <SetupPending workspaceId={workspaceId} tab="overview" start={start} />
+      </SellingFrame>
     );
-  if (!allows('connectPayouts'))
-    return (
-      <Frame>
-        <div className="flex max-w-180 flex-col gap-2" data-ask-owner>
-          <p className="m-0 font-semibold">
-            {WORDS.noBillingRights.title(ownerName)}
-          </p>
-          <p className="text-lv-text-2 m-0">{WORDS.noBillingRights.body}</p>
-        </div>
-        <WaitingRequests
-          id="selling-requests"
-          title="What your AI agent asked"
-          items={await selling()}
-        />
-      </Frame>
-    );
-
-  const start = await startSellingFor(access);
-  if (!start)
-    return (
-      <Frame>
-        <p role="alert" className="m-0 max-w-180" data-cant-check>
-          {WORDS.cantCheck}
-        </p>
-      </Frame>
-    );
-
-  const done = (await searchParams).done;
-  const said = OUTCOMES.find(
-    (one) => one === (Array.isArray(done) ? done[0] : done)
-  );
-  const offer =
-    start.current === 'buyPage' && !paid && allows('buy')
-      ? await addOnFor(workspaceId, SITE_FEATURE)
-      : null;
-  const example =
-    start.current === 'sellerTerms' && start.fee
-      ? feeExample(
-          readFeeExample(process.env.SELLING_FEE_EXAMPLE),
-          start.fee.rule,
-          readStripeEstimate(process.env.STRIPE_FEE_ESTIMATE)
-        )
-      : null;
-  const terms = start.terms?.state === 'ready' ? start.terms : null;
-  const asks = await selling();
-
+  const left = (start?.steps ?? []).filter((one) => !one.done);
+  let latest: SaleDetail[] | null = null;
+  try {
+    latest = (
+      await readAllSales({
+        serverUrl: buildbase.serverUrl,
+        sessionId: await currentSessionId(),
+        workspaceId,
+        max: LATEST,
+      })
+    ).orders.slice(0, LATEST);
+  } catch (error) {
+    console.error('selling overview: latest orders', error);
+  }
+  const orders = sellingPaths(workspaceId).sellingOrders;
   return (
-    <Frame>
-      <p className="m-0 max-w-180 font-semibold">{WORDS.lead}</p>
-      {said ? (
-        <p
-          role={said === 'agreed' ? 'status' : 'alert'}
-          data-agree-outcome={said}
-          className="m-0 max-w-180 font-semibold"
+    <SellingFrame tab="overview">
+      {!start ? <CantCheck /> : null}
+      {left.length ? (
+        <section
+          data-selling-left
+          className="bg-lv-surface-2 rounded-app-md flex flex-col gap-2 px-4 py-3"
         >
-          {WORDS.outcome[said]}
-        </p>
-      ) : null}
-
-      <div className="max-w-2xl empty:hidden">
-        <WaitingRequests
-          id="selling-requests"
-          title="Next: an AI agent asks"
-          items={asks}
-        />
-      </div>
-
-      {start.current === null ? (
-        <div
-          data-ready
-          className="border-lv-success bg-lv-surface rounded-app-lg p-card flex max-w-180 flex-col gap-3 border"
-        >
-          <p className="m-0 font-semibold">{WORDS.ready.line}</p>
-          <Link
-            href={`/sites/${workspaceId}/edit`}
-            className={buttonClasses('primary', 'self-start')}
-          >
-            {WORDS.ready.button}
-          </Link>
-        </div>
-      ) : null}
-
-      <ol
-        aria-label={WORDS.stepsLabel}
-        className="m-0 flex max-w-180 list-none flex-col gap-4 p-0"
-      >
-        <Step step="buyPage" start={start}>
-          <p className="m-0">{STEP.buyPage.body}</p>
-          {offer?.purchasable && offer.price ? (
-            <form
-              action={buyAddOn.bind(null, SITE_FEATURE)}
-              className="flex flex-col gap-2"
-            >
-              <input type="hidden" name="workspaceId" value={workspaceId} />
-              <BuyButton
-                className={buttonClasses('primary', 'self-start')}
-                value={priceValue(offer.price)}
-                currency={offer.price.currency}
-              >
-                {STEP.buyPage.button(formatPrice(offer.price))}
-              </BuyButton>
-              <p className={hint}>{STEP.buyPage.note}</p>
-            </form>
-          ) : (
-            <Link
-              href={paths.buy}
-              className={buttonClasses('primary', 'self-start')}
-            >
-              {STEP.buyPage.fromPublish}
-            </Link>
-          )}
-        </Step>
-
-        <Step step="sellerTerms" start={start}>
-          {!start.fee ? (
-            <p data-fee-cant-show className="m-0">
-              {WORDS.feeCantShow}
-            </p>
-          ) : example ? (
-            <div data-fee-example className="flex flex-col gap-2">
-              <p className="m-0">
-                {STEP.sellerTerms.feeIntro(
-                  formatPrice({
-                    amount: example.split.buyerPays,
-                    currency: example.split.currency,
-                  })
-                )}
-              </p>
-              <SaleSplit
-                split={{ ...example.split, free: false }}
-                labels={{
-                  buyerPays: SPLIT.buyerPays,
-                  fee: SPLIT.levucheFee(example.percent),
-                  stripeFee: SPLIT.cardFee,
-                  creatorGets: SPLIT.youGet,
-                  free: SALE_SPLIT_LABELS.free,
-                }}
-              />
-              <p className={hint}>{SPLIT.payout}</p>
-            </div>
-          ) : (
-            <p data-fee-cant-show className="m-0">
-              {WORDS.feeCantShow}
-            </p>
-          )}
-          {!terms ? (
-            <p role="alert" data-terms-cant-show className="m-0">
-              {WORDS.termsCantShow}
-            </p>
-          ) : (
-            <>
-              <details
-                data-terms-text={terms.version}
-                className="border-lv-line rounded-app-md border px-4 py-3"
-              >
-                <summary className="cursor-pointer font-semibold">
-                  {WORDS.termsText.summary}
-                </summary>
-                <div className="flex max-h-96 flex-col gap-3 overflow-y-auto pt-3">
-                  <p className={hint}>
-                    {WORDS.termsText.version(terms.version)}
-                  </p>
-                  <TermsText body={terms.body} />
-                </div>
-              </details>
-              {start.fee ? (
-                <form
-                  action={agreeOnStart}
-                  data-agree-form
-                  className="flex flex-col gap-3"
+          <h3 className="text-app-body-strong m-0 font-semibold">
+            {AREA.left}
+          </h3>
+          <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0">
+            {left.map(({ step }) => (
+              <li key={step}>
+                <Link
+                  href={sellingPaths(workspaceId).startSelling}
+                  className="text-lv-link font-semibold underline-offset-4 hover:underline"
                 >
-                  <input type="hidden" name="workspaceId" value={workspaceId} />
-                  <input type="hidden" name="version" value={terms.version} />
-                  <input type="hidden" name="textHash" value={terms.textHash} />
-                  <input
-                    type="hidden"
-                    name="feeRuleHash"
-                    value={start.fee.hash}
-                  />
-                  <label className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      name="agree"
-                      value="yes"
-                      required
-                      className="mt-1 size-5 shrink-0"
-                    />
-                    <span>
-                      {STEP.sellerTerms.box.before}{' '}
-                      <a
-                        href={sellerTermsHref}
-                        target="_blank"
-                        rel="noopener"
-                        className={link}
-                      >
-                        {STEP.sellerTerms.box.sellerTerms}
-                      </a>{' '}
-                      {STEP.sellerTerms.box.and}{' '}
-                      <a
-                        href={levucheTermsHref}
-                        target="_blank"
-                        rel="noopener"
-                        className={link}
-                      >
-                        {STEP.sellerTerms.box.levucheTerms}
-                      </a>
-                    </span>
-                  </label>
-                  <button
-                    type="submit"
-                    className={buttonClasses('primary', 'self-start')}
-                  >
-                    {STEP.sellerTerms.button}
-                  </button>
-                </form>
-              ) : null}
-            </>
-          )}
-        </Step>
-
-        <Step step="payments" start={start}>
-          <p className="m-0">{STEP.payments.body}</p>
-          <SellerPayments
-            workspaceId={workspaceId}
-            canManage
-            pageName={site.name}
-          />
-        </Step>
-
-        <Step step="policies" start={start}>
-          <p className="m-0">{STEP.policies.body}</p>
-          <ul data-policies className="m-0 flex list-none flex-col gap-1 p-0">
-            {(['terms', 'refund', 'privacy'] as const).map((kind) => (
-              <li key={kind} data-policy={kind}>
-                <span className="font-semibold">{STEP.policies[kind]}</span>
-                {': '}
-                {start.facts.policies[kind]
-                  ? STEP.policies.written
-                  : STEP.policies.notWritten}
+                  {STEPS[step].title}
+                </Link>
               </li>
             ))}
           </ul>
-          <Link
-            href={paths.policies}
-            className={buttonClasses('primary', 'self-start')}
-          >
-            {STEP.policies.button}
-          </Link>
-        </Step>
-
-        <Step step="firstProduct" start={start}>
-          <p className="m-0">{STEP.firstProduct.body}</p>
-          <SellerProducts
-            workspaceId={workspaceId}
-            canManage={allows('sell')}
-          />
-          <h3 className="text-app-body-strong m-0 font-semibold">
-            {CREATOR_SELLING_WORDS.downloadFiles.title}
+        </section>
+      ) : null}
+      <SellerFigures workspaceId={workspaceId} />
+      <section data-selling-latest className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-app-heading m-0 font-semibold">
+            {AREA.latest.title}
           </h3>
-          <DownloadFiles workspaceId={workspaceId} canManage={allows('sell')} />
-        </Step>
-      </ol>
-    </Frame>
+          <Link href={orders} className={link}>
+            {AREA.latest.all}
+          </Link>
+        </div>
+        {!latest ? (
+          <p className="text-lv-text-2 m-0">{AREA.latest.cantLoad}</p>
+        ) : latest.length === 0 ? (
+          <p className="text-lv-text-2 m-0">{AREA.latest.none}</p>
+        ) : (
+          // Buyers' names: never in session recordings.
+          <div data-clarity-mask="true" className="min-w-0">
+            <Table label={AREA.latest.title} stack>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{COLUMNS.date}</TableHead>
+                  <TableHead>{COLUMNS.order}</TableHead>
+                  <TableHead>{COLUMNS.product}</TableHead>
+                  <TableHead>{COLUMNS.buyer}</TableHead>
+                  <TableHead numeric>{COLUMNS.amount}</TableHead>
+                  <TableHead>{COLUMNS.status}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {latest.map((order) => (
+                  <TableRow key={order.id} data-latest-order={order.id}>
+                    <TableCell
+                      label={COLUMNS.date}
+                      className="whitespace-nowrap"
+                    >
+                      <LocalTime iso={order.at} />
+                    </TableCell>
+                    <TableCell label={COLUMNS.order}>
+                      <span className="text-lv-text-2 font-mono text-[0.8125rem] tracking-wide">
+                        {orderNumber(order.id)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`${orders}?order=${encodeURIComponent(order.id)}`}
+                        className="text-lv-text font-semibold [overflow-wrap:anywhere] underline-offset-2 hover:underline"
+                      >
+                        {order.title ||
+                          CREATOR_SELLING_WORDS.ordersTable.untitled}
+                      </Link>
+                    </TableCell>
+                    <TableCell label={COLUMNS.buyer}>
+                      <span className="[overflow-wrap:anywhere]">
+                        {order.buyer.name ??
+                          order.buyer.email ??
+                          CREATOR_SELLING_WORDS.sales.noName}
+                      </span>
+                    </TableCell>
+                    <TableCell label={COLUMNS.amount} numeric>
+                      {ORDER_WORDS.money(order.total, order.currency)}
+                    </TableCell>
+                    <TableCell label={COLUMNS.status}>
+                      {ORDER_WORDS.standing(order.standing)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </section>
+    </SellingFrame>
   );
 }

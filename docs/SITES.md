@@ -249,6 +249,47 @@ Access bypass for this one path on app-dev.
   when; "Go back to this one" on an older one makes it live again and keeps the
   draft. Home says "Live", and offers "Review and publish" while the draft
   differs from the live version.
+- **Discard changes** (#1061, whoever may edit): once a site is live and
+  its draft differs from the live version, the Publish screen has "Don’t
+  want these changes?" with what would go back in a few words
+  (`changesInWords` over `draftChanges` in `src/lib/draft-changes.ts`),
+  and the editor's Update sheet links to it. Discard changes asks first
+  (a dialog, the safe button focused), then `siteStore.discardDraft` writes
+  the live version's sections, order, arrangement, design, footer, policy
+  links and sharing settings over the draft in one batch, block ids kept.
+  The batch stops, with nothing written, when the draft was saved since it
+  was read, and the press carries the draft's changed time the screen
+  showed (`seen`), so a teammate's newer save is never discarded unseen.
+  The draft as it was is kept in `discarded_drafts`: "Changes discarded"
+  offers "Put the changes back" (`putBackDraft`) until the draft is changed
+  again or another version goes live. A policy's own draft, the contact
+  details buyers see, a page's address, products and short links aren't
+  part of the draft a version holds, so discarding leaves them alone. AI
+  agents' changes that were discarded leave the Publish list
+  (`agent_changes.discarded_at`) and come back with a put back. The live
+  page and its versions never change.
+- **What changed** (#1062, everyone on the site sees it, whoever may edit
+  discards): above "Your draft" the Publish screen lists each part of the
+  draft that differs from the live version, one line per `DraftChange`
+  (`changeLines` in `src/lib/change-lines.ts`: a section changed, added or
+  removed with a few of its words, the order, an arrangement per screen,
+  the page layout, the page's name and search setting, the design, the
+  footer, the policy links, the sharing words, the sharing picture with
+  the site icon and bar colour, link tagging). "See it" opens that part in
+  the editor or Settings; "Discard" on a line sends its key to
+  `discardDraft(siteId, by, seen, [key])`, which writes
+  `withoutChanges(draft, live, keys)` over the draft in the same guarded
+  batch as Discard changes: that part as the live version has it, the
+  rest untouched. A changed section gets its live props, an added one is
+  removed, a removed one comes back after the live section before it; the
+  order line puts the sections both have in live order and leaves added
+  ones in their slots. No confirm per line: the list says what was
+  discarded last with "Put the changes back" (the one kept draft in
+  `discarded_drafts`, so only the last discard, whole or part, can be put
+  back, and only until the draft changes again). After a part the draft
+  still differs, so `draft_changed_at` moves forward, never back to the
+  publish time. An AI agent's line leaves the Publish list only when its
+  own part was discarded.
 - **Private preview link:** `/draft/<token>` on the app shows the draft's
   home page to anyone with the link, signed in or not, as it would go live.
   It's sent with `noindex`, `no-store` and `no-referrer`. Turning it off
@@ -645,7 +686,10 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   dev and production) runs `runRollup` (`src/lib/page-stats-rollup.ts`):
   yesterday's points by site, kind and dimension into `page_stats_daily`
   in D1 ([DATABASE.md](DATABASE.md)), then deletes rows older than 25
-  months. 12 months on the Stats tab come from there (`readStats`), and so
+  months. Rows go in 16 to an INSERT and 100 INSERTs to a `db.batch()`
+  (a batch counts as one of the Worker's 1,000 D1 queries), so a million
+  rows fit one night; a failed rollup is logged and the reminders still
+  run. 12 months on the Stats tab come from there (`readStats`), and so
   do the days of a short range when Analytics Engine can't be read. To run
   a missed day again: `runRollup(config, db, { day: 'YYYY-MM-DD' })`, from
   the staff view (#464) while Analytics Engine still has it (3 months).
@@ -1044,7 +1088,9 @@ with nothing to change.
   `src/lib/paste-link.ts` picks them with @levuche/ui's own link checks
   and parsers only. The editor has no undo of its own yet, so the "Added …"
   note has an Undo button (and Ctrl+Z) that takes the block off again; a
-  removed section's "Removed …" note puts it back the same way.
+  removed section's "Removed …" note puts it back the same way. The whole
+  draft goes back to the live version with Discard changes on Publish
+  ([Publishing](#publishing), #1061).
 - **The settings panel** is drawn from each block's settings in the
   @levuche/ui registry (`blockPanel`, drawn by
   `src/components/settings-fields.tsx`), plus a few of the shared look
@@ -1200,6 +1246,40 @@ Pictures nothing uses are removed after each upload and each publish
 page, any published version or the theme names it, and for its first hour
 in any case, so a picture being chosen isn't lost. Storage counts kept
 pictures and uploads still on their way.
+
+## Link-card refresh
+
+A link card's title, line, picture and icon come from its page when its
+link is pasted, or with Read the page again (#5). The sites Worker reads
+each link card's page again about once a week, on its own Cron Trigger
+(`30 3 * * *`, dev and production, `src/lib/link-card-refresh.ts`), and
+brings the card **in the draft** up to date; the live page changes only
+when someone publishes (owner, 15 Dec 2026). Nobody is told: the section
+shows among the draft's changes on Publish.
+
+- **What changes.** Only a field that still holds what came from the
+  page. `link_card_reads` keeps, per card and field, what the page last
+  gave and what the card held from it. A title or line the creator typed,
+  a picture they picked and a field they cleared stay theirs. On a card's
+  first read a title or line counts as the page's when it is the page's
+  word for word, and a picture or icon when its bytes match the page's
+  picture (read back from R2). A new picture drops the old one's
+  description unless the page gives one.
+- **When.** At most 100 cards a night (`NIGHTLY_LIMIT`), never read first
+  and then the longest waiting, so each comes round about once a week
+  (`REFRESH_DAYS`). Not a section saved in the last two hours, nor one on a
+  deleted or paused page or a page set to go at the next publish. A page
+  that can't be read counts a miss and waits its week; a link the server
+  may not read (`canFetchLink`) is noted and left.
+- **Saving.** The same `updated_at` check as every save: if anyone saves
+  the section while its page is read, theirs stays. A save is noted in
+  `draft_saves` with `via` 'refresh', so a refused save says
+  "Levuche’s link-card refresh changed this section…". New pictures are
+  kept like any other (`keepPicture`, same limits, `uploaded_by`
+  'levuche'); replaced ones go with `sweepFiles`. The Worker's `FILES`
+  binding is the app's picture bucket, used for nothing else.
+- **Log.** One line a night, `Link-card refresh`, with how many were read,
+  updated, the same, unread, without a link, or saved meanwhile.
 
 ## The switcher and settings
 

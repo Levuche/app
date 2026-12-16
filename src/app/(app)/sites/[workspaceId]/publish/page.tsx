@@ -31,6 +31,9 @@ import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
+import { changeLines } from '@/lib/change-lines';
+import { changesInWords } from '@/lib/draft-changes';
+import { ago } from '@/lib/draft-saves';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
@@ -53,7 +56,9 @@ import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { buyAddOn } from '../buy-actions';
-import { publishSite } from './actions';
+import { publishSite, putChangesBack } from './actions';
+import { DiscardChanges } from './discard-changes';
+import { WhatChanged } from './what-changed';
 import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
 import { readOnlyWords } from '@/components/role-notice';
@@ -83,8 +88,17 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { done, why } = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, can, allows, paid, paidKnown, packs, memberNames, ownerName } =
-    access;
+  const {
+    site,
+    can,
+    allows,
+    paid,
+    paidKnown,
+    packs,
+    memberNames,
+    ownerName,
+    who,
+  } = access;
   // A showcase (#565) is never published or bought by the team: its share
   // link shows the draft as saved, and the creator pays when they claim it.
   const showcase = parseShowcaseKey(site.showcaseFor);
@@ -121,12 +135,32 @@ export default async function PublishPage({ params, searchParams }: Props) {
     );
   const db = await database();
   const store = siteStore(db, { workspaceId });
-  const [draft, policies, agentChanges, teammates] = await Promise.all([
-    store.draft(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
-    store.agentChanges(site.id, site.livePublishedAt),
-    teammatesAtWork(access),
-  ]);
+  // Discard changes (#1061) is a change to the draft: for whoever may edit.
+  const canDiscard = allows('edit');
+  const [sinceLive, policies, agentChanges, teammates, discarded] =
+    await Promise.all([
+      store.sinceLive(site.id),
+      policyStore(db, { workspaceId }).list(site.id),
+      store.agentChanges(site.id, site.livePublishedAt),
+      teammatesAtWork(access),
+      canDiscard ? store.discarded(site.id) : null,
+    ]);
+  // Read with the live version when there is one; alone otherwise.
+  const draft = sinceLive?.draft ?? (await store.draft(site.id));
+  // What discarding would put back, in a few words; empty for nothing.
+  const discardable = canDiscard
+    ? changesInWords(sinceLive?.changes ?? [])
+    : '';
+  // What changed (#1062): a line for each part, for everyone on the team.
+  const changeList = sinceLive
+    ? changeLines(sinceLive.changes, sinceLive.draft, sinceLive.live)
+    : [];
+  // Who discarded last, to start a sentence: "You", "Sam Rivera".
+  const discarder = discarded
+    ? who(discarded.by) === 'you'
+      ? 'You'
+      : who(discarded.by).replace(/^./, (letter) => letter.toUpperCase())
+    : '';
   const byAgents = draft ? agentChangeLines(agentChanges, draft) : [];
   const changed = hasDraftChanges(site) || policiesChanged(policies);
   const fixes = draft
@@ -348,6 +382,23 @@ export default async function PublishPage({ params, searchParams }: Props) {
           </section>
         ) : null}
 
+        {changeList.length && sinceLive && site.liveVersion !== null ? (
+          <WhatChanged
+            workspaceId={workspaceId}
+            version={site.liveVersion}
+            lines={changeList}
+            seen={sinceLive.site.draftChangedAt}
+            canDiscard={canDiscard}
+            putBack={
+              discarded
+                ? `${discarder} discarded ${
+                    changesInWords(discarded.changes) || 'a change'
+                  } ${ago(discarded.at)}. That can be put back until the draft is changed again.`
+                : null
+            }
+          />
+        ) : null}
+
         <section
           aria-labelledby="publish-now"
           className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border"
@@ -457,6 +508,67 @@ export default async function PublishPage({ params, searchParams }: Props) {
             </>
           )}
         </section>
+
+        {discardable && sinceLive && site.liveVersion !== null ? (
+          <section
+            id="discard"
+            aria-labelledby="discard-title"
+            data-discard-changes
+            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
+          >
+            <h2
+              id="discard-title"
+              className="text-app-heading m-0 font-semibold"
+            >
+              Don’t want these changes?
+            </h2>
+            <p className="m-0">
+              Discard them and your draft goes back to version{' '}
+              {site.liveVersion}, the one visitors see. That puts back{' '}
+              {discardable}.
+              {policiesChanged(policies)
+                ? ' A policy’s own draft isn’t part of this.'
+                : ''}
+            </p>
+            <DiscardChanges
+              // A new dialog, closed, whenever the screen is drawn again.
+              key={`${sinceLive.site.draftChangedAt} ${doneNow ?? ''}`}
+              workspaceId={workspaceId}
+              version={site.liveVersion}
+              words={discardable}
+              seen={sinceLive.site.draftChangedAt}
+            />
+          </section>
+        ) : discarded ? (
+          <section
+            id="discard"
+            aria-labelledby="discard-title"
+            data-discarded-changes
+            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
+          >
+            <h2
+              id="discard-title"
+              className="text-app-heading m-0 font-semibold"
+            >
+              Changes discarded
+            </h2>
+            <p className="m-0">
+              {discarder} discarded{' '}
+              {changesInWords(discarded.changes) || 'this draft’s changes'}{' '}
+              {ago(discarded.at)}. That can be put back until the draft is
+              changed again.
+            </p>
+            <form action={putChangesBack}>
+              {hidden}
+              <PressOnce
+                className={buttonClasses('outline')}
+                busy="Putting them back…"
+              >
+                Put the changes back
+              </PressOnce>
+            </form>
+          </section>
+        ) : null}
       </main>
     </>
   );

@@ -9,18 +9,15 @@ import {
   feeSchedule,
   loadFeeRule,
   SCHEDULE_EXAMPLES,
-  SCHEDULE_STRIPE_ESTIMATE,
 } from '@/lib/selling/fee-schedule';
-import { readStripeEstimate } from '@/lib/selling/fees';
+import { stripeEstimateFor } from '@/lib/selling/fees';
 
 export const dynamic = 'force-dynamic';
 
 const CORS = { 'Access-Control-Allow-Origin': '*' };
 
 export async function GET() {
-  const estimate =
-    readStripeEstimate(process.env.STRIPE_FEE_ESTIMATE) ??
-    SCHEDULE_STRIPE_ESTIMATE;
+  const estimate = stripeEstimateFor(process.env.STRIPE_FEE_ESTIMATE);
   const rule = await loadFeeRule(feeRuleConfig());
   const schedule = feeSchedule(rule, estimate, SCHEDULE_EXAMPLES);
   if (!schedule)

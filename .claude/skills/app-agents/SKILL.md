@@ -421,7 +421,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `catalog.test.ts` fails on a tool with no group or a directory lint
   failure. The list holds nothing about any creator; keep it that way.
 - **Limits**: `rateLimit` in `stack.ts` counts on `AGENT_LIMITER` (120 a
-  minute per creator and agent). Limiters that run outside Next live in
+  minute per creator and agent) and `AGENT_USER_LIMITER` (120 a minute per
+  creator across all their agents, so five agents don't get five times
+  the room). A new limiter binding needs a `namespace_id` no other binding
+  on the account uses: app, sites and website share the 471xx (production)
+  and 472xx (dev) ranges, so grep all three `wrangler.jsonc` first. Limiters that run outside Next live in
   `src/lib/limiters.ts` (`rate-limit.ts` imports `next/server`, which node
   tests can't load).
 - **Prompts** (`prompts.ts`, `handler.prompts` in `stack.ts`) are text

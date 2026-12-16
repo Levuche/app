@@ -460,10 +460,12 @@ export async function keptFiles(
 /**
  * Removes a site's pictures that nothing uses: not its draft (on any page,
  * removed ones too, so a page brought back keeps its pictures), not any
- * published version, not its theme or its sharing picture and icon (C17).
+ * published version, not its theme or its sharing picture and icon (C17),
+ * not a discarded draft that can still be put back (app#1061).
  * Pictures newer than an hour stay, as
  * one may be between upload and save. Also clears its spent upload
- * addresses. Returns how many pictures went.
+ * addresses and a discarded draft the draft has since moved on from.
+ * Returns how many pictures went.
  */
 export async function sweepFiles(
   db: D1Database,
@@ -474,6 +476,15 @@ export async function sweepFiles(
   const before = new Date(
     Date.now() - KEEP_UNUSED_MINUTES * 60_000
   ).toISOString();
+  // A discarded draft is kept only until the draft changes again
+  // (siteStore.discarded): after that nothing can put it back.
+  await db
+    .prepare(
+      `DELETE FROM discarded_drafts WHERE site_id = ?1 AND draft_changed_at !=
+       (SELECT draft_changed_at FROM sites WHERE id = ?1)`
+    )
+    .bind(siteId)
+    .run();
   const { results } = await db
     .prepare(
       `SELECT f.id FROM files f
@@ -485,6 +496,9 @@ export async function sweepFiles(
            SELECT 1 FROM versions v
            WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0)
          AND NOT EXISTS (
+           SELECT 1 FROM discarded_drafts d
+           WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)
+         AND NOT EXISTS (
            SELECT 1 FROM sites s WHERE s.id = ?1 AND (instr(s.theme, f.id) > 0
              OR instr(coalesce(s.share_picture, ''), f.id) > 0
              OR instr(coalesce(s.site_icon, ''), f.id) > 0))`
@@ -495,7 +509,8 @@ export async function sweepFiles(
     .prepare('DELETE FROM uploads WHERE site_id = ?1 AND expires_at <= ?2')
     .bind(siteId, now)
     .run();
-  // Fonts (C11) live only in the theme and the versions published with it.
+  // Fonts (C11) live only in the theme, the versions published with it and
+  // a discarded draft's theme.
   const fonts = await db
     .prepare(
       `SELECT f.id FROM site_fonts f
@@ -503,6 +518,9 @@ export async function sweepFiles(
          AND NOT EXISTS (
            SELECT 1 FROM versions v
            WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0)
+         AND NOT EXISTS (
+           SELECT 1 FROM discarded_drafts d
+           WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)
          AND NOT EXISTS (
            SELECT 1 FROM sites s WHERE s.id = ?1 AND instr(s.theme, f.id) > 0)`
     )

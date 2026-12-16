@@ -13,6 +13,8 @@ import {
   parseFeeRule,
   readFeeRule,
   readStripeEstimate,
+  STRIPE_ESTIMATE_DEFAULT,
+  stripeEstimateFor,
 } from './fees.ts';
 
 /** MADE UP: a rule shaped as Buildbase answers one, not Levuche's fee. */
@@ -163,4 +165,16 @@ test('a fee rise is any part that can take more from a sale', () => {
   });
   assert.equal(feeRises(capped, rule), true);
   assert.equal(feeRises(rule, capped), false);
+});
+
+test('with no estimate set, every screen uses the default (production sets none)', () => {
+  assert.deepEqual(stripeEstimateFor(undefined), STRIPE_ESTIMATE_DEFAULT);
+  assert.deepEqual(stripeEstimateFor('not json'), STRIPE_ESTIMATE_DEFAULT);
+  // MADE UP: a deploy's own estimate still wins.
+  assert.deepEqual(
+    stripeEstimateFor('{"percentBps":123,"fixedMinor":4,"currency":"USD"}'),
+    { percentBps: 123, fixedMinor: 4, currency: 'usd' }
+  );
+  const rule = readFeeRule(MADE_UP_RULE);
+  assert.ok(feeSplitForNow(4321, 'usd', rule, stripeEstimateFor(undefined)));
 });

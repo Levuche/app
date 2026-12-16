@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import '../../test/load-ui.ts';
+
+const { productRows, productsShown, sectionsByItem, soldByItem, soldSince } =
+  await import('./product-rows.ts');
+
+const words = {
+  payWhatYouWant: (least: string) => `Pay what you want, from ${least}`,
+};
+
+const item = (id: string, extra: Record<string, unknown> = {}) => ({
+  _id: id,
+  title: ` Guide ${id} `,
+  typeKey: 'download',
+  status: 'published',
+  variants: [
+    {
+      id: 'standard',
+      prices: [{ id: 'price', mode: 'fixed', amount: 500, currency: 'usd' }],
+    },
+  ],
+  ...extra,
+});
+
+test('a row has the title, type, status and first price in words', () => {
+  const [row] = productRows([item('a')], { onPage: {}, sold: {}, words });
+  assert.deepEqual(row, {
+    id: 'a',
+    title: 'Guide a',
+    typeKey: 'download',
+    status: 'published',
+    price: '$5',
+    amount: 500,
+    onPage: [],
+    sold: 0,
+  });
+});
+
+test('pay what you want reads as its least; no price reads as nothing', () => {
+  const pwyw = item('b', {
+    variants: [
+      {
+        id: 'v',
+        prices: [
+          {
+            id: 'p',
+            mode: 'pwyw',
+            minimum: 100,
+            suggested: 500,
+            currency: 'usd',
+          },
+        ],
+      },
+    ],
+  });
+  const none = item('c', { variants: [] });
+  const rows = productRows([pwyw, none], { onPage: {}, sold: null, words });
+  assert.equal(rows[0].price, 'Pay what you want, from $1');
+  assert.equal(rows[1].price, '');
+});
+
+test('sold is null for every row when the figures did not load', () => {
+  const rows = productRows([item('a'), item('b')], {
+    onPage: {},
+    sold: null,
+    words,
+  });
+  assert.deepEqual(
+    rows.map((one) => one.sold),
+    [null, null]
+  );
+});
+
+test('rows without an id are left out', () => {
+  assert.equal(
+    productRows([null, {}, { _id: '' }, 'x'], { onPage: {}, sold: {}, words })
+      .length,
+    0
+  );
+});
+
+test('the sections that pick an item, in page order', () => {
+  const sell = (itemId: string) => ({
+    itemId,
+    variantId: 'standard',
+    priceId: 'price',
+  });
+  const draft = {
+    pages: [
+      {
+        blocks: [
+          { id: '1', type: 'featured-pack', props: { sell: sell('a') } },
+          { id: '2', type: 'text', props: {} },
+          { id: '3', type: 'pack-row', props: { sell: sell('a') } },
+          { id: '4', type: 'pack-row', props: { sell: sell('b') } },
+          { id: '5', type: 'featured-pack', props: {} },
+        ],
+      },
+    ],
+  };
+  const shown = sectionsByItem(draft);
+  assert.deepEqual(Object.keys(shown).sort(), ['a', 'b']);
+  assert.equal(shown.a.length, 2);
+  assert.equal(shown.b.length, 1);
+  assert.deepEqual(sectionsByItem(null), {});
+});
+
+test('units add up across an item’s variants', () => {
+  assert.deepEqual(
+    soldByItem([
+      { itemId: 'a', units: 2 },
+      { itemId: 'a', units: 1 },
+      { itemId: 'b', units: 4 },
+    ]),
+    { a: 3, b: 4 }
+  );
+});
+
+test('the sold range starts 364 days back', () => {
+  assert.equal(soldSince(new Date('2026-12-15T10:00:00Z')), '2025-12-16');
+});
+
+test('products are searched by any column, counted, filtered and sorted (#1065)', () => {
+  const rows = productRows(
+    [
+      item('a', { title: 'Wallpapers', status: 'published' }),
+      item('b', {
+        title: 'Ebook',
+        status: 'draft',
+        variants: [
+          {
+            id: 'standard',
+            prices: [{ id: 'p', mode: 'fixed', amount: 900, currency: 'usd' }],
+          },
+        ],
+      }),
+      item('c', { title: 'Presets', status: 'published', variants: [] }),
+    ],
+    {
+      onPage: { a: [{ label: 'Featured product', blockId: 's1' }] },
+      sold: { a: 3, b: 7 },
+      words,
+    }
+  );
+  const STATUS: Record<string, string> = {
+    published: 'On sale',
+    draft: 'Draft',
+  };
+  const productWords = {
+    type: (key: string) => (key === 'download' ? 'Download' : key),
+    status: (status: string) => STATUS[status] ?? status,
+  };
+  const query = (over: Record<string, unknown> = {}) => ({
+    q: '',
+    state: '',
+    page: 1,
+    rest: {},
+    ...over,
+  });
+  const titles = (shown: { page: { rows: { title: string }[] } }) =>
+    shown.page.rows.map((row) => row.title);
+  const shownBy = (over: Record<string, unknown>) =>
+    titles(productsShown(rows, query(over), productWords));
+
+  // Buildbase's order until a header sorts.
+  assert.deepEqual(shownBy({}), ['Wallpapers', 'Ebook', 'Presets']);
+  // By status words, section name and price words.
+  assert.deepEqual(shownBy({ q: 'on sale' }), ['Wallpapers', 'Presets']);
+  assert.deepEqual(shownBy({ q: 'featured' }), ['Wallpapers']);
+  assert.deepEqual(shownBy({ q: '$9' }), ['Ebook']);
+  const drafts = productsShown(rows, query({ state: 'draft' }), productWords);
+  assert.equal(drafts.state, 'draft');
+  assert.deepEqual(titles(drafts), ['Ebook']);
+  assert.equal(drafts.counts[''], 3);
+  assert.equal(drafts.counts.published, 2);
+  assert.equal(
+    productsShown(rows, query({ state: 'nonsense' }), productWords).state,
+    ''
+  );
+  // Price as money, largest first; no price last either way.
+  assert.deepEqual(shownBy({ rest: { sort: '-price' } }), [
+    'Ebook',
+    'Wallpapers',
+    'Presets',
+  ]);
+  assert.deepEqual(shownBy({ rest: { sort: 'sold' } }), [
+    'Presets',
+    'Wallpapers',
+    'Ebook',
+  ]);
+  assert.deepEqual(shownBy({ rest: { sort: 'product' } }), [
+    'Ebook',
+    'Presets',
+    'Wallpapers',
+  ]);
+});

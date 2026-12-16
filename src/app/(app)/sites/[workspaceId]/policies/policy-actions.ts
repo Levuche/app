@@ -30,7 +30,7 @@ import { siteStore } from '@/lib/db';
 import { canRepublish, policyStore } from '@/lib/policy-store';
 import { PART } from '@/lib/draft-saves';
 import { savePart } from '@/lib/saved-part';
-import { fromForm } from '@/lib/site-action';
+import { fromForm, TOO_FAST } from '@/lib/site-action';
 import {
   database,
   SITE_PUBLISH,
@@ -67,8 +67,12 @@ const policyOf = (form: FormData) => String(form.get('policyId') ?? '');
 /** A policy action that answers a refusal by going back to the policy. */
 const BACK_TO_POLICY = {
   workspace: fromForm,
-  refused: (_whoCan: string, form: FormData): never =>
-    back(fromForm(form), policyOf(form), 'read-only'),
+  refused: (whoCan: string, form: FormData): never =>
+    back(
+      fromForm(form),
+      policyOf(form),
+      whoCan === TOO_FAST ? 'too-fast' : 'read-only'
+    ),
 };
 
 /**

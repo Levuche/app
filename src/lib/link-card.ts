@@ -23,7 +23,8 @@ export type LinkCardRead = { ok: LinkCardDetails } | { error: string };
  */
 export const readLinkCard = siteAction(
   'edit',
-  { workspace: fromFirst, refused: (error) => ({ error }) },
+  // A read, not a save: it doesn't count toward the saves a minute.
+  { workspace: fromFirst, refused: (error) => ({ error }), limited: false },
   async (
     { site },
     workspaceId: string,

@@ -25,6 +25,12 @@ export interface Guard<Args extends unknown[], R> {
   workspace: (...args: Args) => string;
   /** What the action returns when the person may not take it. */
   refused: (whoCan: string, ...args: Args) => R;
+  /**
+   * Set false for an action the saves-a-minute limit shouldn't count:
+   * one whose refusal can't show TOO_FAST in words (buying an add-on
+   * goes back to the page with a fixed outcome) or that only reads.
+   */
+  limited?: false;
 }
 
 /** What else happens when the guard says no, whatever the action. */
@@ -38,6 +44,20 @@ export interface OnRefusal {
   onRefused?: () => void;
 }
 
+/** What a save refused for coming too fast says (scale check, Dec 2026). */
+export const TOO_FAST =
+  "You're saving faster than Levuche allows. Wait a minute, then try again.";
+
+/** How the guard knows a person is saving too fast. */
+export interface TooFast<S> {
+  /**
+   * Whether the person has used up their saves a minute (SAVE_LIMITER, in
+   * the dashboard). Asked only of an action they may take; refused with
+   * TOO_FAST, and nothing is saved.
+   */
+  tooFast?: (access: S) => Promise<boolean>;
+}
+
 /**
  * A guard bound to how a page's access is loaded. `guard(action, how, run)`
  * is a higher-order function: it returns the server action itself, with
@@ -46,18 +66,29 @@ export interface OnRefusal {
  */
 export function guardWith<S extends Access>(
   load: (workspaceId: string) => Promise<S>,
-  { onRefused }: OnRefusal = {}
+  { onRefused, tooFast }: OnRefusal & TooFast<S> = {}
 ) {
   return function guard<
     F extends (access: S, ...args: never[]) => Promise<unknown>,
   >(
     action: Action,
-    { workspace, refused }: Guard<Rest<F>, Awaited<ReturnType<F>>>,
+    { workspace, refused, limited }: Guard<Rest<F>, Awaited<ReturnType<F>>>,
     run: F
   ): (...args: Rest<F>) => ReturnType<F> {
     const guarded = async (...args: Rest<F>) => {
       const access = await load(workspace(...args));
-      if (access.may(ACTIONS[action])) return run(access, ...(args as never[]));
+      if (access.may(ACTIONS[action])) {
+        // Only an action that answers its refusal in words is limited: one
+        // that can only throw (publish, the Seller terms) would show an
+        // error page, and those are rare, deliberate presses anyway.
+        if (
+          limited !== false &&
+          (refused as unknown) !== refusedByThrowing &&
+          (await tooFast?.(access))
+        )
+          return refused(TOO_FAST, ...args);
+        return run(access, ...(args as never[]));
+      }
       onRefused?.();
       return refused(WHO_CAN[action], ...args);
     };

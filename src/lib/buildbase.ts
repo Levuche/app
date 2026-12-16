@@ -5,6 +5,8 @@ import { cookies } from 'next/headers';
 import { unauthorized } from 'next/navigation';
 import { cache } from 'react';
 import { buildbase, isAuthConfigured } from '@/lib/buildbase-config';
+import { retryBusy } from '@/lib/busy-retry';
+import { sessionMemo } from '@/lib/session-memo';
 
 /**
  * The session cookie levuche.com sets for every levuche.com host, named by
@@ -30,22 +32,29 @@ export const bb = BuildBase({
   getSessionId: sessionId,
 });
 
+/** Who each session is, for a few seconds (src/lib/session-memo.ts). */
+const profiles = sessionMemo<IUserProfile>({ name: 'profiles' });
+
 /**
- * The signed-in person, checked with Buildbase on the server once per
- * request. The cookie alone is never trusted. Null when signed out, when the
- * session has ended, or while sign-in isn't set up here.
+ * The signed-in person, checked with Buildbase on the server. The cookie
+ * alone is never trusted. Null when signed out, when the session has ended,
+ * or while sign-in isn't set up here. Remembered in this Worker for
+ * SESSION_MEMO_MS, and asked once more when Buildbase is busy.
  */
 export const getUser = cache(async (): Promise<IUserProfile | null> => {
-  if (!isAuthConfigured || !(await sessionId())) return null;
-  try {
-    return await bb.users.getProfile();
-  } catch (error) {
-    // 401, 403 and 404 mean the session is gone; anything else (Buildbase
-    // unreachable, a 5xx) is a real failure for the error page to show.
-    const status = (error as { status?: number }).status;
-    if (status === 401 || status === 403 || status === 404) return null;
-    throw error;
-  }
+  const id = await sessionId();
+  if (!isAuthConfigured || !id) return null;
+  return profiles.get(id, async () => {
+    try {
+      return await retryBusy(() => bb.users.getProfile());
+    } catch (error) {
+      // 401, 403 and 404 mean the session is gone; anything else (Buildbase
+      // unreachable, a 5xx) is a real failure for the error page to show.
+      const status = (error as { status?: number }).status;
+      if (status === 401 || status === 403 || status === 404) return null;
+      throw error;
+    }
+  });
 });
 
 /**
@@ -58,6 +67,7 @@ export const getUser = cache(async (): Promise<IUserProfile | null> => {
  */
 export async function endSession(id: string): Promise<boolean> {
   if (!isAuthConfigured || !id) return false;
+  await profiles.forget(id);
   try {
     const res = await fetch(`${buildbase.serverUrl}/api/v1/public/logout`, {
       method: 'POST',

@@ -74,7 +74,9 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    one. Selling words on a page come from `src/lib/selling-copy.ts`, shown
    only where `sellingOpen(site)` is true.
 3. Not a valid handle address → "No page here" (404).
-4. `findSite(db, handle)`:
+4. `findSite(db, handle)` (for a visitor's GET, `findSiteNearby`: the
+   nearest D1 read replica first, and only a live site is taken from it;
+   any other state is asked again of the primary, as is a form or a buy):
 
 | State      | Shows                                                         | HTTP |
 | ---------- | ------------------------------------------------------------- | ---- |
@@ -161,6 +163,13 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   answers 1413 (Enterprise only) and the connect fails.
 - Don't write `*/*` inside a `/** */` comment in a `.ts` file: it ends
   the comment and node's type stripping fails on the next line.
+- The link-card refresh (#5, `src/lib/link-card-refresh.ts`) has its own
+  Cron Trigger (`30 3 * * *`, matched by `controller.cron` in
+  `scheduled`), so its D1 calls get a Worker run's own 1,000; it changes
+  only the draft and only fields still as the page gave them. It needs the
+  `FILES` R2 binding (the app's picture bucket) on the sites Worker and
+  logs `skipped: 'no-bucket'` without it. Don't export a non-class value
+  from `worker.ts`: Cloudflare reads named exports as entrypoints.
 - Renewal reminders (#590) run in the nightly `scheduled` job, not in a
   Buildbase workflow: workflows have no add-on trigger and a wait is
   cleared after 30 days. `sendDomainReminders`
@@ -764,6 +773,15 @@ page starts using classes from a new app component, add that file to the
 
 ## Pitfalls
 
+- A visitor's page lookup reads a D1 read replica (`findSiteNearby`,
+  scale check Dec 2026), which can lag the primary by a moment. Only a
+  live answer is trusted from it; paused, taken down, redirected or not
+  found is asked again of the primary, so nobody is turned away or sent a
+  cached 301 on an old answer. What lag can still do: a page just
+  published may show its previous version, or a page just taken down
+  show briefly, until the replica catches up. A form post or a buy always
+  reads the primary. Don't move another lookup to a replica without the
+  same "only trust the good answer" rule.
 - The sites Worker keeps dashboard variables on deploy only because
   `sites/wrangler.jsonc` has top-level `"keep_vars": true` (#772). Without
   it each deploy removed `SELLING` and `CHECKOUT_HOSTS` and `/buy` said it

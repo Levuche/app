@@ -3,6 +3,7 @@ import { TrackedSubmit } from '@/components/tracked-submit';
 import { TrackOutcome } from '@/components/track-outcome';
 import { colorHex, isSafeHref, SCHEME_COLORS } from '@levuche/ui';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import {
   BulletListIcon,
   CardIcon,
@@ -14,7 +15,6 @@ import {
   PowerIcon,
   ShareIcon,
   ShieldIcon,
-  StoreIcon,
   TextIcon,
   UsersIcon,
 } from '@/components/app-icons';
@@ -69,10 +69,7 @@ import {
   type WrittenCard,
 } from '../policies/policy-cards';
 import { outcome } from '../publish/outcome';
-import { SellingSettingsRow } from '../selling/settings-row';
-import { sellingTabOf } from '@/lib/selling/tabs';
-import { sellingVisible } from '@/lib/selling/switches';
-import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { sellingTabOf, sellingTabPath } from '@/lib/selling/tabs';
 import {
   SearchSetting,
   ShareLookSettings,
@@ -92,7 +89,7 @@ type Props = {
     pack?: string | string[];
     why?: string | string[];
     vpage?: string | string[];
-    /** Settings > Selling's tab (#1034). */
+    /** The old Settings > Selling tab (#1034), now a Selling screen. */
     tab?: string | string[];
   }>;
 };
@@ -112,7 +109,6 @@ type Row =
   | 'policies'
   | 'footer'
   | 'payment'
-  | 'selling'
   | 'packs'
   | 'team'
   | 'more';
@@ -126,7 +122,6 @@ const TITLES: Record<Row, string> = {
   policies: 'Your policies',
   footer: 'Footer',
   payment: 'Payment',
-  selling: CREATOR_SELLING_WORDS.settingsRow.name,
   packs: 'Section packs',
   team: 'Team',
   more: 'More',
@@ -143,7 +138,6 @@ const ICONS: Record<Row, React.ReactNode> = {
   footer: <TextIcon />,
   payment: <CardIcon />,
   packs: <GridIcon />,
-  selling: <StoreIcon />,
   team: <UsersIcon />,
   more: <GearIcon />,
 };
@@ -155,7 +149,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     rows: ['name', 'domain', 'sharing', 'links', 'bio-links'],
   },
   { title: 'On the page', rows: ['policies', 'footer'] },
-  { title: 'Buying and selling', rows: ['payment', 'packs', 'selling'] },
+  { title: 'Buying and selling', rows: ['payment', 'packs'] },
   { title: 'People', rows: ['team'] },
   { title: 'Page status', rows: ['more'] },
 ];
@@ -244,6 +238,9 @@ function Part({
 export default async function SettingsPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const query = await searchParams;
+  // Selling is its own area now (#1065): the old row's links open it.
+  if (first(query.open) === 'selling')
+    redirect(sellingTabPath(workspaceId, sellingTabOf(query.tab)));
   const access = await getSite(workspaceId);
   const {
     site,
@@ -378,11 +375,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const current: Row | null = IN_MORE.includes(asked)
     ? 'more'
     : ((Object.keys(TITLES) as Row[]).find((row) => row === asked) ?? null);
-  const selling = sellingVisible(site, process.env);
-  const menu = GROUPS.map((group) => ({
-    ...group,
-    rows: group.rows.filter((row) => row !== 'selling' || selling),
-  }));
+  const menu = GROUPS;
 
   return (
     <>
@@ -615,12 +608,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   canBuy={allows('buy')}
                 />
               </SettingRow>
-
-              <SellingSettingsRow
-                access={access}
-                open={open('selling')}
-                tab={sellingTabOf(query.tab)}
-              />
             </Group>
             <Group title={GROUPS[3].title}>
               <SettingRow

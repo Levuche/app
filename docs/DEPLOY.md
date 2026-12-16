@@ -274,6 +274,23 @@ npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
 ```
 
+GitHub profile sections (#1014) read GitHub's public API from the app
+Worker. Without a key, GitHub allows 60 reads an hour per address, and a
+Worker shares its addresses with others, so reads soon come back refused
+("GitHub is limiting how often profiles are read"). A key raises that to
+5,000 an hour. Make a **fine-grained personal access token** on a GitHub
+account that belongs to Levuche (Settings > Developer settings >
+Fine-grained tokens), with **Public repositories** read-only access and no
+other permission, and set it as the app Worker's secret `GITHUB_TOKEN`.
+It's sent only to `api.github.com`. Unset, profiles are still read
+without one. The Worker's logs say why a read failed
+(`GitHub profile not read: 403, without GITHUB_TOKEN`).
+
+```sh
+npx wrangler secret put GITHUB_TOKEN --env dev
+npx wrangler secret put GITHUB_TOKEN
+```
+
 The team's Slack channel gets a post each time a lead's status changes
 (by hand, by an agent, or by Levuche itself: page linked, claimed, expired),
 with the lead's name, both statuses, who moved it and its reason, linked to
@@ -392,9 +409,11 @@ seller was not paused.
 
 `STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
 estimate the app takes off each sale when it shows a creator "You get
-about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`, set by the
-owner. Levuche's own fee is never set here: it comes from Buildbase's fee
-rule at runtime. Unset, the nets aren't shown. `SELLER_TERMS_VERSIONS` is
+about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`. Optional:
+unset, every screen uses `STRIPE_ESTIMATE_DEFAULT` in
+`src/lib/selling/fees.ts` (Stripe's US card rate), which production does.
+Levuche's own fee is never set here: it comes from Buildbase's fee rule at
+runtime. `SELLER_TERMS_VERSIONS` is
 read only by test builds (`e2e/e2e.env`); leave it unset on a deploy.
 
 Start selling (#187) shows the Seller terms from Buildbase Docs,
@@ -405,13 +424,15 @@ matter `version` must be the version in effect in `SELLER_TERMS_VERSIONS`
 match, nobody can agree and no page can start selling, and if a known
 version's text changed, the team is told at `REPORT_ALERT_TO`.
 `SELLING_FEE_EXAMPLE` (a plain variable) is the made-up sale whose fee split
-Start selling shows beside the terms: JSON `{"amountMinor":…,"currency":"usd"}`,
-set by the owner. Unset, no worked example is shown.
+Start selling shows beside the terms: JSON `{"amountMinor":…,"currency":"usd"}`.
+Optional: unset, it's `EXAMPLE_SALE_DEFAULT` in
+`src/lib/selling/fee-example.ts` ($10).
 
 levuche.com/fees draws its worked examples from the app's
 `/api/selling/fee-schedule` (#250). Its example prices and Stripe's estimate
-are kept in `src/lib/selling/fee-schedule.ts` ($5 to $100, and Stripe's US
-card rate), since they rarely change; `STRIPE_FEE_ESTIMATE` on the app
+are kept in code (`src/lib/selling/fee-schedule.ts` for $5 to $100, and
+`STRIPE_ESTIMATE_DEFAULT` in `fees.ts` for Stripe's US card rate), since
+they rarely change; `STRIPE_FEE_ESTIMATE` on the app
 Worker, which other screens read too, replaces the estimate. The fee itself
 is Buildbase's fee rule, which the route
 reads from the org API (`GET /api/marketplace/settings`) with

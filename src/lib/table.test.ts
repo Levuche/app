@@ -3,7 +3,10 @@ import test from 'node:test';
 import {
   matchesSearch,
   pageOf,
+  readSort,
   readTableQuery,
+  sortParam,
+  sortRows,
   tableHref,
   tableWhen,
 } from './table.ts';
@@ -83,4 +86,42 @@ test('a table date is in the reader’s time zone', () => {
     tableWhen(new Date('2026-12-11T01:30:00Z'), now, 'America/New_York'),
     'Today, 20:30'
   );
+});
+
+test('a sort is read from ?sort=, and only for the columns there are', () => {
+  const query = (sort?: string) => ({
+    q: '',
+    state: '',
+    page: 1,
+    rest: (sort ? { sort } : {}) as Record<string, string>,
+  });
+  const keys = ['date', 'amount'] as const;
+  const fallback = { key: 'date' as const, desc: true };
+  assert.deepEqual(readSort(query('amount'), keys, fallback), {
+    key: 'amount',
+    desc: false,
+  });
+  assert.deepEqual(readSort(query('-amount'), keys, fallback), {
+    key: 'amount',
+    desc: true,
+  });
+  assert.deepEqual(readSort(query('email'), keys, fallback), fallback);
+  assert.deepEqual(readSort(query(), keys, fallback), fallback);
+  assert.equal(sortParam({ key: 'amount', desc: true }), '-amount');
+  assert.equal(sortParam({ key: 'amount', desc: false }), 'amount');
+});
+
+test('rows sort as numbers or words, empties last, ties in their own order', () => {
+  const rows = [
+    { name: 'émile', n: 10 },
+    { name: '', n: 2 },
+    { name: 'Ada', n: 2 },
+    { name: 'bea', n: null },
+  ];
+  const by = (key: 'name' | 'n', desc = false) =>
+    sortRows(rows, { key, desc }, (row, k) => row[k]).map((row) => row.name);
+  assert.deepEqual(by('name'), ['Ada', 'bea', 'émile', '']);
+  assert.deepEqual(by('name', true), ['émile', 'bea', 'Ada', '']);
+  assert.deepEqual(by('n'), ['', 'Ada', 'émile', 'bea']);
+  assert.deepEqual(by('n', true), ['émile', '', 'Ada', 'bea']);
 });

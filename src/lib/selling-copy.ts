@@ -312,6 +312,9 @@ export const CREATOR_SELLING_WORDS = {
     ready: {
       line: 'Your page can sell. Add a Featured product section and put it on sale.',
       button: 'Edit your page',
+      selling:
+        'Your page can sell, and your products are on it. See how it’s selling in Overview.',
+      sellingButton: 'Go to Overview',
     },
     /**
      * Anyone but the page's owner: no checklist, no box. Only the owner
@@ -360,36 +363,67 @@ export const CREATOR_SELLING_WORDS = {
   },
 
   /**
-   * Settings > Selling (#187): one row opening the seller's status and
-   * payouts, and their orders and refunds. Not on a board.
+   * The Selling area (#1065): its own place in the menu, with a sub-menu
+   * like Settings'. Each screen's name and the line under it.
    */
-  settingsRow: {
-    name: 'Selling',
-    value: 'Payments, payouts, orders and refunds',
-    setUp: 'Set up selling to see payments, payouts and orders here.',
-    startSelling: 'Start selling',
-    seller: 'Payments and payouts',
-    sales: 'Orders and refunds',
-    products: 'Products',
-    askAdmin: 'Ask an admin of this page about payments, payouts and refunds.',
-    files: 'Files buyers download',
-    contact: 'Contact details buyers see',
-    /** The row's tabs (#1034), one task each. */
-    tabsLabel: 'Selling',
-    tabs: {
-      overview: 'Overview',
-      products: 'Products',
-      orders: 'Orders',
-      payments: 'Payments',
+  area: {
+    menuLabel: 'Selling pages',
+    groups: { selling: 'Selling', setUp: 'Set up' },
+    screens: {
+      overview: {
+        name: 'Overview',
+        intro: 'How your page is selling.',
+      },
+      products: {
+        name: 'Products',
+        intro:
+          'What your page sells. Open a product to change it, add its files or put it on sale.',
+      },
+      orders: {
+        name: 'Orders',
+        intro:
+          'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
+      },
+      payouts: {
+        name: 'Payouts',
+        intro: 'Your payments account, your balance and where payouts go.',
+      },
+      details: {
+        name: 'Seller details',
+        intro:
+          'Buyers see these at checkout and on their order page, and can write to you about an order or a refund.',
+      },
+      setup: {
+        name: 'Start selling',
+        intro: 'The steps before your page can sell.',
+      },
     },
-    /** Overview's sales figures. */
-    stats: 'Your sales',
-    /** The side column: the account's state and what's left. */
-    status: 'Your selling',
-    canSell: 'Your page can sell.',
-    left: 'What’s left',
-    nothingLeft: 'Nothing left to set up.',
-    finish: 'Finish in Start selling',
+    left: 'Still to set up',
+    /**
+     * A screen that needs a page that sells, before Start selling is done:
+     * the screen stays put and says what's left, instead of jumping to
+     * Start selling.
+     */
+    pending: {
+      title: 'Finish setting up to start selling',
+      what: {
+        overview:
+          'Your sales, latest orders and payouts show here once your page can sell.',
+        products:
+          'Your products show here once payments are set up, so a buyer can pay for them.',
+        orders: 'Orders show here once your page can sell and a buyer pays.',
+        payouts: 'Your balance and payouts show here once payments are set up.',
+      },
+      progress: (done: number, of: number) => `${done} of ${of} steps done.`,
+      next: (step: string) => `Next: ${step}.`,
+      button: 'Continue setup',
+    },
+    latest: {
+      title: 'Latest orders',
+      all: 'See all orders',
+      none: 'No orders yet. They show here as soon as a buyer pays.',
+      cantLoad: 'Can’t show your latest orders right now.',
+    },
   },
 
   /**
@@ -443,6 +477,136 @@ export const CREATOR_SELLING_WORDS = {
       'A file you just uploaded shows here once it has been checked. This page looks again by itself.',
   },
 
+  /** The Products tab's table and a product's sheet (#1035). */
+  productsTable: {
+    label: 'Your products',
+    search: 'Search products',
+    searchHint: 'Search by name, price or status',
+    newProduct: 'New product',
+    filtersLabel: 'Show products',
+    all: 'All',
+    statuses: {
+      published: 'On sale',
+      unlisted: 'Link only',
+      draft: 'Draft',
+      pending_review: 'Waiting for review',
+      rejected: 'Turned down',
+      archived: 'Archived',
+    } as Record<string, string>,
+    columns: {
+      product: 'Product',
+      type: 'Type',
+      price: 'Price',
+      status: 'Status',
+      onPage: 'On your page',
+      sold: 'Sold (12 months)',
+    },
+    noun: 'products',
+    more: (n: number) =>
+      `Showing your first ${n} products. Search to find the others.`,
+    notOnPage: 'Not on your page',
+    free: 'Free',
+    noPrice: 'No price yet',
+    soldUnknown: '–',
+    untitled: 'Untitled product',
+    none: 'No products yet',
+    noneLead:
+      'Make your first product, then show it in a section of your page.',
+    noMatch: 'No products like that',
+    noMatchLead: 'Try other words, or choose All.',
+    cantLoad: 'Can’t show your products right now. Try again in a moment.',
+    tryAgain: 'Try again',
+    open: (title: string) => `Open ${title}`,
+    readOnly: 'Only the owner and admins can change products.',
+    sheet: {
+      close: 'Close',
+      newTitle: 'New product',
+      files: 'Files buyers download',
+      filesLead:
+        'Upload the files, then publish them. Buyers get them on their order page.',
+      filesAfterSave: 'Save the product first, then add its files here.',
+      aside: 'Where it shows and its files',
+      noType: 'Can’t open the product form right now. Try again in a moment.',
+      loading: 'Loading…',
+      cantLoad: 'Can’t show this product right now. Try again in a moment.',
+      onPage: 'On your page',
+      notOnPage:
+        'Not on your page yet. Add a Featured product or Product list section in the editor and pick it there.',
+      openEditor: 'Open the editor',
+      saved: 'Saved',
+      deleted: 'Product deleted',
+    },
+  },
+
+  /** The orders table, on Sales and the Orders tab, and an order's sheet (#1036). */
+  ordersTable: {
+    label: 'Your orders',
+    search: 'Search orders',
+    searchHint: 'Search by buyer, email or order number',
+    filtersLabel: 'Show orders',
+    filters: {
+      all: 'All',
+      paid: 'Paid',
+      'partly-refunded': 'Partly refunded',
+      refunded: 'Refunded',
+      disputed: 'Disputed',
+    },
+    columns: {
+      date: 'Date',
+      order: 'Order',
+      product: 'Product',
+      buyer: 'Buyer',
+      email: 'Email',
+      amount: 'Buyer paid',
+      yours: 'You get',
+      status: 'Status',
+    },
+    noun: 'orders',
+    download: 'Download CSV',
+    more: (n: number) =>
+      `Showing your newest ${n.toLocaleString('en')} orders. Download them, or ask us for older ones.`,
+    none: 'No orders yet',
+    noneLead: 'They show here as soon as a buyer pays.',
+    noMatch: 'No orders like that',
+    noMatchLead: 'Try other words, or choose All.',
+    cantLoad: 'Can’t show your orders right now. Try again in a moment.',
+    tryAgain: 'Try again',
+    open: (title: string) => `Open the order for ${title}`,
+    untitled: 'An order',
+    sheet: {
+      title: (title: string) => `Order: ${title}`,
+      loading: 'Loading…',
+      cantLoad: 'Can’t show this order right now. Try again in a moment.',
+      bought: 'What was bought',
+      buyer: 'Name',
+      buyerTitle: 'Buyer',
+      receipt: 'Receipt sent to',
+      noEmail: 'No email given',
+      paidOn: 'Paid on',
+      money: 'Money',
+      total: 'Buyer paid',
+      fee: 'Levuche’s fee',
+      yours: 'You get, before Stripe’s fees',
+      refunded: 'Refunded',
+      download:
+        'Download: the buyer gets its published files on their order page',
+      refundsMade: 'Refunds made',
+      refund: 'Refund',
+      refundAll: (amount: string) => `Refund ${amount}`,
+      refundLead: (amount: string) =>
+        `This sends ${amount} back to the buyer’s card, and their downloads from this order stop working. It can’t be undone.`,
+      reason: 'Reason (optional, only you and Levuche see it)',
+      cancel: 'Keep the order',
+      refunding: 'Refunding…',
+      refunded_toast: 'Refund sent',
+      cantRefund: 'Couldn’t refund this order.',
+      nothingLeft: 'This order is fully refunded.',
+      notYours: 'Only the owner and admins can refund orders.',
+      platformRefunds:
+        'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
+    },
+  },
+
   /** The fee lines, wherever a creator reads them. */
   saleSplit: SALE_SPLIT,
 
@@ -473,6 +637,8 @@ export const CREATOR_SELLING_WORDS = {
     confirmBox: 'I confirm the above',
     putOnSale: 'Put on sale',
     seeWhatBuyersSee: 'See what buyers see',
+    /** The fee breakdown, folded once the section is on sale (#1037). */
+    howItSplits: 'How the price splits',
     confirmAgain:
       'Changing the product or its price asks you to confirm again.',
     priceChanged: (newPrice: Money) =>
@@ -497,7 +663,7 @@ export const CREATOR_SELLING_WORDS = {
       noProduct: 'Pick a product to put this section on sale.',
       /** A draft product an assistant picked (#787). */
       productDraft:
-        'This product is still a draft, so it isn’t on sale. Publish it in Products in Settings, then put it on sale here.',
+        'This product is still a draft, so it isn’t on sale. Publish it in Selling, under Products, then put it on sale here.',
       productGone:
         'That product isn’t published any more, or has no price. Pick another.',
       cantCheck: 'Can’t check your product right now.',
@@ -549,7 +715,7 @@ export const CREATOR_SELLING_WORDS = {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
       refunds:
-        'Refunds are yours. Each sale and its buyer’s email are on the Sales tab.',
+        'Refunds are yours. Each order and its buyer’s email are in Selling, under Orders.',
     },
   },
 
@@ -636,9 +802,25 @@ export const CREATOR_SELLING_WORDS = {
     /** An AI agent's next step (publish_site) while selling lines stand. */
     agentFixFirst:
       'Selling needs a fix before this page can go live, and only the creator can make it, in Levuche. Give them publish_url.',
+    /**
+     * Needs a fix, grouped (#1037): the page-wide lines under one heading,
+     * then each section's lines under the section's name.
+     */
+    groups: { page: 'Your page and payments' },
+    /**
+     * The editor's one selling banner (#1037): how many lines stand
+     * between this page and selling, and a way to see them.
+     */
+    banner: {
+      line: (count: number) =>
+        count === 1
+          ? '1 thing to fix before this sells'
+          : `${count} things to fix before this sells`,
+      open: 'See what to fix',
+    },
     /** A warning, never a block: Publish stays on. */
     payoutsPaused: {
-      line: 'Stripe has paused payouts for this page. Buyers can still pay; see Settings > Selling.',
+      line: 'Stripe has paused payouts for this page. Buyers can still pay; see Selling, under Payouts.',
       button: 'Open Selling',
     },
     summary: {
@@ -659,12 +841,8 @@ export const CREATOR_SELLING_WORDS = {
    * (`seeSales`). Not on a board yet.
    */
   sales: {
-    tab: 'Sales',
-    title: 'Sales',
-    metaTitle: (page: string) => `Sales for ${page}`,
-    intro:
-      'Everything bought from your page, newest first, with each buyer’s name and email. We read these fresh each time and don’t keep a copy.',
-    onlyAdmins: 'Only the owner and admins can see sales and buyers.',
+    /** The menu item (#1065): the Selling area, where Sales was. */
+    tab: 'Selling',
     none: 'No sales yet. They show here as soon as a buyer pays.',
     unreadable: 'We can’t read your sales right now. Try again in a moment.',
     columns: {

@@ -106,3 +106,64 @@ export function salesPageOf(value: string | string[] | undefined) {
   const asked = Number(Array.isArray(value) ? value[0] : value);
   return Number.isInteger(asked) && asked >= 1 && asked <= 10_000 ? asked : 1;
 }
+
+/** One line of an order, as its sheet shows it (#1036). */
+export interface SaleLine {
+  key: string;
+  title: string;
+  /** The variant's label, when the item has more than one. */
+  variant: string | null;
+  typeKey: string;
+  quantity: number;
+  /** What the buyer paid for the line, and what was refunded of it. */
+  total: number;
+  refunded: number;
+}
+
+/** An order as its sheet shows it (#1036): the row, then the money. */
+export interface SaleDetail extends SaleRow {
+  lines: SaleLine[];
+  /** The app's fee and what the seller keeps, before Stripe's fees. */
+  appFee: number;
+  sellerAmount: number;
+  /** What is left to refund. */
+  refundable: number;
+  /** Each refund made, newest last. */
+  refunds: { at: string; amount: number }[];
+  /** Buildbase's shape of the sale; a seller refunds only a storefront's. */
+  shape: string;
+}
+
+/** One SaleView as its sheet; null when it isn't one, or was never paid. */
+export function readSaleDetail(body: unknown): SaleDetail | null {
+  const row = readSale(body);
+  if (!row) return null;
+  const order = record(body);
+  const lines = (Array.isArray(order.lines) ? order.lines : [])
+    .map(record)
+    .map((line, index) => ({
+      key: text(line.lineKey, 100) || String(index),
+      title: text(line.itemTitle, 200),
+      variant: text(line.variantLabel, 200) || null,
+      typeKey: text(line.typeKey, 100),
+      quantity: count(line.quantity) || 1,
+      total: count(line.total),
+      refunded: count(line.refunded),
+    }));
+  const refunds = (Array.isArray(order.refunds) ? order.refunds : [])
+    .map(record)
+    .map((refund) => ({
+      at: text(refund.createdAt, 40),
+      amount: count(refund.amount),
+    }))
+    .filter((refund) => refund.amount > 0);
+  return {
+    ...row,
+    lines,
+    appFee: count(order.appFee),
+    sellerAmount: count(order.sellerAmount),
+    refundable: Math.max(row.total - row.refunded, 0),
+    refunds,
+    shape: text(order.shape, 40),
+  };
+}

@@ -720,8 +720,8 @@ so Home still draws when stats can't be read.
   `loadTermsChange` (`src/lib/selling.ts`) and `termsChangeCard`
   (`src/lib/selling/terms-change.ts`): no card and no Buildbase read for a
   page that never agreed to the Seller terms. Nets use
-  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus the
-  deploy's `STRIPE_FEE_ESTIMATE`), which kit's `feeSplit` replaces.
+  `feeSplitForNow` (`src/lib/selling/fees.ts`, Buildbase's rule plus
+  `stripeEstimateFor`), which kit's `feeSplit` replaces.
   e2e: `seller-terms.spec.ts`, with the stand-in's `/e2e/fee-rule`.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
@@ -882,6 +882,25 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   (`src/components/teammates-note.tsx`, `teammatesAtWork(access)`) shows on
   /publish and in the editor's publish sheet who else changed the draft in
   the last 10 minutes; it never blocks publishing.
+- **Memory shared by routes and pages** (Dec 2026): Next can load a module
+  more than once in one server (a route handler and a page are separate
+  entries), so a module-level `Map` the sign-out route clears may not be the
+  one pages read. Keep such state on `globalThis` under a `Symbol.for` key,
+  as `src/lib/session-memo.ts` does; e2e caught it in auth.spec ("signing
+  out ends the session on levuche.com too").
+- **Saving too fast** (scale check, Dec 2026): `siteAction` asks
+  `SAVE_LIMITER` (120 saves a minute per person, in `wrangler.jsonc`;
+  `savesUsedUp` in `src/lib/limiters.ts`, which lets the save through if
+  the limiter fails) after the role check, and refuses with `TOO_FAST`
+  ("You're saving faster than Levuche allows. Wait a minute, then try
+  again.") through the action's own refusal, so it shows where that
+  action's other refusals do and nothing is saved. Not counted: actions
+  that can only throw (publish, Seller terms, taking a page down), reads
+  and the add-on purchase (`limited: false` on the guard). An action whose
+  refusal goes back with a fixed `?done=` code must map `TOO_FAST` to its
+  own code (the policy page's `too-fast`) or set `limited: false`, or the
+  person reads the wrong reason. 120 rather than 60 because the policy
+  editor autosaves every 1.2 s.
 - **Access changes while a screen is open** (#437): a refusal from
   `siteAction` also calls Next's `refresh()`, so a lowered role redraws the
   screen read-only while the refusal's words show. Someone taken off the
@@ -1284,8 +1303,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     `forApp` setting, which `editable` keeps in the panel (and agents'
     schema) for a source in `APP_READ_SOURCES` but `readyProps` never
     passes to the page (ui would put it on the HTML). The server reads
-    GitHub's public API (src/lib/github-profile.ts, 60 reads an hour per
-    address, no token) through `POST /api/sites/<id>/github-profile`
+    GitHub's public API (src/lib/github-profile.ts; 60 reads an hour per
+    address without a key, and Workers share addresses, so the Worker
+    secret `GITHUB_TOKEN` raises it to 5,000; the key goes to
+    `api.github.com` only, `headers` in `FetchOptions` never follow a
+    redirect to another host; a refusal is told apart as no profile (404)
+    or GitHub's limit (403, 429), and logged with its status) through
+    `POST /api/sites/<id>/github-profile`
     (`readGitHubProfileInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
     the avatar in R2 and stores `data` and `updatedAt` on the section;
     `appOwnedSettings` makes every save, preset and component link keep
@@ -1379,7 +1403,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 sale-card-load.ts`: the item, fee rule and terms version in effect read
   together, the card from `cardOf`, which follows the variant's price now
   after a price change, the split from `feeSplitForNow` with
-  `STRIPE_FEE_ESTIMATE`, the state from `latestConfirmation`; the split's
+  `stripeEstimateFor`, the state from `latestConfirmation`; the split's
   currency is the sold price's, so `SaleSplit` prints it with that
   currency's decimals, `sale-card-load.test.ts`). Kit 0.6.0's `feeSplit`
   can't replace `feeSplitForNow` as it is: kit's `FeeRule` has no cap,
@@ -1523,7 +1547,11 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   (`settings/option-icons.tsx`) for `align`, `radius`, `shadow`,
   `avatarShape`, `ratio`, `postRatio`, `buttonVariant`; buttons with names
   for up to 4 options of at most 14 characters (30 together); else the
-  browser's `<select>`. `multiple` stays checkboxes (#177). All rows are
+  browser's `<select>`. `multiple` stays checkboxes (#177). ui's `tiles`
+  hint draws a row even where no drawing exists, so a row of names can be
+  long (a background's Kind and Pattern): a button with a name is never
+  narrower than its words, and the row wraps onto a second line rather
+  than squeezing them over each other. All rows are
   `Segments` (`settings/segments.tsx`): `role="radiogroup"` named by the
   row's label (`getByRole('radiogroup', { name: 'Size', exact: true })`),
   one tab stop, arrows and Home/End move and pick. A choice with no
@@ -1546,7 +1574,11 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   setting always shows. Covered: the tick's words with the tick, a turn's speed with
   words to turn, Paid and nofollow with a link, the featured label, the
   download words, a picture's words with a picture, map style and caption
-  with the map, the email subject with email. A hidden one keeps its
+  with the map, the email subject with email. A setting shows only while
+  the one it depends on shows too (it follows the chain), because ui's
+  `when` names only the nearest setting: a background's Grain size and
+  Drift hang on `pattern`, which keeps its value after Kind moves to
+  Video, so without the chain they stayed in sight. A hidden one keeps its
   value and is drawn as an empty `data-setting` with `data-shows-with`, so
   a part picked for it focuses the setting it waits on. The tick's words
   sit on Content, under the tick, not on More.
@@ -2084,6 +2116,85 @@ too, and `blockProblems` stops publishing when one won't open ("The link to
 editor's sheet shows "Look over the changes" (a link here) instead of its
 form while `publishing.byAgents` (docs/AGENTS.md).
 
+### Discard changes (app#1061)
+
+- **Where**: under "Your draft", for whoever may edit (`allows('edit')`:
+  owner, admins, editors; a viewer sees neither part). `section#discard`
+  is one of two: `data-discard-changes` ("Don’t want these changes?", with
+  what goes back from `changesInWords(sinceLive.changes)`, such as "2
+  sections and the design") while the site is live and `store.sinceLive`
+  finds a difference; else `data-discarded-changes` ("Changes discarded",
+  who and when, "Put the changes back") while `store.discarded` answers.
+  Neither shows for a page never published. The editor's Update sheet
+  links to the list above it ("See what changed on Publish",
+  `/publish#changes`). "Changes discarded" says what the put back would
+  bring (`changesInWords(discarded.changes)`), since the last discard may
+  have been one part.
+- **The words come from the difference, not from `hasDraftChanges`**: a
+  draft typed over and typed back has a newer `draft_changed_at` and
+  nothing to discard, so the section stays away while Publish is still
+  offered.
+- **The confirm** is `publish/discard-changes.tsx`: a `Sheet` that says the
+  version the draft goes back to and what that puts back, "Keep my
+  changes" first with the `autofocus` attribute (set in a ref, so
+  `showModal()` starts on the safe button each time), then a `PressOnce`
+  "Discard changes" in `danger-fill` ("Discarding…" while it's sent). Its
+  `key` is the draft's changed time plus `?done=`, so the dialog is a new,
+  closed one whenever the screen is drawn again; without it a refused
+  discard came back with the dialog still open over the reason.
+- **Actions** (`publish/actions.ts`, `siteAction('edit', …)`):
+  `discardChanges` sends the hidden `seen` (the `draft_changed_at` the
+  screen drew) to `store.discardDraft`; `putChangesBack` calls
+  `store.putBackDraft`. Both end in `done()`. Outcomes in `outcome.ts`:
+  `discarded`, `put-back`, `discard-changed` (the draft was saved after
+  the screen was drawn: nothing discarded), `discard-busy` (three tries,
+  each met a newer save), `discard-nothing` (already the live version, as
+  for the second of two people who discard at once) and `not-put-back`.
+  How the write is made whole is in `app-data` ("Writing the whole draft
+  at once").
+- **Not part of it**: a policy's own draft (the section says so when one
+  has changes), the contact details buyers see, products, short links and
+  the page's address. None of them is in a version.
+- **Tests**: `src/lib/draft-changes.test.ts`, `src/lib/discard-draft.test.ts`
+  (every part, a save landing during a discard, two discards at once, 60
+  sections), `e2e/publish.spec.ts` from "changes are discarded after a
+  confirm" on (phone, tablet and computer), and the three states in
+  `e2e/layout.spec.ts`.
+
+### What changed (app#1062)
+
+- **Where**: `section#changes` (`data-what-changed`,
+  `publish/what-changed.tsx`), just above "Your draft", while the site is
+  live and `sinceLive.changes` isn't empty. Everyone on the site sees the
+  list; only `allows('edit')` gets "Discard" and the put-back note.
+- **The lines** come from `changeLines(changes, draft, live)` in
+  `src/lib/change-lines.ts`: the section's name as the editor's list has
+  it (`blockPanel(type).label`), a few of its words (`sectionHint().holds`,
+  from the live version for a removed one), "Changed", "Added" or
+  "Removed", and where "See it" goes (the editor at `?block=<id>` or
+  `?tab=design`, a Settings row at `?open=<row>#<id>`; none for a removed
+  section). A new kind of `DraftChange` needs its line here, or the
+  type-check fails.
+- **Discard on a line** is a plain form per line (`discardChange`, hidden
+  `key` and `seen`), so it works without scripts; `PressOnce` holds it at
+  "Discarding…". No confirm: the list's first row (`data-discarded-changes`
+  inside the list) says who discarded what and offers "Put the changes
+  back", the same `putChangesBack` as after a whole discard. Buttons keep
+  the app's sizes (44 px on touch); each has its line's name for screen
+  readers ("Discard: Profile (Sam R.)"). "See it" and "Discard" sit in one
+  group that doesn't shrink, so where the line is too narrow for both
+  (under about 420 px) they move under the line's words together. Without
+  the group, 390 px put "See it" beside the words and "Discard" below.
+- **Outcomes**: `discarded-part` (others are left), `discarded` (that was
+  the last change), `discard-part-nothing` (someone put that part back
+  first), and `discard-changed` / `discard-busy` as for a whole discard.
+- **Tests**: `withoutChanges` in `src/lib/draft-changes.test.ts` (each kind
+  alone, where a removed section comes back, 400 random mixes),
+  `src/lib/discard-draft.test.ts` from "one change is discarded" on (each
+  kind in D1, two people, a stale screen, agents' lines, put back and its
+  end), `src/lib/change-lines.test.ts`, `e2e/publish.spec.ts` from "What
+  changed lists each part" on, and the list in `e2e/layout.spec.ts`.
+
 ### Selling checks on Publish (#192)
 
 - One list, `sellingGates(draft, context)` (`src/lib/selling/gates.ts`,
@@ -2147,7 +2258,7 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
   `SELLER_TERMS_VERSIONS` and its hash must match, else no form and a
   staff alert to `REPORT_ALERT_TO`) and the page's policies. sellerTerms
-  shows the made-up fee example (`SELLING_FEE_EXAMPLE`, drawn with
+  shows the made-up fee example (`exampleSaleFor`, drawn with
   `SaleSplit`), the terms in `<details data-terms-text>` and
   `[data-agree-form]` only when the fee rule loaded too: a required
   "I’m 18 or over and agree…" box and Agree and continue, the server
@@ -2542,6 +2653,17 @@ ui's `withItemLayout(type, props)` runs in three places in `blocks.ts`:
 so a raw read (agents' `get_section`) can still show `columns`.
 `choiceControl`'s row of buttons may hold up to six numbers, for the
 counts per screen.
+
+### Stripe's estimate and the fee example have defaults in code
+
+Read Stripe's estimate with `stripeEstimateFor(env.STRIPE_FEE_ESTIMATE)`
+and the Start selling example with `exampleSaleFor(env.SELLING_FEE_EXAMPLE)`,
+never the bare `read…` helpers. Production sets neither variable (owner,
+15 Dec 2026: they rarely change, so they live in code), and a bare read
+there left the sale card with no lines (`no-fees`) and Start selling saying
+the fee can't be shown. The defaults are `STRIPE_ESTIMATE_DEFAULT`
+(`fees.ts`) and `EXAMPLE_SALE_DEFAULT` (`fee-example.ts`); a deploy's
+setting still wins.
 
 ## When you learn something
 

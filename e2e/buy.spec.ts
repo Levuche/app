@@ -209,14 +209,16 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
     page.getByRole('heading', { name: 'We can’t find that order' })
   ).toBeVisible();
 
-  // The creator's Sales tab lists the sale with who bought it (#438): the
-  // paid order only, since the cancelled checkout was never paid. On a
-  // small phone, the seven tabs still fit.
+  // Selling > Orders lists the sale with who bought it (#438, #1065): the
+  // paid order only, since the cancelled checkout was never paid. The old
+  // Sales tab's address opens it. On a small phone, the seven tabs still
+  // fit.
   await page.setViewportSize({ width: 360, height: 740 });
   await signInAs(page, creator);
   await page.goto(`/sites/${id}/sales`);
-  // On a phone Sales is under More (app#839).
-  await expect(await pagePlace(page, 'Sales')).toBeInViewport({
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/orders$`));
+  // On a phone Selling is under More (app#839).
+  await expect(await pagePlace(page, 'Selling')).toBeInViewport({
     ratio: 1,
   });
   expect(
@@ -236,9 +238,60 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  // Orders are the app's table (#1065): found by any field (an email, the
+  // order number, a day), filtered by where they stand, sorted by any
+  // column, and downloaded as the search shows them.
+  const ordersPath = `/sites/${id}/selling/orders`;
+  const search = page.getByRole('searchbox', { name: 'Search orders' });
+  await search.fill('buyer@example');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/[?&]q=buyer%40example/);
+  await expect(sales).toHaveCount(1);
+  await search.fill('nobody-bought-this');
+  await search.press('Enter');
+  await expect(sales).toHaveCount(0);
+  await expect(page.locator('[data-table-empty]')).toContainText(
+    'No orders like that'
+  );
+  await page.goto(`${ordersPath}?state=refunded`);
+  await expect(sales).toHaveCount(0);
+  await expect(page.locator('[data-filter="refunded"]')).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+  await page.goto(ordersPath);
+  // Money sorts largest first on the first press.
+  await page.locator('[data-sort="amount"]').click();
+  await expect(page).toHaveURL(/[?&]sort=-amount/);
+  await expect(page.locator('th[aria-sort="descending"]')).toContainText(
+    'Buyer paid'
+  );
+  await expect(sales).toHaveCount(1);
+  const csv = await page.request.get(
+    new URL(`/api/sites/${id}/orders?q=buyer`, page.url()).href
+  );
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()['content-type']).toContain('text/csv');
+  const lines = (await csv.text()).trim().split(/\r?\n/);
+  expect(lines).toHaveLength(2);
+  expect(lines[1]).toContain('Test wallpapers');
+  expect(lines[1]).toContain('buyer@example.com');
+
+  // The order opens in a sheet at its own address (#1036): what was
+  // bought, the receipt's address and Refund. Back closes it.
+  await sales.locator('[data-order-open]').click();
+  await expect(page).toHaveURL(/[?&]order=/);
+  const orderSheet = page.locator('[data-sheet="order-sheet"]');
+  await expect(orderSheet).toBeVisible();
+  await expect(orderSheet).toContainText('Test wallpapers');
+  await expect(orderSheet).toContainText('buyer@example.com');
+  await expect(orderSheet.locator('[data-order-refund-start]')).toBeVisible();
+  await page.goBack();
+  await expect(orderSheet).toBeHidden();
+
   // Only the owner and admins see sales and buyers (seeSales, docs/ROLES.md).
-  // An editor and a viewer get no Sales tab, no sale and no buyer, even at
-  // its address, and Settings > Selling tells them to ask an admin; an
+  // An editor and a viewer get no Selling item, no sale and no buyer, even
+  // at its addresses, which open Start selling and its "ask the owner"; an
   // admin sees the sale as the owner does.
   for (const role of ['editor', 'viewer', 'admin'] as const) {
     const teammate = newCreator();
@@ -253,31 +306,27 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
     await page.goto(`/sites/${id}`);
     // Counted closed under More too, so a phone's hidden tab counts.
     const tab = pageMenu(page).getByRole('link', {
-      name: 'Sales',
+      name: 'Selling',
       includeHidden: true,
     });
     if (role === 'admin') {
-      await expect(await pagePlace(page, 'Sales')).toBeVisible();
-      await page.goto(`/sites/${id}/sales`);
+      await expect(await pagePlace(page, 'Selling')).toBeVisible();
+      await page.goto(`/sites/${id}/selling/orders`);
       await expect(page.locator('[data-sale]')).toHaveCount(1);
       await expect(page.locator('[data-sale]')).toContainText('Test Buyer');
       continue;
     }
     await expect(tab).toHaveCount(0);
-    await page.goto(`/sites/${id}/sales`);
-    const shown = page.getByRole('main');
-    await expect(shown).toContainText(
-      'Only the owner and admins can see sales and buyers.'
-    );
-    await expect(page.locator('[data-sale]')).toHaveCount(0);
-    await expect(shown).not.toContainText('Test Buyer');
-    await expect(shown).not.toContainText('buyer@example.com');
-    await page.goto(`/sites/${id}/settings?open=selling#selling`);
-    const row = page.locator('[data-setting-row="selling"]');
-    await expect(row.locator('[data-selling-ask]')).toHaveText(
-      'Ask an admin of this page about payments, payouts and refunds.'
-    );
-    await expect(row.locator('[data-selling-settings]')).toHaveCount(0);
+    for (const at of ['sales', 'selling/orders', 'selling/payouts']) {
+      await page.goto(`/sites/${id}/${at}`);
+      await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup$`));
+      const shown = page.getByRole('main');
+      await expect(shown.locator('[data-ask-owner]')).toBeVisible();
+      await expect(page.locator('[data-sale]')).toHaveCount(0);
+      await expect(page.locator('[data-selling-menu]')).toHaveCount(0);
+      await expect(shown).not.toContainText('Test Buyer');
+      await expect(shown).not.toContainText('buyer@example.com');
+    }
   }
   await signInAs(page, creator);
 

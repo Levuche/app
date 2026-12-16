@@ -8,7 +8,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SellingSources } from '../selling.ts';
 import { versionInEffect } from './current.ts';
-import { feeRuleHash, feeSplitForNow, readStripeEstimate } from './fees.ts';
+import { feeRuleHash, feeSplitForNow, stripeEstimateFor } from './fees.ts';
 import { itemSellOf, pageProduct, SECTION_ITEM_TYPES } from './products.ts';
 import { sellingRecords } from './records.ts';
 import {
@@ -87,7 +87,7 @@ export async function loadSaleCard(
     card.amount,
     card.currency,
     rule,
-    readStripeEstimate(load.env.STRIPE_FEE_ESTIMATE)
+    stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
   );
   if (!split) return { missing: 'no-fees' };
   // Pay what you want: the lines at the suggested amount too (#357).
@@ -99,7 +99,7 @@ export async function loadSaleCard(
           card.suggested,
           card.currency,
           rule,
-          readStripeEstimate(load.env.STRIPE_FEE_ESTIMATE)
+          stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
         )
       : null;
   const terms = versionInEffect(versions, load.now ?? new Date());

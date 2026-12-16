@@ -31,6 +31,30 @@ import { appUrl } from './site.ts';
 /** GitHub's public API. */
 const API = 'https://api.github.com';
 
+/**
+ * Why a profile couldn't be read: GitHub has none by that name, GitHub is
+ * limiting how often it answers (its limit for reads without a key is
+ * small and shared), or no answer came.
+ */
+export type GitHubMiss = 'no-profile' | 'limit' | 'unread';
+
+/** How to ask GitHub's API: an optional key (GITHUB_TOKEN), its version. */
+export function githubHeaders(token?: string): Record<string, string> {
+  const key = token?.trim();
+  return {
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    ...(key ? { Authorization: `Bearer ${key}` } : {}),
+  };
+}
+
+/** The miss a refusal from GitHub's users API means. */
+export function githubMiss(status: number | undefined): GitHubMiss {
+  if (status === 404) return 'no-profile';
+  if (status === 403 || status === 429) return 'limit';
+  return 'unread';
+}
+
 /** The most of a user's answer read. */
 const MAX_USER_BYTES = 64 * 1024;
 /** The most of one page of repositories read (100 of them). */
@@ -92,11 +116,16 @@ export function starsOnPage(
  */
 export async function readGitHubProfile(
   login: string,
-  options: FetchOptions = {}
+  options: FetchOptions & { token?: string } = {}
 ): Promise<GitHubProfileData | null> {
   const name = githubUser(login);
   if (!name) return null;
-  const at = { ...options, httpsOnly: true };
+  const { token, ...fetchOptions } = options;
+  const at = {
+    ...fetchOptions,
+    httpsOnly: true,
+    headers: githubHeaders(token),
+  };
   const profile = readGitHubUser(
     await fetchLinkJson(`${API}/users/${name}`, MAX_USER_BYTES, at)
   );
@@ -120,9 +149,10 @@ export async function readGitHubProfile(
 
 /**
  * The profile named by `link`, read from GitHub now, with its picture
- * kept for `siteId`; null when the link names no profile or GitHub can't
- * be read. A picture that can't be kept is left out, and the section shows
- * the profile's initials.
+ * kept for `siteId`; why not when the link names no profile or GitHub
+ * can't be read. A picture that can't be kept is left out, and the section
+ * shows the profile's initials. `token` is GitHub's key (GITHUB_TOKEN),
+ * when the app has one, for GitHub's larger limit.
  */
 export async function githubProfileDetails(
   db: D1Database,
@@ -132,12 +162,31 @@ export async function githubProfileDetails(
     by,
     link,
     fetch,
-  }: { siteId: string; by: string; link: string; fetch?: FetchOptions['fetch'] }
-): Promise<GitHubProfileData | null> {
+    token,
+  }: {
+    siteId: string;
+    by: string;
+    link: string;
+    fetch?: FetchOptions['fetch'];
+    token?: string;
+  }
+): Promise<GitHubProfileData | GitHubMiss> {
   const login = githubUser(link);
-  if (!login) return null;
-  const read = await readGitHubProfile(login, { fetch });
-  if (!read) return null;
+  if (!login) return 'no-profile';
+  let refused: number | undefined;
+  const read = await readGitHubProfile(login, {
+    fetch,
+    token,
+    // The first refusal is the profile's own; a later one only drops stars.
+    onRefused: (status) => void (refused ??= status),
+  });
+  if (!read) {
+    // Only the status, so the Worker's logs show why (never the key).
+    const answer = refused ?? 'no answer';
+    const key = token?.trim() ? 'with' : 'without';
+    console.warn(`GitHub profile not read: ${answer}, ${key} GITHUB_TOKEN`);
+    return githubMiss(refused);
+  }
   let avatarUrl: string | null = null;
   if (read.avatarUrl) {
     const bytes = await fetchLinkPicture(read.avatarUrl, MAX_PICTURE_BYTES, {
