@@ -189,6 +189,10 @@ How issues are handled and how the team works: [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Licence
 
-All rights reserved, Jagodana LLC. This repository is public so that people
-can see how Levuche is built; it isn't open source. See [LICENSE](LICENSE)
-and [TRADEMARKS.md](TRADEMARKS.md).
+Source-available, not open source. Copyright (c) 2026 Jagodana LLC. This repository is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+
+- **Free:** reading and learning from the code, and running or changing it for personal use, hobby projects, study, research or testing. Charities, schools, public research bodies and government institutions can use it free too.
+- **Needs a commercial licence:** any use by or for a business, including use inside a company, client work, and anything that earns money, such as selling it or running it as a paid service.
+- **Not licensed:** the Levuche name and logo, which are trademarks of Jagodana LLC. See [TRADEMARKS.md](TRADEMARKS.md).
+
+Copies and forks must keep [LICENSE.md](LICENSE.md) and the `Required Notice:` lines in [NOTICE](NOTICE). Third-party material keeps its own licence: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). For a commercial licence, contact Jagodana LLC through [jagodana.com](https://jagodana.com).
