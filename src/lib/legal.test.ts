@@ -1,13 +1,16 @@
 // A creator's policy links (#10). Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import '../test/load-ui.ts';
 import {
   checkLegalHref,
   checkoutLinks,
   customLinks,
   detailsKindOf,
+  ENGLISH_FOOTER_WORDS,
   formLinks,
   hasCheckoutPolicies,
+  inPageLanguage,
   isLegalHref,
   isLegalKind,
   type LegalLinks,
@@ -129,6 +132,33 @@ test('Levuche’s own links point at the website’s terms, privacy and cookies'
       'https://dev.levuche.com/privacy',
       'https://dev.levuche.com/cookies',
     ]
+  );
+});
+
+test('the footer names the creator’s policies and Levuche’s in the page’s words (#10)', async () => {
+  const { WORDS_EN, loadPageWords } = await import('@levuche/ui');
+  // The English fallback is ui's own English, word for word.
+  for (const [key, word] of Object.entries(ENGLISH_FOOTER_WORDS)) {
+    assert.equal(WORDS_EN.props[key as keyof typeof WORDS_EN.props], word, key);
+  }
+  const german = (await loadPageWords('de')).props;
+  const legal = {
+    privacy: 'https://example.com/privacy',
+    notice: 'https://example.com/imprint',
+  };
+  assert.deepEqual(
+    inPageLanguage(legalLinks(legal, safe), german).map((link) => link.label),
+    [german.privacyPolicy, german.legalNotice]
+  );
+  assert.equal(german.legalNotice, 'Impressum');
+  assert.deepEqual(
+    levucheLegal('https://levuche.com', german).map((link) => link.label),
+    [german.levucheTerms, german.levuchePrivacy, german.cookiePolicy]
+  );
+  // Without the page's words, Levuche's links stay in English.
+  assert.deepEqual(
+    levucheLegal('https://levuche.com').map((link) => link.label),
+    ['Levuche Terms', 'Levuche Privacy', 'Cookie policy']
   );
 });
 
