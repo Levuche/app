@@ -17,6 +17,7 @@ import {
 } from '@/lib/selling/start-selling';
 import type { StartAgreeOutcome } from '@/lib/selling/start-agree';
 import { sellingVisible } from '@/lib/selling/switches';
+import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { site as levuche } from '@/lib/site';
 import { addOnFor, getSite } from '@/lib/sites';
@@ -49,15 +50,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** The page around each state: a title and what's said. */
-function Frame({ children }: { children: ReactNode }) {
+function Frame({
+  children,
+  lead = true,
+}: {
+  children: ReactNode;
+  /** The seller's line, for those who set up selling. */
+  lead?: boolean;
+}) {
   return (
     <main
       data-start-selling
-      className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6"
+      className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6"
     >
-      <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
-        {WORDS.title}
-      </h1>
+      {/* The same heading as the other Selling screens. */}
+      <div className="flex max-w-180 flex-col gap-1">
+        <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+          {WORDS.title}
+        </h1>
+        {lead ? <p className="text-lv-text-2 m-0">{WORDS.lead}</p> : null}
+      </div>
       {children}
     </main>
   );
@@ -204,7 +216,7 @@ export default async function StartSellingPage({
 
   if (!sellingVisible(site, process.env))
     return (
-      <Frame>
+      <Frame lead={false}>
         <p className="m-0 max-w-180" data-not-open>
           {WORDS.notOpen}
         </p>
@@ -212,7 +224,7 @@ export default async function StartSellingPage({
     );
   if (!allows('connectPayouts'))
     return (
-      <Frame>
+      <Frame lead={false}>
         <div className="flex max-w-180 flex-col gap-2" data-ask-owner>
           <p className="m-0 font-semibold">
             {WORDS.noBillingRights.title(ownerName)}
@@ -255,10 +267,13 @@ export default async function StartSellingPage({
       : null;
   const terms = start.terms?.state === 'ready' ? start.terms : null;
   const asks = await selling();
+  // Ready, with a product already in a section: say so, not "add one".
+  const shown =
+    start.current === null &&
+    Object.keys(await productsOnPage(access)).length > 0;
 
   return (
     <Frame>
-      <p className="m-0 max-w-180 font-semibold">{WORDS.lead}</p>
       {said ? (
         <p
           role={said === 'agreed' ? 'status' : 'alert'}
@@ -279,15 +294,21 @@ export default async function StartSellingPage({
 
       {start.current === null ? (
         <div
-          data-ready
+          data-ready={shown ? 'selling' : 'add-section'}
           className="border-lv-success bg-lv-surface rounded-app-lg p-card flex max-w-180 flex-col gap-3 border"
         >
-          <p className="m-0 font-semibold">{WORDS.ready.line}</p>
+          <p className="m-0 font-semibold">
+            {shown ? WORDS.ready.selling : WORDS.ready.line}
+          </p>
           <Link
-            href={`/sites/${workspaceId}/edit`}
+            href={
+              shown
+                ? sellingTabPath(workspaceId, 'overview')
+                : `/sites/${workspaceId}/edit`
+            }
             className={buttonClasses('primary', 'self-start')}
           >
-            {WORDS.ready.button}
+            {shown ? WORDS.ready.sellingButton : WORDS.ready.button}
           </Link>
         </div>
       ) : null}

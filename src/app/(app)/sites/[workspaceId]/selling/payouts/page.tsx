@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
-import { SellingFrame, sellingScreen } from '../screen';
+import { SellingFrame, SetupPending, sellingScreen } from '../screen';
 import { SellerPayments } from '../seller-screens';
 
 const AREA = CREATOR_SELLING_WORDS.area;
@@ -20,7 +20,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function SellingPayouts({ params }: Props) {
   const { workspaceId } = await params;
-  const { access } = await sellingScreen(workspaceId);
+  const { access, start, pending } = await sellingScreen(workspaceId);
+  if (pending && start)
+    return (
+      <SellingFrame tab="payouts">
+        <SetupPending workspaceId={workspaceId} tab="payouts" start={start} />
+      </SellingFrame>
+    );
   return (
     <SellingFrame tab="payouts">
       <SellerPayments

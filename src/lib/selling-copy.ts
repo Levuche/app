@@ -312,6 +312,9 @@ export const CREATOR_SELLING_WORDS = {
     ready: {
       line: 'Your page can sell. Add a Featured product section and put it on sale.',
       button: 'Edit your page',
+      selling:
+        'Your page can sell, and your products are on it. See how it’s selling in Overview.',
+      sellingButton: 'Go to Overview',
     },
     /**
      * Anyone but the page's owner: no checklist, no box. Only the owner
@@ -387,7 +390,8 @@ export const CREATOR_SELLING_WORDS = {
       },
       details: {
         name: 'Seller details',
-        intro: 'How buyers reach you about an order or a refund.',
+        intro:
+          'Buyers see these at checkout and on their order page, and can write to you about an order or a refund.',
       },
       setup: {
         name: 'Start selling',
@@ -395,6 +399,25 @@ export const CREATOR_SELLING_WORDS = {
       },
     },
     left: 'Still to set up',
+    /**
+     * A screen that needs a page that sells, before Start selling is done:
+     * the screen stays put and says what's left, instead of jumping to
+     * Start selling.
+     */
+    pending: {
+      title: 'Finish setting up to start selling',
+      what: {
+        overview:
+          'Your sales, latest orders and payouts show here once your page can sell.',
+        products:
+          'Your products show here once payments are set up, so a buyer can pay for them.',
+        orders: 'Orders show here once your page can sell and a buyer pays.',
+        payouts: 'Your balance and payouts show here once payments are set up.',
+      },
+      progress: (done: number, of: number) => `${done} of ${of} steps done.`,
+      next: (step: string) => `Next: ${step}.`,
+      button: 'Continue setup',
+    },
     latest: {
       title: 'Latest orders',
       all: 'See all orders',
@@ -458,7 +481,7 @@ export const CREATOR_SELLING_WORDS = {
   productsTable: {
     label: 'Your products',
     search: 'Search products',
-    searchHint: 'Name, type, price, status or section',
+    searchHint: 'Search by name, price or status',
     newProduct: 'New product',
     filtersLabel: 'Show products',
     all: 'All',
@@ -519,7 +542,7 @@ export const CREATOR_SELLING_WORDS = {
   ordersTable: {
     label: 'Your orders',
     search: 'Search orders',
-    searchHint: 'Buyer, email, order number, product, amount or date',
+    searchHint: 'Search by buyer, email or order number',
     filtersLabel: 'Show orders',
     filters: {
       all: 'All',

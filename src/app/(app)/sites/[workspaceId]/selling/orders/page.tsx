@@ -24,7 +24,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
 import { readTableQuery, tableHref } from '@/lib/table';
 import { ORDER_PARAM, OrdersTable } from '../orders-table';
-import { SellingFrame, sellingScreen } from '../screen';
+import { SellingFrame, SetupPending, sellingScreen } from '../screen';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 const WORDS = CREATOR_SELLING_WORDS.ordersTable;
@@ -60,7 +60,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function SellingOrders({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { access } = await sellingScreen(workspaceId);
+  const { access, start, pending } = await sellingScreen(workspaceId);
+  if (pending && start)
+    return (
+      <SellingFrame tab="orders">
+        <SetupPending workspaceId={workspaceId} tab="orders" start={start} />
+      </SellingFrame>
+    );
   const asked = readTableQuery(await searchParams);
   const { [ORDER_PARAM]: openId = null, ...rest } = asked.rest ?? {};
   // The sheet's order stays out of every link the table makes.

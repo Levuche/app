@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import { LocalTime } from '@/components/local-time';
+import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import {
   Table,
@@ -28,6 +29,7 @@ import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
 import { orderNumber } from '@/lib/selling/orders-view';
+import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const WORDS = CREATOR_SELLING_WORDS.ordersTable;
@@ -137,7 +139,7 @@ export function OrdersTable({
                             type="button"
                             onClick={() => show(row.id)}
                             aria-label={WORDS.open(title)}
-                            className="text-lv-text hover:text-lv-accent cursor-pointer text-left font-semibold [overflow-wrap:anywhere] underline-offset-2 hover:underline"
+                            className="text-lv-text hover:text-lv-link min-w-32 cursor-pointer text-left font-semibold underline-offset-2 hover:underline"
                             data-order-open
                           >
                             {title}
@@ -158,7 +160,7 @@ export function OrdersTable({
                         <TableCell label={WORDS.columns.email}>
                           {row.buyer.email ? (
                             <a
-                              className={`${link} font-normal [overflow-wrap:anywhere]`}
+                              className={`${link} font-normal whitespace-nowrap`}
                               href={`mailto:${row.buyer.email}`}
                             >
                               {row.buyer.email}
@@ -179,10 +181,11 @@ export function OrdersTable({
                           label={WORDS.columns.status}
                           data-order-status={row.standing}
                         >
-                          {standingWords(row.standing)}
+                          <StatusChip tone={orderTone(row.standing)}>
+                            {standingWords(row.standing)}
+                          </StatusChip>
                           {row.refunded && row.standing !== 'refunded' ? (
-                            <span className="text-lv-text-2">
-                              {', '}
+                            <span className="text-lv-text-2 text-app-small mt-1 block">
                               {CREATOR_SELLING_WORDS.sales.refundedPart(
                                 money(row.refunded, row.currency)
                               )}
@@ -313,6 +316,9 @@ function OrderDetail({
   const section = 'flex min-w-0 flex-col gap-2';
   const head = 'text-app-body m-0 font-semibold';
   const facts = 'm-0 grid gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]';
+  /** Money: labels left, amounts right, as the lines bought read. */
+  const sums = 'm-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2';
+  const sum = 'm-0 text-right tabular-nums';
 
   return (
     <div
@@ -320,8 +326,10 @@ function OrderDetail({
       data-clarity-mask="true"
       className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-2"
     >
-      <p className="m-0 font-semibold lg:col-span-2">
-        {standingWords(detail.standing)}
+      <p className="m-0 lg:col-span-2" data-order-sheet-status>
+        <StatusChip tone={orderTone(detail.standing)}>
+          {standingWords(detail.standing)}
+        </StatusChip>
       </p>
 
       <div className="flex min-w-0 flex-col gap-8">
@@ -348,27 +356,25 @@ function OrderDetail({
 
         <section className={section}>
           <h3 className={head}>{WORDS.sheet.money}</h3>
-          <dl className={facts}>
+          <dl className={sums}>
             <dt>{WORDS.sheet.total}</dt>
-            <dd className="m-0 tabular-nums">{money(detail.total, cur)}</dd>
+            <dd className={sum}>{money(detail.total, cur)}</dd>
             <dt>{WORDS.sheet.fee}</dt>
-            <dd className="m-0 tabular-nums">{money(detail.appFee, cur)}</dd>
-            <dt>{WORDS.sheet.yours}</dt>
-            <dd className="m-0 tabular-nums">
+            <dd className={sum}>{money(detail.appFee, cur)}</dd>
+            <dt className="font-semibold">{WORDS.sheet.yours}</dt>
+            <dd className={`${sum} font-semibold`}>
               {money(detail.sellerAmount, cur)}
             </dd>
             {detail.refunded ? (
               <>
                 <dt>{WORDS.sheet.refunded}</dt>
-                <dd className="m-0 tabular-nums">
-                  {money(detail.refunded, cur)}
-                </dd>
+                <dd className={sum}>{money(detail.refunded, cur)}</dd>
               </>
             ) : null}
           </dl>
           {detail.refunds.length ? (
             <>
-              <h4 className="text-app-small m-0 font-semibold">
+              <h4 className="text-app-body border-lv-line m-0 mt-2 border-t pt-3 font-semibold">
                 {WORDS.sheet.refundsMade}
               </h4>
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
