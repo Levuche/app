@@ -6,6 +6,7 @@ import { teammatesAtWork } from '@/lib/saved-part';
 import { BuyButton } from '@/components/buy-button';
 import { CheckoutReturn } from '@/components/checkout-return';
 import { TrackOutcome } from '@/components/track-outcome';
+import { AffiliateLine } from '@/components/affiliate-line';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
@@ -38,6 +39,7 @@ import { ago } from '@/lib/draft-saves';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
+import { myAffiliate } from '@/lib/my-affiliate';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import {
   agentChangeLines,
@@ -308,6 +310,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
   );
   const justLive =
     site.status === 'live' && /^(published|live)-\d+$/.test(String(done));
+  // Right after the page's first publish, the person's own affiliate link
+  // (or a line to join) under the live link: about them, not the page.
+  const affiliate =
+    justLive && String(done) === 'published-1' ? await myAffiliate() : null;
   // What agents asked on this page that waits on them, or that their own
   // agent asked (#786): a publish, going live, selling.
   const agentAsks = await waitingRequests([
@@ -351,6 +357,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
               </a>
             </p>
             <CopyAddress address={address} share="primary" />
+            <AffiliateLine affiliate={affiliate} />
           </section>
         ) : null}
         {!editable ? (

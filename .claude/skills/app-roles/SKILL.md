@@ -35,6 +35,11 @@ request that leaves it empty.
 - Check permissions, never role names. Only the owner is checked by
   `isOwner` (admins hold every permission, so delete and Stripe connect
   can't be a permission).
+  The owner's affiliate code on the live badge (`sites.badge_ref`) is set
+  only for workspaces Buildbase says the person owns (`isOwner` in
+  `src/lib/my-affiliate.ts`); a teammate's code never reaches a page.
+  Something about the person, not the page (their own affiliate link on
+  Home, Publish, Settings), is shown to every role and needs no permission.
   Where a role name must be compared (Buildbase's own admin rule, a
   viewer's note, admin's email), use `ROLE.admin`/`ROLE.editor`/`ROLE.viewer`
   from `permissions.ts`, never the word in quotes.

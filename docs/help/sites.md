@@ -227,6 +227,14 @@ how it looks on a phone, and can start their own page with your colours,
 fonts and style. Only your look goes across: never your words, photos or
 links. You see a number only, never who made the pages.
 
+If you've joined the [affiliate program](/affiliates), your page's badge and
+**Made with Levuche** carry your affiliate code, at once and with no
+publish. When someone who came through them makes a page and pays for it,
+you earn your share, as with your own affiliate link. Only the page's owner's
+code is used: an admin's or editor's never is. You also see your affiliate
+link on **Home** under **Your link**, and in **Settings**, under **Links for
+your bios**.
+
 Settings shows when the extra's year ends. Choose **Renew for another year**
 any time before then: the new year starts when the current one ends. If it
 isn't renewed, the badge comes back.

@@ -6,6 +6,7 @@ import {
   useAffiliate,
 } from '@buildbase/sdk/react';
 import { useTracking } from '@buildbase/sdk/tracking';
+import { affiliateJoined } from './actions';
 
 const note = 'text-lv-text-2 text-app-small m-0';
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
@@ -58,6 +59,9 @@ export function AffiliateScreen({
               // Tracking must never stop the join.
             }
             void refetch();
+            // Their code on their own pages' badges, read by the server
+            // from Buildbase: nothing is sent from here.
+            void affiliateJoined().catch(() => {});
           }}
         />
         <p data-affiliate-terms className={note}>

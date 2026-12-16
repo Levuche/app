@@ -1,3 +1,5 @@
+import { AffiliateLine } from '@/components/affiliate-line';
+import { myAffiliate } from '@/lib/my-affiliate';
 import Link from 'next/link';
 import { TrackedSubmit } from '@/components/tracked-submit';
 import { CheckoutReturn } from '@/components/checkout-return';
@@ -276,6 +278,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     storedLook,
     domain,
     inspired,
+    affiliate,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -289,6 +292,9 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     store.sharingLook(site.id),
     domainStore(await database(), site.id).get(),
     store.inspiredCount(site.id),
+    // The person's own affiliate link, or a line to join, under Links for
+    // your bios: about them, not the page, so every role sees their own.
+    myAffiliate(),
   ]);
   const packList = packsShown(packs, offers);
   const badge = badgeShown(noBadge, offers);
@@ -521,7 +527,10 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 value={`${bioLinks.length} ready to copy`}
                 open={open('bio-links')}
               >
-                <BioLinks address={address} links={bioLinks} />
+                <div className="flex flex-col gap-4">
+                  <BioLinks address={address} links={bioLinks} />
+                  <AffiliateLine affiliate={affiliate} />
+                </div>
               </SettingRow>
             </Group>
             <Group title={GROUPS[1].title}>

@@ -81,12 +81,13 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     sales,
     badge,
     example,
+    affiliate,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}`;
   },
   buy({ site, view }) {
     renderer.drawn += 1;
@@ -96,9 +97,9 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     renderer.drawn += 1;
     return `order ${site?.handle ?? '-'} ${JSON.stringify({ url, order, consent, footer: policies.length, fileNote })}`;
   },
-  policy({ site, policy, noindex, policies, badge }) {
+  policy({ site, policy, noindex, policies, badge, affiliate }) {
     renderer.drawn += 1;
-    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${badge === false ? ' nobadge' : ''}`;
+    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}`;
   },
   async share({ card }) {
     renderer.pictures += 1;
@@ -889,6 +890,42 @@ test('the badge (#8) shows on live pages and hides at once, in its own copy', as
   const back = await get('https://badge-live.levuche.page/', {}, cache);
   assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
   assert.doesNotMatch(await back.text(), /nobadge/);
+});
+
+test('the owner’s affiliate code rides on the badge at once, in the page’s own copy', async () => {
+  const { store, site } = await liveSite('ws-badge-ref', 'badge-ref');
+  const cache = memoryCache();
+  const plain = await get('https://badge-ref.levuche.page/', {}, cache);
+  assert.doesNotMatch(await plain.text(), /ref=/);
+
+  // The owner joined: no publish needed, and every visitor gets the same
+  // copy with the code (never one per visitor).
+  await store.setBadgeRef('MAYA_K');
+  const coded = await get('https://badge-ref.levuche.page/', {}, cache);
+  assert.equal(coded.headers.get('X-Levuche-Cache'), 'miss');
+  assert.match(await coded.text(), / ref=MAYA_K$/);
+  assert.match(coded.headers.get('ETag') ?? '', /-rMAYA_K-/);
+  assert.notEqual(coded.headers.get('ETag'), plain.headers.get('ETag'));
+  assert.equal(
+    coded.headers.get('Cache-Control'),
+    'public, max-age=0, must-revalidate'
+  );
+  const again = await get('https://badge-ref.levuche.page/', {}, cache);
+  assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
+  assert.match(await again.text(), / ref=MAYA_K$/);
+
+  // With the badge hidden, "Made with Levuche" still carries it.
+  assert.ok(await store.setShowBadge(site.id, false));
+  const hidden = await get('https://badge-ref.levuche.page/', {}, cache);
+  assert.match(await hidden.text(), / ref=MAYA_K nobadge$/);
+  assert.ok(await store.setShowBadge(site.id, true));
+
+  // They left the program: the plain copy comes back.
+  await store.setBadgeRef(null);
+  const left = await get('https://badge-ref.levuche.page/', {}, cache);
+  assert.equal(left.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(left.headers.get('ETag'), plain.headers.get('ETag'));
+  assert.doesNotMatch(await left.text(), /ref=/);
 });
 
 /** A written policy on `siteId`, published once with `body`. */

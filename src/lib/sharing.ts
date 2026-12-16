@@ -60,12 +60,16 @@ export type LevucheLinkSlot =
  * pages, from which spot, and (with `handle`) from which site. The tags are
  * in the address only: nothing is stored on the visitor's device and
  * nothing about the visitor is in them. The handle is the site's public
- * address. Any other address is returned as it is.
+ * address. With `ref`, the page owner's affiliate code (only where a link
+ * leads visitors to make a page: the badge and "Made with Levuche"), the
+ * link also carries `ref=<code>`, so a page made through it is credited to
+ * the owner. Any other address is returned as it is.
  */
 export function levucheLink(
   href: string,
   slot: LevucheLinkSlot,
-  handle?: string
+  handle?: string,
+  ref?: string | null
 ) {
   let url: URL;
   try {
@@ -77,7 +81,19 @@ export function levucheLink(
   url.searchParams.set('utm_medium', 'creator_page');
   url.searchParams.set('utm_campaign', slot);
   if (handle) url.searchParams.set('utm_content', handle);
+  const code = ref ? refCode(ref) : null;
+  if (code) url.searchParams.set('ref', code);
   return url.href;
+}
+
+/**
+ * The page owner's affiliate code as a link may carry it (`ref=`, read by
+ * Buildbase's captureReferral on levuche.com and in the app): upper case,
+ * 3 to 32 of A-Z, 0-9, - and _, or null for anything else.
+ */
+export function refCode(value: string): string | null {
+  const code = value.trim().toUpperCase();
+  return /^[A-Z0-9_-]{3,32}$/.test(code) ? code : null;
 }
 
 /**

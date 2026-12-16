@@ -567,7 +567,8 @@ the "Somewhere else" row is client-side and has Copy only, so no QR
 encoder reaches the browser. Nothing is saved: every team member sees and
 copies them. Hooks: `[data-bio-link=<id>]`, `[data-bio-address]`,
 `[data-bio-qr]`, `[data-bio-custom]`, `[data-bio-hint=<tag>]`. The Stats
-empty state links here first. e2e: `e2e/bio-links.spec.ts`.
+empty state links here first. e2e: `e2e/bio-links.spec.ts`. Under the
+list, `AffiliateLine` (the person's own affiliate link, see Home).
 
 ## Growth (`/staff/stats`, #464)
 
@@ -726,6 +727,19 @@ so Home still draws when stats can't be read.
 - "Your link" card: address (a link when live), `status.detail`,
   `CopyAddress` with `share` (primary when nothing else is next, outline
   otherwise; none until live). `PausedNotice` when paused.
+- Under it, once live, `AffiliateLine` (`src/components/affiliate-line.tsx`,
+  `[data-affiliate-line="joined"|"join"]`): the person's own affiliate link
+  (`[data-affiliate-link]`, levuche.com/?ref=CODE) with a compact
+  `CopyAddress` "Copy your affiliate link", or one quiet line "Earn N% when
+  people you bring buy a page" linking to /affiliates. `myAffiliate()`
+  (`src/lib/my-affiliate.ts`) reads it on the server: the kept row in
+  `affiliate_codes` when under six hours old, else Buildbase's
+  `/me/affiliates` with the person's session (which also refreshes
+  `sites.badge_ref` on their own pages when the code changed). null (no
+  program, Buildbase down) shows nothing. About the person, not the page:
+  every role sees their own. Same line on Publish's `data-live-link` card
+  after the first publish (`done=published-1`) and under Settings > Links
+  for your bios. No modal.
 - Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]`; the
   right `<aside aria-label="Preview">` (xl only) holds `PagePreview`, which
   draws the page at 390 px into a 300×520 box inside `<PreviewMode>`,
@@ -2110,7 +2124,8 @@ copies YouTube's cover for each video section with none into the site's
 pictures and passes it as `covers`: the version shows it, the draft keeps
 what the creator chose (`withCovers` in `db.ts`). Agents' `publish_draft`
 does the same. Right after publishing, a `data-live-link` card
-"Your page is live" with the link and a primary Share. Earlier versions
+"Your page is live" with the link and a primary Share; after the first
+publish it also has `AffiliateLine` (see Home). Earlier versions
 and the private link are in Settings → More. Outcome via `?done=`.
 
 What AI agents changed since the live version shows above the form, in a

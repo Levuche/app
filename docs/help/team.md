@@ -31,6 +31,7 @@ under **Team**, and beside the page's tabs on a larger screen.
 | Invite, change a role, remove a teammate                        |  Yes  |  Yes  |   No   |   No   |
 | Accept the Seller terms and connect the account to pay          |  Yes  |  No   |   No   |   No   |
 | Delete the page and bring it back                               |  Yes  |  No   |   No   |   No   |
+| Put your affiliate code on the page's badge                     |  Yes  |  No   |   No   |   No   |
 | Leave the page                                                  |  No   |  Yes  |  Yes   |  Yes   |
 
 Where something isn't yours to change, the screen still shows it, with a

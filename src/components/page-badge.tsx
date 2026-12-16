@@ -17,10 +17,18 @@ import { levucheLink } from '@/lib/sharing';
 /**
  * Where the badge goes: making a page in the app, saying which page the
  * visitor came from (`like`, its public handle), so sign-up can offer to
- * start from that page's look, and tagged `badge` with the handle.
+ * start from that page's look, and tagged `badge` with the handle. With
+ * `ref`, the page owner's affiliate code (`sites.badge_ref`), it carries
+ * `ref=<code>` too, so a page made through it is credited to the owner;
+ * the app keeps it with Buildbase's captureReferral, signed in or not.
  */
-export const badgeHref = (app: string, handle: string) =>
-  levucheLink(`${app}/new?like=${encodeURIComponent(handle)}`, 'badge', handle);
+export const badgeHref = (app: string, handle: string, ref?: string | null) =>
+  levucheLink(
+    `${app}/new?like=${encodeURIComponent(handle)}`,
+    'badge',
+    handle,
+    ref
+  );
 
 /**
  * Where a permanent showcase's "Example page" badge goes (owner, 9 Dec
@@ -37,15 +45,20 @@ export function PageBadge({
   app,
   handle,
   example = false,
+  affiliate,
 }: {
   app: string;
   handle: string;
   /** A permanent showcase: "Example page · Make one like it", a copy. */
   example?: boolean;
+  /** The page owner's affiliate code, for the plain badge only. */
+  affiliate?: string | null;
 }) {
   return (
     <a
-      href={example ? exampleHref(app, handle) : badgeHref(app, handle)}
+      href={
+        example ? exampleHref(app, handle) : badgeHref(app, handle, affiliate)
+      }
       data-example-badge={example ? '' : undefined}
       target="_blank"
       rel="noopener"

@@ -2090,6 +2090,41 @@ export function siteStore(
     },
 
     /**
+     * Puts the workspace owner's affiliate code on every page of this
+     * workspace (`sites.badge_ref`), or takes it off with null, so the live
+     * badge and "Made with Levuche" carry it at once. Only for the owner's
+     * code, which the caller read from Buildbase and checked is the
+     * workspace's owner (src/lib/my-affiliate.ts); showcases never carry
+     * one.
+     */
+    async setBadgeRef(code: string | null) {
+      await db
+        .prepare(
+          `UPDATE sites SET badge_ref = ?2
+           WHERE workspace_id = ?1 AND showcase_for IS NULL
+           AND badge_ref IS NOT ?2`
+        )
+        .bind(workspaceId, code)
+        .run();
+    },
+
+    /**
+     * Gives a page just made, or just claimed, the code D1 keeps for its
+     * owner (`affiliate_codes`), or none. The caller passes the workspace
+     * owner's own user id: the person who made the workspace.
+     */
+    async takeBadgeRef(siteId: string, ownerId: string) {
+      await db
+        .prepare(
+          `UPDATE sites SET badge_ref =
+             (SELECT code FROM affiliate_codes WHERE user_id = ?3)
+           WHERE id = ?2 AND workspace_id = ?1 AND showcase_for IS NULL`
+        )
+        .bind(workspaceId, siteId, ownerId)
+        .run();
+    },
+
+    /**
      * How many pages, not deleted, were made from this page's badge (#8): a
      * number only, never which pages. 0 when the site isn't this
      * workspace's.
