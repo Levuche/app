@@ -149,3 +149,56 @@ export function readView<V extends string>(
   const asked = query.rest?.view ?? '';
   return (views as readonly string[]).includes(asked) ? (asked as V) : views[0];
 }
+
+/** How a table is sorted (?sort=): a column's key, and which way. */
+export interface TableSort<K extends string = string> {
+  key: K;
+  desc: boolean;
+}
+
+/**
+ * The sort a `?sort=` asks for: a column's key, or `-key` for the other
+ * way round. Anything else in the address falls back to `fallback`.
+ */
+export function readSort<K extends string>(
+  query: TableQuery,
+  keys: readonly K[],
+  fallback: TableSort<K>
+): TableSort<K> {
+  const asked = query.rest?.sort ?? '';
+  const desc = asked.startsWith('-');
+  const key = desc ? asked.slice(1) : asked;
+  return (keys as readonly string[]).includes(key)
+    ? { key: key as K, desc }
+    : fallback;
+}
+
+/** A sort as its `?sort=` value. */
+export const sortParam = (sort: TableSort) =>
+  `${sort.desc ? '-' : ''}${sort.key}`;
+
+/**
+ * Rows in a sort's order: numbers as numbers, text in the reader's way
+ * (accents and case don't split it). A tie keeps the rows' own order.
+ */
+export function sortRows<T, K extends string>(
+  rows: readonly T[],
+  sort: TableSort<K>,
+  value: (row: T, key: K) => string | number | null
+): T[] {
+  const words = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+  const ordered = rows
+    .map((row, at) => ({ row, at, key: value(row, sort.key) }))
+    .sort((a, b) => {
+      // Nothing to sort by goes last, whichever way.
+      if (a.key === null || a.key === '')
+        return b.key === null || b.key === '' ? a.at - b.at : 1;
+      if (b.key === null || b.key === '') return -1;
+      const by =
+        typeof a.key === 'number' && typeof b.key === 'number'
+          ? a.key - b.key
+          : words.compare(String(a.key), String(b.key));
+      return (sort.desc ? -by : by) || a.at - b.at;
+    });
+  return ordered.map((one) => one.row);
+}

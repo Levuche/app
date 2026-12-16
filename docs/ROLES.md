@@ -205,7 +205,9 @@ everyone who sees the list may export and delete it.
   owner only; others there are told to ask the owner. The Selling area
   (`/sites/<id>/selling`, #1065: Overview, Products, Orders, Payouts,
   Seller details) and its menu item show to `seeSales` (owner and admins);
-  anyone else who opens it lands on Start selling. Stripe and payouts are
+  anyone else who opens it lands on Start selling. The orders CSV
+  (`/api/sites/<id>/orders`) checks `seeSales` the same way and refuses
+  others with 403. Stripe and payouts are
   manageable by the owner, products, a download's files, refunds and the
   contact details buyers see by `sell`. Buildbase checks each again. The buy and order
   pages show those contact details to anyone who opens them, like the

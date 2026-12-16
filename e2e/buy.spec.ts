@@ -238,6 +238,45 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  // Orders are the app's table (#1065): found by any field (an email, the
+  // order number, a day), filtered by where they stand, sorted by any
+  // column, and downloaded as the search shows them.
+  const ordersPath = `/sites/${id}/selling/orders`;
+  const search = page.getByRole('searchbox', { name: 'Search orders' });
+  await search.fill('buyer@example');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/[?&]q=buyer%40example/);
+  await expect(sales).toHaveCount(1);
+  await search.fill('nobody-bought-this');
+  await search.press('Enter');
+  await expect(sales).toHaveCount(0);
+  await expect(page.locator('[data-table-empty]')).toContainText(
+    'No orders like that'
+  );
+  await page.goto(`${ordersPath}?state=refunded`);
+  await expect(sales).toHaveCount(0);
+  await expect(page.locator('[data-filter="refunded"]')).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+  await page.goto(ordersPath);
+  // Money sorts largest first on the first press.
+  await page.locator('[data-sort="amount"]').click();
+  await expect(page).toHaveURL(/[?&]sort=-amount/);
+  await expect(page.locator('th[aria-sort="descending"]')).toContainText(
+    'Buyer paid'
+  );
+  await expect(sales).toHaveCount(1);
+  const csv = await page.request.get(
+    new URL(`/api/sites/${id}/orders?q=buyer`, page.url()).href
+  );
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()['content-type']).toContain('text/csv');
+  const lines = (await csv.text()).trim().split(/\r?\n/);
+  expect(lines).toHaveLength(2);
+  expect(lines[1]).toContain('Test wallpapers');
+  expect(lines[1]).toContain('buyer@example.com');
+
   // The order opens in a sheet at its own address (#1036): what was
   // bought, the receipt's address and Refund. Back closes it.
   await sales.locator('[data-order-open]').click();

@@ -13,6 +13,7 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import type { FormAnswer, FormAnswerProblem } from '@levuche/ui';
+import { toCsv } from './csv.ts';
 import { canFetchLink } from './link-details.ts';
 
 /**
@@ -439,12 +440,6 @@ export async function deleteFormAnswers(
   return result.meta.changes ?? 0;
 }
 
-/** A cell a spreadsheet keeps as text, never runs as a formula. */
-const csvCell = (value: string) => {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
-
 /**
  * Answers as CSV, for a spreadsheet or a newsletter tool: when each was
  * sent (UTC), which section and page it came from, then one column per
@@ -477,8 +472,7 @@ export function answersCsv(
       ];
     }),
   ];
-  // A byte-order mark, so Excel reads accents and other alphabets right.
-  return `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+  return toCsv(rows);
 }
 
 /** An answer as one line of text: a pick-any answer's picks joined. */

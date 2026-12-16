@@ -10,9 +10,20 @@ import type { DraftLike } from './gates.ts';
 import { sellingSections } from './gates.ts';
 import { livePriceWords, readLivePrice } from './price-terms.ts';
 import { itemSellOf } from './products.ts';
+import {
+  matchesSearch,
+  pageOf,
+  readSort,
+  sortRows,
+  type TablePage,
+  type TableQuery,
+  type TableSort,
+} from '../table.ts';
 
 /** How many products a page of the table holds. */
 export const PRODUCTS_PER_PAGE = 25;
+/** Products the table reads at once, to search, filter and sort them all. */
+export const PRODUCTS_READ_MAX = 100;
 
 /** A section of the page that shows a product: its name and block id. */
 export interface PageSection {
@@ -29,6 +40,8 @@ export interface ProductRow {
   status: string;
   /** The first variant's first price in words, or '' when it has none. */
   price: string;
+  /** That price in minor units (pay what you want: its least), for sorting. */
+  amount: number | null;
   /** The page's sections that show it, in page order. */
   onPage: PageSection[];
   /** Units kept by buyers over the sales range, or null when not known. */
@@ -115,11 +128,113 @@ export function productRows(
               ? ''
               : livePriceWords(live, words)
             : '',
+        amount: live ? (live.amount ?? live.minimum ?? null) : null,
         onPage: [...(onPage[id] ?? [])],
         sold: sold ? (sold[id] ?? 0) : null,
       },
     ];
   });
+}
+
+export const PRODUCT_COLUMNS = [
+  'product',
+  'type',
+  'price',
+  'status',
+  'onPage',
+  'sold',
+] as const;
+export type ProductColumn = (typeof PRODUCT_COLUMNS)[number];
+
+/** In Buildbase's order (newest changed first), until a header says otherwise. */
+export const PRODUCT_SORT: TableSort<ProductColumn | ''> = {
+  key: '',
+  desc: false,
+};
+
+/** The filters, in the order they show; each only when it has products. */
+export const PRODUCT_STATES = [
+  'published',
+  'unlisted',
+  'draft',
+  'pending_review',
+  'rejected',
+  'archived',
+] as const;
+export type ProductState = (typeof PRODUCT_STATES)[number];
+
+export interface ProductWords {
+  type: (typeKey: string) => string;
+  status: (status: string) => string;
+}
+
+/** Everything a product can be found by. */
+export const productTexts = (row: ProductRow, words: ProductWords) => [
+  row.id,
+  row.title,
+  words.type(row.typeKey),
+  row.price,
+  words.status(row.status),
+  ...row.onPage.map((one) => one.label),
+];
+
+const productValue = (
+  row: ProductRow,
+  key: ProductColumn | '',
+  words: ProductWords
+) => {
+  switch (key) {
+    case 'product':
+      return row.title;
+    case 'type':
+      return words.type(row.typeKey);
+    case 'price':
+      return row.amount;
+    case 'status':
+      return words.status(row.status);
+    case 'onPage':
+      return row.onPage.length ? row.onPage[0].label : null;
+    case 'sold':
+      return row.sold;
+    default:
+      return null;
+  }
+};
+
+export interface ProductsShown {
+  page: TablePage<ProductRow>;
+  sort: TableSort<ProductColumn | ''>;
+  /** How many of the searched products have each status, '' being all. */
+  counts: Record<'' | ProductState, number>;
+  state: '' | ProductState;
+}
+
+/** The products a query shows: searched, counted, filtered, sorted, paged. */
+export function productsShown(
+  rows: readonly ProductRow[],
+  query: TableQuery,
+  words: ProductWords,
+  per = PRODUCTS_PER_PAGE
+): ProductsShown {
+  const found = rows.filter((row) =>
+    matchesSearch(query.q, productTexts(row, words))
+  );
+  const counts = { '': found.length } as ProductsShown['counts'];
+  for (const state of PRODUCT_STATES)
+    counts[state] = found.filter((row) => row.status === state).length;
+  const state = (PRODUCT_STATES as readonly string[]).includes(query.state)
+    ? (query.state as ProductState)
+    : '';
+  const sort = readSort<ProductColumn | ''>(
+    query,
+    PRODUCT_COLUMNS,
+    PRODUCT_SORT
+  );
+  const kept = state ? found.filter((row) => row.status === state) : found;
+  const sorted = sort.key
+    ? sortRows(kept, sort, (row, key) => productValue(row, key, words))
+    : kept;
+  return { page: pageOf(sorted, query.page, per), sort, counts, state };
 }
 
 /** Days the Sold column covers: a year, inside Buildbase's 366-day most. */

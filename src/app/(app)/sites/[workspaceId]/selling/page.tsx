@@ -1,6 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/data-table';
+import { LocalTime } from '@/components/local-time';
+import { buildbase } from '@/lib/buildbase-config';
+import { currentSessionId } from '@/lib/buildbase';
+import { readAllSales } from '@/lib/selling';
 import { sellingPaths } from '@/lib/selling/gates';
+import { ORDER_WORDS } from '@/lib/selling/order-words';
+import { orderNumber } from '@/lib/selling/orders-view';
+import type { SaleDetail } from '@/lib/selling/sales';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
 import { CantCheck, SellingFrame, sellingScreen } from './screen';
@@ -8,6 +23,10 @@ import { SellerFigures } from './seller-screens';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 const STEPS = CREATOR_SELLING_WORDS.startSelling.steps;
+const COLUMNS = CREATOR_SELLING_WORDS.ordersTable.columns;
+/** Orders the Overview lists. */
+const LATEST = 5;
+const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
 type Props = { params: Promise<{ workspaceId: string }> };
 
@@ -17,14 +36,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Selling > Overview (#1065): the seller's figures, and what's left of
- * Start selling while anything is. A page that can't sell yet opens
+ * Selling > Overview (#1065): the seller's figures, the latest orders,
+ * and what's left of Start selling while anything is. A page that can't sell yet opens
  * Start selling instead, so the old /selling links still land there.
  */
 export default async function SellingOverview({ params }: Props) {
   const { workspaceId } = await params;
   const { start } = await sellingScreen(workspaceId);
   const left = (start?.steps ?? []).filter((one) => !one.done);
+  let latest: SaleDetail[] | null = null;
+  try {
+    latest = (
+      await readAllSales({
+        serverUrl: buildbase.serverUrl,
+        sessionId: await currentSessionId(),
+        workspaceId,
+        max: LATEST,
+      })
+    ).orders.slice(0, LATEST);
+  } catch (error) {
+    console.error('selling overview: latest orders', error);
+  }
+  const orders = sellingPaths(workspaceId).sellingOrders;
   return (
     <SellingFrame tab="overview">
       {!start ? <CantCheck /> : null}
@@ -51,6 +84,76 @@ export default async function SellingOverview({ params }: Props) {
         </section>
       ) : null}
       <SellerFigures workspaceId={workspaceId} />
+      <section data-selling-latest className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-app-heading m-0 font-semibold">
+            {AREA.latest.title}
+          </h3>
+          <Link href={orders} className={link}>
+            {AREA.latest.all}
+          </Link>
+        </div>
+        {!latest ? (
+          <p className="text-lv-text-2 m-0">{AREA.latest.cantLoad}</p>
+        ) : latest.length === 0 ? (
+          <p className="text-lv-text-2 m-0">{AREA.latest.none}</p>
+        ) : (
+          // Buyers' names: never in session recordings.
+          <div data-clarity-mask="true" className="min-w-0">
+            <Table label={AREA.latest.title} stack>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{COLUMNS.date}</TableHead>
+                  <TableHead>{COLUMNS.order}</TableHead>
+                  <TableHead>{COLUMNS.product}</TableHead>
+                  <TableHead>{COLUMNS.buyer}</TableHead>
+                  <TableHead numeric>{COLUMNS.amount}</TableHead>
+                  <TableHead>{COLUMNS.status}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {latest.map((order) => (
+                  <TableRow key={order.id} data-latest-order={order.id}>
+                    <TableCell
+                      label={COLUMNS.date}
+                      className="whitespace-nowrap"
+                    >
+                      <LocalTime iso={order.at} />
+                    </TableCell>
+                    <TableCell label={COLUMNS.order}>
+                      <span className="text-lv-text-2 font-mono text-[0.8125rem] tracking-wide">
+                        {orderNumber(order.id)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`${orders}?order=${encodeURIComponent(order.id)}`}
+                        className="text-lv-text font-semibold [overflow-wrap:anywhere] underline-offset-2 hover:underline"
+                      >
+                        {order.title ||
+                          CREATOR_SELLING_WORDS.ordersTable.untitled}
+                      </Link>
+                    </TableCell>
+                    <TableCell label={COLUMNS.buyer}>
+                      <span className="[overflow-wrap:anywhere]">
+                        {order.buyer.name ??
+                          order.buyer.email ??
+                          CREATOR_SELLING_WORDS.sales.noName}
+                      </span>
+                    </TableCell>
+                    <TableCell label={COLUMNS.amount} numeric>
+                      {ORDER_WORDS.money(order.total, order.currency)}
+                    </TableCell>
+                    <TableCell label={COLUMNS.status}>
+                      {ORDER_WORDS.standing(order.standing)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </section>
     </SellingFrame>
   );
 }

@@ -1,7 +1,14 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { buttonClasses } from '@/lib/button';
-import { tableHref, type TablePage, type TableQuery } from '@/lib/table';
+import { cn } from '@levuche/kit';
+import {
+  sortParam,
+  tableHref,
+  type TablePage,
+  type TableQuery,
+  type TableSort,
+} from '@/lib/table';
 import { TableSearchForm, TableSearchInput } from './table-search-box';
 
 /*
@@ -198,5 +205,79 @@ export function TableBulkBar({
       </p>
       {children}
     </div>
+  );
+}
+
+/**
+ * A column's header that sorts the table (?sort=): a link, so it works
+ * without a script, marked with aria-sort and an arrow. The first press
+ * sorts the column `firstDesc` (newest or largest first for dates and
+ * money); the next turns it round.
+ */
+export function TableSortHead({
+  label,
+  column,
+  sort,
+  base,
+  query,
+  href,
+  numeric = false,
+  firstDesc = false,
+  className,
+}: {
+  label: string;
+  column: string;
+  sort: TableSort;
+  base?: string;
+  query: TableQuery;
+  href?: TableHref;
+  numeric?: boolean;
+  firstDesc?: boolean;
+  className?: string;
+}) {
+  const to = hrefOf(base, query, href);
+  const current = sort.key === column;
+  const next = { key: column, desc: current ? !sort.desc : firstDesc };
+  return (
+    <th
+      scope="col"
+      aria-sort={current ? (sort.desc ? 'descending' : 'ascending') : 'none'}
+      className={cn(
+        'h-9 px-3 py-2 font-medium whitespace-nowrap',
+        numeric && 'text-right',
+        className
+      )}
+    >
+      <Link
+        href={to({ page: 1, rest: { ...query.rest, sort: sortParam(next) } })}
+        data-sort={column}
+        scroll={false}
+        className={cn(
+          'text-lv-text-2 hover:text-lv-text focus-visible:outline-lv-focus -mx-1 inline-flex items-center gap-1 rounded px-1 no-underline focus-visible:outline-2',
+          numeric && 'flex-row-reverse',
+          current && 'text-lv-text'
+        )}
+      >
+        {label}
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className={cn(
+            'size-3.5 fill-none stroke-current [stroke-width:1.5] [stroke-linecap:round] [stroke-linejoin:round]',
+            !current && 'opacity-35'
+          )}
+        >
+          {current ? (
+            sort.desc ? (
+              <path d="M8 3v10M4 9l4 4 4-4" />
+            ) : (
+              <path d="M8 13V3M4 7l4-4 4 4" />
+            )
+          ) : (
+            <path d="M5 6l3-3 3 3M5 10l3 3 3-3" />
+          )}
+        </svg>
+      </Link>
+    </th>
   );
 }

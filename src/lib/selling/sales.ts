@@ -130,6 +130,8 @@ export interface SaleDetail extends SaleRow {
   refundable: number;
   /** Each refund made, newest last. */
   refunds: { at: string; amount: number }[];
+  /** Buildbase's shape of the sale; a seller refunds only a storefront's. */
+  shape: string;
 }
 
 /** One SaleView as its sheet; null when it isn't one, or was never paid. */
@@ -162,5 +164,6 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     sellerAmount: count(order.sellerAmount),
     refundable: Math.max(row.total - row.refunded, 0),
     refunds,
+    shape: text(order.shape, 40),
   };
 }
