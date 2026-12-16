@@ -440,6 +440,12 @@ export interface BlockPanel {
    * fields have none here.
    */
   look: SettingField[];
+  /**
+   * The block's own words (ui's `words` settings, as a form's button or its
+   * field labels), typed in place on the preview rather than in the panel.
+   * Kept on save and on the page like the panel's own fields.
+   */
+  typed: SettingField[];
 }
 
 const LABELS: Record<EditorBlockType, string> = {
@@ -527,6 +533,7 @@ export function blockPanel(type: string): BlockPanel | undefined {
           ? sectionHeadingFont(field)
           : { ...field, default: undefined }) as SettingField
     ),
+    typed: info.settings.filter((field) => field.type === 'words'),
   };
 }
 
@@ -594,8 +601,9 @@ export const sectionHeading = (
 export const MAX_PROPS_LENGTH = 20_000;
 
 /**
- * What's saved for a block: only the fields its panel has, and the ones
- * the app owns (appOwnedSettings), as plain JSON.
+ * What's saved for a block: only the fields its panel has, the words typed
+ * in place on the preview (`typed`), and the ones the app owns
+ * (appOwnedSettings), as plain JSON.
  * Null when it isn't an object, a setting holds more than it takes
  * (lengthProblems, #261) or the whole is too long (saveProblem says
  * which). Values are checked again, one by one, when the page is drawn
@@ -610,7 +618,7 @@ export function savedProps(
   if (!panel || !isRecord(given)) return null;
   const props = withItemLayout(type, given);
   const names = new Set([
-    ...[...panel.settings, ...panel.look].map((f) => f.name),
+    ...[...panel.settings, ...panel.look, ...panel.typed].map((f) => f.name),
     ...appOwnedSettings(type),
   ]);
   const kept = Object.fromEntries(
@@ -1027,11 +1035,12 @@ export function readyProps(type: string, props: unknown): ReadyBlock {
   );
   const shown = readFields(panel.settings, value);
   const look = readFields(panel.look, value);
+  const typed = readFields(panel.typed, value);
   const live = liveProps(type, value, shown.missing);
   const drawn = { ...shown.props };
   for (const name of appReadSettings(type)) delete drawn[name];
   return {
-    props: { ...look.props, ...drawn, ...live.props },
+    props: { ...look.props, ...typed.props, ...drawn, ...live.props },
     missing: [...shown.missing, ...live.missing],
   };
 }
