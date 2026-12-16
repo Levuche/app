@@ -542,6 +542,14 @@ Buildbase console, Settings > Tracking & tags:
    from its own servers under the browser's event id, so Meta counts each
    once. Use its Test event code while testing, and clear it after.
 
+A purchase reaches Meta as a website event, with the visitor's consent and
+Meta's browser ids, only because the checkout starts in the browser
+(`BuyForm`, through the SDK), which writes them onto the Stripe session.
+A checkout started on the server goes as a `system_generated` event that
+Meta can't tie to an ad, and is skipped as "consent unknown" unless the
+row sends when the buyer was never asked. The browser's own Purchase fires
+on the page the checkout returns to (`CheckoutReturn`).
+
 From the browser, after a yes to marketing cookies, Buildbase sends
 `sign_up` as CompleteRegistration and the app's `lead` (joining the
 affiliate program) as Lead. Sign-ups go from the browser only: Buildbase's
