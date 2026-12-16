@@ -204,8 +204,12 @@ everyone who sees the list may export and delete it.
   Start selling (`/sites/<id>/selling/setup`, #187) shows its steps to the
   owner only; others there are told to ask the owner. The Selling area
   (`/sites/<id>/selling`, #1065: Overview, Products, Orders, Payouts,
-  Seller details) and its menu item show to `seeSales` (owner and admins);
-  anyone else who opens it lands on Start selling. The orders CSV
+  Documents, Seller details, Bank account, Tax at checkout) and its menu
+  item show to `seeSales` (owner and admins); anyone else who opens it
+  lands on Start selling. Bank account and Documents show Stripe's screens
+  to `connectPayouts` (the owner) only; an admin there is told the owner
+  can. Tax at checkout lets the owner change the choice and shows it to
+  an admin read-only. The orders CSV
   (`/api/sites/<id>/orders`) checks `seeSales` the same way and refuses
   others with 403. Stripe and payouts are
   manageable by the owner, products, a download's files, refunds and the
