@@ -21,7 +21,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
  * joining you agree to them", and Buildbase's join card doesn't show them.
  *
  * Joining fires `lead` (source `affiliate_form`), which the ad tags attached
- * in the Buildbase console send as Meta's Lead (docs/ANALYTICS.md, "Ads"),
+ * in the Buildbase console send as Meta's Lead (docs/DEPLOY.md, "Meta ads"),
  * after the visitor's yes to marketing cookies.
  */
 export function AffiliateScreen({

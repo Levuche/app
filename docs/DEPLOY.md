@@ -530,46 +530,28 @@ teammates' details the same way.
 
 ## Meta ads: pixel and Conversions API
 
-The Meta Pixel is a tag in Buildbase's Tracking & tags, like Google
-Analytics: attach it to every sign-in client the ads should count (the
-app's and levuche.com's), dev first. No pixel id lives in the repo. Its
-script and image hosts are already in the CSP (`connect.facebook.net`
-from the SDK's list, `www.facebook.com` under `img-src https:` and in
-`connect-src`). The cookie banner asks about marketing cookies once a
-marketing tag is attached, and nothing of Meta's loads before a yes.
+Meta runs entirely through Buildbase's Tracking & tags, like Google
+Analytics: no pixel id, token or Meta call lives in the app. In the
+Buildbase console, Settings > Tracking & tags:
 
-Buildbase sends `sign_up` as `CompleteRegistration` from the browser.
-The app also sends that one sign-up to Meta's Conversions API from its
-own server, with the browser's event id, so Meta counts the two as one
-and still sees sign-ups that an ad blocker hid. Buildbase's
-`user.registered` webhook can't do this, because it carries no event id
-and no consent. So `onEvent` in `src/components/buildbase-provider.tsx`
-posts the event id to `/api/conversions/sign-up` the moment `sign_up`
-fires, and that route sends it (`src/lib/meta-conversions.ts`):
+1. Add a Meta Pixel row with the pixel's id, and attach it to every
+   sign-in client the ads should count (the app's and levuche.com's), dev
+   first.
+2. On that row, turn on Server-side conversions and paste the Conversions
+   API token from Events Manager. Buildbase then sends purchases and trials
+   from its own servers under the browser's event id, so Meta counts each
+   once. Use its Test event code while testing, and clear it after.
 
-- only when `bb_consent` says yes to marketing, and only for the person
-  signed in;
-- once per person (`meta_sign_ups`, migration 0048);
-- with the email and Buildbase user id hashed (SHA-256), the `_fbp` and
-  `_fbc` cookies when Meta set them, the browser and the IP address;
-- never for a creator's buyers: their sales are on levuche.page, which
-  loads no pixel.
+From the browser, after a yes to marketing cookies, Buildbase sends
+`sign_up` as CompleteRegistration and the app's `lead` (joining the
+affiliate program) as Lead. Sign-ups go from the browser only: Buildbase's
+server-side conversions cover money events, so a sign-up in a browser that
+blocks the pixel isn't counted.
 
-The affiliate form fires `lead` when someone joins the program, which the
-pixel sends as `Lead`.
-
-With no pixel id or token set, the route does nothing. Worker secrets,
-set by the owner in Cloudflare (Workers > the Worker > Settings >
-Variables and Secrets) or with `wrangler secret put`:
-
-| Secret                 | `levuche-app-dev` (`--env dev`)             | `levuche-app` |
-| ---------------------- | ------------------------------------------- | ------------- |
-| `META_PIXEL_ID`        | the pixel's id (Events Manager)             | the same      |
-| `META_CAPI_TOKEN`      | a Conversions API token for that pixel      | the same      |
-| `META_TEST_EVENT_CODE` | Events Manager > Test events, while testing | never set     |
-
-With `META_TEST_EVENT_CODE` set, Meta shows the events under Test events
-only. Take it off when the test is done.
+Meta's script host comes from the SDK's list (`TAG_SCRIPT_ORIGINS`);
+`www.facebook.com` is under `img-src https:` and in `connect-src`. A
+creator's buyers never reach Levuche's pixel: their sales are on
+levuche.page, which loads no pixel.
 
 ## Errors (New Relic)
 
