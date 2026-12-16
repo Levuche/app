@@ -7,8 +7,8 @@ import { CheckIcon } from '@/components/app-icons';
 import { formatPrice, priceValue, SITE_FEATURE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
-import { feeExample, readFeeExample } from '@/lib/selling/fee-example';
-import { readStripeEstimate } from '@/lib/selling/fees';
+import { exampleSaleFor, feeExample } from '@/lib/selling/fee-example';
+import { stripeEstimateFor } from '@/lib/selling/fees';
 import { sellingPaths } from '@/lib/selling/gates';
 import {
   START_STEPS,
@@ -248,9 +248,9 @@ export default async function StartSellingPage({
   const example =
     start.current === 'sellerTerms' && start.fee
       ? feeExample(
-          readFeeExample(process.env.SELLING_FEE_EXAMPLE),
+          exampleSaleFor(process.env.SELLING_FEE_EXAMPLE),
           start.fee.rule,
-          readStripeEstimate(process.env.STRIPE_FEE_ESTIMATE)
+          stripeEstimateFor(process.env.STRIPE_FEE_ESTIMATE)
         )
       : null;
   const terms = start.terms?.state === 'ready' ? start.terms : null;

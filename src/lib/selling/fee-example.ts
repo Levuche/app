@@ -4,10 +4,10 @@
  * Buildbase holds it and Stripe's estimate from the deploy's settings, so
  * it shows the same numbers as levuche.com/fees and every other screen.
  *
- * No amount is written here. The example sale is the deploy's
- * `SELLING_FEE_EXAMPLE` setting, a JSON object `{ amountMinor, currency }`
- * (minor units: cents for USD); without it, or without the fee rule or
- * Stripe's estimate, no example is shown and the page says so.
+ * The example sale is the deploy's `SELLING_FEE_EXAMPLE` setting, a JSON
+ * object `{ amountMinor, currency }` (minor units: cents for USD), when set,
+ * else `EXAMPLE_SALE_DEFAULT` below, one of the prices levuche.com/fees
+ * shows. Without the fee rule, no example is shown and the page says so.
  */
 import {
   type FeeRule,
@@ -26,6 +26,17 @@ export interface FeeExampleSale {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The example sale when the deploy sets none: $10, as on levuche.com/fees. */
+export const EXAMPLE_SALE_DEFAULT: FeeExampleSale = {
+  amountMinor: 1000,
+  currency: 'usd',
+};
+
+/** The example sale to show: the deploy's setting, else the default. */
+export function exampleSaleFor(setting: string | undefined): FeeExampleSale {
+  return readFeeExample(setting) ?? EXAMPLE_SALE_DEFAULT;
+}
 
 /** `SELLING_FEE_EXAMPLE`, read; null when it isn't set or doesn't read. */
 export function readFeeExample(

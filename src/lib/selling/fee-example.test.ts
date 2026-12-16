@@ -4,8 +4,13 @@ import '../../test/load-ui.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { feeExample, kitFeeRule, readFeeExample } =
-  await import('./fee-example.ts');
+const {
+  EXAMPLE_SALE_DEFAULT,
+  exampleSaleFor,
+  feeExample,
+  kitFeeRule,
+  readFeeExample,
+} = await import('./fee-example.ts');
 const { feeSplitForNow } = await import('./fees.ts');
 
 const SALE = { amountMinor: 4321, currency: 'usd' };
@@ -97,4 +102,14 @@ test('no example rather than a wrong one', () => {
     }),
     null
   );
+});
+
+test('with no example set, Start selling still has a sale to show (production sets none)', () => {
+  assert.deepEqual(exampleSaleFor(undefined), EXAMPLE_SALE_DEFAULT);
+  assert.deepEqual(exampleSaleFor('{"amountMinor":-1}'), EXAMPLE_SALE_DEFAULT);
+  assert.deepEqual(
+    exampleSaleFor('{"amountMinor":4321,"currency":"USD"}'),
+    SALE
+  );
+  assert.ok(feeExample(exampleSaleFor(undefined), RULE, ESTIMATE));
 });
