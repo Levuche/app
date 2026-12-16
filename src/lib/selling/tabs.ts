@@ -4,13 +4,18 @@
  * address under /sites/<id>/selling, so links from the editor, Publish,
  * agents and emails open the right one. The old Settings > Selling tabs
  * (#1034, `?open=selling&tab=…`) and the Sales tab redirect here.
+ * Payouts keeps the balance and payouts; Documents, Bank account and Tax
+ * at checkout are screens of their own, so each table has the room.
  */
 export const SELLING_TABS = [
   'overview',
   'products',
   'orders',
   'payouts',
+  'documents',
   'details',
+  'bank',
+  'tax',
   'setup',
 ] as const;
 

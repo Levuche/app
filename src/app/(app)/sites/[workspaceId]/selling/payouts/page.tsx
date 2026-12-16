@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
-import { SellerPayments } from '../seller-screens';
+import { PayoutsAccount, SellerStripeScreen } from '../seller-screens';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 
@@ -14,9 +15,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Selling > Payouts (#1065): the payments account, its balance, payouts
- * and documents, in Buildbase's own screen. Stripe stays the owner's
- * (`connectPayouts`); Buildbase checks again.
+ * Selling > Payouts (#1065): the payments account's line, then the
+ * balance and every payout, the width of the room. Bank account, Tax at
+ * checkout and Documents are screens of their own. Stripe stays the
+ * owner's (`connectPayouts`); Buildbase checks again.
  */
 export default async function SellingPayouts({ params }: Props) {
   const { workspaceId } = await params;
@@ -29,12 +31,15 @@ export default async function SellingPayouts({ params }: Props) {
     );
   return (
     <SellingFrame tab="payouts">
-      <SellerPayments
+      <PayoutsAccount
         workspaceId={workspaceId}
-        canManage={access.allows('connectPayouts')}
-        showStats={false}
-        pageName={access.site.name}
+        bankHref={
+          access.allows('connectPayouts')
+            ? sellingTabPath(workspaceId, 'bank')
+            : null
+        }
       />
+      <SellerStripeScreen workspaceId={workspaceId} screen="payouts" />
     </SellingFrame>
   );
 }
