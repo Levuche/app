@@ -384,8 +384,9 @@ enough for the Computer one. The board says so when that is the case.
   name, and the ready message if the link has one: add your name. A
   Google Maps place offers a **Map** with the place's name and pin filled
   in (a short `maps.app.goo.gl` link gives neither, so type the place).
-  A YouTube playlist or a Luma event's own page offers a **Link card**
-  first, as neither can play or open its tickets in your page yet. A
+  A YouTube playlist plays in a **Video** section, from its first video.
+  A Luma event's own page offers a **Link card** first, as it can't open
+  its tickets in your page yet. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card

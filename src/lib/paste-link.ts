@@ -576,10 +576,10 @@ export function mapPlace(
 }
 
 /**
- * A page of a service ui knows but can't play or frame, which a Link card
- * shows best (its own picture and title): a YouTube playlist, as ui's
- * YouTube player takes one video only, and a Luma event's own page
- * (lu.ma/<name>), whose address has no event id for the Tickets frame.
+ * A page of a service ui knows but can't frame, which a Link card shows
+ * best (its own picture and title): a Luma event's own page (lu.ma/<name>),
+ * whose address has no event id for the Tickets frame. (A YouTube playlist
+ * was one too until ui 0.25.0's YouTube section played playlists.)
  */
 function cardPage(link: string): boolean {
   let url: URL;
@@ -589,12 +589,9 @@ function cardPage(link: string): boolean {
     return false;
   }
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
-  if (host === 'lu.ma' || host === 'luma.com')
-    return url.pathname.replace(/\/+$/, '') !== '';
   return (
-    socialPlatformFromHref(link) === 'youtube' &&
-    !youtubeId(link) &&
-    Boolean(url.searchParams.get('list'))
+    (host === 'lu.ma' || host === 'luma.com') &&
+    url.pathname.replace(/\/+$/, '') !== ''
   );
 }
 
@@ -690,7 +687,7 @@ function githubProfileChoice(link: string): LinkChoice | null {
  * - A Google Maps place or Share link: a Map first, with the place's name
  *   and pin where the link has them.
  * - A GitHub profile's own page: a GitHub profile first, then its card.
- * - A YouTube playlist or a Luma event's own page: a Link card first.
+ * - A Luma event's own page: a Link card first.
  * - A booking service's page (Calendly, Cal.com and the like): a booking
  *   page first, then the choices of any other page.
  * - Any other web page: a link, a card that shows the page's own picture
