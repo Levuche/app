@@ -237,7 +237,25 @@ test('the owner works through Start selling, one step at a time', async ({
   );
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/payouts`));
   await settled();
-  await expect(page.locator('[data-seller-home]')).toBeVisible();
+  // The account's line, then the balance and payouts; nothing else.
+  await expect(page.locator('[data-payouts-account]')).toBeVisible();
+  await expect(page.locator('[data-seller-stripe="payouts"]')).toBeAttached();
+  await expect(page.locator('[data-seller-home]')).toHaveCount(0);
+  await expect(page.locator('[data-seller-tax]')).toHaveCount(0);
+
+  // Documents, Bank account and Tax at checkout are screens of their own.
+  await menu('documents').click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/documents$`));
+  await expect(page.locator('[data-seller-stripe="documents"]')).toBeAttached();
+  await menu('bank').click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/bank$`));
+  await expect(page.locator('[data-seller-stripe="bank"]')).toBeAttached();
+  await menu('tax').click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/tax$`));
+  // The stand-in's app sets tax itself, so the screen says so.
+  await expect(page.locator('[data-seller-tax]')).toBeVisible();
+  await expect(page.locator('[data-seller-tax]')).not.toBeEmpty();
+  await expectNoA11yViolations(page, '[data-selling-area]');
 
   // Seller details: how buyers reach the seller.
   await menu('details').click();
@@ -270,7 +288,15 @@ test('a page not bought yet starts with buying it', async ({
   const { id } = await pilotPage(page, request, { paid: false });
   // Until the page can sell, each screen that needs sales stays put and
   // says what's left, with a button to carry on: nothing jumps.
-  for (const tab of ['', '/products', '/orders', '/payouts']) {
+  for (const tab of [
+    '',
+    '/products',
+    '/orders',
+    '/payouts',
+    '/documents',
+    '/bank',
+    '/tax',
+  ]) {
     await page.goto(`${APP}/sites/${id}/selling${tab}`);
     await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling${tab}$`));
     const pending = page.locator('[data-selling-pending]');

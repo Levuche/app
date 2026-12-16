@@ -6,7 +6,10 @@ import {
   BagIcon,
   CardIcon,
   ChartIcon,
+  BulletListIcon,
   CheckIcon,
+  LockIcon,
+  PagesIcon,
   StoreIcon,
   UserIcon,
 } from '@/components/app-icons';
@@ -25,7 +28,10 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   products: <StoreIcon />,
   orders: <BagIcon />,
   payouts: <CardIcon />,
+  documents: <PagesIcon />,
   details: <UserIcon />,
+  bank: <LockIcon />,
+  tax: <BulletListIcon />,
   setup: <CheckIcon />,
 };
 
@@ -33,9 +39,9 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
 const GROUPS: { title: string; tabs: SellingTab[] }[] = [
   {
     title: AREA.groups.selling,
-    tabs: ['overview', 'products', 'orders', 'payouts'],
+    tabs: ['overview', 'products', 'orders', 'payouts', 'documents'],
   },
-  { title: AREA.groups.setUp, tabs: ['setup', 'details'] },
+  { title: AREA.groups.setUp, tabs: ['setup', 'details', 'bank', 'tax'] },
 ];
 
 /**

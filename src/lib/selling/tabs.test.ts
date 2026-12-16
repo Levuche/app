@@ -23,6 +23,12 @@ test('Overview is /selling; the others are under it', () => {
   assert.equal(sellingTabPath('w1', 'overview'), '/sites/w1/selling');
   assert.equal(sellingTabPath('w1', 'orders'), '/sites/w1/selling/orders');
   assert.equal(sellingTabPath('w1', 'setup'), '/sites/w1/selling/setup');
+  assert.equal(sellingTabPath('w1', 'bank'), '/sites/w1/selling/bank');
+  assert.equal(sellingTabPath('w1', 'tax'), '/sites/w1/selling/tax');
+  assert.equal(
+    sellingTabPath('w1', 'documents'),
+    '/sites/w1/selling/documents'
+  );
 });
 
 test('an address names its screen', () => {
