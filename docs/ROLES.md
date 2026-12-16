@@ -86,6 +86,7 @@ One matrix for every page; no per-page changes.
 | Selling  | Put on sale, pick a selling section's product, prices, discounts, selling settings, refunds, cancel a membership, charge a balance, ship, deliver                                                                                                                                                                                                                                                      |   ✓   |   ✓   |        |        | `workspace:selling:manage`                     |
 | Selling  | Upload a download's files and publish them for buyers (#779)                                                                                                                                                                                                                                                                                                                                           |   ✓   |   ✓   |        |        | `workspace:selling:manage`                     |
 | Selling  | Set the seller contact details buyers see at checkout and on their order page: an email to write to, and an address                                                                                                                                                                                                                                                                                    |   ✓   |   ✓   |        |        | `workspace:selling:manage`                     |
+| Selling  | Set the invoice details printed on buyers' invoices (#799): legal name, address, tax ID and invoice number prefix, on Selling > Seller details                                                                                                                                                                                                                                                         |   ✓   |   ✓   |        |        | `workspace:selling:manage`                     |
 | Selling  | See sales, orders, buyers, members, students, bookings, payouts, revenue                                                                                                                                                                                                                                                                                                                               |   ✓   |   ✓   |        |        | `workspace:selling:view`                       |
 | Selling  | Open a live page's buy page at `/buy/<section id>` and press to pay: public, like the live page; it only sells what the owner or an admin put on sale                                                                                                                                                                                                                                                  |   ✓   |   ✓   |   ✓    |   ✓    | none (public, as the live page)                |
 | Selling  | Open an order page at `/order` with the link Buildbase sent after paying or in the receipt, and download its files: public to whoever holds that link, like a receipt                                                                                                                                                                                                                                  |   ✓   |   ✓   |   ✓    |   ✓    | none (the order's token)                       |
@@ -204,12 +205,17 @@ everyone who sees the list may export and delete it.
   Start selling (`/sites/<id>/selling/setup`, #187) shows its steps to the
   owner only; others there are told to ask the owner. The Selling area
   (`/sites/<id>/selling`, #1065: Overview, Products, Orders, Payouts,
-  Seller details) and its menu item show to `seeSales` (owner and admins);
-  anyone else who opens it lands on Start selling. The orders CSV
+  Documents, Seller details, Bank account, Tax at checkout) and its menu
+  item show to `seeSales` (owner and admins); anyone else who opens it
+  lands on Start selling. Bank account and Documents show Stripe's screens
+  to `connectPayouts` (the owner) only; an admin there is told the owner
+  can. Tax at checkout lets the owner change the choice and shows it to
+  an admin read-only. The orders CSV
   (`/api/sites/<id>/orders`) checks `seeSales` the same way and refuses
   others with 403. Stripe and payouts are
   manageable by the owner, products, a download's files, refunds and the
-  contact details buyers see by `sell`. Buildbase checks each again. The buy and order
+  contact details buyers see and the invoice details (#799) by `sell`.
+  Buildbase checks each again. The buy and order
   pages show those contact details to anyone who opens them, like the
   seller's name.
 - AI agents (#439) have their person's role on each page, checked on every

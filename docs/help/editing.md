@@ -223,7 +223,9 @@ in a pop-up. Open the video or song section, choose **More** and type a
 name in **Show in a pop-up**, such as `video`. Then point a link on your
 page to `#video`. On your live page the link opens the pop-up and the
 player plays right there: YouTube, Vimeo, Loom, TikTok, Instagram,
-Spotify, SoundCloud, Apple Music and Deezer. Nothing loads from those
+Spotify, SoundCloud, Apple Music, Deezer and Apple Podcasts, and a post
+from X or Threads shows there. A Twitch video opens on Twitch instead,
+since its player needs your page's address. Nothing loads from those
 sites until a visitor opens the pop-up. Closing it doesn't stop the sound,
 so a visitor opens it again to pause. The editor marks the section
 **Shows only in the pop-up a link to #video opens, and plays there on your
@@ -382,8 +384,9 @@ enough for the Computer one. The board says so when that is the case.
   name, and the ready message if the link has one: add your name. A
   Google Maps place offers a **Map** with the place's name and pin filled
   in (a short `maps.app.goo.gl` link gives neither, so type the place).
-  A YouTube playlist or a Luma event's own page offers a **Link card**
-  first, as neither can play or open its tickets in your page yet. A
+  A YouTube playlist plays in a **Video** section, from its first video.
+  A Luma event's own page offers a **Link card** first, as it can't open
+  its tickets in your page yet. A
   **Link card** fills in the page's own title, line, picture and icon for
   you; change any of them, or leave the picture out, in the section's
   settings. Some sites don't let their page be read, and then the card

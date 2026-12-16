@@ -1727,7 +1727,10 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   agent's change, checked against the section as it will be
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
-  `PLAYERS` entry or a rule in `sectionFieldProblem`.
+  `PLAYERS` entry or a rule in `sectionFieldProblem`. `PLAYERS` in
+  `paste-link.ts` is a `Record<EmbedService, …>`, so each service ui adds
+  to `EMBED_SERVICES` fails the type check until it has an entry (ui
+  0.25.0 added Apple Podcasts, Twitch, X and Threads, all to `link-embed`).
 - A line under any setting (#755): `SettingNote` (`components/settings/setting-note.ts`)
   is a context of `(path) => { text, tone } | null`, tone `note`, `warning`
   or `problem`. `SectionSettings` provides it from its `settingNote` prop and
@@ -1797,11 +1800,12 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   `goo.gl/maps/<code>`, https only; the place's name from `/place/<name>`,
   `/search/<name>` or `q`/`query`, the pin from `!3d…!4d…`, else the
   map's middle `@lat,lng`: Map first. Map is still offered last but one
-  for any other page (#12 doesn't ask to drop it). A YouTube playlist
-  (`list=`, no video) and a Luma event's own page (`lu.ma/<slug>`, no
-  `evt-` id for ui's `lumaTickets`) are `cardPage`: Link card first, then
-  Link and QR code; ui's YouTube player takes one video, and a Luma slug
-  can't be framed.
+  for any other page (#12 doesn't ask to drop it). A Luma event's own
+  page (`lu.ma/<slug>`, no `evt-` id for ui's `lumaTickets`) is
+  `cardPage`: Link card first, then Link and QR code, as a Luma slug can't
+  be framed. A YouTube playlist (`list=`, no video) was one too until ui
+  0.25.0; now `embedFor` plays it, so it goes to the YouTube section, and
+  `youtubeProblem` takes `youtubePlaylistId` as well as `youtubeId`.
   Keep no list of sites in the app: a site ui doesn't know becomes a link.
   Two lists are
   the exception, in `src/lib/section-links.ts` (#249): `BOOKING_PAGES`

@@ -7,3 +7,6 @@ package-lock.json
 test-results
 playwright-report
 sites/generated
+
+# The PolyForm licence text must stay word for word, so Prettier leaves it alone.
+LICENSE.md

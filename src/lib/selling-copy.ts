@@ -386,12 +386,26 @@ export const CREATOR_SELLING_WORDS = {
       },
       payouts: {
         name: 'Payouts',
-        intro: 'Your payments account, your balance and where payouts go.',
+        intro: 'Your balance, and every payout to your bank account.',
+      },
+      documents: {
+        name: 'Documents',
+        intro:
+          'Tax forms and statements for your payments account, to download.',
       },
       details: {
         name: 'Seller details',
         intro:
-          'Buyers see these at checkout and on their order page, and can write to you about an order or a refund.',
+          'How buyers reach you, and the details on the invoice they download.',
+      },
+      bank: {
+        name: 'Bank account',
+        intro:
+          'Your payments account’s business details and the bank account your payouts go to.',
+      },
+      tax: {
+        name: 'Tax at checkout',
+        intro: 'Whether tax is worked out and added when a buyer pays.',
       },
       setup: {
         name: 'Start selling',
@@ -413,10 +427,39 @@ export const CREATOR_SELLING_WORDS = {
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
         payouts: 'Your balance and payouts show here once payments are set up.',
+        documents:
+          'Tax forms and statements show here once payments are set up.',
+        bank: 'Your account and bank details show here once payments are set up.',
+        tax: 'You choose how tax is added at checkout once payments are set up.',
       },
       progress: (done: number, of: number) => `${done} of ${of} steps done.`,
       next: (step: string) => `Next: ${step}.`,
       button: 'Continue setup',
+    },
+    /** Selling > Payouts' account line, over the balance and payouts. */
+    account: {
+      label: 'Payments account',
+      payoutsOn: 'You can sell, and payouts go to your bank account.',
+      payoutsOff: 'You can sell. Payouts are not on yet.',
+      cantSell: 'Your page can’t sell right now.',
+      fixBank: 'Check your bank account',
+      refresh: 'Refresh',
+      refreshing: 'Refreshing…',
+      cantLoad: 'Can’t show your payments account right now.',
+    },
+    /** Selling > Tax at checkout, when there's no choice to show. */
+    tax: {
+      setOff:
+        'No tax is added at checkout: buyers pay your prices as they are. There’s nothing to choose here for now.',
+      setOn:
+        'Tax is worked out and added at checkout for every sale. There’s nothing to choose here for now.',
+      cantLoad: 'Can’t show your tax choice right now.',
+    },
+    /** Bank account and Documents are the owner's (connectPayouts). */
+    ownerOnly: {
+      bank: 'Only the page’s owner can see and change the bank account.',
+      documents:
+        'Only the page’s owner can see the payments account’s documents.',
     },
     latest: {
       title: 'Latest orders',
@@ -431,6 +474,7 @@ export const CREATOR_SELLING_WORDS = {
    * and on the order page. Not on a board yet.
    */
   sellerContact: {
+    title: 'Contact details',
     lead: 'Buyers see these at checkout and on their order page, and can write to you about an order or a refund.',
     email: 'Email buyers write to',
     address: 'Address buyers see (optional)',
@@ -441,6 +485,16 @@ export const CREATOR_SELLING_WORDS = {
     saving: 'Saving…',
     saved: 'Saved. Buyers see them once you publish.',
     fix: 'Nothing changed. Fix what’s marked.',
+  },
+
+  /**
+   * The seller's invoice details (#799), on Selling > Seller details: what
+   * Buildbase prints on the invoice a buyer downloads from the order page.
+   */
+  sellerInvoicing: {
+    title: 'Invoice details',
+    lead: 'Your legal name and address go on the invoice buyers download from their order page. Until you add them, buyers can’t download one.',
+    readOnly: 'Only the owner and admins can change these.',
   },
 
   /**

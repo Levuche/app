@@ -47,6 +47,9 @@ export const PLAYER_ORIGINS = [
   'https://www.loom.com',
   'https://embed.music.apple.com',
   'https://widget.deezer.com',
+  'https://embed.podcasts.apple.com',
+  'https://platform.twitter.com',
+  'https://www.threads.com',
 ] as const;
 
 /**

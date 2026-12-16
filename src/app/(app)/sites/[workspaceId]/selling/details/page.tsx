@@ -5,8 +5,14 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { database, getSite } from '@/lib/sites';
 import { SellingFrame, sellingScreen } from '../screen';
 import { SellerContactForm } from '../seller-contact';
+import { SellerInvoiceDetails } from '../seller-invoicing';
 
 const AREA = CREATOR_SELLING_WORDS.area;
+const CONTACT = CREATOR_SELLING_WORDS.sellerContact;
+const INVOICING = CREATOR_SELLING_WORDS.sellerInvoicing;
+const heading =
+  'font-app-display text-app-heading text-lv-text m-0 font-semibold';
+const lead = 'text-lv-text-2 m-0';
 
 type Props = { params: Promise<{ workspaceId: string }> };
 
@@ -17,22 +23,50 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Selling > Seller details (#1065): the email and address buyers see at
- * checkout and on their order page. Open before the page can sell, since
- * Publish asks for it (seller-contact-missing). Changing it is `sell`'s.
+ * checkout and on their order page, and the invoice details Buildbase
+ * prints on buyers' invoices (#799). Open before the page can sell, since
+ * Publish asks for the contact (seller-contact-missing). Changing either
+ * is `sell`'s.
  */
 export default async function SellerDetails({ params }: Props) {
   const { workspaceId } = await params;
   const { access } = await sellingScreen(workspaceId, { needsSale: false });
+  const canManage = access.allows('sell');
   const contact = readSellerContact(
     await siteStore(await database(), { workspaceId }).legal(access.site.id)
   );
   return (
     <SellingFrame tab="details" wide={false}>
-      <SellerContactForm
-        workspaceId={workspaceId}
-        canManage={access.allows('sell')}
-        contact={contact}
-      />
+      <section
+        aria-labelledby="seller-contact-title"
+        className="flex flex-col gap-3"
+      >
+        <h3 id="seller-contact-title" className={heading}>
+          {CONTACT.title}
+        </h3>
+        <p className={lead}>{CONTACT.lead}</p>
+        <SellerContactForm
+          workspaceId={workspaceId}
+          canManage={canManage}
+          contact={contact}
+        />
+      </section>
+      <section
+        aria-labelledby="seller-invoicing-title"
+        className="flex flex-col gap-3"
+        data-seller-invoicing-section
+      >
+        <h3 id="seller-invoicing-title" className={heading}>
+          {INVOICING.title}
+        </h3>
+        <p className={lead}>{INVOICING.lead}</p>
+        {!canManage ? (
+          <p className={lead} data-seller-invoicing-read-only>
+            {INVOICING.readOnly}
+          </p>
+        ) : null}
+        <SellerInvoiceDetails workspaceId={workspaceId} canManage={canManage} />
+      </section>
     </SellingFrame>
   );
 }

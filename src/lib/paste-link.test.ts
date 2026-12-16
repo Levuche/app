@@ -492,11 +492,26 @@ test('a YouTube channel’s tab, or the channel on YouTube Music, is the channel
   ]);
 });
 
-test('a YouTube playlist or a Luma event’s page is a Link card first (#12)', () => {
+test('a YouTube playlist plays in the YouTube section (#12, ui 0.25.0)', () => {
   for (const link of [
     'https://www.youtube.com/playlist?list=PLabcdefghijklmnop',
     'https://www.youtube.com/watch?list=PLabcdefghijklmnop',
     'https://music.youtube.com/playlist?list=PLabcdefghijklmnop',
+  ]) {
+    assert.deepEqual(types(link), ['youtube-video'], link);
+    assert.equal(linkChoices(link)[0].props.video, link);
+  }
+  // A video in a playlist plays that video, then the rest of the list.
+  assert.deepEqual(
+    types(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefghijklmnop'
+    ),
+    ['youtube-video']
+  );
+});
+
+test('a Luma event’s page is a Link card first (#12)', () => {
+  for (const link of [
     'https://lu.ma/chai-walk',
     'https://luma.com/chai-walk',
     'https://www.luma.com/chai-walk/',
@@ -504,14 +519,7 @@ test('a YouTube playlist or a Luma event’s page is a Link card first (#12)', (
     assert.deepEqual(types(link), ['link-card', 'link-list', 'qr-code'], link);
     assert.equal(linkChoices(link)[0].props.href, link);
   }
-  // A video in a playlist plays that video; a Luma link with its event id
-  // is still Tickets.
-  assert.deepEqual(
-    types(
-      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefghijklmnop'
-    ),
-    ['youtube-video']
-  );
+  // A Luma link with its event id is still Tickets.
   assert.deepEqual(types('https://luma.com/event/evt-AbCdEf123456'), [
     'ticket-embed',
   ]);
