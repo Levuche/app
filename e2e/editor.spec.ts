@@ -922,6 +922,70 @@ test('a light brand colour is kept as picked, saying how the page shows it (#247
   await expect(page.getByText('That isn’t a colour code.')).toHaveCount(0);
 });
 
+test('a creator gives headings and subheadings their own colours (#3)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Heading colours');
+  await page.goto(`/sites/${id}/edit`);
+  const preview = page.locator('[data-preview-screen] [data-site]').first();
+  const backToEditing = async () => {
+    const edit = page.locator('[data-back-to-editing]');
+    if (await edit.isVisible()) await edit.click();
+  };
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.locator('[data-look="clean"]').click();
+
+  const headings = page.getByLabel('Headings: colour code', { exact: true });
+  const subheadings = page.getByLabel('Subheadings: colour code', {
+    exact: true,
+  });
+  await headings.fill('#9A3E16');
+  await headings.press('Enter');
+  await expect(headings).toHaveValue('#9a3e16');
+  await subheadings.fill('#1F4E79');
+  await subheadings.press('Enter');
+  await expect(subheadings).toHaveValue('#1f4e79');
+  await saved(page);
+  await expectNoA11yViolations(page);
+
+  // A colour too light to read isn't kept, and the field says why.
+  await headings.fill('#F6E0D0');
+  await headings.press('Enter');
+  await expect(
+    page.locator('[data-design-heading-colour="heading"]')
+  ).toContainText('headings need 4.5 to 1');
+
+  // The preview draws both.
+  await seePreview(page);
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--site-heading-color:\s*#9a3e16/
+  );
+  await expect(preview).toHaveAttribute(
+    'style',
+    /--site-subheading-color:\s*#1f4e79/
+  );
+  await backToEditing();
+
+  // Kept with the draft, and put back on the text colour one at a time.
+  await page.reload();
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await expect(
+    page.getByLabel('Headings: colour code', { exact: true })
+  ).toHaveValue('#9a3e16');
+  await page
+    .getByRole('button', { name: 'Use the text colour for headings' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Use the text colour for headings' })
+  ).toHaveCount(0);
+  await expect(
+    page.getByLabel('Subheadings: colour code', { exact: true })
+  ).toHaveValue('#1f4e79');
+  await saved(page);
+});
+
 test('a viewer sees the page but cannot change it', async ({
   page,
   request,

@@ -438,6 +438,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   sent with the first two). `highlight_colour` is refused when it wouldn't
   read (`highlightColorProblem`); a change of page colour that makes the
   saved one unreadable drops it and the answer's `note` says so.
+  `heading_colour` and `subheading_colour` (#3) work the same way
+  (`headingColorProblem`, `withHeadingColor`), and the `note` joins every
+  colour that went back.
   `set_design`'s background and `set_sharing`'s `picture`/`icon` take only
   a kept file of the site's own (from `upload_picture`) or the current value;
   `bar_color` goes through `barColorHex` and is answered lowercase.
