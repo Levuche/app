@@ -9,6 +9,7 @@ import {
   fontPreloads,
   headingColorIssue,
   highlightColorIssue,
+  SCHEME_COLORS,
   fixPageBackground,
   isSafeColor,
   isSafeFont,
@@ -99,7 +100,30 @@ const HEADING_COLOR_KEY = {
   subheading: 'subheadingColor',
 } as const satisfies Record<HeadingColorKind, keyof SiteTheme>;
 
+/**
+ * The dark version's heading colours, on a page that follows the visitor's
+ * device: one colour rarely reads on both a light and a dark page, so each
+ * version has its own. Left out, the dark version's headings take its text
+ * colour.
+ */
+const DARK_HEADING_COLOR_KEY = {
+  heading: 'darkHeadingColor',
+  subheading: 'darkSubheadingColor',
+} as const satisfies Record<HeadingColorKind, keyof SiteTheme>;
+
 const HEADING_COLOR_KEYS = Object.values(HEADING_COLOR_KEY);
+const DARK_HEADING_COLOR_KEYS = Object.values(DARK_HEADING_COLOR_KEY);
+
+/** Where one version's heading colour of a kind is kept. */
+function headingColorKey(
+  design: PageDesign,
+  kind: HeadingColorKind,
+  version: DesignVersion
+) {
+  return design.scheme === 'auto' && version === 'dark'
+    ? DARK_HEADING_COLOR_KEY[kind]
+    : HEADING_COLOR_KEY[kind];
+}
 
 const PLAIN = SITE_LOOKS.clean.theme.font!;
 const ROUNDED = SITE_LOOKS.soft.theme.font!;
@@ -441,7 +465,11 @@ export function readDesign(raw: unknown): PageDesign {
   if (highlightColor) design.highlightColor = highlightColor;
   // Colours for headings and the titles inside sections (#3), as plain
   // colour codes.
-  for (const key of HEADING_COLOR_KEYS) {
+  // On a page that follows the device, the dark version has its own.
+  for (const key of [
+    ...HEADING_COLOR_KEYS,
+    ...(scheme === 'auto' ? DARK_HEADING_COLOR_KEYS : []),
+  ]) {
     const value = raw[key];
     const hex =
       typeof value === 'string' && isSafeColor(value) ? colorHex(value) : null;
@@ -616,6 +644,10 @@ export function withScheme(design: PageDesign, scheme: SiteScheme): PageDesign {
   delete next.colors;
   delete next.darkColors;
   delete next.picked;
+  // Only a page that follows the device has a dark version's heading colours.
+  if (scheme !== 'auto') {
+    for (const key of DARK_HEADING_COLOR_KEYS) delete next[key];
+  }
   if (design.look) {
     const look = lookDesign(design.look, scheme);
     if (look.colors) next.colors = look.colors;
@@ -902,55 +934,91 @@ export function withHighlightColor(
   return { ...next, highlightColor: hex };
 }
 
-/** A heading colour, as #rrggbb, or null for the headings' own. */
+/**
+ * A heading colour, as #rrggbb, or null for the headings' own. On a page
+ * that follows the device, `version` picks the light or the dark version's.
+ */
 export function designHeadingColor(
   design: PageDesign,
-  kind: HeadingColorKind
+  kind: HeadingColorKind,
+  version: DesignVersion = 'light'
 ): string | null {
-  return design[HEADING_COLOR_KEY[kind]] ?? null;
+  return design[headingColorKey(design, kind, version)] ?? null;
 }
 
 /**
- * Why a heading colour wouldn't read on the page, in light or dark (for a
- * page that follows the device, either), or null when it reads. Headings
- * sit on the page and on cards and quiet bands, so they need what text
- * needs.
+ * Why a heading colour wouldn't read on the page, in light or dark, or null
+ * when it reads. On a page that follows the device, each version has its
+ * own colour, checked on that version (`version`) alone. Headings sit on
+ * the page and on cards and quiet bands, so they need what text needs.
  */
 export function headingColorProblem(
   design: PageDesign,
-  color: string
+  color: string,
+  version: DesignVersion = 'light'
 ): { version: DesignVersion; ratio: number; needed: number } | null {
-  const versions: DesignVersion[] =
+  const one: DesignVersion =
     design.scheme === 'auto'
-      ? ['light', 'dark']
-      : [designScheme(design) === 'dark' ? 'dark' : 'light'];
-  for (const version of versions) {
-    const issue = headingColorIssue(color, {
-      colors: designColors(design, version),
-    });
-    if (issue) return { version, ratio: issue.ratio, needed: issue.needed };
-  }
-  return null;
+      ? version
+      : designScheme(design) === 'dark'
+        ? 'dark'
+        : 'light';
+  const issue = headingColorIssue(color, {
+    colors: designColors(design, one),
+  });
+  return issue
+    ? { version: one, ratio: issue.ratio, needed: issue.needed }
+    : null;
 }
 
 /**
  * The design with a heading colour, or with those headings back on the
- * page's text colour (null). A colour that wouldn't read is left out.
+ * page's text colour (null). On a page that follows the device, `version`
+ * picks the light or the dark version's. A colour that wouldn't read is
+ * left out.
  */
 export function withHeadingColor(
   design: PageDesign,
   kind: HeadingColorKind,
-  color: string | null
+  color: string | null,
+  version: DesignVersion = 'light'
 ): PageDesign {
-  const key = HEADING_COLOR_KEY[kind];
+  const key = headingColorKey(design, kind, version);
   const next: PageDesign = { ...design };
   if (color === null) {
     delete next[key];
     return next;
   }
   const hex = isSafeColor(color) ? colorHex(color) : null;
-  if (!hex || headingColorProblem(design, hex)) return design;
+  if (!hex || headingColorProblem(design, hex, version)) return design;
   return { ...next, [key]: hex };
+}
+
+/**
+ * The heading colours as @levuche/ui draws them. One that a later change of
+ * page colour made hard to read gives way to the text colour. On a page
+ * that follows the device, a dark version with no colour of its own is
+ * given its text colour, as ui would otherwise carry the light version's
+ * colour over, which was checked on the light version only.
+ */
+function drawnHeadingColors(design: PageDesign): Partial<SiteTheme> {
+  const out: Partial<SiteTheme> = {};
+  const auto = design.scheme === 'auto';
+  for (const kind of ['heading', 'subheading'] as const) {
+    const light = designHeadingColor(design, kind, 'light');
+    if (light && !headingColorProblem(design, light, 'light')) {
+      out[HEADING_COLOR_KEY[kind]] = light;
+    }
+    if (!auto) continue;
+    const dark = designHeadingColor(design, kind, 'dark');
+    if (dark && !headingColorProblem(design, dark, 'dark')) {
+      out[DARK_HEADING_COLOR_KEY[kind]] = dark;
+    } else if (out[HEADING_COLOR_KEY[kind]]) {
+      out[DARK_HEADING_COLOR_KEY[kind]] =
+        designColors(design, 'dark').text ?? SCHEME_COLORS.dark.text;
+    }
+  }
+  return out;
 }
 
 /**
@@ -1865,10 +1933,10 @@ export function designTheme(design: PageDesign): PageTheme {
   )
     delete theme.highlightColor;
   // So does a heading colour: those headings go back to the text colour.
-  for (const key of HEADING_COLOR_KEYS) {
-    const color = theme[key];
-    if (color && headingColorProblem(design, color)) delete theme[key];
+  for (const key of [...HEADING_COLOR_KEYS, ...DARK_HEADING_COLOR_KEYS]) {
+    delete theme[key];
   }
+  Object.assign(theme, drawnHeadingColors(design));
   const base: SiteTheme & { look?: SiteLookName } = baseOf(design);
   delete base.look;
   delete base.darkColors;

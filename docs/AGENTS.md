@@ -309,6 +309,15 @@ card with its own fill, a coloured tone or a section with its own colours,
 keep theirs. A new look clears both. `get_design` answers both, null when
 unset.
 
+On a page that follows the visitor's device (scheme `auto`), one colour
+rarely reads on both versions, so the dark version has its own:
+`dark_heading_colour` and `dark_subheading_colour` (the theme's
+`darkHeadingColor` and `darkSubheadingColor`), each checked on the dark
+page alone, while `heading_colour` and `subheading_colour` are the light
+version's, checked on the light page alone. Left out, the dark version's
+headings take its text colour. Sent for a light or dark page, they're
+refused; `get_design` answers them, null on a light or dark page.
+
 A section's look also takes `space` (`top` and `bottom`, 0 to 96 px), the
 space above and below it in place of the page's space between sections
 (#755). Only a one-column page uses it; on a page with the profile beside

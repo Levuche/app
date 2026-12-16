@@ -324,6 +324,12 @@ function designAnswer(design: PageDesign) {
     highlight_colour: designHighlightColor(design),
     heading_colour: designHeadingColor(design, 'heading'),
     subheading_colour: designHeadingColor(design, 'subheading'),
+    dark_heading_colour:
+      scheme === 'auto' ? designHeadingColor(design, 'heading', 'dark') : null,
+    dark_subheading_colour:
+      scheme === 'auto'
+        ? designHeadingColor(design, 'subheading', 'dark')
+        : null,
     text_size: designTextSize(design),
     own_fonts: ownFontNames(design).map((name) => ({
       name,
@@ -547,12 +553,22 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       heading_colour: {
         type: ['string', 'null'],
         description:
-          'The colour of the creator’s name and section titles (h1, h2), as #rrggbb, for the whole page. It must read on the page as text does (4.5 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. A heading with its own colour (the accent, a name tint) keeps it, and so do headings on a card with its own fill, a coloured band or a section with its own colours. null puts them back on the text colour.',
+          'The colour of the creator’s name and section titles (h1, h2), as #rrggbb, for the whole page. It must read on the page as text does (4.5 to 1); one that doesn’t is refused. On a page that follows the device it is the light version’s, and dark_heading_colour the dark one’s. A heading with its own colour (the accent, a name tint) keeps it, and so do headings on a card with its own fill, a coloured band or a section with its own colours. null puts them back on the text colour.',
       },
       subheading_colour: {
         type: ['string', 'null'],
         description:
           'The colour of the titles inside sections (h3 to h6: a card’s, a question’s, a step’s), as #rrggbb, for the whole page, read and kept as heading_colour is. null puts them back on the text colour.',
+      },
+      dark_heading_colour: {
+        type: ['string', 'null'],
+        description:
+          'Only on a page that follows the visitor’s device (scheme auto): the colour of the name and section titles in the dark version, as #rrggbb, checked on the dark page (4.5 to 1). Left out, dark headings take the dark text colour. null puts them back on it.',
+      },
+      dark_subheading_colour: {
+        type: ['string', 'null'],
+        description:
+          'Only on a page that follows the visitor’s device: the colour of the titles inside sections in the dark version, read and kept as dark_heading_colour is.',
       },
       text_size: {
         type: 'string',
@@ -702,6 +718,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'highlight_colour',
       'heading_colour',
       'subheading_colour',
+      'dark_heading_colour',
+      'dark_subheading_colour',
       'text_size',
       'buttons_and_links',
       'page',
@@ -923,26 +941,35 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     } else if (has('highlight_colour'))
       design = withHighlightColor(design, null);
     // Heading colours (#3), after the look and the colours too.
-    for (const [field, kind, named] of [
-      ['heading_colour', 'heading', 'headings'],
-      ['subheading_colour', 'subheading', 'subheadings'],
+    // On a page that follows the device, the dark version has its own.
+    for (const [field, kind, named, version] of [
+      ['heading_colour', 'heading', 'headings', 'light'],
+      ['subheading_colour', 'subheading', 'subheadings', 'light'],
+      ['dark_heading_colour', 'heading', 'headings', 'dark'],
+      ['dark_subheading_colour', 'subheading', 'subheadings', 'dark'],
     ] as const) {
       if (!has(field)) continue;
+      if (version === 'dark' && design.scheme !== 'auto') {
+        problems.push(
+          `${field} is only for a page that follows the visitor’s device (scheme auto); this page is ${designScheme(design)}. Use ${field.slice('dark_'.length)}.`
+        );
+        continue;
+      }
       const colour = sent[field];
       if (colour === null) {
-        design = withHeadingColor(design, kind, null);
+        design = withHeadingColor(design, kind, null, version);
         continue;
       }
       if (typeof colour !== 'string' || !HEX.test(colour)) {
         problems.push(`${field} is a colour as #rrggbb, or null.`);
         continue;
       }
-      const problem = headingColorProblem(design, colour);
+      const problem = headingColorProblem(design, colour, version);
       if (problem)
         problems.push(
           `${field} ${colour} reads at ${problem.ratio} to 1 on the ${problem.version} page; ${named} need ${problem.needed} to 1. Pick a ${problem.version === 'dark' ? 'lighter' : 'darker'} shade.`
         );
-      else design = withHeadingColor(design, kind, colour);
+      else design = withHeadingColor(design, kind, colour, version);
     }
 
     if (sent.background === 'picture') {
@@ -1135,13 +1162,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     // So does a heading colour, which goes back to the text colour.
     const unreadHeadings = (
       [
-        ['heading_colour', 'heading', 'Headings'],
-        ['subheading_colour', 'subheading', 'Subheadings'],
+        ['heading_colour', 'heading', 'Headings', 'light'],
+        ['subheading_colour', 'subheading', 'Subheadings', 'light'],
+        ['dark_heading_colour', 'heading', 'Dark headings', 'dark'],
+        ['dark_subheading_colour', 'subheading', 'Dark subheadings', 'dark'],
       ] as const
-    ).flatMap(([field, kind, named]) => {
-      const colour = designHeadingColor(design, kind);
-      if (!colour || !headingColorProblem(design, colour)) return [];
-      design = withHeadingColor(design, kind, null);
+    ).flatMap(([field, kind, named, version]) => {
+      if (version === 'dark' && design.scheme !== 'auto') return [];
+      const colour = designHeadingColor(design, kind, version);
+      if (!colour || !headingColorProblem(design, colour, version)) return [];
+      design = withHeadingColor(design, kind, null, version);
       return [
         `${named} went back to the text colour: ${colour} no longer reads on the new page colours. Send ${field} again with a shade that does.`,
       ];

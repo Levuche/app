@@ -440,7 +440,10 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   saved one unreadable drops it and the answer's `note` says so.
   `heading_colour` and `subheading_colour` (#3) work the same way
   (`headingColorProblem`, `withHeadingColor`), and the `note` joins every
-  colour that went back.
+  colour that went back. `dark_heading_colour` / `dark_subheading_colour`
+  are the dark version's on an `auto` page only (refused otherwise), and
+  every heading colour passes its `version` to those helpers, so each is
+  checked on its own version.
   `set_design`'s background and `set_sharing`'s `picture`/`icon` take only
   a kept file of the site's own (from `upload_picture`) or the current value;
   `bar_color` goes through `barColorHex` and is answered lowercase.
