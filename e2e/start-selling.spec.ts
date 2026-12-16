@@ -268,17 +268,29 @@ test('a page not bought yet starts with buying it', async ({
   request,
 }) => {
   const { id } = await pilotPage(page, request, { paid: false });
-  // Selling opens Start selling until the page can sell.
-  await page.goto(`${APP}/sites/${id}/selling`);
+  // Until the page can sell, each screen that needs sales stays put and
+  // says what's left, with a button to carry on: nothing jumps.
+  for (const tab of ['', '/products', '/orders', '/payouts']) {
+    await page.goto(`${APP}/sites/${id}/selling${tab}`);
+    await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling${tab}$`));
+    const pending = page.locator('[data-selling-pending]');
+    await expect(pending).toContainText('Finish setting up to start selling');
+    await expect(pending.locator('[data-selling-pending-progress]')).toHaveText(
+      /^\d of 5 steps done\. Next: Buy your page\.$/
+    );
+  }
+  await expectNoA11yViolations(page, '[data-selling-area]');
+  await page.locator('[data-selling-pending-continue]').click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup$`));
   const buy = step(page, 'buyPage');
   await expect(buy).toHaveAttribute('data-step-state', 'current');
   await expect(buy.getByRole('button', { name: /^Buy for / })).toBeVisible();
   await expect(page.locator('[data-agree-form]')).toHaveCount(0);
 
-  // The old Settings > Selling row's address opens it too.
+  // The old Settings > Selling row's address opens Selling too.
   await page.goto(`${APP}/sites/${id}/settings?open=selling#selling`);
-  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup`));
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling(#|$)`));
+  await expect(page.locator('[data-selling-pending]')).toBeVisible();
 });
 
 test('only the owner agrees: an admin is told to ask them', async ({
@@ -296,6 +308,7 @@ test('only the owner agrees: an admin is told to ask them', async ({
   ).toBe(true);
   await signInAs(page, admin);
   await page.goto(`${APP}/sites/${id}/selling`);
+  await page.locator('[data-selling-pending-continue]').click();
   await expect(page.locator('[data-ask-owner]')).toContainText(
     'Only the owner can agree to the Seller terms and set up payments.'
   );

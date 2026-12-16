@@ -18,7 +18,7 @@ import { orderNumber } from '@/lib/selling/orders-view';
 import type { SaleDetail } from '@/lib/selling/sales';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
-import { CantCheck, SellingFrame, sellingScreen } from './screen';
+import { CantCheck, SellingFrame, SetupPending, sellingScreen } from './screen';
 import { SellerFigures } from './seller-screens';
 
 const AREA = CREATOR_SELLING_WORDS.area;
@@ -37,12 +37,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Selling > Overview (#1065): the seller's figures, the latest orders,
- * and what's left of Start selling while anything is. A page that can't sell yet opens
- * Start selling instead, so the old /selling links still land there.
+ * and what's left of Start selling while anything is. A page that can't
+ * sell yet says what's still to set up, with a button to carry on.
  */
 export default async function SellingOverview({ params }: Props) {
   const { workspaceId } = await params;
-  const { start } = await sellingScreen(workspaceId);
+  const { start, pending } = await sellingScreen(workspaceId);
+  if (pending && start)
+    return (
+      <SellingFrame tab="overview">
+        <SetupPending workspaceId={workspaceId} tab="overview" start={start} />
+      </SellingFrame>
+    );
   const left = (start?.steps ?? []).filter((one) => !one.done);
   let latest: SaleDetail[] | null = null;
   try {

@@ -3,8 +3,6 @@
 import {
   bestSellersOf,
   ItemEditor,
-  ItemStatusBadge,
-  type ItemStatus,
   type ItemView,
   useItemTypes,
   useSellerItem,
@@ -14,6 +12,7 @@ import {
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import {
   Table,
@@ -35,6 +34,7 @@ import {
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
 import { DOWNLOAD_TYPE } from '@/lib/selling/download-files';
+import { productTone } from '@/lib/selling/status-tones';
 import {
   type PageSection,
   PRODUCT_COLUMNS,
@@ -95,7 +95,9 @@ const sectionPath = (workspaceId: string, blockId: string) =>
 // and the editor's own Back button goes, since the sheet has Close.
 // Tailwind reads these whole, so each class is written out in full.
 const flatEditor = [
-  'min-w-0',
+  // The sheet opens outside the SDK's root, so its colours (Save's fill
+  // among them) need the root's class here too.
+  'saas-os-ui min-w-0',
   '[&_[data-testid=bb-item-editor]]:grid [&_[data-testid=bb-item-editor]]:items-start [&_[data-testid=bb-item-editor]]:gap-x-8 [&_[data-testid=bb-item-editor]]:gap-y-7 lg:[&_[data-testid=bb-item-editor]]:grid-cols-2',
   '[&_[data-testid=bb-item-editor]>*]:col-span-full [&_[data-testid=bb-item-editor]>*]:my-0 lg:[&_[data-testid=bb-item-editor]>fieldset]:col-span-1',
   '[&_[data-testid=bb-item-editor]>div:first-child_button]:hidden',
@@ -290,7 +292,7 @@ export function ProductsTable({
                           type="button"
                           onClick={() => show(row.id)}
                           aria-label={WORDS.open(title)}
-                          className="text-lv-text hover:text-lv-accent cursor-pointer text-left font-semibold underline-offset-2 hover:underline"
+                          className="text-lv-text hover:text-lv-link cursor-pointer text-left font-semibold underline-offset-2 hover:underline"
                           data-product-open
                         >
                           {title}
@@ -307,7 +309,9 @@ export function ProductsTable({
                         )}
                       </TableCell>
                       <TableCell label={WORDS.columns.status}>
-                        <ItemStatusBadge status={row.status as ItemStatus} />
+                        <StatusChip tone={productTone(row.status)}>
+                          {WORDS.statuses[row.status] ?? row.status}
+                        </StatusChip>
                       </TableCell>
                       <TableCell label={WORDS.columns.onPage}>
                         {row.onPage.length ? (
@@ -459,7 +463,7 @@ function ProductSheet({
                         <li key={one.blockId}>
                           <Link
                             href={sectionPath(workspaceId, one.blockId)}
-                            className="text-lv-accent underline underline-offset-2"
+                            className="text-lv-link font-semibold underline-offset-4 hover:underline"
                           >
                             {one.label}
                           </Link>

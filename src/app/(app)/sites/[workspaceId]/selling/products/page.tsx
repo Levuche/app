@@ -3,7 +3,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
 import { productsOnPage } from '../load';
 import { ProductsTable } from '../products-table';
-import { SellingFrame, sellingScreen } from '../screen';
+import { SellingFrame, SetupPending, sellingScreen } from '../screen';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 
@@ -21,7 +21,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function SellingProducts({ params }: Props) {
   const { workspaceId } = await params;
-  const { access } = await sellingScreen(workspaceId);
+  const { access, start, pending } = await sellingScreen(workspaceId);
+  if (pending && start)
+    return (
+      <SellingFrame tab="products">
+        <SetupPending workspaceId={workspaceId} tab="products" start={start} />
+      </SellingFrame>
+    );
   return (
     <SellingFrame tab="products">
       <ProductsTable

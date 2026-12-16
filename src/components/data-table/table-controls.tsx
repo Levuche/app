@@ -51,7 +51,7 @@ export function TableSearch({
     // Sized by width alone, so it sits the same in a toolbar row and in a
     // column, where a flex basis set its height (a tall gap above and
     // below it, app#930).
-    <TableSearchForm className="flex w-full max-w-full min-w-0 items-center gap-2 sm:w-80 sm:flex-none">
+    <TableSearchForm className="flex w-full max-w-full min-w-0 items-center gap-2 sm:w-96 sm:flex-none">
       <label htmlFor="table-search" className="sr-only">
         {label}
       </label>

@@ -1,0 +1,29 @@
+import type { ChipTone } from '@/lib/app-ui';
+
+/**
+ * The chip tone for each status on Selling's tables and sheets, so a
+ * product's and an order's status read like every other status in the
+ * app (app#840): green for what's selling or paid, amber for drafts, red
+ * for what needs the creator, grey for what's over.
+ */
+const PRODUCT: Record<string, ChipTone> = {
+  published: 'ok',
+  unlisted: 'info',
+  draft: 'draft',
+  pending_review: 'info',
+  rejected: 'fix',
+  archived: 'plain',
+};
+
+const ORDER: Record<string, ChipTone> = {
+  paid: 'ok',
+  'partly-refunded': 'info',
+  refunded: 'plain',
+  disputed: 'fix',
+};
+
+export const productTone = (status: string): ChipTone =>
+  PRODUCT[status] ?? 'plain';
+
+export const orderTone = (standing: string): ChipTone =>
+  ORDER[standing] ?? 'plain';
