@@ -435,6 +435,11 @@ export type DraftWrite =
 export interface DiscardedDraft {
   /** The Buildbase user who discarded. */
   by: string;
+  /**
+   * The AI agent that discarded for them (its client id), when one did
+   * (app#1083): the screen then says an agent did it, not the person.
+   */
+  agent: string | null;
   at: string;
   /** What putting it back would change in the draft as it is now. */
   changes: DraftChange[];
@@ -1486,12 +1491,17 @@ export function siteStore(
      * changed time as the person's screen showed it, a draft that has
      * moved on since isn't discarded at all (`changed`): they confirmed
      * what they saw, not what someone saved after.
+     *
+     * `agent` is the client id of the AI agent that discards for `by`
+     * (app#1083, discard_draft_changes), kept with the copy so the Publish
+     * screen can say who did it.
      */
     async discardDraft(
       siteId: string,
       by: string,
       seen?: string,
-      keys?: readonly string[]
+      keys?: readonly string[],
+      agent?: string
     ): Promise<DraftWrite> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const found = await this.sinceLive(siteId);
@@ -1525,13 +1535,14 @@ export function siteStore(
               .prepare(
                 `INSERT INTO discarded_drafts
                  (site_id, snapshot, discarded_by, discarded_at,
-                  draft_changed_at, live_version)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                  draft_changed_at, live_version, agent_client)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                  ON CONFLICT (site_id) DO UPDATE SET snapshot = excluded.snapshot,
                    discarded_by = excluded.discarded_by,
                    discarded_at = excluded.discarded_at,
                    draft_changed_at = excluded.draft_changed_at,
-                   live_version = excluded.live_version`
+                   live_version = excluded.live_version,
+                   agent_client = excluded.agent_client`
               )
               .bind(
                 siteId,
@@ -1539,7 +1550,8 @@ export function siteStore(
                 by,
                 at,
                 site.livePublishedAt,
-                site.liveVersion
+                site.liveVersion,
+                agent ?? null
               ),
             ...draftWrites(db, siteId, draft, target),
             ...(left.length === 0
@@ -1616,19 +1628,30 @@ export function siteStore(
     async discarded(siteId: string): Promise<DiscardedDraft | null> {
       const kept = await db
         .prepare(
-          `SELECT d.discarded_by AS by, d.discarded_at AS at, d.snapshot
+          `SELECT d.discarded_by AS by, d.discarded_at AS at, d.snapshot,
+             d.agent_client AS agent
            FROM discarded_drafts d JOIN sites s ON s.id = d.site_id
            WHERE d.site_id = ?2 AND s.workspace_id = ?1
            AND s.status != 'deleted'
            AND ${KEPT_FITS}`
         )
         .bind(workspaceId, siteId)
-        .first<{ by: string; at: string; snapshot: string }>();
+        .first<{
+          by: string;
+          at: string;
+          snapshot: string;
+          agent: string | null;
+        }>();
       const draft = kept ? await readDraft(db, siteId) : null;
       if (!kept || !draft) return null;
       const back = JSON.parse(kept.snapshot) as SiteSnapshot;
       if (!samePages(draft, back)) return null;
-      return { by: kept.by, at: kept.at, changes: draftChanges(back, draft) };
+      return {
+        by: kept.by,
+        agent: kept.agent ?? null,
+        at: kept.at,
+        changes: draftChanges(back, draft),
+      };
     },
 
     /**

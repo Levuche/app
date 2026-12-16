@@ -86,7 +86,10 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 version that was live at the discard (#1062), and
 `0047_link_card_refresh.sql` for `link_card_reads`, what the link-card
 refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
-[SITES.md](SITES.md#link-card-refresh)):
+[SITES.md](SITES.md#link-card-refresh)), and
+`0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
+agent that made the discard for its creator, NULL for a person's (#1083,
+[AGENTS.md](AGENTS.md#discarding-draft-changes-1083)):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

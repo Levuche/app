@@ -7,7 +7,8 @@ description: The app's MCP server for AI agents at /mcp (docs/AGENTS.md) - Build
 
 Doc: `docs/AGENTS.md`. Code: `src/lib/agent/` (stack, tools for reading,
 draft-tools for sections, design-tools for the design, layout and sharing,
-policy-tools for written policies and policy links, site-tools for
+policy-tools for written policies and policy links, discard-tools for
+what the draft changes and discarding it (#1083), site-tools for
 versions, short links, link cards and `list_form_answers` (the answers
 to a page's form sections, `src/lib/forms.ts`, owner and admins only:
 `openSite(ctx, id, 'seeAudience')`), stats-tools for `get_page_stats`
@@ -150,6 +151,31 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
+- **Discard is the Publish screen's own, as three tools (#1083,
+  `discard-tools.ts`).** `list_draft_changes` (`sites:read`, `openSite`)
+  answers `siteStore.sinceLive` as `changeLines` words it, each part with
+  its `change_key` (a `DraftChange.key`), plus `seen` (the draft's
+  `draft_changed_at`) and `can_put_back`. `discard_draft_changes`
+  (`sites:edit`, `openDraft`) needs `seen` and exactly one of
+  `change_keys` or `all: true`, then calls `store.discardDraft(siteId,
+userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
+  `store.putBackDraft`. Keep these as they are: leaving the parts out
+  never means all of them; a key that names no change refuses the whole
+  call (`unknown_change_keys`), so a mistyped key can't shrink into a
+  smaller discard; a draft that moved after the read is `conflict`, never
+  retried inside the tool. No new permission or scope, and no Ask or
+  Allow: the live page doesn't change. A discard calls no `noteChange`
+  (it only puts parts back to what visitors see, and the store already
+  marks the discarded parts' `agent_changes` rows), but it does change
+  what a publish sends out, so the kept copy records the agent
+  (`discarded_drafts.agent_client`), the Publish screen says "An AI agent
+  you connected discarded …", and `agentSeenMark` (`src/lib/publish.ts`)
+  puts an agent's standing discard into the form's `agentSeen`:
+  `publishSite` refuses a screen drawn before it, and the editor's own
+  sheet, which sends no mark. A new tool that takes changes out of the
+  draft in bulk goes through `discardDraft` the same way, with the
+  client id, never through its own writes. A policy's draft is not part
+  of a version: `discard_policy_draft` stays its own tool.
 - **Selling is the creator's to publish (#192, levuche-selling D10).**
   `publish_site` runs the same `loadSellingContext`/`sellingGates` as the
   Publish screen, as the agent's own session, and only for a page that
@@ -530,6 +556,13 @@ Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset`
 
 - `src/lib/agent/design-tools.test.ts`: the design, layout and sharing
   tools against local D1, and their Publish lines.
+- `src/lib/agent/discard-tools.test.ts`: the discard tools (#1083) against
+  local D1: the list and its keys, parts or all, a stale `seen`, neither or
+  both of `change_keys` and `all`, unknown keys, a page not live, a viewer,
+  another creator's page, who the kept copy names, and putting back.
+  `e2e/agent.spec.ts` "an agent discards part of the draft" has the
+  creator's side: a Publish screen drawn before the discard publishes
+  nothing, says an AI agent discarded, and puts it back.
 - `src/lib/agent/policy-tools.test.ts`: the policy tools against local D1:
   the editor's checks, drafts, removing only a never-published one, and links.
 - `src/lib/agent/link-policy-actions.test.ts`: short links and policy

@@ -2159,6 +2159,14 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - **Not part of it**: a policy's own draft (the section says so when one
   has changes), the contact details buyers see, products, short links and
   the page's address. None of them is in a version.
+- **A discard an AI agent made (app#1083)**: `discarded.agent` is the
+  agent's client id, and both notices then start "An AI agent you
+  connected discarded …" (or "An AI agent Sam Rivera connected"), never
+  "You discarded". The Publish form's hidden `agentSeen` is
+  `agentSeenMark(newest agent change, discarded)` (`src/lib/publish.ts`),
+  and `publishSite` compares the same: an agent's discard made after the
+  screen was drawn stops the publish with `agent-changed`, as an agent's
+  change does. Keep the two calls the same. Tools: skill `app-agents`.
 - **Tests**: `src/lib/draft-changes.test.ts`, `src/lib/discard-draft.test.ts`
   (every part, a save landing during a discard, two discards at once, 60
   sections), `e2e/publish.spec.ts` from "changes are discarded after a
