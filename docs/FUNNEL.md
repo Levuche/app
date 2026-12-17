@@ -24,6 +24,11 @@ It gives, for each of the last 12 weeks by creation date: pages created,
 published, published within 7 days, live now, and published then taken
 offline or deleted.
 
+A guest (#1108) presses Buy once: `checkout_opened` counts that press,
+before the email step, and the checkout opens after the code with no
+second press, so a guest is counted once. A guest who starts from Save my
+page and goes on to pay from there is not counted.
+
 `checkout_opened` is sent from the browser, so it reaches analytics only
 as the visitor's cookie choice allows and undercounts. Read it as a
 trend, not an exact number.
@@ -35,19 +40,20 @@ from `src/lib/editor-events.ts`. Like `checkout_opened` they are sent
 from the browser, reach Google Analytics only as the creator's cookie
 choice allows, and so undercount: read them as trends.
 
-| Event                 | When                                                                                             | Props                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| `site_created`        | the Brand tab opens on a new page (`?start=1`), or the editor on a quick copy (`?made=1`, #1110) | none                                                        |
-| `guest_started`       | a guest (#1108) opens a quick copy of a showcase, once per guest                                 | none                                                        |
-| `handle_claimed`      | the page's address changed in Settings                                                           | none                                                        |
-| `block_added`         | a section was added in the editor                                                                | `type`, the section's kind                                  |
-| `block_removed`       | a section was removed                                                                            | `type`                                                      |
-| `picture_uploaded`    | a picture was saved, in the editor or on the Brand tab                                           | `size`: `under_100kb`, `100_500kb`, `500kb_2mb`, `over_2mb` |
-| `published`           | a version went live                                                                              | `first`: true for version 1                                 |
-| `rolled_back`         | an earlier version was made live                                                                 | none                                                        |
-| `went_offline`        | Take your page down was pressed                                                                  | none                                                        |
-| `preview_link_shared` | the private preview link was turned on                                                           | none                                                        |
-| `short_link_created`  | a short link was made                                                                            | none                                                        |
+| Event                  | When                                                                                             | Props                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `site_created`         | the Brand tab opens on a new page (`?start=1`), or the editor on a quick copy (`?made=1`, #1110) | none                                                        |
+| `guest_started`        | a guest (#1108) opens a quick copy of a showcase, once per guest                                 | none                                                        |
+| `checkout_email_added` | a guest's email code was accepted at Buy or Save my page (#1111): they are an account now        | none                                                        |
+| `handle_claimed`       | the page's address changed in Settings                                                           | none                                                        |
+| `block_added`          | a section was added in the editor                                                                | `type`, the section's kind                                  |
+| `block_removed`        | a section was removed                                                                            | `type`                                                      |
+| `picture_uploaded`     | a picture was saved, in the editor or on the Brand tab                                           | `size`: `under_100kb`, `100_500kb`, `500kb_2mb`, `over_2mb` |
+| `published`            | a version went live                                                                              | `first`: true for version 1                                 |
+| `rolled_back`          | an earlier version was made live                                                                 | none                                                        |
+| `went_offline`         | Take your page down was pressed                                                                  | none                                                        |
+| `preview_link_shared`  | the private preview link was turned on                                                           | none                                                        |
+| `short_link_created`   | a short link was made                                                                            | none                                                        |
 
 No prop holds page text, a link, a name or an email. In Google Analytics,
 a funnel exploration "site_created > checkout_opened > published" shows

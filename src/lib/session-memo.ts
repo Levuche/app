@@ -14,6 +14,10 @@
 // entries), and the sign-out route must forget what pages remembered. A
 // sign-out also marks the session for SESSION_MEMO_MS, so an answer that was
 // already on its way when it signed out is not kept.
+//
+// `keep` says which answers may be remembered at all: a guest's profile is
+// asked every time, because it changes the moment they give an email
+// (#1111) and the checkout right after must see the account, in any Worker.
 
 export const SESSION_MEMO_MS = 30_000;
 const MAX_ENTRIES = 1_000;
@@ -45,7 +49,14 @@ export function sessionMemo<T>({
   ttl = SESSION_MEMO_MS,
   max = MAX_ENTRIES,
   now = Date.now,
-}: { name?: string; ttl?: number; max?: number; now?: () => number } = {}) {
+  keep = () => true,
+}: {
+  name?: string;
+  ttl?: number;
+  max?: number;
+  now?: () => number;
+  keep?: (value: T) => boolean;
+} = {}) {
   const { entries: kept, ended } = store(name);
   const entries = kept as Map<string, Entry<T>>;
 
@@ -62,7 +73,7 @@ export function sessionMemo<T>({
       const signedOutSince = endedAt !== undefined && endedAt >= asked;
       // Only a signed-in answer is kept, and not one that a sign-out
       // overtook: a signed-out one is asked again.
-      if (value !== null && !signedOutSince) {
+      if (value !== null && !signedOutSince && keep(value)) {
         if (entries.size >= max) {
           const oldest = entries.keys().next().value;
           if (oldest !== undefined) entries.delete(oldest);

@@ -1,10 +1,11 @@
 'use client';
 
-import { usePurchaseAddOn } from '@buildbase/sdk/react';
-import type { ReactNode } from 'react';
+import { useGuestUpgrade, usePurchaseAddOn } from '@buildbase/sdk/react';
+import { type ReactNode, useRef, useState } from 'react';
 import { checkoutRefusal, refusalTag } from '@/lib/billing';
 import { isAuthConfigured } from '@/lib/buildbase-config';
 import { type BuyPlan, buyAddOn, prepareBuy } from './buy-actions';
+import { GuestEmailStep } from './guest-email-step';
 
 /** Leaves the app for an address: Stripe's checkout, or a page of ours. */
 const go = (to: string) => window.location.assign(to);
@@ -24,11 +25,18 @@ const go = (to: string) => window.location.assign(to);
  * (prepareBuy: the same guard and checks as before). Without the SDK (sign-in
  * not set up) the form falls back to buyAddOn, which starts the checkout on
  * the server, as it did before.
+ *
+ * A guest (#1111) adds an email first: the press opens GuestEmailStep in
+ * place of the button, and once Buildbase takes the code the checkout goes
+ * on with the same form. `askEmail` opens that step at once (Save my page).
+ * prepareBuy refuses a guest on the server whatever the browser sends.
  */
 export function BuyForm(props: {
   feature: string;
   workspaceId: string;
   className?: string;
+  /** Open the guest's email step at once (Publish with ?save=1). */
+  askEmail?: boolean;
   children: ReactNode;
 }) {
   return isAuthConfigured ? (
@@ -47,18 +55,35 @@ function SdkBuyForm({
   feature,
   workspaceId,
   className,
+  askEmail = false,
   children,
 }: {
   feature: string;
   workspaceId: string;
   className?: string;
+  askEmail?: boolean;
   children: ReactNode;
 }) {
   const { purchaseAddOn } = usePurchaseAddOn(workspaceId);
+  const upgrade = useGuestUpgrade();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [asked, setAsked] = useState(false);
+  // The email step shows for a guest who pressed Buy (or came for Save my
+  // page), and stays until they go on, through its code and done steps.
+  const emailStep =
+    (asked || askEmail) && (upgrade.isGuest || upgrade.step !== 'details');
 
   // A form action of the browser's own, so the button's useFormStatus
   // shows "Opening checkout…" until the browser leaves for Stripe.
   async function buy(form: FormData) {
+    if (upgrade.isGuest && upgrade.step !== 'done') {
+      setAsked(true);
+      return;
+    }
+    return checkout(form);
+  }
+
+  async function checkout(form: FormData) {
     const plan: BuyPlan = await prepareBuy(feature, form);
     if ('to' in plan) return go(plan.to);
     try {
@@ -98,8 +123,28 @@ function SdkBuyForm({
   }
 
   return (
-    <form action={buy} className={className}>
-      {children}
-    </form>
+    <>
+      {emailStep ? (
+        <div data-guest-buy className="flex flex-col gap-2">
+          <GuestEmailStep
+            upgrade={upgrade}
+            autoFocus
+            onDone={() =>
+              formRef.current
+                ? checkout(new FormData(formRef.current))
+                : undefined
+            }
+          />
+        </div>
+      ) : null}
+      <form
+        ref={formRef}
+        action={buy}
+        className={className}
+        hidden={emailStep || undefined}
+      >
+        {children}
+      </form>
+    </>
   );
 }
