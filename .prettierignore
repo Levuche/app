@@ -10,3 +10,6 @@ sites/generated
 
 # The PolyForm licence text must stay word for word, so Prettier leaves it alone.
 LICENSE.md
+
+# Written by scripts/fonts/build.py; the Fonts workflow compares it byte for byte.
+src/lib/font-catalogue.json

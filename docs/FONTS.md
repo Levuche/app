@@ -1,0 +1,67 @@
+# Fonts
+
+Creators get fonts in two ways:
+
+- **Free catalogue fonts** (#1134): about 60 families from Google Fonts,
+  served by Levuche from its own Cloudflare domain. This page is about these.
+- **Fonts they upload** (C11): see `app-data` and `src/lib/fonts.ts`.
+
+The full plan, in five phases, is issue #1134 and its sub-issues.
+
+## The catalogue
+
+`scripts/fonts/families.json` lists the families, the scripts to cut them
+into and the pairs (the 12 general pairs and the Hindi pairs). Every family
+comes from [google/fonts](https://github.com/google/fonts) at the commit in
+`ref`, so a build always starts from the same files. All of them are under
+the SIL Open Font License (OFL), which lets Levuche serve them itself as long
+as the licence goes with them; each family's `OFL.txt` is uploaded beside its
+files.
+
+`scripts/fonts/build.py` turns that list into:
+
+| Output                         | What it is                                                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dist/fonts/<id>/<file>.woff2` | One WOFF2 per family, style and script (Latin, Latin-ext, Devanagari). A variable font keeps its weight axis, so one file covers every weight. |
+| `dist/fonts/<id>/OFL.txt`      | The family's licence                                                                                                                           |
+| `src/lib/font-catalogue.json`  | Families, their faces with weight, style, `unicodeRange` and file, and the pairs. Committed.                                                   |
+
+File names end in a hash of their content, so a file never changes once it
+is uploaded and can be cached for a year; a changed file gets a new name.
+Each file has the `unicode-range` Google Fonts uses for its script, so a
+browser downloads it only when the page has letters from that script.
+
+Other axes of variable fonts (optical size, width and so on) are pinned at
+their default for now, which keeps files small. Phase 5 (#472) brings them
+back.
+
+## Adding or changing a family
+
+1. Add it to `families.json` with its name exactly as Google Fonts spells it.
+   A pair names its two families the same way.
+2. Run the build (Python 3):
+
+   ```sh
+   python3 -m pip install -r scripts/fonts/requirements.txt
+   python3 scripts/fonts/build.py            # every family
+   python3 scripts/fonts/build.py "DM Sans"  # just one, for a quick look
+   ```
+
+3. Commit `families.json` and `src/lib/font-catalogue.json` from a full run.
+   `npm test` checks the catalogue (`src/lib/font-catalogue.test.ts`).
+4. After the merge, run the **Fonts** workflow from the Actions tab with
+   _Upload_ ticked. It builds again, fails if the committed catalogue doesn't
+   match, and puts the files in the `levuche-fonts` R2 bucket.
+
+Never edit `font-catalogue.json` by hand: its file names must match files
+the build made.
+
+## Cloudflare
+
+The workflow uses the repo's `CLOUDFLARE_API_TOKEN` secret and
+`CLOUDFLARE_ACCOUNT_ID` variable, the same as the deploy, so the token needs
+R2 write access. The `levuche-fonts` bucket has to exist before the first
+upload. Each upload also sets the bucket's CORS rule from
+`scripts/fonts/r2-cors.json` (any site may read, nothing may write), because
+browsers only use a font from another site when it allows them. Serving the
+bucket at `fonts.levuche.page` is #1137.

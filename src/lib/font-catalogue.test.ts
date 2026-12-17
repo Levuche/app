@@ -1,0 +1,124 @@
+// The free font catalogue (#1136): src/lib/font-catalogue.json is made by
+// scripts/fonts/build.py from scripts/fonts/families.json. These checks
+// catch a hand edit or a partial build. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const read = (path: string) =>
+  JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+
+type Face = {
+  style: string;
+  weight: [number, number];
+  script: string;
+  unicodeRange: string;
+  file: string;
+  bytes: number;
+};
+type Family = {
+  id: string;
+  family: string;
+  category: string;
+  scripts: string[];
+  weights: number[];
+  italic: boolean;
+  variable: boolean;
+  licence: string;
+  licenceFile: string;
+  faces: Face[];
+};
+type Pair = {
+  id: string;
+  name: string;
+  heading: string;
+  text: string;
+  script?: string;
+};
+
+const catalogue: { version: number; families: Family[]; pairs: Pair[] } = read(
+  './font-catalogue.json'
+);
+const list: {
+  subsets: string[];
+  families: { family: string }[];
+  pairs: { id: string }[];
+} = read('../../scripts/fonts/families.json');
+
+test('every family in families.json is built, in the same order', () => {
+  assert.deepEqual(
+    catalogue.families.map((f) => f.family),
+    list.families.map((f) => f.family)
+  );
+  assert.ok(catalogue.families.length >= 50, 'about 60 families');
+});
+
+test('each family has Latin files, a free licence and sensible weights', () => {
+  const categories = ['sans', 'serif', 'display', 'handwriting', 'mono'];
+  for (const family of catalogue.families) {
+    assert.match(family.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, family.family);
+    assert.ok(categories.includes(family.category), family.family);
+    assert.ok(['OFL-1.1', 'Apache-2.0', 'UFL-1.0'].includes(family.licence));
+    assert.equal(family.licenceFile.split('/')[0], family.id);
+    assert.ok(family.scripts.includes('latin'), `${family.family}: latin`);
+    assert.ok(family.weights.length > 0, family.family);
+    for (const weight of family.weights) {
+      assert.ok(weight >= 100 && weight <= 1000, `${family.family} ${weight}`);
+    }
+    for (const script of family.scripts) {
+      assert.ok(list.subsets.includes(script), script);
+      assert.ok(
+        family.faces.some((face) => face.script === script),
+        `${family.family}: a ${script} file`
+      );
+    }
+  }
+});
+
+test('file names are content-hashed WOFF2 files under the family', () => {
+  const seen = new Set<string>();
+  for (const family of catalogue.families) {
+    for (const face of family.faces) {
+      assert.match(
+        face.file,
+        new RegExp(
+          `^${family.id}/${family.id}-(normal|italic)-\\d+(-\\d+)?-${face.script}\\.[0-9a-f]{10}\\.woff2$`
+        )
+      );
+      assert.ok(!seen.has(face.file), `${face.file} twice`);
+      seen.add(face.file);
+      assert.ok(face.weight[0] <= face.weight[1]);
+      assert.match(
+        face.unicodeRange,
+        /^U\+[0-9A-F]+(-[0-9A-F]+)?(, U\+[0-9A-F]+(-[0-9A-F]+)?)*$/
+      );
+      assert.ok(face.bytes > 0 && face.bytes < 400_000, face.file);
+    }
+  }
+});
+
+test('Hindi is covered by its own families and pairs', () => {
+  const hindi = catalogue.families.filter((f) =>
+    f.scripts.includes('devanagari')
+  );
+  assert.ok(hindi.length >= 5, 'at least five Devanagari families');
+  const ids = new Set(hindi.map((f) => f.id));
+  const pairs = catalogue.pairs.filter((p) => p.script === 'devanagari');
+  assert.ok(pairs.length >= 2);
+  for (const pair of pairs) {
+    assert.ok(ids.has(pair.text), `${pair.id}: text font has Devanagari`);
+  }
+});
+
+test('every pair names two families in the catalogue', () => {
+  const ids = new Set(catalogue.families.map((f) => f.id));
+  assert.equal(catalogue.pairs.length, list.pairs.length);
+  for (const pair of catalogue.pairs) {
+    assert.ok(ids.has(pair.heading), `${pair.id}: ${pair.heading}`);
+    assert.ok(ids.has(pair.text), `${pair.id}: ${pair.text}`);
+  }
+  assert.equal(
+    new Set(catalogue.pairs.map((p) => p.id)).size,
+    list.pairs.length
+  );
+});

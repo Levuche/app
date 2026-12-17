@@ -324,6 +324,16 @@ room left → `fonts/<id>` + `site_fonts` row → served at
 CORP cross-origin, `CSP: sandbox`, nosniff). The name is checked by ui's
 `isSafeFontFamily`; the face goes into `sites.theme.fonts`.
 
+Free catalogue fonts (#1134, #1136) are a separate thing: not uploads, no D1
+rows, not counted toward storage. `scripts/fonts/build.py` cuts the families
+in `scripts/fonts/families.json` (Google Fonts at a pinned commit, all OFL)
+into WOFF2 files per script (Latin, Latin-ext, Devanagari), named by their
+content hash, and writes `src/lib/font-catalogue.json`. The by-hand
+"Fonts" workflow checks the committed catalogue matches and uploads
+`dist/fonts` to the `levuche-fonts` R2 bucket for `fonts.levuche.page`
+(#1137). A catalogue change is a change to `families.json` plus a fresh
+run of the script, never a hand edit of the JSON. Doc: `docs/FONTS.md`.
+
 ## Reports and pauses
 
 `/report/<handle>`: no account; reasons spam, impersonation, hate, adult,
