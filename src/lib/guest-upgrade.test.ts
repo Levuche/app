@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buyNeedsEmail, codeDigits, upgradeRefusalLine } from './guest-upgrade.ts';
+import {
+  buyNeedsEmail,
+  codeDigits,
+  upgradeRefusalLine,
+} from './guest-upgrade.ts';
 
 test('no refusal, no line', () => {
   assert.equal(upgradeRefusalLine(null), '');
