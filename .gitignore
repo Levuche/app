@@ -25,3 +25,6 @@ npm-debug.log*
 /test-results/
 /playwright-report/
 /sites/generated/
+
+# Font catalogue build output (scripts/fonts/build.py), uploaded to R2
+/dist/
