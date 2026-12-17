@@ -60,6 +60,33 @@ No prop holds page text, a link, a name or an email. In Google Analytics,
 a funnel exploration "site_created > checkout_opened > published" shows
 where new creators stop.
 
+## The guest funnel from ads
+
+Ad visitors start as guests (#1108, [AUTH.md](AUTH.md)): no email until
+Buy. Read these steps in order, week by week; each comes from the event
+in the first column.
+
+| Step                   | Sent by                                                                                                            | Meta event (Buildbase Tracking & tags)                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Ad click               | the ad, landing on a permanent showcase with its tracking ids                                                      | the ad's own click                                         |
+| `guest_started`        | the browser, once per guest, when the quick copy opens (#1110)                                                     | a custom event, browser only (owner's choice, 17 Dec 2026) |
+| `site_created`         | the browser, the editor on the quick copy (`?made=1`)                                                              | none                                                       |
+| `checkout_email_added` | the browser when the code is accepted (#1111); Buildbase sends `user.registered` from the guest at the same moment | CompleteRegistration, if mapped                            |
+| `checkout_opened`      | the browser, the Buy press (a guest presses once; the checkout opens after the code)                               | InitiateCheckout, if mapped                                |
+| `purchase`             | Buildbase from the Stripe session, and the browser on return                                                       | Purchase                                                   |
+| `published`            | the browser, the first publish                                                                                     | none                                                       |
+
+A guest who signs in with an account they already have sends
+`guest_move_started` in place of `checkout_email_added` (#1112), then
+`checkout_opened` from their own account. Guests who never give an email
+are removed by Buildbase after 30 idle days, with their unpublished pages
+(#1113), so a page created that never reaches `checkout_email_added`
+leaves no address behind.
+
+Meta's mapping lives in Buildbase's Tracking & tags, not in the app: the
+app only names the events. Being browser events, they undercount as the
+cookie choice allows; read them as a trend.
+
 ## Visits from creator pages
 
 Links from levuche.page to levuche.com and the app carry

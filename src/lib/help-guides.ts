@@ -11,6 +11,7 @@ import aiAgents from '../../docs/help/ai-agents.md';
 import answers from '../../docs/help/answers.md';
 import brand from '../../docs/help/brand.md';
 import editing from '../../docs/help/editing.md';
+import guest from '../../docs/help/guest.md';
 import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
@@ -27,6 +28,7 @@ import { readGuide, type Guide, type GuideEntry } from './help';
 
 const SOURCES = {
   'signing-in': signingIn,
+  guest,
   sites,
   team,
   editing,

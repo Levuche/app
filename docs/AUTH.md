@@ -65,6 +65,56 @@ still sent. levuche.com's own `/api/auth/signout` clears the same cookie,
 but levuche.com has no Sign out button yet (signed in, its header shows
 only Dashboard).
 
+## Guests
+
+A visitor from an ad can design a page before giving an email (#1108).
+Nothing about the session changes: a guest is a Buildbase user with
+`isAnonymous: true`, signed in through the same hosted page, code
+exchange and cookie as anyone.
+
+1. **Made.** "Make a page like this" on a permanent showcase opens
+   `/new?showcase=<token>&quick=1`. Signed out, that is the sign-in
+   screen; Buildbase's hosted page offers **Continue as guest** (one tap,
+   with bot protection), and the visitor comes back signed in as a guest.
+   The quick copy is made at once with a generated free address
+   (#1110, `src/lib/quick-copy.ts`), and a second visit opens the same copy.
+2. **Shown.** Read a guest only with `isGuest(user)` from `getUser()`, and
+   show a person with `shownName` and `shownEmail` (`src/lib/guest.ts`):
+   a guest is "Guest", and Buildbase's placeholder address
+   (`@anonymous.invalid`) is never shown or emailed. A guest sees a banner
+   and **Save my page** in place of Sign out, since signing out would lose
+   the guest for good (#1109).
+3. **Upgraded at Buy.** A guest can't reach a checkout: `checkBuy` refuses
+   with `buyNeedsEmail`, and the Buy sheet (or Save my page) asks for an
+   email and the 6-digit code Buildbase mails to it, with the SDK's
+   `useGuestUpgrade()` (#1111, `src/lib/guest-upgrade.ts`). The code lasts
+   10 minutes. Once it's accepted the guest is an account with the same
+   user id, so the page, its pictures and anything bought stay where they
+   are, and the checkout opens with no second press.
+4. **Moved when the email is taken.** Buildbase refuses an email that
+   already has an account (`email_unavailable`). The sheet then offers
+   **Sign in and keep this page**: the guest's session writes a one-time
+   move ticket (30 minutes, its secret in the httpOnly `lv-move` cookie,
+   only its SHA-256 in D1), signs out and opens sign-in. `/move` takes the
+   ticket once as the real account and moves the page into a new
+   workspace of theirs, address and all (#1112, `src/lib/move-ticket.ts`).
+5. **Removed when idle.** Buildbase removes a guest who never gave an
+   email after 30 idle days and sends `user.deleted` (`by: guest_expired`)
+   and `workspace.deleted`. The billing webhook frees the guest's pages
+   that never went live: sections, pictures, files and the address
+   (#1113, `src/lib/guest-cleanup.ts`).
+
+**Buildbase console**, development first, then production, by the owner:
+the Guest sign-in method ticked on the app's client only; public sign-up
+open to Anyone (the guest button hides otherwise); bot protection on;
+idle guests removed after 30 days (Security > Account deletion); and the
+webhook endpoint subscribed to `user.deleted` and `workspace.deleted`
+([DEPLOY.md](DEPLOY.md)).
+
+In the e2e stand-in, a session that starts `e2e-guest-` is a guest; code
+`123456` is accepted, and `taken@example.com` already has an account
+(`e2e/mock-buildbase.mjs`, `e2e/guest.spec.ts`).
+
 ## Writing a page or server function
 
 Call `requireUser()` in every page, layout and server function that shows or
