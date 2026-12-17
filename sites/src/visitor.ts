@@ -1,6 +1,8 @@
 // What a creator site sends with every page, and what it tells about the
 // visitor's browser (#23). No React here, so it's tested on its own.
 
+import { CATALOGUE_FONT_ORIGIN } from '../../src/lib/font-origin.ts';
+
 /**
  * The browser built into a social app (Instagram, Facebook, TikTok and the
  * like), where links from a bio open. Those browsers keep the visitor
@@ -56,7 +58,8 @@ export const PLAYER_ORIGINS = [
  * Headers for every answer from a creator site. The page runs no scripts
  * and loads nothing but its pictures and videos from https addresses, a
  * player in an open sheet from the players' own sites (PLAYER_ORIGINS), and
- * fonts the creator uploaded from the app (securityHeaders), so a
+ * fonts the creator uploaded from the app and free catalogue fonts from
+ * fonts.levuche.page (securityHeaders), so a
  * creator's words can never become code. Nothing from the Levuche app
  * reaches it: levuche.page is a site of its own, so the app's session
  * cookie (levuche.com) is never sent here, and nothing here sets one.
@@ -90,7 +93,8 @@ export const SECURITY_HEADERS: Record<string, string> = {
 
 /**
  * The page's Content-Security-Policy with fonts allowed from the app (C11),
- * where a creator's uploaded fonts are served, and from nowhere else.
+ * where a creator's uploaded fonts are served, and from the free catalogue
+ * (#1137, CATALOGUE_FONT_ORIGIN), and from nowhere else.
  */
 export function securityHeaders(app: string): Record<string, string> {
   const parsed = URL.parse(app);
@@ -99,7 +103,7 @@ export function securityHeaders(app: string): Record<string, string> {
     return SECURITY_HEADERS;
   let policy = SECURITY_HEADERS['Content-Security-Policy'].replace(
     "style-src 'unsafe-inline'",
-    `style-src 'unsafe-inline'; font-src ${origin}`
+    `style-src 'unsafe-inline'; font-src ${origin} ${CATALOGUE_FONT_ORIGIN}`
   );
   // Running on this computer over plain http (wrangler dev and the browser
   // tests): Safari would move every link and form on the page to https,

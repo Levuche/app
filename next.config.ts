@@ -7,6 +7,7 @@ import {
   signInCookieName,
 } from './src/lib/agent-discovery.ts';
 import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
+import { CATALOGUE_FONT_ORIGIN } from './src/lib/font-origin.ts';
 import {
   NEW_RELIC_CONNECT_ORIGINS,
   NEW_RELIC_SCRIPT_ORIGIN,
@@ -117,7 +118,8 @@ const contentSecurityPolicy = [
   // A video background's clip (app#999): uploaded here, or any https one,
   // and the file being picked, read in the browser before it's sent.
   "media-src 'self' blob: https:",
-  `font-src 'self' data: ${crisp.script}`,
+  // Free catalogue fonts (#1137) for the editor's previews and font picker.
+  `font-src 'self' data: ${crisp.script} ${CATALOGUE_FONT_ORIGIN}`,
   `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
   `frame-src 'self' https://www.youtube-nocookie.com ${stripe.frame}`,
   "object-src 'none'",
