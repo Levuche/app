@@ -464,8 +464,12 @@ in the page's look, from its live version).
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
 media-src https:; object-src and frame-src <the twelve players>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
-adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
-load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). `object-src` and `frame-src` name exactly
+adds `font-src <the app's origin> https://fonts.levuche.page` after
+`style-src`, so uploaded fonts load from the app's `/fonts/` and free
+catalogue fonts from `CATALOGUE_FONT_ORIGIN` (`src/lib/font-origin.ts`,
+#1137: the `levuche-fonts` R2 bucket on its own domain, CORS open for
+reads), and from nowhere else (`serve.test.ts`). The app's own CSP
+(`next.config.ts`) allows the same origin for the editor's previews. `object-src` and `frame-src` name exactly
 `PLAYER_ORIGINS` (`visitor.ts`), ui's `IN_PAGE_PLAYER_ORIGINS` copied so
 the file stays free of React; `serve.test.ts` fails when the two lists
 differ. A player in a sheet or pop-up is an `<object>` that loads only
@@ -485,7 +489,7 @@ and each section's CSS (`CreatorPage` passes `sectionCss` from
 `@import`, `@font-face`, escapes and anything that could close the
 `<style>`, so custom style never loads from another site. The page's
 `font-src` (C11) allows only the app's own address, for uploaded fonts,
-and custom style can't name one: `@font-face` is refused. The app draws only
+and the font catalogue's (#1137), and custom style can't name one: `@font-face` is refused. The app draws only
 a style with no issues (`fitsValue`, `designTheme`), and Publish waits
 for one with any. Sections in a sheet or pop-up (C6) aren't among the
 page's blocks, so `pageOverlaySheets` gives each sheet its own scoped
