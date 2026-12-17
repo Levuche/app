@@ -50,7 +50,10 @@ const {
   withGradientMove,
   withStarsTwinkle,
   designBodyFont,
+  designCatalogueFonts,
   designFontChoices,
+  isDesignFontValue,
+  withFontPair,
   designHeadingFont,
   designTextSize,
   fontRoom,
@@ -86,6 +89,7 @@ const {
   pageBackgroundIssues,
   pageBackgroundProps,
   schemeTheme,
+  FONT_CATALOGUE,
   SITE_FONTS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
@@ -921,7 +925,65 @@ test('headings and words take fonts of their own', () => {
   // An unknown font changes nothing.
   assert.equal(withBodyFont(design, 'comic'), design);
   assert.equal(withHeadingFont(design, 'comic'), design);
-  assert.equal(designFontChoices({}).length, SITE_FONTS.length);
+  // Device fonts, then every family of the free catalogue (app#1138).
+  assert.equal(
+    designFontChoices({}).length,
+    SITE_FONTS.length + FONT_CATALOGUE.length
+  );
+});
+
+test('a design takes free fonts as references (app#1138)', () => {
+  // A catalogue family is saved as its reference, and read back as the
+  // same choice.
+  let design = withBodyFont(lookDesign('clean'), 'g:inter');
+  assert.equal(design.font, 'g:inter');
+  assert.equal(designBodyFont(design), 'g:inter');
+  design = withHeadingFont(design, 'g:playfair-display');
+  assert.equal(design.headingFont, 'g:playfair-display');
+  assert.equal(design.displayFont, 'g:playfair-display');
+  assert.equal(designHeadingFont(design), 'g:playfair-display');
+  design = withHighlightFont(design, 'g:caveat');
+  assert.equal(designHighlightFont(design), 'g:caveat');
+  assert.deepEqual(designCatalogueFonts(design), [
+    'inter',
+    'playfair-display',
+    'caveat',
+  ]);
+  // A family that doesn't exist changes nothing.
+  assert.equal(withBodyFont(design, 'g:no-such-font'), design);
+  // The page draws the family by name, with fallbacks of its kind.
+  const style = siteThemeStyle(design) as Record<string, string>;
+  assert.match(style['--site-font'] ?? '', /^'Inter', /);
+  assert.match(
+    style['--site-heading-font'] ?? '',
+    /^'Playfair Display', .*serif/
+  );
+  // Saved and read again, the references stay; unknown ones are dropped.
+  const read = readDesign({
+    ...design,
+    font: 'g:inter',
+    highlightFont: 'g:no-such-font',
+  });
+  assert.equal(read.font, 'g:inter');
+  assert.equal(read.headingFont, 'g:playfair-display');
+  assert.equal(read.highlightFont, undefined);
+  // Font lists saved before references read as before.
+  assert.equal(isDesignFontValue("'Sora', sans-serif"), true);
+  assert.equal(isDesignFontValue('u:brand'), false);
+  assert.equal(isDesignFontValue('x:inter'), false);
+  assert.equal(isDesignFontValue('<b>'), false);
+});
+
+test('a ready-made pair sets headings and words at once (app#1138)', () => {
+  const design = withFontPair(lookDesign('clean'), {
+    heading: 'playfair-display',
+    text: 'montserrat',
+  });
+  assert.equal(designHeadingFont(design), 'g:playfair-display');
+  assert.equal(designBodyFont(design), 'g:montserrat');
+  // A pair with a family that doesn't exist changes nothing.
+  const same = lookDesign('clean');
+  assert.equal(withFontPair(same, { heading: 'nope', text: 'inter' }), same);
 });
 
 test('words set apart take a font and a colour of their own', () => {

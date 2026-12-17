@@ -35,6 +35,8 @@ import {
   type GridRows,
   type SiteLookName,
   type SiteTextSize,
+  FONT_CATALOGUE,
+  FONT_PAIRS,
 } from '@levuche/ui';
 import { styleProblems, styleTooLong } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
@@ -54,6 +56,7 @@ import {
   designFont,
   designLayers,
   designFontChoices,
+  withFontPair,
   designHeadingFont,
   designHeadingColor,
   designHighlightColor,
@@ -201,6 +204,21 @@ const CHOICES = {
     font: id,
     name: label,
     kind,
+  })),
+  // Free fonts (app#1138): loaded from Levuche's own font server, so they
+  // look the same on every device. Up to 20 families on a page.
+  catalogue_fonts: FONT_CATALOGUE.map((family) => ({
+    font: `g:${family.id}`,
+    name: family.family,
+    kind: family.category,
+    letters: family.scripts,
+  })),
+  font_pairs: FONT_PAIRS.map((pair) => ({
+    pair: pair.id,
+    name: pair.name,
+    heading_font: `g:${pair.heading}`,
+    body_font: `g:${pair.text}`,
+    ...(pair.script ? { letters: pair.script } : {}),
   })),
   text_sizes: [...SITE_TEXT_SIZES],
   backgrounds: [
@@ -513,7 +531,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. Fonts can be device fonts (font_list), free fonts loaded from Levuche (catalogue_fonts, as "g:inter"; font_pair sets a ready-made pair) or the site’s own_fonts. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -533,7 +551,13 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       body_font: {
         type: 'string',
         description:
-          'The font for words: a font from get_design’s font_list, or the name of one of own_fonts.',
+          'The font for words: a font from get_design’s font_list or catalogue_fonts (as "g:inter"), or the name of one of own_fonts.',
+      },
+      font_pair: {
+        type: 'string',
+        enum: FONT_PAIRS.map((pair) => pair.id),
+        description:
+          'A ready-made pair of free fonts from get_design’s font_pairs: its heading font for headings and its body font for words.',
       },
       heading_font: {
         type: ['string', 'null'],
@@ -713,6 +737,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'scheme',
       'font',
       'body_font',
+      'font_pair',
       'heading_font',
       'highlight_font',
       'highlight_colour',
@@ -770,6 +795,18 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     check(
       !(has('font') && (has('body_font') || has('heading_font'))),
       'Send font, or body_font and heading_font, not both.'
+    );
+    check(
+      !has('font_pair') ||
+        FONT_PAIRS.some((pair) => pair.id === sent.font_pair),
+      'font_pair is one of get_design’s font_pairs.'
+    );
+    check(
+      !(
+        has('font_pair') &&
+        (has('font') || has('body_font') || has('heading_font'))
+      ),
+      'Send font_pair, or font, body_font and heading_font, not both.'
     );
     check(
       !has('text_size') || oneOf(SITE_TEXT_SIZES, sent.text_size),
@@ -896,14 +933,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       designFontChoices(design).some((one) => one.id === value);
     check(
       !has('body_font') || fontChoice(sent.body_font),
-      'body_font is a font from get_design’s font_list, or the name of one of own_fonts.'
+      'body_font is a font from get_design’s font_list or catalogue_fonts, or the name of one of own_fonts.'
     );
     check(
       !has('heading_font') ||
         sent.heading_font === null ||
         fontChoice(sent.heading_font),
-      'heading_font is a font from get_design’s font_list, the name of one of own_fonts, or null.'
+      'heading_font is a font from get_design’s font_list or catalogue_fonts, the name of one of own_fonts, or null.'
     );
+    const pair = FONT_PAIRS.find((one) => one.id === sent.font_pair);
+    if (has('font_pair') && pair) design = withFontPair(design, pair);
     if (has('body_font') && fontChoice(sent.body_font))
       design = withBodyFont(design, sent.body_font as string);
     if (has('heading_font'))
@@ -919,7 +958,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       !has('highlight_font') ||
         sent.highlight_font === null ||
         fontChoice(sent.highlight_font),
-      'highlight_font is a font from get_design’s font_list, the name of one of own_fonts, or null.'
+      'highlight_font is a font from get_design’s font_list or catalogue_fonts, the name of one of own_fonts, or null.'
     );
     if (has('highlight_font'))
       design = withHighlightFont(

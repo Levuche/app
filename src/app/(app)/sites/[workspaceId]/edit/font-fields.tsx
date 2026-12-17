@@ -1,16 +1,19 @@
 'use client';
 
 import {
+  MAX_CATALOGUE_FONTS,
   SITE_TEXT_SIZES,
+  type FontPair,
   type SiteFontFace,
   type SiteTextSize,
 } from '@levuche/ui';
 import { useId, useRef, useState } from 'react';
+import { FontPicker } from '@/components/font-picker';
 import { control } from '@/components/settings/parts';
 import { buttonClasses } from '@/lib/button';
 import {
   designBodyFont,
-  designFontChoices,
+  designCatalogueFonts,
   designHeadingFont,
   designHighlightFont,
   designTextSize,
@@ -18,6 +21,7 @@ import {
   ownFontNames,
   type PageDesign,
   withBodyFont,
+  withFontPair,
   withHeadingFont,
   withHighlightFont,
   withOwnFont,
@@ -58,9 +62,10 @@ const weightName = (face: SiteFontFace) =>
 
 /**
  * The Design tab's type (C11): a font for headings, one for words set apart
- * in them and one for words, from
- * the fonts devices already have or ones the creator uploads, and the size
- * of the words. Each change shows in the preview at once.
+ * in them and one for words, each from the font picker (app#1138): the
+ * fonts devices already have, the free catalogue or ones the creator
+ * uploads, with ready-made pairs for headings and words. Then the size of
+ * the words. Each change shows in the preview at once.
  */
 export function FontFields({
   design,
@@ -74,37 +79,13 @@ export function FontFields({
   onDesign: (design: PageDesign) => void;
 }) {
   const id = useId();
-  const choices = designFontChoices(design);
-  const listed = choices.filter((one) => !one.own);
-  const own = choices.filter((one) => one.own);
+  const own = ownFontNames(design);
+  const used = designCatalogueFonts(design);
   const body = designBodyFont(design);
   const heading = designHeadingFont(design);
   const highlight = designHighlightFont(design);
   const size = designTextSize(design);
-  const options = (
-    <>
-      <optgroup label="On every device">
-        {listed.map((one) => (
-          <option key={one.id} value={one.id} style={{ fontFamily: one.stack }}>
-            {one.label}
-          </option>
-        ))}
-      </optgroup>
-      {own.length ? (
-        <optgroup label="Your fonts">
-          {own.map((one) => (
-            <option
-              key={one.id}
-              value={one.id}
-              style={{ fontFamily: one.stack }}
-            >
-              {one.label}
-            </option>
-          ))}
-        </optgroup>
-      ) : null}
-    </>
-  );
+  const pair = (one: FontPair) => onDesign(withFontPair(design, one));
 
   return (
     <fieldset
@@ -113,63 +94,58 @@ export function FontFields({
       data-design-type
     >
       <legend className={`${legend} mb-3`}>Fonts and text size</legend>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-heading`} className="font-semibold">
+      <div className="flex flex-col gap-1" data-font-field="heading">
+        <span className="font-semibold" aria-hidden>
           Headings
-        </label>
-        <select
-          id={`${id}-heading`}
-          className={control}
-          value={heading ?? ''}
-          data-font-field="heading"
-          onChange={(event) =>
-            onDesign(withHeadingFont(design, event.target.value || null))
-          }
-        >
-          <option value="">Same as words</option>
-          {options}
-        </select>
+        </span>
+        <FontPicker
+          label="Headings"
+          value={heading}
+          own={own}
+          used={used}
+          emptyLabel="Same as words"
+          disabled={readOnly}
+          onChange={(choice) => onDesign(withHeadingFont(design, choice))}
+          onPair={pair}
+        />
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-highlight`} className="font-semibold">
+      <div className="flex flex-col gap-1" data-font-field="highlight">
+        <span className="font-semibold" aria-hidden>
           Words set apart
-        </label>
-        <select
-          id={`${id}-highlight`}
-          className={control}
-          value={highlight ?? ''}
-          data-font-field="highlight"
-          aria-describedby={`${id}-highlight-hint`}
-          onChange={(event) =>
-            onDesign(withHighlightFont(design, event.target.value || null))
-          }
-        >
-          <option value="">Same as headings</option>
-          {options}
-        </select>
+        </span>
+        <FontPicker
+          label="Words set apart"
+          value={highlight}
+          own={own}
+          used={used}
+          emptyLabel="Same as headings"
+          disabled={readOnly}
+          describedBy={`${id}-highlight-hint`}
+          onChange={(choice) => onDesign(withHighlightFont(design, choice))}
+        />
         <p id={`${id}-highlight-hint`} className={hint}>
           The words you set apart in a heading or title.
         </p>
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-body`} className="font-semibold">
+      <div className="flex flex-col gap-1" data-font-field="body">
+        <span className="font-semibold" aria-hidden>
           Words
-        </label>
-        <select
-          id={`${id}-body`}
-          className={control}
-          value={body ?? ''}
-          data-font-field="body"
-          onChange={(event) =>
-            event.target.value &&
-            onDesign(withBodyFont(design, event.target.value))
+        </span>
+        <FontPicker
+          label="Words"
+          value={body}
+          own={own}
+          used={used}
+          disabled={readOnly}
+          describedBy={`${id}-body-hint`}
+          onChange={(choice) =>
+            choice && onDesign(withBodyFont(design, choice))
           }
-        >
-          {body ? null : <option value="">Levuche’s own</option>}
-          {options}
-        </select>
-        <p className={hint}>
-          Fonts on every device show at once and load nothing.
+          onPair={pair}
+        />
+        <p id={`${id}-body-hint`} className={hint}>
+          Fonts on every device show at once and load nothing. Free fonts load
+          from Levuche, up to {MAX_CATALOGUE_FONTS} on a page.
         </p>
       </div>
       <fieldset className="m-0 border-0 p-0">

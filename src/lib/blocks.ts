@@ -10,6 +10,7 @@
 import {
   LOOK_SETTINGS,
   SITE_FONTS,
+  FONT_CATALOGUE,
   blockInfo,
   cleanSellRef,
   fitsSetting,
@@ -258,6 +259,8 @@ const LOOK_NAMES = [
   'surface',
   'tag',
   'presence',
+  // A font for the section's words (app#1138), from the same picker.
+  'font',
   'headingFont',
   // A section's own colour for words set apart (the Gui Paulino rebuild).
   'highlightColor',
@@ -293,19 +296,31 @@ const LOOK_NAMES = [
 ];
 
 /**
- * A section's own heading font (C11), picked from the fonts devices already
- * have rather than typed as a font list. Left empty, the section's headings
- * take the page's heading font.
+ * A section's own fonts (C11, app#1138): one for its words and one for its
+ * headings, picked rather than typed as a font list: a device font, saved
+ * as its font list as before, or a family from the free catalogue, saved
+ * as its `g:` reference. Left empty, the section takes the page's fonts.
+ * The editor draws these as the font picker (isSectionFontField).
  */
-const sectionHeadingFont = (field: SettingField): SettingField => ({
+const SECTION_FONT_OPTIONS = [
+  ...SITE_FONTS.map((font) => font.stack),
+  ...FONT_CATALOGUE.map((family) => `g:${family.id}`),
+];
+const SECTION_FONT_LABELS = Object.fromEntries([
+  ...SITE_FONTS.map((font) => [font.stack, font.label]),
+  ...FONT_CATALOGUE.map((family) => [`g:${family.id}`, family.family]),
+]);
+
+const sectionFont = (field: SettingField): SettingField => ({
   name: field.name,
-  label: 'Heading font',
+  label: field.name === 'font' ? 'Font' : 'Heading font',
   type: 'choice',
-  options: SITE_FONTS.map((font) => font.stack),
-  optionLabels: Object.fromEntries(
-    SITE_FONTS.map((font) => [font.stack, font.label])
-  ),
-  help: 'Left empty, the page’s heading font.',
+  options: SECTION_FONT_OPTIONS,
+  optionLabels: SECTION_FONT_LABELS,
+  help:
+    field.name === 'font'
+      ? 'Left empty, the page’s font.'
+      : 'Left empty, the page’s heading font.',
   panel: field.panel,
 });
 
@@ -529,8 +544,8 @@ export function blockPanel(type: string): BlockPanel | undefined {
     ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
       (field) =>
-        (field.name === 'headingFont'
-          ? sectionHeadingFont(field)
+        (field.name === 'headingFont' || field.name === 'font'
+          ? sectionFont(field)
           : { ...field, default: undefined }) as SettingField
     ),
     typed: info.settings.filter((field) => field.type === 'words'),
@@ -1515,6 +1530,9 @@ function hint(field: SettingField): string {
     case 'picture':
       return 'use the address of a picture.';
     case 'choice':
+      // Sixty-odd fonts read better as where to find them (app#1138).
+      if (field.options === SECTION_FONT_OPTIONS)
+        return 'use a free font as "g:" and its id, such as "g:inter" (get_design lists them in catalogue_fonts), or a device font’s list from get_design’s font_list.';
       return `use one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}.`;
     case 'number':
       return `use ${numberWords(field)}.`;

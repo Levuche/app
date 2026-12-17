@@ -435,7 +435,14 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `weight` and `italic`, kept with `keepFont` and added to the design with
   `withOwnFont`; `set_design` then picks it by name as `body_font`,
   `heading_font` or `highlight_font` (with `text_size`; `font` can't be
-  sent with the first two). `highlight_colour` is refused when it wouldn't
+  sent with the first two). Free fonts (app#1138): get_design lists
+  `catalogue_fonts` (`g:<id>`, name, kind, letters) and `font_pairs`;
+  those three take a `g:` reference, saved as it is, and `font_pair` sets
+  heading and body at once (`withFontPair`; not with `font`, `body_font`
+  or `heading_font`). A section's `font` and `headingFont` take a device
+  font list or a `g:` reference; `add_section` and `update_section` refuse
+  one that would give the page more than 20 free font families
+  (`checkFontLimit`, `fontLimitProblem` in `src/lib/page-fonts.ts`). `highlight_colour` is refused when it wouldn't
   read (`highlightColorProblem`); a change of page colour that makes the
   saved one unreadable drops it and the answer's `note` says so.
   `heading_colour` and `subheading_colour` (#3) work the same way

@@ -995,6 +995,54 @@ test('set_design picks fonts for words and headings, and a text size', async () 
     await fails(setDesign, input, 'invalid_arguments');
 });
 
+test('set_design picks free fonts and ready-made pairs (app#1138)', async () => {
+  const listed = await call<{
+    choices: {
+      catalogue_fonts: { font: string; name: string; letters: string[] }[];
+      font_pairs: { pair: string; heading_font: string; body_font: string }[];
+    };
+  }>(getDesign, { site_id: MINE });
+  const inter = listed.choices.catalogue_fonts.find(
+    (one) => one.font === 'g:inter'
+  );
+  assert.equal(inter?.name, 'Inter');
+  assert.ok(inter?.letters.includes('latin'));
+  assert.ok(
+    listed.choices.catalogue_fonts.some((one) =>
+      one.letters.includes('devanagari')
+    )
+  );
+  const pair = listed.choices.font_pairs[0];
+  assert.match(pair.heading_font, /^g:/);
+
+  const { design } = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    body_font: 'g:inter',
+    heading_font: 'g:playfair-display',
+  });
+  assert.equal(design.body_font, 'g:inter');
+  assert.equal(design.heading_font, 'g:playfair-display');
+  const site = await store().current();
+  assert.ok(site);
+  assert.equal(readDesign(await store().theme(site.id)).font, 'g:inter');
+
+  const paired = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    font_pair: pair.pair,
+  });
+  assert.equal(paired.design.heading_font, pair.heading_font);
+  assert.equal(paired.design.body_font, pair.body_font);
+
+  for (const input of [
+    { site_id: MINE, body_font: 'g:no-such-font' },
+    { site_id: MINE, heading_font: 'u:brand' },
+    { site_id: MINE, font_pair: 'no-such-pair' },
+    { site_id: MINE, font_pair: pair.pair, body_font: 'g:inter' },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
+
 test('set_design gives words set apart a font and a colour', async () => {
   type Set = TypeDesign & {
     highlight_font: string | null;
