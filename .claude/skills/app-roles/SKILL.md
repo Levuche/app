@@ -96,7 +96,12 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
 - Notices go only to roles that may see what they're about (#443). A
   money or audience email reads its people with `noticeRecipients`
   (`src/lib/notice-recipients.ts`: owner, then admins, read when sent);
-  never hand-filter Buildbase's members again.
+  never hand-filter Buildbase's members again. It skips a guest owner.
+- Guests (#1108, Buildbase's `isAnonymous`) own their pages like anyone;
+  they aren't a role. Read it only with `isGuest(user)` and show a person
+  with `shownName`/`shownEmail` (`src/lib/guest.ts`), never `user.email`
+  by hand: a guest's address is a placeholder that is never shown or
+  emailed. A guest gets the banner and Save my page, never Sign out.
 - Add a test that a role without the permission is refused.
 
 ## Defaults

@@ -8,6 +8,7 @@
 // - GET .../profile answers the creator behind x-session-id. Any session
 //   that starts "e2e-" is a creator of its own, so each test can start with
 //   no sites; any other session gets 401, as Buildbase does for an ended one.
+//   One that starts "e2e-guest-" is a guest (isAnonymous, #1109).
 // - POST .../logout ends the session behind x-session-id: from then on it
 //   gets 401, as an ended session does on Buildbase and so on levuche.com.
 //   The SDK calls it from the browser and /api/auth/signout from the server.
@@ -100,6 +101,17 @@ function creator(session) {
   if (session === SESSION) return CREATOR;
   if (!session?.startsWith('e2e-')) return undefined;
   const id = createHash('sha256').update(session).digest('hex').slice(0, 24);
+  // `e2e-guest-…`: a guest (#1109), as Continue as guest makes one: named
+  // Guest, with a placeholder address that is never shown.
+  if (session.startsWith('e2e-guest-'))
+    return {
+      ...CREATOR,
+      id,
+      name: 'Guest',
+      email: `${id}@anonymous.invalid`,
+      emailVerified: false,
+      isAnonymous: true,
+    };
   // `e2e-domain-ok-…` and `e2e-domain-no-…`: an address at the team's test
   // domain (STAFF_EMAIL_DOMAINS in e2e/e2e.env), verified or not.
   if (session.startsWith('e2e-domain-'))
