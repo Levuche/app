@@ -914,6 +914,11 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   one pages read. Keep such state on `globalThis` under a `Symbol.for` key,
   as `src/lib/session-memo.ts` does; e2e caught it in auth.spec ("signing
   out ends the session on levuche.com too").
+- **A remembered guest** (Dec 2026, #1111): the profile memo kept a guest's
+  answer for 30 seconds after they gave an email, so the checkout still saw
+  a guest and sent them back to Save my page. `getUser` never remembers a
+  guest (`sessionMemo`'s `keep`); anything that changes who someone is
+  must not be read from the memo. e2e caught it in guest.spec.
 - **Saving too fast** (scale check, Dec 2026): `siteAction` asks
   `SAVE_LIMITER` (120 saves a minute per person, in `wrangler.jsonc`;
   `savesUsedUp` in `src/lib/limiters.ts`, which lets the save through if
