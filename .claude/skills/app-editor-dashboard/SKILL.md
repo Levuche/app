@@ -863,6 +863,18 @@ the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Ask an AI agent** (user's ask, 17 Dec 2026): `edit/ask-agent.tsx` in
+  the editor's bar, before Publish (`[data-ask-agent-open]`, an icon with a
+  Tip under md, words from md up). A `side` Sheet (`#ask-agent`) of four
+  steps from `ASK_AGENT_STEPS` (`src/lib/ask-agent.ts`): connect (the MCP
+  address with Copy), ask (an optional wish and `agentPrompt`, which names
+  the page's name, address and `site_id`), see (Reload, and the private
+  preview link while it's on, else a line to Settings), publish (closes the
+  sheet and opens the editor's Publish sheet, or `WhoCan publish`). Progress
+  lives in `localStorage` under `progressKey(workspaceId)`, read through
+  `useSyncExternalStore` so the server and first render show none; the
+  button adds "· 2 of 4" while part way. `page.tsx` passes `agent` only
+  where `agentsOn && can(SITE_EDIT)`, and reads the preview token only then.
 - **Section saves are compare-and-set** (2 Dec 2026, for AI agents): each
   block carries `updatedAt`, `page-editor.tsx` keeps the last one it saw per
   block (`savedAt`, set from `initialBlocks` and by `seen()` after an add)
@@ -2448,6 +2460,10 @@ or page address.
   `/app-path`; anything else keeps its words and loses the link. Straight
   quotes become curly ones outside code. The file's `#` is the screen's h1
   (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **"If something goes wrong" entries** quote the screen's own words and
+  say where people see them. "Own domains aren't open" read as if no one
+  could buy one, while /pricing sells it (17 Dec 2026); the entry now says
+  it shows only where own domains aren't set up, not on app.levuche.com.
 - **Pictures in guides**: a line that is only `![words](pictures/name.png)`
   (lower-case, hyphens, PNG) is a picture, drawn as a bordered `<img>` from
   `/guide-pictures/name.png` at 1280x800 (`PICTURE_SIZE`), lazy, with

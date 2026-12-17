@@ -185,6 +185,7 @@ import { clipUploader } from './clip-uploader';
 import { pictureUploader } from './picture-uploader';
 import { READ_PROFILE_AGAIN, ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
+import { AskAgent, type AskAgentPage } from './ask-agent';
 import {
   HOVER_PREVIEW_MS,
   hoverPreviewOf,
@@ -343,6 +344,7 @@ export function PageEditor({
   heading,
   help,
   notice,
+  agent,
   setup,
   publishing,
   selling = false,
@@ -382,6 +384,11 @@ export function PageEditor({
   help: ReactNode;
   /** A note to show under the heading, such as the privacy reminder. */
   notice?: ReactNode;
+  /**
+   * The page for the bar's Ask an AI agent (ask-agent.tsx): only where
+   * agents are on and the person may edit; leave out to show nothing.
+   */
+  agent?: AskAgentPage;
   /**
    * Until the page is first published, for an editor: how many policy links
    * it has, so the setup strip can count the first steps.
@@ -1885,6 +1892,13 @@ export function PageEditor({
                   ? save.message
                   : 'Saved'}
           </p>
+          {agent && !readOnly ? (
+            <AskAgent
+              page={agent}
+              canPublish={canPublish}
+              onPublish={() => publishSheet.current?.showModal()}
+            />
+          ) : null}
           {readOnly || !canPublish ? null : (
             <button
               type="button"
