@@ -20,6 +20,7 @@ const {
   checkCustomCss,
   designTools,
   getDesign,
+  listFontsTool,
   setDesign,
   setPageLayout,
   setSharing,
@@ -1492,4 +1493,130 @@ test('arrange_sections says how rows are sized, and each tile shape on even rows
     screen: 'tablet',
     places: null,
   });
+});
+
+test('list_fonts lists device, free and own fonts, filtered (app#1142)', async () => {
+  type Listed = {
+    fonts: {
+      font: string;
+      name: string;
+      from: string;
+      letters?: string[];
+      category?: string;
+    }[];
+    count: number;
+    free_font_limit: number;
+    note?: string;
+  };
+  const all = await call<Listed>(listFontsTool, { site_id: MINE });
+  assert.equal(all.free_font_limit, 20);
+  assert.ok(all.fonts.some((one) => one.from === 'device'));
+  assert.ok(all.fonts.some((one) => one.font === 'g:inter'));
+  const hindi = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    script: 'devanagari',
+  });
+  assert.ok(hindi.count > 0);
+  assert.ok(
+    hindi.fonts.every(
+      (one) => one.from === 'free' && one.letters?.includes('devanagari')
+    )
+  );
+  const serif = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    category: 'serif',
+    from: 'free',
+  });
+  assert.ok(serif.fonts.every((one) => one.category === 'serif'));
+  const inter = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    search: 'inter',
+  });
+  assert.ok(inter.fonts.some((one) => one.name === 'Inter'));
+  const none = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    search: 'no such font name',
+  });
+  assert.equal(none.count, 0);
+  assert.ok(none.note);
+  await fails(
+    listFontsTool,
+    { site_id: MINE, script: 'klingon' },
+    'invalid_arguments'
+  );
+  await fails(
+    listFontsTool,
+    { site_id: MINE, category: 'fancy' },
+    'invalid_arguments'
+  );
+});
+
+test('set_design sets the page’s text styles, checked and warned (app#1142)', async () => {
+  type Answer = {
+    design: {
+      type_scale: Record<string, Record<string, unknown> | null> | null;
+    };
+    style_warnings?: { setting: string; message: string }[];
+  };
+  const listed = await call<{
+    choices: {
+      type_scale: {
+        roles: { role: string }[];
+        look_starting_styles: Record<string, unknown>;
+      };
+    };
+  }>(getDesign, { site_id: MINE });
+  assert.deepEqual(
+    listed.choices.type_scale.roles.map((one) => one.role),
+    ['title', 'subtitle', 'body', 'small', 'button']
+  );
+  assert.ok(listed.choices.type_scale.look_starting_styles.clean);
+
+  const set = await call<Answer>(setDesign, {
+    site_id: MINE,
+    type_scale: {
+      title: { family: 'g:playfair-display', size: 56, weight: '800' },
+      body: { lineHeight: 1.6 },
+    },
+  });
+  assert.equal(set.design.type_scale?.title?.size, 56);
+  assert.equal(set.design.type_scale?.body?.lineHeight, 1.6);
+  assert.equal(set.design.type_scale?.small, null);
+  assert.equal(set.style_warnings, undefined);
+  const site = await store().current();
+  assert.ok(site);
+  assert.equal(
+    readDesign(await store().theme(site.id)).typeScale?.title?.family,
+    'g:playfair-display'
+  );
+
+  // A role sent replaces it; null takes one off; the rest stay.
+  const merged = await call<Answer>(setDesign, {
+    site_id: MINE,
+    type_scale: { body: null, small: { size: 10, weight: '200' } },
+  });
+  assert.equal(merged.design.type_scale?.body, null);
+  assert.equal(merged.design.type_scale?.title?.size, 56);
+  assert.ok(
+    merged.style_warnings?.some((one) => one.setting === 'typeScale.small')
+  );
+
+  // A new look keeps them.
+  const looked = await call<Answer>(setDesign, { site_id: MINE, look: 'bold' });
+  assert.equal(looked.design.type_scale?.title?.size, 56);
+
+  for (const input of [
+    { site_id: MINE, type_scale: { heading: { size: 20 } } },
+    { site_id: MINE, type_scale: { title: { size: 400 } } },
+    { site_id: MINE, type_scale: { title: { family: 'g:no-such-font' } } },
+    { site_id: MINE, type_scale: { title: { colour: 'red' } } },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+
+  const cleared = await call<Answer>(setDesign, {
+    site_id: MINE,
+    type_scale: null,
+  });
+  assert.equal(cleared.design.type_scale, null);
+  await call(setDesign, { site_id: MINE, look: 'soft' });
 });

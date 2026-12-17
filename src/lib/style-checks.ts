@@ -13,6 +13,12 @@ import {
   priceStyleIssue,
   rowStyleIssue,
   SCHEME_COLORS,
+  sectionTextStyleIssues,
+  TEXT_PART_LABELS,
+  TYPE_ROLE_LABELS,
+  typeScaleIssues,
+  type TextPart,
+  type TypeRole,
   schemeTheme,
   surfaceIssue,
   textStyleIssue,
@@ -122,6 +128,32 @@ export const STYLE_CHECKS: readonly StyleCheck[] = [
   { name: 'titleStyle', check: textOnCard('text') },
   { name: 'detailStyle', check: textOnCard('text2') },
   {
+    // A section's own style for each kind of its words (ui#466, ui#467,
+    // app#1142): too faint on the card, too small, too thin to read, or a
+    // free font without the letters the page's language needs. The first
+    // problem, named by the words it reaches.
+    name: 'textStyles',
+    check: (value, _colors, context) => {
+      const { theme, section } = context;
+      const paint = blockPaint(theme, {
+        tone: section.tone as never,
+        colors: section.colors as never,
+        surface: section.surface as never,
+      });
+      for (const fill of paint.fills) {
+        const found = sectionTextStyleIssues(value, {
+          fill,
+          ink: paint.text,
+          language: theme.language,
+        });
+        for (const [part, issues] of Object.entries(found))
+          if (issues?.length)
+            return `${TEXT_PART_LABELS[part as TextPart]}: ${issues[0].message}`;
+      }
+      return null;
+    },
+  },
+  {
     // A link row's own style (#758, ui#313): its icon on the list's icon
     // tile colour, which the page draws a shade deeper when under 3:1, and
     // the row's words on its own fill, a see-through one over the card
@@ -225,3 +257,43 @@ export function styleWarnings(
  */
 export const pageStyleWarnings = (design: PageDesign): StyleWarning[] =>
   styleWarnings(design.sectionDefaults, design);
+
+/**
+ * The same warnings on the page's own text styles (ui#465, app#1142,
+ * theme.typeScale), by role ("typeScale.title"): words on the page's own
+ * background, checked light and dark for a page that follows the device.
+ */
+export function typeScaleWarnings(design: PageDesign): StyleWarning[] {
+  if (!design.typeScale) return [];
+  const shown = versions(design);
+  const byRole = new Map<string, { message: string; versions: string[] }>();
+  for (const version of shown) {
+    const colors = {
+      ...SCHEME_COLORS[version],
+      ...designColors(design, version),
+    };
+    const found = typeScaleIssues(design.typeScale, {
+      fill: colors.bg,
+      ink: colors.text,
+      language: design.language,
+    });
+    for (const [role, issues] of Object.entries(found)) {
+      if (!issues?.length) continue;
+      const label = TYPE_ROLE_LABELS[role as TypeRole].label;
+      const seen = byRole.get(role);
+      if (seen) seen.versions.push(version);
+      else
+        byRole.set(role, {
+          message: `${label}: ${issues[0].message}`,
+          versions: [version],
+        });
+    }
+  }
+  return [...byRole].map(([role, { message, versions: where }]) => ({
+    setting: `typeScale.${role}`,
+    message:
+      shown.length > 1 && where.length === 1
+        ? `${message} (on your page in ${where[0]})`
+        : message,
+  }));
+}

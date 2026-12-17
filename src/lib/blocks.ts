@@ -28,6 +28,7 @@ import {
   type SocialPlatform,
   type SettingField,
   withItemLayout,
+  blockTextParts,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
 import { githubProfileShown } from './github-profile-data.ts';
@@ -262,6 +263,11 @@ const LOOK_NAMES = [
   // A font for the section's words (app#1138), from the same picker.
   'font',
   'headingFont',
+  // The section's own style for each kind of its words (ui#466, app#1142):
+  // its titles, the lines under them, its paragraphs and the rest, each
+  // from one of the page's text styles and any field set over it. Only
+  // the kinds of words the section draws are offered (blockTextParts).
+  'textStyles',
   // A section's own colour for words set apart (the Gui Paulino rebuild).
   'highlightColor',
   'hideOn',
@@ -323,6 +329,16 @@ const sectionFont = (field: SettingField): SettingField => ({
       : 'Left empty, the page’s heading font.',
   panel: field.panel,
 });
+
+/** A section's own text styles, for only the kinds of words it draws. */
+function ownTextStyles(field: SettingField & { type: 'group' }, type: string) {
+  const parts: readonly string[] = blockTextParts(type);
+  return {
+    ...field,
+    default: undefined,
+    fields: field.fields.filter((group) => parts.includes(group.name)),
+  };
+}
 
 /**
  * Where the app reads a section's details from itself, from a setting ui
@@ -546,7 +562,9 @@ export function blockPanel(type: string): BlockPanel | undefined {
       (field) =>
         (field.name === 'headingFont' || field.name === 'font'
           ? sectionFont(field)
-          : { ...field, default: undefined }) as SettingField
+          : field.name === 'textStyles' && field.type === 'group'
+            ? ownTextStyles(field, type)
+            : { ...field, default: undefined }) as SettingField
     ),
     typed: info.settings.filter((field) => field.type === 'words'),
   };

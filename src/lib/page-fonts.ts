@@ -1,4 +1,8 @@
-import { catalogueFontsIn, MAX_CATALOGUE_FONTS } from '@levuche/ui';
+import {
+  catalogueFontsIn,
+  MAX_CATALOGUE_FONTS,
+  sectionTextStyleCatalogueFonts,
+} from '@levuche/ui';
 import {
   designCatalogueFonts,
   designTheme,
@@ -20,7 +24,36 @@ export const SECTION_FONT_KEYS = ['font', 'headingFont'] as const;
 export function sectionCatalogueFonts(props: unknown): string[] {
   if (!props || typeof props !== 'object') return [];
   const record = props as Record<string, unknown>;
-  return catalogueFontsIn(SECTION_FONT_KEYS.map((key) => record[key]));
+  const found = catalogueFontsIn([
+    ...SECTION_FONT_KEYS.map((key) => record[key]),
+    // Fonts its text styles pick (app#1142): the section's own styles for
+    // each kind of words, and a card's own style (a title or detail style)
+    // at any depth, each a text style with a `g:` family.
+    ...textStyleFamilies(record),
+  ]);
+  for (const id of sectionTextStyleCatalogueFonts(record.textStyles))
+    if (!found.includes(id)) found.push(id);
+  return found;
+}
+
+/** The `family` of every text style in a section's settings, in order. */
+function textStyleFamilies(value: unknown, depth = 0): unknown[] {
+  if (depth > 6 || !value || typeof value !== 'object') return [];
+  if (Array.isArray(value))
+    return value.flatMap((item) => textStyleFamilies(item, depth + 1));
+  const families: unknown[] = [];
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'textStyles') continue;
+    if (
+      /Style$/.test(key) &&
+      item &&
+      typeof item === 'object' &&
+      typeof (item as { family?: unknown }).family === 'string'
+    )
+      families.push((item as { family: string }).family);
+    else families.push(...textStyleFamilies(item, depth + 1));
+  }
+  return families;
 }
 
 /**

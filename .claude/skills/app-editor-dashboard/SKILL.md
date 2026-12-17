@@ -1018,7 +1018,20 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `blocks.ts`), drawn as `FontControl` (`settings/font.tsx`); the editor
   gives it the page's free fonts through `PageFonts`
   (`pageCatalogueFonts` in `src/lib/page-fonts.ts`) so it stops at 20
-  families. Then Text size radios, and "Your own
+  families. Text styles (app#1142): under the fonts, `[data-design-text-styles]`
+  edits `design.typeScale` (ui#465) with `TYPE_SCALE_SETTINGS`
+  (`src/lib/type-scale.ts`, one group per role) through `SettingsFields`,
+  saved with `withTypeScale` (a role replaces, null clears; kept across
+  looks), warnings from `typeScaleWarnings` under each role, "Start from
+  the look's styles" (`lookTypeScale`) and "Back to the look's own". A
+  section's `textStyles` look setting (Own text styles, ui#466) offers only
+  the kinds of words it draws (`ownTextStyles`/`blockTextParts` in
+  `blocks.ts`), warned by the `textStyles` style check. A text style's
+  `family` is drawn as `TextStyleFontControl` (`settings/font.tsx`): As
+  set, Heading, Words, or Another (the `FontPicker`, device id or `g:`).
+  The Design tab also sits in `PageFonts`, so its pickers count the
+  page's 20 too; `sectionCatalogueFonts` counts `textStyles` and any
+  card's `*Style` family. Then Text size radios, and "Your own
   fonts" (upload through `fontUploader`, a POST of the raw file to
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;

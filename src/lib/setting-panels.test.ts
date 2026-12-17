@@ -93,6 +93,7 @@ test('the shared look is on Style, and Show in a pop-up, page states, Hide on an
           'tap',
           'font',
           'headingFont',
+          'textStyles',
           'highlightColor',
           'space',
         ],

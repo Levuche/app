@@ -4,7 +4,12 @@ import type { SettingField } from '@levuche/ui';
 import { useContext } from 'react';
 import { ChoiceControl } from './settings/choice';
 import { ClipControl, isClipField } from './settings/clip';
-import { FontControl, isSectionFontField } from './settings/font';
+import {
+  FontControl,
+  isSectionFontField,
+  isTextStyleFontField,
+  TextStyleFontControl,
+} from './settings/font';
 import { ColourControl } from './settings/colour';
 import { DateTimeControl } from './settings/date-time';
 import { GroupControl } from './settings/group';
@@ -154,6 +159,8 @@ export function SettingControl(props: ControlProps) {
       // A section's fonts (app#1138) are picked with previews.
       return isSectionFontField(props.path, props.field) ? (
         <FontControl {...props} />
+      ) : isTextStyleFontField(props.field) ? (
+        <TextStyleFontControl {...props} />
       ) : (
         <ChoiceControl {...props} />
       );

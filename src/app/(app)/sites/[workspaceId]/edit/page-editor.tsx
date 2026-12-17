@@ -2023,23 +2023,25 @@ export function PageEditor({
                   Design
                 </h2>
                 <StylePreview.Provider value={previewStyle('site')}>
-                  <DesignPanel
-                    design={design}
-                    frame={frame}
-                    readOnly={readOnly}
-                    version={version}
-                    upload={uploadPicture}
-                    uploadFont={uploadFont}
-                    onDesign={changeDesign}
-                    onFrame={changeFrame}
-                    onVersion={setVersion}
-                    arranging={arranging}
-                    onArrange={() => {
-                      // On a phone the preview is its own view: go to it.
-                      if (!arranging) setView('preview');
-                      setArranging((was) => !was);
-                    }}
-                  />
+                  <PageFonts.Provider value={pageFonts}>
+                    <DesignPanel
+                      design={design}
+                      frame={frame}
+                      readOnly={readOnly}
+                      version={version}
+                      upload={uploadPicture}
+                      uploadFont={uploadFont}
+                      onDesign={changeDesign}
+                      onFrame={changeFrame}
+                      onVersion={setVersion}
+                      arranging={arranging}
+                      onArrange={() => {
+                        // On a phone the preview is its own view: go to it.
+                        if (!arranging) setView('preview');
+                        setArranging((was) => !was);
+                      }}
+                    />
+                  </PageFonts.Provider>
                 </StylePreview.Provider>
               </section>
             ) : (
