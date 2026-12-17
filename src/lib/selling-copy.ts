@@ -355,8 +355,8 @@ export const CREATOR_SELLING_WORDS = {
     /** The checklist couldn't be read: nothing is ticked or offered. */
     cantCheck:
       'Can’t check selling for this page right now. Try again in a minute.',
-    /** Selling isn't open to this page (not in the pilot). */
-    notOpen: 'Selling isn’t open to this page yet.',
+    /** Staff turned selling off for this page (sites.selling_allowed). */
+    notOpen: 'The Levuche team turned selling off for this page.',
     /** The payments step's seller screen, once the terms are agreed. */
     paymentsLater: 'Agree to the Seller terms first.',
     /** The page's title for the browser tab. */

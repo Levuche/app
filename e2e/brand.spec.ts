@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
-import { expectHere, pageMenu, pagePlace } from './shell';
+import { expectHere, pagePlace } from './shell';
 
 // The Brand tab (#3) against the stand-in Buildbase server and a local D1
 // database: skipped on a deployed preview.
@@ -81,7 +81,7 @@ test('a creator sets their logo, look and background on the Brand tab (#3)', asy
   ).toBeChecked();
 });
 
-test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #461, #438)', async ({
+test('on a small phone the seven tabs fit, with nothing scrolling sideways (#3, #461, #438)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -98,11 +98,12 @@ test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #4
     await page.goto(`/sites/${id}${path}`);
     // Every place shows whole, in the side menu or, on a phone, in the tab
     // bar and under More (app#839).
-    const tabs = pageMenu(page);
+    // Every page can sell, so a new page has a Selling place too.
     for (const name of [
       'Home',
       'Page',
       'Brand',
+      'Selling',
       'Stats',
       'Answers',
       'Settings',
@@ -116,10 +117,5 @@ test('on a small phone the six tabs fit, with nothing scrolling sideways (#3, #4
       ),
       path || 'home'
     ).toBe(true);
-    // A page that doesn't sell has no Selling item (e2e/buy.spec.ts checks the
-    // seven tabs of one that does).
-    await expect(
-      tabs.getByRole('link', { name: 'Selling', includeHidden: true })
-    ).toHaveCount(0);
   }
 });

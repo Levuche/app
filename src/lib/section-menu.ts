@@ -195,7 +195,7 @@ export const canAdd = (
 
 /**
  * The selling sections (#186): free (ui's core pack), listed only for a
- * page in the selling pilot. Added as "Not on sale yet" (#188): the
+ * page whose selling is visible. Added as "Not on sale yet" (#188): the
  * creator picks the product in its settings, and Put on sale (#189) and
  * Publish put it on sale.
  */

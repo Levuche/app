@@ -312,6 +312,7 @@ test('staff flip the kill switch, and it is logged', async ({ page }) => {
     await page
       .getByRole('button', {
         name: to === 'on' ? 'Turn selling on' : 'Turn selling off',
+        exact: true,
       })
       .click();
     await expect(page.getByRole('status').first()).toHaveText(
