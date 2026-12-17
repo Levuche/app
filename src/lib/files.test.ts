@@ -2,7 +2,7 @@
 // the real migrations and an in-memory bucket. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -531,12 +531,23 @@ test('a picture copied from a linked page is kept like an upload (#5)', async ()
   );
 });
 
-/** A small WOFF2 file: its header, which gives its own length. */
-function woff2(length = 200) {
+/** A test font from src/test/fonts (app#1146). */
+const testFont = (name: string) =>
+  new Uint8Array(
+    readFileSync(new URL(`../test/fonts/${name}`, import.meta.url))
+  );
+
+/**
+ * A small WOFF2 font, or as many bytes as `length` with a WOFF2 header
+ * giving that length, for a file too big to keep.
+ */
+function woff2(length?: number) {
+  if (length === undefined) return testFont('bold-italic.woff2');
   const bytes = new Uint8Array(length);
   bytes.set([...text('wOF2'), 0, 1, 0, 0, ...be32(length), 0, 3]);
   return bytes;
 }
+const WOFF2_BYTES = woff2().length;
 
 test('a font file is kept for a site, and only a font file (C11)', async () => {
   const site = await newSite('fonts-kept');
@@ -552,10 +563,10 @@ test('a font file is kept for a site, and only a font file (C11)', async () => {
   assert.deepEqual(await storedFont(db, kept.font.id), {
     id: kept.font.id,
     format: 'woff2',
-    bytes: 200,
+    bytes: WOFF2_BYTES,
   });
   // It counts toward the site's storage.
-  assert.equal(await storageUsed(db, site.id), 200);
+  assert.equal(await storageUsed(db, site.id), WOFF2_BYTES);
   for (const bytes of [
     png(),
     new Uint8Array(),
@@ -574,6 +585,65 @@ test('a font file is kept for a site, and only a font file (C11)', async () => {
     { error: 'too-big' }
   );
   assert.equal(await storedFont(db, 'not-an-id'), null);
+});
+
+test('a kept font keeps what its file says, and who ticked its licence (app#1146)', async () => {
+  const site = await newSite('fonts-details');
+  const { bucket } = memoryBucket();
+  const kept = await keepFont(db, bucket, {
+    siteId: site.id,
+    by: 'creator-1',
+    bytes: testFont('variable.ttf'),
+    licenceBy: 'creator-1',
+  });
+  assert.ok('font' in kept);
+  assert.equal(kept.font.format, 'truetype');
+  assert.deepEqual(kept.font.info.weight, { from: 100, to: 900 });
+  const row = await db
+    .prepare(
+      `SELECT family, weight_from, weight_to, italic, axes, scripts,
+         licence_by, licence_at FROM site_fonts WHERE id = ?1`
+    )
+    .bind(kept.font.id)
+    .first<Record<string, string | number | null>>();
+  assert.equal(row?.family, 'Test Variable');
+  assert.equal(row?.weight_from, 100);
+  assert.equal(row?.weight_to, 900);
+  assert.equal(row?.italic, 0);
+  assert.deepEqual(JSON.parse(String(row?.scripts)), ['latin', 'devanagari']);
+  assert.equal(JSON.parse(String(row?.axes))[0].tag, 'wght');
+  assert.equal(row?.licence_by, 'creator-1');
+  assert.match(String(row?.licence_at), /^\d{4}-\d\d-\d\dT/);
+  // A copy (a showcase's) keeps no tick of its own.
+  const copied = await keepFont(db, bucket, {
+    siteId: site.id,
+    by: 'creator-1',
+    bytes: testFont('serif.otf'),
+  });
+  assert.ok('font' in copied);
+  const copiedRow = await db
+    .prepare('SELECT licence_by, licence_at FROM site_fonts WHERE id = ?1')
+    .bind(copied.font.id)
+    .first();
+  assert.deepEqual(copiedRow, { licence_by: null, licence_at: null });
+  // A font its maker doesn't let be embedded, and a broken one, aren't kept.
+  assert.deepEqual(
+    await keepFont(db, bucket, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: testFont('restricted.ttf'),
+    }),
+    { error: 'restricted' }
+  );
+  const broken = testFont('bold-italic.ttf').slice(0, 300);
+  assert.deepEqual(
+    await keepFont(db, bucket, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: broken,
+    }),
+    { error: 'broken' }
+  );
 });
 
 test('a site keeps at most MAX_SITE_FONTS font files', async () => {

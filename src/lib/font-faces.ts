@@ -18,16 +18,21 @@ export function cleanFontName(name: unknown): string | null {
   return isSafeFontFamily(tidy) ? tidy : null;
 }
 
-/** The face a design keeps for a kept font file. */
+/**
+ * The face a design keeps for a kept font file: for one weight from the
+ * Design tab's list, or for the weights the file itself gives (app#1146).
+ */
 export function fontFace(font: {
   id: string;
   format: FontFormat;
   family: string;
-  weight: FontWeightId;
+  weight: FontWeightId | { from: number; to: number };
   italic?: boolean;
 }): SiteFontFace {
   const weight =
-    FONT_WEIGHTS.find((one) => one.id === font.weight) ?? FONT_WEIGHTS[4];
+    typeof font.weight === 'object'
+      ? font.weight
+      : (FONT_WEIGHTS.find((one) => one.id === font.weight) ?? FONT_WEIGHTS[4]);
   return {
     family: font.family,
     src: fontUrl(appUrl, font.id, font.format),
