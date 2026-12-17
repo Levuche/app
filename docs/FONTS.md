@@ -24,12 +24,27 @@ files.
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dist/fonts/<id>/<file>.woff2` | One WOFF2 per family, style and script (Latin, Latin-ext, Devanagari). A variable font keeps its weight axis, so one file covers every weight. |
 | `dist/fonts/<id>/OFL.txt`      | The family's licence                                                                                                                           |
-| `src/lib/font-catalogue.json`  | Families, their faces with weight, style, `unicodeRange` and file, and the pairs. Committed.                                                   |
+| `src/lib/font-catalogue.json`  | Families, their faces with weight, style, `unicodeRange` and file, each family's `fallback` sizing, and the pairs. Committed.                  |
 
 File names end in a hash of their content, so a file never changes once it
 is uploaded and can be cached for a year; a changed file gets a new name.
 Each file has the `unicode-range` Google Fonts uses for its script, so a
 browser downloads it only when the page has letters from that script.
+
+While a family loads, a page shows its words in a font every device has
+(Arial, or Times New Roman for serif families and Courier New for monospace
+ones), sized so the words take the same room and nothing moves when the
+family arrives (#1139). The build measures each family's regular face for
+that: `fallback` holds CSS `size-adjust` and the ascent, descent and line gap
+overrides, in percent, and @levuche/ui writes them as a
+`"<Family> Fallback"` @font-face rule. The device fonts' widths are in
+`FALLBACKS` in `build.py`, measured from Liberation Sans, Serif and Mono,
+which match those three letter for letter. To measure again without cutting
+any files:
+
+```sh
+python3 scripts/fonts/build.py --measure
+```
 
 Other axes of variable fonts (optical size, width and so on) are pinned at
 their default for now, which keeps files small. Phase 5 (#472) brings them

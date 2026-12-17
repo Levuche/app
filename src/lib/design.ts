@@ -1,5 +1,6 @@
 import {
   catalogueFamily,
+  catalogueFontPreloads,
   catalogueFontKind,
   FONT_CATALOGUE,
   cleanFontFaces,
@@ -2122,14 +2123,19 @@ export function sizingFields(
 }
 
 /**
- * The uploaded font files a page starts loading with its first answer
- * (C11): at most one for its words and one for its headings, the upright
- * file nearest regular weight. Fonts from the device's own list load
- * nothing, so a page without uploaded fonts preloads nothing.
+ * The font files a page starts loading with its first answer (C11,
+ * app#1139): for its words and its headings, the upright file nearest
+ * regular weight of an uploaded font, then of a free font, at most two.
+ * Fonts from the device's own list load nothing, so a page with neither
+ * preloads nothing.
  */
 export function pageFontPreloads(design: PageDesign) {
   const theme = designTheme(design);
-  return fontPreloads(theme.fonts ?? [], [theme.font, theme.headingFont]);
+  const roles = [theme.font, theme.headingFont];
+  return [
+    ...fontPreloads(theme.fonts ?? [], roles),
+    ...catalogueFontPreloads(roles),
+  ].slice(0, 2);
 }
 
 /*

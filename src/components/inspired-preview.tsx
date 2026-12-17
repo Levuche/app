@@ -2,7 +2,8 @@ import { PreviewMode } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks } from '@/components/page-blocks';
 import { isSellingBlock } from '@/lib/blocks';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import type { InspiredSource } from '@/lib/inspired';
 import { leftOutOfShowcase } from '@/lib/showcase';
 
@@ -26,10 +27,10 @@ export function InspiredPreview({
   height: number;
 }) {
   const scale = width / PHONE_WIDTH;
-  const theme = designTheme(readDesign(source.theme));
   const blocks = source.home.blocks.filter(
     (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
   );
+  const theme = pageTheme(readDesign(source.theme), blocks);
   return (
     <div
       aria-hidden

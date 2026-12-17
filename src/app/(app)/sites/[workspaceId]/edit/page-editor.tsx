@@ -91,7 +91,6 @@ import {
 } from '@/lib/arrange';
 import {
   designRows,
-  designTheme,
   withCustomCss,
   type DesignVersion,
   type PageDesign,
@@ -184,7 +183,7 @@ import { DesignPanel } from './design-panel';
 import { fontUploader } from './font-uploader';
 import { clipUploader } from './clip-uploader';
 import { PageFonts } from '@/components/settings/font';
-import { pageCatalogueFonts } from '@/lib/page-fonts';
+import { pageCatalogueFonts, pageTheme } from '@/lib/page-fonts';
 import { pictureUploader } from './picture-uploader';
 import { READ_PROFILE_AGAIN, ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
@@ -969,10 +968,11 @@ export function PageEditor({
   };
 
   const theme = schemeTheme(
-    designTheme(
+    pageTheme(
       stylePreviews.site === undefined
         ? design
-        : withCustomCss(design, stylePreviews.site)
+        : withCustomCss(design, stylePreviews.site),
+      blocks
     ),
     version
   );

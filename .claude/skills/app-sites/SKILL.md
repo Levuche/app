@@ -196,7 +196,17 @@ and ui's `SITE_FONTS` are system stacks; neither `site.css` nor ui's
 `@font-face` with `font-display: swap` that ui's `CreatorTheme` writes in
 `<style data-site-fonts="">`, and `document()` preloads only the faces the
 page's body and heading fonts lead with (`pageFontPreloads`,
-`<link rel="preload" as="font" crossorigin="anonymous">`). A background picture is a CSS
+`<link rel="preload" as="font" crossorigin="anonymous">`). Free catalogue
+fonts (#1139) work the same way: `CreatorTheme` writes their rules (with
+unicode-range) plus a `"<Family> Fallback"` rule, a `local()` Arial, Times
+New Roman or Courier New with `size-adjust` and metric overrides that the
+font build measured, so text keeps its room when the family swaps in.
+Section fonts load only because the page is drawn with `pageTheme(design,
+blocks)` (`src/lib/page-fonts.ts`), which adds `catalogueFonts`; use it
+wherever sections are drawn (live page, draft, showcase, editor preview,
+dashboard and inspired previews, buyers preview), and `designTheme` only
+where no sections are (policy, buy and order pages). `pageFontPreloads`
+takes uploaded faces first, then `catalogueFontPreloads`, at most two. A background picture is a CSS
 background under a layer of the page colour, so the colour paints first
 and the picture fills in. Pictures live on the app, not the creator's
 host, so `document()` adds `<link rel="preconnect">` for at most two

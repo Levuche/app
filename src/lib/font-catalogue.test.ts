@@ -27,6 +27,13 @@ type Family = {
   licence: string;
   licenceFile: string;
   faces: Face[];
+  fallback?: {
+    local: string;
+    sizeAdjust: number;
+    ascent: number;
+    descent: number;
+    lineGap: number;
+  };
 };
 type Pair = {
   id: string;
@@ -121,4 +128,29 @@ test('every pair names two families in the catalogue', () => {
     new Set(catalogue.pairs.map((p) => p.id)).size,
     list.pairs.length
   );
+});
+
+test('every family is measured for the font that stands in while it loads (#1139)', () => {
+  const local = { serif: 'Times New Roman', mono: 'Courier New' } as Record<
+    string,
+    string
+  >;
+  for (const family of catalogue.families) {
+    const fallback = family.fallback;
+    assert.ok(fallback, `${family.family}: measured`);
+    assert.equal(fallback.local, local[family.category] ?? 'Arial');
+    assert.ok(
+      fallback.sizeAdjust > 40 && fallback.sizeAdjust < 200,
+      `${family.family}: size ${fallback.sizeAdjust}`
+    );
+    for (const key of ['ascent', 'descent', 'lineGap'] as const) {
+      assert.ok(
+        fallback[key] >= 0 && fallback[key] < 400,
+        `${family.family}: ${key} ${fallback[key]}`
+      );
+    }
+  }
+  // Inter is close to Arial in width: about 7% wider.
+  const inter = catalogue.families.find((f) => f.id === 'inter')!;
+  assert.ok(Math.abs(inter.fallback!.sizeAdjust - 107) < 1);
 });
