@@ -187,6 +187,17 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
 - **`payment.refunded`** is logged only: it names a charge, which may be a
   pack's, and a refund that takes an add-on back also sends
   `addon.revoked` (reason `refunded`), which does the work.
+- **Idle guests (#1113).** Buildbase removes a guest who never gave an
+  email after 30 days idle and sends `user.deleted` (`by: guest_expired`)
+  and `workspace.deleted`. The guest's pages that never went live are
+  marked deleted long enough ago that the usual purge removes them at once,
+  after the answer: sections, pictures, files and the address
+  (`src/lib/guest-cleanup.ts`, outcome `freed`). A page is a guest's while
+  `sites.guest_owner` names its maker: cleared when it moves into an
+  account (#1112) or its maker signs in with an email. An account deleted
+  by its owner or an admin, a real account's page, a page that ever went
+  live and one moving into an account right now are left alone (`logged`
+  or `no-site`).
 - **Any other event** answers 200 and is logged as `ignored`.
 - **Telling the creator.** Home shows "Your page was taken offline" with
   the reason (`BillingHoldNotice`), a Buy link for those who manage billing,

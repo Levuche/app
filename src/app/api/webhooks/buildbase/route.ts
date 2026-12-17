@@ -7,8 +7,9 @@ import {
   WEBHOOK_MAX_BYTES,
 } from '@/lib/billing-events';
 import { buildbase } from '@/lib/buildbase-config';
+import { purgeDeletedSites } from '@/lib/delete-site';
 import { appUrl } from '@/lib/site';
-import { database } from '@/lib/sites';
+import { database, fileBucket } from '@/lib/sites';
 import { emailConfig } from '@/lib/transactional-email';
 
 /**
@@ -20,6 +21,8 @@ import { emailConfig } from '@/lib/transactional-email';
  * delivery answers 503 and nothing is read. The work is in
  * src/lib/billing-events.ts; a page taken offline emails its creator after
  * the answer (src/lib/billing-email.ts, off without BUILDBASE_API_TOKEN).
+ * An idle guest Buildbase removed (#1113) has their unpublished pages
+ * removed for good after the answer too (src/lib/guest-cleanup.ts).
  */
 export const dynamic = 'force-dynamic';
 
@@ -70,6 +73,20 @@ export async function POST(request: Request) {
       after(() =>
         tellCreatorOffline(db, takedown, { config: emailConfig(), appUrl })
       ),
+    onFreed: async () =>
+      after(async () => {
+        try {
+          await purgeDeletedSites(db, await fileBucket());
+        } catch (error) {
+          // The next purge while creators use the app removes them instead.
+          console.error(
+            JSON.stringify({
+              message: 'Could not remove an idle guest’s pages',
+              error: error instanceof Error ? error.message : 'unknown',
+            })
+          );
+        }
+      }),
   });
   return json(answer.body, answer.status);
 }

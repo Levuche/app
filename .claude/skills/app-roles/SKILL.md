@@ -108,7 +108,9 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   new way to buy. A guest whose email has an account moves the page
   instead (#1112): `startMove` (owner and guest only) writes a ticket,
   `/move` takes it once as a real account (`src/lib/move-ticket.ts`).
-  Only an unpublished page that isn't a showcase moves.
+  Only an unpublished page that isn't a showcase moves. An idle guest's
+  pages that never went live are freed by Buildbase's signed webhook
+  (#1113, `src/lib/guest-cleanup.ts`); no person can ask for that.
 - Add a test that a role without the permission is refused.
 
 ## Defaults

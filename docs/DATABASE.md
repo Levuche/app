@@ -99,7 +99,12 @@ the same copy (#1110, `setCopiedFrom`, `ownCopyOf`), and
 `0052_move_tickets.sql` for `move_tickets`, a guest's one-time ticket to
 move their page into the account they already have: the SHA-256 of the
 secret the cookie holds, the guest's and page's ids, 30 minutes to use it,
-and who used it and where the page went (#1112, `src/lib/move-ticket.ts`):
+and who used it and where the page went (#1112, `src/lib/move-ticket.ts`),
+and `0053_guest_cleanup.sql` for `sites.guest_owner`, the Buildbase id of
+the guest who made a page, so the pages an idle guest leaves behind are
+freed when Buildbase removes them (#1113, `src/lib/guest-cleanup.ts`); it
+also rebuilds `billing_events` to allow the outcome `freed` and keep
+`user_id`, the account an account event names:
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -144,7 +149,7 @@ and who used it and where the page went (#1112, `src/lib/move-ticket.ts`):
 | `link_card_reads`    | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                 |
 | `affiliate_codes`    | signed-in person (Buildbase user id): their active Levuche affiliate code, or none, as read from Buildbase with their own session, and when                                                           |
 | `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                 |
-| `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)                                                    |
+| `billing_events`     | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                          |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator, or by Levuche when Buildbase took its payment back:

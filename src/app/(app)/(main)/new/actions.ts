@@ -5,6 +5,8 @@ import { GRID_SCREENS } from '@levuche/ui';
 import { referralFrom } from '@/lib/affiliate-referral';
 import { bb, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
+import { isGuest } from '@/lib/guest';
+import { markGuestPage } from '@/lib/guest-cleanup';
 import { ownCopyOf, siteStore, takenHandles } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import {
@@ -80,7 +82,7 @@ export async function createSite(
 
 /** Make a page's work, shared by the form and the quick copy (#1110). */
 async function makeSite(
-  user: { id: string },
+  user: { id: string; isAnonymous?: boolean | null },
   form: FormData
 ): Promise<MadeSite | NewSiteState> {
   const name = String(form.get('name') ?? '').trim();
@@ -146,6 +148,9 @@ async function makeSite(
       taken: 'handle',
     };
   }
+  // A guest's page (#1113): freed if Buildbase removes them while idle,
+  // unless they give an email or move it into an account first.
+  if (isGuest(user)) await markGuestPage(db, site.id, user.id);
   if (showcase)
     await copyShowcase(db, await fileBucket(), store, {
       source: showcase,
