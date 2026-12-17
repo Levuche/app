@@ -166,6 +166,12 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   data holds its final size meanwhile (`levuche-design-system`, Components).
   The header is a fixed `h-14`, so the switcher's label settling never
   moves the rest.
+- Guests (#1108, docs/AUTH.md Guests): a session may be a guest that came
+  through Buildbase's Continue as guest. The shell shows the guest banner
+  and Save my page in place of Sign out (`guest-banner.tsx`,
+  `account-menu.tsx`); a new screen that names the person uses
+  `shownName`/`shownEmail`, and a new way to buy keeps the email step
+  first. The creator guide is docs/help/guest.md.
 - On a phone (below `sm`) the account button is a person mark (`UserIcon`)
   with the name kept for screen readers (`max-sm:sr-only`), and the
   header's right side is `shrink-0`: a name beside the switcher overlapped

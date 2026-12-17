@@ -111,6 +111,7 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   Only an unpublished page that isn't a showcase moves. An idle guest's
   pages that never went live are freed by Buildbase's signed webhook
   (#1113, `src/lib/guest-cleanup.ts`); no person can ask for that.
+  The whole flow is in docs/AUTH.md (Guests); the funnel in docs/FUNNEL.md.
 - Add a test that a role without the permission is refused.
 
 ## Defaults
