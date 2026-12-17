@@ -23,6 +23,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 
 ## Rules
 
+- **Guests don't connect agents** (#1108): the token route refuses a
+  guest's grant (`isGuestGrant`: `isAnonymous`, or Buildbase's
+  `@anonymous.invalid` address, since the grant's claims may not carry
+  `isAnonymous`) with "Save your page first, then connect an agent." The
+  agent's purchase confirm sends a guest to the email step first
+  (`agentBuyNeedsEmail`, the `billing` group), as the Buy button does.
 - **Every tool goes through `siteAccess(actor, db, workspaceId)`** with the
   Actor from `agentActor(ctx)`: Buildbase is asked as the creator's own
   session (`ctx.bb`), and anyone else's site is `not_found`. Never read the

@@ -16,7 +16,10 @@ built with Buildbase's agent kit (`@buildbase/sdk/mcp`).
 3. Buildbase calls `POST /api/agent/token` with the Levuche agent client's
    secret. The app mints the agent's token: signed with `SYSTEM_SECRET`, for
    `/mcp` only (its audience), lasting an hour, with the creator's
-   Buildbase session sealed inside. Blocked accounts get none.
+   Buildbase session sealed inside. Blocked accounts get none, and nor do guests
+   (#1108, `isGuestGrant`): they are told "Save your page first, then
+   connect an agent." A guest who confirms an agent's buy request goes to
+   the email step first, as at Buy.
 4. On every call to `/mcp` the token is checked (signature, audience,
    expiry), then `agent_revocations` (migration 0012): a token minted before
    the creator disconnected that agent is refused.

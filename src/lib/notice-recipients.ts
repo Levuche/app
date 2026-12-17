@@ -11,6 +11,7 @@
 //
 // Plain TS with relative imports, so both Workers and plain Node tests use
 // it. Never throws; logs only `label`, the step and Buildbase's status.
+import { GUEST_EMAIL_DOMAIN } from './guest.ts';
 import { ROLE } from './permissions.ts';
 
 export interface RecipientsConfig {
@@ -25,8 +26,12 @@ export const MAX_RECIPIENTS = 5;
 
 const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
+// A guest's address is Buildbase's placeholder (#1109): nothing is sent there.
 const addressOf = (value: unknown) =>
-  typeof value === 'string' && value.length <= 254 && EMAIL.test(value.trim())
+  typeof value === 'string' &&
+  value.length <= 254 &&
+  EMAIL.test(value.trim()) &&
+  !value.trim().toLowerCase().endsWith(`@${GUEST_EMAIL_DOMAIN}`)
     ? value.trim()
     : null;
 

@@ -8,7 +8,14 @@ import {
   sourceOf,
   targetParts,
 } from '../sites/src/stats';
-import { livePage, newCreator, signInAs, teamPage } from './live-page';
+import {
+  livePage,
+  newCreator,
+  newHandle,
+  signInAs,
+  teamPage,
+} from './live-page';
+import { accountButton } from './shell';
 
 /*
  * The help guides' pictures (#37): one run through the main screens on a
@@ -459,4 +466,194 @@ test('pictures of Stats, Answers, Team and the account menu, for their guides', 
     page.getByRole('button', { name: 'Security and devices' })
   ).toBeVisible();
   await picture(page, 'account-menu');
+});
+
+/** Presses a staff showcase action: its sheet asks for the page's address. */
+async function confirmShowcase(page: Page, open: string, handle: string) {
+  await page.evaluate(() => {
+    for (const more of document.querySelectorAll<HTMLDetailsElement>(
+      'details[data-row-more]'
+    ))
+      more.open = true;
+  });
+  await page
+    .getByRole('button', { name: new RegExp(open) })
+    .first()
+    .click();
+  const sheet = page.locator('dialog[open]');
+  await sheet.locator('[data-confirm-input]').fill(handle);
+  await sheet.locator('[data-confirm-button]').click();
+}
+
+/** A guest's page, ready to buy: the empty social icons and links taken off. */
+async function readyToBuy(page: Page, id: string) {
+  await page.goto(`${APP}/sites/${id}/edit`);
+  for (const name of ['Social icons', 'Links']) {
+    const block = page.getByRole('button', { name, exact: true });
+    if (!(await block.count())) continue;
+    await block.click();
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    await saved(page);
+  }
+}
+
+test('pictures of the guest flow, for its guide', async ({
+  page,
+  browser,
+  context,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'pictures on a computer');
+  test.setTimeout(180_000);
+  const phone = {
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: 'light' as const,
+  };
+
+  // The team makes a permanent showcase to start from.
+  await signInAs(page, 'e2e-staff');
+  const handle = newHandle();
+  await page.goto('/new');
+  await page
+    .getByLabel('Page name')
+    .fill(`Christmas gifts ${handle.slice(-4)}`);
+  await page.getByLabel('Address').fill(handle);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await page.goto('/staff/showcases');
+  const make = page.locator('[data-make-showcase]');
+  if ((await make.getAttribute('open')) === null)
+    await make.locator('> summary').click();
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page.getByLabel('The creator’s account').fill('@example.co');
+  await confirmShowcase(page, '^Make it a showcase$', handle);
+  await expect(page).toHaveURL(/done=made/);
+  await page.goto(`/staff/showcases?q=${handle}`);
+  await confirmShowcase(page, '^Make permanent$', handle);
+  await expect(page.getByText('That showcase is permanent now')).toBeVisible();
+  await page.goto(`/staff/showcases?q=${handle}`);
+  const row = page.locator(`[data-showcase="${handle}"]`);
+  await expect(row).toHaveAttribute('data-state', 'permanent');
+  await confirmShowcase(page, '^Make a (new )?link$', handle);
+  await expect(row).toContainText('The showcase is permanent, so use it on');
+  const url = await row.locator('[data-share-link]').inputValue();
+  const token = url.split('/showcase/')[1];
+
+  // guest.md: a visitor opens the showcase and finds Make a page like this.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.setViewportSize({ width: 1280, height: 800 });
+  await visitor.goto(url);
+  await visitor.locator('[data-showcase-banner] summary').hover();
+  const like = visitor
+    .locator('[data-showcase-details]')
+    .getByRole('link', { name: 'Make a page like this' });
+  await expect(like).toBeVisible();
+  await mark(visitor, '[data-showcase-details] a[href*="quick=1"]', 1);
+  await picture(visitor, 'guest-showcase');
+
+  // The same on a phone.
+  const small = await (await browser.newContext(phone)).newPage();
+  await small.goto(url);
+  await small.locator('[data-showcase-banner] summary').tap();
+  await expect(
+    small
+      .locator('[data-showcase-details]')
+      .getByRole('link', { name: 'Make a page like this' })
+  ).toBeVisible();
+  await picture(small, 'guest-phone-showcase');
+
+  // After Continue as guest on Buildbase's sign-in, the copy opens at once
+  // in the editor, with the guest banner.
+  await signInAs(page, `e2e-guest-${randomUUID()}`);
+  await page.goto(`/new?showcase=${token}&quick=1`);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?made=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  await expect(page.locator('[data-guest-banner]')).toBeVisible();
+  await picture(page, 'guest-editor');
+
+  // The account menu: Guest, and Save my page where Sign out would be.
+  await (await accountButton(page, 'Guest')).click();
+  await expect(
+    page.locator('[data-guest-save-menu]').filter({ visible: true })
+  ).toBeVisible();
+  await picture(page, 'guest-account-menu');
+  await page.keyboard.press('Escape');
+
+  // The editor on a phone, for the same guest.
+  const smallGuest = await (await browser.newContext(phone)).newPage();
+  await smallGuest
+    .context()
+    .addCookies(
+      (await context.cookies()).filter((one) => one.name.startsWith('bb-'))
+    );
+  await smallGuest.goto(`${APP}/sites/${id}/edit`);
+  await expect(smallGuest.locator('[data-guest-banner]')).toBeVisible();
+  await picture(smallGuest, 'guest-phone-editor');
+
+  // Buy asks for an email first.
+  await readyToBuy(page, id);
+  await page.goto(`/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Buy for $9' }).click();
+  const step = page.locator('[data-guest-buy]');
+  await expect(step).toContainText(
+    'Where should we send your receipt and sign-in?'
+  );
+  await toTop(page, '[data-guest-buy]');
+  await picture(page, 'guest-buy-email');
+
+  // An email that already has an account: sign in and keep the page.
+  await page.getByLabel('Email').fill('taken@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(step).toContainText(
+    'You already have a Levuche account with this email.'
+  );
+  await toTop(page, '[data-guest-buy]');
+  await picture(page, 'guest-buy-has-account');
+
+  // A new email: the 6-digit code.
+  await page.getByLabel('Email').fill('maya@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(step).toContainText('We sent it to maya@example.com');
+  await toTop(page, '[data-guest-buy]');
+  await picture(page, 'guest-buy-code');
+
+  // The right code: an account now, and the checkout opens.
+  await page.getByLabel('6-digit code').fill('123456');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(page.getByRole('heading', { name: 'Pay $9.00' })).toBeVisible();
+  await picture(page, 'guest-checkout');
+
+  // A second guest whose email has an account signs in, and the page comes
+  // along into a new workspace of that account.
+  const other = await (await browser.newContext()).newPage();
+  await other.setViewportSize({ width: 1280, height: 800 });
+  await signInAs(other, `e2e-guest-${randomUUID()}`);
+  await other.goto(`${APP}/new?showcase=${token}&quick=1`);
+  await expect(other).toHaveURL(/\/sites\/[^/]+\/edit\?made=1$/);
+  const otherId = other.url().split('/sites/')[1].split('/')[0];
+  await readyToBuy(other, otherId);
+  await other.goto(`${APP}/sites/${otherId}/publish`);
+  await other.getByRole('button', { name: 'Buy for $9' }).click();
+  await other.getByLabel('Email').fill('taken@example.com');
+  await other.getByRole('button', { name: 'Send code' }).click();
+  // The stand-in's sign-in page waits, as a person would (see guest.spec).
+  await other.route(`${MOCK}/hosted**`, (route) => route.abort());
+  const signedOut = other.waitForResponse('**/api/auth/signout');
+  await other
+    .getByRole('button', { name: 'Sign in and keep this page' })
+    .click();
+  await signedOut;
+  const ticket = (await other.context().cookies()).find(
+    (one) => one.name === 'lv-move'
+  );
+  await signInAs(other, newCreator());
+  await other.context().addCookies([ticket!]);
+  await other.goto(`${APP}/`);
+  await expect(other).toHaveURL(/\/sites\/[^/]+\/publish\?done=moved$/);
+  await expect(
+    other.getByText('Your page is in your account now.')
+  ).toBeVisible();
+  await picture(other, 'guest-moved');
 });

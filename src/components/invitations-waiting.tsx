@@ -29,12 +29,24 @@ export function InvitationsWaiting() {
  * their own page below; an invitation link stays here, so Buildbase's
  * invitation screen can open over it.
  */
-export function NoPagesYet({ waiting }: { waiting: boolean }) {
+export function NoPagesYet({
+  waiting,
+  note,
+}: {
+  waiting: boolean;
+  /** Why a guest page didn't come along (#1112), if that's why they're here. */
+  note?: string | null;
+}) {
   return (
     <div data-no-pages-yet className="flex max-w-2xl flex-col gap-5">
       <h1 className="font-app-display text-app-title m-0">
         {waiting ? 'You’re invited' : 'Your pages'}
       </h1>
+      {note ? (
+        <p role="status" className="m-0" data-moved-note>
+          {note}
+        </p>
+      ) : null}
       {waiting ? (
         <PendingInvitations
           title={null}
