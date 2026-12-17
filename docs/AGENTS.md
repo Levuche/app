@@ -85,7 +85,17 @@ into ChatGPT, Claude or another AI app: the `mcp` config on
 `SaaSOSProvider` in `src/components/buildbase-provider.tsx`, `appUrl` +
 `/mcp`, with the help guide `docs/help/ai-agents.md` as "Learn more".
 
-All of this (the screen, the menu item and the guide) shows only when the
+The page editor's bar also has **Ask an AI agent**
+(`src/app/(app)/sites/[workspaceId]/edit/ask-agent.tsx`, the text in
+`src/lib/ask-agent.ts`), for those who may edit: a side sheet of four steps
+(connect your AI app, with the address to copy; ask it to work on this
+page, with a prompt naming the page's name, address and `site_id`; see what
+it changed, with Reload and the private preview link while it's on; check
+and publish, which opens the editor's Publish). The steps a creator has
+finished are kept in their browser (`levuche.askAgent.<workspaceId>`), and
+the button says "2 of 4" while they're part way.
+
+All of this (the screen, the menu item, the guide and the editor's Ask an AI agent) shows only when the
 build sets `NEXT_PUBLIC_AGENTS=on` (`agentsOn` in
 `src/lib/buildbase-config.ts`): the dev and preview workflows and
 `e2e/e2e.env` do. Production builds with it only when the repository
