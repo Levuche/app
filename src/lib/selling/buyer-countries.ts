@@ -6,8 +6,15 @@
  * its two-letter code (ISO 3166-1 alpha-2, as Cloudflare's `cf.country`
  * gives it) to BLOCKED_BUYER_COUNTRIES; nothing else changes.
  *
+ * The Isle of Man is part of the UK for VAT and Monaco is part of France,
+ * but Cloudflare gives each its own code, so both are listed too (#821).
+ *
  * The country is where the buyer's connection comes from, so this is the
- * first check, not the only one: a buyer on a VPN reads as elsewhere.
+ * first check, not the only one: a buyer on a VPN reads as elsewhere. The
+ * second is Buildbase's: the Download item type sells only to billing
+ * countries outside this list, and refunds a paid order from inside it.
+ * Change both together.
+ *
  * Plain data with no imports, for the sites Worker and node's tests.
  */
 
@@ -42,10 +49,20 @@ const EU = [
   'SK',
 ] as const;
 
-/** Buyers here can't buy from any Levuche page (the EU and the UK). */
+/**
+ * Inside the EU's or the UK's VAT area with a code of their own: the Isle
+ * of Man (UK) and Monaco (France).
+ */
+const INSIDE_VAT_AREA = ['IM', 'MC'] as const;
+
+/**
+ * Buyers here can't buy from any Levuche page: the EU, the UK, and the
+ * Isle of Man and Monaco.
+ */
 export const BLOCKED_BUYER_COUNTRIES: ReadonlySet<string> = new Set([
   ...EU,
   'GB',
+  ...INSIDE_VAT_AREA,
 ]);
 
 /**
