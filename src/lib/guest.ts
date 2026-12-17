@@ -14,6 +14,8 @@ export const GUEST_WORDS = {
     body: 'Add your email at Buy to keep this page.',
   },
   save: 'Save my page',
+  /** Refused to an agent sign-in made as a guest (#1108). */
+  agents: 'Save your page first, then connect an agent.',
 } as const;
 
 interface Person {
@@ -29,6 +31,20 @@ interface Person {
  */
 export function isGuest(user: Person | null | undefined): boolean {
   return user?.isAnonymous === true;
+}
+
+/**
+ * Whether an agent's sign-in (Buildbase's app-token claims) is a guest's.
+ * The claims may not carry `isAnonymous`, so Buildbase's placeholder
+ * address counts too: a guest never connects an agent (#1108).
+ */
+export function isGuestGrant(
+  claims: { isAnonymous?: unknown; email?: unknown } | null | undefined
+): boolean {
+  if (!claims) return false;
+  if (claims.isAnonymous === true) return true;
+  const email = typeof claims.email === 'string' ? claims.email : '';
+  return email.trim().toLowerCase().endsWith(`@${GUEST_EMAIL_DOMAIN}`);
 }
 
 /**

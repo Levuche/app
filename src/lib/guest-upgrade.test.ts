@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  agentBuyNeedsEmail,
   buyNeedsEmail,
   codeDigits,
   upgradeRefusalLine,
@@ -42,4 +43,11 @@ test('the code box keeps six digits of what was typed or pasted', () => {
 test('a guest’s buy always stops for an email', () => {
   assert.equal(buyNeedsEmail({ guest: true }), true);
   assert.equal(buyNeedsEmail({ guest: false }), false);
+});
+
+test("a guest confirming an agent's buy gives an email first", () => {
+  assert.equal(agentBuyNeedsEmail('billing', { guest: true }), true);
+  assert.equal(agentBuyNeedsEmail('billing', { guest: false }), false);
+  assert.equal(agentBuyNeedsEmail('live', { guest: true }), false);
+  assert.equal(agentBuyNeedsEmail(undefined, { guest: true }), false);
 });

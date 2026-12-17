@@ -7,6 +7,7 @@ import { mintAgentToken } from '@buildbase/sdk/mcp';
 import { isAgentId } from '@/lib/agent/revocations';
 import { cleanAgentName } from '@/lib/agent/routing';
 import { agentSecrets, notSetUp } from '@/lib/agent/stack';
+import { GUEST_WORDS, isGuestGrant } from '@/lib/guest';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
   const { systemSecret, clientSecret } = await agentSecrets();
   if (!systemSecret || !clientSecret) return notSetUp();
   let refused = false;
+  let guest = false;
   const result = await handleAppTokenRequest({
     authorization: request.headers.get('authorization'),
     clientSecret,
@@ -25,6 +27,13 @@ export async function POST(request: Request) {
       // Buildbase session to act as: this also keeps Buildbase's revoke
       // calls, signed with the same secret, from minting one here. And
       // every token must name its agent, so a disconnect can end it.
+      // A guest saves their page with an email before an agent works on
+      // it (#1108): the agent would act for an account that may vanish.
+      if (isGuestGrant(claims)) {
+        refused = true;
+        guest = true;
+        return { token: '', message: 'refused' };
+      }
       if (
         claims.blocked ||
         typeof claims.sessionId !== 'string' ||
@@ -51,7 +60,9 @@ export async function POST(request: Request) {
       {
         success: false,
         token: '',
-        message: 'This account cannot connect agents.',
+        message: guest
+          ? GUEST_WORDS.agents
+          : 'This account cannot connect agents.',
       },
       { status: 403, headers: { 'Cache-Control': 'no-store' } }
     );

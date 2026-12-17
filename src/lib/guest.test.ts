@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   GUEST_NAME,
   isGuest,
+  isGuestGrant,
   savePageHref,
   shownEmail,
   shownName,
@@ -37,4 +38,14 @@ test('Save my page opens the email step on the open page, or Your pages', () => 
   assert.equal(savePageHref('w1'), '/sites/w1/publish?save=1');
   assert.equal(savePageHref(null), '/');
   assert.equal(savePageHref(undefined), '/');
+});
+
+test("an agent's sign-in is a guest's by isAnonymous or the placeholder", () => {
+  assert.equal(isGuestGrant({ isAnonymous: true }), true);
+  assert.equal(isGuestGrant({ email: 'x@anonymous.invalid' }), true);
+  assert.equal(isGuestGrant({ email: ' X@Anonymous.Invalid ' }), true);
+  assert.equal(isGuestGrant({ email: 'maya@example.com' }), false);
+  assert.equal(isGuestGrant({ isAnonymous: 'true', email: 7 }), false);
+  assert.equal(isGuestGrant({}), false);
+  assert.equal(isGuestGrant(null), false);
 });

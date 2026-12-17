@@ -86,3 +86,15 @@ export const EMAIL_NEEDED = 'email-needed';
 export function buyNeedsEmail(access: { guest: boolean }): boolean {
   return access.guest === true;
 }
+
+/**
+ * Whether confirming an agent's request stops for an email (#1108): a
+ * buy (the `billing` group) confirmed by a guest goes to the email step
+ * first, as the Buy button does, so no checkout opens without an address.
+ */
+export function agentBuyNeedsEmail(
+  group: string | null | undefined,
+  access: { guest: boolean }
+): boolean {
+  return group === 'billing' && buyNeedsEmail(access);
+}
