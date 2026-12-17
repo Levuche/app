@@ -27,6 +27,13 @@ Only the person an invitation was sent to sees it and can accept or decline
 it, signed in with that email; Buildbase checks it and gives them the role it
 names (#435). It isn't a page action, so it isn't in the matrix.
 
+A **guest** (#1108) is a person who tapped Continue as guest on Buildbase's
+sign-in and has given no email yet (Buildbase's `isAnonymous`, read with
+`isGuest` in `src/lib/guest.ts`). A guest owns the pages they make, with
+the owner's role, like anyone; what differs is how the app shows them
+(rows below, #1109): "Guest" for a name, a banner with Save my page on
+every screen, no Sign out, and never Buildbase's placeholder address.
+
 ## The matrix
 
 One matrix for every page; no per-page changes.
@@ -82,6 +89,7 @@ One matrix for every page; no per-page changes.
 | Page     | Name and picture                                                                                                                                                                                                                                                                                                                                                                                       |   ✓   |   ✓   |        |        | `workspace:settings:edit`                      |
 | Page     | Address, own domain, take down and put back, read-only API keys                                                                                                                                                                                                                                                                                                                                        |   ✓   |   ✓   |        |        | `app:site:manage`                              |
 | Page     | Delete, bring back                                                                                                                                                                                                                                                                                                                                                                                     |   ✓   |       |        |        | owner (`isOwner`)                              |
+| Page     | A guest (#1109) makes and edits their own pages as their owner; the app shows them as Guest with a banner and Save my page (the page's email step) in place of Sign out, and never shows or emails Buildbase's placeholder address. Emails to a page's owners skip a guest owner                                                                                                                       |       |       |        |        | none (Buildbase `isAnonymous`: `isGuest`)      |
 | Money    | See whether the page, packs and no-badge add-on are bought                                                                                                                                                                                                                                                                                                                                             |   ✓   |   ✓   |   ✓    |   ✓    | membership                                     |
 | Money    | Buy the page, packs or the no-badge add-on, buy or renew the own-domain year, agree to Levuche's terms                                                                                                                                                                                                                                                                                                 |   ✓   |   ✓   |        |        | `workspace:billing:manage`                     |
 | Money    | Receipts                                                                                                                                                                                                                                                                                                                                                                                               |   ✓   |   ✓   |        |        | `workspace:billing:view`                       |
