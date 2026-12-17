@@ -427,8 +427,8 @@ fails if a tool's name or description offers any of these.
 What an agent may do:
 
 - **Add a selling section, not on sale.** On a page whose selling is
-  visible (`sellingVisible`: the deploy's `SELLING` and the page in the
-  pilot), `list_sections` and `get_section_catalog` list Featured product
+  visible (`sellingVisible`: the deploy's `SELLING` and the page's own
+  switch, on unless staff turned selling off for it), `list_sections` and `get_section_catalog` list Featured product
   (`featured-pack`) and Product in a list (`pack-row`) under `selling_sections` with `can_add: true`, as the
   editor's Add a section lists it, and `add_section` adds it. Anywhere else
   it is refused (`invalid_arguments`). The section's panel leaves out what
@@ -452,7 +452,8 @@ What an agent may do:
   version (`version_sales`), each selling section of the draft
   (`not-on-sale`, `goes-on-sale`, `needs-fix`) with the checks' codes, and
   the fee's parts by name (`FEE_RULE_SHAPE`), never a number. For a page
-  outside the pilot it answers `not-in-pilot` and asks Buildbase nothing.
+  whose selling staff turned off it answers `not-in-pilot` (the name kept
+  from the pilot, so clients don't break) and asks Buildbase nothing.
 - **Draft a download product** (#787, `src/lib/agent/product-tools.ts`,
   Buildbase's seller routes in `src/lib/selling/seller-items.ts`, as the
   agent's own session). Owner and admins only (`sell`, as Products and the

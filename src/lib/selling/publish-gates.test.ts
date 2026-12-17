@@ -281,6 +281,8 @@ before(async () => {
   const free = siteStore(db, { workspaceId: FREE });
   const freeSite = await free.create('free');
   assert.ok(freeSite);
+  // New pages may sell; staff turned selling off for this one.
+  assert.ok(await setSellingAllowed(db, freeSite.id, false, 'staff'));
   const freeHome = (await free.pages(freeSite.id)).find((page) => page.isHome);
   assert.ok(freeHome);
   assert.ok(await free.addBlock(freeHome.id, 'text-block', { text: 'Hi' }));
@@ -859,7 +861,7 @@ test('get_selling_status reads where selling stands, and changes nothing', async
   );
 });
 
-test('get_selling_status asks nothing for a page outside the pilot, and fails closed', async () => {
+test('get_selling_status asks nothing for a page whose selling staff turned off, and fails closed', async () => {
   reset();
   const free = await status(FREE);
   assert.deepEqual(free, {

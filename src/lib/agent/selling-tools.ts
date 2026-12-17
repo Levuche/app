@@ -55,7 +55,8 @@ export const getSellingStatus = defineMcpTool<never, AgentContext>({
     const access = await openSite(ctx, site_id);
     const { site, store } = access;
     const words = CREATOR_SELLING_WORDS.agent.status;
-    // A page outside the pilot sells nothing: nothing more is read.
+    // A page whose selling staff turned off sells nothing: nothing more
+    // is read. The not-in-pilot name stays, so clients keep working.
     if (!sellingVisible(site, process.env))
       return {
         site_id,

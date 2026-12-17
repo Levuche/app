@@ -400,8 +400,9 @@ Set it in each Worker's dashboard (Settings > Variables and Secrets): both
 (before #772 the sites Worker's deploy removed it). On dev, the
 Buildbase key is the one made inside the development environment and
 should read `<orgId>-<environment key>:<secret>`; a production key there
-sends buyers to production. Even then a page sells only once staff put
-it in the selling pilot on `/staff` and turn the kill switch on there. For
+sends buyers to production. Even then no page sells until staff turn the
+kill switch on at `/staff`; every page may sell unless staff turned
+selling off for it there (the pilot ended with migration 0050). For
 the staff pause to pause a page's seller in Buildbase too, the API role of
 `BUILDBASE_API_TOKEN` also needs admin rights for marketplace sellers;
 without them the pause still works on levuche.page and `/staff` says the

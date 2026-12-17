@@ -193,8 +193,10 @@ with in `version_sales` (#192); a policy republish carries the live
 version's pins over.
 
 Three switches decide whether a page sells: the deploy's `SELLING=on`
-setting, the page's `sites.selling_allowed` (the pilot, which staff set on
-`/staff`) and the kill switch `ops_flags.selling` (staff, for every page;
+setting, the page's `sites.selling_allowed` (on for every page unless
+staff turned selling off for it on `/staff`; new pages start on, and
+migration 0050 turned it on for pages made before, except any staff had
+taken out) and the kill switch `ops_flags.selling` (staff, for every page;
 off when its row is missing). Selling sections show in the editor with the
 first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder

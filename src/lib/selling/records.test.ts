@@ -17,7 +17,7 @@ import { AgentRefused, recordBuyerConsent } from './records.ts';
 import {
   readKillSwitch,
   sellingOpen,
-  sellingPages,
+  sellingOffPages,
   sellingSwitchLog,
   setKillSwitch,
   setSellingAllowed,
@@ -76,9 +76,9 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test('a new page is out of the pilot, with no seller, and selling is off', async () => {
+test('a new page may sell, with no seller yet, and selling is off', async () => {
   const site = await siteStore(db, { workspaceId: MINE }).get(siteId);
-  assert.equal(site?.sellingAllowed, false);
+  assert.equal(site?.sellingAllowed, true);
   assert.equal(site?.sellerRef, null);
   assert.equal(await readKillSwitch(db), false);
 });
@@ -326,7 +326,7 @@ test('a buyer consent keeps no buyer details, once per order', async () => {
   assert.ok(columns.every((name) => !/email|ip|name|address/.test(name)));
 });
 
-test('the kill switch and the pilot switch are flipped and logged', async () => {
+test('the kill switch and a page’s switch are flipped and logged', async () => {
   await setKillSwitch(db, true, 'staff-1');
   assert.equal(await readKillSwitch(db), true);
   assert.equal(await setSellingAllowed(db, siteId, true, 'staff-1'), true);
@@ -337,9 +337,8 @@ test('the kill switch and the pilot switch are flipped and logged', async () => 
     sellingOpen(site, { env: { SELLING: 'on' }, killSwitchOn: true }),
     true
   );
-  assert.deepEqual(
-    (await sellingPages(db)).map((page) => page.handle),
-    ['seller']
+  assert.ok(
+    !(await sellingOffPages(db)).some((page) => page.handle === 'seller')
   );
 
   await setKillSwitch(db, false, 'staff-2');
@@ -360,6 +359,17 @@ test('the kill switch and the pilot switch are flipped and logged', async () => 
   assert.equal(
     await setSellingAllowed(db, 'no-such-site', true, 'staff-1'),
     false
+  );
+});
+
+test('staff turn selling off for one page and back on', async () => {
+  assert.equal(await setSellingAllowed(db, siteId, false, 'staff-3'), true);
+  assert.ok(
+    (await sellingOffPages(db)).some((page) => page.handle === 'seller')
+  );
+  assert.equal(await setSellingAllowed(db, siteId, true, 'staff-3'), true);
+  assert.ok(
+    !(await sellingOffPages(db)).some((page) => page.handle === 'seller')
   );
 });
 

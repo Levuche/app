@@ -245,7 +245,8 @@ export const CREATOR_SELLING_WORDS = {
       'This page doesn’t show selling sections. Call list_sections with its site_id for the ones it does.',
     /** get_selling_status. */
     status: {
-      notInPilot: 'This page doesn’t sell: selling isn’t open to it yet.',
+      notInPilot:
+        'This page doesn’t sell: the Levuche team turned selling off for it.',
       next: 'Only the creator agrees to the Seller terms, sets up payments, picks products and puts them on sale, in Levuche. Tell them what’s left; don’t try it yourself.',
       feeRule:
         'Levuche takes a small fee on each sale, only when the creator sells. The creator sees the numbers in Levuche before anything goes on sale; don’t quote one.',
@@ -354,8 +355,8 @@ export const CREATOR_SELLING_WORDS = {
     /** The checklist couldn't be read: nothing is ticked or offered. */
     cantCheck:
       'Can’t check selling for this page right now. Try again in a minute.',
-    /** Selling isn't open to this page (not in the pilot). */
-    notOpen: 'Selling isn’t open to this page yet.',
+    /** Staff turned selling off for this page (sites.selling_allowed). */
+    notOpen: 'The Levuche team turned selling off for this page.',
     /** The payments step's seller screen, once the terms are agreed. */
     paymentsLater: 'Agree to the Seller terms first.',
     /** The page's title for the browser tab. */
@@ -1100,35 +1101,36 @@ export const STAFF_SELLING_WORDS = {
   done: {
     'seller-not-paused':
       'The site is paused, but Buildbase didn’t pause its seller. Press Pause again to retry.',
-    'selling-on': 'Selling is on: pages in the pilot take orders again.',
+    'selling-on':
+      'Selling is on: every page that finished Start selling takes orders again.',
     'selling-off': 'Selling is off: no page takes orders until it’s turned on.',
-    allowed: 'That page is in the selling pilot.',
-    disallowed: 'That page is out of the selling pilot.',
+    allowed: 'Selling is back on for that page.',
+    disallowed: 'Selling is off for that page.',
     'no-page': 'No page has that address.',
   },
   heading: 'Selling',
   notBuilt:
     'Selling isn’t on in this deploy (SELLING), so no page sells whatever these say.',
   killSwitch: {
-    on: 'Pages in the pilot take orders.',
+    on: 'Pages that finished Start selling take orders.',
     off: 'No page takes orders.',
     about:
       'This is the kill switch: it stops every page at once, with no deploy.',
     turnOff: 'Turn selling off',
     turnOn: 'Turn selling on',
   },
-  pilot: {
-    title: 'Pages in the pilot',
-    empty: 'No pages yet.',
-    row: (address: string, status: string, selling: boolean) =>
-      `${address}, ${status}${selling ? ', selling' : ', not selling yet'}`,
-    takeOut: (handle: string) => `Take ${handle} out`,
-    addLabel: 'Page address to add',
-    add: 'Add to the pilot',
+  off: {
+    title: 'Pages with selling turned off',
+    empty: 'None: every page can sell.',
+    row: (address: string, status: string, seller: boolean) =>
+      `${address}, ${status}${seller ? ', had started selling' : ''}`,
+    turnOn: (handle: string) => `Turn selling back on for ${handle}`,
+    addLabel: 'Page address to turn selling off for',
+    add: 'Turn selling off for this page',
   },
   log: {
     selling: (on: boolean) => `Selling turned ${on ? 'on' : 'off'}`,
-    pilot: (handle: string | null, added: boolean) =>
-      `${handle ?? 'A removed page'} ${added ? 'added to' : 'taken out of'} the pilot`,
+    page: (handle: string | null, on: boolean) =>
+      `Selling turned ${on ? 'on' : 'off'} for ${handle ?? 'a removed page'}`,
   },
 } as const;

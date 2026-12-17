@@ -178,7 +178,7 @@ test('list_sections offers every section the editor saves, by name', async () =>
   assert.ok(sections.find((s) => s.type === 'youtube-video')?.on_live_page);
 });
 
-test('with a site_id, list_sections and the catalog add the selling sections of a page in the pilot', async () => {
+test('with a site_id, list_sections and the catalog add the selling sections of a page that may sell', async () => {
   const site = await siteStore(db, { workspaceId: MINE }).current();
   assert.ok(site);
   type Answer = {
@@ -193,8 +193,9 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
   };
   const was = process.env.SELLING;
   try {
-    // Out of the pilot, or no site_id: nothing about selling.
+    // Selling turned off by staff, or no site_id: nothing about selling.
     process.env.SELLING = 'on';
+    assert.ok(await setSellingAllowed(db, site.id, false, 'staff-test'));
     assert.equal(
       (await call<Answer>(listSections, { site_id: MINE })).selling_sections,
       undefined
@@ -205,7 +206,7 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
       undefined
     );
 
-    // In the pilot: listed, and an agent may add one, never on sale.
+    // Selling on: listed, and an agent may add one, never on sale.
     for (const tool of [listSections, getSectionCatalog]) {
       const answer: Answer = await call<Answer>(tool, { site_id: MINE });
       assert.deepEqual(

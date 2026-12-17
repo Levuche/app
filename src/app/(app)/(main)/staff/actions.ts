@@ -103,7 +103,7 @@ export async function setSelling(form: FormData) {
   done(on ? 'selling-on' : 'selling-off');
 }
 
-/** Puts a page in the selling pilot, or takes it out (#186). */
+/** Turns selling off for one page, or back on (#186). */
 export async function allowSelling(form: FormData) {
   const user = await requireStaff();
   const db = await database();
