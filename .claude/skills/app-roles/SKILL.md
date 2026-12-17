@@ -105,7 +105,10 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   A guest never reaches a checkout (#1111): `checkBuy` stops them with
   `buyNeedsEmail` (`src/lib/guest-upgrade.ts`) and BuyForm shows the
   email and code step (`useGuestUpgrade`) first. Keep both when adding a
-  new way to buy.
+  new way to buy. A guest whose email has an account moves the page
+  instead (#1112): `startMove` (owner and guest only) writes a ticket,
+  `/move` takes it once as a real account (`src/lib/move-ticket.ts`).
+  Only an unpublished page that isn't a showcase moves.
 - Add a test that a role without the permission is refused.
 
 ## Defaults

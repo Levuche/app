@@ -34,6 +34,9 @@ export function outcome(
   if (kind === 'live') return `Version ${number} is live again.`;
   if (done === 'claimed')
     return 'This page is yours now. Change anything you like, then publish it.';
+  // A guest's page, brought into the account they signed in with (#1112).
+  if (done === 'moved')
+    return 'Your page is in your account now. Buy it here when you’re ready.';
   if (done === 'showcase')
     return 'This page is a showcase: it stays unpublished, with no private link, until the creator claims it. The Levuche team shares it from Showcase pages.';
   if (done === 'preview-on') return 'Your private link is on.';

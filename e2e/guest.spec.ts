@@ -167,3 +167,65 @@ test('a creator’s Buy has no email step', async ({ page }) => {
   await page.goto(`/sites/${id}/publish?save=1`);
   await expect(page.locator('[data-guest-buy]')).toHaveCount(0);
 });
+
+test('a guest whose email has an account signs in and keeps the page', async ({
+  page,
+  context,
+}) => {
+  const id = await guestPage(page);
+  await page.goto(`/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Buy for $9' }).click();
+  await page.getByLabel('Email').fill('taken@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  const step = page.locator('[data-guest-buy]');
+  await expect(step).toContainText(
+    'You already have a Levuche account with this email. Sign in and we’ll bring this page with you.'
+  );
+  await expectNoA11yViolations(page);
+
+  // The guest session ends and signing in starts; the ticket waits in a
+  // cookie the page's scripts can't read.
+  const signedOut = page.waitForResponse('**/api/auth/signout');
+  await page
+    .getByRole('button', { name: 'Sign in and keep this page' })
+    .click();
+  await signedOut;
+  const ticket = (await context.cookies()).find(
+    (one) => one.name === 'lv-move'
+  );
+  expect(ticket?.httpOnly).toBe(true);
+
+  // Signed in as the account they already had, wherever Buildbase lands
+  // them, the page comes along into a new page of theirs.
+  await signInAs(page, newCreator());
+  await context.addCookies([ticket!]);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/publish\?done=moved$/);
+  const moved = page.url().split('/sites/')[1].split('/')[0];
+  expect(moved).not.toBe(id);
+  await expect(
+    page.getByText('Your page is in your account now.')
+  ).toBeVisible();
+  await expect(page.locator('[data-guest-banner]')).toHaveCount(0);
+
+  // The ticket works once.
+  await context.addCookies([ticket!]);
+  await page.goto('/move');
+  await expect(page).toHaveURL(/\/\?moved=used$/);
+  await expect(page.locator('[data-moved-note]')).toContainText(
+    'That guest page has already moved into an account.'
+  );
+  // The note doesn't send them anywhere else, and the cookie is gone.
+  expect((await context.cookies()).some((one) => one.name === 'lv-move')).toBe(
+    false
+  );
+});
+
+test('no move ticket lands on Your pages with the note', async ({ page }) => {
+  await signInAs(page, newCreator());
+  await page.goto('/move');
+  await expect(page).toHaveURL(/\/\?moved=missing$/);
+  await expect(page.locator('[data-moved-note]')).toContainText(
+    'We couldn’t find that guest page.'
+  );
+});

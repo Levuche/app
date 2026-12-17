@@ -1,16 +1,18 @@
 'use client';
 
-import type { UseGuestUpgrade } from '@buildbase/sdk/react';
+import { type UseGuestUpgrade, useSaaSAuth } from '@buildbase/sdk/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button, TextField } from '@/components/app-ui';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import {
   codeDigits,
+  EMAIL_TAKEN,
   EMAIL_STEP_WORDS as words,
   RESEND_AFTER_SECONDS,
   upgradeRefusalLine,
 } from '@/lib/guest-upgrade';
+import { startMove } from './move-actions';
 
 /**
  * A guest's email step before they pay (#1111): their address, then the
@@ -20,11 +22,14 @@ import {
  * checks every step itself; nothing here decides who may buy.
  */
 export function GuestEmailStep({
+  workspaceId,
   upgrade,
   onDone,
   continueLabel,
   autoFocus,
 }: {
+  /** The guest's page, which comes along if they sign in instead (#1112). */
+  workspaceId: string;
   upgrade: UseGuestUpgrade;
   /** Runs once the guest is an account; resolves when it has moved on. */
   onDone: () => Promise<void> | void;
@@ -39,6 +44,9 @@ export function GuestEmailStep({
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [going, setGoing] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [moveRefused, setMoveRefused] = useState('');
+  const { signIn, signOut } = useSaaSAuth();
 
   // Send again waits 30 seconds from the last code, or Buildbase's own
   // countdown after a cooldown, whichever is longer.
@@ -62,6 +70,31 @@ export function GuestEmailStep({
       setSentAt(Date.now());
       setNow(Date.now());
       setCode('');
+    }
+  }
+
+  /**
+   * "Sign in and keep this page" (#1112): the email has an account already,
+   * so the server leaves a move ticket for the page, the guest session
+   * ends, and signing in with that account lands on /move, which brings
+   * the page into it.
+   */
+  async function keepBySigningIn() {
+    setMoving(true);
+    setMoveRefused('');
+    try {
+      const started = await startMove(workspaceId);
+      if (!started.ok) {
+        setMoveRefused(started.message);
+        setMoving(false);
+        return;
+      }
+      track('guest_move_started');
+      await signOut();
+      await signIn('/move');
+    } catch {
+      setMoveRefused('That didn’t work. Try again in a moment.');
+      setMoving(false);
     }
   }
 
@@ -180,19 +213,43 @@ export function GuestEmailStep({
         required
         autoFocus={autoFocus}
         value={email}
-        onChange={(event) => setEmail(event.target.value)}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          // Another address: Send code again, not the last one's refusal.
+          if (upgrade.error) upgrade.reset();
+          setMoveRefused('');
+        }}
         error={refusal || undefined}
         data-guest-email
       />
-      <Button
-        type="submit"
-        look="primary"
-        className="self-start"
-        loading={upgrade.pending === 'send'}
-        disabled={wait > 0}
-      >
-        {wait > 0 ? `${words.send} in ${wait}s` : words.send}
-      </Button>
+      {upgrade.error?.code === EMAIL_TAKEN ? (
+        <div className="flex flex-col gap-2">
+          <Button
+            look="primary"
+            className="self-start"
+            loading={moving}
+            onClick={() => void keepBySigningIn()}
+            data-guest-keep
+          >
+            {moving ? words.keeping : words.keep}
+          </Button>
+          {moveRefused ? (
+            <p role="alert" className="m-0">
+              {moveRefused}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <Button
+          type="submit"
+          look="primary"
+          className="self-start"
+          loading={upgrade.pending === 'send'}
+          disabled={wait > 0}
+        >
+          {wait > 0 ? `${words.send} in ${wait}s` : words.send}
+        </Button>
+      )}
     </form>
   );
 }
