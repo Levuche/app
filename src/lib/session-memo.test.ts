@@ -83,3 +83,21 @@ test('memos with one name share what they remember and forget', async () => {
   });
   assert.equal(asked, 1);
 });
+
+test('an answer that keep turns down is asked every time (#1111)', async () => {
+  const memo = sessionMemo<{ guest: boolean }>({ keep: (v) => !v.guest });
+  let asked = 0;
+  const guest = async () => {
+    asked += 1;
+    return { guest: true };
+  };
+  await memo.get('s1', guest);
+  await memo.get('s1', guest);
+  assert.equal(asked, 2);
+  assert.equal(memo.size, 0);
+  // Once an account, it is remembered as before.
+  await memo.get('s1', async () => ({ guest: false }));
+  assert.deepEqual(await memo.get('s1', async () => ({ guest: true })), {
+    guest: false,
+  });
+});

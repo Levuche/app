@@ -770,14 +770,17 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   const quickWs = guest.url().split('/sites/')[1].split('/')[0];
   expect(types(quickWs)).toEqual(types(id));
   const [{ quickHandle }] = d1<{ quickHandle: string }>(
-    `SELECT handle AS quickHandle FROM sites WHERE workspace_id = '${quickWs}'`
+    `SELECT h.handle AS quickHandle FROM sites s
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE s.workspace_id = '${quickWs}'`
   );
   expect(quickHandle).toMatch(new RegExp(`^${handle}-[a-z2-9]{4}$`));
   await guest.goto(`${APP}/new?showcase=${token}&quick=1`);
   await expect(guest).toHaveURL(new RegExp(`/sites/${quickWs}/edit$`));
   expect(
     d1<{ n: number }>(
-      `SELECT count(*) AS n FROM sites WHERE handle LIKE '${handle}-%'`
+      `SELECT count(*) AS n FROM handles
+       WHERE kind = 'site' AND handle LIKE '${handle}-%'`
     )[0].n
   ).toBe(1);
 
