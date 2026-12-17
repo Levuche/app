@@ -863,6 +863,18 @@ the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Ask an AI agent** (user's ask, 17 Dec 2026): `edit/ask-agent.tsx` in
+  the editor's bar, before Publish (`[data-ask-agent-open]`, an icon with a
+  Tip under md, words from md up). A `side` Sheet (`#ask-agent`) of four
+  steps from `ASK_AGENT_STEPS` (`src/lib/ask-agent.ts`): connect (the MCP
+  address with Copy), ask (an optional wish and `agentPrompt`, which names
+  the page's name, address and `site_id`), see (Reload, and the private
+  preview link while it's on, else a line to Settings), publish (closes the
+  sheet and opens the editor's Publish sheet, or `WhoCan publish`). Progress
+  lives in `localStorage` under `progressKey(workspaceId)`, read through
+  `useSyncExternalStore` so the server and first render show none; the
+  button adds "· 2 of 4" while part way. `page.tsx` passes `agent` only
+  where `agentsOn && can(SITE_EDIT)`, and reads the preview token only then.
 - **Section saves are compare-and-set** (2 Dec 2026, for AI agents): each
   block carries `updatedAt`, `page-editor.tsx` keeps the last one it saw per
   block (`savedAt`, set from `initialBlocks` and by `seen()` after an add)

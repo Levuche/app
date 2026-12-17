@@ -7,9 +7,11 @@ import { PrivacyReminder } from '@/components/privacy-reminder';
 import { TrackOnce } from '@/components/track-outcome';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { currentSessionId } from '@/lib/buildbase';
-import { buildbase } from '@/lib/buildbase-config';
+import { agentsOn, buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
+import { siteAddress } from '@/lib/handle';
+import { appUrl } from '@/lib/site';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
@@ -77,6 +79,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     offers,
     teammates,
     presets,
+    previewToken,
   ] = await Promise.all([
     store.blocks(home.id),
     store.layouts(home.id),
@@ -87,6 +90,8 @@ export default async function EditPage({ params, searchParams }: Props) {
     pricesWanted ? listAddOns(workspaceId) : null,
     teammatesAtWork(access),
     stylePresetStore(db, { workspaceId }).list(site.id),
+    // For Ask an AI agent's third step, only where it shows.
+    agentsOn && can(SITE_EDIT) ? store.previewToken(site.id) : null,
   ]);
   const blocks = withSavedLayouts(saved);
   // Agents' requests on this page that wait on them, or that their own
@@ -162,6 +167,19 @@ export default async function EditPage({ params, searchParams }: Props) {
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}
             heading="Edit your page"
+            agent={
+              agentsOn && can(SITE_EDIT)
+                ? {
+                    workspaceId,
+                    name: site.name,
+                    address: siteAddress(site.handle),
+                    mcpUrl: `${appUrl}/mcp`,
+                    previewUrl: previewToken
+                      ? `${appUrl}/draft/${previewToken}`
+                      : null,
+                  }
+                : undefined
+            }
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
             setup={

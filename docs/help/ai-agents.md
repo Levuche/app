@@ -6,6 +6,23 @@ in pictures. Nothing it does goes live until you publish it yourself.
 
 ## Connect an agent
 
+The quickest way is from your page's editor: choose **Ask an AI agent** in
+the bar at the top, beside **Publish** (on a phone, the robot button). It
+opens four steps beside your page:
+
+1. **Connect your AI app**: copy Levuche's server address and add it in
+   your AI app's connectors.
+2. **Ask it to work on this page**: say what you'd like, then copy the
+   prompt. It already names your page, so the agent starts there.
+3. **See what it changed**: reload the editor, or open your private
+   preview link if it's on.
+4. **Check it and publish**: look over what changed, then publish.
+
+Choose **Done** at the end of each step to move on. Your steps stay there
+if you close it, and the button shows how far you got, such as "2 of 4".
+
+Or connect one from your account:
+
 1. Choose **AI agents** in the side menu (on a phone, in the bar at the
    bottom or under **More**), then **See and disconnect your agents**.
 
