@@ -10,7 +10,8 @@ It writes:
   browsers can keep them for good (a changed file gets a new name);
 - dist/fonts/<id>/OFL.txt: each family's licence, kept beside its files;
 - src/lib/font-catalogue.json: what the editor and creator pages read
-  (families, faces, unicode ranges, file names and pairs).
+  (families, faces, unicode ranges, file names, pairs, and how to size the
+  device's own font so text doesn't move when a family arrives).
 
 Every family is under the SIL Open Font License, so Levuche may serve the
 files itself; the licence travels with them. Upload dist/fonts to R2 with the
@@ -21,6 +22,7 @@ Run it with Python 3 and fontTools (with brotli for WOFF2):
     python3 -m pip install fonttools brotli
     python3 scripts/fonts/build.py            # every family
     python3 scripts/fonts/build.py Inter Hind # just these, for a quick look
+    python3 scripts/fonts/build.py --measure  # only the fallback sizing
 
 Running it again with the same families.json gives the same files.
 """
@@ -68,6 +70,26 @@ CATEGORIES = {
 
 LICENCE_FILES = {"ofl": "OFL.txt", "apache": "LICENSE.txt", "ufl": "UFL.txt"}
 LICENCES = {"ofl": "OFL-1.1", "apache": "Apache-2.0", "ufl": "UFL-1.0"}
+
+# How often each letter and the space turn up in English text, in parts per
+# thousand: the average width of a line is the average of these widths.
+LETTERS = {
+    " ": 183, "e": 102, "t": 75, "a": 65, "o": 62, "i": 57, "n": 57,
+    "s": 53, "r": 50, "h": 50, "l": 33, "d": 33, "u": 23, "c": 22,
+    "m": 20, "f": 18, "w": 17, "g": 16, "y": 16, "p": 15, "b": 13,
+    "v": 8, "k": 6, "x": 1, "j": 1, "q": 1, "z": 1,
+}
+
+# The fonts nearly every device has, which a page shows until a catalogue
+# font arrives, measured as average_width() measures a catalogue font. The
+# widths come from Liberation Sans, Serif and Mono, which are made to match
+# Arial, Times New Roman and Courier New letter for letter.
+FALLBACKS = {
+    "Arial": {"unitsPerEm": 2048, "width": 901},
+    "Times New Roman": {"unitsPerEm": 2048, "width": 816},
+    "Courier New": {"unitsPerEm": 2048, "width": 1229},
+}
+FALLBACK_FOR = {"serif": "Times New Roman", "mono": "Courier New"}
 
 
 def codepoints(ranges):
@@ -196,6 +218,53 @@ def cut(data, face, script):
     return out.getvalue()
 
 
+def regular_face(found):
+    """The upright face nearest regular weight: the one metrics come from."""
+    upright = [f for f in found if f["style"] == "normal"] or found
+    return min(upright, key=lambda f: abs(min(max(400, f["weight"][0]), f["weight"][1]) - 400))
+
+
+def average_width(font):
+    """The average advance width of English text, in font units."""
+    cmap = font.getBestCmap() or {}
+    metrics = font["hmtx"].metrics
+    total = weight = 0
+    for letter, often in LETTERS.items():
+        glyph = cmap.get(ord(letter))
+        if glyph is not None:
+            total += metrics[glyph][0] * often
+            weight += often
+    return total / weight if weight else 0
+
+
+def fallback(data, face, category):
+    """How to size the device's own font so text takes the same room while
+    this family loads: CSS size-adjust and the ascent, descent and line gap
+    overrides, in percent (#1139). None when the font can't be measured."""
+    font = TTFont(io.BytesIO(data), recalcTimestamp=False)
+    if "fvar" in font:
+        axes = {a.axisTag: a for a in font["fvar"].axes}
+        pins = {tag: a.defaultValue for tag, a in axes.items()}
+        if "wght" in axes:
+            pins["wght"] = min(max(400, axes["wght"].minValue), axes["wght"].maxValue)
+        font = instancer.instantiateVariableFont(font, pins)
+    em = font["head"].unitsPerEm
+    width = average_width(font)
+    if not em or not width:
+        return None
+    local = FALLBACK_FOR.get(category, "Arial")
+    device = FALLBACKS[local]
+    size = (width / em) / (device["width"] / device["unitsPerEm"])
+    hhea = font["hhea"]
+    return {
+        "local": local,
+        "sizeAdjust": round(size * 100, 2),
+        "ascent": round(hhea.ascent / em / size * 100, 2),
+        "descent": round(abs(hhea.descent) / em / size * 100, 2),
+        "lineGap": round(hhea.lineGap / em / size * 100, 2),
+    }
+
+
 def weight_label(face):
     low, high = face["weight"]
     return str(low) if low == high else f"{low}-{high}"
@@ -227,8 +296,13 @@ def build(only):
         (out_dir / licence_name).write_bytes(fetch(f"{base}/{folder}/{licence_name}"))
         scripts = [s for s in wanted_subsets if s in meta["subsets"]]
         records = []
-        for face in faces(meta):
+        found_faces = faces(meta)
+        regular = regular_face(found_faces)
+        sizing = None
+        for face in found_faces:
             data = fetch(f"{base}/{folder}/{urllib.parse.quote(face['filename'])}")
+            if face is regular:
+                sizing = fallback(data, face, CATEGORIES.get(meta["category"], "sans"))
             for script in scripts:
                 woff2 = cut(data, face, script)
                 if woff2 is None:
@@ -268,6 +342,7 @@ def build(only):
                 "licence": LICENCES[licence],
                 "licenceFile": f"{fid}/{licence_name}",
                 "faces": records,
+                **({"fallback": sizing} if sizing else {}),
             }
         )
         print(f"{family}: {len(records)} files, scripts {', '.join(found)}")
@@ -296,5 +371,27 @@ def build(only):
     print(f"{len(families)} families, {total // 1024} KB in all")
 
 
+def measure():
+    """Add each family's fallback sizing to the catalogue without cutting
+    files again: only the regular face of each family is fetched, and the
+    font files and their names stay exactly as they are."""
+    config = json.loads(LIST.read_text())
+    base = f"https://raw.githubusercontent.com/google/fonts/{config['ref']}"
+    catalogue = json.loads(CATALOGUE.read_text())
+    for record in catalogue["families"]:
+        folder, _, meta = find_family(base, record["family"])
+        face = regular_face(faces(meta))
+        data = fetch(f"{base}/{folder}/{urllib.parse.quote(face['filename'])}")
+        sizing = fallback(data, face, record["category"])
+        record.pop("fallback", None)
+        if sizing:
+            record["fallback"] = sizing
+        print(f"{record['family']}: {sizing}")
+    CATALOGUE.write_text(json.dumps(catalogue, indent=2, ensure_ascii=False) + "\n")
+
+
 if __name__ == "__main__":
-    build(set(sys.argv[1:]))
+    if sys.argv[1:] == ["--measure"]:
+        measure()
+    else:
+        build(set(sys.argv[1:]))

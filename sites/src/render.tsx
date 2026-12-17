@@ -19,6 +19,7 @@ import {
   readDesign,
   type PageDesign,
 } from '../../src/lib/design';
+import { pageTheme } from '../../src/lib/page-fonts';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
 import {
@@ -568,7 +569,7 @@ export const render: Renderer = {
             privacy,
           })}
           frame={page.frame}
-          theme={designTheme(design)}
+          theme={pageTheme(design, blocks)}
           layouts={page.layouts as PageLayouts}
           badge={
             example ? (

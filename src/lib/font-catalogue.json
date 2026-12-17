@@ -67,7 +67,14 @@
           "file": "playfair-display/playfair-display-italic-400-900-latin-ext.7c91e9989b.woff2",
           "bytes": 29180
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 112.47,
+        "ascent": 96.2,
+        "descent": 22.32,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "montserrat",
@@ -137,7 +144,14 @@
           "file": "montserrat/montserrat-italic-100-900-latin-ext.ebb1249739.woff2",
           "bytes": 125988
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 114.04,
+        "ascent": 84.88,
+        "descent": 22.01,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "lato",
@@ -559,7 +573,14 @@
           "file": "lato/lato-italic-900-latin-ext.4534edf219.woff2",
           "bytes": 86996
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 99.41,
+        "ascent": 99.28,
+        "descent": 21.43,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "bodoni-moda",
@@ -626,7 +647,14 @@
           "file": "bodoni-moda/bodoni-moda-italic-400-900-latin-ext.621de71fea.woff2",
           "bytes": 19284
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 115.19,
+        "ascent": 97.67,
+        "descent": 34.73,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "poppins",
@@ -1247,7 +1275,14 @@
           "file": "poppins/poppins-italic-900-devanagari.5944add115.woff2",
           "bytes": 39952
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 113.65,
+        "ascent": 92.39,
+        "descent": 30.8,
+        "lineGap": 8.8
+      }
     },
     {
       "id": "pacifico",
@@ -1287,7 +1322,14 @@
           "file": "pacifico/pacifico-normal-400-latin-ext.50b0d542a9.woff2",
           "bytes": 35424
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 92.57,
+        "ascent": 140.76,
+        "descent": 48.94,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "lora",
@@ -1352,7 +1394,14 @@
           "file": "lora/lora-italic-400-700-latin-ext.da04149341.woff2",
           "bytes": 20240
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 116.61,
+        "ascent": 86.27,
+        "descent": 23.5,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "open-sans",
@@ -1419,7 +1468,14 @@
           "file": "open-sans/open-sans-italic-300-800-latin-ext.2641096514.woff2",
           "bytes": 39096
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 105.77,
+        "ascent": 101.05,
+        "descent": 27.7,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "josefin-sans",
@@ -1487,7 +1543,14 @@
           "file": "josefin-sans/josefin-sans-italic-100-700-latin-ext.9890fa8406.woff2",
           "bytes": 23260
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 102.9,
+        "ascent": 72.88,
+        "descent": 24.29,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "source-sans-3",
@@ -1556,7 +1619,14 @@
           "file": "source-sans-3/source-sans-3-italic-200-900-latin-ext.ba00903709.woff2",
           "bytes": 64576
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 94.21,
+        "ascent": 108.7,
+        "descent": 42.46,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "abril-fatface",
@@ -1596,7 +1666,14 @@
           "file": "abril-fatface/abril-fatface-normal-400-latin-ext.adc8f1574f.woff2",
           "bytes": 7292
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 103.11,
+        "ascent": 102.61,
+        "descent": 28.22,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "raleway",
@@ -1666,7 +1743,14 @@
           "file": "raleway/raleway-italic-100-900-latin-ext.0c0c31c9c4.woff2",
           "bytes": 33076
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 104.87,
+        "ascent": 89.64,
+        "descent": 22.31,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "rajdhani",
@@ -1854,7 +1938,14 @@
           "file": "rajdhani/rajdhani-normal-700-devanagari.1ff7cd5bd1.woff2",
           "bytes": 75196
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 92.58,
+        "ascent": 100.45,
+        "descent": 37.37,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "roboto",
@@ -1924,7 +2015,14 @@
           "file": "roboto/roboto-italic-100-900-latin-ext.2701a2921b.woff2",
           "bytes": 36216
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 100.28,
+        "ascent": 92.51,
+        "descent": 24.35,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "quicksand",
@@ -1968,7 +2066,14 @@
           "file": "quicksand/quicksand-normal-300-700-latin-ext.75c2288966.woff2",
           "bytes": 24816
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 105.32,
+        "ascent": 94.95,
+        "descent": 23.74,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "nunito",
@@ -2038,7 +2143,14 @@
           "file": "nunito/nunito-italic-200-1000-latin-ext.ab2b37ac35.woff2",
           "bytes": 37948
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 101.67,
+        "ascent": 99.44,
+        "descent": 34.72,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "cormorant-garamond",
@@ -2104,7 +2216,14 @@
           "file": "cormorant-garamond/cormorant-garamond-italic-300-700-latin-ext.99179f06f6.woff2",
           "bytes": 37604
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 97.36,
+        "ascent": 94.9,
+        "descent": 29.48,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "anton",
@@ -2144,7 +2263,14 @@
           "file": "anton/anton-normal-400-latin-ext.b9cc420145.woff2",
           "bytes": 33864
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 92.13,
+        "ascent": 127.68,
+        "descent": 35.72,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "mulish",
@@ -2214,7 +2340,14 @@
           "file": "mulish/mulish-italic-200-1000-latin-ext.923ad8b393.woff2",
           "bytes": 27616
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 104.54,
+        "ascent": 96.13,
+        "descent": 23.91,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "fraunces",
@@ -2284,7 +2417,14 @@
           "file": "fraunces/fraunces-italic-100-900-latin-ext.d2a785c5f7.woff2",
           "bytes": 39128
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 116.75,
+        "ascent": 83.77,
+        "descent": 21.84,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "inter",
@@ -2354,7 +2494,14 @@
           "file": "inter/inter-italic-100-900-latin-ext.2a61ac6a3a.woff2",
           "bytes": 97444
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 107.31,
+        "ascent": 90.28,
+        "descent": 22.48,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "mukta",
@@ -2610,7 +2757,14 @@
           "file": "mukta/mukta-normal-800-devanagari.7c1e3c258c.woff2",
           "bytes": 99764
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 95.03,
+        "ascent": 118.91,
+        "descent": 55.98,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "hind",
@@ -2798,7 +2952,14 @@
           "file": "hind/hind-normal-700-devanagari.c90666d980.woff2",
           "bytes": 68196
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 97.42,
+        "ascent": 108.29,
+        "descent": 56.04,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "noto-sans-devanagari",
@@ -2858,7 +3019,14 @@
           "file": "noto-sans-devanagari/noto-sans-devanagari-normal-100-900-devanagari.1a806cbdce.woff2",
           "bytes": 117388
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 106.87,
+        "ascent": 83.84,
+        "descent": 38.18,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "noto-serif-devanagari",
@@ -2918,7 +3086,14 @@
           "file": "noto-serif-devanagari/noto-serif-devanagari-normal-100-900-devanagari.3658cf4a11.woff2",
           "bytes": 123724
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 119.76,
+        "ascent": 77.65,
+        "descent": 52.19,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "tiro-devanagari-hindi",
@@ -3003,7 +3178,14 @@
           "file": "tiro-devanagari-hindi/tiro-devanagari-hindi-italic-400-devanagari.95d4f95011.woff2",
           "bytes": 103484
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 112.92,
+        "ascent": 66.86,
+        "descent": 21.7,
+        "lineGap": 29.23
+      }
     },
     {
       "id": "baloo-2",
@@ -3059,7 +3241,14 @@
           "file": "baloo-2/baloo-2-normal-400-800-devanagari.bd927088be.woff2",
           "bytes": 111252
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 96.84,
+        "ascent": 111.32,
+        "descent": 54.11,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "yatra-one",
@@ -3111,7 +3300,14 @@
           "file": "yatra-one/yatra-one-normal-400-devanagari.36bd077c4e.woff2",
           "bytes": 69676
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 112.34,
+        "ascent": 88.21,
+        "descent": 43.35,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "dm-sans",
@@ -3182,7 +3378,14 @@
           "file": "dm-sans/dm-sans-italic-100-1000-latin-ext.bda160879a.woff2",
           "bytes": 21540
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 106.73,
+        "ascent": 92.94,
+        "descent": 29.04,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "dm-serif-display",
@@ -3244,7 +3447,14 @@
           "file": "dm-serif-display/dm-serif-display-italic-400-latin-ext.17d23a0692.woff2",
           "bytes": 11144
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 110.97,
+        "ascent": 93.36,
+        "descent": 30.19,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "work-sans",
@@ -3314,7 +3524,14 @@
           "file": "work-sans/work-sans-italic-100-900-latin-ext.9909425f9b.woff2",
           "bytes": 40900
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 113.4,
+        "ascent": 82.01,
+        "descent": 21.43,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "manrope",
@@ -3360,7 +3577,14 @@
           "file": "manrope/manrope-normal-200-800-latin-ext.cb1662d61a.woff2",
           "bytes": 14708
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 103.55,
+        "ascent": 102.94,
+        "descent": 28.97,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "plus-jakarta-sans",
@@ -3428,7 +3652,14 @@
           "file": "plus-jakarta-sans/plus-jakarta-sans-italic-200-800-latin-ext.2436aa4190.woff2",
           "bytes": 28736
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 104.95,
+        "ascent": 98.9,
+        "descent": 21.15,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "outfit",
@@ -3476,7 +3707,14 @@
           "file": "outfit/outfit-normal-100-900-latin-ext.d5719f18dc.woff2",
           "bytes": 14796
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 99.54,
+        "ascent": 100.46,
+        "descent": 26.12,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "space-grotesk",
@@ -3520,7 +3758,14 @@
           "file": "space-grotesk/space-grotesk-normal-300-700-latin-ext.0da72f44b7.woff2",
           "bytes": 19064
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 110.9,
+        "ascent": 88.73,
+        "descent": 26.33,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "sora",
@@ -3567,7 +3812,14 @@
           "file": "sora/sora-normal-100-800-latin-ext.e469807835.woff2",
           "bytes": 16920
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 113.81,
+        "ascent": 85.23,
+        "descent": 25.48,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "rubik",
@@ -3635,7 +3887,14 @@
           "file": "rubik/rubik-italic-300-900-latin-ext.c09e11aedb.woff2",
           "bytes": 20520
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 105.69,
+        "ascent": 88.47,
+        "descent": 23.65,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "karla",
@@ -3703,7 +3962,14 @@
           "file": "karla/karla-italic-200-800-latin-ext.bd901bf990.woff2",
           "bytes": 15560
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 103.56,
+        "ascent": 88.55,
+        "descent": 24.33,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "archivo",
@@ -3773,7 +4039,14 @@
           "file": "archivo/archivo-italic-100-900-latin-ext.1c78798611.woff2",
           "bytes": 32736
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 98.08,
+        "ascent": 89.52,
+        "descent": 21.41,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "barlow",
@@ -4195,7 +4468,14 @@
           "file": "barlow/barlow-italic-900-latin-ext.741604ae5f.woff2",
           "bytes": 17952
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 96.93,
+        "ascent": 103.16,
+        "descent": 20.63,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "ibm-plex-sans",
@@ -4263,7 +4543,14 @@
           "file": "ibm-plex-sans/ibm-plex-sans-italic-100-700-latin-ext.58521ddc59.woff2",
           "bytes": 33420
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 101.19,
+        "ascent": 101.29,
+        "descent": 27.18,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "libre-franklin",
@@ -4333,7 +4620,14 @@
           "file": "libre-franklin/libre-franklin-italic-100-900-latin-ext.f0faf25b6c.woff2",
           "bytes": 26756
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 104.42,
+        "ascent": 92.51,
+        "descent": 23.56,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "syne",
@@ -4377,7 +4671,14 @@
           "file": "syne/syne-normal-400-800-latin-ext.9134fe3702.woff2",
           "bytes": 16776
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 98.93,
+        "ascent": 93.5,
+        "descent": 27.8,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "libre-baskerville",
@@ -4442,7 +4743,14 @@
           "file": "libre-baskerville/libre-baskerville-italic-400-700-latin-ext.511d020078.woff2",
           "bytes": 33256
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 128.17,
+        "ascent": 75.68,
+        "descent": 21.07,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "merriweather",
@@ -4510,7 +4818,14 @@
           "file": "merriweather/merriweather-italic-300-900-latin-ext.85ada7e807.woff2",
           "bytes": 106972
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 120.16,
+        "ascent": 81.89,
+        "descent": 22.72,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "eb-garamond",
@@ -4576,7 +4891,14 @@
           "file": "eb-garamond/eb-garamond-italic-400-800-latin-ext.ca1d8fcd64.woff2",
           "bytes": 94276
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 94.34,
+        "ascent": 106.74,
+        "descent": 31.59,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "crimson-pro",
@@ -4645,7 +4967,14 @@
           "file": "crimson-pro/crimson-pro-italic-200-900-latin-ext.07a31e4b6d.woff2",
           "bytes": 38584
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 99.31,
+        "ascent": 90.27,
+        "descent": 21.63,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "spectral",
@@ -4977,7 +5306,14 @@
           "file": "spectral/spectral-italic-800-latin-ext.30df11c690.woff2",
           "bytes": 25204
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 110.35,
+        "ascent": 95.97,
+        "descent": 41.96,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "pt-serif",
@@ -5084,7 +5420,14 @@
           "file": "pt-serif/pt-serif-italic-700-latin-ext.509d897685.woff2",
           "bytes": 20748
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 111.1,
+        "ascent": 93.52,
+        "descent": 25.74,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "ibm-plex-serif",
@@ -5416,7 +5759,14 @@
           "file": "ibm-plex-serif/ibm-plex-serif-italic-700-latin-ext.f474e178cc.woff2",
           "bytes": 16264
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 117.09,
+        "ascent": 87.54,
+        "descent": 23.49,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "instrument-serif",
@@ -5478,7 +5828,14 @@
           "file": "instrument-serif/instrument-serif-italic-400-latin-ext.cb8c4cba78.woff2",
           "bytes": 12332
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Times New Roman",
+        "sizeAdjust": 84.34,
+        "ascent": 117.38,
+        "descent": 36.76,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "bebas-neue",
@@ -5518,7 +5875,14 @@
           "file": "bebas-neue/bebas-neue-normal-400-latin-ext.2a49e3e79f.woff2",
           "bytes": 8424
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 77.45,
+        "ascent": 116.21,
+        "descent": 38.74,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "oswald",
@@ -5563,7 +5927,14 @@
           "file": "oswald/oswald-normal-200-700-latin-ext.2e0bfb1a2c.woff2",
           "bytes": 22888
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 82.0,
+        "ascent": 145.48,
+        "descent": 35.24,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "comfortaa",
@@ -5607,7 +5978,14 @@
           "file": "comfortaa/comfortaa-normal-300-700-latin-ext.18098cf2b4.woff2",
           "bytes": 22752
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 118.78,
+        "ascent": 74.17,
+        "descent": 19.7,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "lobster",
@@ -5647,7 +6025,14 @@
           "file": "lobster/lobster-normal-400-latin-ext.87b4199f0b.woff2",
           "bytes": 27088
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 87.16,
+        "ascent": 114.74,
+        "descent": 28.68,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "caveat",
@@ -5690,7 +6075,14 @@
           "file": "caveat/caveat-normal-400-700-latin-ext.f6833e377b.woff2",
           "bytes": 28320
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 76.7,
+        "ascent": 125.16,
+        "descent": 39.11,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "dancing-script",
@@ -5733,7 +6125,14 @@
           "file": "dancing-script/dancing-script-normal-400-700-latin-ext.13f489be13.woff2",
           "bytes": 21756
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 80.63,
+        "ascent": 114.11,
+        "descent": 34.73,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "great-vibes",
@@ -5773,7 +6172,14 @@
           "file": "great-vibes/great-vibes-normal-400-latin-ext.9b16dc9b4b.woff2",
           "bytes": 83984
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 62.14,
+        "ascent": 136.95,
+        "descent": 64.53,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "permanent-marker",
@@ -5801,7 +6207,14 @@
           "file": "permanent-marker/permanent-marker-normal-400-latin.62f7bea189.woff2",
           "bytes": 29256
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Arial",
+        "sizeAdjust": 114.84,
+        "ascent": 96.6,
+        "descent": 27.64,
+        "lineGap": 2.64
+      }
     },
     {
       "id": "jetbrains-mono",
@@ -5870,7 +6283,14 @@
           "file": "jetbrains-mono/jetbrains-mono-italic-100-800-latin-ext.cefa11a250.woff2",
           "bytes": 15612
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Courier New",
+        "sizeAdjust": 99.98,
+        "ascent": 102.02,
+        "descent": 30.0,
+        "lineGap": 0.0
+      }
     },
     {
       "id": "space-mono",
@@ -5977,7 +6397,14 @@
           "file": "space-mono/space-mono-italic-700-latin-ext.bd650e56c8.woff2",
           "bytes": 18880
         }
-      ]
+      ],
+      "fallback": {
+        "local": "Courier New",
+        "sizeAdjust": 101.98,
+        "ascent": 109.82,
+        "descent": 35.4,
+        "lineGap": 0.0
+      }
     }
   ],
   "pairs": [

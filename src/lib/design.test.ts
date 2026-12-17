@@ -932,6 +932,29 @@ test('headings and words take fonts of their own', () => {
   );
 });
 
+test('a page starts its free fonts with its first answer (app#1139)', () => {
+  const free = withFontPair({}, { heading: 'playfair-display', text: 'inter' });
+  const preloads = pageFontPreloads(readDesign(free));
+  assert.equal(preloads.length, 2);
+  assert.match(
+    preloads[0]!.href,
+    /^https:\/\/fonts\.levuche\.page\/inter\/inter-normal-[\d-]+-latin\.[0-9a-f]+\.woff2$/
+  );
+  assert.match(
+    preloads[1]!.href,
+    /\/playfair-display\/playfair-display-normal-/
+  );
+  // An uploaded font comes first, and two files is the most.
+  const mixed = withHeadingFont(
+    withBodyFont(withOwnFont(free, INTER), 'Inter'),
+    'g:playfair-display'
+  );
+  const both = pageFontPreloads(readDesign(mixed));
+  assert.deepEqual(both[0], { href: INTER.src, type: 'font/woff2' });
+  assert.match(both[1]!.href, /\/playfair-display\//);
+  assert.equal(both.length, 2);
+});
+
 test('a design takes free fonts as references (app#1138)', () => {
   // A catalogue family is saved as its reference, and read back as the
   // same choice.

@@ -1,5 +1,10 @@
 import { catalogueFontsIn, MAX_CATALOGUE_FONTS } from '@levuche/ui';
-import { designCatalogueFonts, type PageDesign } from './design.ts';
+import {
+  designCatalogueFonts,
+  designTheme,
+  type PageDesign,
+  type PageTheme,
+} from './design.ts';
 
 /*
  * Free fonts on a page (app#1138, app#1139): the catalogue families the
@@ -31,6 +36,21 @@ export function pageCatalogueFonts(
     for (const id of sectionCatalogueFonts(section.props))
       if (!found.includes(id)) found.push(id);
   return found;
+}
+
+/**
+ * The theme to draw a page with (app#1139): designTheme, plus the free
+ * fonts its sections name, so @levuche/ui loads them too. The design's own
+ * free fonts load from its font settings; a page with no free fonts draws
+ * exactly as designTheme.
+ */
+export function pageTheme(
+  design: PageDesign,
+  sections: readonly { props: unknown }[]
+): PageTheme {
+  const theme = designTheme(design);
+  const fonts = pageCatalogueFonts(design, sections);
+  return fonts.length ? { ...theme, catalogueFonts: fonts } : theme;
 }
 
 /**
