@@ -72,6 +72,8 @@ type Props = {
   searchParams: Promise<{
     done?: string | string[];
     why?: string | string[];
+    /** Save my page (#1111): open a guest's email step at Buy. */
+    save?: string | string[];
   }>;
 };
 
@@ -90,7 +92,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
  */
 export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { done, why } = await searchParams;
+  const { done, why, save } = await searchParams;
   const access = await getSite(workspaceId);
   const {
     site,
@@ -289,6 +291,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           feature={SITE_FEATURE}
           workspaceId={workspaceId}
           className="flex flex-col gap-2"
+          askEmail={access.guest && save === '1'}
         >
           {hidden}
           <BuyButton

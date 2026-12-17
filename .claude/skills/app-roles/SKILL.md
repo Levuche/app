@@ -102,6 +102,10 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   with `shownName`/`shownEmail` (`src/lib/guest.ts`), never `user.email`
   by hand: a guest's address is a placeholder that is never shown or
   emailed. A guest gets the banner and Save my page, never Sign out.
+  A guest never reaches a checkout (#1111): `checkBuy` stops them with
+  `buyNeedsEmail` (`src/lib/guest-upgrade.ts`) and BuyForm shows the
+  email and code step (`useGuestUpgrade`) first. Keep both when adding a
+  new way to buy.
 - Add a test that a role without the permission is refused.
 
 ## Defaults

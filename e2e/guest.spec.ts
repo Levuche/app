@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { newCreator, newHandle, signInAs } from './live-page';
 import { accountButton } from './shell';
@@ -69,4 +69,97 @@ test('a signed-in creator sees no guest banner', async ({ page }) => {
   await (await accountButton(page)).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.locator('[data-guest-save-menu]')).toHaveCount(0);
+});
+
+/** A guest's page, ready to buy: the empty social icons and links taken off. */
+async function guestPage(page: Page) {
+  await signInAs(page, newGuest());
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Guest buys');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  await page.goto(`/sites/${id}/edit`);
+  for (const name of ['Social icons', 'Links']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    await expect(page.locator('[data-save]')).toHaveText('Saved');
+  }
+  return id;
+}
+
+test('a guest adds an email and a code at Buy, then pays', async ({ page }) => {
+  const id = await guestPage(page);
+  await page.goto(`/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Buy for $9' }).click();
+
+  // The email step takes the button's place.
+  const step = page.locator('[data-guest-buy]');
+  await expect(step).toContainText(
+    'Where should we send your receipt and sign-in?'
+  );
+  await expect(page.getByRole('button', { name: 'Buy for $9' })).toBeHidden();
+  await expectNoA11yViolations(page);
+
+  // Refusals, each in its own words.
+  await page.getByLabel('Email').fill('someone@throwaway.example');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(step).toContainText('Please use an email you’ll keep.');
+  await page.getByLabel('Email').fill('taken@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(step).toContainText(
+    'You already have a Levuche account with this email.'
+  );
+
+  await page.getByLabel('Email').fill('guest-buys@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(step).toContainText('We sent it to guest-buys@example.com');
+  // Send again waits 30 seconds.
+  await expect(page.locator('[data-guest-resend]')).toBeDisabled();
+  await expect(page.locator('[data-guest-resend]')).toContainText(/in \d+s/);
+
+  await page.getByLabel('6-digit code').fill('111111');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(step).toContainText('That code isn’t right.');
+  await expect(page.getByLabel('6-digit code')).toHaveAttribute(
+    'aria-invalid',
+    'true'
+  );
+
+  // The right code: an account now, and the checkout opens for the page.
+  await page.getByLabel('6-digit code').fill('123456');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(page.getByRole('heading', { name: 'Pay $9.00' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish\\?done=paid`));
+  await expect(page.locator('[data-guest-banner]')).toHaveCount(0);
+});
+
+test('Save my page opens the email step, and an old code has expired', async ({
+  page,
+}) => {
+  const id = await guestPage(page);
+  await page.goto(`/sites/${id}/publish?save=1`);
+  await expect(page.locator('[data-guest-buy]')).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeFocused();
+  await page.getByLabel('Email').fill('saves-later@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill('000000');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(page.locator('[data-guest-buy]')).toContainText(
+    'That code has expired.'
+  );
+});
+
+test('a creator’s Buy has no email step', async ({ page }) => {
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Creator buys');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  await page.goto(`/sites/${id}/publish?save=1`);
+  await expect(page.locator('[data-guest-buy]')).toHaveCount(0);
 });
