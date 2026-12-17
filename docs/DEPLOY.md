@@ -358,7 +358,9 @@ owner (the agent connector never changes webhooks):
 
 1. In the Buildbase console, in the **development** environment, add a
    webhook endpoint at `https://app-dev.levuche.com/api/webhooks/buildbase`
-   subscribed to `addon.revoked`, `addon.expired` and `payment.refunded`,
+   subscribed to `addon.revoked`, `addon.expired`, `payment.refunded`,
+   `user.deleted` and `workspace.deleted` (the last two free the pages an
+   idle guest leaves behind, #1113),
    and copy its signing secret (shown once).
 2. Set it on the dev Worker, never in the repo:
 

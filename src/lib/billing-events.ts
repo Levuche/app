@@ -14,6 +14,10 @@
 // No Next.js and relative imports only, so it's tested in plain Node
 // (src/lib/billing-events.test.ts). The same endpoint is meant to take the
 // buyer receipt's order.paid later (#199): add a case to `decide`.
+//
+// It also takes two account events for guests (#1113): user.deleted, when
+// Buildbase removes a guest left idle, and workspace.deleted; both free the
+// guest's pages that never went live (./guest-cleanup.ts).
 import {
   type IAddOn,
   verifyStandardWebhook,
@@ -23,6 +27,11 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { NO_BADGE_FEATURE, SITE_FEATURE } from './billing.ts';
 import { lapseDomain } from './domain-store.ts';
 import { DOMAIN_FEATURE } from './domains.ts';
+import {
+  freeableGuestPages,
+  freeGuestPages,
+  type GuestPages,
+} from './guest-cleanup.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
 
 /** The events that do something here; any other is logged as `ignored`. */
@@ -30,6 +39,8 @@ export const BILLING_EVENTS = [
   'addon.revoked',
   'addon.expired',
   'payment.refunded',
+  'user.deleted',
+  'workspace.deleted',
 ] as const;
 export type BillingEventName = (typeof BILLING_EVENTS)[number];
 
@@ -46,12 +57,17 @@ export type BillingEventName = (typeof BILLING_EVENTS)[number];
  *   out again;
  * - `domain-lapsed`: the page's own-domain year was refunded or ended
  *   (#590): its domain now sends visitors to the levuche.page address;
+ * - `freed`: Buildbase removed an idle guest (#1113): their pages that
+ *   never went live are removed for good, addresses freed;
  * - `kept`: Buildbase ended the rows but the workspace keeps the feature (a
  *   duplicate purchase past its cap, an upgrade or version move, the plan
  *   now includes it, or a refunded upgrade gave the older one back);
- * - `no-site`: no workspace named, or no Levuche page for it;
+ * - `no-site`: no workspace named, or no Levuche page for it (for
+ *   user.deleted: the guest left no page to free);
  * - `unmatched`: the add-on couldn't be told apart (not in the catalog);
- * - `logged`: payment.refunded, kept for the team only (see `decide`);
+ * - `logged`: kept for the team only: payment.refunded (see `decide`), an
+ *   account deleted by its owner or an admin, or a deleted workspace whose
+ *   page isn't an idle guest's;
  * - `ignored`: an event this endpoint doesn't handle.
  */
 export const OUTCOMES = [
@@ -60,6 +76,7 @@ export const OUTCOMES = [
   'pack-locked',
   'badge-back',
   'domain-lapsed',
+  'freed',
   'kept',
   'no-site',
   'unmatched',
@@ -108,6 +125,13 @@ export interface WebhookInput {
    * is logged and the answer stays 200.
    */
   onTakenOffline?: (takedown: Takedown) => Promise<unknown>;
+  /**
+   * Called once when this event freed an idle guest's pages (outcome
+   * `freed`), after the batch is written: the route removes them for good
+   * from here, after the answer (./delete-site.ts). Best-effort, like
+   * `onTakenOffline`; what it misses goes with the next purge.
+   */
+  onFreed?: () => Promise<unknown>;
 }
 
 /** A live page this event took offline, for the creator's email. */
@@ -164,6 +188,8 @@ export interface BillingEvent {
   name: string;
   at: string | null;
   workspaceId: string | null;
+  /** user.deleted: the Buildbase user removed. */
+  userId: string | null;
   offerSlug: string | null;
   offerId: string | null;
   itemSlug: string | null;
@@ -195,6 +221,8 @@ export function readEvent(parsed: unknown): BillingEvent | null {
     reason = text(d.reason, REASON) ?? 'unknown';
   else if (name === 'payment.refunded')
     reason = d.fullyRefunded === true ? 'full' : 'partial';
+  // Who removed the account: self, admin or guest_expired.
+  else if (name === 'user.deleted') reason = text(d.by, REASON) ?? 'unknown';
   return {
     id: eventId,
     name,
@@ -203,6 +231,7 @@ export function readEvent(parsed: unknown): BillingEvent | null {
         ? new Date(timestamp * 1000).toISOString()
         : null,
     workspaceId,
+    userId: name.startsWith('user.') ? text(d.userId, ID) : null,
     offerSlug: text(d.offerSlug, SLUG),
     offerId: text(d.offerId, ID),
     itemSlug: text(d.itemSlug, SLUG),
@@ -266,6 +295,8 @@ interface Decision {
   takeDown: boolean;
   /** Show the "Get your own page" badge again (#8). */
   badgeBack?: boolean;
+  /** Free an idle guest's pages that never went live (#1113). */
+  free?: GuestPages;
 }
 
 /**
@@ -286,6 +317,8 @@ async function decide(
   // sends addon.revoked (reason refunded) naming the offer, and that is what
   // takes a page down; this one is kept for the team to see.
   if (event.name === 'payment.refunded') return { ...none, outcome: 'logged' };
+  if (event.name === 'user.deleted' || event.name === 'workspace.deleted')
+    return decideGuest(event, db, site);
 
   const feature = await featureFor(event, catalog);
   if (feature === undefined) return undefined;
@@ -321,6 +354,40 @@ async function decide(
   return { feature, site, takeDown: false, outcome: 'held' };
 }
 
+/**
+ * An account event (#1113). Only Buildbase removing an idle guest frees
+ * anything: an account its owner or an admin deleted is logged and its
+ * pages are left as they are. A deleted workspace frees its page only when
+ * a guest made it and it never went live, so a real account's page never
+ * goes this way.
+ */
+async function decideGuest(
+  event: BillingEvent,
+  db: D1Database,
+  site: SiteRow | null
+): Promise<Decision> {
+  const none = { feature: null, site, takeDown: false };
+  if (event.name === 'user.deleted') {
+    if (event.reason !== 'guest_expired' || !event.userId)
+      return { ...none, outcome: 'logged' };
+    const free = { guestId: event.userId };
+    const ids = await freeableGuestPages(db, free);
+    if (!ids.length) return { ...none, outcome: 'no-site' };
+    return {
+      ...none,
+      // The log names a page when there is one; a guest rarely has more.
+      site: ids.length === 1 ? { id: ids[0], status: 'unpublished' } : null,
+      outcome: 'freed',
+      free,
+    };
+  }
+  if (!site || !event.workspaceId) return { ...none, outcome: 'no-site' };
+  const free = { workspaceId: event.workspaceId };
+  const ids = await freeableGuestPages(db, free);
+  if (!ids.length) return { ...none, outcome: 'logged' };
+  return { ...none, outcome: 'freed', free };
+}
+
 const isDuplicate = (error: unknown) =>
   /UNIQUE constraint failed|PRIMARY KEY/i.test(
     error instanceof Error ? error.message : String(error)
@@ -342,8 +409,8 @@ async function record(
   const log = db
     .prepare(
       `INSERT INTO billing_events
-       (event_id, event, event_at, workspace_id, site_id, feature, offer_slug, reason, outcome)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`
+       (event_id, event, event_at, workspace_id, site_id, feature, offer_slug, reason, outcome, user_id)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`
     )
     .bind(
       event.id,
@@ -354,9 +421,11 @@ async function record(
       decision.feature,
       event.offerSlug,
       event.reason,
-      decision.outcome
+      decision.outcome,
+      event.userId
     );
   const statements = [log];
+  if (decision.free) statements.push(freeGuestPages(db, decision.free));
   if (decision.outcome === 'domain-lapsed' && decision.site)
     statements.push(lapseDomain(db, decision.site.id));
   if (decision.takeDown && decision.site)
@@ -469,6 +538,13 @@ export async function handleBuildbaseWebhook(
       console.error('billing-email-failed', 'hook');
     }
   }
+  if (fresh && decision.outcome === 'freed' && input.onFreed) {
+    try {
+      await input.onFreed();
+    } catch {
+      console.error('guest-purge-failed', 'hook');
+    }
+  }
   return fresh
     ? answer(200, { received: true, outcome: decision.outcome })
     : answer(200, { received: true, duplicate: true });
@@ -542,6 +618,7 @@ export const OUTCOME_WORDS: Record<BillingOutcome, string> = {
   'pack-locked': 'Pack sections need a fix before the next publish',
   'badge-back': 'The page shows the badge again',
   'domain-lapsed': 'Own domain now sends visitors to the levuche.page address',
+  freed: 'Idle guest removed: their unpublished pages are removed for good',
   kept: 'Nothing to do: the page still holds it',
   'no-site': 'No Levuche page for this workspace',
   unmatched: 'Add-on not recognised: check it in Buildbase',

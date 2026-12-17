@@ -177,7 +177,8 @@ export async function movingHandle(db: D1Database, siteId: string) {
 
 /**
  * Moves the ticket's page into `toWorkspaceId`, owned by `ownerId`. The
- * page's badge now credits the new owner. Returns 'gone' when the page is
+ * page's badge now credits the new owner, and it is no longer a guest's
+ * page, so the idle-guest cleanup (#1113) never frees it. Returns 'gone' when the page is
  * no longer an unpublished, non-showcase page in the guest's workspace.
  */
 export async function moveGuestSite(
@@ -190,6 +191,7 @@ export async function moveGuestSite(
     .prepare(
       `UPDATE sites SET workspace_id = ?2,
        badge_ref = (SELECT code FROM affiliate_codes WHERE user_id = ?4),
+       guest_owner = NULL,
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?1 AND workspace_id = ?3 AND status = 'unpublished'
        AND showcase_for IS NULL`

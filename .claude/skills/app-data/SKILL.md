@@ -389,6 +389,13 @@ people in one browser clears localStorage too (`signInAs` in
   charge can be a pack's, and Buildbase sends `addon.revoked` (reason
   `refunded`) when a refund takes an add-on back. Unknown events: 200,
   logged as `ignored`.
+- Idle guests (#1113): `user.deleted` with `by: guest_expired`, and
+  `workspace.deleted`, free pages whose `sites.guest_owner` is set and that
+  never went live (`src/lib/guest-cleanup.ts`, outcome `freed`): they are
+  marked deleted RESTORE_DAYS ago in the event's batch, and the route's
+  `onFreed` runs `purgeDeletedSites` after the answer. `makeSite` marks a
+  guest's page; `moveGuestSite` and `listSites` (a signed-in real account)
+  clear the mark. Any other `by` only logs.
 - The creator reads the hold with `billingHold(db, workspaceId, siteId)`
   (scoped like `pauseNotice`); staff read `billingEventLog`.
 - Creator email: `handleBuildbaseWebhook` calls `onTakenOffline` only for

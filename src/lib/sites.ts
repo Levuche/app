@@ -21,6 +21,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { isGuest } from '@/lib/guest';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
+import { keepGuestPages } from '@/lib/guest-cleanup';
 import {
   type Action,
   allowed,
@@ -92,8 +93,11 @@ export async function hasInvitationsWaiting() {
 }
 
 export const listSites = cache(async () => {
-  await requireUser();
+  const user = await requireUser();
   const [workspaces, db] = await Promise.all([bb.workspace.list(), database()]);
+  // A guest who gave an email (#1111) keeps every page they made as a
+  // guest: none of them is freed with idle guests any more (#1113).
+  if (!isGuest(user)) await keepGuestPages(db, user.id);
   const sites = await Promise.all(
     workspaces.map(async (workspace) => {
       const store = siteStore(db, { workspaceId: workspace._id });
