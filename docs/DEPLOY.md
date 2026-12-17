@@ -565,6 +565,62 @@ Meta's script host comes from the SDK's list (`TAG_SCRIPT_ORIGINS`);
 creator's buyers never reach Levuche's pixel: their sales are on
 levuche.page, which loads no pixel.
 
+## Christmas ads: what to switch on, and in what order
+
+Levuche's own ads (Christmas 2026, app#269) send people from Facebook,
+Instagram and YouTube to Levuche's own pages on levuche.page; the page's
+"Make yours" link goes on to the app, where the sign-up and the purchase
+happen. Nothing here is on until the owner switches it on, and none of it
+is switched on before the legal check below.
+
+**What is counted, and where.**
+
+| Event    | Sent by                                 | Meta                 | Google Ads (YouTube)    | Google Analytics |
+| -------- | --------------------------------------- | -------------------- | ----------------------- | ---------------- |
+| Sign-up  | Buildbase SDK, browser and its server   | CompleteRegistration | the sign-up conversion  | `sign_up`        |
+| Purchase | `CheckoutReturn` and Buildbase's server | Purchase             | the purchase conversion | `purchase`       |
+| Login    | Buildbase SDK, browser                  | not sent             | not sent                | `login`          |
+
+The SDK sends no login to ad networks on purpose: a returning customer's
+login isn't a conversion, and counting it would credit ads with people
+who were already customers. Every event goes after the visitor's yes to
+marketing cookies, as the "Meta ads" section above says.
+
+**Per page.** levuche.page and the app are different sites, so an ad's
+click id and tags would stop at the page. For the handles in the sites
+Worker var `AD_TAGS_SITES`, the Worker passes the visit's `utm_*` and
+click id (`fbclid`, `gclid`, …) on to the page's links to levuche.com and
+the app, and adds `utm_content=<page>` when the ad doesn't name one
+(`sites/src/ad-tags.ts`). In Google Analytics, session campaign and
+content then say which ad and which page brought each sign-up and sale;
+Meta and Google Ads report per ad, and each ad points at one page.
+
+**Owner steps, after the legal check, dev first:**
+
+1. Meta: the Meta Pixel row and Server-side conversions, as in "Meta
+   ads" above, attached to the app's and levuche.com's sign-in clients.
+   Check with the Test event code, then clear it.
+2. Google Ads (YouTube): a Google Ads row (`AW-…`) in Tracking & tags,
+   with the conversion id for the sign-up and the one for the purchase,
+   attached to the same clients. Don't also import the same GA4 events
+   into Google Ads, or each counts twice. Turn on auto-tagging in Google
+   Ads, so ads carry `gclid`.
+3. levuche.page: set `AD_TAGS_SITES` in `sites/wrangler.jsonc` to the
+   Christmas pages' handle and deploy the sites Worker.
+4. Each ad's address: the page, with
+   `utm_source=facebook&utm_medium=paid_social&utm_campaign=christmas26&utm_content=<ad name>`
+   (YouTube: `utm_source=youtube&utm_medium=paid_video`). Meta adds
+   `fbclid` itself.
+
+**The legal check covers** (docs/ANALYTICS.md 10.3 point 5): the privacy
+page, which says Levuche doesn't use data for ads; the cookies page
+(Meta's `_fbp` and `_fbc`, Google Ads' `_gcl_au`, Buildbase's `bb_attr`);
+California's "Do Not Sell or Share" link and honouring Global Privacy
+Control for ads; the consent banner's marketing choice for the EU, UK
+and Switzerland; and Meta's Business Tools Terms and Google Ads' data
+terms, which the owner accepts in those tools. Passing a click id on from
+levuche.page is named on the privacy page too.
+
 ## Errors (New Relic)
 
 Errors and page timings from creators' browsers go to New Relic Browser
