@@ -92,7 +92,10 @@ agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
 `0049_affiliate_badge.sql` for `affiliate_codes`, each person's own Levuche
 affiliate code as Buildbase last gave it, and `sites.badge_ref`, the owner's
-code the live badge carries:
+code the live badge carries, and `0051_copied_from.sql` for
+`sites.copied_from` and `copied_by`, the permanent showcase a page is a
+quick copy of and who made it, so a second "Make a page like this" opens
+the same copy (#1110, `setCopiedFrom`, `ownCopyOf`):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

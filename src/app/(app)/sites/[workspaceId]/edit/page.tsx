@@ -4,6 +4,7 @@ import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { PrivacyReminder } from '@/components/privacy-reminder';
+import { TrackOnce } from '@/components/track-outcome';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -36,6 +37,7 @@ type Props = {
   searchParams: Promise<{
     block?: string | string[];
     tab?: string | string[];
+    made?: string | string[];
   }>;
 };
 
@@ -47,12 +49,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * The page editor (#20) for a site's home page, under the Page tab.
  * `?block=<id>` opens with that section open, and `?tab=design` on the
- * Design tab, as the publish checks' "Fix" links do. Publish is a sheet in the editor; the publish screen stays for
+ * Design tab, as the publish checks' "Fix" links do. `?made=1` is a page
+ * a quick copy just made (#1110): it counts as `site_created`, as the
+ * Brand tab's `?start=1` does for the form. Publish is a sheet in the editor; the publish screen stays for
  * buying the page and for what happened after.
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { block, tab } = await searchParams;
+  const { block, tab, made } = await searchParams;
   const access = await getSite(workspaceId);
   const { site, can, paid, memberNames, packs, ownerName } = access;
   const db = await database();
@@ -133,6 +137,9 @@ export default async function EditPage({ params, searchParams }: Props) {
 
   return (
     <>
+      {made === '1' ? (
+        <TrackOnce name="site_created" trackKey={`${workspaceId}:created`} />
+      ) : null}
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
         <FreshEditor rendered={crypto.randomUUID()}>
           <PageEditor

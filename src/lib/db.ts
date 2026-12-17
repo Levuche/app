@@ -2073,6 +2073,22 @@ export function siteStore(
     },
 
     /**
+     * Records the permanent showcase a new page is a quick copy of
+     * (#1110), and who made it, once, on a page of this workspace. Never
+     * the showcase itself. `ownCopyOf` reads it back.
+     */
+    async setCopiedFrom(siteId: string, sourceId: string, userId: string) {
+      if (siteId === sourceId || !userId) return;
+      await db
+        .prepare(
+          `UPDATE sites SET copied_from = ?3, copied_by = ?4
+           WHERE id = ?2 AND workspace_id = ?1 AND copied_from IS NULL`
+        )
+        .bind(workspaceId, siteId, sourceId, userId)
+        .run();
+    },
+
+    /**
      * Records the affiliate who brought this new page (Levuche affiliate
      * program): their code and when their link was followed, once, on a
      * page of this workspace. Never read back in the app's screens.
@@ -2308,6 +2324,30 @@ export function siteStore(
       return meta.changes > 0;
     },
   };
+}
+
+/**
+ * The workspace of the newest page this person made as a quick copy of a
+ * showcase (#1110), so a second "Make a page like this" opens it rather
+ * than making another. Null when they have none, or it was deleted. Read
+ * by the person's own Buildbase id, from their session, never a form; the
+ * screens it opens check membership as always.
+ */
+export async function ownCopyOf(
+  db: D1Database,
+  userId: string,
+  sourceId: string
+): Promise<string | null> {
+  if (!userId || !sourceId) return null;
+  const row = await db
+    .prepare(
+      `SELECT workspace_id FROM sites
+       WHERE copied_by = ?1 AND copied_from = ?2 AND status != 'deleted'
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .bind(userId, sourceId)
+    .first<{ workspace_id: string }>();
+  return row?.workspace_id ?? null;
 }
 
 /**

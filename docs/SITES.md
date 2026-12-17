@@ -864,10 +864,17 @@ screen at `/staff/showcases`.
   `setShowcasePermanent`). Its share link may be shown in public, on
   levuche.com/showcases. Its badge says "Example page", its details say "Made by
   Levuche as an example for @name…", and instead of Claim and Remove it
-  offers **Make a page like this** (`/new?showcase=<token>`): an exact copy
-  of its home page, sections, words, look, frame and arrangement, with its
-  pictures and fonts copied into the new page (`src/lib/showcase-copy.ts`),
-  left-out sections still out. Nobody can claim or remove a permanent one
+  offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
+  exact copy of its home page, sections, words, look, frame and
+  arrangement, with its pictures and fonts copied into the new page
+  (`src/lib/showcase-copy.ts`), left-out sections still out. With `quick=1`
+  (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
+  is made at once, signed in or as a guest, named after the example and at
+  a generated free address (`<handle>-k3f9`), and opens in the editor
+  (`?made=1`, counted as `site_created`); a second visit opens the copy
+  that person already made (`sites.copied_from`, `copied_by`, `ownCopyOf`).
+  The link keeps the visit's `utm_*` tags and `ref`. Without `quick`, the
+  usual Make a page form shows. Nobody can claim or remove a permanent one
   (`claimableShowcase`, `startClaim`, `finishClaim` and `removeShowcase`
   all refuse; a claim post goes back to the page); the owner chose that,
   since the link is public. **Stop being permanent** turns its links off at
@@ -879,7 +886,7 @@ screen at `/staff/showcases`.
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
   never cached, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
-  opens `/new?showcase=<handle>` (`exampleHref`; `copyableShowcase` takes a
+  opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
   handle as well as a token). Only the home path; other paths 404. A
   showcase that isn't permanent, or a removed one, still 404s there. The
   share picture and site icon of a page that isn't live may not serve

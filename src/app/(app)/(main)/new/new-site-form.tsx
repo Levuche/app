@@ -28,7 +28,7 @@ import { createSite } from './actions';
  * Read in the browser only: storage isn't there on the server. Nothing
  * when there is none, storage is blocked or the click's window is over.
  */
-function ReferralFields() {
+export function ReferralFields() {
   const kept = useSyncExternalStore(noChanges, keptReferral, () => '');
   if (!kept) return null;
   const [code, at] = kept.split(' ');

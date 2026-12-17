@@ -9,6 +9,7 @@
 
 export type EditorEvent =
   | 'site_created'
+  | 'guest_started'
   | 'handle_claimed'
   | 'block_added'
   | 'block_removed'
