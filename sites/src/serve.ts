@@ -57,6 +57,7 @@ import {
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
 import { addPings, pingTarget, type LinkTable } from './pings.ts';
+import { carriedAdTags, carryAdTags, levucheHosts } from './ad-tags.ts';
 import { withPictureSizes } from './pictures.ts';
 import {
   countryOf,
@@ -114,6 +115,12 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
    * such as "DE,AT". Empty by default; set as a Worker var, no code change.
    */
   STATS_PING_OFF?: string;
+  /**
+   * Levuche's own sites whose pages carry an ad's utm_ tags and click id on
+   * to their links to levuche.com and the app (ad-tags.ts): comma-separated
+   * handles, such as "christmas". Empty by default, so nothing is carried.
+   */
+  AD_TAGS_SITES?: string;
   /**
    * Production only: the dev sites Worker (a service binding). Own domains
    * all reach production through the zone's one catch-all route, so a domain
@@ -1429,13 +1436,27 @@ export async function serve(
   // A visitor with page states (C14) gets the copy drawn for those states,
   // which is theirs alone: never kept by anyone between them and the site.
   const noPings = pingOff(env.STATS_PING_OFF, countryOf(request));
+  // A visit from an ad to one of Levuche's own pages (AD_TAGS_SITES) gets a
+  // copy whose links to Levuche carry the ad's tags: drawn from the kept
+  // copy for this visitor alone, never kept and never answered with a 304.
+  const carried = carriedAdTags(env.AD_TAGS_SITES, site.handle, url);
+  const carry = (body: string) =>
+    carried
+      ? carryAdTags(body, {
+          tags: carried,
+          hosts: levucheHosts(app, website),
+          path: site.path,
+        })
+      : body;
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
   const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
-    'Cache-Control': states.length
-      ? 'private, max-age=0, must-revalidate'
-      : 'public, max-age=0, must-revalidate',
-    ETag: etag,
+    'Cache-Control': carried
+      ? 'private, no-store'
+      : states.length
+        ? 'private, max-age=0, must-revalidate'
+        : 'public, max-age=0, must-revalidate',
+    ...(carried ? {} : { ETag: etag }),
     Vary: states.length ? 'User-Agent, Cookie' : 'User-Agent',
   });
 
@@ -1468,7 +1489,7 @@ export async function serve(
   const fresh = sentForm !== null;
 
   // The browser's copy of this version is still good: a view all the same.
-  if (!fresh && request.headers.get('If-None-Match') === etag) {
+  if (!fresh && !carried && request.headers.get('If-None-Match') === etag) {
     if (counted) record(env.PAGE_STATS, 'view', request, visit);
     return new Response(null, { status: 304, headers: pageHeaders });
   }
@@ -1491,7 +1512,7 @@ export async function serve(
     if (robots && !noindex) pageHeaders.set('X-Robots-Tag', robots);
     pageHeaders.set('X-Levuche-Cache', 'hit');
     if (counted) record(env.PAGE_STATS, 'view', request, visit);
-    return answer(await kept.text(), kept.status, pageHeaders);
+    return answer(carry(await kept.text()), kept.status, pageHeaders);
   }
 
   const drawn = await draw(env, render, site, live.siteId, version, {
@@ -1563,7 +1584,7 @@ export async function serve(
   if (unlisted && !noindex) pageHeaders.set('X-Robots-Tag', 'noindex');
   pageHeaders.set('X-Levuche-Cache', 'miss');
   if (counted) record(env.PAGE_STATS, 'view', request, visit);
-  return answer(html, 200, pageHeaders);
+  return answer(carry(html), 200, pageHeaders);
 }
 
 /**

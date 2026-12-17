@@ -1909,6 +1909,76 @@ test('a visitor from a country with pings off gets a page with none, kept apart 
   assert.notEqual(de.headers.get('ETag'), gb.headers.get('ETag'));
 });
 
+const toLevuche: Renderer & { drawn: number } = {
+  ...renderer,
+  drawn: 0,
+  page({ page }) {
+    toLevuche.drawn += 1;
+    return `<main>${page.blocks
+      .map(
+        (block) =>
+          `<div data-page-block="${block.id}"><a href="https://app.levuche.com/new?look=fresh">Make yours</a><a href="https://shop.example/${block.id}">Shop</a></div>`
+      )
+      .join('')}</main>`;
+  },
+};
+
+test('an ad’s tags ride on to Levuche’s links on Levuche’s own listed pages only (app#269)', async () => {
+  await liveSite('ws-ad-tags', 'xmas-ads');
+  await liveSite('ws-ad-tags-other', 'not-listed');
+  const cache = memoryCache();
+  const listed = { ...env, AD_TAGS_SITES: 'xmas-ads' };
+  const at = (url: string, headers: Record<string, string> = {}) =>
+    serve(
+      visitor(url, { headers: { 'User-Agent': IPHONE, ...headers } }),
+      listed,
+      toLevuche,
+      cache
+    );
+
+  // A plain visit is the kept page, untouched.
+  const plain = await at('https://xmas-ads.levuche.page/');
+  assert.doesNotMatch(await plain.text(), /fbclid|utm_/);
+  const etag = plain.headers.get('ETag');
+  assert.ok(etag);
+
+  // A visit from an ad gets its tags on the app link, from the kept copy,
+  // never kept itself and never answered with a 304.
+  const ad = await at(
+    'https://xmas-ads.levuche.page/?utm_source=facebook&utm_campaign=christmas26&fbclid=IwAR0abc',
+    { 'If-None-Match': etag! }
+  );
+  assert.equal(ad.status, 200);
+  assert.equal(ad.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(ad.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(ad.headers.get('ETag'), null);
+  const adHtml = await ad.text();
+  assert.ok(
+    adHtml.includes(
+      'href="https://app.levuche.com/new?look=fresh&amp;utm_source=facebook&amp;utm_campaign=christmas26&amp;fbclid=IwAR0abc&amp;utm_content=home"'
+    ),
+    adHtml
+  );
+  assert.doesNotMatch(adHtml, /shop\.example[^"]*(fbclid|utm_)/);
+
+  // The kept copy stays clean for the next visitor.
+  const later = await at('https://xmas-ads.levuche.page/');
+  assert.doesNotMatch(await later.text(), /fbclid|utm_/);
+
+  // A site that isn't listed never carries anything.
+  const other = await serve(
+    visitor(
+      'https://not-listed.levuche.page/?fbclid=IwAR0abc&utm_source=facebook',
+      { headers: { 'User-Agent': IPHONE } }
+    ),
+    listed,
+    toLevuche,
+    cache
+  );
+  assert.doesNotMatch(await other.text(), /fbclid|utm_/);
+  assert.ok(other.headers.get('ETag'));
+});
+
 /** A live site whose home page has a form section, and that section's id. */
 async function formSite(
   handle: string,

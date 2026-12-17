@@ -460,6 +460,15 @@ section 17.
    consent, in California it's "sharing" with a "Do Not Sell or Share"
    link, and it contradicts the privacy page ("no ads"). It stays in
    app#269, on hold with selling, and needs its own legal review.
+   For Levuche's **own** ads (Christmas 2026), sign-ups and purchases go
+   to Meta and Google from the app through Buildbase's Tracking & tags,
+   after the visitor's yes to marketing cookies (docs/DEPLOY.md, "Meta
+   ads" and "Christmas ads"). The only part on levuche.page is
+   `AD_TAGS_SITES` (`sites/src/ad-tags.ts`): on Levuche's own listed
+   pages, an ad's utm\_ tags and click id are passed on to the page's
+   links to levuche.com and the app, nothing stored. It ships empty, and
+   is set only after the same legal review, because the privacy page
+   says Levuche doesn't use data for ads.
 6. **Levuche is the only controller of the counting:** Levuche decides
    what's counted and how; creators get anonymous totals. So creators
    don't need their own notice for Levuche's counting, and app#10's
