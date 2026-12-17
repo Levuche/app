@@ -2448,6 +2448,10 @@ or page address.
   `/app-path`; anything else keeps its words and loses the link. Straight
   quotes become curly ones outside code. The file's `#` is the screen's h1
   (`text-title`), `##` is h2 (`text-section`), `###` h3 (`text-item`).
+- **"If something goes wrong" entries** quote the screen's own words and
+  say where people see them. "Own domains aren't open" read as if no one
+  could buy one, while /pricing sells it (17 Dec 2026); the entry now says
+  it shows only where own domains aren't set up, not on app.levuche.com.
 - **Pictures in guides**: a line that is only `![words](pictures/name.png)`
   (lower-case, hyphens, PNG) is a picture, drawn as a bordered `<img>` from
   `/guide-pictures/name.png` at 1280x800 (`PICTURE_SIZE`), lazy, with
