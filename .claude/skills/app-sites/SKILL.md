@@ -206,7 +206,7 @@ blocks)` (`src/lib/page-fonts.ts`), which adds `catalogueFonts`; use it
 wherever sections are drawn (live page, draft, showcase, editor preview,
 dashboard and inspired previews, buyers preview), and `designTheme` only
 where no sections are (policy, buy and order pages). `pageFontPreloads`
-takes uploaded faces first, then `catalogueFontPreloads`, at most two. A background picture is a CSS
+takes uploaded faces first, then `catalogueFontPreloads`, at most two. Old pages are pinned (#1140): `src/lib/old-pages.ts` draws every ui example, every look, every old Design tab font, an uploaded font and old section heading fonts, and `old-pages.test.ts` compares each drawing's fingerprint with `old-pages.snapshot.json`, drawn by the app before free fonts. A change that moves one fails there; only add pages, and draw the snapshot only from older code (`scripts/old-pages-snapshot.ts`). A background picture is a CSS
 background under a layer of the page colour, so the colour paints first
 and the picture fills in. Pictures live on the app, not the creator's
 host, so `document()` adds `<link rel="preconnect">` for at most two
