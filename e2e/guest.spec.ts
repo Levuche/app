@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
-import { newCreator, newHandle, signInAs } from './live-page';
+import { MOCK, newCreator, newHandle, signInAs } from './live-page';
 import { accountButton } from './shell';
 
 // Guests (#1109): someone who tapped Continue as guest on Buildbase's
@@ -184,7 +184,10 @@ test('a guest whose email has an account signs in and keeps the page', async ({
   await expectNoA11yViolations(page);
 
   // The guest session ends and signing in starts; the ticket waits in a
-  // cookie the page's scripts can't read.
+  // cookie the page's scripts can't read. The stand-in's sign-in page would
+  // send the browser straight back signed in as someone else, racing the
+  // sign-in below, so it waits here as a person would.
+  await page.route(`${MOCK}/hosted**`, (route) => route.abort());
   const signedOut = page.waitForResponse('**/api/auth/signout');
   await page
     .getByRole('button', { name: 'Sign in and keep this page' })

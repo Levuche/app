@@ -516,7 +516,9 @@ test('pictures of the guest flow, for its guide', async ({
   await signInAs(page, 'e2e-staff');
   const handle = newHandle();
   await page.goto('/new');
-  await page.getByLabel('Page name').fill('Christmas gift page');
+  await page
+    .getByLabel('Page name')
+    .fill(`Christmas gifts ${handle.slice(-4)}`);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
@@ -530,10 +532,12 @@ test('pictures of the guest flow, for its guide', async ({
   await expect(page).toHaveURL(/done=made/);
   await page.goto(`/staff/showcases?q=${handle}`);
   await confirmShowcase(page, '^Make permanent$', handle);
+  await expect(page.getByText('That showcase is permanent now')).toBeVisible();
   await page.goto(`/staff/showcases?q=${handle}`);
   const row = page.locator(`[data-showcase="${handle}"]`);
   await expect(row).toHaveAttribute('data-state', 'permanent');
   await confirmShowcase(page, '^Make a (new )?link$', handle);
+  await expect(row).toContainText('The showcase is permanent, so use it on');
   const url = await row.locator('[data-share-link]').inputValue();
   const token = url.split('/showcase/')[1];
 
@@ -634,6 +638,8 @@ test('pictures of the guest flow, for its guide', async ({
   await other.getByRole('button', { name: 'Buy for $9' }).click();
   await other.getByLabel('Email').fill('taken@example.com');
   await other.getByRole('button', { name: 'Send code' }).click();
+  // The stand-in's sign-in page waits, as a person would (see guest.spec).
+  await other.route(`${MOCK}/hosted**`, (route) => route.abort());
   const signedOut = other.waitForResponse('**/api/auth/signout');
   await other
     .getByRole('button', { name: 'Sign in and keep this page' })

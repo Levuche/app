@@ -654,6 +654,9 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   browser,
   isMobile,
 }) => {
+  // Long: it makes the page, the showcase and three people's copies, and
+  // reads the database with wrangler four times, which is near 30s on CI.
+  test.setTimeout(60_000);
   await signInAs(page, STAFF);
   const handle = newHandle();
   const id = await makeSite(page, `Example ${handle}`, handle);
@@ -791,6 +794,9 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
     row.getByRole('button', { name: 'Stop being permanent' }),
     handle
   );
+  await expect(
+    page.getByText('That showcase isn’t permanent any more')
+  ).toBeVisible();
   await expect(row).not.toHaveAttribute('data-state', 'permanent');
   // Its public link stops at once; a new one shows it as a preview again.
   expect((await visitor.goto(url))?.status()).toBe(404);
