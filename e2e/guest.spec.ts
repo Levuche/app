@@ -29,8 +29,12 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
   await expect(banner).toContainText(
     'Add your email at Buy to keep this page.'
   );
+  // Its title shows again in the account menus, so read it in the banner.
   await expect(
-    page.getByText('You’re trying Levuche as a guest')
+    page
+      .locator('div[role]', { has: banner })
+      .last()
+      .getByText('You’re trying Levuche as a guest')
   ).toBeVisible();
 
   // A guest can make a page like anyone.
