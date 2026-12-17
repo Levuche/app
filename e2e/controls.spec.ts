@@ -343,3 +343,71 @@ test('the table: a real table, numbers right, cards on a phone, a bulk bar', asy
     table.getByRole('heading', { name: 'No leads yet' })
   ).toBeVisible();
 });
+
+test('the font picker finds, previews and picks a font, and sets a pair', async ({
+  page,
+}) => {
+  const fonts = page.locator('[data-gallery-fonts]');
+  const picked = page.locator('[data-gallery-fonts-picked]');
+  await fonts
+    .getByRole('button', { name: /^Headings: Playfair Display/ })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Headings' });
+  await expect(
+    sheet.getByRole('radio', { name: /Playfair Display/ })
+  ).toBeChecked();
+  await expectNoA11yViolations(page);
+
+  // Search and a kind narrow the list; the preview uses the creator's words.
+  await sheet.getByLabel('Search fonts').fill('jet');
+  await expect(sheet.locator('[data-font-option]')).toHaveCount(2);
+  await expect(sheet.getByText('Mira bakes bread').first()).toBeVisible();
+  await sheet.getByLabel('Search fonts').fill('');
+  await sheet.getByRole('button', { name: 'Mono' }).click();
+  await expect(
+    sheet.locator('[data-font-option="JetBrains Mono"]')
+  ).toBeVisible();
+  await expect(sheet.locator('[data-font-option="Inter"]')).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'All', exact: true }).click();
+
+  // Hindi letters show Devanagari fonts and a Hindi preview.
+  await sheet.getByLabel('Letters').selectOption('devanagari');
+  await expect(sheet.locator('[data-font-option="Mukta"]')).toBeVisible();
+  await expect(
+    sheet.locator('[data-font-option="Playfair Display"]')
+  ).toHaveCount(0);
+  await sheet.getByLabel('Letters').selectOption('all');
+
+  // A pick shows at once and the sheet stays open until Done.
+  await sheet.getByText('Inter', { exact: true }).click();
+  await expect(picked).toHaveText('g:inter and g:montserrat');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    fonts.getByRole('button', { name: /^Headings: Inter/ })
+  ).toBeFocused();
+
+  // A pair sets both fonts in one press.
+  await fonts.getByRole('button', { name: /^Headings: Inter/ }).click();
+  await sheet.getByRole('tab', { name: 'Pairs' }).click();
+  await sheet
+    .locator('[data-font-pair="modern-clean"]')
+    .getByRole('button', { name: /Use this pair/ })
+    .click();
+  await expect(sheet).toBeHidden();
+  await expect(picked).toHaveText('g:playfair-display and g:montserrat');
+});
+
+test('the font picker fits a 320 px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page
+    .locator('[data-gallery-fonts]')
+    .getByRole('button', { name: /^Headings:/ })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Headings' });
+  await expect(sheet.locator('[data-font-option]').first()).toBeVisible();
+  const sideways = await sheet.evaluate(
+    (el) => el.scrollWidth - el.clientWidth
+  );
+  expect(sideways).toBeLessThanOrEqual(0);
+});
