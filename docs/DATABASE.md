@@ -95,7 +95,11 @@ affiliate code as Buildbase last gave it, and `sites.badge_ref`, the owner's
 code the live badge carries, and `0051_copied_from.sql` for
 `sites.copied_from` and `copied_by`, the permanent showcase a page is a
 quick copy of and who made it, so a second "Make a page like this" opens
-the same copy (#1110, `setCopiedFrom`, `ownCopyOf`):
+the same copy (#1110, `setCopiedFrom`, `ownCopyOf`), and
+`0052_move_tickets.sql` for `move_tickets`, a guest's one-time ticket to
+move their page into the account they already have: the SHA-256 of the
+secret the cookie holds, the guest's and page's ids, 30 minutes to use it,
+and who used it and where the page went (#1112, `src/lib/move-ticket.ts`):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -103,6 +107,7 @@ the same copy (#1110, `setCopiedFrom`, `ownCopyOf`):
 | `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                                                                    |
 | `showcase_links`     | share link of a showcase page (#565): token SHA-256, the token (0039, shown again to the team), who made it, when it ends (never since 0041; one per showcase)                                        |
 | `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                                                               |
+| `move_tickets`       | guest's ticket to move their page into the account they already have (#1112): the secret's SHA-256, the guest, the page, its workspace, 30 minutes, used once                                         |
 | `leads`              | creator the Levuche team researches (0040): name, niche, status and why, priority, research batch, last contacted, its page (`site_id`, one lead per page) and the showcase check (0042)              |
 | `lead_accounts`      | social account of a lead: platform + normalized handle (unique), profile link, followers and where from                                                                                               |
 | `lead_events`        | change to a lead: what, from, to, who, person or agent or system (0042: claimed and expired from the showcase; pages, showcases and share links, never a token); append-only, goes only with its lead |

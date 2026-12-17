@@ -16,6 +16,8 @@ export const EMAIL_STEP_WORDS = {
   resend: 'Send again',
   otherEmail: 'Use another email',
   saved: 'Your page is saved to your email. You can buy it now or later.',
+  keep: 'Sign in and keep this page',
+  keeping: 'Taking you to sign in…',
 } as const;
 
 /** What a refusal looks like, as the SDK hands it on (GuestUpgradeFailure). */
@@ -42,7 +44,8 @@ export function upgradeRefusalLine(
     return 'We couldn’t reach our sign-in service. Check your connection and try again.';
   switch (refusal.code) {
     case EMAIL_TAKEN:
-      return 'You already have a Levuche account with this email.';
+      // The step offers "Sign in and keep this page" beside it (#1112).
+      return 'You already have a Levuche account with this email. Sign in and we’ll bring this page with you.';
     case 'disposable_email':
       return 'Please use an email you’ll keep. Throwaway addresses can’t get your receipt.';
     case 'cooldown':

@@ -11,6 +11,7 @@ export type EditorEvent =
   | 'site_created'
   | 'guest_started'
   | 'checkout_email_added'
+  | 'guest_move_started'
   | 'handle_claimed'
   | 'block_added'
   | 'block_removed'

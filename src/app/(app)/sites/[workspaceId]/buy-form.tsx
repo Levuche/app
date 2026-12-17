@@ -127,6 +127,7 @@ function SdkBuyForm({
       {emailStep ? (
         <div data-guest-buy className="flex flex-col gap-2">
           <GuestEmailStep
+            workspaceId={workspaceId}
             upgrade={upgrade}
             autoFocus
             onDone={() =>
