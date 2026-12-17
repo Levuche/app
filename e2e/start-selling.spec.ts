@@ -362,19 +362,19 @@ test('only the owner agrees: an admin is told to ask them', async ({
   await expect(page.locator('[data-agree-form]')).toHaveCount(0);
 });
 
-test('a page outside the selling pilot is told selling isn’t open', async ({
-  page,
-}) => {
+test('a page staff turned selling off for is told so', async ({ page }) => {
   const session = newCreator();
   await signInAs(page, session);
   await page.goto(`${APP}/new`);
-  await page.getByLabel('Page name').fill('Not in the pilot');
+  await page.getByLabel('Page name').fill('Selling turned off');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
+  // Every new page can sell; staff turn it off for this one, as /staff does.
+  d1(`UPDATE sites SET selling_allowed = 0 WHERE workspace_id = '${id}'`);
   await page.goto(`${APP}/sites/${id}/selling`);
   await expect(page.locator('[data-not-open]')).toHaveText(
-    'Selling isn’t open to this page yet.'
+    'The Levuche team turned selling off for this page.'
   );
 });

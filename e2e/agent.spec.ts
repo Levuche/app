@@ -1053,32 +1053,6 @@ test('an agent builds a whole page, and the creator publishes it', async ({
   ).toBe(false);
 });
 
-/**
- * Staff put a page in the selling pilot on /staff (sites.selling_allowed,
- * with SELLING=on in e2e/e2e.env), as e2e/selling.spec.ts does; then the
- * creator is signed in again.
- */
-async function intoPilot(page: Page, handle: string, creator: string) {
-  const signIn = async (session: string) => {
-    await page.goto('about:blank');
-    await page.context().clearCookies();
-    await page
-      .context()
-      .addCookies([
-        { name: 'bb-session-id-testtest', value: session, url: APP },
-      ]);
-  };
-  // In STAFF_USER_IDS in e2e/e2e.env.
-  await signIn('e2e-staff');
-  await page.goto('/staff');
-  await page.getByLabel('Page address to add').fill(handle);
-  await page.getByRole('button', { name: 'Add to the pilot' }).click();
-  await expect(page.getByRole('status').first()).toHaveText(
-    'That page is in the selling pilot.'
-  );
-  await signIn(creator);
-}
-
 test('an agent adds Featured product, never on sale, and can’t put it on sale', async ({
   page,
   request,
@@ -1086,18 +1060,13 @@ test('an agent adds Featured product, never on sale, and can’t put it on sale'
   const NOTE = 'Not on sale yet · added by your assistant';
   const session = `e2e-agent-selling-${Date.now()}`;
   const siteId = await boughtSite(page, request, session);
-  const handle = `a-${createHmac('sha256', session).digest('hex').slice(0, 8)}`;
   const token = await tokenFor(session, {
     scope: ['sites:read', 'sites:edit', 'sites:live'],
   });
   const site = { site_id: siteId };
 
-  // Out of the pilot, the page has no selling sections to add.
-  const before = await tool(request, token, 'list_sections', site);
-  expect(before.selling_sections).toBeUndefined();
-  await intoPilot(page, handle, session);
-
-  // In the pilot: listed as the editor lists it, and added as not on sale.
+  // Every page may sell: listed as the editor lists it, and added as not
+  // on sale.
   const { selling_sections } = await tool(request, token, 'list_sections', {
     ...site,
   });

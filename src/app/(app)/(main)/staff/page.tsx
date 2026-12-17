@@ -34,7 +34,7 @@ import {
 import {
   readKillSwitch,
   sellingBuilt,
-  sellingPages,
+  sellingOffPages,
   sellingSwitchLog,
 } from '@/lib/selling/switches';
 import { STAFF_SELLING_WORDS as SELLING } from '@/lib/selling-copy';
@@ -97,13 +97,13 @@ export default async function StaffPage({ searchParams }: Props) {
   const done = typeof params.done === 'string' ? params.done : undefined;
   const query = readTableQuery(params);
   const db = await database();
-  const [reported, paused, log, sellingOn, pilot, flips, billing] =
+  const [reported, paused, log, sellingOn, sellingOff, flips, billing] =
     await Promise.all([
       openReports(db),
       pausedSites(db),
       moderationLog(db, 500),
       readKillSwitch(db),
-      sellingPages(db),
+      sellingOffPages(db),
       sellingSwitchLog(db),
       billingEventLog(db, 500),
     ]);
@@ -400,29 +400,29 @@ export default async function StaffPage({ searchParams }: Props) {
         </form>
         <div className={card}>
           <h3 className="text-app-heading m-0 font-semibold">
-            {SELLING.pilot.title}
+            {SELLING.off.title}
           </h3>
-          {pilot.length === 0 ? (
-            <p className="m-0">{SELLING.pilot.empty}</p>
+          {sellingOff.length === 0 ? (
+            <p className="m-0">{SELLING.off.empty}</p>
           ) : (
             <ul className="m-0 flex flex-col gap-3 pl-5">
-              {pilot.map((site) => (
-                <li key={site.id} data-pilot={site.handle}>
+              {sellingOff.map((site) => (
+                <li key={site.id} data-selling-off={site.handle}>
                   <form
                     action={allowSelling}
                     className="flex flex-wrap items-center gap-3"
                   >
                     <span className="break-all">
-                      {SELLING.pilot.row(
+                      {SELLING.off.row(
                         siteAddress(site.handle),
                         site.status,
                         Boolean(site.sellerRef)
                       )}
                     </span>
                     <input type="hidden" name="siteId" value={site.id} />
-                    <input type="hidden" name="allowed" value="0" />
+                    <input type="hidden" name="allowed" value="1" />
                     <button type="submit" className={buttonClasses('outline')}>
-                      {SELLING.pilot.takeOut(site.handle)}
+                      {SELLING.off.turnOn(site.handle)}
                     </button>
                   </form>
                 </li>
@@ -430,13 +430,13 @@ export default async function StaffPage({ searchParams }: Props) {
             </ul>
           )}
           <form action={allowSelling} className="flex flex-col gap-3">
-            <input type="hidden" name="allowed" value="1" />
+            <input type="hidden" name="allowed" value="0" />
             <div className="flex flex-col gap-2">
-              <label htmlFor="pilot-handle" className="font-semibold">
-                {SELLING.pilot.addLabel}
+              <label htmlFor="selling-off-handle" className="font-semibold">
+                {SELLING.off.addLabel}
               </label>
               <input
-                id="pilot-handle"
+                id="selling-off-handle"
                 name="handle"
                 required
                 autoComplete="off"
@@ -447,7 +447,7 @@ export default async function StaffPage({ searchParams }: Props) {
               type="submit"
               className={buttonClasses('outline', 'self-start')}
             >
-              {SELLING.pilot.add}
+              {SELLING.off.add}
             </button>
           </form>
         </div>
@@ -457,7 +457,7 @@ export default async function StaffPage({ searchParams }: Props) {
               <li key={`${flip.at}-${flip.switch}-${flip.handle ?? ''}`}>
                 {flip.switch === 'ops_flags.selling'
                   ? SELLING.log.selling(Boolean(flip.value))
-                  : SELLING.log.pilot(flip.handle ?? null, Boolean(flip.value))}
+                  : SELLING.log.page(flip.handle ?? null, Boolean(flip.value))}
                 , {when(flip.at)}, by {flip.actor}
               </li>
             ))}

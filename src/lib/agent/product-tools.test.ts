@@ -224,8 +224,9 @@ before(async () => {
     assert.ok(await siteStore(db, { workspaceId: ws }).create(handle));
     const site = await siteStore(db, { workspaceId: ws }).current();
     assert.ok(site);
-    if (ws !== NOT_PILOT)
-      assert.ok(await setSellingAllowed(db, site.id, true, 'staff-test'));
+    // New pages may sell; staff turned selling off for this one.
+    if (ws === NOT_PILOT)
+      assert.ok(await setSellingAllowed(db, site.id, false, 'staff-test'));
   }
   process.env.SELLING = 'on';
 });

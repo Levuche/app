@@ -770,9 +770,10 @@ export function siteStore(
           db.prepare(FREE_HELD).bind(new Date().toISOString()),
           db
             // Tag links starts on for new pages (#459, D3); pages made
-            // before keep their choice.
+            // before keep their choice. Selling is open to every page
+            // (#186, migration 0050): staff can still turn it off for one.
             .prepare(
-              'INSERT INTO sites (id, workspace_id, tag_links) VALUES (?1, ?2, 1)'
+              'INSERT INTO sites (id, workspace_id, tag_links, selling_allowed) VALUES (?1, ?2, 1, 1)'
             )
             .bind(id, workspaceId),
           db

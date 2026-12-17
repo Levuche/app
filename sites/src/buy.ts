@@ -148,7 +148,7 @@ export async function versionSales(
   return new Map(results.map(({ blockId, ...card }) => [blockId, card]));
 }
 
-/** The page's own switch (sites.selling_allowed): in the pilot. */
+/** The page's own switch (sites.selling_allowed): staff haven't turned it off. */
 async function sellingAllowed(db: D1Database, siteId: string) {
   const row = await db
     .prepare('SELECT selling_allowed AS allowed FROM sites WHERE id = ?1')

@@ -4,8 +4,9 @@
  * 1. `SELLING`, the deploy's setting: "on" where selling is built in.
  * 2. `ops_flags.selling`, the team's kill switch, flipped on the staff
  *    screen with no deploy: off, no page takes orders.
- * 3. `sites.selling_allowed`, the page's own switch: on for pages in the
- *    pilot.
+ * 3. `sites.selling_allowed`, the page's own switch: on for every page
+ *    unless staff turned selling off for it (the pilot ended with
+ *    migration 0050; new pages start with it on).
  *
  * sellingOpen needs all three: only then does a page take orders.
  * sellingVisible needs the first and third: the page shows selling
@@ -101,7 +102,7 @@ export async function setKillSwitch(
 }
 
 /**
- * Puts a page in the pilot or takes it out (staff only), keeping who did
+ * Turns selling off for a page or back on (staff only), keeping who did
  * it. False for a site that doesn't exist or is deleted.
  */
 export async function setSellingAllowed(
@@ -137,14 +138,15 @@ export interface SellingPage {
   sellerRef: string | null;
 }
 
-/** The pages in the pilot, for the staff screen. */
-export async function sellingPages(db: D1Database): Promise<SellingPage[]> {
+/** The pages staff turned selling off for, for the staff screen. */
+export async function sellingOffPages(db: D1Database): Promise<SellingPage[]> {
   return (
     await db
       .prepare(
         `SELECT s.id, h.handle, s.status, s.seller_ref AS sellerRef
          FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
-         WHERE s.selling_allowed = 1 ORDER BY h.handle`
+         WHERE s.selling_allowed = 0 AND s.status != 'deleted'
+         ORDER BY h.handle`
       )
       .all<SellingPage>()
   ).results;

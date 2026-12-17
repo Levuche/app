@@ -421,7 +421,8 @@ buyer address starts nothing. Our own `BUY_LIMITER` (10 a minute per page
 and address) runs first; Buildbase's 429 `GUEST_CHECKOUT_LIMITED` shows the
 buyer the busy state with Try again.
 
-No page sells to a buyer in the EU or the UK, or to one whose country
+No page sells to a buyer in the EU or the UK (the Isle of Man and Monaco
+included, as they share the UK's and France's VAT), or to one whose country
 Cloudflare can't tell: the buy page says it isn't sold there and starts no
 checkout. The list is `BLOCKED_BUYER_COUNTRIES` in
 `src/lib/selling/buyer-countries.ts`; add a country code there to keep out
@@ -432,7 +433,7 @@ selling page can't publish without that email.
 
 The Worker needs, per deploy:
 
-- `SELLING` set to `on`, and the kill switch and the page's pilot flag on
+- `SELLING` set to `on`, and the kill switch and the page's own switch on
   (the same switches as the app).
 - The secret `BUILDBASE_API_TOKEN` (the org key, `<orgId>:<secret>`). Its
   API role must **create** `marketplace_orders` to start guest checkouts

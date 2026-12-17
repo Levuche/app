@@ -4,8 +4,8 @@ import { expectNoA11yViolations } from './a11y';
 import { WEBSITE } from './website';
 
 // Selling's switches (#186) against the stand-in Buildbase server and a
-// local D1: a page shows selling sections in Add a section only once staff
-// put it in the selling pilot (sites.selling_allowed, with SELLING=on in
+// local D1: every page shows selling sections in Add a section unless staff
+// turned selling off for it (sites.selling_allowed, with SELLING=on in
 // e2e/e2e.env), its Featured product picks one of the page's products
 // (#188) and goes on sale with the sale card (#189), and the kill switch
 // flips on the staff screen. Skipped on
@@ -70,11 +70,11 @@ async function openAddSection(page: Page, id: string) {
   return page.getByRole('dialog', { name: 'Add a section', exact: true });
 }
 
-test('selling sections show only for a page in the selling pilot', async ({
+test('selling sections show unless staff turned selling off for the page', async ({
   page,
   request,
 }) => {
-  // The whole path, pilot to Put on sale and back out, signs in four
+  // The whole path, off and on to Put on sale and off again, signs in four
   // times and reloads the editor four: more than the 30 seconds one step
   // needs.
   test.setTimeout(90_000);
@@ -83,21 +83,37 @@ test('selling sections show only for a page in the selling pilot', async ({
   await signInAs(page, creator);
   const id = await makeSite(page, 'Pilot shop', handle);
 
-  // Out of the pilot: no selling sections.
+  // A new page may sell: Add a section lists Featured product.
   let sheet = await openAddSection(page, id);
+  await expect(sheet.locator('[data-section="featured-pack"]')).toHaveCount(1);
+
+  // Staff turn selling off for it: no selling sections.
+  await signInAs(page, STAFF);
+  await page.goto('/staff');
+  await page.getByLabel('Page address to turn selling off for').fill(handle);
+  await page
+    .getByRole('button', { name: 'Turn selling off for this page' })
+    .click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Selling is off for that page.'
+  );
+  await expect(page.locator(`[data-selling-off="${handle}"]`)).toBeVisible();
+  await expectNoA11yViolations(page);
+  await signInAs(page, creator);
+  sheet = await openAddSection(page, id);
   await expect(sheet.locator('[data-section-picker]')).toBeVisible();
   await expect(sheet.locator('[data-section="featured-pack"]')).toHaveCount(0);
 
-  // Staff put the page in the pilot.
+  // And back on.
   await signInAs(page, STAFF);
   await page.goto('/staff');
-  await page.getByLabel('Page address to add').fill(handle);
-  await page.getByRole('button', { name: 'Add to the pilot' }).click();
+  await page
+    .getByRole('button', { name: `Turn selling back on for ${handle}` })
+    .click();
   await expect(page.getByRole('status').first()).toHaveText(
-    'That page is in the selling pilot.'
+    'Selling is back on for that page.'
   );
-  await expect(page.locator(`[data-pilot="${handle}"]`)).toBeVisible();
-  await expectNoA11yViolations(page);
+  await expect(page.locator(`[data-selling-off="${handle}"]`)).toHaveCount(0);
 
   // Now Add a section lists Featured product, and adds it (#188).
   await signInAs(page, creator);
@@ -270,12 +286,15 @@ test('selling sections show only for a page in the selling pilot', async ({
   );
   await expectNoA11yViolations(page);
 
-  // Taken out again, the page shows none.
+  // With selling turned off again, the page shows none.
   await signInAs(page, STAFF);
   await page.goto('/staff');
-  await page.getByRole('button', { name: `Take ${handle} out` }).click();
+  await page.getByLabel('Page address to turn selling off for').fill(handle);
+  await page
+    .getByRole('button', { name: 'Turn selling off for this page' })
+    .click();
   await expect(page.getByRole('status').first()).toHaveText(
-    'That page is out of the selling pilot.'
+    'Selling is off for that page.'
   );
   await signInAs(page, creator);
   sheet = await openAddSection(page, id);
@@ -293,11 +312,12 @@ test('staff flip the kill switch, and it is logged', async ({ page }) => {
     await page
       .getByRole('button', {
         name: to === 'on' ? 'Turn selling on' : 'Turn selling off',
+        exact: true,
       })
       .click();
     await expect(page.getByRole('status').first()).toHaveText(
       to === 'on'
-        ? 'Selling is on: pages in the pilot take orders again.'
+        ? 'Selling is on: every page that finished Start selling takes orders again.'
         : 'Selling is off: no page takes orders until it’s turned on.'
     );
     await expect(
