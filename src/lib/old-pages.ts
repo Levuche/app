@@ -1,0 +1,137 @@
+/*
+ * Old pages draw exactly as before (app#1140). Free fonts changed how a
+ * page's fonts are read, so this draws pages saved before them (every ui
+ * example page, every ready-made look, every font from the Design tab's old
+ * lists, an uploaded font and section heading fonts from the old list) and
+ * gives a fingerprint of each drawing. old-pages.test.ts compares them with
+ * old-pages.snapshot.json, which was drawn by the app before free fonts
+ * (Levuche/app dev at the start of the custom fonts work, with @levuche/ui
+ * v0.28.0).
+ *
+ * To draw the snapshot again from older code, put this file in that copy
+ * of the app and run `node scripts/old-pages-snapshot.ts` there. Only add
+ * pages here, never change one, or the comparison stops meaning anything.
+ */
+import { createHash } from 'node:crypto';
+import { createElement, type ComponentType, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import * as ui from '@levuche/ui';
+import { readyProps } from './blocks.ts';
+import * as design from './design.ts';
+import { appUrl } from './site.ts';
+
+type Section = { type: string; props: Record<string, unknown> };
+type Theme = Record<string, unknown>;
+
+/** How a page's design becomes the theme it's drawn with. */
+export type ThemeOf = (
+  page: design.PageDesign,
+  sections: readonly Section[]
+) => Theme;
+
+/** A section as the live page draws it. */
+function section(block: Section, index: number): ReactNode {
+  const info = ui.blockInfo(block.type);
+  if (!info) return null;
+  const component = (ui as unknown as Record<string, ComponentType>)[
+    info.component
+  ];
+  if (!component) return null;
+  const ready = readyProps(block.type, block.props);
+  const props = ready.missing.length ? block.props : ready.props;
+  return createElement(component, { key: index, ...props } as never);
+}
+
+/** A page drawn: its theme around its sections. */
+function draw(theme: Theme, sections: readonly Section[]): string {
+  return renderToStaticMarkup(
+    createElement(
+      ui.CreatorTheme as ComponentType<{ theme: Theme; children?: ReactNode }>,
+      { theme },
+      sections.map(section)
+    )
+  );
+}
+
+const fingerprint = (text: string) =>
+  createHash('sha256').update(text).digest('hex').slice(0, 16);
+
+/** An uploaded font, as the app keeps one. */
+const UPLOADED = {
+  family: 'Brand Sans',
+  src: `${appUrl}/fonts/11111111-1111-4111-8111-111111111111.woff2`,
+  format: 'woff2',
+  weight: 100,
+  weightTo: 900,
+  style: 'normal',
+} as const;
+
+/**
+ * Every old page, by name, with the fingerprint of its drawing and of what
+ * the Design tab offers it.
+ */
+export function oldPageFingerprints(themeOf: ThemeOf): Record<string, string> {
+  const found: Record<string, string> = {};
+  const examples = ui.EXAMPLES as unknown as {
+    slug: string;
+    category: string;
+    theme: string;
+    blocks: Section[];
+  }[];
+  // Every ui example page, drawn from its own theme as written.
+  for (const example of examples) {
+    const theme = ui.exampleTheme(example) as Theme;
+    found[`example ${example.category}/${example.slug}`] = fingerprint(
+      draw(theme, example.blocks)
+    );
+  }
+  // The app's designs, read as a saved page is, around one example's
+  // sections and a section heading font from each old list entry.
+  const sample = examples[0]!.blocks.slice(0, 6);
+  const page = (name: string, saved: unknown, sections = sample) => {
+    const read = design.readDesign(saved);
+    found[`design ${name}`] = fingerprint(
+      draw(themeOf(read, sections), sections)
+    );
+    found[`preloads ${name}`] = fingerprint(
+      JSON.stringify(design.pageFontPreloads(read))
+    );
+    found[`choices ${name}`] = fingerprint(
+      JSON.stringify(
+        design
+          .designFontChoices(read)
+          .filter((one) => !(one as { catalogue?: true }).catalogue)
+      )
+    );
+  };
+  page('never picked a look', {});
+  for (const look of Object.keys(ui.SITE_LOOKS))
+    page(`look ${look}`, design.lookDesign(look as never));
+  for (const font of design.DESIGN_FONTS) {
+    page(`words ${font.id}`, design.withBodyFont({}, font.id));
+    page(
+      `headings ${font.id}`,
+      design.withHeadingFont(design.lookDesign('paper'), font.id)
+    );
+  }
+  page('a font list typed before', { font: "'Sora', Georgia, serif" });
+  page('a heading font list typed before', {
+    headingFont: "'Iowan Old Style', Georgia, serif",
+    font: 'system-ui, sans-serif',
+  });
+  const uploaded = design.withHeadingFont(
+    design.withBodyFont(design.withOwnFont({}, UPLOADED), 'Brand Sans'),
+    'Brand Sans'
+  );
+  page('an uploaded font', uploaded);
+  for (const font of ui.SITE_FONTS)
+    page(
+      `section heading font ${font.id}`,
+      design.lookDesign('soft'),
+      sample.map((block) => ({
+        ...block,
+        props: { ...block.props, headingFont: font.stack },
+      }))
+    );
+  return found;
+}
