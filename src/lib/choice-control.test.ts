@@ -56,7 +56,9 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     showWhen: 'group',
     space: 'group',
     presence: 'group',
-    // The font list is long, so it keeps the browser's list (C11).
+    // The font lists are long, so they keep the browser's list (C11); the
+    // editor draws them as the font picker (app#1138).
+    font: 'select',
     headingFont: 'select',
     highlightColor: 'colour',
     hideOn: 'many',

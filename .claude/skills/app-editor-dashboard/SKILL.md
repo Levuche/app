@@ -1007,8 +1007,18 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   Bold's, would otherwise stay on headings; `designFont` matches font and
   display, so Bold reads as "Heavy and plain"; ids reach agents'
   `set_design` too). C11 replaced the font tiles with `FontFields`
-  (`font-fields.tsx`, `[data-design-type]`): Headings and Words selects
-  over ui's `SITE_FONTS` and "Your fonts", Text size radios, and "Your own
+  (`font-fields.tsx`, `[data-design-type]`): Headings, Words set apart and
+  Words are `FontPicker`s (app#1138; `[data-font-field]` on each row) over
+  ui's `SITE_FONTS`, the free catalogue and "Your fonts", with the Pairs
+  tab on Headings and Words (`withFontPair`). A catalogue pick is saved as
+  its `g:<id>` reference (`fontStackFor`, `isDesignFontValue` in
+  `readDesign`); device and uploaded fonts stay font lists, so older
+  designs read the same. A section's `font` and `headingFont` (Style) are
+  choices over device lists and `g:` references (`sectionFont` in
+  `blocks.ts`), drawn as `FontControl` (`settings/font.tsx`); the editor
+  gives it the page's free fonts through `PageFonts`
+  (`pageCatalogueFonts` in `src/lib/page-fonts.ts`) so it stops at 20
+  families. Then Text size radios, and "Your own
   fonts" (upload through `fontUploader`, a POST of the raw file to
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;

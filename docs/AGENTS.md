@@ -299,6 +299,15 @@ one, so a call sent twice keeps one face. `set_design` then picks it by name
 as `body_font`, `heading_font` or `highlight_font`, as it picks a font
 from `font_list`. A font nothing uses is swept as a picture is.
 
+Free fonts (app#1138) come from the catalogue Levuche serves itself
+(`docs/FONTS.md`): `get_design` lists them in `catalogue_fonts` as `g:<id>`
+references, with their kind and the letters they draw, and ready-made pairs
+in `font_pairs`. `body_font`, `heading_font` and `highlight_font` take a
+reference, and `font_pair` sets a pair's heading and body fonts at once. A
+section's `font` and `headingFont` take a device font's list or a reference;
+`add_section` and `update_section` refuse settings that would give a page
+more than 20 free font families.
+
 Words set apart (a section's highlight; `*words*` in a title aren't read, #519) take a
 font (`highlight_font`) and a colour (`highlight_colour`) of their own in
 `set_design`, apart from the headings. The colour must read on the page as

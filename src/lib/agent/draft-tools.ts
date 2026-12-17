@@ -50,6 +50,11 @@ import {
 import { SELLING_CHOICES } from '../section-menu.ts';
 import { readDesign } from '../design.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
+import {
+  fontLimitProblem,
+  pageCatalogueFonts,
+  sectionCatalogueFonts,
+} from '../page-fonts.ts';
 import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
@@ -562,6 +567,28 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   },
 });
 
+/**
+ * Refuses a section's settings that would give its page more free font
+ * families than it can load (app#1138): the design's, the other sections'
+ * and these.
+ */
+async function checkFontLimit(
+  site: Site,
+  pageId: string,
+  props: Record<string, unknown>,
+  sectionId?: string
+) {
+  if (!sectionCatalogueFonts(props).length) return;
+  const design = readDesign(await site.store.theme(site.site.id));
+  const others = (await site.store.blocks(pageId)).filter(
+    (one) => one.id !== sectionId
+  );
+  const problem = fontLimitProblem(
+    pageCatalogueFonts(design, [...others, { props }])
+  );
+  if (problem) throw new McpToolError(problem, { code: 'invalid_arguments' });
+}
+
 export const addSection = defineMcpTool<never, AgentContext>({
   name: 'add_section',
   title: 'Add a section to a page draft',
@@ -617,6 +644,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
       sentSettings(settings),
       newBlockProps(kind)
     );
+    await checkFontLimit(site, page.id, saved);
     // A link card or player reads its link, as a pasted one does.
     const read = await fillFromLink(ctx, site.site.id, kind, saved);
     const block = await site.store.addBlock(page.id, kind, read.props);
@@ -705,6 +733,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
       sentSettings(settings),
       block.props
     );
+    await checkFontLimit(site, pageId, saved, block.id);
     // Saved only over the version just read, so a change the creator made
     // a moment ago isn't overwritten without a word.
     const result = await site.store.updateBlockIf(

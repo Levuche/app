@@ -9,7 +9,7 @@ const { fontUrl, isFontAddress, readFontFile, readFontFormat } =
   await import('./fonts.ts');
 const { appUrl } = await import('./site.ts');
 const { blockPanel } = await import('./blocks.ts');
-const { SITE_FONTS } = await import('@levuche/ui');
+const { FONT_CATALOGUE, SITE_FONTS } = await import('@levuche/ui');
 
 const be16 = (n: number) => [(n >> 8) & 0xff, n & 0xff];
 const be32 = (n: number) => [
@@ -156,12 +156,20 @@ test('a section picks its own heading font from the list, or keeps the page’s'
   assert.equal(field.type, 'choice');
   assert.equal(field.label, 'Heading font');
   assert.equal(field.default, undefined);
-  assert.deepEqual(
-    field.options,
-    SITE_FONTS.map((font) => font.stack)
+  // Device fonts as their lists, as saved before, then the free catalogue
+  // as references (app#1138).
+  assert.deepEqual(field.options, [
+    ...SITE_FONTS.map((font) => font.stack),
+    ...FONT_CATALOGUE.map((family) => `g:${family.id}`),
+  ]);
+  const labels = field.optionLabels as Record<string, string>;
+  assert.equal(labels[SITE_FONTS[0].stack], SITE_FONTS[0].label);
+  assert.equal(labels['g:inter'], 'Inter');
+  // The section's own font for words is picked the same way.
+  const font = blockPanel('text-block')?.look.find(
+    (one) => one.name === 'font'
   );
-  assert.equal(
-    (field.optionLabels as Record<string, string>)[SITE_FONTS[0].stack],
-    SITE_FONTS[0].label
-  );
+  assert.ok(font);
+  assert.equal(font.label, 'Font');
+  assert.deepEqual(font.type === 'choice' && font.options, field.options);
 });

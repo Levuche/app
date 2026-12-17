@@ -1,4 +1,7 @@
 import {
+  catalogueFamily,
+  catalogueFontKind,
+  FONT_CATALOGUE,
   cleanFontFaces,
   cleanPageBackground,
   cleanSizing,
@@ -14,6 +17,7 @@ import {
   isSafeColor,
   isSafeFont,
   lookTheme,
+  parseFontRef,
   MAX_FONT_FACES,
   MAX_SITE_CSS,
   DEFAULT_FADE_STRENGTH,
@@ -454,7 +458,7 @@ export function readDesign(raw: unknown): PageDesign {
     'highlightFont',
   ] as const) {
     const value = raw[key];
-    if (typeof value === 'string' && isSafeFont(value)) design[key] = value;
+    if (isDesignFontValue(value)) design[key] = value;
   }
   // A colour for words set apart (the Gui Paulino rebuild), as a plain
   // colour code.
@@ -731,14 +735,40 @@ export function withFont(design: PageDesign, id: DesignFontId): PageDesign {
  * headings follow the page's font, at the size every page had.
  */
 
-/** A font a design can use: one from the list, or one the creator uploaded. */
+/**
+ * A font a design can use: one from the list of device fonts, a family
+ * from the free catalogue (app#1138) or one the creator uploaded.
+ */
 export type DesignFontChoice = {
-  /** A SITE_FONTS id, or an uploaded font's name. */
+  /** A SITE_FONTS id, `g:<id>` for a catalogue family, or an uploaded font's name. */
   id: string;
   label: string;
   stack: string;
   own: boolean;
+  /** Set for a family from the free catalogue. */
+  catalogue?: true;
 };
+
+/**
+ * The catalogue family a font value names, when it's a `g:` reference to
+ * one that exists.
+ */
+export function catalogueFontOf(value: unknown) {
+  const ref = parseFontRef(value);
+  return ref?.kind === 'catalogue' ? catalogueFamily(ref.id) : undefined;
+}
+
+/**
+ * Whether a saved font value can stay: a safe font list, as every design
+ * saved before references has, or a `g:` reference to a catalogue family
+ * that exists. A reference to one that doesn't is dropped, so the words
+ * take the font around them.
+ */
+export function isDesignFontValue(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (/^[a-z]:/.test(value)) return Boolean(catalogueFontOf(value));
+  return isSafeFont(value);
+}
 
 /** The families of the fonts the creator uploaded, in the order added. */
 export function ownFontNames(design: PageDesign): string[] {
@@ -760,24 +790,37 @@ export function designFontChoices(design: PageDesign): DesignFontChoice[] {
       stack: siteFontStack(name),
       own: true,
     })),
+    ...FONT_CATALOGUE.map((family) => ({
+      id: `g:${family.id}`,
+      label: family.family,
+      stack: siteFontStack(family.family, catalogueFontKind(family)),
+      own: false,
+      catalogue: true as const,
+    })),
   ];
 }
 
-/** The font list for a choice: a SITE_FONTS id or an uploaded font's name. */
+/**
+ * What a design saves for a choice: a SITE_FONTS id or an uploaded font's
+ * name as its font list, as before; a catalogue family as its `g:`
+ * reference, which ui draws and loads (ui#463).
+ */
 export function fontStackFor(
   design: PageDesign,
   choice: string
 ): string | undefined {
   const listed = siteFont(choice);
   if (listed) return listed.stack;
+  if (catalogueFontOf(choice)) return choice;
   return ownFontNames(design).includes(choice)
     ? siteFontStack(choice)
     : undefined;
 }
 
-/** Which choice a font list is, if it's one of the design's choices. */
+/** Which choice a saved font is, if it's one of the design's choices. */
 function choiceOf(design: PageDesign, stack: string | undefined) {
   if (!stack) return undefined;
+  if (catalogueFontOf(stack)) return stack;
   const listed = SITE_FONTS.find((one) => one.stack === stack);
   if (listed) return listed.id;
   const family = firstFontFamily(stack);
@@ -833,6 +876,36 @@ export function withHeadingFont(
   const stack = fontStackFor(design, choice);
   if (!stack) return design;
   return { ...next, headingFont: stack, displayFont: stack };
+}
+
+/**
+ * The design with a ready-made pair from the catalogue (app#1138): the
+ * pair's heading family for headings and its other family for words.
+ * Unchanged when either family doesn't exist.
+ */
+export function withFontPair(
+  design: PageDesign,
+  pair: { heading: string; text: string }
+): PageDesign {
+  const heading = `g:${pair.heading}`;
+  const text = `g:${pair.text}`;
+  if (!catalogueFontOf(heading) || !catalogueFontOf(text)) return design;
+  return withHeadingFont(withBodyFont(design, text), heading);
+}
+
+/** The catalogue families the design's own fonts name, each once. */
+export function designCatalogueFonts(design: PageDesign): string[] {
+  const found: string[] = [];
+  for (const value of [
+    design.font,
+    design.displayFont,
+    design.headingFont,
+    design.highlightFont,
+  ]) {
+    const family = catalogueFontOf(value);
+    if (family && !found.includes(family.id)) found.push(family.id);
+  }
+  return found;
 }
 
 /** The design at another text size; normal is every page's own. */

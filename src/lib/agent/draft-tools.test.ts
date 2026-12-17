@@ -439,6 +439,70 @@ test('when a section appears and how its items appear reach get_section_schema a
   );
 });
 
+test('a section takes free fonts, up to the page’s limit (app#1138)', async () => {
+  const { FONT_CATALOGUE, SITE_FONTS } = await import('@levuche/ui');
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Fonts', font: 'g:inter', headingFont: 'g:lora' },
+  });
+  assert.equal(added.section.settings.font, 'g:inter');
+  assert.equal(added.section.settings.headingFont, 'g:lora');
+  // A device font stays a font list, as before.
+  const device = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { font: SITE_FONTS[1].stack },
+  });
+  assert.equal(device.section.settings.font, SITE_FONTS[1].stack);
+  // A family that doesn't exist, or a typed font list, is refused.
+  for (const font of ['g:no-such-font', "'Comic Sans', cursive"])
+    await fails(
+      updateSection,
+      {
+        site_id: MINE,
+        section_id: added.section.section_id,
+        settings: { font },
+      },
+      'invalid_settings'
+    );
+
+  // Up to 20 families on a page: 19 more, then one too many.
+  const ids = FONT_CATALOGUE.map((family) => family.id).filter(
+    (id) => id !== 'lora'
+  );
+  const more: string[] = [];
+  for (let at = 0; at < 19; at += 2) {
+    const one = await call<{ section: Section }>(addSection, {
+      site_id: MINE,
+      type: 'section-heading',
+      settings: {
+        title: `Fonts ${at}`,
+        font: `g:${ids[at]}`,
+        ...(at + 1 < 19 ? { headingFont: `g:${ids[at + 1]}` } : {}),
+      },
+    });
+    more.push(one.section.section_id);
+  }
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { font: `g:${ids[19]}` },
+    },
+    'invalid_arguments'
+  );
+  // A family the page already uses is fine.
+  await call(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { font: `g:${ids[0]}` },
+  });
+  for (const id of [added.section.section_id, ...more])
+    await call(removeSection, { site_id: MINE, section_id: id });
+});
+
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {
   type Property = {
     maxLength?: number;
