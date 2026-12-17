@@ -32,8 +32,15 @@ export const bb = BuildBase({
   getSessionId: sessionId,
 });
 
-/** Who each session is, for a few seconds (src/lib/session-memo.ts). */
-const profiles = sessionMemo<IUserProfile>({ name: 'profiles' });
+/**
+ * Who each session is, for a few seconds (src/lib/session-memo.ts). Never a
+ * guest: a guest who gives an email (#1111) is an account at once, and the
+ * checkout they go on to must not see the guest still.
+ */
+const profiles = sessionMemo<IUserProfile>({
+  name: 'profiles',
+  keep: (profile) => !profile.isAnonymous,
+});
 
 /**
  * The signed-in person, checked with Buildbase on the server. The cookie
