@@ -6,12 +6,15 @@ import {
   buyerCountryOf,
 } from './buyer-countries.ts';
 
-test('the EU’s 27 countries and the UK are kept out, and no others', () => {
-  assert.equal(BLOCKED_BUYER_COUNTRIES.size, 28);
-  for (const country of ['DE', 'FR', 'IE', 'NL', 'MT', 'CY', 'GB'])
+test('only the EU, the UK, the Isle of Man and Monaco are kept out', () => {
+  assert.equal(BLOCKED_BUYER_COUNTRIES.size, 30);
+  for (const country of ['DE', 'FR', 'IE', 'MT', 'CY', 'GB', 'IM', 'MC'])
     assert.equal(buyerAllowed(country), false, country);
   // Near the EU but outside it, and the owner's open choice (#183): sold.
   for (const country of ['US', 'CA', 'NO', 'CH', 'IS', 'IN', 'BR', 'MX'])
+    assert.equal(buyerAllowed(country), true, country);
+  // Close by but outside the EU's and the UK's VAT areas: sold.
+  for (const country of ['JE', 'GG', 'GI', 'AX', 'AD', 'SM'])
     assert.equal(buyerAllowed(country), true, country);
 });
 
