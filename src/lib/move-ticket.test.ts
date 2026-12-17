@@ -74,10 +74,23 @@ test('a ticket moves the page into the account once', async () => {
   const token = await makeMoveTicket(db, ticket);
   const taken = await takeMoveTicket(db, token, 'user-real');
   assert.deepEqual(taken, { ok: true, ticket });
+  await db
+    .prepare(
+      `INSERT INTO draft_saves (site_id, what, user_id, via)
+       VALUES (?1, 'page', ?2, 'person')`
+    )
+    .bind(ticket.siteId, ticket.guestId)
+    .run();
   assert.equal(
     await moveGuestSite(db, ticket, 'ws-real', 'user-real'),
     'moved'
   );
+  // What they saved as a guest reads as theirs, not a former teammate's.
+  const saver = await db
+    .prepare('SELECT user_id FROM draft_saves WHERE site_id = ?1')
+    .bind(ticket.siteId)
+    .first<{ user_id: string }>();
+  assert.equal(saver?.user_id, 'user-real');
   assert.equal(await workspaceOf(ticket.siteId), 'ws-real');
   // The address came along.
   const handle = await db

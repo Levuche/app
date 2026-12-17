@@ -178,7 +178,8 @@ export async function movingHandle(db: D1Database, siteId: string) {
 /**
  * Moves the ticket's page into `toWorkspaceId`, owned by `ownerId`. The
  * page's badge now credits the new owner, and it is no longer a guest's
- * page, so the idle-guest cleanup (#1113) never frees it. Returns 'gone' when the page is
+ * page, so the idle-guest cleanup (#1113) never frees it. The guest's draft
+ * saves become the owner's, since they are the same person. Returns 'gone' when the page is
  * no longer an unpublished, non-showcase page in the guest's workspace.
  */
 export async function moveGuestSite(
@@ -206,6 +207,14 @@ export async function moveGuestSite(
        AND moved_to IS NULL`
     )
     .bind(ticket.siteId, toWorkspaceId, ticket.guestId)
+    .run();
+  // What they saved as a guest was theirs: without this, the editor and
+  // Publish call it "a former teammate's" change once the guest is gone.
+  await db
+    .prepare(
+      `UPDATE draft_saves SET user_id = ?3 WHERE site_id = ?1 AND user_id = ?2`
+    )
+    .bind(ticket.siteId, ticket.guestId, ownerId)
     .run();
   return 'moved';
 }
