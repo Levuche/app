@@ -73,7 +73,7 @@ function keep(workspaceId: string, progress: AskAgentProgress) {
 const step = 'text-app-body m-0 flex flex-col gap-3';
 const quietLine = 'text-lv-text-2 text-app-small m-0';
 const codeBox =
-  'bg-lv-surface-2 border-lv-line rounded-app-md text-app-small m-0 border px-3 py-2 break-all whitespace-pre-wrap';
+  'bg-lv-surface-2 border-lv-line rounded-app-md text-app-small m-0 border px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]';
 
 /**
  * The editor's Ask an AI agent (app: user's ask, 17 Dec 2026): a button in
@@ -209,8 +209,12 @@ export function AskAgent({
                       <button
                         type="button"
                         data-ask-agent-done={one.key}
+                        // The last step's own button (Publish) is the
+                        // main one there, so its Done stays quiet.
                         className={buttonClasses(
-                          done ? 'outline' : 'primary',
+                          done || index === ASK_AGENT_STEPS.length - 1
+                            ? 'outline'
+                            : 'primary',
                           'px-3'
                         )}
                         onClick={() => finish(one.key)}

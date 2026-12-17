@@ -50,11 +50,9 @@ test('Ask an AI agent walks through the steps and remembers them', async ({
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
   await page.reload();
+  // The phone's icon button says it in its name, the wider bar in words.
   await expect(openButton(page)).toHaveAccessibleName(
-    /Ask an AI agent|step 2 of 4/
-  );
-  await expect(page.locator('[data-ask-agent-count]:visible')).toHaveText(
-    /2 of 4/
+    /^Ask an AI agent.*2 of 4$/
   );
   await openButton(page).click();
   await expect(
