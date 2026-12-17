@@ -5,7 +5,7 @@ import { GRID_SCREENS } from '@levuche/ui';
 import { referralFrom } from '@/lib/affiliate-referral';
 import { bb, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
-import { siteStore } from '@/lib/db';
+import { ownCopyOf, siteStore, takenHandles } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import {
   exampleFrom,
@@ -18,9 +18,19 @@ import {
 import { DEFAULT_PAGE_FRAME } from '@/lib/page-layout';
 import { handleProblem, siteAddress } from '@/lib/handle';
 import { inspiredLook } from '@/lib/inspired-look';
-import { inspiredSource, inspiredStartFrom, likeFrom } from '@/lib/inspired';
+import {
+  inspiredName,
+  inspiredSource,
+  inspiredStartFrom,
+  likeFrom,
+} from '@/lib/inspired';
 import { isSellingBlock } from '@/lib/blocks';
-import { copyableShowcase, copyShowcase } from '@/lib/showcase-copy';
+import {
+  copyableShowcase,
+  copyShowcase,
+  showcaseHome,
+} from '@/lib/showcase-copy';
+import { quickHandles } from '@/lib/quick-copy';
 import { database, fileBucket } from '@/lib/sites';
 import { type StartingLayoutId, startingLayout } from '@/lib/starter';
 
@@ -31,6 +41,14 @@ export interface NewSiteState {
   /** From an example: a copy of it, or its look only (#582). */
   start?: ExampleStart;
   error?: string;
+  /** What was refused as taken, so a quick copy (#1110) can try again. */
+  taken?: 'handle' | 'name';
+}
+
+/** A page made: its workspace and site. */
+interface MadeSite {
+  workspaceId: string;
+  siteId: string;
 }
 
 /**
@@ -53,6 +71,18 @@ export async function createSite(
   form: FormData
 ): Promise<NewSiteState> {
   const user = await requireUser();
+  const made = await makeSite(user, form);
+  if (!('workspaceId' in made)) return made;
+  // A new page asks for its look first (#18), on the Brand tab's own
+  // controls, then goes on to the editor and its setup strip.
+  redirect(`/sites/${made.workspaceId}/brand?start=1`);
+}
+
+/** Make a page's work, shared by the form and the quick copy (#1110). */
+async function makeSite(
+  user: { id: string },
+  form: FormData
+): Promise<MadeSite | NewSiteState> {
   const name = String(form.get('name') ?? '').trim();
   const handle = String(form.get('handle') ?? '')
     .trim()
@@ -78,6 +108,7 @@ export async function createSite(
           code === 'BUSY'
             ? 'Your last page is still being made. Try again in a moment.'
             : 'You already have a page with that name. Pick another.',
+        ...(code === 'BUSY' ? {} : { taken: 'name' as const }),
       };
     if (status === 402 || status === 403)
       return {
@@ -109,7 +140,11 @@ export async function createSite(
     });
   if (!site) {
     await bb.workspace.delete(workspaceId);
-    return { ...typed, error: `${siteAddress(handle)} is taken. Try another.` };
+    return {
+      ...typed,
+      error: `${siteAddress(handle)} is taken. Try another.`,
+      taken: 'handle',
+    };
   }
   if (showcase)
     await copyShowcase(db, await fileBucket(), store, {
@@ -147,7 +182,66 @@ export async function createSite(
       for (const screen of GRID_SCREENS)
         await store.saveLayout(home.id, screen, arranged[screen]);
   }
-  // A new page asks for its look first (#18), on the Brand tab's own
-  // controls, then goes on to the editor and its setup strip.
-  redirect(`/sites/${workspaceId}/brand?start=1`);
+  return { workspaceId, siteId: site.id };
+}
+
+/** What a quick copy answers when it can't make the page. */
+export interface QuickCopyState {
+  error?: string;
+}
+
+/**
+ * Makes a page as a copy of a permanent showcase at once (#1110, from
+ * /new?showcase=<token>&quick=1): named after the example, with a
+ * generated free address (`mom-k3f9`), then opens the editor on it. A
+ * second tap or a reload opens the copy this person already made from
+ * that showcase instead of making another. Anything but a permanent
+ * showcase goes back to the usual Make a page screen. The browser sends
+ * the affiliate code it kept (`ref`, `refAt`), as the form does.
+ */
+export async function quickCopy(
+  _: QuickCopyState,
+  form: FormData
+): Promise<QuickCopyState> {
+  const user = await requireUser();
+  const token = form.get('showcase');
+  const db = await database();
+  const showcase = await copyableShowcase(db, token);
+  if (!showcase || typeof token !== 'string') redirect('/new');
+  const existing = await ownCopyOf(db, user.id, showcase.siteId);
+  if (existing) redirect(`/sites/${existing}/edit`);
+
+  const home = showcaseHome(showcase.draft);
+  const named = home ? inspiredName(home, showcase.handle) : showcase.handle;
+  let name = named.replace(/^@/, '').slice(0, 56) || 'My page';
+  // Two rounds of a few generated addresses: the database still decides.
+  for (let round = 0; round < 2; round++) {
+    const handles = quickHandles(showcase.handle);
+    const taken = await takenHandles(db, handles);
+    for (const handle of handles.filter((h) => !taken.has(h)).slice(0, 3)) {
+      const attempt = new FormData();
+      attempt.set('name', name);
+      attempt.set('handle', handle);
+      attempt.set('showcase', token);
+      for (const key of ['ref', 'refAt']) {
+        const value = form.get(key);
+        if (typeof value === 'string') attempt.set(key, value);
+      }
+      const made = await makeSite(user, attempt);
+      if ('workspaceId' in made) {
+        await siteStore(db, { workspaceId: made.workspaceId }).setCopiedFrom(
+          made.siteId,
+          showcase.siteId,
+          user.id
+        );
+        // `made=1`: the editor counts the new page (site_created).
+        redirect(`/sites/${made.workspaceId}/edit?made=1`);
+      }
+      // They already have a page with that name: the copy gets a number.
+      if (made.taken === 'name')
+        name = `${named.replace(/^@/, '').slice(0, 54)} ${round + 2}`;
+      else if (made.taken !== 'handle') return { error: made.error };
+    }
+  }
+  return { error: 'We couldn’t make your page just now. Try again.' };
 }

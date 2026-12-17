@@ -834,6 +834,12 @@ page starts using classes from a new app component, add that file to the
   `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Keep the
   `showcase_permanent = 1 AND showcase_removed_at IS NULL` check in
   `findSite` if you touch it, or every showcase leaks.
+- Make a page like this on a permanent showcase is a quick copy (#1110):
+  `/new?showcase=<token>&quick=1` makes the page at once (`quickCopy` in
+  `new/actions.ts`, sharing `makeSite` with the form) and a second visit
+  opens the same copy (`ownCopyOf`, by the person's own Buildbase id). Build
+  any new link to it with `quickCopyHref` (`src/lib/quick-copy.ts`), which
+  keeps only `utm_*` and `ref`.
 - A plain form POST (one that works without a script) can't use the SDK's
   `refuseCrossSiteAuthPost`: it answers "Content-Type must be
   application/json". Use `refuseCrossSiteFormPost` in

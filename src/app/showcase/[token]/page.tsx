@@ -21,6 +21,7 @@ import { isStaff } from '@/lib/staff';
 import { UNDO_MINUTES } from '@/lib/showcase';
 import { UNDO_COOKIE } from '@/lib/undo-cookie';
 import { cookies } from 'next/headers';
+import { quickCopyHref } from '@/lib/quick-copy';
 
 type Props = {
   params: Promise<{ token: string }>;
@@ -218,9 +219,10 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
           </p>
           <p className="m-0">{words.notRunBy}</p>
           {found.permanent ? (
-            // Anyone may start their own page as a copy of an example.
+            // Anyone may start their own page as a copy of an example, made
+            // at once (#1110), keeping the visit's utm tags and ref.
             <a
-              href={`/new?showcase=${token}`}
+              href={quickCopyHref(token, query)}
               data-showcase-copy
               className={buttonClasses('primary')}
             >
