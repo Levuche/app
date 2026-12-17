@@ -94,8 +94,10 @@ your registrar afterwards.
   Cloudflare says, it names the problem.
 - **"Already connected to another Levuche page".** Remove it from the
   other page first, then add it here.
-- **Own domains aren't open.** They aren't switched on for this address
-  yet. Write to us and we'll tell you when.
+- **"Own domains aren't open on this address yet."** You see this in a
+  copy of Levuche that isn't set up for own domains, such as a test copy.
+  On app.levuche.com, the owner and admins of any page that has been bought
+  can add one. If you see this message there, write to us.
 
 ## Who can do what
 
