@@ -22,7 +22,8 @@ import {
   readClip,
   type ClipType,
 } from './clips.ts';
-import { MAX_FONT_BYTES, MAX_SITE_FONTS, readFontFormat } from './fonts.ts';
+import { readFontInfo, type FontInfo } from './font-meta.ts';
+import { MAX_FONT_BYTES, MAX_SITE_FONTS } from './fonts.ts';
 import {
   isPictureType,
   MAX_PICTURE_BYTES,
@@ -372,28 +373,48 @@ export interface StoredFont {
   siteId: string;
   format: FontFormat;
   bytes: number;
+  /** What the file says about itself (app#1146). */
+  info: FontInfo;
 }
 
 export type KeepFontResult =
   | { font: StoredFont }
-  | { error: 'wrong-type' | 'too-big' | 'too-many' | 'full' };
+  | {
+      error:
+        | 'wrong-type'
+        | 'broken'
+        | 'restricted'
+        | 'too-big'
+        | 'too-many'
+        | 'full';
+    };
 
 /**
- * Keeps a font file for a site (C11): once its first bytes read as a WOFF2,
- * WOFF, TrueType or OpenType file, no bigger than MAX_FONT_BYTES, while the
- * site keeps fewer than MAX_SITE_FONTS and has room. The name it goes by is
- * the theme's, checked there; nothing here reads or keeps one.
+ * Keeps a font file for a site (C11): once it reads as a WOFF2, WOFF,
+ * TrueType or OpenType file whose tables say what it is and whose maker
+ * lets it be embedded (font-meta.ts, app#1146), no bigger than
+ * MAX_FONT_BYTES, while the site keeps fewer than MAX_SITE_FONTS and has
+ * room. Its row keeps what the file says (family, weights, style, axes,
+ * scripts) and, for an upload, who ticked that they may use it on the web.
+ * The name a page uses for it is the theme's, checked there.
  */
 export async function keepFont(
   db: D1Database,
   bucket: FileBucket,
-  font: { siteId: string; by: string; bytes: Uint8Array }
+  font: {
+    siteId: string;
+    by: string;
+    bytes: Uint8Array;
+    /** Who ticked "I may use this font on the web"; left out for a copy. */
+    licenceBy?: string;
+  }
 ): Promise<KeepFontResult> {
   const sent = font.bytes;
   if (sent.length === 0 || sent.length > MAX_FONT_BYTES)
     return { error: 'too-big' };
-  const format = readFontFormat(sent);
-  if (!format) return { error: 'wrong-type' };
+  const read = readFontInfo(sent);
+  if ('error' in read) return { error: read.error };
+  const { info } = read;
   const count = await db
     .prepare('SELECT COUNT(*) AS n FROM site_fonts WHERE site_id = ?1')
     .bind(font.siteId)
@@ -403,16 +424,41 @@ export async function keepFont(
     return { error: 'full' };
   const id = crypto.randomUUID();
   await bucket.put(fontKey(id), sent, {
-    httpMetadata: { contentType: `font/${format}` },
+    httpMetadata: { contentType: `font/${info.format}` },
   });
   await db
     .prepare(
-      `INSERT INTO site_fonts (id, site_id, format, bytes, uploaded_by)
-       VALUES (?1, ?2, ?3, ?4, ?5)`
+      `INSERT INTO site_fonts (id, site_id, format, bytes, uploaded_by,
+         family, weight_from, weight_to, italic, axes, scripts,
+         licence_by, licence_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12,
+         CASE WHEN ?12 IS NULL THEN NULL
+           ELSE strftime('%Y-%m-%dT%H:%M:%fZ', 'now') END)`
     )
-    .bind(id, font.siteId, format, sent.length, font.by)
+    .bind(
+      id,
+      font.siteId,
+      info.format,
+      sent.length,
+      font.by,
+      info.family,
+      info.weight.from,
+      info.weight.to,
+      info.italic ? 1 : 0,
+      JSON.stringify(info.axes),
+      JSON.stringify(info.scripts),
+      font.licenceBy ?? null
+    )
     .run();
-  return { font: { id, siteId: font.siteId, format, bytes: sent.length } };
+  return {
+    font: {
+      id,
+      siteId: font.siteId,
+      format: info.format,
+      bytes: sent.length,
+      info,
+    },
+  };
 }
 
 /** A kept font, to serve it: only one that still has its row. */

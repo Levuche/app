@@ -36,10 +36,14 @@ import {
 } from '@/lib/fonts';
 import { megabytes } from '@/lib/pictures';
 
-/** Sends one font file; answers the face to add, or why it wasn't kept. */
+/**
+ * Sends one font file, once the creator ticked that they may use it on the
+ * web; answers the face to add, or why it wasn't kept. The name, weight and
+ * style come from the file (app#1146) unless given here.
+ */
 export type UploadFont = (
   file: File,
-  font: { name: string; weight: FontWeightId; italic: boolean }
+  font: { name?: string; weight?: FontWeightId; italic?: boolean }
 ) => Promise<{ ok: SiteFontFace } | { error: string }>;
 
 const legend = 'text-app-body mb-1 p-0 font-semibold';
@@ -55,8 +59,10 @@ const SIZES: Record<SiteTextSize, { label: string; hint: string }> = {
 };
 
 const weightName = (face: SiteFontFace) =>
-  face.weight === 100 && face.weightTo === 900
-    ? 'Every weight'
+  face.weightTo !== undefined && face.weightTo !== face.weight
+    ? face.weight === 100 && face.weightTo === 900
+      ? 'Every weight'
+      : `Weights ${face.weight} to ${face.weightTo}`
     : (FONT_WEIGHTS.find((one) => Number(one.id) === face.weight)?.label ??
       String(face.weight));
 
@@ -194,45 +200,73 @@ function OwnFonts({
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
-  const [weight, setWeight] = useState<FontWeightId>('400');
-  const [italic, setItalic] = useState(false);
+  const [weight, setWeight] = useState<FontWeightId | 'file'>('file');
+  const [style, setStyle] = useState<'file' | 'normal' | 'italic'>('file');
+  const [licence, setLicence] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string }>();
   const names = ownFontNames(design);
   const room = fontRoom(design);
 
   const send = async () => {
-    const chosen = file.current?.files?.[0];
-    if (!upload || !chosen) {
+    const chosen = [...(file.current?.files ?? [])];
+    if (!upload || !chosen.length) {
       setMessage({ error: true, text: 'Choose a font file first.' });
       return;
     }
-    if (!name.trim()) {
-      setMessage({ error: true, text: 'Give the font a name.' });
-      return;
-    }
-    if (chosen.size > MAX_FONT_BYTES) {
+    if (!licence) {
       setMessage({
         error: true,
-        text: `This font is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
+        text: 'Tick that you may use this font on a web page first.',
+      });
+      return;
+    }
+    if (chosen.length > room) {
+      setMessage({
+        error: true,
+        text: `Your page has room for ${room} more font file${room === 1 ? '' : 's'}. Choose fewer.`,
+      });
+      return;
+    }
+    const big = chosen.find((one) => one.size > MAX_FONT_BYTES);
+    if (big) {
+      setMessage({
+        error: true,
+        text: `${big.name} is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
       });
       return;
     }
     setBusy(true);
     setMessage(undefined);
-    const result = await upload(chosen, { name, weight, italic }).catch(() => ({
-      error: 'The font couldn’t be sent. Try again.',
-    }));
-    setBusy(false);
-    if ('error' in result) {
-      setMessage({ error: true, text: result.error });
-      return;
+    // Several files are one family's weights and styles, so each keeps what
+    // it says about itself; only the name, if typed, is the same for all.
+    const one = chosen.length === 1;
+    let next = design;
+    const added: string[] = [];
+    for (const each of chosen) {
+      const result = await upload(each, {
+        name,
+        ...(one && weight !== 'file' ? { weight } : {}),
+        ...(one && style !== 'file' ? { italic: style === 'italic' } : {}),
+      }).catch(() => ({ error: 'The font couldn’t be sent. Try again.' }));
+      if ('error' in result) {
+        setBusy(false);
+        if (added.length) onDesign(next);
+        setMessage({
+          error: true,
+          text: one ? result.error : `${each.name}: ${result.error}`,
+        });
+        return;
+      }
+      next = withOwnFont(next, result.ok);
+      added.push(`${result.ok.family} ${weightName(result.ok)}`);
     }
-    onDesign(withOwnFont(design, result.ok));
+    setBusy(false);
+    onDesign(next);
     if (file.current) file.current.value = '';
     setMessage({
       error: false,
-      text: `${result.ok.family} is added. Pick it for headings or words above.`,
+      text: `${added.join(', ')} ${added.length === 1 ? 'is' : 'are'} added. Pick ${added.length === 1 ? 'it' : 'them'} for headings or words above.`,
     });
   };
 
@@ -241,8 +275,9 @@ function OwnFonts({
       <div>
         <h3 className="text-app-body m-0 font-semibold">Your own fonts</h3>
         <p className={hint}>
-          Upload a font you may use on the web: WOFF2 is smallest. Add a file
-          for each weight and style, or one variable font for every weight.
+          Upload a font you may use on the web: WOFF2 is smallest. Choose a file
+          for each weight and style, or one variable font for every weight. Its
+          name, weight and style are read from the file.
         </p>
       </div>
       {names.length ? (
@@ -278,12 +313,13 @@ function OwnFonts({
       {upload && room > 0 ? (
         <div className="flex flex-col gap-2">
           <label htmlFor={`${id}-file`} className="font-semibold">
-            Font file
+            Font files
           </label>
           <input
             ref={file}
             id={`${id}-file`}
             type="file"
+            multiple
             accept={FONT_ACCEPT}
             disabled={readOnly || busy}
             className="text-app-small"
@@ -298,10 +334,14 @@ function OwnFonts({
             value={name}
             maxLength={40}
             autoComplete="off"
-            placeholder="Inter Tight"
+            placeholder="The name in the file"
+            aria-describedby={`${id}-name-hint`}
             disabled={readOnly || busy}
             onChange={(event) => setName(event.target.value)}
           />
+          <p id={`${id}-name-hint`} className={hint}>
+            Leave it empty to use the name the font gives itself.
+          </p>
           <label htmlFor={`${id}-weight`} className="font-semibold">
             Weight
           </label>
@@ -310,23 +350,49 @@ function OwnFonts({
             className={control}
             value={weight}
             disabled={readOnly || busy}
-            onChange={(event) => setWeight(event.target.value as FontWeightId)}
+            onChange={(event) =>
+              setWeight(event.target.value as FontWeightId | 'file')
+            }
           >
+            <option value="file">As the file says</option>
             {FONT_WEIGHTS.map((one) => (
               <option key={one.id} value={one.id}>
                 {one.label}
               </option>
             ))}
           </select>
-          <label className="flex cursor-pointer items-center gap-3">
+          <label htmlFor={`${id}-style`} className="font-semibold">
+            Style
+          </label>
+          <select
+            id={`${id}-style`}
+            className={control}
+            value={style}
+            disabled={readOnly || busy}
+            onChange={(event) =>
+              setStyle(event.target.value as 'file' | 'normal' | 'italic')
+            }
+          >
+            <option value="file">As the file says</option>
+            <option value="normal">Upright</option>
+            <option value="italic">Italic</option>
+          </select>
+          <p className={hint}>
+            With several files, each keeps the weight and style it says.
+          </p>
+          <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              checked={italic}
+              checked={licence}
               disabled={readOnly || busy}
-              onChange={(event) => setItalic(event.target.checked)}
-              className="size-5 shrink-0"
+              onChange={(event) => setLicence(event.target.checked)}
+              className="mt-0.5 size-5 shrink-0"
+              data-font-licence
             />
-            <span>Italic</span>
+            <span>
+              I may use this font on a web page. Its licence allows it, or I
+              made it.
+            </span>
           </label>
           <button
             type="button"
@@ -334,7 +400,7 @@ function OwnFonts({
             disabled={readOnly || busy}
             onClick={send}
           >
-            {busy ? 'Adding the font…' : 'Add the font'}
+            {busy ? 'Adding…' : 'Add the font'}
           </button>
         </div>
       ) : upload ? (

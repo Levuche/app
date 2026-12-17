@@ -4,7 +4,7 @@
 // change listed for the Publish screen. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -1201,11 +1201,11 @@ function memoryBucket() {
   };
 }
 
-/** A small WOFF2 file, as base64: its header, which gives its length. */
+/** A small variable WOFF2 font, as base64 (src/test/fonts, app#1146). */
 function woff2() {
-  const bytes = new Uint8Array(100);
-  bytes.set([0x77, 0x4f, 0x46, 0x32, 0, 1, 0, 0, 0, 0, 0, 100, 0, 3]);
-  return btoa(String.fromCharCode(...bytes));
+  return readFileSync(
+    new URL('../../test/fonts/variable.woff2', import.meta.url)
+  ).toString('base64');
 }
 
 test('upload_font keeps a font file and adds it to the design', async () => {

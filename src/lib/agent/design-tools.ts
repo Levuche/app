@@ -1399,6 +1399,10 @@ const MAX_FONT_DATA = Math.ceil(MAX_FONT_BYTES / 3) * 4 + 100;
 
 const FONT_REFUSED = {
   'wrong-type': 'That file isn’t a WOFF2, WOFF, TTF or OTF font.',
+  broken:
+    'The font file is damaged: its name, weight or letter tables can’t be read.',
+  restricted:
+    'The font’s maker doesn’t let it be embedded in web pages (its fsType), so it can’t be used. The creator needs a web licence or another font.',
   'too-big': `The font is bigger than ${megabytes(MAX_FONT_BYTES)}.`,
   'too-many': `The site has ${MAX_SITE_FONTS} font files. The creator can remove fonts they don’t use in Levuche, then publish.`,
   full: `The site’s pictures and fonts are using all of its ${megabytes(SITE_STORAGE_BYTES)}.`,
