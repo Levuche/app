@@ -333,6 +333,19 @@ quiet is ghost). The test build shows every state at `/controls`
 (`CONTROLS_GALLERY=1`, `e2e/controls.spec.ts`); elsewhere that address
 doesn't exist. Creator pages never use these: they keep `@levuche/ui`.
 
+Font picker (ui#464): `FontPicker` (`src/components/font-picker.tsx`) is a
+button that shows the current font in its own letters and opens a side
+sheet. The Fonts tab searches (accents and case ignored), filters by kind
+(sans, serif, display, handwriting, mono) and by letters (Latin or
+Devanagari), previews the creator's own words, and lists the page's own
+fonts, then the free catalogue, then device fonts, as native radios. A
+catalogue choice is stored as `g:<id>`; at 20 catalogue families on the
+page the others can't be picked. The Pairs tab (only with `onPair`) sets
+heading and text together. Catalogue `@font-face` rules load only while
+the sheet is open, and rows off screen don't load their font. The logic is
+in `src/lib/font-picker.ts` with tests; every state is in the Fonts part of
+`/controls`.
+
 Dialogs and toasts (app#841): `Dialog` is `Sheet`, 420 px in the middle
 (`wide` for 560), a bottom sheet on a phone; `side` is the 400 px sheet.
 Buttons go in `DialogActions`: the safe one first (left, or under on a
