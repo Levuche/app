@@ -60,6 +60,8 @@ test('the shared look is drawn as buttons, pictures and swatches', () => {
     // editor draws them as the font picker (app#1138).
     font: 'select',
     headingFont: 'select',
+    // One group per kind of words in the section (app#1142).
+    textStyles: 'group',
     highlightColor: 'colour',
     hideOn: 'many',
     customCss: 'longText',

@@ -1,10 +1,11 @@
 'use client';
 
 import { SITE_FONTS } from '@levuche/ui';
-import { createContext, useContext, useId } from 'react';
+import { createContext, useContext, useId, useState } from 'react';
 import { FontPicker } from '@/components/font-picker';
 import { catalogueFontOf } from '@/lib/design';
-import { FieldRow, describedBy, type ControlProps } from './parts';
+import { FieldRow, describedBy, partIds, type ControlProps } from './parts';
+import { Segments } from './segments';
 
 /**
  * What the editor knows about the page's fonts for a section's font
@@ -74,6 +75,83 @@ export function FontControl({
         describedBy={describedBy(id, field)}
         onChange={(choice) => onChange(sectionFontValue(choice))}
       />
+    </FieldRow>
+  );
+}
+
+/**
+ * Whether a setting is a text style's font (ui#465, app#1142): the page's
+ * heading or words font, a device font by its id, or a free font. Drawn
+ * as TextStyleFontControl.
+ */
+export const isTextStyleFontField = (field: ControlProps['field']) =>
+  field.name === 'family' &&
+  field.type === 'choice' &&
+  field.options.includes('heading') &&
+  field.options.some((option) => String(option).startsWith('g:'));
+
+/** Which kind of font a text style's saved family is. */
+export function textStyleFontKind(
+  value: unknown
+): '' | 'heading' | 'text' | 'other' {
+  if (value === 'heading' || value === 'text') return value;
+  if (typeof value !== 'string' || !value) return '';
+  return catalogueFontOf(value) || SITE_FONTS.some((font) => font.id === value)
+    ? 'other'
+    : '';
+}
+
+/**
+ * A text style's font (app#1142): as the words have it, the page's heading
+ * or words font (which take the creator's uploaded fonts too), or another
+ * font from the picker, device or free, which stops at the page's limit.
+ */
+export function TextStyleFontControl({
+  field,
+  value,
+  onChange,
+  disabled,
+}: ControlProps) {
+  const id = useId();
+  const page = useContext(PageFonts);
+  const kind = textStyleFontKind(value);
+  const [another, setAnother] = useState(kind === 'other');
+  const shown = kind === 'other' || (another && kind === '') ? 'other' : kind;
+  return (
+    <FieldRow id={id} field={field} layout="stacked">
+      <div className="flex flex-col gap-2">
+        <Segments
+          labelledBy={partIds(id).label}
+          describedBy={describedBy(id, field)}
+          kind="words"
+          segments={[
+            { key: '', name: 'As set', title: 'As the words have it' },
+            {
+              key: 'heading',
+              name: 'Heading',
+              title: 'The page’s heading font',
+            },
+            { key: 'text', name: 'Words', title: 'The page’s font for words' },
+            { key: 'other', name: 'Another', title: 'A device or free font' },
+          ]}
+          picked={shown}
+          disabled={disabled}
+          onPick={(key) => {
+            setAnother(key === 'other');
+            if (key === 'other') return;
+            onChange(key || undefined);
+          }}
+        />
+        {shown === 'other' ? (
+          <FontPicker
+            label={field.label}
+            value={kind === 'other' ? (value as string) : null}
+            used={page?.used ?? []}
+            disabled={disabled}
+            onChange={(choice) => onChange(choice ?? undefined)}
+          />
+        ) : null}
+      </div>
     </FieldRow>
   );
 }

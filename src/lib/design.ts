@@ -57,6 +57,10 @@ import {
   type SiteTheme,
   type NumberSetting,
   type SectionDefaults,
+  cleanTypeScale,
+  typeScaleCatalogueFonts,
+  type TextStyle,
+  type TypeRole,
 } from '@levuche/ui';
 import { fitsStyle } from './custom-style.ts';
 import { isFontAddress } from './fonts.ts';
@@ -516,7 +520,34 @@ export function readDesign(raw: unknown): PageDesign {
   // way a section's own are.
   const sectionDefaults = readSectionDefaults(raw.sectionDefaults);
   if (sectionDefaults) design.sectionDefaults = sectionDefaults;
+  // The page's own text styles (ui#465, app#1142): a title, subtitle,
+  // body, small and button style, each field in range, as ui reads them.
+  const typeScale = cleanTypeScale(raw.typeScale);
+  if (typeScale) design.typeScale = typeScale;
   return design;
+}
+
+/**
+ * The design with its text styles changed (app#1142): each role given
+ * replaces that role's style, a role given as null goes back to the
+ * page's own, and null for the whole scale clears every role.
+ */
+export function withTypeScale(
+  design: PageDesign,
+  scale: Partial<Record<TypeRole, TextStyle | null>> | null
+): PageDesign {
+  const next: PageDesign = { ...design };
+  const merged: Record<string, unknown> =
+    scale === null ? {} : { ...(design.typeScale ?? {}) };
+  if (scale !== null)
+    for (const [role, style] of Object.entries(scale)) {
+      if (style === null) delete merged[role];
+      else merged[role] = style;
+    }
+  const clean = cleanTypeScale(merged);
+  if (clean) next.typeScale = clean;
+  else delete next.typeScale;
+  return next;
 }
 
 /**
@@ -608,6 +639,9 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
   // stay, as neither is part of a look (C11).
   if (design.fonts) next.fonts = design.fonts;
   if (design.textSize) next.textSize = design.textSize;
+  // The page's own text styles are the creator's, like custom style, so
+  // they stay too (app#1142); the Design tab offers the look's as a start.
+  if (design.typeScale) next.typeScale = design.typeScale;
   // How sections appear isn't part of a look, so it stays (C12). A font and
   // a colour for words set apart go: the look brings its own fonts and
   // colours, which they were picked to sit with.
@@ -906,6 +940,9 @@ export function designCatalogueFonts(design: PageDesign): string[] {
     const family = catalogueFontOf(value);
     if (family && !found.includes(family.id)) found.push(family.id);
   }
+  // And the free fonts its text styles pick (app#1142).
+  for (const id of typeScaleCatalogueFonts(design.typeScale))
+    if (!found.includes(id)) found.push(id);
   return found;
 }
 

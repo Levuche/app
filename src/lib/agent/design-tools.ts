@@ -37,6 +37,10 @@ import {
   type SiteTextSize,
   FONT_CATALOGUE,
   FONT_PAIRS,
+  LOOK_TYPE_SCALES,
+  MAX_SCALE_SIZE,
+  TYPE_ROLE_LABELS,
+  TYPE_ROLES,
 } from '@levuche/ui';
 import { styleProblems, styleTooLong } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
@@ -99,6 +103,7 @@ import {
   withEntrance,
   withMotionChoice,
   withCustomCss,
+  withTypeScale,
   withPageSectionDefaults,
   withFont,
   withBackgroundDrift,
@@ -160,7 +165,19 @@ import {
   type SharingLook,
 } from '../sharing.ts';
 import { sectionDefaultsProblems } from '../section-defaults.ts';
-import { pageStyleWarnings } from '../style-checks.ts';
+import { pageStyleWarnings, typeScaleWarnings } from '../style-checks.ts';
+import { fontLimitProblem, pageCatalogueFonts } from '../page-fonts.ts';
+import {
+  designTypeScale,
+  FONT_CATEGORIES,
+  FONT_SCRIPTS,
+  FONT_SOURCES,
+  FREE_FONT_LIMIT,
+  listFonts,
+  type SentTypeScale,
+  TYPE_SCALE_SETTINGS,
+  typeScaleProblems,
+} from '../type-scale.ts';
 import { appUrl } from '../site.ts';
 import {
   agentActor,
@@ -294,6 +311,17 @@ const CHOICES = {
     shows:
       'The site’s own CSS (custom style), for what no setting covers, as h2 { letter-spacing: -0.02em }. It is scoped to the page: body, :root or & mean the page itself, and it never reaches the editor. Plain properties, @media, @supports, @container and @keyframes are allowed. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and anything outside the page are refused, so no picture, font or script loads from another site. A section’s own customCss (in set_section) wins over this.',
   },
+  // The page's own text styles (ui#465, app#1142), and each look's
+  // starting set, which none of them draws until it's sent.
+  type_scale: {
+    shows: `The page’s own text styles: one each for titles, subtitles, body, small print and buttons, that every section’s words of that kind take. Each is a text style: family (heading, text, a font_list id or a catalogue font as "g:inter"), size (px, up to ${MAX_SCALE_SIZE}), weight, spacing, lineHeight, case, italic, color and opacity. A section can pick one for its own words, or set its own fields (textStyles, in update_section). Left unset, words draw as the look has them.`,
+    roles: TYPE_ROLES.map((role) => ({
+      role,
+      label: TYPE_ROLE_LABELS[role].label,
+      shows: TYPE_ROLE_LABELS[role].help,
+    })),
+    look_starting_styles: LOOK_TYPE_SCALES,
+  },
   section_defaults: {
     shows:
       'Every section’s look, set once for the page: a shadow, a card style (surface), a button style (buttonStyle) and a badge’s look (badge). Each takes the same values as a section’s own setting of that name (get_section_schema). A section that sets its own keeps it; left unset, every section draws as it does.',
@@ -405,6 +433,7 @@ function designAnswer(design: PageDesign) {
     ),
     rows: designRows(design),
     custom_css: design.customCss ?? null,
+    type_scale: design.typeScale ? designTypeScale(design) : null,
     section_defaults: design.sectionDefaults
       ? designSectionDefaults(design)
       : null,
@@ -522,6 +551,82 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   },
 });
 
+export const listFontsTool = defineMcpTool<never, AgentContext>({
+  name: 'list_fonts',
+  title: 'List the fonts a page can use',
+  description: `Lists every font a site's pages can use, for set_design's fonts and type_scale and a section's font, headingFont and textStyles: fonts every device has (from: device), free fonts Levuche loads (from: free, sent as "g:<id>", with their letters, weights and the ready-made pairs they sit in) and the site's own uploaded fonts (from: own, sent by name). Filter by script (letters, as "devanagari" for Hindi), category (sans, serif, display, handwriting, mono), from, or words in the name. A page loads at most ${FREE_FONT_LIMIT} free font families.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      script: {
+        type: 'string',
+        enum: [...FONT_SCRIPTS],
+        description:
+          'Only fonts with these letters. Device and own fonts are left out, as their letters aren’t known.',
+      },
+      category: {
+        type: 'string',
+        enum: [...FONT_CATEGORIES],
+        description: 'Only fonts of this kind.',
+      },
+      from: {
+        type: 'string',
+        enum: [...FONT_SOURCES],
+        description: 'Only device, free or own fonts.',
+      },
+      search: {
+        type: 'string',
+        maxLength: 60,
+        description: 'Only fonts whose name has these words.',
+      },
+    },
+    required: ['site_id'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input, ctx) {
+    const { site_id, script, category, from, search } = inputOf(input, [
+      'site_id',
+      'script',
+      'category',
+      'from',
+      'search',
+    ]);
+    const problems: string[] = [];
+    if (script !== undefined && !oneOf(FONT_SCRIPTS, script))
+      problems.push(`script is one of ${FONT_SCRIPTS.join(', ')}.`);
+    if (category !== undefined && !oneOf(FONT_CATEGORIES, category))
+      problems.push(`category is one of ${FONT_CATEGORIES.join(', ')}.`);
+    if (from !== undefined && !oneOf(FONT_SOURCES, from))
+      problems.push(`from is one of ${FONT_SOURCES.join(', ')}.`);
+    if (search !== undefined && typeof search !== 'string')
+      problems.push('search is words from a font’s name.');
+    if (problems.length) invalid(problems, 'The font list');
+    const site = await openSite(ctx, site_id);
+    const design = readDesign(await site.store.theme(site.site.id));
+    const fonts = listFonts(design, {
+      script: script as (typeof FONT_SCRIPTS)[number] | undefined,
+      category: category as (typeof FONT_CATEGORIES)[number] | undefined,
+      from: from as (typeof FONT_SOURCES)[number] | undefined,
+      search: search as string | undefined,
+    });
+    return {
+      site_id,
+      fonts,
+      count: fonts.length,
+      free_font_limit: FREE_FONT_LIMIT,
+      ...(fonts.length
+        ? {}
+        : { note: 'No font fits all of these. Send fewer filters.' }),
+    };
+  },
+});
+
+/** set_design's type_scale: one text style group per role (app#1142). */
+const TYPE_SCALE_SCHEMA = settingsToJsonSchema(TYPE_SCALE_SETTINGS);
+
 /** set_design's section_defaults: ui's own fields, as a section's are. */
 const SECTION_DEFAULTS_SCHEMA = settingsToJsonSchema(
   PAGE_SECTION_DEFAULT_SETTINGS
@@ -531,7 +636,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. Fonts can be device fonts (font_list), free fonts loaded from Levuche (catalogue_fonts, as "g:inter"; font_pair sets a ready-made pair) or the site’s own_fonts. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. type_scale sets the page’s own text styles for titles, subtitles, body, small print and buttons, which a section’s own textStyles still win over. Fonts can be device fonts (font_list), free fonts loaded from Levuche (catalogue_fonts, as "g:inter"; font_pair sets a ready-made pair) or the site’s own_fonts. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -712,6 +817,13 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'The site’s own CSS for every page (custom style), replacing any before, for what no setting covers: as h2 { letter-spacing: -0.02em }. Scoped to the page: body, :root or & mean the page itself. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and selectors outside the page are refused. null or an empty string takes it off. Stays across looks.',
       },
+      type_scale: {
+        ...TYPE_SCALE_SCHEMA,
+        type: ['object', 'null'],
+        additionalProperties: false,
+        description:
+          'The page’s own text styles, by role: title, subtitle, body, small and button. Send only the roles to change: each one sent replaces that role’s style, null takes a role off, and type_scale null takes them all off. get_design’s choices.type_scale.look_starting_styles has a starting set for each look. Stays across looks. Free fonts count toward the page’s 20. When a style would be hard to read (too faint, too small, too thin, or a font without the page language’s letters), the answer has style_warnings; it is saved all the same.',
+      },
       section_defaults: {
         ...SECTION_DEFAULTS_SCHEMA,
         type: ['object', 'null'],
@@ -770,6 +882,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       ...MOTION_FIELDS.map(({ field }) => field),
       'rows',
       'custom_css',
+      'type_scale',
       'section_defaults',
     ]);
     const site = await openDraft(ctx, sent.site_id);
@@ -899,6 +1012,9 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     // Every section's look (#770): the checks a section's own get.
     if (has('section_defaults') && sent.section_defaults !== null)
       problems.push(...sectionDefaultsProblems(sent.section_defaults));
+    // The page's own text styles (app#1142): ui's fields, in range.
+    if (has('type_scale') && sent.type_scale !== null)
+      problems.push(...typeScaleProblems(sent.type_scale));
     if (problems.length) invalid(problems, 'The design');
 
     let design = before;
@@ -1178,6 +1294,20 @@ export const setDesign = defineMcpTool<never, AgentContext>({
 
     if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
 
+    // Each role sent replaces the page's, null takes it off (app#1142).
+    if (has('type_scale')) {
+      design = withTypeScale(design, sent.type_scale as SentTypeScale | null);
+      // A page loads at most 20 free font families: the design's and its
+      // sections'.
+      const pages = await site.store.pages(site.site.id);
+      for (const page of pages.filter((one) => !one.removed)) {
+        const problem = fontLimitProblem(
+          pageCatalogueFonts(design, await site.store.blocks(page.id))
+        );
+        if (problem) invalid([`type_scale: ${problem}`], 'The design');
+      }
+    }
+
     // Each one sent replaces the page's, null takes it off (#770).
     if (has('section_defaults'))
       design = withPageSectionDefaults(
@@ -1250,13 +1380,19 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         : {}),
       // The section style checks on every section's look (#770), as
       // update_section answers a section's own.
-      ...(has('section_defaults') && pageStyleWarnings(saved).length
-        ? { style_warnings: pageStyleWarnings(saved) }
-        : {}),
+      ...styleWarningsAnswer([
+        ...(has('section_defaults') ? pageStyleWarnings(saved) : []),
+        ...(has('type_scale') ? typeScaleWarnings(saved) : []),
+      ]),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };
   },
 });
+
+/** style_warnings beside an answer, only when there are any. */
+const styleWarningsAnswer = (
+  warnings: { setting: string; message: string }[]
+) => (warnings.length ? { style_warnings: warnings } : {});
 
 /** The longest base64 a font of MAX_FONT_BYTES takes, with room. */
 const MAX_FONT_DATA = Math.ceil(MAX_FONT_BYTES / 3) * 4 + 100;
@@ -1839,6 +1975,7 @@ export const checkCustomCss = defineMcpTool<never, AgentContext>({
 export const designTools = [
   checkCustomCss,
   getDesign,
+  listFontsTool,
   setDesign,
   uploadFont,
   setPageLayout,

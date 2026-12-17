@@ -442,7 +442,19 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   or `heading_font`). A section's `font` and `headingFont` take a device
   font list or a `g:` reference; `add_section` and `update_section` refuse
   one that would give the page more than 20 free font families
-  (`checkFontLimit`, `fontLimitProblem` in `src/lib/page-fonts.ts`). `highlight_colour` is refused when it wouldn't
+  (`checkFontLimit`, `fontLimitProblem` in `src/lib/page-fonts.ts`).
+  Text styles (app#1142): `list_fonts` lists every font a page can use
+  (device, free, own; `listFonts` in `src/lib/type-scale.ts`), filtered
+  by script, category, source or name. `set_design`'s `type_scale` sets
+  the page's own text styles by role (title, subtitle, body, small,
+  button; `TYPE_SCALE_SETTINGS`, checked by `typeScaleProblems`, merged
+  by `withTypeScale`: a role sent replaces it, null takes it off), counts
+  its free fonts toward the 20 on every page, and answers
+  `style_warnings` from `typeScaleWarnings`. A section's `textStyles`
+  look setting (only the kinds of words it draws, `blockTextParts`) goes
+  through `update_section` like any look setting; its free fonts count
+  toward the limit (`sectionCatalogueFonts`) and the `textStyles` style
+  check warns about hard-to-read words. `highlight_colour` is refused when it wouldn't
   read (`highlightColorProblem`); a change of page colour that makes the
   saved one unreadable drops it and the answer's `note` says so.
   `heading_colour` and `subheading_colour` (#3) work the same way

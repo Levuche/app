@@ -124,6 +124,7 @@ const GROUP_OF: Record<string, Group> = {
   list_style_presets: 'sections',
   apply_style_preset: 'sections',
   get_design: 'design',
+  list_fonts: 'design',
   set_design: 'design',
   upload_font: 'design',
   set_page_layout: 'design',

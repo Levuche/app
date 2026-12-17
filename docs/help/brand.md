@@ -112,6 +112,27 @@ under **Your own fonts**, give it a name, pick its weight and press **Add
 the font**. Add a file for each weight and style, or one variable font for
 every weight. Only upload a font you're allowed to use on the web.
 
+## Text styles
+
+Under **Text styles** you set how every section's words of one kind look:
+**Title**, **Subtitle**, **Body**, **Small** and **Button**. For each, pick a
+font (the page's heading or words font, which can be your own font, or
+another from the font picker), a size, a weight, letter spacing, line
+height, capitals, italic and a colour. **Start from the look's styles** fills
+them in from your look, and **Back to the look's own** clears them. They
+stay when you change looks.
+
+A section can have its own on its **Style** tab under **Own text styles**,
+for each kind of words it shows (its title, the line under it, its
+paragraphs, labels, prices and so on): pick one of the page's styles to
+start from, then change any field. A card's own title or detail style still
+wins over both.
+
+A line under a style warns you when the words would be hard to read: too
+faint on their background, too small, too thin for their size, or in a free
+font that doesn't have your page language's letters. It's saved all the
+same.
+
 ## Movement
 
 - **How sections appear**: **Already there** (the default), **Fade in**,
