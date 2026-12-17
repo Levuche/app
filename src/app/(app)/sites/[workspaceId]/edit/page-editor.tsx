@@ -390,7 +390,7 @@ export function PageEditor({
   publishing: Publishing;
   /**
    * The page shows selling sections in Add a section (sellingVisible,
-   * #186): on for pages in the selling pilot.
+   * #186): on unless staff turned selling off for the page.
    */
   selling?: boolean;
   /**

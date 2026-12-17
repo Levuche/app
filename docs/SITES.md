@@ -432,7 +432,7 @@ selling page can't publish without that email.
 
 The Worker needs, per deploy:
 
-- `SELLING` set to `on`, and the kill switch and the page's pilot flag on
+- `SELLING` set to `on`, and the kill switch and the page's own switch on
   (the same switches as the app).
 - The secret `BUILDBASE_API_TOKEN` (the org key, `<orgId>:<secret>`). Its
   API role must **create** `marketplace_orders` to start guest checkouts
