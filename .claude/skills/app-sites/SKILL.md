@@ -752,6 +752,12 @@ page starts using classes from a new app component, add that file to the
   SSL (it covers one subdomain level): Advanced Certificate Manager, a paid
   add-on, or a separate dev domain.
 - Speed: `npm run sites:speed <address>`.
+- After the sites Worker deploys, `deploy.yml` reads `/_health` on
+  levuche.page (production) or sites-dev.levuche.com (dev): yes or no for
+  each selling setting, never a value (`sellingHealth` in `buy.ts`).
+  Selling on with `CHECKOUT_HOSTS` or the Buildbase key missing fails the
+  deploy (#772). The route answers only on the apex and the dev host, so a
+  creator page keeps `/_health` for itself.
 
 ## In the end-to-end tests (#185)
 
