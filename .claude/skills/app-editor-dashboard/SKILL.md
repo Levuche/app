@@ -1994,8 +1994,12 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   are, so the cards and `[data-design-panel] > *` styles there don't
   change. A new group goes in `DESIGN_FOLDS` and in `e2e/design-folds.ts`
   (a unit test fails if the two differ). **Browser tests start with every
-  group open**: `playwright.config.ts` hands each browser that kept state
-  (`storageState`), because the settings' tests aren't about the fold; the
+  group open**: `playwright.config.ts` hands the desktop, phone and tablet
+  projects that kept state (`storageState: DESIGN_GROUPS_OPEN`), because
+  the settings' tests aren't about the fold. Never put it in the shared
+  `use`: Playwright sets `localStorage` by running a script on the app's
+  address, so a Firefox context with JavaScript off (the buyer in
+  `buy.spec.ts`) waits on it until the test times out. The
   fold as a creator first finds it is tested in `editor.spec.ts` inside a
   `describe` that starts with an empty `storageState`. A test that reads
   a folded group's control straight after `goto('...?tab=design')` without
@@ -2457,7 +2461,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   everyone else sees `[data-ask-owner]` and no steps). It redirects with
   `?done=<outcome>#sellerTerms`. The payments step holds Buildbase's
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
-  agents never do it). `[data-not-open]` outside the pilot,
+  agents never do it). The policies step lists Terms, Refund policy and
+  Privacy policy as Written (linked, or written with a published
+  version), "Draft, not published yet" (written in Levuche but never
+  published: `sellingPolicyDrafts`, `StartFacts.policyDrafts`) or Not
+  written yet. A draft never ticks the step: creators read "Not written
+  yet" over a waiting draft as a bug. `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
   `[data-ready]` once all five are done. The firstProduct step also holds
   `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >

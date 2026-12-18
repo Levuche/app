@@ -59,6 +59,21 @@ side menu, words that hide on phones) gets a tooltip from `Tip`
 its own. The end-to-end accessibility check and ESLint fail without it.
 Details: `app-editor-dashboard`.
 
+## Tests with every change
+
+Every pull request that changes code adds or changes a test for it, in the
+same pull request: a unit test beside the code (`*.test.ts`), an end-to-end
+spec in `e2e/` for a screen or a flow (desktop and phone, with the
+accessibility and layout checks), and a read-only spec in `e2e/deployed/`
+for anything that must still work after each deploy. A fix starts with a
+test that fails before it. Money, sign-in, roles and deletes are tested for
+success, bad input, a refused role, a dependency down and a duplicate
+request. Never skip, loosen or delete a test to get green. Fill the "Tests"
+part of the pull request with each check as PASS, FAIL or NOT RUN (with the
+reason); CI refuses a code change with no test unless "No test needed:" is
+ticked with a reason. Details: the shared skill `testing`, and for selling
+`levuche-selling`.
+
 ## This repo's own skills
 
 | Skill                  | Use it for                                                                        |

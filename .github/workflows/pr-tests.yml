@@ -1,0 +1,83 @@
+name: Tests
+
+# Every pull request that changes code ships a test for it in the same pull
+# request (CLAUDE.md "Tests with every change", the shared skill `testing`).
+# This fails a pull request that changes code under src/, sites/ or a
+# workflow, changes no test (*.test.ts or e2e/), and has not ticked
+# "No test needed" with a reason in its "Tests" part. It reads only the
+# pull request's text and its list of changed files, and runs no code from
+# the branch. Make it a required check on dev and main.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+    branches: [dev, main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests with the change
+    if: github.event.pull_request.user.login != 'dependabot[bot]' && github.head_ref != 'dev' && !startsWith(github.head_ref, 'docs/') && !startsWith(github.head_ref, 'release/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: List the changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          : > files.txt
+          page=1
+          while :; do
+            names=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename')
+            [ -z "$names" ] && break
+            printf '%s\n' "$names" >> files.txt
+            page=$((page + 1))
+          done
+          wc -l < files.txt
+
+      - name: Check a test comes with the change
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 -I - <<'PY'
+          import os, re, sys
+          files = [f for f in open("files.txt").read().split("\n") if f]
+          def is_test(f):
+              return f.startswith("e2e/") or bool(re.search(r"\.test\.tsx?$", f)) or f.startswith("src/stories/")
+          def is_code(f):
+              if is_test(f):
+                  return False
+              return bool(re.match(r"(src|sites)/.*\.(ts|tsx|js|mjs|sql)$", f)) or f.startswith("migrations/")
+          code = [f for f in files if is_code(f)]
+          tests = [f for f in files if is_test(f)]
+          body = re.sub(r"<!--.*?-->", "", os.environ.get("BODY") or "", flags=re.S)
+          m = re.search(r"^##\s*Tests\s*$(.*?)(?=^##\s|\Z)", body, flags=re.M | re.S)
+          part = m.group(1) if m else ""
+          skip = re.search(r"^\s*-\s*\[[xX]\]\s*No test needed:\s*(\S.*)$", part, flags=re.M)
+          def fail(msg):
+              print(f"::error::{msg} See the shared skill `testing` and the pull request template.")
+              sys.exit(1)
+          if not m:
+              fail('Add the "Tests" part to the pull request: what you tested, and how each check went.')
+          if not code:
+              print("No code changed: no test needed.")
+              sys.exit(0)
+          if tests:
+              print(f"{len(code)} code file(s) changed, {len(tests)} test file(s) changed.")
+              sys.exit(0)
+          if skip and len(skip.group(1).strip()) >= 12:
+              print(f"No test needed: {skip.group(1).strip()}")
+              sys.exit(0)
+          print("Code changed with no test:")
+          for f in code[:30]:
+              print(f"  {f}")
+          fail('This changes code but no test. Add a test (*.test.ts beside the code, or an e2e spec), or tick "No test needed:" under "Tests" and say why.')
+          PY

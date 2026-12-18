@@ -2,8 +2,9 @@
  * The editor's Design tab folds into groups, and a device keeps the ones a
  * creator opened (#706, src/lib/design-folds.ts). The tests of the settings
  * inside aren't about the fold, so every test starts as a creator who has
- * opened every group (playwright.config.ts hands this to each browser, as
- * fixtures.ts answers the cookie banner). The fold itself, as a creator
+ * opened every group (playwright.config.ts hands this to the desktop, phone
+ * and tablet browsers; not to the buy and deployed ones, and it says why).
+ * The fold itself, as a creator
  * first finds it, has its own test in editor.spec.ts, which starts without
  * this. src/lib/design-folds.test.ts checks the key and the names below are
  * the app's own.
