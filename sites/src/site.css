@@ -17,6 +17,7 @@
 @source '../../src/components/order-view.tsx';
 @source '../../src/components/seller-contact-lines.tsx';
 @source '../../src/components/legal-note.tsx';
+@source '../../src/lib/selling/pack-row.ts';
 @source './';
 
 html {
