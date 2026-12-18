@@ -15,6 +15,7 @@ import {
   withoutChanges,
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
+import { KEPT_VERSION_SQL } from './versions-kept.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
@@ -302,6 +303,11 @@ export interface VersionInfo {
   publishedAt: string;
   /** The policy versions it shows (#10), in footer order. */
   policies: { title: string; number: number }[];
+  /**
+   * One of the last ten versions or the live one (KEPT_VERSIONS, #1201):
+   * it keeps its pictures and can go live again. Older ones can't.
+   */
+  canGoBack: boolean;
 }
 
 /** True while the draft differs from what visitors see (or nothing is live). */
@@ -1317,7 +1323,8 @@ export function siteStore(
         db
           .prepare(
             `SELECT v.number, v.note, v.published_by AS publishedBy,
-             v.published_at AS publishedAt FROM versions v
+             v.published_at AS publishedAt,
+             ${KEPT_VERSION_SQL} AS canGoBack FROM versions v
              JOIN sites s ON s.id = v.site_id
              WHERE v.site_id = ?2 AND s.workspace_id = ?1
              ORDER BY v.number DESC`
@@ -1344,9 +1351,15 @@ export function siteStore(
           ...(shown.get(pin.version) ?? []),
           { title: pin.title, number: pin.number },
         ]);
-      return (versions.results as Omit<VersionInfo, 'policies'>[]).map(
-        (version) => ({ ...version, policies: shown.get(version.number) ?? [] })
-      );
+      return (
+        versions.results as (Omit<VersionInfo, 'policies' | 'canGoBack'> & {
+          canGoBack: number;
+        })[]
+      ).map((version) => ({
+        ...version,
+        canGoBack: Boolean(version.canGoBack),
+        policies: shown.get(version.number) ?? [],
+      }));
     },
 
     /**
@@ -1442,7 +1455,8 @@ export function siteStore(
 
     /**
      * Makes an older (or newer) version the live one. The draft stays as it
-     * is. False when there's no such version or the site can't change.
+     * is. False when there's no such version, it is too old to keep its
+     * pictures (KEPT_VERSIONS, #1201), or the site can't change.
      */
     async rollback(siteId: string, number: number) {
       const { meta } = await db
@@ -1450,7 +1464,8 @@ export function siteStore(
           `UPDATE sites SET live_version = ?3,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND workspace_id = ?1 AND status IN ('live', 'offline')
-           AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+           AND EXISTS (SELECT 1 FROM versions v
+             WHERE v.site_id = ?2 AND v.number = ?3 AND ${KEPT_VERSION_SQL})`
         )
         .bind(workspaceId, siteId, number)
         .run();

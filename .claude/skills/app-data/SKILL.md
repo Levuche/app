@@ -296,8 +296,14 @@ address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, t
 checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
 metadata out, room left). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
-version, theme or discarded draft that can still be put back names
-(app#1061), and anything under an hour old). `keptFiles(db,
+kept version, theme, report's copy or discarded draft that can still be
+put back names (app#1061), and anything under an hour old). Only the
+last `KEPT_VERSIONS` (10) versions and the live one are kept
+(`src/lib/versions-kept.ts`, #1201): `KEPT_VERSION_SQL` is the one rule,
+used by `sweepFiles`, `versions()` (`canGoBack`) and `rollback`, which
+refuses an older one. Version rows are never deleted (`version_policies`,
+`version_sales` and reports point at them), so an old version stays in
+the list as "Too old to go back to". `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one
 uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.
