@@ -718,6 +718,12 @@ page starts using classes from a new app component, add that file to the
 `@source` lines there, or the classes won't exist on levuche.page. Run
 `npm run sites:css` before `npm run sites:dev`.
 
+The page-wide focus ring (`:focus-visible` in `site.css`) is
+`var(--site-text, var(--lv-primary))`: the text colour where the focused
+control sits, so it is at least 3:1 on every look, light and dark, and on
+coloured sections. Never Levuche's navy on a creator page: it was about
+1.5:1 on dark looks (#1179). `sites/src/focus-ring.test.ts` checks it.
+
 ## Local and deploy
 
 - `npm run sites:dev` builds the CSS and the picture drawer (`sites:og`)
