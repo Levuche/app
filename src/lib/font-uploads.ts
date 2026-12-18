@@ -48,8 +48,7 @@ export interface FontChoices {
 }
 
 export type StartFontUploadResult =
-  | { id: string; token: string }
-  | { error: 'too-big' | 'busy' | 'full' };
+  { id: string; token: string } | { error: 'too-big' | 'busy' | 'full' };
 
 /**
  * Starts an upload of a font of `bytes` for a site, by someone who ticked
@@ -101,10 +100,7 @@ export async function startFontUpload(
 
 /** Why an upload was refused: a keepFont error or one of the upload's own. */
 export type FontUploadReason =
-  | Exclude<
-      Extract<KeepFontResult, { error: string }>['error'],
-      'too-big'
-    >
+  | Exclude<Extract<KeepFontResult, { error: string }>['error'], 'too-big'>
   | 'expired'
   | 'too-big'
   | 'needs-woff2'
@@ -153,7 +149,10 @@ const statusOf = (row: FontUploadRow): FontUploadStatus => {
     return { id: row.id, status: 'refused', reason: row.reason ?? 'broken' };
   if (row.status === 'waiting' && row.expires_at <= new Date().toISOString())
     return { id: row.id, status: 'refused', reason: 'expired' };
-  return { id: row.id, status: row.status === 'done' ? 'checking' : row.status };
+  return {
+    id: row.id,
+    status: row.status === 'done' ? 'checking' : row.status,
+  };
 };
 
 async function refuse(db: D1Database, id: string, reason: FontUploadReason) {
@@ -288,7 +287,11 @@ export async function processFontUpload(
     licenceBy: row.licence_by,
   });
   if ('error' in kept)
-    return refuse(db, id, kept.error === 'too-big' ? 'needs-woff2' : kept.error);
+    return refuse(
+      db,
+      id,
+      kept.error === 'too-big' ? 'needs-woff2' : kept.error
+    );
   const { info } = kept.font;
   const family = cleanFontName(row.name) ?? cleanFontName(info.family);
   if (!family) return refuse(db, id, 'no-name');

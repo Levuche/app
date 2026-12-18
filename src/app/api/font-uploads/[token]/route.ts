@@ -30,7 +30,12 @@ export async function PUT(
       { error: FONT_REFUSED_WORDS[received.error] },
       received.error === 'expired' ? 410 : 422
     );
-  const status = await finishFontUpload(db, bucket, received, await fontQueue());
+  const status = await finishFontUpload(
+    db,
+    bucket,
+    received,
+    await fontQueue()
+  );
   if (status?.status === 'refused')
     return answer({ ...status, error: FONT_REFUSED_WORDS[status.reason] });
   return answer(status ?? {});

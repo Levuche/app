@@ -54,8 +54,7 @@ export async function POST(
       422
     );
   const weight = FONT_WEIGHTS.find((one) => one.id === body.weight)?.id as
-    | FontWeightId
-    | undefined;
+    FontWeightId | undefined;
   const user = await requireUser();
   const db = await database();
   // A good moment to clear out what this site no longer uses.
