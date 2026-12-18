@@ -190,8 +190,14 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   header's right side is `shrink-0`: a name beside the switcher overlapped
   it (#516). `e2e/sites.spec.ts` "the top bar fits" checks no two header
   controls overlap, on every project.
-- The page switcher (`site-switcher.tsx`) draws nothing once the list loads
-  for someone with no pages. Tests run in parallel and in any order, so a
+- The page switcher (`site-switcher.tsx`) draws its own slot
+  (`[data-site-switcher]`, the classes the shell used to put round it) and
+  **keeps its room but stays out of sight** (`[data-switcher-held]`,
+  `[&>*]:invisible`, so it can't be pressed, tabbed to or read out) until
+  there is a page to switch to: before the list loads only an open page
+  says so, after it the list does. It used to show "Your pages" for a
+  moment and then go, and the side menu moved up (#688). Don't return
+  null there again. Tests run in parallel and in any order, so a
   test that needs the switcher makes its own creator and page
   (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
   from another test (the side-menu fold test failed this way in Dec 2026).
