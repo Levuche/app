@@ -30,6 +30,7 @@ import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { sellingRecords } from '@/lib/selling/records';
+import { sellingNotices } from '@/lib/selling-events';
 import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
 import {
@@ -48,6 +49,7 @@ import { ExampleIdeas } from './example-ideas';
 import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
+import { SellingNotices } from './selling-notices';
 import { StatsSummary } from './stats-summary';
 import { TermsChange } from './terms-change';
 import { askWho, ReadOnlyNotice } from '@/components/role-notice';
@@ -138,6 +140,20 @@ export default async function SitePage({ params, searchParams }: Props) {
     site.status === 'offline'
       ? await billingHold(db, workspaceId, site.id)
       : null;
+  // A dispute or a payout the bank turned down (#351): money notices, so
+  // only for the owner and admins (`seeSales`). Home still draws if the
+  // events can't be read.
+  const selling = allows('seeSales')
+    ? await sellingNotices(db, workspaceId, site.id).catch((error: unknown) => {
+        console.error(
+          JSON.stringify({
+            message: 'Could not read the selling notices',
+            error: error instanceof Error ? error.message : 'unknown',
+          })
+        );
+        return null;
+      })
+    : null;
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   const [blocks, legal, theme, written, stats, affiliate] = await Promise.all([
@@ -298,6 +314,10 @@ export default async function SitePage({ params, searchParams }: Props) {
             canManage={can(SITE_MANAGE)}
             canBuy={allows('buy')}
           />
+        ) : null}
+
+        {selling ? (
+          <SellingNotices workspaceId={workspaceId} notices={selling} />
         ) : null}
 
         {agreedWords ? (
