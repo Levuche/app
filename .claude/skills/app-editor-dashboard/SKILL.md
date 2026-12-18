@@ -1915,7 +1915,12 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
 - Where: right after the selected block (the profile when the editor
-  opens), at the end when none is. `addAt` returns the new block. The grid
+  opens), at the end when none is. `addAt` returns the new block. Adding,
+  a paste, Duplicate and putting a removed section back are one
+  `addBlock` call with its settings and place (#1184): the store inserts
+  and renumbers the page in one D1 batch, so a section is never left empty
+  or at the end when a later save fails. Never add a section and then
+  `saveBlock` or `moveBlock` it as separate calls. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
   through ui's `fitLayout`, which adds new blocks at the bottom). A block
   added with `after` (Add below, a paste with a section selected,
