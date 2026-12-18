@@ -931,16 +931,19 @@ export function siteStore(
     },
 
     /**
-     * Adds a block at the end of a page. Null when the page isn't this
-     * workspace's or already holds MAX_BLOCKS.
+     * Adds a block with its settings, at the end of a page or at `at` in its
+     * reading order (from 0; clamped to the page), all in one batch (#1184):
+     * the section is saved filled in and in its place, or not at all. Null
+     * when the page isn't this workspace's or already holds MAX_BLOCKS.
      */
     async addBlock(
       pageId: string,
       type: string,
-      props: Record<string, unknown>
+      props: Record<string, unknown>,
+      at?: number
     ): Promise<Block | null> {
       const id = crypto.randomUUID();
-      const { meta } = await db
+      const insert = db
         .prepare(
           `INSERT INTO blocks (id, page_id, type, props, position)
            SELECT ?3, p.id, ?4, ?5, coalesce(
@@ -948,9 +951,29 @@ export function siteStore(
            FROM pages p WHERE p.id = ?2 AND p.${OWN_SITE}
            AND (SELECT count(*) FROM blocks WHERE page_id = p.id) < ?6`
         )
-        .bind(workspaceId, pageId, id, type, JSON.stringify(props), MAX_BLOCKS)
-        .run();
-      if (meta.changes === 0) return null;
+        .bind(workspaceId, pageId, id, type, JSON.stringify(props), MAX_BLOCKS);
+      if (at === undefined || !Number.isFinite(at)) {
+        const { meta } = await insert.run();
+        if (meta.changes === 0) return null;
+      } else {
+        const ids = (await this.blocks(pageId)).map((b) => b.id);
+        ids.splice(Math.max(0, Math.min(ids.length, Math.trunc(at))), 0, id);
+        // Numbers the page around the new block only if it went in.
+        const [added] = await db.batch([
+          insert,
+          ...ids.map((one, position) =>
+            db
+              .prepare(
+                `UPDATE blocks SET position = ?4 WHERE id = ?3 AND page_id = ?2
+                 AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})
+                 AND position != ?4
+                 AND EXISTS (SELECT 1 FROM blocks WHERE id = ?5)`
+              )
+              .bind(workspaceId, pageId, one, position, id)
+          ),
+        ]);
+        if (added.meta.changes === 0) return null;
+      }
       return (await this.blocks(pageId)).find((b) => b.id === id) ?? null;
     },
 

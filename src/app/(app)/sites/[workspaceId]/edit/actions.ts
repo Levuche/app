@@ -71,7 +71,12 @@ const editing = async (site: { id: string; workspaceId: string }) => ({
   store: siteStore(await database(), { workspaceId: site.workspaceId }),
 });
 
-/** Adds a block of `type` at the end of the page. */
+/**
+ * Adds a block of `type` at the end of the page, or at `at` in its reading
+ * order, with `props` when it's a copy, comes from a pasted link or is put
+ * back: one save, so the section is there filled in and in its place, or
+ * not at all (#1184).
+ */
 export const addBlock = siteAction(
   'edit',
   EDIT,
@@ -79,7 +84,9 @@ export const addBlock = siteAction(
     access,
     workspaceId: string,
     pageId: string,
-    type: string
+    type: string,
+    props?: unknown,
+    at?: number
   ): Promise<EditResult<Block>> => {
     const edit = await editing(access.site);
     // A selling section only on a page whose selling is visible (#188), as
@@ -88,9 +95,23 @@ export const addBlock = siteAction(
       isSellingBlock(type) && sellingVisible(access.site, process.env);
     if (!isEditorBlock(type) && !selling)
       return { error: 'That section isn’t offered yet.' };
+    if (at !== undefined && !Number.isInteger(at))
+      return { error: 'Pick a place on the page.' };
+    const fresh = newBlockProps(type);
+    let saved = fresh;
+    if (props !== undefined) {
+      const typed = savedProps(type, props);
+      if (!typed) return { error: saveProblem(type, props) };
+      // What the app owns (the product a selling section sells) starts as a
+      // new section's, as saveBlock keeps it (#188, rule 12).
+      saved = keepAppOwned(type, typed, fresh);
+      // Answers sent on to a webhook leave Levuche: owner and admins only.
+      if (formWebhookChanged(type, fresh, saved) && !access.can(ANSWERS_MANAGE))
+        return { error: WEBHOOK_NOT_ALLOWED };
+    }
     return answer(
       await savePart(access, PART.order(pageId), () =>
-        edit.store.addBlock(pageId, type, newBlockProps(type))
+        edit.store.addBlock(pageId, type, saved, at)
       ),
       `A page holds up to ${MAX_BLOCKS} sections.`
     );
