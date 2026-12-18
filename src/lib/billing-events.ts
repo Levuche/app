@@ -12,12 +12,17 @@
 // (./billing-email.ts).
 //
 // No Next.js and relative imports only, so it's tested in plain Node
-// (src/lib/billing-events.test.ts). The same endpoint is meant to take the
-// buyer receipt's order.paid later (#199): add a case to `decide`.
+// (src/lib/billing-events.test.ts). The buyer receipt (#199) will act on
+// order.paid too: in ./selling-events.ts, where order.paid now arrives.
 //
 // It also takes two account events for guests (#1113): user.deleted, when
 // Buildbase removes a guest left idle, and workspace.deleted; both free the
 // guest's pages that never went live (./guest-cleanup.ts).
+//
+// Selling events (#351: order.paid, order.refunded, order.disputed,
+// order.fulfilled, payout.failed, payout.paid, seller.status_changed) come
+// to the same endpoint: once the signature and body are checked here, they
+// go to ./selling-events.ts and its own log, `selling_events`.
 import {
   type IAddOn,
   verifyStandardWebhook,
@@ -33,6 +38,7 @@ import {
   type GuestPages,
 } from './guest-cleanup.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
+import { isSellingEvent, takeSellingEvent } from './selling-events.ts';
 
 /** The events that do something here; any other is logged as `ignored`. */
 export const BILLING_EVENTS = [
@@ -497,6 +503,9 @@ export async function handleBuildbaseWebhook(
   const headerId = input.headers.get('x-buildbase-event-id');
   if (headerId && headerId !== event.id)
     return answer(400, { error: 'id-mismatch' });
+  // A sale, refund, dispute, delivery, payout or seller change (#351): its
+  // own log and replay check, after the same signature and body checks.
+  if (isSellingEvent(event.name)) return takeSellingEvent(input.db, parsed);
 
   const seen = await input.db
     .prepare('SELECT 1 AS seen FROM billing_events WHERE event_id = ?1')

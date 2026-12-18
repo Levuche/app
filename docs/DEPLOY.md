@@ -360,7 +360,10 @@ owner (the agent connector never changes webhooks):
    webhook endpoint at `https://app-dev.levuche.com/api/webhooks/buildbase`
    subscribed to `addon.revoked`, `addon.expired`, `payment.refunded`,
    `user.deleted` and `workspace.deleted` (the last two free the pages an
-   idle guest leaves behind, #1113),
+   idle guest leaves behind, #1113), and the selling events `order.paid`,
+   `order.refunded`, `order.disputed`, `order.fulfilled`, `payout.failed`,
+   `payout.paid` and `seller.status_changed` (#351,
+   [SELLING.md](SELLING.md#setup-owner)),
    and copy its signing secret (shown once).
 2. Set it on the dev Worker, never in the repo:
 
