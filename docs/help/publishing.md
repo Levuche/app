@@ -24,6 +24,9 @@ it (see [Working as a team](team.md)).
 
 ![The Publish screen, with Your draft, the note My first page and the Publish button](pictures/publishing-publish.png)
 
+On a wide screen, **Your page** beside it shows your draft as it looks on a
+phone, so you see what you're about to put live.
+
 6. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
    new version, with your link to copy or share.
 

@@ -2211,7 +2211,14 @@ content to its examples, add it to `sample-content.ts`.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
-Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
+Under the Page tab; h1 always "Publish". From `xl` the screen is two
+columns like Home (`xl:grid-cols-[minmax(0,1fr)_340px]`, `main` widened to
+`max-w-app-content`): the aside `[data-publish-preview]` "Your page" draws
+the draft's home page with Home's `PagePreview` (#686), whenever it has a
+section. Below `xl` it's hidden and the screen keeps its one `max-w-180`
+column. The preview is inert and hidden from screen readers, but its words
+are in the page, so scope an e2e text locator to its section, not `page`.
+`publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
 `edit?block=<id>`; Publish shows only when none. `blockProblems` names
 numbers out of range, fractions where a field steps in whole numbers

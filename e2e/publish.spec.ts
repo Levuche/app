@@ -81,6 +81,15 @@ test('a draft that needs a fix is listed, with a link to the block', async ({
   ).toBeVisible();
   await expect(page.locator('[data-needs-fix]')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  // A small look at the draft sits beside it on a wide screen, as on Home
+  // (#686): the page they're about to put live, on a phone.
+  const preview = page.locator('[data-publish-preview]');
+  await expect(preview.locator('[data-block="creator-header"]')).toContainText(
+    'Not ready'
+  );
+  await expect(preview).toBeVisible({
+    visible: (page.viewportSize()?.width ?? 0) >= 1280,
+  });
   await expectNoA11yViolations(page);
 
   await page.getByRole('link', { name: 'Fix links' }).click();
