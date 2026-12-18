@@ -2417,10 +2417,12 @@ export function PageEditor({
                 </select>
               </div>
             ) : null}
+            {/* On every editor, phones and tablets too (#1188): a tablet or
+                computer page is drawn at its true width and zoomed to fit. */}
             <div
               role="group"
               aria-label="Screen"
-              className="bg-lv-surface-2 rounded-app-md hidden gap-0.5 p-0.5 lg:flex"
+              className="bg-lv-surface-2 rounded-app-md flex gap-0.5 p-0.5"
             >
               {(Object.keys(SCREENS) as Screen[]).map((key) => {
                 const Icon = SCREENS[key].icon;

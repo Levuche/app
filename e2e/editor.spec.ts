@@ -93,7 +93,6 @@ test('a creator starts a page from the video layout (#18)', async ({
 
 test('a creator fills in their links and sees them in the preview', async ({
   page,
-  isMobile,
 }) => {
   await signInAs(page, newCreator());
   await makeSite(page, 'Riya bakes');
@@ -139,14 +138,9 @@ test('a creator fills in their links and sees them in the preview', async ({
       .getByRole('link', { name: /Order a cake/ })
   ).toBeVisible();
 
-  // The preview takes the width of each screen. A phone has room for its
-  // own width only, so it has no switch.
-  const computer = page.getByRole('button', { name: 'Computer' });
-  if (isMobile) {
-    await expect(computer).toBeHidden();
-    return;
-  }
-  await computer.click();
+  // The preview takes the width of each screen, on a phone or a tablet too
+  // (#1188): a computer page is zoomed down to fit the room there is.
+  await page.getByRole('button', { name: 'Computer' }).click();
   await expect(page.locator('[data-preview-screen]')).toHaveAttribute(
     'data-preview-screen',
     'desktop'

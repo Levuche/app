@@ -1272,8 +1272,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     props at its place, open. Profile is open on load and a restored or
     added section opens, so a test that clicks its button **closes** it:
     check `aria-expanded` instead. Then one dashed "Add a section" button.
-  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
-    shows the phone preview), preview at phone 390, tablet 820, desktop
+  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (on every
+    editor width since #1188: on a phone or tablet the bigger screens zoom
+    to fit, like on a computer), preview at phone 390, tablet 820, desktop
     1200, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. A tablet or
     computer page (`[data-preview-page]`) is laid out at that true width
     and CSS-`zoom`ed down to fit the room (`fit`, kept by a
