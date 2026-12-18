@@ -3,7 +3,7 @@ import { InspiredPreview } from '@/components/inspired-preview';
 import { blockName } from '@/lib/example-start';
 import { siteAddress } from '@/lib/handle';
 import { inspiredName } from '@/lib/inspired';
-import { isShareToken } from '@/lib/showcase';
+import { isShowcaseLinkToken, showcaseLinkPath } from '@/lib/showcase';
 import { isSellingBlock } from '@/lib/blocks';
 import { copiedBlocks, showcaseHome } from '@/lib/showcase-copy';
 import type { SharedShowcase } from '@/lib/showcase-store';
@@ -65,8 +65,8 @@ export function ShowcaseChoice({
         <p className="text-app-small m-0 flex flex-wrap gap-x-4 gap-y-2">
           <a
             href={
-              isShareToken(token)
-                ? `/showcase/${token}`
+              isShowcaseLinkToken(token)
+                ? showcaseLinkPath(token, showcase.handle)
                 : `https://${siteAddress(showcase.handle)}`
             }
             className={link}

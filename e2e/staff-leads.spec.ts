@@ -234,7 +234,7 @@ test('C1, C4 to C7, B9: a lead’s page, its showcase for TikTok, the check and 
   await page.getByRole('button', { name: 'Make share link' }).click();
   await expect(page.getByRole('status')).toHaveText('Share link made.');
   const link = await page.locator('[data-share-link]').inputValue();
-  expect(link).toMatch(/\/showcase\/[0-9a-z]{64}$/);
+  expect(link).toMatch(/\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/);
   // The token is never in the history.
   await expect(page.locator('[data-lead-history]')).not.toContainText(
     link.split('/').pop()!
@@ -254,7 +254,11 @@ test('C1, C4 to C7, B9: a lead’s page, its showcase for TikTok, the check and 
     `${APP}/api/staff/leads/${id}/share-links`,
     { data: { fresh: true } }
   );
-  expect((await fresh.json()).madeNow).toBe(true);
+  const freshLink = await fresh.json();
+  expect(freshLink.madeNow).toBe(true);
+  expect(freshLink.link).toMatch(
+    /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/
+  );
 
   // Do not contact: nothing more is made for them.
   const quiet = await page.request.post(`${APP}/api/staff/leads/${id}/status`, {
