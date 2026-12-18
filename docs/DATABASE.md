@@ -107,7 +107,9 @@ also rebuilds `billing_events` to allow the outcome `freed` and keep
 `user_id`, the account an account event names, and
 `0054_agent_footer_changes.sql`, which makes `agent_changes` again so an
 AI agent's change to the site's own footer has a kind of its own,
-`footer`, and no longer counts as a policy link change (#1171):
+`footer`, and no longer counts as a policy link change (#1171), and
+`0055_selling_events.sql` for `selling_events`, Buildbase's order, payout
+and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -153,6 +155,7 @@ AI agent's change to the site's own footer has a kind of its own,
 | `affiliate_codes`    | signed-in person (Buildbase user id): their active Levuche affiliate code, or none, as read from Buildbase with their own session, and when                                                           |
 | `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                 |
 | `billing_events`     | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                          |
+| `selling_events`     | Buildbase selling event by its id: name, time, site, order, payout or seller id, one word of state, whether a page matched; never the buyer; replays change nothing; insert-only (#351)               |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator, or by Levuche when Buildbase took its payment back:

@@ -14,8 +14,9 @@ import { emailConfig } from '@/lib/transactional-email';
 
 /**
  * POST /api/webhooks/buildbase: Buildbase's signed events (#282), one
- * endpoint for every Buildbase event the app takes (the buyer receipt,
- * #199, comes here too). The endpoint and its signing secret are added in
+ * endpoint for every Buildbase event the app takes: billing and account
+ * events, and the selling events (#351, src/lib/selling-events.ts,
+ * docs/SELLING.md); the buyer receipt (#199) comes here too. The endpoint and its signing secret are added in
  * the Buildbase console (development first) and the secret is the Worker
  * secret BUILDBASE_WEBHOOK_SECRET (docs/DEPLOY.md). Without it every
  * delivery answers 503 and nothing is read. The work is in
