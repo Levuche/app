@@ -1363,8 +1363,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
     in a sticky top, a `role="status"` count ("55 sections", "8 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
-    a picture slot (`[data-section-preview]`, a group icon until real
-    previews come), the name and a line on what it's for. With All and no
+    a small drawing of the section (`[data-section-preview]` holding
+    `SectionDrawing`, `[data-section-drawing=<type>]`, #705), the name and
+    a line on what it's for. The drawings are data in
+    `src/lib/section-drawings.ts`: a few marks (bar, box, dot, ring, line,
+    shape; `ink` for what the section is about, `soft` for the rest) on a
+    32 by 24 board, drawn in `currentColor` so they follow light and dark.
+    **A new section needs its drawing there**: `section-drawings.test.ts`
+    fails when a listed section (paid packs and selling included) has
+    none, when two are alike or when a mark leaves the board, so a ui bump
+    that adds a section fails until it's drawn. Look at a new one before
+    committing: render the marks to a PNG with `sharp` (it's in
+    `node_modules`) at 1.5 times, on a light and a dark tile. With All and no
     search the list is headed by group (h3). A button's name is its name and
     line ("Text Paragraphs and lists, …"), so e2e clicks
     `[data-section=…]`. A pick adds at the end and opens it. The frame's
@@ -2815,7 +2825,7 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-link-menu`, `data-pasted-notice`, `data-site-places`, `data-place`, `data-tab-bar`, `data-more-sheet`,
 `data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
 `data-open`, `data-sheet`, `data-next-step`, `data-section`,
-`data-section-picker`, `data-section-group`, `data-section-preview`,
+`data-section-picker`, `data-section-group`, `data-section-preview`, `data-section-drawing`,
 `data-add-after`,
 `data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
 `data-share`, `data-tag-links`, `data-share-own-picture`, `data-site-icon`,

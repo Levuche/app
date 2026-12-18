@@ -502,7 +502,7 @@ test('the Add sidebar finds sections by group and by search', async ({
   const count = sheet.locator('[data-section-picker] [role="status"]');
   const sections = sheet.locator('[data-section]');
 
-  // Every section, under its group's heading, each with room for a picture:
+  // Every section, under its group's heading, each with its own drawing:
   // 48 to add, the two selling sections among them now that every page can
   // sell, and 12 locked in paid packs.
   await expect(count).toHaveText('60 sections');
@@ -512,6 +512,16 @@ test('the Add sidebar finds sections by group and by search', async ({
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
   ).toHaveCount(1);
+  // A small drawing of each section's shape, not one icon for its whole
+  // group (#705): two sections in Trust are drawn differently.
+  await expect(
+    sheet.locator('[data-section] [data-section-preview] svg')
+  ).toHaveCount(60);
+  const drawn = (type: string) =>
+    sheet
+      .locator(`[data-section="${type}"] [data-section-drawing="${type}"]`)
+      .innerHTML();
+  expect(await drawn('faq-list')).not.toBe(await drawn('testimonials'));
 
   // A group narrows the list.
   const groups = sheet.getByRole('group', { name: 'Groups' });

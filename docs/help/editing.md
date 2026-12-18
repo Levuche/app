@@ -361,7 +361,8 @@ enough for the Computer one. The board says so when that is the case.
 
 - **Add**: choose **Add a section** under the list. A panel opens at the
   side with every section, in groups such as **Links**, **Offers** and
-  **Trust**, each with a line on what it's for. Choose a group, or type in
+  **Trust**, each with a small drawing of its shape and a line on what it's
+  for. Choose a group, or type in
   **Find a section** (try "questions" or "picture"), then pick one. It goes
   at the end of your page and opens. Some sections from the packs are free
   to add for now, such as **Countdown**, **Media kit**, **Timeline**,
