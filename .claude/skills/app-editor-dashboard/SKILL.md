@@ -1798,7 +1798,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   agent's change, checked against the section as it will be
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
-  `PLAYERS` entry or a rule in `sectionFieldProblem`. `PLAYERS` in
+  `PLAYERS` entry or a rule in `sectionFieldProblem`, and a player whose
+  frame loads from a new site needs that site in `EDITOR_PLAYER_ORIGINS`
+  (`src/lib/editor-players.ts`), the app CSP's `frame-src`, or play is
+  blocked in the editor on app.levuche.com (#1191);
+  `editor-players.test.ts` fails until it's there. `PLAYERS` in
   `paste-link.ts` is a `Record<EmbedService, …>`, so each service ui adds
   to `EMBED_SERVICES` fails the type check until it has an entry (ui
   0.25.0 added Apple Podcasts, Twitch, X and Threads, all to `link-embed`).
