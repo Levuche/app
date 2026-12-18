@@ -14,6 +14,7 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  PackRow,
   usePageWords,
   FormSection,
   filled,
@@ -89,6 +90,7 @@ import type { PictureSize } from '@/lib/picture-sizes';
 import { sizedProps } from '@/lib/sized-pictures';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
+import { packRowProps } from '@/lib/selling/pack-row';
 
 /** Social icons with a name beside a globe grow from round icons to pills. */
 const NAMED_PILLS = '[&_[data-link-named]]:w-auto [&_[data-link-named]]:px-3';
@@ -348,6 +350,19 @@ function drawReady(
       forVisitors && sales && Object.hasOwn(sales, block.id)
         ? sales[block.id]
         : null;
+    if (block.type === 'pack-row')
+      return (
+        <PackRow
+          {...(packRowProps(
+            block.props,
+            sale && {
+              price: priceWords(sale, BUYER_SELLING_WORDS.price),
+              buyHref: sale.buyHref,
+            },
+            CREATOR_SELLING_WORDS.saleCard.notOnSaleYet
+          ) as ComponentProps<typeof PackRow>)}
+        />
+      );
     return sale ? onSale(block.props, sale) : notOnSale(block.props);
   }
   const posting = isPostingBlock(block.type);
