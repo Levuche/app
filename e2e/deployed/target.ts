@@ -47,7 +47,10 @@ export function watchForBreakage(page: Page) {
   page.on('console', (message) => {
     if (
       message.type() === 'error' &&
-      /Refused to|Content Security Policy/i.test(message.text())
+      /Refused to|Content Security Policy/i.test(message.text()) &&
+      // The local Worker serves its icons over http, which its own
+      // `img-src https: data:` refuses; deployed hosts are all https.
+      !(!DEPLOYED && /'http:\/\/localhost[:/]/.test(message.text()))
     )
       problems.push(`security policy: ${message.text().slice(0, 200)}`);
   });

@@ -34,12 +34,20 @@ test('@deployed selling is set up on the sites Worker (#772)', async ({
 
 test('@deployed the intro and an unknown address answer with pages', async ({
   page,
+  request,
 }) => {
   const problems = watchForBreakage(page);
-  const intro = await page.goto(`${SITES_URL!}/`);
-  expect(intro?.status()).toBeLessThan(400);
-  await expect(page.locator('h1').first()).toBeVisible();
-  await expectNoA11yViolations(page);
+  if (DEPLOYED) {
+    const intro = await page.goto(`${SITES_URL!}/`);
+    expect(intro?.status()).toBeLessThan(400);
+    await expect(page.locator('h1').first()).toBeVisible();
+    await expectNoA11yViolations(page);
+  } else {
+    // The local Worker's root sends the intro to its host with no port
+    // (https://localhost/), which nothing answers here: check the send only.
+    const intro = await request.get(`${SITES_URL!}/`, { maxRedirects: 0 });
+    expect(intro.status()).toBe(301);
+  }
 
   // An address nobody has: the "is free" page, never an error.
   const handle = `zz-check-${Date.now().toString(36)}`;
