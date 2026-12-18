@@ -17,7 +17,12 @@
  * Buildbase's own seller states never show here, so a seller waiting on
  * anything (onboarding, pending) is simply "not done".
  */
-import { type SellerState, readSeller, sellingPolicies } from '../selling.ts';
+import {
+  type SellerState,
+  readSeller,
+  sellingPolicies,
+  sellingPolicyDrafts,
+} from '../selling.ts';
 import type { WrittenPolicy } from '../legal.ts';
 import { pageTermsCurrent } from './current.ts';
 import type { SellerTermsVersion } from './decisions.ts';
@@ -55,6 +60,8 @@ export interface StartFacts {
   /** The page's seller can sell. */
   canSell: boolean;
   policies: { terms: boolean; refund: boolean; privacy: boolean };
+  /** Policies with a draft waiting that doesn't count until published. */
+  policyDrafts?: { terms: boolean; refund: boolean; privacy: boolean };
   /** Published or unlisted products. */
   products: number;
 }
@@ -247,6 +254,9 @@ export async function loadStartSelling(
       policies: skipped
         ? { terms: true, refund: true, privacy: true }
         : sellingPolicies(load.legal, load.written),
+      policyDrafts: skipped
+        ? { terms: false, refund: false, privacy: false }
+        : sellingPolicyDrafts(load.legal, load.written),
       // Products are made in the seller's own screen, once it can sell.
       products: open && canSell ? await sources.products(workspaceId) : 0,
     };
