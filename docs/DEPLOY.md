@@ -148,7 +148,10 @@ three checks turn Done, then the domain show the page.
 
 `next.config.ts` sends a Content-Security-Policy with every response,
 allowing only the app's own origin, the Buildbase API, Stripe's card fields
-(Buildbase's billing screens), YouTube's privacy-mode player, Cloudflare
+(Buildbase's billing screens), the players a creator can press play on in
+the editor (`EDITOR_PLAYER_ORIGINS` in `src/lib/editor-players.ts`: YouTube's
+privacy-mode player, Spotify, Vimeo, Twitch and the rest; the app still
+allows no `<object>`), Cloudflare
 Web Analytics (the beacon Cloudflare adds to the page) and the hosts of the
 tags attached in Buildbase's Tracking & tags (GA4, Tag Manager, Google Ads
 and the other providers the SDK supports). It is
