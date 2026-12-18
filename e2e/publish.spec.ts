@@ -147,6 +147,51 @@ test('Publish is a sheet in the editor, and says "Update" after the first time',
   );
 });
 
+test('the Publish sheet names the sections that still show an example’s content (#583)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  // A copy of an example: its made-up words, sample links and pictures.
+  await page.goto('/new?example=coaching/maths-made-kind');
+  await page.getByLabel('Page name').fill('Priya tutors');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page
+    .url()
+    .split('/sites/')[1]
+    .replace(/\/brand.*$/, '');
+  await markPaid(request, id);
+  await page.goto(`/sites/${id}/edit`);
+  const open = () => page.locator('[data-open-publish]').click();
+
+  await open();
+  const sheet = page.getByRole('dialog', { name: 'Publish your page' });
+  const sections = sheet.locator(
+    '[data-example-leftovers] [data-example-leftover]'
+  );
+  await expect(sections).toHaveCount(6);
+  await expect(sections.nth(1)).toContainText('Heading: made-up words');
+  // A note, never a block: the page can go out as it is.
+  await expect(
+    sheet.getByRole('button', { name: 'Publish', exact: true })
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // Each one opens its section, and it leaves the list once it's changed.
+  await sheet.getByRole('button', { name: 'Change heading' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Heading', exact: true })
+  ).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('button', { name: 'Remove Heading' }).click();
+  await saved(page);
+  await open();
+  await expect(sections).toHaveCount(5);
+  await expect(sheet).not.toContainText('Heading: made-up words');
+});
+
 test('a page is bought before it first goes live', async ({ page }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Paying first');

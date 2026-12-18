@@ -6,8 +6,10 @@ import '../test/load-ui.ts';
 import type { SiteSnapshot } from './db.ts';
 
 const { EXAMPLES } = await import('@levuche/ui');
-const { blockLeftovers, exampleLeftovers, leftoverWords } =
+const { blockLeftovers, exampleLeftovers, pageSample } =
   await import('./example-leftovers.ts');
+const { leftoverSections, leftoverWords, SAMPLE_PICTURES } =
+  await import('./sample-content.ts');
 const { SAMPLE_PICTURES_ORIGIN, exampleCopy } =
   await import('./example-start.ts');
 const { starterBlocks } = await import('./starter.ts');
@@ -161,6 +163,34 @@ test('the note names each section once, in page order, and never blocks a publis
   for (const one of found) assert.ok(one.label && !one.label.includes('-'));
   // The copy is ready to publish as it is: a reminder isn't a fix.
   assert.deepEqual(publishProblems(draft), []);
+});
+
+test('the editor makes the same list from the few sentences and links it’s given', () => {
+  // It never loads the examples: the server hands it what's on its page.
+  assert.equal(SAMPLE_PICTURES, `${SAMPLE_PICTURES_ORIGIN}/examples/`);
+  for (const example of EXAMPLES.slice(0, 40)) {
+    const draft = page(exampleCopy(example, 'Sam’s studio'));
+    const [{ blocks }] = draft.pages;
+    const sample = pageSample(blocks);
+    const known = {
+      words: new Set(sample.words),
+      links: new Set(sample.links),
+    };
+    assert.deepEqual(leftoverSections(blocks, known), exampleLeftovers(draft));
+    // As sections are changed or removed, theirs go and the rest stay.
+    const [first, ...rest] = exampleLeftovers(draft);
+    const changed = blocks.map((block) =>
+      block.id === first.blockId
+        ? { ...block, props: { title: 'All my own words, typed just now.' } }
+        : block
+    );
+    assert.deepEqual(leftoverSections(changed, known), rest);
+  }
+  // A page of the creator's own has nothing to hand over.
+  assert.deepEqual(pageSample(starterBlocks('Sam’s studio')), {
+    words: [],
+    links: [],
+  });
 });
 
 test('what a section holds reads as a phrase', () => {
