@@ -24,7 +24,11 @@ import {
   storedFont,
   sweepFiles,
 } from './files.ts';
-import { MAX_FONT_BYTES, MAX_SITE_FONTS } from './fonts.ts';
+import {
+  MAX_FONT_BYTES,
+  MAX_SITE_FONT_FAMILIES,
+  MAX_SITE_FONTS,
+} from './fonts.ts';
 import { holds, mp4, MP4_PLACE, webm } from '../test/clips.ts';
 import { MAX_CLIP_BYTES } from './clips.ts';
 import { MAX_PICTURE_BYTES, MAX_SIDE, SITE_STORAGE_BYTES } from './pictures.ts';
@@ -666,6 +670,41 @@ test('a site keeps at most MAX_SITE_FONTS font files', async () => {
     }),
     { error: 'too-many' }
   );
+});
+
+test('a site keeps at most MAX_SITE_FONT_FAMILIES families, and more styles of one it keeps (app#1147)', async () => {
+  const site = await newSite('fonts-families');
+  const { bucket } = memoryBucket();
+  const keep = () =>
+    keepFont(db, bucket, { siteId: site.id, by: 'creator-1', bytes: woff2() });
+  const row = (family: string | null) =>
+    db
+      .prepare(
+        `INSERT INTO site_fonts (id, site_id, format, bytes, uploaded_by, family)
+         VALUES (?1, ?2, 'woff2', 10, 'creator-1', ?3)`
+      )
+      .bind(crypto.randomUUID(), site.id, family)
+      .run();
+  // Fonts kept before their family was read count for nothing.
+  await row(null);
+  for (let n = 1; n < MAX_SITE_FONT_FAMILIES; n++) await row(`Family ${n}`);
+  // The 20th family fits; a 21st doesn't, but another style of one does.
+  assert.ok('font' in (await keep()));
+  await row('Family 21');
+  await db
+    .prepare(
+      "DELETE FROM site_fonts WHERE site_id = ?1 AND family = 'Test Sans'"
+    )
+    .bind(site.id)
+    .run();
+  assert.deepEqual(await keep(), { error: 'too-many-families' });
+  await db
+    .prepare(
+      "UPDATE site_fonts SET family = 'Test Sans' WHERE site_id = ?1 AND family = 'Family 21'"
+    )
+    .bind(site.id)
+    .run();
+  assert.ok('font' in (await keep()));
 });
 
 test('fonts the theme and versions don’t use are removed, once an hour old', async () => {

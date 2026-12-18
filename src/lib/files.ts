@@ -23,7 +23,11 @@ import {
   type ClipType,
 } from './clips.ts';
 import { readFontInfo, type FontInfo } from './font-meta.ts';
-import { MAX_FONT_BYTES, MAX_SITE_FONTS } from './fonts.ts';
+import {
+  MAX_FONT_BYTES,
+  MAX_SITE_FONT_FAMILIES,
+  MAX_SITE_FONTS,
+} from './fonts.ts';
 import {
   isPictureType,
   MAX_PICTURE_BYTES,
@@ -66,6 +70,9 @@ export const fileKey = (id: string) => `files/${id}`;
 /** Where an uploaded font's bytes are kept (C11). */
 export const fontKey = (id: string) => `fonts/${id}`;
 
+/** Where a font is sent before it's checked and kept (app#1144). */
+export const fontUploadKey = (id: string) => `font-uploads/${id}`;
+
 /** The address a picture is shown at, under the app's own address. */
 export const fileUrl = (appUrl: string, id: string) =>
   `${appUrl.replace(/\/$/, '')}/files/${id}`;
@@ -73,10 +80,10 @@ export const fileUrl = (appUrl: string, id: string) =>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const isFileId = (id: string) => UUID.test(id);
 
-const isoIn = (minutes: number) =>
+export const isoIn = (minutes: number) =>
   new Date(Date.now() + minutes * 60_000).toISOString();
 
-async function sha256(text: string) {
+export async function sha256(text: string) {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(text)
@@ -87,7 +94,7 @@ async function sha256(text: string) {
 }
 
 /** A new upload token: 32 random bytes, as hex. */
-const newToken = () =>
+export const newToken = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
     b.toString(16).padStart(2, '0')
   ).join('');
@@ -103,7 +110,10 @@ export async function storageUsed(db: D1Database, siteId: string) {
          (SELECT COALESCE(SUM(bytes), 0) FROM files WHERE site_id = ?1) +
          (SELECT COALESCE(SUM(bytes), 0) FROM site_fonts WHERE site_id = ?1) +
          (SELECT COALESCE(SUM(bytes), 0) FROM uploads
-          WHERE site_id = ?1 AND expires_at > ?2) AS used`
+          WHERE site_id = ?1 AND expires_at > ?2) +
+         (SELECT COALESCE(SUM(bytes), 0) FROM font_uploads
+          WHERE site_id = ?1 AND (status = 'checking'
+            OR (status = 'waiting' AND expires_at > ?2))) AS used`
     )
     .bind(siteId, new Date().toISOString())
     .first<{ used: number }>();
@@ -386,6 +396,7 @@ export type KeepFontResult =
         | 'restricted'
         | 'too-big'
         | 'too-many'
+        | 'too-many-families'
         | 'full';
     };
 
@@ -393,8 +404,9 @@ export type KeepFontResult =
  * Keeps a font file for a site (C11): once it reads as a WOFF2, WOFF,
  * TrueType or OpenType file whose tables say what it is and whose maker
  * lets it be embedded (font-meta.ts, app#1146), no bigger than
- * MAX_FONT_BYTES, while the site keeps fewer than MAX_SITE_FONTS and has
- * room. Its row keeps what the file says (family, weights, style, axes,
+ * MAX_FONT_BYTES, while the site keeps fewer than MAX_SITE_FONTS files and
+ * MAX_SITE_FONT_FAMILIES families (app#1147; a new style of a family it
+ * keeps still fits) and has room. Its row keeps what the file says (family, weights, style, axes,
  * scripts) and, for an upload, who ticked that they may use it on the web.
  * The name a page uses for it is the theme's, checked there.
  */
@@ -420,6 +432,16 @@ export async function keepFont(
     .bind(font.siteId)
     .first<{ n: number }>();
   if ((count?.n ?? 0) >= MAX_SITE_FONTS) return { error: 'too-many' };
+  const families = await db
+    .prepare(
+      `SELECT COUNT(DISTINCT family) AS n,
+         MAX(family = ?2) AS kept
+       FROM site_fonts WHERE site_id = ?1 AND family IS NOT NULL`
+    )
+    .bind(font.siteId, info.family)
+    .first<{ n: number; kept: number | null }>();
+  if (!families?.kept && (families?.n ?? 0) >= MAX_SITE_FONT_FAMILIES)
+    return { error: 'too-many-families' };
   if ((await storageUsed(db, font.siteId)) + sent.length > SITE_STORAGE_BYTES)
     return { error: 'full' };
   const id = crypto.randomUUID();
@@ -572,6 +594,16 @@ export async function sweepFiles(
     )
     .bind(siteId, before)
     .all<{ id: string }>();
+  // Font uploads (app#1144) count towards the hour's limit, then go after
+  // a day, with any file one left behind.
+  const spent = await db
+    .prepare(
+      'DELETE FROM font_uploads WHERE site_id = ?1 AND created_at < ?2 RETURNING id'
+    )
+    .bind(siteId, new Date(Date.now() - 86_400_000).toISOString())
+    .all<{ id: string }>();
+  if (spent.results.length)
+    await bucket.delete(spent.results.map((row) => fontUploadKey(row.id)));
   const ids = results.map((row) => row.id);
   const fontIds = fonts.results.map((row) => row.id);
   if (ids.length === 0 && fontIds.length === 0) return 0;
