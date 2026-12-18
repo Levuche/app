@@ -863,7 +863,10 @@ so Home still draws when stats can't be read.
 ## Own domain (`/sites/[workspaceId]/domain`, #591)
 
 A screen of its own under the Settings tab (owner's ask, 8 Dec 2026),
-opened from Settings' "Your own domain" row and Home's lapsed notice.
+opened from Settings' "Your own domain" row and Home's lapsed notice. That
+row says the yearly price too ("…for $X a year", `[data-domain-price]`,
+`priceWords(domainOffer(offers))`, #704) where own domains are open and
+Buildbase lists the offer, and "as a yearly extra" where it doesn't.
 States (`data-domain-state`): `not-bought`, `no-domain`, `checking`,
 `pointing`, `live`, `lapsed`. Buy and Renew use `BuyForm` with `feature="domain"`
 (`buy`), which returns to `?done=paid|not-paid|...`; Add, Check again and

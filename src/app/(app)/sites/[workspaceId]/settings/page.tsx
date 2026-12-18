@@ -32,6 +32,8 @@ import { footerSummary, readFooter } from '@/lib/footer';
 import { siteAddress } from '@/lib/handle';
 import { domainStore } from '@/lib/domain-store';
 import { domainState } from '@/lib/domains';
+import { domainOffer, domainsAreOpen } from '@/lib/site-domain';
+import { priceWords } from '@/lib/billing';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { badgeOutcome, badgeShown } from '@/lib/badge';
@@ -262,9 +264,12 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const home = (await store.pages(site.id)).find((page) => page.isHome);
   // Prices only for packs the page can still buy; none when what it owns
   // can't be read (fail closed).
+  // The own domain row says its yearly price too (#704), wherever own
+  // domains are open.
   const pricesWanted =
     (packs.known && PACKS.some((pack) => !packs.owned.has(pack))) ||
-    noBadge !== null;
+    noBadge !== null ||
+    domainsAreOpen();
   const [
     blocks,
     legal,
@@ -297,6 +302,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     myAffiliate(),
   ]);
   const packList = packsShown(packs, offers);
+  const domainOffered = domainsAreOpen() ? domainOffer(offers) : null;
+  const domainPrice = domainOffered ? priceWords(domainOffered) : null;
   const badge = badgeShown(noBadge, offers);
   const editable = can(SITE_EDIT);
   const address = siteAddress(site.handle);
@@ -463,10 +470,13 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 }
                 open={open('domain')}
               >
-                <p className="m-0">
+                <p
+                  className="m-0"
+                  data-domain-price={domainPrice ? '' : undefined}
+                >
                   Show your page at a domain you own, such as www.yourname.com,
-                  as a yearly extra. Your levuche.page link keeps working and
-                  sends visitors there.
+                  {domainPrice ? ` for ${domainPrice}` : ' as a yearly extra'}.
+                  Your levuche.page link keeps working and sends visitors there.
                 </p>
                 <Link
                   href={`/sites/${workspaceId}/domain`}

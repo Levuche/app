@@ -46,6 +46,12 @@ test('the owner buys a domain year, adds a domain, and it goes live', async ({
     'link stays'
   );
   await expectNoA11yViolations(page);
+  // Settings names the same yearly price where it offers the domain (#704).
+  await page.goto(`/sites/${id}/settings?open=domain`);
+  await expect(
+    page.locator('[data-setting-row="domain"] [data-domain-price]')
+  ).toContainText(/for \S+ a year\./);
+  await page.goto(`/sites/${id}/domain`);
   if (info.project.name === 'desktop' || info.project.name === 'phone')
     await page.screenshot({
       path: info.outputPath(`domain-buy-${info.project.name}.png`),
