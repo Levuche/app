@@ -153,8 +153,14 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
   its change goes live unseen; a page- or site-wide change uses its own
-  action (`design`, `layout`, `sharing`, `policy`, migration 0015) and needs a line
-  in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
+  action (`design`, `layout`, `sharing`, `policy`, migration 0015; `footer`,
+  migration 0054) and needs a line in `agentChangeLines`
+  (`src/lib/publish.ts`). Give each part of What changed that can be
+  discarded alone its own action, with its case in `agentPart` and in
+  `agentChangesOf` (`src/lib/db.ts`): a part that borrows another's action
+  is named wrongly on Publish and stays listed after its own discard, as
+  the footer did under `policy` (#1171). A new action means a new
+  migration, since `agent_changes.action` has a CHECK. Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
 - **Discard is the Publish screen's own, as three tools (#1083,
@@ -419,7 +425,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   null clears one part, `checkFooter` names each bad link by path, and
   `divider: false` (the line above, #784) is the only divider value saved,
   so a footer saved before it keeps its line; it is
-  noted as `policy` too, so Publish lists it under policy links.
+  noted as `footer` (`noteLinks(ctx, site, 'footer')`, #1171), so Publish
+  lists it as Footer and a discard of the Footer part sets it aside.
 - **Short links go through `checkShortLink`** (with `fullLink` and
   `isSafeHref`, as the Settings form does). `create_short_link` and
   `change_short_link` are held `live` actions, found by name (agents never

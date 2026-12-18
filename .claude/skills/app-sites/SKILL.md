@@ -766,6 +766,9 @@ page starts using classes from a new app component, add that file to the
   there; it runs in PR CI against the local build too (`target.ts` picks
   the hosts). The live test page comes from the repo variables
   `E2E_LIVE_PAGE_DEV` and `E2E_LIVE_PAGE_PRODUCTION` (docs/DEPLOY.md).
+  Locally the Worker's root sends the intro to `https://localhost/` (no
+  port) and its icons load over http, which its CSP refuses: the specs
+  check the redirect and ignore those icon refusals when not deployed.
 
 ## In the end-to-end tests (#185)
 
