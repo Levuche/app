@@ -22,7 +22,7 @@ it. **Next: fill in your page** takes you on to the editor.
 Your logo shows in your page's header and when your page is shared. Choose
 **Add a logo**, or **Change logo**, on the Brand tab: your page's settings
 open, where you upload a JPEG, PNG or WebP picture. Until you add one, your
-page shows the first letter of its name.
+page shows the first letters of its name.
 
 ## Look
 

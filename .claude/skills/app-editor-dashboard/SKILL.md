@@ -842,8 +842,10 @@ so Home still draws when stats can't be read.
   `settings?open=<row>#<row>` first (roles.spec's leave test waited 30 s
   for "Leave this page" in the closed Team row and broke `dev` after #493).
 - `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
-  a Buildbase settings tab ('general', 'users', 'subscription'), disabled
-  until Buildbase's current workspace is this site. Don't redesign those
+  a Buildbase settings tab ('general', 'users', 'subscription'). It is
+  never disabled (#702, it read as switched off while Buildbase loaded): a
+  press before Buildbase's current workspace is this site is kept
+  (`aria-busy`) and opens the tab once it is. Don't redesign those
   screens.
 - Settings actions revalidate with `revalidatePath(path, 'layout')`, and a
   row's `<details>` stays open across the re-render because `open` doesn't
@@ -1205,7 +1207,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 
 - Brand (`brand/page.tsx`, `brand/brand-screen.tsx`): the logo (the
   site's Buildbase picture, `site.image`, changed through
-  `SiteSettingButton tab="general"`), then the editor's own `DesignPanel`
+  `SiteSettingButton tab="general"`; with none, the bubble shows
+  `initials(name)` and the words say "the first letters of its name", as
+  the page does, #702), then the editor's own `DesignPanel`
   beside the overview's `PagePreview`, saving through `saveDesign` (after
   700 ms, as the editor) and `savePageFrame`; its status line is
   `[data-brand-saving]`. Both screens share the draft theme, so a change on

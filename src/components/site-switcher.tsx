@@ -6,7 +6,7 @@ import {
   WorkspaceSwitcher,
 } from '@buildbase/sdk/react';
 import { useParams, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   CardIcon,
   ChevronDownIcon,
@@ -177,7 +177,9 @@ export function SiteSwitcher({
  * Opens one of Buildbase's settings for the page's site, as a button with
  * words: its name and picture, its teammates, or, for those who may see
  * them, its payment and receipts (#19). Settings open for Buildbase's
- * current workspace, so the button waits until that's this site.
+ * current workspace, so a press before that's this site is kept and opens
+ * them as soon as it is. The button itself is never disabled (#702): it
+ * read as switched off to a screen reader while Buildbase loaded.
  */
 export function SiteSettingButton({
   tab,
@@ -190,20 +192,36 @@ export function SiteSettingButton({
   const { currentWorkspace } = useSaaSWorkspaces();
   const { openWorkspaceSettings } = useSaaSAuth();
   const ready = currentWorkspace?._id === pageWorkspace;
+  // The site a press came too early for: busy until Buildbase is on it.
+  const [askedFor, setAskedFor] = useState<string | null>(null);
+  const pending = useRef(false);
+  const waiting = !ready && askedFor !== null && askedFor === pageWorkspace;
   const icon = {
     general: <UserIcon />,
     users: <UsersIcon />,
     subscription: <CardIcon />,
   }[tab];
 
+  useEffect(() => {
+    if (!ready || !pending.current) return;
+    pending.current = false;
+    openWorkspaceSettings(tab);
+  }, [ready, openWorkspaceSettings, tab]);
+
   return (
     <button
       type="button"
       data-site-setting={tab}
       className={buttonClasses('outline', 'self-start')}
-      disabled={!ready}
-      aria-busy={!ready || undefined}
-      onClick={() => openWorkspaceSettings(tab)}
+      aria-busy={waiting || undefined}
+      onClick={() => {
+        if (ready) {
+          openWorkspaceSettings(tab);
+          return;
+        }
+        pending.current = true;
+        setAskedFor(pageWorkspace);
+      }}
     >
       {icon}
       {children}
