@@ -565,6 +565,12 @@ CSP, and keep it true in the same pull request.
   scanner reads them case-blind. `data-frame="column"` picks the column's
   `sizes`, so don't rename it either; the same goes for ui's
   `--grid-*-col`, `--items-*` and `data-items-track` names.
+  The screens switch at `SCREEN_WIDTHS` in `pictures.ts` (the grid's
+  tablet and desktop, a list's tablet and computer, in px), kept there so
+  the Worker's tests load it without ui. `screen-widths.test.ts` checks them
+  against ui's `GRID_BREAKPOINTS` and `ITEM_SCREENS` (#1189): when a ui bump
+  moves them (ui#496: 768 and 1024 px for all three), change `SCREEN_WIDTHS`
+  and the `sizes` strings in `pictures.test.ts` in the bump PR.
 - The app's own draft preview (`/draft/[token]`) and showcase
   (`/showcase/[token]`) pages draw blocks in React, not through the Worker,
   so they size pictures before drawing (#1202): `pagePictureSizes(db,
