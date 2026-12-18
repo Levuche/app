@@ -46,6 +46,7 @@ import { PART } from '@/lib/draft-saves';
 import { type PartSaved, savePart } from '@/lib/saved-part';
 import { fromFirst } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
+import { KEPT_VERSIONS } from '@/lib/versions-kept';
 
 /*
  * What the page editor (#20) saves. Each action checks, through Buildbase,
@@ -253,7 +254,7 @@ const UPLOAD_ERRORS = {
   'wrong-type':
     'This picture’s type can’t be used. Use a JPEG, PNG or WebP picture.',
   'too-big': `This picture is too big. Use one under ${megabytes(MAX_PICTURE_BYTES)}.`,
-  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again. Pictures your last ${KEPT_VERSIONS} versions use stay until newer versions replace them.`,
 };
 
 /**
@@ -285,7 +286,7 @@ export const startPictureUpload = siteAction(
 const CLIP_UPLOAD_ERRORS = {
   'wrong-type': 'This clip’s type can’t be used. Use an MP4 or WebM video.',
   'too-big': `This clip is too big. Use one under ${megabytes(MAX_CLIP_BYTES)}.`,
-  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and clips is full. Take out ones you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and clips is full. Take out ones you don’t use and publish, then try again. Ones your last ${KEPT_VERSIONS} versions use stay until newer versions replace them.`,
 };
 
 /**
