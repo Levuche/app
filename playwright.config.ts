@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { designGroupsOpen } from './e2e/design-folds';
 
 /**
  * End-to-end tests (e2e/). Two ways to run them:
@@ -36,6 +37,11 @@ export default defineConfig({
   use: {
     baseURL: baseURL ?? `http://localhost:${port}`,
     trace: 'retain-on-failure',
+    // Every test starts with the Design tab's groups open, as a creator
+    // who opened them has them kept (#706); e2e/design-folds.ts says why.
+    storageState: designGroupsOpen(
+      new URL(baseURL ?? `http://localhost:${port}`).origin
+    ),
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: BUY },

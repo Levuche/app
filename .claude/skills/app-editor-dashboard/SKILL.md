@@ -1966,12 +1966,37 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   through `changeLayout`. Screens the grid arranges need nothing. Don't
   save an arrangement just because the editor opened: that would mark the
   draft changed.
+- **The Design tab folds into groups (#706).** In the editor (`folded` on
+  `DesignPanel`), each of the eight groups in `DESIGN_FOLDS`
+  (`src/lib/design-folds.ts`: look, colours, background, fonts, movement,
+  layout, every-section, custom-style) is a `DesignGroup`
+  (`edit/design-fold.tsx`): a native `<details data-design-fold=<name>>`
+  whose summary row says the group's name and a line on what's in it. Only
+  Look starts open; Every section also starts open while one of its
+  settings has a warning, so a fold never hides one. What a creator opened
+  or closed is kept on the device (`localStorage` `levuche.designFolds`,
+  read through `useSyncExternalStore`, so the server draws the default and
+  the kept groups open after hydration; with storage off it's held until
+  the editor closes). A folded group's own legend is `sr-only` (the row
+  says it); Look holds Light or dark too, and Layout holds the frame, the
+  rows, Arrange and Size and spacing with their own legends. The Brand
+  screen leaves `folded` off: `DesignGroup` then draws its children as they
+  are, so the cards and `[data-design-panel] > *` styles there don't
+  change. A new group goes in `DESIGN_FOLDS` and in `e2e/design-folds.ts`
+  (a unit test fails if the two differ). **Browser tests start with every
+  group open**: `playwright.config.ts` hands each browser that kept state
+  (`storageState`), because the settings' tests aren't about the fold; the
+  fold as a creator first finds it is tested in `editor.spec.ts` inside a
+  `describe` that starts with an empty `storageState`. A test that reads
+  a folded group's control straight after `goto('...?tab=design')` without
+  a waiting assertion can run before the kept groups open.
 - **Layout is one place (owner's pick on #551: combined, not a tab of its
   own).** In the Design tab, the parts that decide where things sit are
   kept together and in this order: the frame (`[data-design-frame]`),
   Rows of the page (`[data-design-rows]`), **Arrange sections**
   (`[data-design-arrange]`, button `[data-design-arrange-toggle]`) and Size
-  and spacing (`[data-design-sizing]`). The button is the same switch as
+  and spacing (`[data-design-sizing]`), all four inside the folded
+  **Layout** group in the editor (#706). The button is the same switch as
   the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
   phone it also moves to the preview view), is off with a reason under One
   column, and only shows where `onArrange` is given, so the Brand tab's
