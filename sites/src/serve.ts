@@ -773,6 +773,26 @@ export async function serve(
   const app = appUrl(env);
   const website = websiteUrl(env);
 
+  // The check after each deploy (deploy.yml): whether this Worker is set
+  // up to take orders, as yes or no only, on levuche.page itself and the
+  // dev host. No page or person is read.
+  const pathHostOwn = env.SITES_PATH_HOST?.toLowerCase();
+  if (
+    url.pathname === '/_health' &&
+    (isApex(url, env) ||
+      (!!pathHostOwn && url.hostname.toLowerCase() === pathHostOwn))
+  ) {
+    const { sellingHealth } = await import('./buy.ts');
+    return answer(
+      JSON.stringify(await sellingHealth(env)),
+      200,
+      headers(env, 'application/json; charset=utf-8', {
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex',
+      })
+    );
+  }
+
   // The icons, at the root of every host, whatever state its site is in.
   const iconName = url.pathname.slice(1);
   if (isIcon(iconName))

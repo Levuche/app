@@ -40,7 +40,8 @@ function d1(sql: string) {
 async function onSale(
   request: APIRequestContext,
   id: string,
-  pwyw?: { minimum: number; suggested: number; maximum: number }
+  pwyw?: { minimum: number; suggested: number; maximum: number },
+  type: 'featured-pack' | 'pack-row' = 'featured-pack'
 ) {
   // The app's address has the workspace id; the database's rows the site's.
   const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
@@ -60,7 +61,7 @@ async function onSale(
   const confirmation = randomUUID();
   const block = JSON.stringify({
     id: blockId,
-    type: 'featured-pack',
+    type,
     props: {
       title: 'Test wallpapers',
       sell: { itemId: item._id, variantId, priceId },
@@ -438,4 +439,36 @@ test('a visitor pays what they want, between the least and the most', async ({
   expect(
     calls.filter((call) => call.kind === 'checkout').map((call) => call.status)
   ).toEqual([200]);
+});
+
+test('with JavaScript off, a product in a list still sells as a plain form', async ({
+  browser,
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Shop without script');
+  const { blockId } = await onSale(request, id, undefined, 'pack-row');
+  const pageUrl = `${SITES}/${handle}`;
+
+  // A visitor whose browser runs no script: the page, its buy link, the
+  // buy page and the press all work, since creator pages never need it.
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const visitor = await plain.newPage();
+    await visitor.goto(pageUrl);
+    const buy = visitor.locator(`a[href$="/buy/${blockId}"]`).first();
+    await expect(buy).toBeVisible();
+    await buy.click();
+    await expect(visitor).toHaveURL(`${pageUrl}/buy/${blockId}`);
+    await expect(visitor.locator('main')).toContainText('$12');
+    await press(visitor);
+    await expect(
+      visitor.getByRole('heading', { name: 'Pay 12.00 USD' })
+    ).toBeVisible();
+  } finally {
+    await plain.close();
+  }
 });

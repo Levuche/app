@@ -564,6 +564,33 @@ export async function serveBuy({
 }
 
 /**
+ * Whether this Worker is set up to take orders, for the check after each
+ * deploy: only yes or no for each setting, never a value. A missing
+ * setting makes every buy page say it isn't taking orders (#772), which
+ * no visitor would report.
+ */
+export async function sellingHealth(env: BuyEnv) {
+  const selling = env.SELLING === 'on';
+  const checkoutHostsSet = checkoutHosts(env.CHECKOUT_HOSTS).length > 0;
+  const buildbaseKey = orgOf(env) !== null;
+  let killSwitch: boolean | null = null;
+  try {
+    killSwitch = await readKillSwitch(env.DB);
+  } catch {
+    killSwitch = null;
+  }
+  return {
+    selling,
+    checkoutHosts: checkoutHostsSet,
+    buildbaseKey,
+    /** On or off on purpose; null when the database couldn't say. */
+    killSwitch,
+    /** Built in and every setting it needs is there. */
+    ready: selling && checkoutHostsSet && buildbaseKey,
+  };
+}
+
+/**
  * The /buy page's form-action: its own address and the checkout hosts it
  * sends buyers on to (a form's redirect is held to it too).
  */
