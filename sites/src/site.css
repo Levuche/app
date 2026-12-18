@@ -27,8 +27,17 @@ html {
     animation: none !important;
   }
 }
+/*
+ * A keyboard always shows where it is, at 3:1 or more against what's
+ * around it on every look, light and dark (WCAG 1.4.11, #1179). The ring
+ * takes the text colour where the focused control sits: the page's text,
+ * or a coloured section's own (on-accent on an accent section), which the
+ * looks' contrast checks already hold to 4.5:1. Levuche's navy was about
+ * 1.5:1 on dark looks. Pages with no creator colours (Levuche's own) keep
+ * the navy.
+ */
 :focus-visible {
-  outline: 2px solid var(--lv-primary);
+  outline: 2px solid var(--site-text, var(--lv-primary));
   outline-offset: 2px;
 }
 
