@@ -254,7 +254,7 @@ export interface AgentChange {
    * A section added, changed or removed; a page's order or layout; the
    * site's design (pageId is the home page); the search and sharing words
    * or link tagging; the links to the creator's own policy pages
-   * (migration 0015).
+   * (migration 0015); the site's own footer (migration 0054, app#1171).
    */
   action:
     | 'added'
@@ -264,7 +264,8 @@ export interface AgentChange {
     | 'design'
     | 'layout'
     | 'sharing'
-    | 'policy';
+    | 'policy'
+    | 'footer';
   clientId: string;
   changedAt: string;
 }
@@ -284,6 +285,8 @@ export function agentPart(
       return PART.sharing();
     case 'policy':
       return PART.policyLinks();
+    case 'footer':
+      return PART.footer();
     default:
       return change.blockId
         ? PART.block(change.blockId)
@@ -468,6 +471,7 @@ function agentChangesOf(
   const actions = [
     picked.some((change) => change.kind === 'design') ? 'design' : '',
     picked.some((change) => change.kind === 'policy-links') ? 'policy' : '',
+    picked.some((change) => change.kind === 'footer') ? 'footer' : '',
     picked.some((change) => SHARING.includes(change.kind)) &&
     !left.some((change) => SHARING.includes(change.kind))
       ? 'sharing'

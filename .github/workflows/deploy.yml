@@ -203,6 +203,36 @@ jobs:
           --var "BUILDBASE_ORG_ID:${NEXT_PUBLIC_BUILDBASE_ORG_ID}"
           --var "BUILDBASE_ENVIRONMENT:${NEXT_PUBLIC_BUILDBASE_ENVIRONMENT}"
 
+      # Selling's settings on the sites Worker (#772): a missing SELLING,
+      # CHECKOUT_HOSTS or Buildbase key makes every buy page say it isn't
+      # taking orders, which no visitor reports. /_health answers yes or no
+      # for each, never a value. Selling on but a setting missing fails the
+      # deploy; selling off is only said.
+      - name: Check selling is set up (dev sites Worker)
+        run: |
+          auth=()
+          if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+            auth=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          fi
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -s --max-time 10 "${auth[@]}" https://sites-dev.levuche.com/_health || true)
+            if echo "$body" | jq -e 'has("ready")' > /dev/null 2>&1; then
+              echo "https://sites-dev.levuche.com/_health: $body"
+              if [ "$(echo "$body" | jq -r .selling)" != "true" ]; then
+                echo "::warning::Selling is off on this sites Worker (SELLING isn't on)."
+                exit 0
+              fi
+              if [ "$(echo "$body" | jq -r .ready)" != "true" ]; then
+                echo "::error::Selling is on but a setting is missing (see checkoutHosts and buildbaseKey above), so every buy page says it isn't taking orders. See docs/SITES.md, Buying."
+                exit 1
+              fi
+              [ "$(echo "$body" | jq -r .killSwitch)" = "true" ] || echo "::notice::The selling kill switch is off, so no page takes orders until staff turn it on."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::https://sites-dev.levuche.com/_health did not answer yet, so selling's settings weren't checked."
+
       - name: Smoke test
         run: |
           auth=()
@@ -302,6 +332,33 @@ jobs:
           --var "BUILD_ID:${GITHUB_SHA}"
           --var "CF_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}"
           --var "BUILDBASE_ORG_ID:${NEXT_PUBLIC_BUILDBASE_ORG_ID}"
+
+      # Selling's settings on the sites Worker (#772): a missing SELLING,
+      # CHECKOUT_HOSTS or Buildbase key makes every buy page say it isn't
+      # taking orders, which no visitor reports. /_health answers yes or no
+      # for each, never a value. Selling on but a setting missing fails the
+      # deploy; selling off is only said.
+      - name: Check selling is set up (levuche.page)
+        run: |
+          auth=()
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -s --max-time 10 "${auth[@]}" https://levuche.page/_health || true)
+            if echo "$body" | jq -e 'has("ready")' > /dev/null 2>&1; then
+              echo "https://levuche.page/_health: $body"
+              if [ "$(echo "$body" | jq -r .selling)" != "true" ]; then
+                echo "::warning::Selling is off on this sites Worker (SELLING isn't on)."
+                exit 0
+              fi
+              if [ "$(echo "$body" | jq -r .ready)" != "true" ]; then
+                echo "::error::Selling is on but a setting is missing (see checkoutHosts and buildbaseKey above), so every buy page says it isn't taking orders. See docs/SITES.md, Buying."
+                exit 1
+              fi
+              [ "$(echo "$body" | jq -r .killSwitch)" = "true" ] || echo "::notice::The selling kill switch is off, so no page takes orders until staff turn it on."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::https://levuche.page/_health did not answer yet, so selling's settings weren't checked."
 
       - name: Smoke test
         run: |

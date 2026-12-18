@@ -169,8 +169,17 @@ async function checked(
   return result.fields;
 }
 
-/** Notes a link change for the Publish screen, as made by this agent. */
-async function noteLinks(ctx: Ctx, site: Site) {
+/**
+ * Notes a change to the policy links, or to the site's own footer, for the
+ * Publish screen, as made by this agent. Each has its own kind (app#1171),
+ * so the screen names the right part and a discard of one part sets aside
+ * only that part's notes.
+ */
+async function noteLinks(
+  ctx: Ctx,
+  site: Site,
+  action: 'policy' | 'footer' = 'policy'
+) {
   const home = (await site.store.pages(site.site.id)).find((p) => p.isHome);
   if (!home) return;
   const actor = agentActor(ctx);
@@ -178,7 +187,7 @@ async function noteLinks(ctx: Ctx, site: Site) {
     pageId: home.id,
     blockId: null,
     blockType: null,
-    action: 'policy',
+    action,
     clientId: actor.clientId ?? 'unknown',
     userId: actor.userId,
   });
@@ -655,7 +664,7 @@ export const setFooter = defineMcpTool<never, AgentContext>({
       throw new McpToolError('That didn’t save. Try again.', {
         code: 'conflict',
       });
-    if (changed) await noteLinks(ctx, site);
+    if (changed) await noteLinks(ctx, site, 'footer');
     const legal = saved ?? (await site.store.legal(site.site.id));
     return {
       site_id,
