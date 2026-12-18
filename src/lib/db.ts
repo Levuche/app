@@ -16,6 +16,7 @@ import {
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { KEPT_VERSION_SQL } from './versions-kept.ts';
+import { UI_VERSION } from './ui-version.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
@@ -1245,8 +1246,8 @@ export function siteStore(
           const [inserted] = await db.batch([
             db
               .prepare(
-                `INSERT INTO versions (site_id, number, snapshot, note, published_by)
-                 SELECT id, ?3, ?4, ?5, ?6 FROM sites
+                `INSERT INTO versions (site_id, number, snapshot, note, published_by, ui_version)
+                 SELECT id, ?3, ?4, ?5, ?6, ?7 FROM sites
                  WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}
                  AND showcase_for IS NULL`
               )
@@ -1256,7 +1257,8 @@ export function siteStore(
                 number,
                 JSON.stringify(snapshot),
                 note,
-                publishedBy
+                publishedBy,
+                UI_VERSION
               ),
             db
               .prepare(
@@ -1393,13 +1395,21 @@ export function siteStore(
           const [inserted] = await db.batch([
             db
               .prepare(
-                `INSERT INTO versions (site_id, number, snapshot, note, published_by)
-                 SELECT s.id, ?3, v.snapshot, ?5, ?6 FROM sites s
+                `INSERT INTO versions (site_id, number, snapshot, note, published_by, ui_version)
+                 SELECT s.id, ?3, v.snapshot, ?5, ?6, ?7 FROM sites s
                  JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
                  WHERE s.id = ?2 AND s.workspace_id = ?1 AND s.live_version = ?4
                  AND s.status IN ('live', 'offline')`
               )
-              .bind(workspaceId, siteId, number, live, note, publishedBy),
+              .bind(
+                workspaceId,
+                siteId,
+                number,
+                live,
+                note,
+                publishedBy,
+                UI_VERSION
+              ),
             db
               .prepare(
                 `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)

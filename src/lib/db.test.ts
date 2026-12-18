@@ -25,6 +25,7 @@ import {
 import { inspiredSource } from './inspired.ts';
 import { keepCode, keptCode } from './affiliate-codes.ts';
 import { starterBlocks } from './starter.ts';
+import { UI_VERSION } from './ui-version.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-db-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -438,6 +439,15 @@ test('publishing makes numbered versions, and rolling back keeps the draft', asy
   assert.equal(hasDraftChanges(site), true);
 
   assert.equal(await store.publish(site.id, 'user-1', 'First'), 1);
+  // Each version keeps the ui it went out with (app#1177).
+  const drawnWith = await db
+    .prepare(
+      'SELECT ui_version AS ui FROM versions WHERE site_id = ?1 AND number = 1'
+    )
+    .bind(site.id)
+    .first<{ ui: string }>();
+  assert.equal(drawnWith?.ui, UI_VERSION);
+  assert.match(UI_VERSION, /^\d+\.\d+\.\d+/);
   let now = await store.get(site.id);
   assert.ok(now);
   assert.equal(now.status, 'live');
