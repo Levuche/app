@@ -329,6 +329,15 @@ held by `form-action`.
   (`version_sales` JOIN `sale_confirmations`, `versionSales`). The live page
   draws a section on sale (with its price and a Buy link to `/buy`) only
   when it's pinned; otherwise ui's not-on-sale state.
+- The two selling sections draw differently (#1192): Featured product as
+  ui's `FeaturedPack` (`onSale`/`notOnSale` in `page-blocks.tsx`), Product
+  in a list as ui's compact `PackRow` (`packRowProps` in
+  `src/lib/selling/pack-row.ts`). PackRow shows its buy link only with
+  `sell`, and the app never puts the product on the page, so it gets the
+  stand-in `ROW_SELLS`: on sale with `buyHref` (BuyLink), in the editor
+  with `renderBuy` drawing a button that does nothing. The stand-in's ids
+  never reach the HTML (`pack-row.test.ts`). Never draw `pack-row` as a
+  `FeaturedPack` again: the editor names them as two sections.
 - Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
   `sites.selling_allowed`), then Buildbase's item (`items.get` with a
   session from `token.exchange` of the org key, kept until a minute before
