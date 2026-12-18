@@ -252,3 +252,43 @@ test('deleting takes only this site’s answers', async () => {
   assert.equal((await findFormAnswers(db, otherId, {})).total, 1);
   assert.equal(await deleteFormAnswers(db, siteId, []), 0);
 });
+
+test('a section taken off the page keeps its name, from the version its answers came from (#703)', async () => {
+  const store = siteStore(db, { workspaceId: 'b'.repeat(24) });
+  const page = await db
+    .prepare('SELECT id FROM pages WHERE site_id = ?1 LIMIT 1')
+    .bind(otherId)
+    .first<{ id: string }>();
+  assert.ok(page);
+  const contact = await store.addBlock(page.id, 'contact-form', {
+    title: 'Ask me anything',
+  });
+  const plain = await store.addBlock(page.id, 'contact-form', {});
+  assert.ok(contact && plain);
+  const version = await store.publish(otherId, 'user-1', null);
+  assert.ok(version);
+  for (const block of [contact, plain])
+    await storeFormAnswer(db, {
+      siteId: otherId,
+      pagePath: '',
+      blockId: block.id,
+      version,
+      answers: answer('cara@example.com'),
+    });
+  assert.ok(await store.removeBlock(contact.id));
+  assert.ok(await store.removeBlock(plain.id));
+
+  const sections = await answerSections(db, otherId);
+  const name = sectionNames(sections);
+  assert.equal(name(contact.id), 'Contact form: Ask me anything (removed)');
+  assert.equal(name(plain.id), 'Contact form (removed)');
+  // An answer whose version holds no such section still has a name.
+  assert.equal(name(blockId), REMOVED_SECTION);
+  assert.deepEqual(
+    sections
+      .filter((one) => one.removed)
+      .map((one) => one.type)
+      .sort(),
+    ['contact-form', 'contact-form', null].sort()
+  );
+});

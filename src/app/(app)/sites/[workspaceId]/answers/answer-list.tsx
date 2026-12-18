@@ -3,7 +3,7 @@
 import { useActionState, useState } from 'react';
 import { TrashIcon } from '@/components/app-icons';
 import { IconButton } from '@/components/icon-button';
-import { LocalTime } from '@/components/local-time';
+import { LocalTime, useLocalTimeWords } from '@/components/local-time';
 import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { type DeleteAnswersState, deleteAnswers } from './actions';
@@ -22,6 +22,32 @@ export interface ListedAnswer {
 const badge =
   'inline-flex items-center rounded-full px-2.5 py-0.5 text-app-small font-semibold';
 const tick = 'size-[22px] shrink-0 cursor-pointer accent-[var(--lv-primary)]';
+
+/**
+ * An answer's tick box, named by when it was sent in the creator's own
+ * time, the same words the card shows (#703): it used to read GMT.
+ */
+function AnswerTick({
+  sentAt,
+  checked,
+  onChange,
+}: {
+  sentAt: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  const when = useLocalTimeWords(sentAt);
+  return (
+    <input
+      type="checkbox"
+      className={`${tick} mt-0.5`}
+      checked={checked}
+      onChange={onChange}
+      aria-label={`Select the answer sent ${when}`}
+      data-answer-tick
+    />
+  );
+}
 
 /**
  * The answers on one page of the Answers tab, each a card. With `canDelete`
@@ -149,13 +175,10 @@ export function AnswerList({
               className={`bg-lv-surface rounded-app-md flex gap-3 border p-4 transition-colors motion-reduce:transition-none ${on ? 'border-lv-link' : 'border-lv-line'}`}
             >
               {canDelete ? (
-                <input
-                  type="checkbox"
-                  className={`${tick} mt-0.5`}
+                <AnswerTick
+                  sentAt={one.createdAt}
                   checked={on}
                   onChange={() => toggle(one.id)}
-                  aria-label={`Select the answer sent ${new Date(one.createdAt).toUTCString()}`}
-                  data-answer-tick
                 />
               ) : null}
               <div className="flex min-w-0 flex-1 flex-col gap-3">

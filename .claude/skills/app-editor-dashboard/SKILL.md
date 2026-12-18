@@ -543,7 +543,16 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   address (`readAnswerQuery`, `section=` still read from older links),
   builds the shared query (`tableQueryOf`) and links (`answerQuery`, which
   is `tableHref`), and names sections (`sectionNames`: block label, then
-  its title; numbered when two read the same; `Removed section` once gone).
+  its title; numbered when two read the same). A section taken off the
+  page keeps its name with "(removed)" (#703): `answerSections` in
+  `forms.ts` reads its kind and title from the newest published version an
+  answer to it came from (`form_answers.version`, `versions.snapshot`), so
+  no column was added; `Removed section` only when that version has no
+  such section. The tick box's `aria-label` says when it was sent with
+  `useLocalTimeWords` (`local-time.tsx`), the creator's own time as the
+  card shows, never `toUTCString()`. The contact form's own questions are
+  stored as "Name", "Email", "Message" by the Worker; a Form section's
+  questions keep the words the creator gave them.
   20 a page (`ANSWERS_PER_PAGE`, the shared default); past the last page
   redirects to it. Answers stay cards, not table rows: every form asks
   different questions.
