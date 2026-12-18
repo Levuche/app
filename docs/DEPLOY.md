@@ -481,6 +481,53 @@ Without a secret the job only lists the docs; without `write` it runs
 `--dry-run`. To see it locally: `node scripts/sync-help-docs.mjs --dry-run`
 (add `BUILDBASE_API_TOKEN` to compare with what's there).
 
+## Checks after each deploy, and every night
+
+Each deploy, after its health check, checks what it just put live in a real
+browser (Chromium, desktop and phone sizes). The checks are in
+`e2e/deployed/` and only read: they never sign in, save, publish or pay.
+
+- The app: the sign-in page loads with no script or security-header (CSP)
+  error, passes the accessibility check and keeps its layout; a page that
+  needs signing in answers 401, and an unknown page 404.
+- The sites Worker: `/_health` says whether selling is set up (yes or no for
+  each setting, never a value), and if selling is on, every setting it needs
+  is there; the intro page and a free address's page load.
+- A live test page, when one is set: it loads with no error, and if it sells,
+  its buy page opens with a price and an enabled **Continue to payment**,
+  which the check never presses.
+
+A failed check fails the deploy job, but what was deployed stays live: look
+at the run's report (artifact `after-deploy-dev` or
+`after-deploy-production`, with screenshots, video and a trace) and fix
+forward or roll back.
+
+The same checks run every night at 02:30 UTC against dev and production
+(**Actions** > **Nightly checks**, or **Run workflow** to run them now). A
+failure opens an issue labelled `nightly check`, or adds a comment to the one
+already open, with a link to the run.
+
+**Settings for the owner,** in **Settings** > **Secrets and variables** >
+**Actions** > **Variables** (repository variables, not secret):
+
+- `E2E_LIVE_PAGE_DEV`: the address of a published test page on dev, such as
+  `https://sites-dev.levuche.com/<handle>`.
+- `E2E_LIVE_PAGE_PRODUCTION`: a published page on levuche.page that should
+  always work, best one that sells.
+
+With neither set, the live-page check is skipped and the rest still runs.
+The dev checks use the `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`
+secrets of the `development` environment to pass the team sign-in.
+
+The same specs also run in each pull request's CI against the local build,
+so a change that breaks them fails before it merges. To run them against a
+deployed host yourself:
+
+```sh
+E2E_BASE_URL=https://app.levuche.com E2E_SITES_URL=https://levuche.page \
+E2E_TARGET=production npx playwright test --project=deployed --project=deployed-phone
+```
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or

@@ -555,7 +555,8 @@ creator's own policy pages. Publishing a policy's version, and putting it
 on the live page now, are in the `live` group below
 (`src/lib/agent/link-policy-actions.ts`), so they ask the creator first by
 default; only a policy that was never published can be removed. A link
-change is listed on Publish (`policy`).
+change is listed on Publish (`policy`), and a change to the site's own
+footer on a line of its own (`footer`, #1171).
 
 Everything beyond the draft goes through "Ask or Allow" below. Kept for the
 creator, in the app, because they can't be undone: removing a published
@@ -801,7 +802,8 @@ so does it, and `rollback_version`, when the live version sells (#193). A
 page of free sections gets the same answers as before.
 
 Every change a section or design tool makes is kept in `agent_changes`
-(migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`: the
+(migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`,
+and by 0054 for `footer`: the
 site, page, section, what happened, the agent's client id, the creator,
 when). The Publish screen lists those since the live version
 (`agentChangeLines` in `src/lib/publish.ts`), one line per section as it

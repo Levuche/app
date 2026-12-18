@@ -423,6 +423,13 @@ starts no checkout. Pressing Continue to payment sends the buyer's name and
 email to Buildbase's guest checkout and on to its payment page; the
 buyer's details are never kept or logged by levuche.page.
 
+After each deploy, `deploy.yml` reads `levuche.page/_health` (and
+`sites-dev.levuche.com/_health` on dev). It answers yes or no for
+`selling`, `checkoutHosts`, `buildbaseKey` and the kill switch, never a
+value. Selling on with a setting missing fails the deploy, since every buy
+page would quietly say it isn't taking orders (#772); selling off is only
+said.
+
 Buildbase limits guest checkouts per buyer address (10 a minute, 20 an
 hour) and per app (5,000 a day). Started from the Worker, every buyer
 would reach Buildbase from Cloudflare's address and share one allowance,

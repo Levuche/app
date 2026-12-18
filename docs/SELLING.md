@@ -33,7 +33,7 @@ events as before.
 | `seller.status_changed` | Kept with the new status, for the page whose seller id is kept in `sites.seller_ref`. Nothing else yet (see "Seller changes"). |
 
 Each event is one row of `selling_events` (migration
-`0054_selling_events.sql`): the event id as key, the event, Buildbase's
+`0055_selling_events.sql`): the event id as key, the event, Buildbase's
 time, the page, the order, payout or seller id, one word of state and
 whether a page matched (`recorded` or `no-site`). A retry or replay of the
 same id answers 200 with `duplicate` and changes nothing; two deliveries at

@@ -105,7 +105,10 @@ the guest who made a page, so the pages an idle guest leaves behind are
 freed when Buildbase removes them (#1113, `src/lib/guest-cleanup.ts`); it
 also rebuilds `billing_events` to allow the outcome `freed` and keep
 `user_id`, the account an account event names, and
-`0054_selling_events.sql` for `selling_events`, Buildbase's order, payout
+`0054_agent_footer_changes.sql`, which makes `agent_changes` again so an
+AI agent's change to the site's own footer has a kind of its own,
+`footer`, and no longer counts as a policy link change (#1171), and
+`0055_selling_events.sql` for `selling_events`, Buildbase's order, payout
 and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
 
 | Table                | One row per                                                                                                                                                                                           |
@@ -135,7 +138,7 @@ and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
 | `short_links`        | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                                                                                           |
 | `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                                                                                            |
 | `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                                                                       |
-| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                                                                          |
+| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015), or the site's own footer (0054)                                         |
 | `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand, through an AI agent or by the link-card refresh, and when                                  |
 | `discarded_drafts`   | site: the draft as it was when all or one part of its changes was last discarded (#1061, #1062); put back only while `draft_changed_at` is what the discard left and `live_version` is still live     |
 | `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                                                                      |

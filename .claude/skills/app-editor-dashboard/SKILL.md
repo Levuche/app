@@ -2348,7 +2348,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   everyone else sees `[data-ask-owner]` and no steps). It redirects with
   `?done=<outcome>#sellerTerms`. The payments step holds Buildbase's
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
-  agents never do it). `[data-not-open]` outside the pilot,
+  agents never do it). The policies step lists Terms, Refund policy and
+  Privacy policy as Written (linked, or written with a published
+  version), "Draft, not published yet" (written in Levuche but never
+  published: `sellingPolicyDrafts`, `StartFacts.policyDrafts`) or Not
+  written yet. A draft never ticks the step: creators read "Not written
+  yet" over a waiting draft as a bug. `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
   `[data-ready]` once all five are done. The firstProduct step also holds
   `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >

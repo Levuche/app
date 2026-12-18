@@ -18,6 +18,7 @@ const {
   readItem,
   readSeller,
   sellingPolicies,
+  sellingPolicyDrafts,
 } = await import('./selling.ts');
 
 /** Made up: no real price is ever written down. */
@@ -281,5 +282,24 @@ test('a selling page’s policies: linked or written and published', () => {
       { kind: 'privacy', newest: null },
     ] as never),
     { terms: true, refund: true, privacy: false }
+  );
+});
+
+test('a selling policy with only a draft reads as a draft, not as missing', () => {
+  assert.deepEqual(sellingPolicyDrafts({}, []), {
+    terms: false,
+    refund: false,
+    privacy: false,
+  });
+  assert.deepEqual(
+    sellingPolicyDrafts({ privacy: 'https://example.com/privacy' }, [
+      // Never published: waiting.
+      { kind: 'refund', newest: null, draft: true },
+      // Published, with a newer draft: it already counts.
+      { kind: 'terms', newest: { version: 1 }, draft: true },
+      // A draft, but a link already covers it.
+      { kind: 'privacy', newest: null, draft: true },
+    ] as never),
+    { terms: false, refund: true, privacy: false }
   );
 });

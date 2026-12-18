@@ -301,6 +301,7 @@ export const CREATOR_SELLING_WORDS = {
         privacy: 'Privacy policy',
         written: 'Written',
         notWritten: 'Not written yet',
+        draft: 'Draft, not published yet',
         button: 'Write your policies',
       },
       firstProduct: {
