@@ -114,7 +114,8 @@ jobs:
     needs: ci
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The deploy, then the browser checks after it.
+    timeout-minutes: 30
     environment:
       name: development
       url: https://app-dev.levuche.com
@@ -249,12 +250,48 @@ jobs:
           done
           echo "::warning::app-dev.levuche.com did not answer 200 yet (a new custom domain's certificate can take a few minutes)."
 
+      # What people see, checked on the real hosts once the new build
+      # answers (e2e/deployed/): sign-in, the 401 and 404 pages, the sites
+      # Worker's selling settings, its intro and free-address pages, and the
+      # team's test page with its buy page. Read only: never signs in,
+      # writes, presses Buy or pays. A failure fails this deploy and keeps
+      # the report.
+      - name: Install Chromium for the checks after deploy
+        run: npx playwright install --with-deps chromium
+
+      - name: Check the dev app and sites in a browser
+        env:
+          E2E_BASE_URL: https://app-dev.levuche.com
+          E2E_SITES_URL: https://sites-dev.levuche.com
+          E2E_TARGET: dev
+          E2E_LIVE_PAGE: ${{ vars.E2E_LIVE_PAGE_DEV }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          for i in $(seq 1 12); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' https://sites-dev.levuche.com/_health || true)" = "200" ] && break
+            sleep 10
+          done
+          npx playwright test --project=deployed --project=deployed-phone
+
+      - name: Keep the report of the checks after deploy
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: after-deploy-dev
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   deploy:
     name: Deploy app.levuche.com
     needs: ci
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The deploy, then the browser checks after it.
+    timeout-minutes: 30
     environment:
       name: production
       url: https://app.levuche.com
@@ -369,6 +406,39 @@ jobs:
             sleep 10
           done
           echo "::warning::app.levuche.com did not answer 200 yet (a new custom domain's certificate can take a few minutes)."
+
+      # What people see, checked on the real hosts once the new build
+      # answers (e2e/deployed/): sign-in, the 401 and 404 pages, the sites
+      # Worker's selling settings, its intro and free-address pages, and the
+      # team's test page with its buy page. Read only: never signs in,
+      # writes, presses Buy or pays. A failure fails this deploy and keeps
+      # the report.
+      - name: Install Chromium for the checks after deploy
+        run: npx playwright install --with-deps chromium
+
+      - name: Check app.levuche.com and levuche.page in a browser
+        env:
+          E2E_BASE_URL: https://app.levuche.com
+          E2E_SITES_URL: https://levuche.page
+          E2E_TARGET: production
+          E2E_LIVE_PAGE: ${{ vars.E2E_LIVE_PAGE_PRODUCTION }}
+        run: |
+          for i in $(seq 1 12); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' https://levuche.page/_health || true)" = "200" ] && break
+            sleep 10
+          done
+          npx playwright test --project=deployed --project=deployed-phone
+
+      - name: Keep the report of the checks after deploy
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: after-deploy-production
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The help guides on levuche.com/docs/guides (#469): after each deploy,
   # scripts/sync-help-docs.mjs copies docs/help/*.md into Buildbase Docs

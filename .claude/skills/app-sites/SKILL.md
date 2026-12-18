@@ -758,6 +758,14 @@ page starts using classes from a new app component, add that file to the
   Selling on with `CHECKOUT_HOSTS` or the Buildbase key missing fails the
   deploy (#772). The route answers only on the apex and the dev host, so a
   creator page keeps `/_health` for itself.
+- Then the browser checks in `e2e/deployed/` run against what was just
+  deployed (projects `deployed` and `deployed-phone`), and again every night
+  in `nightly.yml`, which opens a `nightly check` issue on failure. They
+  only read: never sign in, save, publish or press **Continue to payment**.
+  A new page or flow that must work after each deploy gets a read-only spec
+  there; it runs in PR CI against the local build too (`target.ts` picks
+  the hosts). The live test page comes from the repo variables
+  `E2E_LIVE_PAGE_DEV` and `E2E_LIVE_PAGE_PRODUCTION` (docs/DEPLOY.md).
 
 ## In the end-to-end tests (#185)
 
