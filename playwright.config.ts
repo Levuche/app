@@ -24,6 +24,12 @@ const port = 3100;
 const sitesPort = 3102;
 /** Buying (#185) runs in every engine, against local servers only. */
 const BUY = /buy\.spec\.ts$/;
+/**
+ * The read-only checks that also run after each deploy and every night
+ * against the real hosts (e2e/deployed/, deploy.yml, nightly.yml): their
+ * own projects, on a desktop and a phone, so a deploy can run just them.
+ */
+const DEPLOYED = /(^|\/)deployed\/[^/]+\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,18 +37,39 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 2 : undefined,
-  reporter: process.env.CI ? [['github'], ['list']] : 'list',
+  // In CI the HTML report is kept as an artifact when a run fails
+  // (ci.yml, deploy.yml, nightly.yml), with each failed test's trace,
+  // screenshot and video.
+  reporter: process.env.CI
+    ? [['github'], ['list'], ['html', { open: 'never' }]]
+    : 'list',
   timeout: 30_000,
   use: {
     baseURL: baseURL ?? `http://localhost:${port}`,
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: BUY },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: [BUY, DEPLOYED],
+    },
     {
       name: 'phone',
       use: { ...devices['Pixel 7'] },
-      testIgnore: [BUY, /(^|\/)(sites-worker|selling|tips)\.spec\.ts$/],
+      testIgnore: [BUY, DEPLOYED, /(^|\/)(sites-worker|selling|tips)\.spec\.ts$/],
+    },
+    {
+      name: 'deployed',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: DEPLOYED,
+    },
+    {
+      name: 'deployed-phone',
+      use: { ...devices['Pixel 7'] },
+      testMatch: DEPLOYED,
     },
     // A tablet held upright (#25): touch, and the editor's narrow layout
     // at 810 px. In Chromium, the one browser CI installs. Only the
@@ -51,6 +78,7 @@ export default defineConfig({
       name: 'tablet',
       use: { ...devices['iPad (gen 7)'], defaultBrowserType: 'chromium' },
       testMatch: /(sites|editor|publish|policies)\.spec\.ts$/,
+      testIgnore: DEPLOYED,
     },
     // The buyer's way through a creator page, in Chromium, Firefox and
     // WebKit (CI installs all three for these). Local runs only: a deployed

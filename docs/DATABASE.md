@@ -108,7 +108,7 @@ also rebuilds `billing_events` to allow the outcome `freed` and keep
 `0054_agent_footer_changes.sql`, which makes `agent_changes` again so an
 AI agent's change to the site's own footer has a kind of its own,
 `footer`, and no longer counts as a policy link change (#1171), and
-`0055_tip_messages.sql` for `tip_messages`, a fan's optional private
+`0056_tip_messages.sql` for `tip_messages`, a fan's optional private
 message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`):
 
 | Table                | One row per                                                                                                                                                                                           |
@@ -221,7 +221,7 @@ first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
 
-`tip_messages` (0055) is the one place selling keeps something a buyer
+`tip_messages` (0056) is the one place selling keeps something a buyer
 wrote: the optional message a fan leaves with a tip on `/buy`, up to 300
 characters, by Buildbase order id. The buy page writes it only after
 Buildbase answered the checkout with an order; nothing else writes it. Only

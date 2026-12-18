@@ -147,7 +147,7 @@ export function tipMessagesShown(
 }
 
 /**
- * The `tip_messages` table (migrations/0055_tip_messages.sql). A message
+ * The `tip_messages` table (migrations/0056_tip_messages.sql). A message
  * is written once per order, by the buy page, after Buildbase started its
  * checkout; read only by the Orders screen for a page the reader may see
  * sales of. Purged with the page (purgeDeletedSites).

@@ -17,6 +17,23 @@ second, add a row for each new action or kind of data. -->
 | Action or data | Owner | Admin | Editor | Viewer | Checked by | Others see |
 | -------------- | :---: | :---: | :----: | :----: | ---------- | ---------- |
 
+## Tests
+
+<!-- Required, CI checks it. A pull request that changes code under src/,
+sites/ or migrations/ must change a test (a *.test.ts beside the code, or a
+spec in e2e/) or tick "No test needed:" with the reason. See the shared
+skill `testing`. -->
+
+- Tests added or changed:
+- For a fix, the test that failed before the fix:
+- [ ] No test needed: <!-- say why, e.g. only wording that no test reads -->
+
+How each check went (PASS, FAIL or NOT RUN, with the reason for NOT RUN):
+
+- `npm run check`:
+- `npm test`:
+- `npm run e2e`:
+
 ## How to check it
 
 <!-- Steps a reviewer can follow, and a preview link if there is one. -->
