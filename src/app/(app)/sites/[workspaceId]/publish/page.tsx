@@ -12,6 +12,7 @@ import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { StatusChip } from '@/components/app-ui/status';
 import { PressOnce } from '@/components/press-once';
+import { ExampleLeftovers } from '@/components/example-leftovers';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import {
   PayoutsPaused,
@@ -36,6 +37,7 @@ import { hasDraftChanges, siteStore } from '@/lib/db';
 import { changeLines } from '@/lib/change-lines';
 import { changesInWords } from '@/lib/draft-changes';
 import { ago } from '@/lib/draft-saves';
+import { exampleLeftovers } from '@/lib/example-leftovers';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
@@ -178,6 +180,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
+  // What the page still shows of the example it began as (#583): a note,
+  // never a reason to hold back a publish.
+  const leftovers = draft ? exampleLeftovers(draft) : [];
   // Publishing needs SITE_PUBLISH (the owner, admins and editors).
   const editable = can(SITE_PUBLISH);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
@@ -426,7 +431,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
             {fixes.length || held ? 'Needs a fix' : 'Your draft'}
           </h2>
           {editable && canPublish ? (
-            <PrivacyReminder why={remind} workspaceId={workspaceId} />
+            <>
+              <PrivacyReminder why={remind} workspaceId={workspaceId} />
+              <ExampleLeftovers
+                sections={leftovers}
+                workspaceId={workspaceId}
+              />
+            </>
           ) : null}
           {site.status === 'paused' ? (
             <p className="m-0">

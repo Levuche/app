@@ -788,7 +788,11 @@ the Publish checks and answers with `publish_url`, the Publish screen.
 When the page sells a real product or asks for visitors' details and has
 no Privacy policy, it adds `privacy_reminder` (`why`: `sells` or
 `collects`, and the line the creator reads): the editor's reminder, never
-a block.
+a block. When sections still show the content of the example the page began
+as, it adds `example_content` (each with `section_id`, `label` and
+`still_has`: `words`, `links`, `pictures`), the Publish screen's note
+(`exampleLeftovers` in `src/lib/example-leftovers.ts`, #583): a reminder
+too.
 Versions an agent published carry "(by an AI agent)" in their note.
 
 A page that sells, or has a section from a paid section pack, is published

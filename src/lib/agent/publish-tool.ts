@@ -9,6 +9,7 @@ import { defineMcpTool } from '@buildbase/sdk/mcp';
 import { hasDraftChanges } from '../db.ts';
 import { keptFiles } from '../files.ts';
 import { buildbase } from '../buildbase-config.ts';
+import { exampleLeftovers } from '../example-leftovers.ts';
 import { policyStore } from '../policy-store.ts';
 import { PRIVACY_REMINDER_WORDS } from '../legal.ts';
 import {
@@ -37,7 +38,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
   name: 'publish_site',
   title: 'Ask the creator to publish',
   description:
-    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. privacy_reminder, when there is one, says the page sells products or asks visitors for their details and has no Privacy policy yet: a reminder, never a block. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
+    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. privacy_reminder, when there is one, says the page sells products or asks visitors for their details and has no Privacy policy yet: a reminder, never a block. example_content, when there is any, lists the sections that still show made-up words, sample links or sample pictures from the example the page began as: tell the creator before they publish, since visitors would take it for theirs. A reminder too, never a block. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -89,6 +90,9 @@ export const publishSite = defineMcpTool<never, AgentContext>({
     // The editor's and Publish screen's reminder to add a Privacy policy,
     // the same check (draftPrivacyReminder), only when there's one to give.
     const remind = draft ? draftPrivacyReminder(draft, policies) : null;
+    // What the page still shows of the example it began as (#583), the
+    // Publish screen's note: a reminder too.
+    const leftovers = draft ? exampleLeftovers(draft) : [];
     const free = {
       site_id,
       publish_url: `${appUrl}/sites/${site.workspaceId}/publish`,
@@ -104,6 +108,15 @@ export const publishSite = defineMcpTool<never, AgentContext>({
               why: remind,
               line: PRIVACY_REMINDER_WORDS[remind],
             },
+          }
+        : {}),
+      ...(leftovers.length
+        ? {
+            example_content: leftovers.map((section) => ({
+              section_id: section.blockId,
+              label: section.label,
+              still_has: section.what,
+            })),
           }
         : {}),
       next: fixes.length
