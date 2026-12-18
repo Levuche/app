@@ -1395,6 +1395,16 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `GALLERY`; `section-help.test.ts` fails for an offered section with no
   page, so add the website page first. Its `aria-label` starts with the
   visible words, or axe's label-content-name-mismatch fails the editor e2e.
+- Taking a section out of Add a section (#1178): offered and drawn are
+  separate. Move the type from `EDITOR_BLOCKS` or `LINK_BLOCKS` into
+  `RETIRED_BLOCKS` with its label, never just delete it. `blockPanel` (and
+  so `readyProps`, the live page and the editor's panel) goes by
+  `isSavedBlock`, offered or retired, while adding (Add a section, Paste,
+  `add_section`) still goes by `isEditorBlock`. A type with neither is left
+  off every live page that has it, without a word.
+  `retired-sections.test.ts` keeps `EVER_SAVED`, every type ever saved, and
+  fails when one loses its panel; add a new type there when it's first
+  offered. ui must keep drawing a retired type too.
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (28, in panel
   order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
