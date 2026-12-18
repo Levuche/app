@@ -539,7 +539,7 @@ test('pictures of the guest flow, for its guide', async ({
   await confirmShowcase(page, '^Make a (new )?link$', handle);
   await expect(row).toContainText('The showcase is permanent, so use it on');
   const url = await row.locator('[data-share-link]').inputValue();
-  const token = url.split('/showcase/')[1];
+  const token = url.split('/').pop() ?? '';
 
   // guest.md: a visitor opens the showcase and finds Make a page like this.
   const visitor = await (await browser.newContext()).newPage();

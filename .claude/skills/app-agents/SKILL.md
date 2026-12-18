@@ -63,6 +63,13 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   which. Links don't end (owner, 10 Dec 2026), so a new one turns the
   older one off; turning links off with no new one is on the team's
   screen only (`/staff/showcases`).
+  Every place that hands out a showcase link builds it with
+  `showcaseLinkPath(token, handle)` (showcase.ts):
+  `/showcase/<page's levuche.page name>/<code>`, a 12-letter code since
+  18 Dec 2026 (owner: the old 64-letter links looked like spam in a DM).
+  A link's `handle` comes back from `shareShowcase`,
+  `currentShowcaseLink` and restores. Never write `/showcase/${token}` by
+  hand: it drops the name.
   The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
   `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
   `list_leads`, `start_research_batch`) are team only the same way, in

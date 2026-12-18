@@ -49,6 +49,8 @@ export interface BroughtBack {
   takedownId: string;
   token: string;
   endsAt: string;
+  /** The page's name on levuche.page, the first part of its link. */
+  handle: string | null;
 }
 
 /**
@@ -105,6 +107,7 @@ async function bringBack(
     takedownId: takedown.id,
     token: link.token,
     endsAt: link.endsAt,
+    handle: link.handle,
   };
 }
 

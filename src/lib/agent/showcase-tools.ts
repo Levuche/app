@@ -21,12 +21,14 @@ import {
   parseShowcaseKey,
   readShowcaseFor,
   showcaseName,
+  showcaseLinkPath,
 } from '../showcase.ts';
 import {
   currentShowcaseLink,
   makeShowcase,
   setShowcasePermanent,
   shareShowcase,
+  type CurrentLink,
 } from '../showcase-store.ts';
 import { restoreShowcase } from '../showcase-takedowns.ts';
 import { appUrl } from '../site.ts';
@@ -251,7 +253,7 @@ export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
         'That page isn’t linked to that lead. Link it with link_lead_site first.',
         { code: 'not_allowed' }
       );
-    let made: { token: string; endsAt: string; permanent: boolean } | null;
+    let made: CurrentLink | null;
     let kept = false;
     if (lead) {
       // The lead's history notes the link, and its limit applies (C8).
@@ -284,7 +286,7 @@ export const shareShowcaseLink = defineMcpTool<never, AgentContext>({
       );
     return {
       site_id,
-      link: `${appUrl}/showcase/${made.token}`,
+      link: `${appUrl}${showcaseLinkPath(made.token, made.handle)}`,
       works_until: 'never: until it’s turned off or a new link replaces it',
       made_now: !kept,
       ...(lead ? { lead_id: lead.id } : {}),
@@ -344,7 +346,7 @@ export const restoreShowcaseTool = defineMcpTool<never, AgentContext>({
     return {
       site_id,
       restored: true,
-      link: `${appUrl}/showcase/${done.token}`,
+      link: `${appUrl}${showcaseLinkPath(done.token, done.handle)}`,
       works_until: 'never: until it’s turned off or a new link replaces it',
       send_to: 'Only the account it was made for, by direct message.',
     };

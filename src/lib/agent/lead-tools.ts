@@ -45,7 +45,7 @@ import {
   type LeadShowcase,
   type LinkSite,
 } from '../lead-pages.ts';
-import { FOREVER } from '../showcase.ts';
+import { FOREVER, showcaseLinkPath } from '../showcase.ts';
 import { appUrl } from '../site.ts';
 import { isStaff } from '../staff.ts';
 import {
@@ -764,7 +764,7 @@ export const getLeadPageTool = defineMcpTool<never, AgentContext>({
           notes: page.tested.notes,
         },
         share_link: page.link && {
-          link: `${appUrl}/showcase/${page.link.token}`,
+          link: `${appUrl}${showcaseLinkPath(page.link.token, page.handle)}`,
           works_until:
             page.link.permanent || page.link.endsAt === FOREVER
               ? 'never'
