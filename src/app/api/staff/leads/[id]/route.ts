@@ -5,6 +5,7 @@
 import { answer, bodyOf, refusal, staffRequest } from '@/lib/lead-api';
 import { leadPage, leadTest, syncLeadShowcases } from '@/lib/lead-pages';
 import { getLead, updateLead, type LeadFields } from '@/lib/lead-store';
+import { showcaseLinkPath } from '@/lib/showcase';
 import { appUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,7 @@ export async function GET(request: Request, { params }: Params) {
     page: page && {
       ...page,
       link: page.link && {
-        url: `${appUrl}/showcase/${page.link.token}`,
+        url: `${appUrl}${showcaseLinkPath(page.link.token, page.link.handle)}`,
         endsAt: page.link.endsAt,
         permanent: page.link.permanent,
       },
