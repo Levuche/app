@@ -57,8 +57,8 @@ export function pictureIds(html: string, app: string): string[] {
  *   the theme's --site-page-width. A column page is 420 px on a phone and
  *   576 px from a 768 px screen, or the theme's width.
  * - The block's place on a page beside: 10 columns with 16 px between them,
- *   and a span for the phone, tablet (page from 672 px) and desktop (page
- *   from 896 px), written on each block as --grid-p-col and so on.
+ *   and a span for the phone, tablet and desktop (SCREEN_WIDTHS below, as
+ *   ui's GRID_BREAKPOINTS), written on each block as --grid-p-col and so on.
  * - A list of items ([data-items]): the screen shows --items-phone side by
  *   side below 640 px, --items-tablet from 640 px and --items-computer from
  *   1024 px.
@@ -109,6 +109,25 @@ export interface Counts {
 
 const GRID_COLUMNS = 10;
 const GRID_GAP = 16;
+/*
+ * Where the page switches screens, in px of the page's own width: the grid's
+ * tablet and desktop, and a list's tablet and computer counts. Kept here, not
+ * imported, so the Worker's tests can load this file without ui; they check
+ * these match ui's GRID_BREAKPOINTS and ITEM_SCREENS (#1189), so a ui bump
+ * that moves them fails until they move here too.
+ */
+export const SCREEN_WIDTHS = {
+  gridTablet: 672,
+  gridDesktop: 896,
+  itemsTablet: 640,
+  itemsComputer: 1024,
+} as const;
+const {
+  gridTablet: GRID_TABLET,
+  gridDesktop: GRID_DESKTOP,
+  itemsTablet: ITEMS_TABLET,
+  itemsComputer: ITEMS_COMPUTER,
+} = SCREEN_WIDTHS;
 const span = (style: string, screen: string) => {
   const n = Number(
     new RegExp(`--grid-${screen}-col:\\s*[^;]*span\\s*(\\d+)`).exec(style)?.[1]
@@ -150,8 +169,9 @@ export function sizesFor(
   const steps = new Set([0, width]);
   if (frame.column && frame.phone)
     [frame.phone, 768].forEach((s) => steps.add(s));
-  if (!frame.column && place) [672, 896].forEach((s) => steps.add(s));
-  if (counts) [640, 1024].forEach((s) => steps.add(s));
+  if (!frame.column && place)
+    [GRID_TABLET, GRID_DESKTOP].forEach((s) => steps.add(s));
+  if (counts) [ITEMS_TABLET, ITEMS_COMPUTER].forEach((s) => steps.add(s));
   const from = [...steps].sort((a, b) => b - a);
 
   // The picture's width on a screen `screen` px wide, as px when the page
@@ -159,9 +179,9 @@ export function sizesFor(
   const at = (screen: number) => {
     const n = !counts
       ? 1
-      : screen >= 1024
+      : screen >= ITEMS_COMPUTER
         ? counts.computer
-        : screen >= 640
+        : screen >= ITEMS_TABLET
           ? counts.tablet
           : counts.phone;
     let most = width;
@@ -172,7 +192,11 @@ export function sizesFor(
     }
     const page = Math.min(screen, width);
     const s =
-      page >= 896 ? place.desktop : page >= 672 ? place.tablet : place.phone;
+      page >= GRID_DESKTOP
+        ? place.desktop
+        : page >= GRID_TABLET
+          ? place.tablet
+          : place.phone;
     // A block spanning s of 10 columns on a page p px wide:
     // (p - 9 gaps) * s / 10 + (s - 1) gaps.
     const gaps = GRID_COLUMNS - 1;
