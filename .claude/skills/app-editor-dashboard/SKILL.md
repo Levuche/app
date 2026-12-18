@@ -990,7 +990,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   A section's Edit on the page and a setting picked there (`showSettings`,
   `picked`) switch back to Sections, or nothing shows from Design. The
   switch swaps the section list for `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
-  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
+  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`; a
+  page with an example's theme has **no** look, the 22 example themes
+  being none of the six, so under the hint `[data-design-no-look]` says
+  "None of these is picked: your page has the <name> theme from an
+  example" from `exampleThemeOn(design)` in `example-start.ts`, which
+  matches on the theme's main colours, or "colours of its own" when none
+  matches; never tick a look the page doesn't have, #701), two
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
   colours, Dots, Grid, Stars, and "Where the glow starts" for a glow, "Which way

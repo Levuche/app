@@ -24,6 +24,7 @@ import {
 } from '@/lib/background-pictures';
 import { SettingNote } from '@/components/settings/setting-note';
 import { buttonClasses } from '@/lib/button';
+import { exampleThemeOn } from '@/lib/example-start';
 import { pageStyleWarnings } from '@/lib/style-checks';
 import {
   ACCENT_PRESETS,
@@ -222,6 +223,7 @@ export function DesignPanel({
       : shown;
   const ready = backgroundPictureId(picture?.src);
   const layers = designLayers(design);
+  const worn = exampleThemeOn(design);
 
   return (
     <div className="flex flex-col gap-6" data-design-panel>
@@ -230,6 +232,14 @@ export function DesignPanel({
         <p className={`${hint} mb-3`}>
           Start from a look. You can change its colours and font below.
         </p>
+        {design.look || !design.colors ? null : (
+          // No look is picked (#701): say what the page has in its place.
+          <p className={`${hint} mb-3`} data-design-no-look>
+            {worn
+              ? `None of these is picked: your page has the ${worn.name} theme from an example. Pick a look to use it instead.`
+              : 'None of these is picked: your page has colours of its own. Pick a look to use it instead.'}
+          </p>
+        )}
         <div
           className="grid grid-cols-2 gap-2 sm:grid-cols-3"
           data-design-looks

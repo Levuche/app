@@ -203,6 +203,21 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await expect(preview).toContainText('Work with me');
   await expect(preview).toContainText('Do you offer group rates?');
   await expect(preview).not.toContainText('Maths Made Kind');
+
+  // An example's theme is none of the six looks, so Design says which theme
+  // the page has in place of a picked look (#701), until they pick one.
+  await page.goto(page.url().replace(/\/edit.*$/, '/edit?tab=design'));
+  const looks = page.locator('[data-design-looks]');
+  await expect(looks.getByRole('radio', { checked: true })).toHaveCount(0);
+  const noLook = page.locator('[data-design-no-look]');
+  await expect(noLook).toContainText(
+    /None of these is picked: your page has the .+ theme from an example\./
+  );
+  await page.locator('[data-look="night"]').click();
+  await expect(
+    page.locator('[data-look="night"] input[type="radio"]')
+  ).toBeChecked();
+  await expect(noLook).toHaveCount(0);
 });
 
 test('a page started from an example page of tiles keeps its tiles where they were (#536)', async ({

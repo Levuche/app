@@ -30,6 +30,10 @@ Start from a ready-made look, like Clean, Night or Paper. It sets your
 page's colours, font, corners and buttons in one go, and you can change any
 of them after.
 
+A page started from an example has that example's theme, which is none of
+these looks, so no look is picked and a line under them names the theme.
+Pick a look to use it instead.
+
 ## Light or dark
 
 Choose your page always light, always dark, or **Match the visitor's
