@@ -159,6 +159,13 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   alone, so creator previews inherit what they did. Screens keep their
   own `<main>` and `h1` until their own redesign step.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
+- The app has a web app manifest (#695), so a phone can add it to its
+  home screen: `public/site.webmanifest` and the four `icon-*.png` beside
+  it are copies of `Levuche/design` `brand/favicon/` (copy again when the
+  brand's change, never redraw), linked by `metadata.manifest` in
+  `src/app/layout.tsx`. `web-manifest.test.ts` checks every listed icon is
+  there at its size; `e2e/app.spec.ts` reads it signed out. No service
+  worker: the app doesn't work offline and says nothing that suggests it.
 - The sign-in screen's button (`sign-in.tsx`) is **never off** while the
   browser asks Buildbase about a session (#690: it sat dead for seconds):
   a press then is kept (`pending` ref) and signing in starts once the

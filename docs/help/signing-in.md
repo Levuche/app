@@ -11,6 +11,12 @@ one and you're signed in on both.
    password to remember. If you're new, this creates your account.
 4. You come back to the page you opened.
 
+## Add Levuche to your phone's home screen
+
+Open app.levuche.com in your phone's browser, then choose **Add to Home
+Screen** from the browser's menu (in Safari, from the Share button). Levuche
+then opens from its own icon, like an app. You still need to be online.
+
 ## Your account and security
 
 Choose your name at the foot of the side menu (on a phone, under **More**),
