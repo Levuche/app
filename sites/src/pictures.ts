@@ -11,12 +11,14 @@
 // left alone.
 import type { D1Database } from '@cloudflare/workers-types';
 import { isFileId } from '../../src/lib/files.ts';
-import { pictureSrcSet } from '../../src/lib/picture-sizes.ts';
+import {
+  pictureSizes,
+  pictureSrcSet,
+  type PictureSize,
+} from '../../src/lib/picture-sizes.ts';
 
-export interface PictureSize {
-  width: number;
-  height: number;
-}
+// Read in one place for live pages and the pages the app draws (#1202).
+export { pictureSizes, type PictureSize };
 
 const IMG = /<img\b[^>]*>/g;
 
@@ -298,42 +300,6 @@ export function sizePictures(
     const end = out.endsWith('/>') ? out.length - 2 : out.length - 1;
     return `${out.slice(0, end).trimEnd()} ${added.join(' ')}${out.slice(end)}`;
   });
-}
-
-/**
- * The width and height of each of `ids`, read in one query, from the
- * nearest read replica where there is one. Empty when the database can't
- * say: the page is then drawn without them, as before.
- */
-export async function pictureSizes(
-  db: D1Database,
-  ids: readonly string[]
-): Promise<Map<string, PictureSize>> {
-  const sizes = new Map<string, PictureSize>();
-  if (ids.length === 0) return sizes;
-  try {
-    const reader =
-      (
-        db as D1Database & {
-          withSession?: (constraint: string) => Pick<D1Database, 'prepare'>;
-        }
-      ).withSession?.('first-unconstrained') ?? db;
-    // D1 takes up to 100 values in one statement.
-    for (let at = 0; at < ids.length; at += 100) {
-      const some = ids.slice(at, at + 100);
-      const { results } = await reader
-        .prepare(
-          `SELECT id, width, height FROM files WHERE id IN (${some.map((_, n) => `?${n + 1}`).join(', ')})`
-        )
-        .bind(...some)
-        .all<{ id: string; width: number; height: number }>();
-      for (const row of results)
-        sizes.set(row.id, { width: row.width, height: row.height });
-    }
-  } catch (error) {
-    console.error('Picture sizes were not read', error);
-  }
-  return sizes;
 }
 
 /** `html` with its uploaded pictures sized (sizePictures), read from `db`. */

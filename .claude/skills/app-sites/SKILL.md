@@ -556,6 +556,15 @@ CSP, and keep it true in the same pull request.
   scanner reads them case-blind. `data-frame="column"` picks the column's
   `sizes`, so don't rename it either; the same goes for ui's
   `--grid-*-col`, `--items-*` and `data-items-track` names.
+- The app's own draft preview (`/draft/[token]`) and showcase
+  (`/showcase/[token]`) pages draw blocks in React, not through the Worker,
+  so they size pictures before drawing (#1202): `pagePictureSizes(db,
+blocks)` in `src/lib/sized-pictures.ts` reads every uploaded picture's
+  size from D1 at once (`pictureSizes` in `src/lib/picture-sizes.ts`,
+  shared with `sites/src/pictures.ts`), and `pageBlocks(..., { pictures })`
+  gives each picture setting its `width`, `height` and `srcSet` of `?w=`
+  copies. `tech-stack` and `qr-code` take a bare address, so they stay as
+  saved (`ADDRESS_ONLY`).
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
   (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes
