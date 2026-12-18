@@ -184,9 +184,9 @@ export const isSavedBlock = (type: string) =>
 /**
  * The selling sections (#186, #193; pack-row #357): saved and edited like any block once
  * on a page, but added only on a page whose selling is visible
- * (sellingVisible), and for now only by an AI agent's add_section, as
- * "Not on sale yet". The creator's Add a section lists them as coming
- * next until the sale card (#189) lets them pick a product.
+ * (sellingVisible), as "Not on sale yet": by the creator from Add a
+ * section (SELLING_CHOICES in section-menu.ts) or by an AI agent's
+ * add_section. The creator picks the product in its settings.
  */
 export const SELLING_BLOCKS = ['featured-pack', 'pack-row'] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];

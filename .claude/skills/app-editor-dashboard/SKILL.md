@@ -1406,8 +1406,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `retired-sections.test.ts` keeps `EVER_SAVED`, every type ever saved, and
   fails when one loses its panel; add a new type there when it's first
   offered. ui must keep drawing a retired type too.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (28, in panel
-  order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (46 on 18 Dec
+  2026, #1193; count the list, not this number; in panel order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and
   video, Text, Trust, Contact, Places and codes), and `findSections` (word
