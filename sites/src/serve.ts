@@ -336,6 +336,8 @@ export interface ForSale {
   /** Pay what you want (#1038): the card names the least, not a price. */
   priceMode?: 'fixed' | 'pwyw';
   minimum?: number | null;
+  /** Pay what you want's most (#361): a Tip jar links only amounts within it. */
+  maximum?: number | null;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -1767,7 +1769,11 @@ const forSale = (
         currency: sale.currency,
         buyHref: buyPath(site.base, blockId),
         ...(sale.priceMode === 'pwyw'
-          ? { priceMode: 'pwyw' as const, minimum: sale.minimum ?? null }
+          ? {
+              priceMode: 'pwyw' as const,
+              minimum: sale.minimum ?? null,
+              maximum: sale.maximum ?? null,
+            }
           : {}),
       },
     ])

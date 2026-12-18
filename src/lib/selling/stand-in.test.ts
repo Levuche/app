@@ -286,6 +286,57 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
   assert.doesNotMatch(JSON.stringify(calls), /buyer@example\.com|Test Buyer/);
 });
 
+test('a tip (#361): pay what you want, amounts checked, a message grant once paid', async () => {
+  // Made up, like every amount here.
+  const least = 300;
+  const most = 5000;
+  const { id, workspaceId } = await shop({
+    typeKey: 'tip',
+    content: 'message',
+    pwyw: { minimum: least, maximum: most },
+  });
+  const read = await getItem(id);
+  fits('items.get', read, 200);
+  assert.equal((read.body as { typeKey: string }).typeKey, 'tip');
+
+  // Below the least or above the most: refused, no order.
+  for (const amount of [least - 1, most + 1]) {
+    const refused = await checkout(id, { amount });
+    fits('server.commerce.guest.items.checkout.create', refused, 422);
+    assert.equal((refused.body as { code: string }).code, 'CHECKOUT_REFUSED');
+  }
+
+  const answer = await checkout(id, { amount: least + 200 });
+  fits('server.commerce.guest.items.checkout.create', answer, 200);
+  const { order, token } = answer.body as Checkout;
+  selling.finishCheckout(order._id, true);
+  const paid = await call(
+    'GET',
+    `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}`,
+    { headers: { 'x-order-token': token } }
+  );
+  fits('storefront.orders.get', paid, 200);
+  const body = paid.body as {
+    order: { total: number; lines: { typeKey: string }[] };
+    holdings: { kind: string; title: string; content: { text?: string } }[];
+  };
+  assert.equal(body.order.total, least + 200);
+  assert.equal(body.order.lines[0].typeKey, 'tip');
+  assert.deepEqual(
+    body.holdings.map((one) => [one.kind, one.title]),
+    [['message', '']]
+  );
+  assert.equal(typeof body.holdings[0].content.text, 'string');
+
+  const calls = (
+    await call('GET', '/e2e/calls', { query: `workspaceId=${workspaceId}` })
+  ).body as { status: number }[];
+  assert.deepEqual(
+    calls.map((one) => one.status),
+    [422, 422, 200]
+  );
+});
+
 test('a cancelled checkout gives its stock back', async () => {
   const { id } = await shop({ stock: 1 });
   const { order } = (await checkout(id)).body as Checkout;

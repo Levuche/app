@@ -34,6 +34,7 @@ import {
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
 import { DOWNLOAD_TYPE } from '@/lib/selling/download-files';
+import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import {
   type PageSection,
@@ -54,9 +55,11 @@ const PRICE = CREATOR_SELLING_WORDS.price;
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
-type Open = string | 'new' | null;
+type Open = string | 'new' | 'new-tip' | null;
 
 const NEW = 'new';
+/** A new tip (#361), offered once the org has the tip item type (#362). */
+const NEW_TIP = 'new-tip';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -195,14 +198,26 @@ export function ProductsTable({
           placeholder={WORDS.searchHint}
         />
         {canManage ? (
-          <button
-            type="button"
-            onClick={() => show(NEW)}
-            className={buttonClasses('primary')}
-            data-products-new
-          >
-            {WORDS.newProduct}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {itemTypes.some((one) => one.key === TIP_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_TIP)}
+                className={buttonClasses('outline')}
+                data-products-new-tip
+              >
+                {WORDS.newTip}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => show(NEW)}
+              className={buttonClasses('primary')}
+              data-products-new
+            >
+              {WORDS.newProduct}
+            </button>
+          </div>
         ) : null}
       </div>
       <TableFilters
@@ -370,7 +385,8 @@ function ProductSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
-  const isNew = open === NEW;
+  const isNew = open === NEW || open === NEW_TIP;
+  const newTip = open === NEW_TIP;
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
   const { itemTypes, loading: typesLoading } = useItemTypes();
@@ -382,10 +398,11 @@ function ProductSheet({
     if (!open && el.open) el.close();
   }, [open]);
 
-  const typeKey = isNew ? DOWNLOAD_TYPE : item?.typeKey;
+  const typeKey = newTip ? TIP_TYPE : isNew ? DOWNLOAD_TYPE : item?.typeKey;
+  // A new tip takes only the tip type: never another in its place.
   const type =
     itemTypes.find((one) => one.key === typeKey) ??
-    (isNew ? itemTypes[0] : undefined);
+    (isNew && !newTip ? itemTypes[0] : undefined);
 
   const changed = (next: ItemView | null) => {
     onChanged();
@@ -400,7 +417,9 @@ function ProductSheet({
   };
 
   const title = isNew
-    ? WORDS.sheet.newTitle
+    ? newTip
+      ? WORDS.sheet.newTipTitle
+      : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 

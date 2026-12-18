@@ -476,6 +476,38 @@ reads go to the org id before its colon.
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.
 
+### Tips
+
+A Tip jar (#361, ui's `tip-jar`) sells a `tip` item, which Buildbase prices
+pay what you want only (`SECTION_ITEM_TYPES`, `BUYER_CHOOSES_TYPES` in
+`src/lib/selling/products.ts`). On the live page each of its amounts that
+fits the confirmed price's least and most is a plain link to
+`<page>/buy/<section id>?amount=<minor units>`, and "Other amount" links to
+the buy page itself; an amount that doesn't fit is left off
+(`livePresets`). `?amount=` only fills the box in (`prefilledAmount`): the
+press posts what the box holds, the Worker reads the item again (a press
+never uses the kept read) and checks the amount against the confirmed
+least and most, and an amount out of range draws the form again with no
+call to Buildbase. A tip jar whose amounts don't all fit can't go on sale
+(`tip-amounts` on its sale card) or publish (the `tip-amounts` gate).
+
+The buy page for a tip asks for "Your tip" and offers an optional private
+message for the creator (`q.message`, up to 300 characters, as ui's
+BuySummary question). The message never goes to Buildbase: once the
+checkout started, the Worker keeps it in `tip_messages` by order id and
+page, with no name or email, and a message that can't be kept never stops
+the tip (logged by the error's kind only). The order page for a tip thanks
+the fan for their support and shows the creator's thank-you message, the
+tip product's message grant. Fans' messages show only in Selling > Orders,
+to the owner and admins (`seeSales`), beside an order that's paid now; a
+refunded, partly refunded or disputed order shows none. They never show on
+the live page or the order page, and no agent tool reads them.
+
+The minimum stays above 0: Buildbase's docs say a free claim completes at
+once only for a `free` price (and a coupon of 100%), not for pay what you
+want at 0, so `priceTerms` keeps refusing a minimum of 0 until that is
+checked on dev (#342 2.c).
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `<page>/order` with the order and

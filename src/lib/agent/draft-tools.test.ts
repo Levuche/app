@@ -232,6 +232,13 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
+          {
+            type: 'tip-jar',
+            name: 'Tip jar',
+            shows: 'Fans tip you an amount they choose',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
         ]
       );
     }
@@ -1253,6 +1260,7 @@ test('the catalog lists what the editor lists, for pages in and out of the pilot
 const SELLING_SECTIONS = [
   ['featured-pack', 'Featured product'],
   ['pack-row', 'Product in a list'],
+  ['tip-jar', 'Tip jar'],
 ] as const;
 
 test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {

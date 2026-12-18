@@ -112,6 +112,27 @@ export const ONLY: Record<
     item.variants[0].ready = false;
     return draftOf(sellingBlock());
   },
+  'tip-amounts': (context) => {
+    // A Tip jar (#361) selling a pay what you want tip, with an amount
+    // below its least: made up, like every amount here.
+    const item = context.items.item1;
+    assert.ok(item);
+    item.typeKey = 'tip';
+    item.variants[0].prices[0] = {
+      id: 'p1',
+      currency: 'usd',
+      amount: null,
+      mode: 'pwyw',
+      minimum: MADE_UP_AMOUNT,
+      suggested: null,
+      maximum: null,
+    };
+    return draftOf({
+      id: 'b1',
+      type: 'tip-jar',
+      props: { sell, amounts: [MADE_UP_AMOUNT - 1, MADE_UP_AMOUNT] },
+    });
+  },
   'policies-missing': (context) => {
     context.policies = { terms: true, refund: false, privacy: true };
     return draftOf(sellingBlock());

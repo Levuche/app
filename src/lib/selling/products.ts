@@ -3,10 +3,10 @@
  * section can sell, and the `sell` ref a pick writes.
  *
  * A page sells only its own workspace's items (D3, rule 3), and a section
- * only the item types it takes: Featured product sells downloads first
- * (the 5 Dec scope in #188); free and pay-what-you-want items wait for
- * their types. The price shown is the item's, never typed (rule 2), so a
- * product without a fixed price on sale can't be picked yet.
+ * only the item types it takes: Featured product and Product in a list
+ * sell downloads (#188, #357), the Tip jar sells tips (#361). The price
+ * shown is the item's, never typed (rule 2): a fixed price above 0, or
+ * pay what you want from above 0; a tip only the latter.
  *
  * Plain data and functions with only type imports (node's test runner
  * can't load ui's own code), so the editor's actions and the tests share
@@ -39,13 +39,28 @@ export function itemSellOf(value: unknown): ItemSell | null {
  */
 export const PRODUCT_PRICE_SHOWN = 'productPriceShown';
 
+/**
+ * The picked product's currency code ("USD"), drawn in beside its price
+ * for a Tip jar (#361), whose amounts are minor units of that currency.
+ * Never saved, like PRODUCT_PRICE_SHOWN.
+ */
+export const PRODUCT_CURRENCY_SHOWN = 'productCurrencyShown';
+
 /** The item types each selling section takes, by its type. */
 export const SECTION_ITEM_TYPES: Readonly<
   Record<SellingBlockType, readonly string[]>
 > = {
   'featured-pack': ['download'],
   'pack-row': ['download'],
+  // A Tip jar sells a tip (#361), which is pay what you want only.
+  'tip-jar': ['tip'],
 };
+
+/**
+ * The item types sold only at a price the buyer chooses (#342 settled 4):
+ * a fixed price on one of these can't be picked or sold.
+ */
+export const BUYER_CHOOSES_TYPES: ReadonlySet<string> = new Set(['tip']);
 
 /** A product as the picker lists it: what's shown and what a pick writes. */
 export interface PageProduct {
@@ -80,8 +95,12 @@ export function pageProduct(
   if (item.seller.type !== 'workspace' || item.seller.id !== workspaceId)
     return null;
   if (!types.includes(item.typeKey)) return null;
+  const buyerChooses = BUYER_CHOOSES_TYPES.has(item.typeKey);
   for (const variant of item.variants) {
-    const price = variant.prices.find((one) => priceTerms(one) !== null);
+    const price = variant.prices.find((one) => {
+      const terms = priceTerms(one);
+      return terms !== null && (!buyerChooses || terms.priceMode === 'pwyw');
+    });
     const terms = price && priceTerms(price);
     if (!variant.id || !price || !terms) continue;
     const product: PageProduct = {

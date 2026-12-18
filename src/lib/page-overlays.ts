@@ -9,7 +9,10 @@ import {
   type LinkOverlay,
 } from '@levuche/ui';
 import { blockPanel, isSellingBlock, readyProps } from './blocks.ts';
-import { PRODUCT_PRICE_SHOWN } from './selling/products.ts';
+import {
+  PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_PRICE_SHOWN,
+} from './selling/products.ts';
 
 /*
  * Sheets and pop-ups over a page (C6 of the Gui Paulino clone test): any
@@ -57,13 +60,22 @@ export function readyBlocks(
     if (missing.length && !inEditor) return [];
     // The picked product's price the editor drew in (#188) isn't a panel
     // field, so readyProps leaves it out: a selling section keeps it.
-    const shownPrice =
+    // So is a Tip jar's currency (#361).
+    const saved =
       block.props && typeof block.props === 'object'
-        ? (block.props as Record<string, unknown>)[PRODUCT_PRICE_SHOWN]
-        : undefined;
+        ? (block.props as Record<string, unknown>)
+        : {};
+    const shownPrice = saved[PRODUCT_PRICE_SHOWN];
+    const shownCurrency = saved[PRODUCT_CURRENCY_SHOWN];
     const props =
       isSellingBlock(block.type) && typeof shownPrice === 'string'
-        ? { ...ready.props, [PRODUCT_PRICE_SHOWN]: shownPrice }
+        ? {
+            ...ready.props,
+            [PRODUCT_PRICE_SHOWN]: shownPrice,
+            ...(typeof shownCurrency === 'string'
+              ? { [PRODUCT_CURRENCY_SHOWN]: shownCurrency }
+              : {}),
+          }
         : ready.props;
     return [
       {

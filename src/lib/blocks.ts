@@ -162,13 +162,14 @@ export const isEditorBlock = (type: string): type is EditorBlockType =>
   (OFFERED_BLOCKS as readonly string[]).includes(type);
 
 /**
- * The selling sections (#186, #193; pack-row #357): saved and edited like any block once
- * on a page, but added only on a page whose selling is visible
+ * The selling sections (#186, #193; pack-row #357; tip-jar #361): saved
+ * and edited like any block once on a page, but added only on a page
+ * whose selling is visible
  * (sellingVisible), and for now only by an AI agent's add_section, as
  * "Not on sale yet". The creator's Add a section lists them as coming
  * next until the sale card (#189) lets them pick a product.
  */
-export const SELLING_BLOCKS = ['featured-pack', 'pack-row'] as const;
+export const SELLING_BLOCKS = ['featured-pack', 'pack-row', 'tip-jar'] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
 export const isSellingBlock = (type: string): type is SellingBlockType =>
@@ -520,9 +521,11 @@ export function blockPanel(type: string): BlockPanel | undefined {
     label:
       type === 'pack-row'
         ? CREATOR_SELLING_WORDS.section.row.name
-        : selling
-          ? CREATOR_SELLING_WORDS.section.name
-          : LABELS[type as EditorBlockType],
+        : type === 'tip-jar'
+          ? CREATOR_SELLING_WORDS.section.tip.name
+          : selling
+            ? CREATOR_SELLING_WORDS.section.name
+            : LABELS[type as EditorBlockType],
     kind: info.kind,
     settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)

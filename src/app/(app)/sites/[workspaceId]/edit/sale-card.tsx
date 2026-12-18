@@ -10,6 +10,7 @@ import { priceWords } from '@/lib/selling/price-terms';
 import type { SaleCardView } from '@/lib/selling/sale-card';
 import type { SaleCardMissing } from '@/lib/selling/sale-card-load';
 import { site } from '@/lib/site';
+import { TIP_TYPE } from '@/lib/selling/tips';
 import { readSaleCard } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
@@ -24,6 +25,7 @@ const MISSING: Record<SaleCardMissing, string> = {
   'cant-check': WORDS.missing.cantCheck,
   'no-fees': WORDS.missing.noFees,
   'no-terms': WORDS.missing.noTerms,
+  'tip-amounts': WORDS.missing.tipAmounts,
 };
 
 type Read =
@@ -108,6 +110,8 @@ export function SaleCard({
   const { card } = read;
   const price = priceWords(card.shown.card, CREATOR_SELLING_WORDS.price);
   const pwyw = card.shown.card.priceMode === 'pwyw';
+  // A tip (#361): its own facts and Seller terms heading.
+  const tip = card.shown.card.typeKey === TIP_TYPE;
   const labels = {
     buyerPays: SPLIT.buyerPays,
     fee: SPLIT.levucheFee(card.feePercent),
@@ -215,8 +219,10 @@ export function SaleCard({
         <p className={hint}>{WORDS.confirmAgain}</p>
       ) : (
         <>
-          <p className="m-0 font-semibold">{WORDS.termsHeading}</p>
-          <p className={hint}>{WORDS.downloadFacts}</p>
+          <p className="m-0 font-semibold">
+            {tip ? WORDS.tipTermsHeading : WORDS.termsHeading}
+          </p>
+          <p className={hint}>{tip ? WORDS.tipFacts : WORDS.downloadFacts}</p>
           <p className={hint}>
             {small.before}{' '}
             <a href={termsHref} target="_blank" rel="noopener" className={link}>

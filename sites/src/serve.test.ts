@@ -2428,11 +2428,73 @@ async function sellingSite(
   return { store, site, blockId: row.id };
 }
 
+/** Made up: a tip's least, suggested and most, in cents (#361). */
+const TIP_PRICE = { minimum: 300, suggested: 500, maximum: 5000 };
+
+/** A live page with a Tip jar on sale at TIP_PRICE (#361). */
+async function tipSite(handle: string) {
+  const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
+  const site = await store.create(handle, [
+    ...starterBlocks(handle),
+    {
+      type: 'tip-jar',
+      props: {
+        title: 'Support me',
+        amounts: [500, 1000, 200],
+        sell: { itemId: ITEM_ID, variantId: 'default', priceId: 'p1' },
+      },
+    },
+  ]);
+  assert.ok(site);
+  const row = await env.DB.prepare(
+    `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
+     WHERE p.site_id = ?1 AND b.type = 'tip-jar'`
+  )
+    .bind(site.id)
+    .first<{ id: string }>();
+  assert.ok(row);
+  const confirmation = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, price_mode, minimum, suggested, maximum)
+       VALUES (?1, ?2, ?3, ?4, 'default', 'p1', ?6, 'usd', 'tip',
+       ?5, 't1', 'user-1', 'pwyw', ?6, ?7, ?8)`
+    ).bind(
+      confirmation,
+      site.id,
+      row.id,
+      ITEM_ID,
+      'a'.repeat(64),
+      TIP_PRICE.minimum,
+      TIP_PRICE.suggested,
+      TIP_PRICE.maximum
+    ),
+    env.DB.prepare(
+      'UPDATE sites SET selling_allowed = 1, legal = ?2 WHERE id = ?1'
+    ).bind(
+      site.id,
+      JSON.stringify({
+        terms: 'https://sam.example/terms',
+        refund: 'https://sam.example/refund',
+      })
+    ),
+  ]);
+  assert.equal(
+    await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
+    1
+  );
+  return { site, blockId: row.id };
+}
+
 /** Buildbase as the buy page asks it: what it answers, and every call. */
 function standInBuildbase() {
   const calls: { path: string; body: unknown; auth: string | null }[] = [];
   const now = {
     amount: 1200,
+    /** A tip (#361): typeKey tip at a made-up pay what you want price. */
+    tip: false,
     stock: 5 as number | null,
     /** What the key's exchange answers: 200, or a failure. */
     exchange: 200,
@@ -2471,7 +2533,7 @@ function standInBuildbase() {
       return json(200, {
         _id: ITEM_ID,
         title: 'Wallpapers',
-        typeKey: 'download',
+        typeKey: now.tip ? 'tip' : 'download',
         status: 'published',
         seller: {
           subject: { type: 'workspace', id: 'ws' },
@@ -2482,7 +2544,21 @@ function standInBuildbase() {
           {
             id: 'default',
             prices: [
-              { id: 'p1', currency: 'usd', mode: 'fixed', amount: now.amount },
+              now.tip
+                ? {
+                    id: 'p1',
+                    currency: 'usd',
+                    mode: 'pwyw',
+                    minimum: TIP_PRICE.minimum,
+                    suggested: TIP_PRICE.suggested,
+                    maximum: TIP_PRICE.maximum,
+                  }
+                : {
+                    id: 'p1',
+                    currency: 'usd',
+                    mode: 'fixed',
+                    amount: now.amount,
+                  },
             ],
             stock:
               now.stock === null
@@ -3001,6 +3077,126 @@ test('a product in a list sells like a featured product: buy link, page and chec
       /^https:\/\/checkout\.stripe\.com\//
     );
     assert.equal(bb.checkouts().length, 1);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('a tip (#361): ?amount= only prefills, the press checks it again, and the message is kept once the checkout starts', async () => {
+  const { site, blockId } = await tipSite('buytip');
+  const bb = standInBuildbase();
+  bb.now.tip = true;
+  const order = 'e'.repeat(24);
+  bb.now.checkout = () => ({
+    status: 200,
+    body: {
+      order: { _id: order },
+      url: 'https://checkout.stripe.com/c/pay/cs_test_tip',
+      token: 'tok',
+    },
+  });
+  await killSwitch(true);
+  const kept = async () =>
+    (
+      await env.DB.prepare(
+        'SELECT order_id AS orderId, message FROM tip_messages WHERE site_id = ?1'
+      )
+        .bind(site.id)
+        .all<{ orderId: string; message: string }>()
+    ).results;
+  try {
+    // The live page knows the most too, so it links only amounts within.
+    const live = await serve(
+      new Request('https://buytip.levuche.page/'),
+      buyEnv(),
+      renderer
+    );
+    assert.match(await live.text(), /"maximum":5000/);
+
+    const at = `https://buytip.levuche.page/buy/${blockId}`;
+    type TipView = {
+      state: string;
+      tip?: boolean;
+      values?: { amount?: string; message?: string };
+      invalid?: { amount?: string; message?: boolean };
+    };
+    const look = async (address: string) =>
+      (await buyView(
+        await serve(buyer(address), buyEnv(), renderer)
+      )) as unknown as TipView;
+    const prefilled = await look(`${at}?amount=500`);
+    assert.equal(prefilled.state, 'open');
+    assert.equal(prefilled.tip, true);
+    assert.equal(prefilled.values?.amount, '5.00');
+    // Under the least, or not minor units: the box starts empty.
+    for (const asked of ['200', '5.00', 'x'])
+      assert.equal(
+        (await look(`${at}?amount=${asked}`)).values?.amount,
+        undefined,
+        asked
+      );
+    assert.equal(bb.checkouts().length, 0);
+
+    // Under the least: the form again, nothing started, nothing kept.
+    const low = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '2.00',
+      'q.message': 'Hi',
+    });
+    assert.equal(low.status, 422);
+    const lowView = (await buyView(low)) as unknown as TipView;
+    assert.equal(lowView.invalid?.amount, 'too-low');
+    assert.equal(lowView.values?.message, 'Hi');
+    // A message past 300 characters: the same.
+    const long = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      'q.message': 'x'.repeat(301),
+    });
+    assert.equal(long.status, 422);
+    assert.equal(
+      ((await buyView(long)) as unknown as TipView).invalid?.message,
+      true
+    );
+    assert.equal(bb.checkouts().length, 0);
+    assert.deepEqual(await kept(), []);
+
+    // A tip that fits: Buildbase gets the amount, never the message, which
+    // is kept by order id once the checkout started.
+    const sent = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      'q.message': '  Thanks for the songs  ',
+    });
+    assert.equal(sent.status, 303);
+    assert.equal(bb.checkouts().length, 1);
+    const body = bb.checkouts()[0].body as Record<string, unknown>;
+    assert.equal(body.amount, 500);
+    assert.doesNotMatch(JSON.stringify(body), /songs/);
+    assert.deepEqual(await kept(), [
+      { orderId: order, message: 'Thanks for the songs' },
+    ]);
+
+    // A tip with no message keeps none.
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: 'f'.repeat(24) },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_tip2',
+        token: 'tok',
+      },
+    });
+    const quiet = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '10.00',
+    });
+    assert.equal(quiet.status, 303);
+    assert.equal((await kept()).length, 1);
   } finally {
     bb.restore();
     await killSwitch(false);

@@ -372,6 +372,39 @@ const TURN_ON: Record<
     // A download whose file is still a draft: nothing for buyers yet.
     world.contents.item1 = { v1: false };
   },
+  'tip-amounts': async () => {
+    // A Tip jar (#361) whose amount is below its tip's least: a section of
+    // its own, so the press on the first one stays clear.
+    world.items.tip1 = {
+      id: 'tip1',
+      title: 'Made-up tip',
+      typeKey: 'tip',
+      seller: { type: 'workspace', id: SELLS },
+      variants: [
+        {
+          id: 'v1',
+          prices: [
+            {
+              id: 'p1',
+              currency: 'usd',
+              amount: null,
+              mode: 'pwyw',
+              minimum: MADE_UP_AMOUNT,
+              suggested: null,
+              maximum: null,
+            },
+          ],
+        },
+      ],
+    };
+    world.contents.tip1 = { v1: true };
+    const block = await store().addBlock(homeId, 'tip-jar', {
+      sell: { itemId: 'tip1', variantId: 'v1', priceId: 'p1' },
+      amounts: [MADE_UP_AMOUNT - 1],
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
   'policies-missing': async () => {
     await store().setLegal(siteId, {
       terms: 'https://example.com/terms',

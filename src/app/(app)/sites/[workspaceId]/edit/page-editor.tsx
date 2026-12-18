@@ -51,6 +51,7 @@ import {
   type PageProduct,
   pickedItem,
   pickedPrice,
+  PRODUCT_CURRENCY_SHOWN,
   PRODUCT_PRICE_SHOWN,
   productItem,
 } from '@/lib/selling/products';
@@ -1604,6 +1605,8 @@ export function PageEditor({
               price,
               CREATOR_SELLING_WORDS.price
             ),
+            // A Tip jar's amounts are minor units of this (#361).
+            [PRODUCT_CURRENCY_SHOWN]: price.currency.toUpperCase(),
           },
         }
       : block;

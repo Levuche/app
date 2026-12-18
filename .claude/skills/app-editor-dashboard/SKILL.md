@@ -1435,6 +1435,20 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   name, line ("One product with a Buy button", PackLockFlow) and group
   label come from `src/lib/selling-copy.ts` (below). The kill switch never
   hides them; it only stops orders.
+  Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
+  third selling section. Its picker takes only items of type `tip`
+  (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
+  (`BUYER_CHOOSES_TYPES`: a tip has no fixed price). Its preset
+  `amounts` (minor units, `src/lib/selling/tips.ts`) must fit the
+  product's least and most: the gate `tip-amounts` ("Needs a fix") and
+  the sale card's `missing: 'tip-amounts'` both use `presetsFit`. In the
+  editor the jar is drawn with `PRODUCT_CURRENCY_SHOWN` (injected by
+  `page-editor.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
+  its amount form with no Buy link. Products gets a "New tip" button only
+  where the page's sections take a tip. Selling > Orders shows a fan's
+  private tip message (`tip_messages`, `tipMessageStore`) in the order
+  sheet (`data-order-message`) only while the order is `paid`
+  (`tipMessagesShown`); refunded and disputed orders hide it.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
   old price, saving line, checkout elsewhere). At its top, `ProductPicker`
