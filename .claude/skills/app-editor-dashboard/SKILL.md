@@ -483,6 +483,11 @@ button per screen.
   every place shows whole at 360 px with nothing scrolling sideways, and
   `e2e/buy.spec.ts` Sales on a page that sells. Add a place only when a
   screen is used weekly; rarer things go in Settings. No "Back to" links.
+- Levuche's own **Terms** and **Privacy** links live at the foot of the
+  account menu (`[data-account-legal]`, #699), on this environment's
+  website (`websiteUrl`) in a new tab. The app has no footer, so don't
+  add one for them; Help, Chat with us and Service status are already in
+  the menus. A page's paid status on Home is a separate, open question.
 - "Make another page" is in the account menu (`AccountMenu`), not on a
   page's screens. **AI agents** (the app's `/agents` screen, which opens
   Buildbase's Connected agents screen for disconnecting, only when

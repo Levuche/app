@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { accountButton, openMore } from './shell';
+import { WEBSITE } from './website';
 
 // Sign-in against the stand-in Buildbase server (e2e/mock-buildbase.mjs),
 // which only runs with a local build: skipped on a deployed preview.
@@ -66,6 +67,15 @@ test('a session shows the app and account menu', async ({ page, context }) => {
     '/agents'
   );
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  // Levuche's own Terms and Privacy policy are a tap away in the app (#699).
+  for (const [name, path] of [
+    ['Terms', '/terms'],
+    ['Privacy', '/privacy'],
+  ]) {
+    await expect(
+      page.getByRole('link', { name, exact: true }).filter({ visible: true })
+    ).toHaveAttribute('href', `${WEBSITE}${path}`);
+  }
   await expectNoA11yViolations(page);
 
   await page.keyboard.press('Escape');

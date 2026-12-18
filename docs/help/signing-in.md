@@ -26,6 +26,9 @@ then:
 - **Security and devices** to change your password and see the devices
   where you're signed in.
 
+At the foot of that menu, **Terms** and **Privacy** open Levuche's terms
+and privacy policy.
+
 ![The menu under your name at the foot of the side menu, open, with Account, Security and devices, Make another page, Service status and Sign out](pictures/account-menu.png)
 
 ## Sign out
