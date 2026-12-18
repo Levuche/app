@@ -34,6 +34,7 @@ import { savesUsedUp } from '@/lib/limiters';
 import { guardWith } from '@/lib/site-action';
 import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
 import type { FileBucket } from '@/lib/files';
+import type { FontQueue } from '@/lib/font-uploads';
 
 /** What each action needs (docs/ROLES.md): the one list is permissions.ts. */
 export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '@/lib/permissions';
@@ -45,6 +46,15 @@ export type CreatorSite = Site &
 export async function database() {
   const { env } = await getCloudflareContext({ async: true });
   return (env as unknown as { DB: D1Database }).DB;
+}
+
+/**
+ * The queue that checks uploaded fonts (the FONT_QUEUE binding, app#1145),
+ * or null where it isn't bound, so fonts are checked in the Worker.
+ */
+export async function fontQueue() {
+  const { env } = await getCloudflareContext({ async: true });
+  return (env as unknown as { FONT_QUEUE?: FontQueue }).FONT_QUEUE ?? null;
 }
 
 /** The bucket uploaded pictures are kept in (the FILES binding, #24). */

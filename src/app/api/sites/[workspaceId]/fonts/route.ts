@@ -10,7 +10,13 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/buildbase';
 import { keepFont, sweepFiles } from '@/lib/files';
 import { cleanFontName, fontFace } from '@/lib/font-faces';
-import { FONT_WEIGHTS, MAX_FONT_BYTES, MAX_SITE_FONTS } from '@/lib/fonts';
+import {
+  CONTACT_URL,
+  FONT_WEIGHTS,
+  MAX_FONT_BYTES,
+  MAX_SITE_FONT_FAMILIES,
+  MAX_SITE_FONTS,
+} from '@/lib/fonts';
 import { megabytes, SITE_STORAGE_BYTES } from '@/lib/pictures';
 import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
 
@@ -25,6 +31,7 @@ const ERRORS = {
     'This font’s maker doesn’t let it be used on web pages, so it can’t be added. Ask them for a web licence, or pick another font.',
   'too-big': `This font is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
   'too-many': `Your page has ${MAX_SITE_FONTS} font files. Remove fonts you don’t use and publish, then try again.`,
+  'too-many-families': `Your page has ${MAX_SITE_FONT_FAMILIES} font families. Remove fonts you don’t use and publish, or ask us for more at ${CONTACT_URL}.`,
   full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and fonts is full. Take out what you don’t use and publish, then try again.`,
 } as const;
 

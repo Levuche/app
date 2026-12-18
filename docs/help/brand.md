@@ -107,8 +107,8 @@ The fonts under **On every device** are ones your visitors' phones and
 computers already have, so your page loads fast. A section can have its own
 heading font too, under **Style**.
 
-To use your own font, choose WOFF2, WOFF, TTF or OTF files under 2 MB
-each under **Your own fonts**, tick that you may use the font on a web
+To use your own font, choose WOFF2, WOFF, TTF or OTF files under **Your
+own fonts**, tick that you may use the font on a web
 page and press **Add the font**. Its name, weight and style are read from
 each file, so a family's regular, bold and italic files can go in
 together. Type a name, or pick a weight or style, only to change what the
@@ -117,6 +117,12 @@ for every weight.
 
 Some fonts' makers don't let them be used on web pages. Those fonts can't
 be added: ask the maker for a web licence, or pick another font.
+
+Fonts belong to the page you upload them to. A page can keep 20 font
+families, each in as many weights and styles as you need, and upload 30
+font files an hour. A file can be up to 10 MB as you send it; for now it
+has to be under 2 MB once kept, so a WOFF2 file works best. If you need
+more fonts, [contact us](https://levuche.com/contact).
 
 ## Text styles
 

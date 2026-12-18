@@ -90,6 +90,7 @@ const {
   pageBackgroundProps,
   schemeTheme,
   FONT_CATALOGUE,
+  MAX_FONT_FACES,
   SITE_FONTS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
@@ -1234,16 +1235,19 @@ test('uploaded fonts are kept only from this app, and picked by name', () => {
     src: fontAt('33333333-3333-4333-8333-333333333333'),
   };
   assert.deepEqual(withOwnFont(design, newer).fonts, [INTER_ITALIC, newer]);
-  // At most eight files.
+  // At most MAX_FONT_FACES files (80: 20 families in four styles, ui#481).
   let full = {};
-  for (let n = 0; n < 10; n++)
+  for (let n = 0; n < MAX_FONT_FACES + 2; n++)
     full = withOwnFont(full, {
       ...INTER,
       weight: 100 + n * 10,
       weightTo: 100 + n * 10,
-      src: fontAt(`4444444${n}-4444-4444-8444-444444444444`),
+      src: fontAt(
+        `444${String(n).padStart(5, '0')}-4444-4444-8444-444444444444`
+      ),
     });
   assert.equal(fontRoom(full), 0);
+  assert.equal((full as { fonts?: unknown[] }).fonts?.length, MAX_FONT_FACES);
 });
 
 test('removing an uploaded font puts what used it back', () => {

@@ -715,3 +715,31 @@ limit Images refuses new copies (error 9422) without charging, and the route
 sends the original with `X-Picture-Copy: original` and an hour's browser
 cache, so pages still work and get small copies again next month. Moving to
 the paid Images plan is the owner's call.
+
+## Font uploads straight to R2
+
+A font a creator uploads (app#1144) goes from the browser straight to the
+`FILES` bucket on a presigned address, so a desktop TTF of up to 10 MB
+needn't pass through the app. The app signs that address itself
+(`src/lib/r2-presign.ts`) with an R2 API token's S3 keys. Make one token
+per environment in Cloudflare (**R2** > **Manage API tokens**, Object Read
+& Write on that environment's files bucket only) and set, on `levuche-app`
+and on `levuche-app-dev` (`--env dev`):
+
+```sh
+npx wrangler secret put R2_ACCOUNT_ID          # the account id (32 hex)
+npx wrangler secret put R2_FILES_BUCKET        # levuche-files or levuche-files-dev
+npx wrangler secret put R2_ACCESS_KEY_ID
+npx wrangler secret put R2_SECRET_ACCESS_KEY
+```
+
+The browser sends a cross-site PUT, so each files bucket needs a CORS rule
+that lets the app's own address PUT with a `Content-Type` header (for
+production `https://app.levuche.com`, for dev `https://app-dev.levuche.com`
+and the preview links). The CSP already allows
+`https://*.r2.cloudflarestorage.com`.
+
+Until all four secrets are set, uploads use the app's own one-time address
+(`/api/font-uploads/<token>`), which works the same with no setup. Fonts
+are checked right away in the Worker until the `FONT_QUEUE` queue is bound
+(app#1145).

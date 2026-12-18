@@ -14,8 +14,29 @@ import { appUrl } from './site.ts';
 /** The most one font file can be: enough for a variable font of a script. */
 export const MAX_FONT_BYTES = 2 * 1024 * 1024;
 
-/** The most font files a site keeps, used or waiting to be removed. */
-export const MAX_SITE_FONTS = 16;
+/**
+ * The most font families a page keeps (app#1147), as @levuche/ui's
+ * MAX_FONT_FAMILIES. The 21st is refused with a way to contact us.
+ */
+export const MAX_SITE_FONT_FAMILIES = 20;
+
+/**
+ * The most font files a site keeps, used or waiting to be removed: four
+ * styles of each family, as @levuche/ui's MAX_FONT_FACES.
+ */
+export const MAX_SITE_FONTS = MAX_SITE_FONT_FAMILIES * 4;
+
+/**
+ * The most a font file can be when it's sent (app#1144), before it's made
+ * smaller: a desktop TTF or OTF is often several megabytes.
+ */
+export const MAX_FONT_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+/** The most fonts a page can upload in an hour (app#1147), against abuse. */
+export const FONT_UPLOADS_PER_HOUR = 30;
+
+/** Where a creator who needs more fonts can ask for them. */
+export const CONTACT_URL = 'https://levuche.com/contact';
 
 /** Each kind of font file: its ending and the type it's served as. */
 export const FONT_FILES: Record<FontFormat, { ending: string; type: string }> =

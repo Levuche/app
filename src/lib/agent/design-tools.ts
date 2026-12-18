@@ -138,9 +138,11 @@ import {
 } from '../files.ts';
 import { cleanFontName, fontFace } from '../font-faces.ts';
 import {
+  CONTACT_URL,
   FONT_WEIGHTS,
   type FontWeightId,
   MAX_FONT_BYTES,
+  MAX_SITE_FONT_FAMILIES,
   MAX_SITE_FONTS,
 } from '../fonts.ts';
 import { megabytes, SITE_STORAGE_BYTES } from '../pictures.ts';
@@ -1405,6 +1407,7 @@ const FONT_REFUSED = {
     'The font’s maker doesn’t let it be embedded in web pages (its fsType), so it can’t be used. The creator needs a web licence or another font.',
   'too-big': `The font is bigger than ${megabytes(MAX_FONT_BYTES)}.`,
   'too-many': `The site has ${MAX_SITE_FONTS} font files. The creator can remove fonts they don’t use in Levuche, then publish.`,
+  'too-many-families': `The site has ${MAX_SITE_FONT_FAMILIES} font families, the most a page keeps. The creator can remove fonts they don’t use in Levuche and publish, or ask for more at ${CONTACT_URL}.`,
   full: `The site’s pictures and fonts are using all of its ${megabytes(SITE_STORAGE_BYTES)}.`,
 } as const;
 
