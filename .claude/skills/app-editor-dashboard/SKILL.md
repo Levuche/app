@@ -495,7 +495,10 @@ viewers included; the CSV too. Server-drawn, no client script.
   rest read Analytics Engine, falling back to D1 with `answer.history`.
 - `stats-view.tsx`: range links (`[data-stats-range]`, `data-range`,
   `aria-current`), top numbers (`[data-stats-top] [data-stat=views|clicks|rate]`
-  with `[data-value]`, `[data-change]` "+25% on the 30 days before"),
+  with `[data-value]`, `[data-change]` from `changeWords` in
+  `stats-words.ts`: "up 25% from the 30 days before", "down 10% from…",
+  "same as…", "none in the 30 days before" when the range before had
+  nothing, #708),
   `ViewsChart`, ranked lists (`[data-stats-list=<id>] [data-row=<value>]`,
   ten then "Show all"), the links table (`[data-link-row=<key>]`, short
   links as `go/<name>` with a badge and their channels), own visits

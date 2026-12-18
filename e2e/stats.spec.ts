@@ -188,11 +188,11 @@ test('a creator sees where visitors came from and what they pressed', async ({
   ).toHaveText('Last 7 days');
   await expect(top(page, 'views').locator('[data-value]')).toHaveText('8');
   await expect(top(page, 'views').locator('[data-change]')).toHaveText(
-    '+100% on the 7 days before'
+    'up 100% from the 7 days before'
   );
   await expect(top(page, 'clicks').locator('[data-value]')).toHaveText('6');
   await expect(top(page, 'clicks').locator('[data-change]')).toHaveText(
-    'new since the 7 days before'
+    'none in the 7 days before'
   );
   await expect(top(page, 'rate').locator('[data-value]')).toHaveText('75%');
 
