@@ -737,7 +737,9 @@ page starts using classes from a new app component, add that file to the
 `npm run sites:css` before `npm run sites:dev`.
 `sites/src/stylesheet-sources.test.ts` (#1190) walks every file
 `render.tsx` reaches and fails when one that names classes isn't in the
-list, so `npm test` catches a forgotten line.
+list, so `npm test` catches a forgotten line. That includes helpers in
+`src/lib` that page-blocks calls, like `src/lib/selling/pack-row.ts`:
+#1220 missed its line and dev's CI caught it.
 
 The page-wide focus ring (`:focus-visible` in `site.css`) is
 `var(--site-text, var(--lv-primary))`: the text colour where the focused
