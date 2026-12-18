@@ -240,7 +240,8 @@ export function agentChangeLines(
     if (
       change.action === 'design' ||
       change.action === 'sharing' ||
-      change.action === 'policy'
+      change.action === 'policy' ||
+      change.action === 'footer'
     ) {
       lines.set(change.action, {
         blockId: null,
@@ -249,7 +250,9 @@ export function agentChangeLines(
             ? 'Design'
             : change.action === 'policy'
               ? 'Policy links'
-              : 'Search and sharing, and link tagging',
+              : change.action === 'footer'
+                ? 'Footer'
+                : 'Search and sharing, and link tagging',
         page: '',
         what: 'site',
         links: [],

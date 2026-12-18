@@ -108,6 +108,7 @@ test('an agent’s change names the part a person saves', () => {
   assert.equal(agentPart({ action: 'layout', ...page }).what, 'frame:p1');
   assert.equal(agentPart({ action: 'sharing', ...page }).what, 'sharing');
   assert.equal(agentPart({ action: 'policy', ...page }).what, 'policy-links');
+  assert.equal(agentPart({ action: 'footer', ...page }).what, 'footer');
 });
 
 /* Against D1 */

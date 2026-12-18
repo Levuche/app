@@ -1046,6 +1046,11 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     kind: 'terms',
     href: 'https://shop.example/terms',
   });
+  // The footer is its own line, not the policy links' (app#1171).
+  await tool(request, token, 'set_footer', {
+    ...site,
+    credits: 'Photos by Ana',
+  });
   const read = await tool(request, token, 'get_page', site);
   expect(read.sections.map((one: { id: string }) => one.id)).toEqual(order);
 
@@ -1058,6 +1063,7 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     'Design: changed.',
     'Search and sharing, and link tagging: changed.',
     'Policy links: changed.',
+    'Footer: changed.',
     'layout on bigger screens changed.',
     'Goes to https://shop.example/maya',
   ])
