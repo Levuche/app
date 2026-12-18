@@ -676,7 +676,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   />
                 </Part>
 
-                <Part id="tags" title="See which apps people came from">
+                <Part id="tags" title="Tag the links on your page">
                   <TagLinksSetting
                     workspaceId={workspaceId}
                     handle={site.handle}
