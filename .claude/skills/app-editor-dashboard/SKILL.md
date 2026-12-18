@@ -159,10 +159,16 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   alone, so creator previews inherit what they did. Screens keep their
   own `<main>` and `h1` until their own redesign step.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
-- The sign-in screen's button (`sign-in.tsx`) is off while the browser asks
-  Buildbase about a session, and reads "Signing in…" only once signing in
-  has started. Both words sit in one grid cell (the longer one invisible),
-  so the button keeps one width. Anything that waits on sign-in or loaded
+- The sign-in screen's button (`sign-in.tsx`) is **never off** while the
+  browser asks Buildbase about a session (#690: it sat dead for seconds):
+  a press then is kept (`pending` ref) and signing in starts once the
+  answer is "no session"; it is off and reads "Signing in…" only once
+  signing in has started or a press is kept. Both words sit in one grid
+  cell (the longer one invisible), so the button keeps one width. The
+  screen says how sign-in works (`[data-sign-in-how]`: a one-time code by
+  email, no password, as levuche.com/security says), and its logo is a
+  link to levuche.com (`PageShell logoHref`, `LevucheLogoLink`, #693); the
+  other simple pages keep the logo with no link. Anything that waits on sign-in or loaded
   data holds its final size meanwhile (`levuche-design-system`, Components).
   The header is a fixed `h-14`, so the switcher's label settling never
   moves the rest.

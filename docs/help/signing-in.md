@@ -7,8 +7,8 @@ one and you're signed in on both.
 
 1. Open app.levuche.com, or choose **Get started** on levuche.com.
 2. Choose **Sign in**.
-3. Sign in, or create your account if you're new. You may be asked to confirm
-   your email.
+3. Enter your email and the one-time code we send to it. There's no
+   password to remember. If you're new, this creates your account.
 4. You come back to the page you opened.
 
 ## Your account and security

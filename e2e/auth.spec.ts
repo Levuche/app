@@ -20,6 +20,15 @@ test('a signed-out visitor sees only the sign-in screen', async ({ page }) => {
     page.getByRole('heading', { name: 'Sign in to Levuche' })
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  // It says how signing in works before the press (#690), and the logo is
+  // a link to levuche.com (#693).
+  await expect(page.locator('[data-sign-in-how]')).toContainText(
+    'a one-time code we send to your email'
+  );
+  await expect(page.locator('a[data-levuche-logo]')).toHaveAttribute(
+    'href',
+    /^https?:\/\//
+  );
   await expect(page.getByRole('heading', { name: 'Make a page' })).toHaveCount(
     0
   );
