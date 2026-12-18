@@ -420,7 +420,10 @@ export async function serveBuy({
 
   let read: { live: LiveItem; buy: BuyItem } | null;
   try {
-    read = await readItem(env, key, sale, post);
+    // The cached read first, also on a press: the fresh read waits until
+    // the form and the rate limit have passed, so a stream of empty
+    // presses can't each cost a Buildbase read.
+    read = await readItem(env, key, sale, false);
   } catch (error) {
     console.error(
       'The buy page could not read its item',
@@ -523,6 +526,20 @@ export async function serveBuy({
     return page('busy', read, 503);
   }
 
+  // Now the fresh read: what the buyer pays is checked against the item
+  // as Buildbase has it this moment, not a minute ago.
+  try {
+    read = await readItem(env, key, sale, true);
+  } catch (error) {
+    console.error(
+      'The buy page could not read its item',
+      withoutQueries(String(error))
+    );
+    return page('busy', null, 503);
+  }
+  const fresh = buyState({ open, sale, section, item: read?.live ?? null });
+  if (fresh !== 'open') return page(fresh, read);
+
   let answer: Response;
   try {
     answer = await fetch(
@@ -592,9 +609,11 @@ export async function serveBuy({
     order?: { _id?: unknown };
     token?: unknown;
   };
-  // The fan's message, now that the order exists (#361). A message that
-  // can't be kept never stops the tip: it's logged without its words.
-  if (kept && typeof done.order?._id === 'string')
+  // The fan's message, kept only once the order exists and the buyer is
+  // on their way to pay or to their order (#361). A message that can't be
+  // kept never stops the tip: it's logged without its words.
+  const keep = async () => {
+    if (!kept || typeof done.order?._id !== 'string') return;
     await tipMessageStore(env.DB)
       .save(siteId, done.order._id, kept)
       .catch((error: unknown) =>
@@ -603,6 +622,7 @@ export async function serveBuy({
           `A tip message was not kept (${error instanceof Error ? error.name : 'unknown'})`
         )
       );
+  };
   if (
     done.url === null &&
     typeof done.order?._id === 'string' &&
@@ -611,6 +631,7 @@ export async function serveBuy({
     const order = new URL(`${url.origin}${orderPath}`);
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
+    await keep();
     return { kind: 'pay', location: order.href };
   }
   const location = allowedCheckout(
@@ -621,6 +642,7 @@ export async function serveBuy({
     console.error('A checkout answered an address it may not send buyers to');
     return page('not-taking-orders', read, 502);
   }
+  await keep();
   return { kind: 'pay', location };
 }
 

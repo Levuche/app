@@ -2620,7 +2620,8 @@ const press = (
   fields: Record<string, string>,
   origin = new URL(address).origin,
   country = 'US',
-  ip: string | null = '203.0.113.9'
+  ip: string | null = '203.0.113.9',
+  worker: SitesEnv = buyEnv()
 ) =>
   serve(
     buyer(
@@ -2636,7 +2637,7 @@ const press = (
       },
       country
     ),
-    buyEnv(),
+    worker,
     renderer
   );
 
@@ -3163,6 +3164,51 @@ test('a tip (#361): ?amount= only prefills, the press checks it again, and the m
     );
     assert.equal(bb.checkouts().length, 0);
     assert.deepEqual(await kept(), []);
+    // A refused press never reads the item afresh: with the cache on, the
+    // look fills it and the empty press reads nothing more from Buildbase.
+    const cached: SitesEnv = { ...buyEnv(), BUY_ITEM_CACHE_SECONDS: '60' };
+    const itemReads = () =>
+      bb.calls.filter((one) => one.path.startsWith('/api/v1/public/items/'))
+        .length;
+    await serve(buyer(at), cached, renderer);
+    const readsBefore = itemReads();
+    const empty = await press(
+      at,
+      { name: '', email: '', amount: '' },
+      undefined,
+      undefined,
+      undefined,
+      cached
+    );
+    assert.equal(empty.status, 422);
+    assert.equal(itemReads(), readsBefore);
+
+    // A checkout that answers an address buyers may not be sent to keeps
+    // no message: the fan never reached a payment.
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: 'd'.repeat(24) },
+        url: 'https://elsewhere.example/pay',
+        token: 'tok',
+      },
+    });
+    const stray = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      'q.message': 'Hi',
+    });
+    assert.equal(stray.status, 502);
+    assert.deepEqual(await kept(), []);
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: order },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_tip',
+        token: 'tok',
+      },
+    });
 
     // A tip that fits: Buildbase gets the amount, never the message, which
     // is kept by order id once the checkout started.
@@ -3173,8 +3219,8 @@ test('a tip (#361): ?amount= only prefills, the press checks it again, and the m
       'q.message': '  Thanks for the songs  ',
     });
     assert.equal(sent.status, 303);
-    assert.equal(bb.checkouts().length, 1);
-    const body = bb.checkouts()[0].body as Record<string, unknown>;
+    assert.equal(bb.checkouts().length, 2);
+    const body = bb.checkouts()[1].body as Record<string, unknown>;
     assert.equal(body.amount, 500);
     assert.doesNotMatch(JSON.stringify(body), /songs/);
     assert.deepEqual(await kept(), [

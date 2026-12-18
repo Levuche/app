@@ -229,7 +229,9 @@ Selling > Orders reads it, for someone who may see the page's sales
 (`seeSales`), and shows it only beside an order Buildbase says is paid now,
 so a refund hides it. It is never on the live page, in a log, in analytics
 or in any AI agent's tool. It is not a record: purging a deleted site
-deletes its rows, and a buyer's erasure request deletes theirs by order id.
+deletes its rows. A buyer's erasure request is handled by hand for now, by
+deleting their row by order id, because Buildbase's guest erasure doesn't
+say which orders it erased.
 
 `page_stats_daily` holds one row per site, UTC day, kind (`view`,
 `click`, `link`), dimension (`total`, or one of `DIMENSIONS` in

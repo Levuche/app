@@ -7,8 +7,9 @@
 -- order id is the link to Buildbase's own record.
 --
 -- Not a consent record, so not insert-only: purgeDeletedSites
--- (src/lib/delete-site.ts) removes a page's messages with the page, and a
--- buyer's erasure request removes theirs by order id.
+-- (src/lib/delete-site.ts) removes a page's messages with the page. A
+-- buyer's erasure request is handled by hand for now: delete their row by
+-- order id (Buildbase's guest erasure doesn't say which orders it erased).
 CREATE TABLE tip_messages (
   -- Buildbase's order id: one message per order.
   order_id TEXT PRIMARY KEY CHECK (

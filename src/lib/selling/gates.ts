@@ -291,11 +291,12 @@ function checkSection(
   if (variant.ready === false) return { gate: { code: 'product-empty' } };
   // A tip jar's amounts must all fit the price it sells at (#361): a
   // preset outside the least and most would lead to a refused buy page.
+  // A price that can no longer be sold is the price check's to name.
   const live = variant.prices.find((one) => one.id === priceId);
   const liveTerms = live ? priceTerms(live) : null;
   if (
     section.type === TIP_JAR &&
-    live &&
+    liveTerms &&
     !presetsFit(presetAmounts(section.props), liveTerms)
   )
     return { gate: { code: 'tip-amounts' } };
