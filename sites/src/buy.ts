@@ -8,6 +8,14 @@
 // never kept here, never logged. The checkout starts on Buildbase's server
 // route with the org key and the buyer's own address (#350), so its guest
 // limits count each buyer, not this Worker.
+//
+// A Free download's section (#365) makes the same page a claim page: no
+// price, "Get it free", a hidden field bots fill (a claim with it filled
+// gets the check-your-email page and never reaches Buildbase), our per-IP
+// limit and a short per-email limit keyed by a hash of the email, then a
+// fresh read of the item, then Buildbase's free claim. After a claim the
+// owner's FREE_CLAIM_DELIVERY decides: "Check your email" (the token is
+// never on screen) or straight to the order page.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import { hasCheckoutPolicies } from '../../src/lib/legal.ts';
@@ -25,10 +33,18 @@ import {
   checkoutHosts,
   type CheckoutProblem,
   checkoutRefusal,
+  claimEmailKey,
+  HONEYPOT_FIELD,
+  honeypotFilled,
+  isClaim,
   publishedSellingBlock,
   readBuyItem,
   soldHere,
 } from '../../src/lib/selling/buy.ts';
+import {
+  FREE_CLAIM_DELIVERY,
+  type FreeClaimDelivery,
+} from '../../src/lib/selling/decisions.ts';
 import {
   buyerAllowed,
   buyerCountryOf,
@@ -70,6 +86,17 @@ export interface BuyEnv {
   /** Checkout starts from one visitor: missing in local dev and tests. */
   BUY_LIMITER?: RateLimit;
   /**
+   * Free claims from one email to one page (#365), keyed by a hash of the
+   * email, never the email: missing in local dev and tests.
+   */
+  CLAIM_LIMITER?: RateLimit;
+  /**
+   * What a claim answers on a local Worker, "email" or "right-away", so
+   * the tests and the e2e run try both. Read only on localhost; a deployed
+   * Worker always follows FREE_CLAIM_DELIVERY.
+   */
+  TEST_CLAIM_DELIVERY?: string;
+  /**
    * The buyer's country on a local Worker, for the e2e run, whose
    * `cf.country` is wherever the machine is. Read only on localhost;
    * never set on a deployed Worker.
@@ -82,8 +109,16 @@ const TIMEOUT_MS = 8000;
 
 /** The buyer's view of /buy, for render.buy. */
 export interface BuyView {
-  /** 'open', a state every buy page has, or why this buyer can't buy. */
-  state: 'open' | BuyStateCode | BuyNote;
+  /**
+   * 'open', a state every buy page has, or why this buyer can't buy;
+   * 'check-email' after a free claim (#365).
+   */
+  state: 'open' | BuyStateCode | BuyNote | 'check-email';
+  /**
+   * A Free download's claim page (#365): no price, "Get it free", and the
+   * hidden field (`honeypot`, its name) a person never fills.
+   */
+  claim?: { honeypot: string };
   title: string;
   image: string | null;
   detail: string | null;
@@ -228,12 +263,14 @@ export function forgetBuyReads() {
 async function readItem(
   env: BuyEnv,
   key: NonNullable<ReturnType<typeof orgKey>>,
-  sale: SaleCard
+  sale: SaleCard,
+  /** A claim reads the item afresh (#365), once its form and limits pass. */
+  fresh = false
 ) {
   const seconds = Number(env.BUY_ITEM_CACHE_SECONDS ?? 60);
   const keep = Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 60000;
   const kept = items.get(sale.itemId);
-  if (keep && kept && kept.until > Date.now()) return kept.read;
+  if (!fresh && keep && kept && kept.until > Date.now()) return kept.read;
   const get = async (retry: boolean): Promise<Response> => {
     const answer = await fetch(
       `${key.server}/api/v1/public/items/${encodeURIComponent(sale.itemId)}`,
@@ -372,6 +409,7 @@ export async function serveBuy({
       seller: read?.buy.sellerName || pageName,
       refundText: read?.buy.refundPolicy ?? '',
       action,
+      ...(isClaim(sale) ? { claim: { honeypot: HONEYPOT_FIELD } } : {}),
       ...extra,
     };
     const priced = {
@@ -391,6 +429,12 @@ export async function serveBuy({
     status,
     view: view(state, read, extra),
   });
+
+  // After a free claim (#365): "Check your email", drawn from nothing the
+  // claim answered, so the order's token is never on the page. Anyone may
+  // open it: it says only that the link went to the email given.
+  if (!post && isClaim(sale) && url.searchParams.get('claimed') === '1')
+    return page('check-email', null);
 
   const open = sellingOpen(
     { sellingAllowed: allowed },
@@ -441,6 +485,11 @@ export async function serveBuy({
   // The press: the buyer's name and email, and nothing else from the form.
   const form = await readForm(request);
   if (!form) return { kind: 'refused', status: 400 };
+  const claim = isClaim(sale);
+  const claimed = `${url.origin}${action}?claimed=1`;
+  // A bot filled the field no person sees (#343 decision 8): it reads as
+  // done, and nothing is counted, kept or sent to Buildbase.
+  if (claim && honeypotFilled(form)) return { kind: 'pay', location: claimed };
   const buyer = buyerOf(form);
   // Pay what you want: the buyer's own amount, checked against the card's
   // least and most, which buyState found current against Buildbase.
@@ -472,6 +521,35 @@ export async function serveBuy({
     console.error('A checkout had no buyer address');
     return page('busy', read, 503);
   }
+  if (claim) {
+    // A short limit per email (#343 decision 8), keyed by its hash: the
+    // email itself is never kept (rule 5).
+    if (
+      env.CLAIM_LIMITER &&
+      !(
+        await env.CLAIM_LIMITER.limit({
+          key: await claimEmailKey(siteId, buyer.values.email),
+        })
+      ).success
+    )
+      return page('claimed-already', read, 429);
+    // Only now the fresh read: a claim is checked against the item as it
+    // is, not as this isolate last read it.
+    try {
+      read = await readItem(env, key, sale, true);
+    } catch (error) {
+      console.error(
+        'The claim page could not read its item',
+        withoutQueries(String(error))
+      );
+      return page('busy', null, 503);
+    }
+    const now = buyState({ open, sale, section, item: read?.live ?? null });
+    if (now !== 'open') return page(now, read);
+    if (read!.buy.soldOut) return page('sold-out', read);
+    if (!soldHere(read!.buy.buyerCountries, buyerCountry))
+      return page('not-sold-here', read);
+  }
 
   let answer: Response;
   try {
@@ -490,8 +568,8 @@ export async function serveBuy({
           priceId: sale.priceId,
           quantity: 1,
           // In minor units: the price, or the buyer's own for pay what
-          // you want.
-          amount: amount.amount,
+          // you want. A free claim sends none: its price is free.
+          ...(claim ? {} : { amount: amount.amount }),
           successUrl: `${url.origin}${orderPath}`,
           cancelUrl: `${url.origin}${action}`,
           name: buyer.values.name,
@@ -547,6 +625,10 @@ export async function serveBuy({
     typeof done.order?._id === 'string' &&
     typeof done.token === 'string'
   ) {
+    // The owner's choice (#343, OPEN 3.a): by email only, the receipt's
+    // link is the one way to the order, and the token stays off screen.
+    if (claim && claimDelivery(env, url) === 'email')
+      return { kind: 'pay', location: claimed };
     const order = new URL(`${url.origin}${orderPath}`);
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
@@ -563,6 +645,15 @@ export async function serveBuy({
   return { kind: 'pay', location };
 }
 
+/** How a claim is delivered here: the owner's setting, or a local test's. */
+function claimDelivery(env: BuyEnv, url: URL): FreeClaimDelivery {
+  const test = env.TEST_CLAIM_DELIVERY;
+  return url.hostname === 'localhost' &&
+    (test === 'email' || test === 'right-away')
+    ? test
+    : FREE_CLAIM_DELIVERY;
+}
+
 /**
  * Whether this Worker is set up to take orders, for the check after each
  * deploy: only yes or no for each setting, never a value. A missing
@@ -573,6 +664,9 @@ export async function sellingHealth(env: BuyEnv) {
   const selling = env.SELLING === 'on';
   const checkoutHostsSet = checkoutHosts(env.CHECKOUT_HOSTS).length > 0;
   const buildbaseKey = orgOf(env) !== null;
+  // The per-email limit a free claim counts first (#365): a binding in
+  // wrangler.jsonc, so only a deploy without it reports false.
+  const claimLimiter = Boolean(env.CLAIM_LIMITER);
   let killSwitch: boolean | null = null;
   try {
     killSwitch = await readKillSwitch(env.DB);
@@ -583,6 +677,7 @@ export async function sellingHealth(env: BuyEnv) {
     selling,
     checkoutHosts: checkoutHostsSet,
     buildbaseKey,
+    claimLimiter,
     /** On or off on purpose; null when the database couldn't say. */
     killSwitch,
     /** Built in and every setting it needs is there. */

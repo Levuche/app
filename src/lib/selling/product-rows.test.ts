@@ -7,6 +7,7 @@ const { productRows, productsShown, sectionsByItem, soldByItem, soldSince } =
 
 const words = {
   payWhatYouWant: (least: string) => `Pay what you want, from ${least}`,
+  free: 'Free',
 };
 
 const item = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -58,6 +59,19 @@ test('pay what you want reads as its least; no price reads as nothing', () => {
   const rows = productRows([pwyw, none], { onPage: {}, sold: null, words });
   assert.equal(rows[0].price, 'Pay what you want, from $1');
   assert.equal(rows[1].price, '');
+});
+
+test('a free product reads as Free and counts people who claimed (#365)', () => {
+  const free = item('f', {
+    variants: [
+      { id: 'v', prices: [{ id: 'p', mode: 'free', currency: 'usd' }] },
+    ],
+  });
+  const [row] = productRows([free], { onPage: {}, sold: { f: 3 }, words });
+  assert.equal(row.price, 'Free');
+  assert.equal(row.amount, 0);
+  assert.equal(row.free, true);
+  assert.equal(row.sold, 3);
 });
 
 test('sold is null for every row when the figures did not load', () => {

@@ -12,7 +12,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
 import { purgeDeletedSites } from '../delete-site.ts';
-import type { SaleCard } from './current.ts';
+import { modeOf, type SaleCard } from './current.ts';
 import { AgentRefused, recordBuyerConsent } from './records.ts';
 import {
   readKillSwitch,
@@ -176,6 +176,38 @@ test('a Put on sale press reads back as the card that was shown', async () => {
   assert.equal(latest.amount, 1200);
   assert.equal(latest.feeRuleHash, hash('f'));
   assert.equal(await store.selling.latestConfirmation(siteId, 'block-2'), null);
+});
+
+test('a free card is kept as a fixed 0 and reads back as free (#365)', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const free: SaleCard = { ...card, amount: 0, priceMode: 'free' };
+  assert.ok(
+    await store.selling.recordSaleConfirmation(person, siteId, {
+      blockId: 'free-1',
+      card: free,
+      feeRuleHash: hash('f'),
+      termsVersion: '2026-12-01',
+    })
+  );
+  const row = await db
+    .prepare(
+      `SELECT price_mode, amount FROM sale_confirmations WHERE block_id = 'free-1'`
+    )
+    .first<{ price_mode: string; amount: number }>();
+  assert.deepEqual({ ...row }, { price_mode: 'fixed', amount: 0 });
+  const latest = await store.selling.latestConfirmation(siteId, 'free-1');
+  assert.ok(latest);
+  assert.equal(modeOf(latest), 'free');
+  // A free card with an amount is refused.
+  assert.equal(
+    await store.selling.recordSaleConfirmation(person, siteId, {
+      blockId: 'free-2',
+      card: { ...free, amount: 100 },
+      feeRuleHash: hash('f'),
+      termsVersion: '2026-12-01',
+    }),
+    null
+  );
 });
 
 test('a record confirmed from an agent’s request names it and the agent (#786)', async () => {

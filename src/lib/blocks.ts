@@ -168,7 +168,14 @@ export const isEditorBlock = (type: string): type is EditorBlockType =>
  * "Not on sale yet". The creator's Add a section lists them as coming
  * next until the sale card (#189) lets them pick a product.
  */
-export const SELLING_BLOCKS = ['featured-pack', 'pack-row'] as const;
+export const SELLING_BLOCKS = [
+  'featured-pack',
+  'pack-row',
+  // A Free download (#365): ui's LeadMagnet with a free product. Without a
+  // product it is an email form, which stays out of the editor until the
+  // inbox (#29, #343 decision 2), so it is offered only as a selling section.
+  'lead-magnet',
+] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
 export const isSellingBlock = (type: string): type is SellingBlockType =>
@@ -355,6 +362,8 @@ function editable(fields: readonly SettingField[]): SettingField[] {
  */
 const NOT_YET: Readonly<Record<string, readonly string[]>> = {
   'social-card': ['postLimit', 'postRatio'],
+  // Only for an email form, which the editor doesn't offer (#365).
+  'lead-magnet': ['placeholder'],
 };
 
 /** Choice words that would promise what isn't there yet (#260). */
@@ -520,9 +529,11 @@ export function blockPanel(type: string): BlockPanel | undefined {
     label:
       type === 'pack-row'
         ? CREATOR_SELLING_WORDS.section.row.name
-        : selling
-          ? CREATOR_SELLING_WORDS.section.name
-          : LABELS[type as EditorBlockType],
+        : type === 'lead-magnet'
+          ? CREATOR_SELLING_WORDS.section.free.name
+          : selling
+            ? CREATOR_SELLING_WORDS.section.name
+            : LABELS[type as EditorBlockType],
     kind: info.kind,
     settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)

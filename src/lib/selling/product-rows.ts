@@ -46,6 +46,11 @@ export interface ProductRow {
   onPage: PageSection[];
   /** Units kept by buyers over the sales range, or null when not known. */
   sold: number | null;
+  /**
+   * Given away (#365): its price reads "Free", and `sold` counts the
+   * people who claimed it, never "subscribers".
+   */
+  free?: true;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -108,7 +113,7 @@ export function productRows(
   }: {
     onPage: Readonly<Record<string, readonly PageSection[]>>;
     sold: Readonly<Record<string, number>> | null;
-    words: { payWhatYouWant: (least: string) => string };
+    words: { payWhatYouWant: (least: string) => string; free: string };
   }
 ): ProductRow[] {
   return items.flatMap((item) => {
@@ -125,12 +130,19 @@ export function productRows(
         price:
           live && live.currency && (live.amount !== null || live.mode)
             ? live.mode === 'free'
-              ? ''
+              ? words.free
               : livePriceWords(live, words)
             : '',
-        amount: live ? (live.amount ?? live.minimum ?? null) : null,
+        amount: live
+          ? live.mode === 'free'
+            ? 0
+            : (live.amount ?? live.minimum ?? null)
+          : null,
         onPage: [...(onPage[id] ?? [])],
         sold: sold ? (sold[id] ?? 0) : null,
+        ...(live?.mode === 'free' && live.currency
+          ? { free: true as const }
+          : {}),
       },
     ];
   });

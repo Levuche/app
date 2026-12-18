@@ -1,4 +1,9 @@
-import { type BuyAmount, BuySummary, type SiteTheme } from '@levuche/ui';
+import {
+  type BuyAmount,
+  BuySummary,
+  OrderSummary,
+  type SiteTheme,
+} from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
@@ -22,9 +27,15 @@ const isNote = (state: string): state is BuyViewNote =>
  * are in the small print above Levuche's own line. A plain form that posts back to the same address; the
  * sites Worker checks it and sends the buyer on to pay. When the product
  * can't be bought, the form isn't drawn and the page says why.
+ *
+ * A Free download's claim page (#365) is the same page in ui's claim mode:
+ * no price, "Get it free", and a hidden field a person never fills. After
+ * a claim, `check-email` says the link went to the email given (OrderSummary),
+ * without the address, the order or its token.
  */
 export function BuyView({
   state: given,
+  claim,
   title,
   detail,
   image,
@@ -44,7 +55,9 @@ export function BuyView({
   footer,
 }: {
   /** A note (not sold here, your own product) reads as not on sale, in its own words. */
-  state: BuyViewState | BuyViewNote;
+  state: BuyViewState | BuyViewNote | 'check-email';
+  /** A free claim (#365): the hidden field's name. */
+  claim?: { honeypot: string };
   title: string;
   detail?: string | null;
   image?: string | null;
@@ -72,6 +85,29 @@ export function BuyView({
   theme?: SiteTheme;
   footer?: ReactNode;
 }) {
+  if (given === 'check-email')
+    return (
+      <CreatorPage
+        frame="column"
+        theme={theme}
+        footer={footer}
+        blocks={[
+          {
+            id: 'claimed',
+            kind: 'band',
+            children: (
+              <OrderSummary
+                title={title}
+                image={image ?? undefined}
+                seller={seller}
+                state="check-email"
+                backHref={home}
+              />
+            ),
+          },
+        ]}
+      />
+    );
   const note = isNote(given) ? given : null;
   const state: BuyViewState = note ? 'not-on-sale' : (given as BuyViewState);
   return (
@@ -88,8 +124,10 @@ export function BuyView({
               title={title}
               detail={detail ?? undefined}
               image={image ?? undefined}
-              price={price ?? undefined}
-              amount={state === 'open' ? amount : undefined}
+              price={claim ? undefined : (price ?? undefined)}
+              amount={state === 'open' && !claim ? amount : undefined}
+              mode={claim ? 'claim' : 'pay'}
+              honeypot={claim?.honeypot}
               seller={seller}
               termsHref={termsHref}
               refundHref={refundHref}
@@ -107,7 +145,9 @@ export function BuyView({
                     <CheckoutContact seller={seller} contact={contact} />
                   ) : null}
                   <span>
-                    {BUYER_SELLING_WORDS.checkout.hosted(seller).line}
+                    {claim
+                      ? BUYER_SELLING_WORDS.claim.hosted(seller)
+                      : BUYER_SELLING_WORDS.checkout.hosted(seller).line}
                   </span>
                 </span>
               }

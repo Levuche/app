@@ -376,6 +376,20 @@ held by `form-action`.
   Stripe or a reason); a free claim with no url goes to
   `<base>/order?order=&token=`; a url whose host isn't in `CHECKOUT_HOSTS`
   (`allowedCheckout`, https, or http on localhost) is never followed.
+- A Free download's claim (#365, docs/SITES.md "Free claims"): the same
+  `/buy/<id>` when the pinned press is free (`isClaim`; a free press is
+  kept as fixed 0 and read back by `modeOf`, since sale_confirmations
+  takes fixed or pwyw only). In order: same-origin POST and form checks,
+  the hidden field (`honeypotFilled`: 303 to `?claimed=1`, nothing sent),
+  `BUY_LIMITER`, then `CLAIM_LIMITER` keyed by `claimEmailKey` (page and a
+  sha256 of the email, never the email; 429 `claimed-already`), then the
+  item read again with `readItem(env, key, sale, true)` (fresh, after the
+  form and limits, as tips do) and `buyState` once more. The checkout
+  sends no amount. A free answer goes to `?claimed=1` ("Check your
+  email", ui's `OrderSummary state="check-email"`) or, with
+  `FREE_CLAIM_DELIVERY = 'right-away'` in `src/lib/selling/decisions.ts`,
+  the order page. `TEST_CLAIM_DELIVERY` overrides it only on localhost.
+  Never show the order link or token on the check-your-email page.
 - Logs never carry the buyer's name, email or address. Buildbase limits
   guest checkouts per buyer address, so the press starts it on the server
   route (`/api/v1/server/commerce/guest/items/{itemId}/checkout`, the org

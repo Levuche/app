@@ -6,8 +6,10 @@
  *
  * Buildbase's prices carry a `mode`: `fixed` with an `amount`, `pwyw` with
  * a `minimum`, `suggested` and `maximum`, or `free`. A creator page sells
- * a fixed price above 0, or pay what you want with a minimum above 0.
- * Free claims come later (#200). Every amount is in minor units (cents).
+ * a fixed price above 0, pay what you want with a minimum above 0, or a
+ * free claim (#365), which only a Free download section takes
+ * (SECTION_PRICE_MODES in products.ts). Every amount is in minor units
+ * (cents); a free claim's is 0.
  *
  * Pay what you want is on the sale card, in /buy's checks and on the buy
  * page, where the buyer types their price in ui's amount box
@@ -15,15 +17,18 @@
  * at once: priceTerms then reads such a price as one a page can't sell.
  */
 import { formatPrice } from '../billing.ts';
-import type { SaleCard } from './current.ts';
+import { modeOf, type SaleCard } from './current.ts';
 import type { LivePrice } from './gates.ts';
 
-export type PriceMode = 'fixed' | 'pwyw';
+export type PriceMode = 'fixed' | 'pwyw' | 'free';
 
 /** What a sellable price is, as a sale card keeps it. */
 export interface PriceTerms {
   priceMode: PriceMode;
-  /** The price, or for pay what you want the least a buyer pays. */
+  /**
+   * The price, or for pay what you want the least a buyer pays; 0 for a
+   * free claim.
+   */
   amount: number;
   /** Pay what you want only; null for a fixed price. */
   minimum: number | null;
@@ -65,17 +70,36 @@ export function readLivePrice(raw: unknown): LivePrice {
 export const PAY_WHAT_YOU_WANT = true;
 
 /**
+ * Whether pages give free items away (#365, a Free download section's
+ * claim page). Off, priceTerms reads a free price as one a page can't
+ * sell, everywhere at once.
+ */
+export const FREE_CLAIMS = true;
+
+/** A free claim's terms: nothing to pay, nothing to choose. */
+const FREE_TERMS: PriceTerms = {
+  priceMode: 'free',
+  amount: 0,
+  minimum: null,
+  suggested: null,
+  maximum: null,
+};
+
+/**
  * The terms a creator page can sell a price at, or null: a fixed price of
- * 0 or less, a free price, or a pay what you want price with no minimum
- * above 0, a maximum under its minimum or a suggested amount outside them.
- * Pay what you want only when `payWhatYouWant` (PAY_WHAT_YOU_WANT).
+ * 0 or less, or a pay what you want price with no minimum above 0, a
+ * maximum under its minimum or a suggested amount outside them. A free
+ * price is a free claim (amount 0) when `free` (FREE_CLAIMS); which
+ * section may take it is products.ts's SECTION_PRICE_MODES. Pay what you
+ * want only when `payWhatYouWant` (PAY_WHAT_YOU_WANT).
  */
 export function priceTerms(
   price: LivePrice,
-  payWhatYouWant: boolean = PAY_WHAT_YOU_WANT
+  payWhatYouWant: boolean = PAY_WHAT_YOU_WANT,
+  free: boolean = FREE_CLAIMS
 ): PriceTerms | null {
   if (!price.id || !price.currency) return null;
-  if (price.mode === 'free') return null;
+  if (price.mode === 'free') return free ? { ...FREE_TERMS } : null;
   if (price.mode === 'pwyw') {
     if (!payWhatYouWant) return null;
     const minimum = price.minimum ?? null;
@@ -117,9 +141,16 @@ export function cardFor(
   };
 }
 
+/**
+ * How a card or price is paid (current.ts): a card from before pay what
+ * you want is fixed, and a fixed price of 0 is a free claim, as its Put on
+ * sale press is kept (storedMode).
+ */
+export { modeOf };
+
 /** A card's or a price's terms, with a card from before pay what you want. */
 export const termsOf = (card: Partial<PriceTerms> & { amount: number }) => ({
-  priceMode: card.priceMode ?? 'fixed',
+  priceMode: modeOf(card),
   amount: card.amount,
   minimum: card.minimum ?? null,
   suggested: card.suggested ?? null,
@@ -127,29 +158,31 @@ export const termsOf = (card: Partial<PriceTerms> & { amount: number }) => ({
 });
 
 /**
- * A price in words: "$12.00", or "Pay what you want, from $5.00". Prices
- * a page can't sell read as their amount, or $0.00.
+ * A price in words: "$12.00", "Pay what you want, from $5.00", or "Free"
+ * for a free claim (#365). Prices a page can't sell read as their amount.
  */
 export function priceWords(
   price: (Partial<PriceTerms> & { amount: number; currency: string }) | null,
-  words: { payWhatYouWant: (least: string) => string }
+  words: { payWhatYouWant: (least: string) => string; free: string }
 ): string {
   if (!price) return '';
   const terms = termsOf(price);
   const money = (amount: number) =>
     formatPrice({ amount, currency: price.currency });
-  return terms.priceMode === 'pwyw'
-    ? words.payWhatYouWant(money(terms.minimum ?? terms.amount))
-    : money(terms.amount);
+  return terms.priceMode === 'free'
+    ? words.free
+    : terms.priceMode === 'pwyw'
+      ? words.payWhatYouWant(money(terms.minimum ?? terms.amount))
+      : money(terms.amount);
 }
 
 /** A live price in words, for the publish checks' lines. */
 export function livePriceWords(
   price: LivePrice,
-  words: { payWhatYouWant: (least: string) => string }
+  words: { payWhatYouWant: (least: string) => string; free: string }
 ): string {
   // Words for any price Buildbase has, sold yet or not.
-  const terms = priceTerms(price, true);
+  const terms = priceTerms(price, true, true);
   return priceWords(
     terms
       ? { ...terms, currency: price.currency }
@@ -200,6 +233,7 @@ export function amountFits(
   amount: number
 ): 'fits' | 'too-low' | 'too-high' {
   const terms = termsOf(card);
+  if (terms.priceMode === 'free') return amount === 0 ? 'fits' : 'too-high';
   if (terms.priceMode !== 'pwyw')
     return amount === terms.amount
       ? 'fits'

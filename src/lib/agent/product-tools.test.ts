@@ -324,7 +324,7 @@ test('save_product makes a draft download and changes only drafts', async () => 
     { mode: 'fixed', currency: 'USD', amount: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 500, suggested: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 500, maximum: 100 },
-    { mode: 'free', currency: 'usd' },
+    { mode: 'free', currency: 'usd', amount: 100 },
     { mode: 'fixed', currency: 'usd', amount: 100, minimum: 5 },
   ])
     await fails(
@@ -686,6 +686,70 @@ test('pick_product shows a draft product in a draft selling section, not on sale
     pickProductTool,
     { site_id: EDITING, section_id: section.id, product_id: id },
     'forbidden'
+  );
+});
+
+test('pick_product puts a free product in a Free download section, and only there (#365)', async () => {
+  seller = fakeSeller();
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const free = await store.addBlock(home.id, 'lead-magnet', {});
+  const featured = await store.addBlock(home.id, 'featured-pack', {});
+  assert.ok(free && featured);
+  const gift = (
+    await call<{ product: { product_id: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Free glaze chart',
+      price: { mode: 'free', currency: 'usd' },
+    })
+  ).product.product_id;
+  const paid = (
+    await call<{ product: { product_id: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Glaze pack',
+      price: FIXED,
+    })
+  ).product.product_id;
+
+  const picked = await call<Fields>(pickProductTool, {
+    site_id: MINE,
+    section_id: free.id,
+    product_id: gift,
+  });
+  assert.equal(picked.on_sale, false);
+  // A free product in a paid section, a paid one in the free section:
+  // refused, nothing written.
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: featured.id, product_id: gift },
+    'invalid_arguments'
+  );
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: free.id, product_id: paid },
+    'invalid_arguments'
+  );
+  // A free product limited to some countries can't be claimed: refused.
+  seller.items.get(gift)!.buyerCountries = ['US'];
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: free.id, product_id: gift },
+    'invalid_arguments'
+  );
+  const [saved] = (await store.blocks(home.id)).filter(
+    (one) => one.id === free.id
+  );
+  assert.equal((saved.props.sell as Fields).itemId, gift);
+  const [other] = (await store.blocks(home.id)).filter(
+    (one) => one.id === featured.id
+  );
+  assert.equal('sell' in other.props, false);
+  assert.deepEqual(
+    seller.sent.filter((one) => !['list', 'create'].includes(one.what)),
+    [],
+    'nothing was put on sale'
   );
 });
 

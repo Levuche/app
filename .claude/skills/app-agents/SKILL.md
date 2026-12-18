@@ -200,7 +200,7 @@ userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
   (`details.publish_url`), even with "allow", before a request is filed.
   Tests stub the checks' sources with `ctx.custom.selling`.
   The D10 tests run for each section in `SELLING_BLOCKS` (Featured
-  product and Product in a list): `draft-tools.test.ts` (added only in the
+  product, Product in a list and Free download, #365): `draft-tools.test.ts` (added only in the
   pilot, never on sale, no `sell`, `sellLabels`, price or link, and a save
   keeps the creator's `sell`) and `publish-gates.test.ts` (`publish_draft`
   refuses a page with one the agent added). A new selling section joins
