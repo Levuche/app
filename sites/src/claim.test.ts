@@ -430,7 +430,10 @@ test('one email claiming again within minutes is told so, keyed by a hash only',
     assert.equal(bb.checkouts().length, 2);
     // The limiter saw a hash, never the email, and one key for all three.
     assert.equal(new Set(perEmail.keys).size, 1);
-    assert.match(perEmail.keys[0], /^[^:]+:[0-9a-f]{64}$/);
+    // Keyed by page, section and hash: one Free download doesn't count
+    // against another on the same page.
+    assert.match(perEmail.keys[0], /^[^:]+:[^:]+:[0-9a-f]{64}$/);
+    assert.ok(perEmail.keys[0].includes(`:${blockId}:`));
     assert.doesNotMatch(perEmail.keys.join(' '), /ana|example/i);
   } finally {
     bb.restore();
@@ -591,6 +594,26 @@ test('a claim from another site, or with Buildbase failing, claims nothing', asy
       assert.notEqual(response.status, 303, `${status}`);
       assert.equal((await viewOf(response)).state, state, `${status}`);
     }
+
+    // Buildbase answering a payment page (the price turned paid since the
+    // read): "Get it free" never leads to paying.
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: 'o9' },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_claim',
+        token: 'tok-made-up',
+      },
+    });
+    const paid = await claim(
+      at,
+      { name: 'Ana', email: 'ana-paid@example.com' },
+      claimEnv(),
+      '203.0.113.77'
+    );
+    assert.equal(paid.status, 409);
+    assert.equal(paid.headers.get('Location'), null);
+    assert.equal((await viewOf(paid)).state, 'not-on-sale');
   } finally {
     bb.restore();
   }

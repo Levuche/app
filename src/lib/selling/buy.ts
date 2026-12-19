@@ -163,12 +163,12 @@ export function honeypotFilled(form: FormData): boolean {
  * (rule 5); the limiter holds the hash only for its window.
  */
 export async function claimEmailKey(
-  siteId: string,
+  scope: string,
   email: string
 ): Promise<string> {
   const bytes = new TextEncoder().encode(email.trim().toLowerCase());
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return `${siteId}:${[...hash].map((one) => one.toString(16).padStart(2, '0')).join('')}`;
+  return `${scope}:${[...hash].map((one) => one.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /**

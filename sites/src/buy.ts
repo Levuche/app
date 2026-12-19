@@ -522,13 +522,14 @@ export async function serveBuy({
     return page('busy', read, 503);
   }
   if (claim) {
-    // A short limit per email (#343 decision 8), keyed by its hash: the
-    // email itself is never kept (rule 5).
+    // A short limit per email and section (#343 decision 8), keyed by the
+    // email's hash: the email itself is never kept (rule 5). Per section,
+    // so two Free downloads on one page don't count against each other.
     if (
       env.CLAIM_LIMITER &&
       !(
         await env.CLAIM_LIMITER.limit({
-          key: await claimEmailKey(siteId, buyer.values.email),
+          key: await claimEmailKey(`${siteId}:${blockId}`, buyer.values.email),
         })
       ).success
     )
@@ -633,6 +634,12 @@ export async function serveBuy({
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
     return { kind: 'pay', location: order.href };
+  }
+  // A claim that Buildbase answers with a payment page: the price became
+  // paid since the read. "Get it free" never leads to paying.
+  if (claim) {
+    console.error('A free claim answered a checkout address');
+    return page('not-on-sale', read, 409);
   }
   const location = allowedCheckout(
     body?.url,
