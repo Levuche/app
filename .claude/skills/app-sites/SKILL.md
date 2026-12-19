@@ -393,6 +393,26 @@ held by `form-action`.
   Worker made every buyer share Cloudflare's address. No address: busy,
   nothing sent. The key's API role must create `marketplace_orders`.
 
+### Tips (#361)
+
+- A Tip jar (`tip-jar`) sells an item of type `tip` with a pay-what-you-want
+  price. The live page passes `maximum` with the sale (`serve.ts`
+  `forSale`), and ui's `TipJar` draws its preset amounts as links to
+  `/buy/<id>?amount=<minor>` (`livePresets`: only presets that fit).
+- `?amount=` only prefills the amount box (`prefilledAmount`); it never
+  starts a checkout. The POST reads the item again with no cache
+  (`readItem(..., fresh)`) and checks the amount again: out of range
+  redraws the form with 422 and no checkout call.
+- A tip's buy page has a 300-character private message box (`q.message`,
+  `cleanTipMessage`; too long is 422 with the text kept). It is saved to
+  `tip_messages` only after Buildbase answers the checkout with an order,
+  and never sent to Buildbase. A save failure logs only `error.name`.
+- The order page for a tip says thanks ("Thanks for your support") with
+  the amount, the creator's own message and the receipt line.
+- The minimum stays above 0: Buildbase documents a free claim only for
+  `free` mode, a 100% coupon and BuyButton free, not for a checkout with
+  amount 0. A dev check of amount 0 is still to do.
+
 ## The order page (#191)
 
 `<base>/order?order=&token=` is where Buildbase sends a buyer after paying

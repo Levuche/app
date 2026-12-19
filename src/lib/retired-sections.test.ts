@@ -81,6 +81,7 @@ const EVER_SAVED = [
   'booking-embed',
   'featured-pack',
   'pack-row',
+  'tip-jar',
 ];
 
 const UNKNOWN = 'A section Levuche knows';

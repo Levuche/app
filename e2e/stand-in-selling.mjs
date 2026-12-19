@@ -16,7 +16,9 @@
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
 //   back by its token, as { order, holdings, subscription }. A paid order
-//   holds one file grant, its release holding one made-up file.
+//   holds one file grant, its release holding one made-up file, or, for an
+//   item whose content is message (a tip's thank-you, #361), one message
+//   grant with no title.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
 //   link to this server's /api/v1/downloads/:orgId, which answers the
@@ -71,6 +73,7 @@
 //   draft-file (a release not yet published), link, message or none.
 //   pwyw { minimum, suggested?, maximum? } makes the price pay what you
 //   want instead (#357), and retires the old one as a new amount does.
+//   A tip (#361) is typeKey tip, content message and a pwyw price.
 //   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
@@ -308,6 +311,25 @@ export function createSelling({
     },
   });
 
+  /**
+   * A paid order's message grant (a tip's thank-you, #361): the item's
+   * made-up message, with no title of its own.
+   */
+  const messageHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'message',
+    state: 'available',
+    title: '',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: { text: 'Made-up thanks.' },
+  });
+
+  /** What a paid order holds: by its item's content. */
+  const holdingsOf = (kept) =>
+    items.get(kept.order.lines[0].itemId)?.content === 'message'
+      ? [messageHolding(kept)]
+      : [fileHolding(kept)];
+
   /** The workspace's seller account, null before it starts selling. */
   function sellerAccount(workspaceId) {
     const state = sellerState(workspaceId);
@@ -401,7 +423,8 @@ export function createSelling({
         currency,
         mode: 'pwyw',
         minimum: pwyw.minimum,
-        suggested: pwyw.suggested ?? null,
+        // Left out when none is given, as Buildbase's contract has it.
+        ...(pwyw.suggested === undefined ? {} : { suggested: pwyw.suggested }),
         maximum: pwyw.maximum ?? null,
       };
     return amount === 0
@@ -863,7 +886,7 @@ export function createSelling({
         // The order, with its holdings beside it, as Buildbase answers.
         body: {
           order: kept.order,
-          holdings: paid ? [fileHolding(kept)] : [],
+          holdings: paid ? holdingsOf(kept) : [],
           subscription: null,
         },
       };

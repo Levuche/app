@@ -36,6 +36,8 @@ import {
 } from '../selling-copy.ts';
 import { cardCurrent, type SaleCard, type TermsState } from './current.ts';
 import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
+import { SECTION_ITEM_TYPES } from './products.ts';
+import { presetAmounts, presetsFit, TIP_JAR } from './tips.ts';
 import { sellingTabPath } from './tabs.ts';
 
 /** A section of the draft, as saved. */
@@ -58,6 +60,8 @@ export interface SellingSection {
   label: string;
   /** The `sell` ref as saved, unchecked; undefined before Put on sale. */
   sell: unknown;
+  /** Its settings as saved, for checks on them (a tip jar's amounts). */
+  props: unknown;
 }
 
 /** A section from one of Levuche's paid section packs. */
@@ -83,19 +87,25 @@ export function sellOf(props: unknown): unknown {
   return props.sell === null ? undefined : props.sell;
 }
 
-/** The draft's selling sections, in page order. */
+/**
+ * The draft's selling sections, in page order: any with a `sell` ref, ui's
+ * selling group, and the sections that sell an item type (the Tip jar,
+ * #361, is in ui's offers group).
+ */
 export function sellingSections(draft: DraftLike): SellingSection[] {
   return blocksOf(draft)
     .filter(
       (block) =>
         sellOf(block.props) !== undefined ||
-        blockInfo(block.type)?.group === 'selling'
+        blockInfo(block.type)?.group === 'selling' ||
+        Object.hasOwn(SECTION_ITEM_TYPES, block.type)
     )
     .map((block) => ({
       blockId: block.id,
       type: block.type,
       label: sectionName(block.type),
       sell: sellOf(block.props),
+      props: block.props,
     }));
 }
 
@@ -279,6 +289,17 @@ function checkSection(
   // A download with no published file, link, key or message: buyers
   // would pay for nothing (#357).
   if (variant.ready === false) return { gate: { code: 'product-empty' } };
+  // A tip jar's amounts must all fit the price it sells at (#361): a
+  // preset outside the least and most would lead to a refused buy page.
+  // A price that can no longer be sold is the price check's to name.
+  const live = variant.prices.find((one) => one.id === priceId);
+  const liveTerms = live ? priceTerms(live) : null;
+  if (
+    section.type === TIP_JAR &&
+    liveTerms &&
+    !presetsFit(presetAmounts(section.props), liveTerms)
+  )
+    return { gate: { code: 'tip-amounts' } };
   const confirmed = context.confirmations[section.blockId];
   const sameProduct =
     confirmed?.itemId === itemId &&

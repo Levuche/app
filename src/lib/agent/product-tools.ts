@@ -26,6 +26,7 @@ import {
   seriesFor,
   withFiles,
 } from '../selling/download-files.ts';
+import { TIP_JAR } from '../selling/tips.ts';
 import { sellingPaths } from '../selling/gates.ts';
 import {
   pageProduct,
@@ -870,6 +871,13 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
     if (!isSellingBlock(block.type))
       throw new McpToolError(
         'That section doesn’t show a product. Pick one for a Featured product or Product in a list section.',
+        { code: 'invalid_arguments' }
+      );
+    // A Tip jar sells a tip product (#361), which these tools don't draft
+    // or list: the creator picks it, in Levuche.
+    if (block.type === TIP_JAR)
+      throw new McpToolError(
+        'A Tip jar’s tip product is the creator’s to pick, in Levuche. Tell them the section is there and waits for it.',
         { code: 'invalid_arguments' }
       );
 

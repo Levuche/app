@@ -182,13 +182,13 @@ export const isSavedBlock = (type: string) =>
   isEditorBlock(type) || Object.hasOwn(RETIRED_BLOCKS, type);
 
 /**
- * The selling sections (#186, #193; pack-row #357): saved and edited like any block once
- * on a page, but added only on a page whose selling is visible
- * (sellingVisible), as "Not on sale yet": by the creator from Add a
- * section (SELLING_CHOICES in section-menu.ts) or by an AI agent's
- * add_section. The creator picks the product in its settings.
+ * The selling sections (#186, #193; pack-row #357; tip-jar #361): saved
+ * and edited like any block once on a page, but added only on a page whose
+ * selling is visible (sellingVisible), as "Not on sale yet": by the creator
+ * from Add a section (SELLING_CHOICES in section-menu.ts) or by an AI
+ * agent's add_section. The creator picks the product in its settings.
  */
-export const SELLING_BLOCKS = ['featured-pack', 'pack-row'] as const;
+export const SELLING_BLOCKS = ['featured-pack', 'pack-row', 'tip-jar'] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
 export const isSellingBlock = (type: string): type is SellingBlockType =>
@@ -542,9 +542,11 @@ export function blockPanel(type: string): BlockPanel | undefined {
     label:
       type === 'pack-row'
         ? CREATOR_SELLING_WORDS.section.row.name
-        : selling
-          ? CREATOR_SELLING_WORDS.section.name
-          : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
+        : type === 'tip-jar'
+          ? CREATOR_SELLING_WORDS.section.tip.name
+          : selling
+            ? CREATOR_SELLING_WORDS.section.name
+            : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
     kind: info.kind,
     settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)

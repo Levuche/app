@@ -48,6 +48,10 @@ export type CreatorAgreement = keyof typeof CREATOR_AGREEMENTS;
  */
 export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   download: 'downloads',
+  // Tips (#361): levuche.com's `#tips` section is still to be written
+  // (website), so until then the link opens the Seller terms at the top
+  // of the page, as a browser does for an anchor it can't find.
+  tip: 'tips',
 };
 
 /**

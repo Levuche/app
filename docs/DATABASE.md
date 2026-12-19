@@ -109,7 +109,9 @@ also rebuilds `billing_events` to allow the outcome `freed` and keep
 AI agent's change to the site's own footer has a kind of its own,
 `footer`, and no longer counts as a policy link change (#1171), and
 `0055_selling_events.sql` for `selling_events`, Buildbase's order, payout
-and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
+and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)),
+and `0056_tip_messages.sql` for `tip_messages`, a fan's optional private
+message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -148,6 +150,7 @@ and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
 | `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash, the agent's request it came from (0043); insert-only                                    |
 | `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                                                                 |
 | `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                                                               |
+| `tip_messages`       | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                              |
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                 |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                          |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                               |
@@ -220,6 +223,18 @@ off when its row is missing). Selling sections show in the editor with the
 first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
+
+`tip_messages` (0056) is the one place selling keeps something a buyer
+wrote: the optional message a fan leaves with a tip on `/buy`, up to 300
+characters, by Buildbase order id. The buy page writes it only after
+Buildbase answered the checkout with an order; nothing else writes it. Only
+Selling > Orders reads it, for someone who may see the page's sales
+(`seeSales`), and shows it only beside an order Buildbase says is paid now,
+so a refund hides it. It is never on the live page, in a log, in analytics
+or in any AI agent's tool. It is not a record: purging a deleted site
+deletes its rows. A buyer's erasure request is handled by hand for now, by
+deleting their row by order id, because Buildbase's guest erasure doesn't
+say which orders it erased.
 
 `page_stats_daily` holds one row per site, UTC day, kind (`view`,
 `click`, `link`), dimension (`total`, or one of `DIMENSIONS` in

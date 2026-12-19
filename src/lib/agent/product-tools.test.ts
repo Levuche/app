@@ -674,6 +674,20 @@ test('pick_product shows a draft product in a draft selling section, not on sale
     { site_id: EDITING, section_id: section.id, product_id: id },
     'forbidden'
   );
+
+  // A Tip jar's tip product is the creator's to pick (#361): refused, and
+  // the section is left as it was.
+  const jar = await store.addBlock(home.id, 'tip-jar', {});
+  assert.ok(jar);
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: jar.id, product_id: id },
+    'invalid_arguments'
+  );
+  const [untouched] = (await store.blocks(home.id)).filter(
+    (one) => one.id === jar.id
+  );
+  assert.equal('sell' in untouched.props, false);
 });
 
 test('a file’s kind comes from its name and the type its server gave', () => {

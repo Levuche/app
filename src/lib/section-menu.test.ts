@@ -220,7 +220,11 @@ test('selling sections show only for a page in the selling pilot, where they can
     const choices = sectionChoices(options);
     assert.ok(
       choices.every(
-        (c) => c.type !== 'featured-pack' && c.type !== 'pack-row' && !c.soon
+        (c) =>
+          c.type !== 'featured-pack' &&
+          c.type !== 'pack-row' &&
+          c.type !== 'tip-jar' &&
+          !c.soon
       )
     );
     assert.ok(
@@ -247,6 +251,13 @@ test('selling sections show only for a page in the selling pilot, where they can
   assert.equal(row.label, 'Product in a list');
   assert.equal(canAdd(row), true);
   assert.equal(sectionName('pack-row'), 'Product in a list');
+  // And the Tip jar (#361), which sells a tip.
+  const jar = sectionChoices(selling).find((c) => c.type === 'tip-jar');
+  assert.ok(jar);
+  assert.equal(jar.label, 'Tip jar');
+  assert.equal(jar.group, 'selling');
+  assert.equal(canAdd(jar), true);
+  assert.equal(sectionName('tip-jar'), 'Tip jar');
   assert.equal(sectionName('featured-pack'), 'Featured product');
   assert.ok(SELLING_CHOICES.every((c) => !c.soon && canAdd(c)));
   assert.ok(shownGroups(selling).some((g) => g.id === 'selling'));

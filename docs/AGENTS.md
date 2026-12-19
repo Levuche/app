@@ -443,7 +443,8 @@ What an agent may do:
 - **Add a selling section, not on sale.** On a page whose selling is
   visible (`sellingVisible`: the deploy's `SELLING` and the page's own
   switch, on unless staff turned selling off for it), `list_sections` and `get_section_catalog` list Featured product
-  (`featured-pack`) and Product in a list (`pack-row`) under `selling_sections` with `can_add: true`, as the
+  (`featured-pack`), Product in a list (`pack-row`) and Tip jar (`tip-jar`,
+  #361) under `selling_sections` with `can_add: true`, as the
   editor's Add a section lists it, and `add_section` adds it. Anywhere else
   it is refused (`invalid_arguments`). The section's panel leaves out what
   comes with its product (`PRODUCT_SETTINGS`: price, old price, saving line,
@@ -509,7 +510,12 @@ sale, filled in by #189) does, and `sellingRecords` refuses an agent
 (`LEVUCHE_INSTRUCTIONS` in `prompts.ts`, sent on `initialize`) and
 `build_my_page` say the same: an agent may draft download products, add
 Featured product or Product in a list, pick a product in it and read the
-status; the creator does the rest in Levuche.
+status; the creator does the rest in Levuche. A Tip jar (#361) an agent may
+add, never fill: the product tools draft and list downloads only, so
+`pick_product` refuses a Tip jar (`invalid_arguments`) and the creator
+picks its tip product in Levuche. Fans' private messages with tips
+(`tip_messages`) are never read by any agent tool; `tips.test.ts` fails if
+a file under `src/lib/agent/` names the table or its store.
 
 ### The public tool list
 
