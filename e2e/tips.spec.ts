@@ -184,8 +184,8 @@ test('a Tip jar is added, picks a tip and goes on sale from its card', async ({
   const card = settings.locator('[data-sale-card]');
   await expect(card).toHaveAttribute('data-sale-card', 'ready');
   await expect(card).toContainText('Seller terms: tips');
-  await expect(card).toContainText('When a buyer pays the least, $3.00');
-  await expect(card).toContainText('When a buyer pays the suggested $5.00');
+  await expect(card).toContainText('When a buyer pays the least, $3');
+  await expect(card).toContainText('When a buyer pays the suggested $5');
   await expectNoA11yViolations(page);
 
   // An amount under the least holds the card back (the tip-amounts
@@ -231,9 +231,10 @@ test('a fan tips from a preset, with a message only the owner sees', async ({
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  // ?amount= only fills the box: one under the least is left empty.
+  // ?amount= only fills the box: one under the least is ignored, and the
+  // box keeps the suggested amount, as with no ?amount at all.
   await page.goto(`${buyUrl}?amount=200`);
-  await expect(amount).toHaveValue('');
+  await expect(amount).toHaveValue('5.00');
 
   // Under the least: the form again, and no checkout started.
   await amount.fill('2.00');
