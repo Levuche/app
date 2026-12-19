@@ -25,7 +25,7 @@ import {
 } from './files.ts';
 import { fileKey, fontKey } from './files.ts';
 import type { PageFrame } from './page-layout.ts';
-import { isShareToken, leftOutOfShowcase } from './showcase.ts';
+import { isShowcaseLinkToken, leftOutOfShowcase } from './showcase.ts';
 import {
   permanentShowcaseByHandle,
   showcaseByToken,
@@ -48,7 +48,7 @@ export async function copyableShowcase(
   if (typeof token !== 'string' || !token) return null;
   // A permanent showcase is also copied by its address (its badge on
   // levuche.page links /new?showcase=<handle>): it's public there anyway.
-  const found = isShareToken(token)
+  const found = isShowcaseLinkToken(token)
     ? await showcaseByToken(db, token, now)
     : await permanentShowcaseByHandle(db, token);
   return found?.permanent ? found : null;

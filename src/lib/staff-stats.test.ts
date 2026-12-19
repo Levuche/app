@@ -3,7 +3,6 @@
 // Engine, activation, growing pages, and D10's folding of small values.
 // Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +13,7 @@ import { standInFetch } from '../test/analytics-engine.mjs';
 import { siteStore } from './db.ts';
 import { utcDay, type ReaderConfig } from './page-stats.ts';
 import { foldSmall, readStaffStats } from './staff-stats.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-staff-stats-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -47,20 +47,7 @@ async function row(
 }
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

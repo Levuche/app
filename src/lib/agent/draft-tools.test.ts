@@ -3,7 +3,6 @@
 // sent, pictures only from the site, never another creator's sections, and
 // no overwriting a change the creator just made. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +13,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const {
   addSection,
@@ -52,20 +52,7 @@ const NOT_KEPT = '1f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 let othersSection = '';
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

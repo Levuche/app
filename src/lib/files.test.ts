@@ -1,7 +1,6 @@
 // Uploads, storage and clean-up of pictures (#24), against a local D1 with
 // the real migrations and an in-memory bucket. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,29 +24,18 @@ import {
   sweepFiles,
 } from './files.ts';
 import { MAX_FONT_BYTES, MAX_SITE_FONTS } from './fonts.ts';
+import { KEPT_VERSIONS } from './versions-kept.ts';
 import { holds, mp4, MP4_PLACE, webm } from '../test/clips.ts';
 import { MAX_CLIP_BYTES } from './clips.ts';
 import { MAX_PICTURE_BYTES, MAX_SIDE, SITE_STORAGE_BYTES } from './pictures.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-files-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -400,6 +388,77 @@ test('pictures nothing uses are removed, once an hour old', async () => {
   assert.equal(objects.has(fileKey(unused.file.id)), false);
   for (const kept of [used, published, fresh])
     assert.ok(await storedFile(db, kept.file.id));
+});
+
+test('only the last ten versions and the live one keep their pictures (#1201)', async () => {
+  const site = await newSite('files-old-versions');
+  const store = siteStore(db, { workspaceId: 'files-old-versions' });
+  const { bucket } = memoryBucket();
+  const old = await upload(site.id, png(), bucket);
+  const reported = await upload(site.id, png(), bucket);
+  assert.ok('file' in old && 'file' in reported);
+  const backdate = (id: string) =>
+    db
+      .prepare(
+        "UPDATE files SET created_at = '2000-01-01T00:00:00.000Z' WHERE id = ?1"
+      )
+      .bind(id)
+      .run();
+  await backdate(old.file.id);
+  const [home] = await store.pages(site.id);
+  const block = await store.addBlock(home.id, 'site-image', {
+    src: `https://app.levuche.com/files/${old.file.id}`,
+  });
+  assert.ok(block);
+  assert.equal(await store.publish(site.id, 'creator-1', null), 1);
+  // The picture comes out of the draft; version 1 still uses it.
+  assert.ok(await store.updateBlock(block.id, { src: '' }));
+  for (let number = 2; number <= KEPT_VERSIONS; number++)
+    assert.equal(await store.publish(site.id, 'creator-1', null), number);
+  // Version 1 is one of the last ten: its picture stays, and it can go back.
+  assert.equal(await sweepFiles(db, bucket, site.id), 0);
+  assert.ok(await storedFile(db, old.file.id));
+  assert.equal(
+    (await store.versions(site.id)).find((v) => v.number === 1)?.canGoBack,
+    true
+  );
+
+  // An eleventh publish: version 1 is too old, so its picture goes.
+  const next = KEPT_VERSIONS + 1;
+  assert.equal(await store.publish(site.id, 'creator-1', null), next);
+  const versions = await store.versions(site.id);
+  assert.equal(versions.find((v) => v.number === 1)?.canGoBack, false);
+  assert.equal(versions.find((v) => v.number === 2)?.canGoBack, true);
+  assert.equal(await store.rollback(site.id, 1), false);
+  assert.equal(await sweepFiles(db, bucket, site.id), 1);
+  assert.equal(await storedFile(db, old.file.id), null);
+
+  // A report's copy of the page keeps its pictures, however old the
+  // version it copied.
+  assert.ok(
+    await store.updateBlock(block.id, {
+      src: `https://app.levuche.com/files/${reported.file.id}`,
+    })
+  );
+  const withPicture = await store.publish(site.id, 'creator-1', null);
+  assert.ok(withPicture);
+  await db
+    .prepare(
+      `INSERT INTO reports (id, site_id, handle, path, reason, version, snapshot, visitor)
+       SELECT 'report-1201', site_id, 'x', '', 'spam', number, snapshot, 'v'
+       FROM versions WHERE site_id = ?1 AND number = ?2`
+    )
+    .bind(site.id, withPicture)
+    .run();
+  assert.ok(await store.updateBlock(block.id, { src: '' }));
+  for (let i = 0; i < KEPT_VERSIONS; i++)
+    assert.ok(await store.publish(site.id, 'creator-1', null));
+  assert.equal(await store.rollback(site.id, withPicture), false);
+  await backdate(reported.file.id);
+  assert.equal(await sweepFiles(db, bucket, site.id), 0);
+  assert.ok(await storedFile(db, reported.file.id));
+  await db.prepare("DELETE FROM reports WHERE id = 'report-1201'").run();
+  assert.equal(await sweepFiles(db, bucket, site.id), 1);
 });
 
 test('a discarded draft’s pictures are kept while it can be put back (app#1061)', async () => {

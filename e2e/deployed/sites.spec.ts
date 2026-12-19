@@ -4,6 +4,8 @@ import { livePage, newCreator, signInAs } from '../live-page';
 import {
   DEPLOYED,
   LIVE_PAGE,
+  passSitesAccess,
+  SITES_ACCESS_HEADERS,
   SITES_URL,
   TARGET,
   watchForBreakage,
@@ -17,7 +19,9 @@ test.skip(!SITES_URL, 'No sites Worker named (E2E_SITES_URL).');
 test('@deployed selling is set up on the sites Worker (#772)', async ({
   request,
 }) => {
-  const response = await request.get(`${SITES_URL!}/_health`);
+  const response = await request.get(`${SITES_URL!}/_health`, {
+    headers: SITES_ACCESS_HEADERS,
+  });
   expect(response.status()).toBe(200);
   const health = (await response.json()) as Record<string, unknown>;
   // Selling on with a setting missing makes every buy page say it isn't
@@ -38,6 +42,7 @@ test('@deployed the intro and an unknown address answer with pages', async ({
   page,
   request,
 }) => {
+  await passSitesAccess(page);
   const problems = watchForBreakage(page);
   if (DEPLOYED) {
     const intro = await page.goto(`${SITES_URL!}/`);
@@ -79,6 +84,7 @@ test('@deployed a live page draws its sections, and a section on sale opens its 
     await page.context().clearCookies();
     address = `${SITES_URL!}/${handle}`;
   }
+  await passSitesAccess(page);
   const problems = watchForBreakage(page);
   const response = await page.goto(address);
   expect(response?.status()).toBe(200);

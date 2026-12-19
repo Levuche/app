@@ -7,6 +7,7 @@ import {
   signInCookieName,
 } from './src/lib/agent-discovery.ts';
 import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
+import { EDITOR_PLAYER_ORIGINS } from './src/lib/editor-players.ts';
 import {
   NEW_RELIC_CONNECT_ORIGINS,
   NEW_RELIC_SCRIPT_ORIGIN,
@@ -105,8 +106,9 @@ const fileUploads = {
  * next-themes put small scripts and styles inline, and Buildbase's screens
  * style themselves inline, so those stay allowed. Creators' pictures and
  * profile pictures can be any https image, and a background clip any https
- * video. A YouTube block plays from
- * youtube-nocookie.com once a visitor presses play. Sign-in and Buildbase's
+ * video. A player in the editor's preview (YouTube, Spotify, Vimeo and the
+ * rest) loads from the player's own site once the creator presses play
+ * (EDITOR_PLAYER_ORIGINS, #1191). Sign-in and Buildbase's
  * checkout are full-page redirects and need no entry.
  */
 const contentSecurityPolicy = [
@@ -119,7 +121,7 @@ const contentSecurityPolicy = [
   "media-src 'self' blob: https:",
   `font-src 'self' data: ${crisp.script}`,
   `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
-  `frame-src 'self' https://www.youtube-nocookie.com ${stripe.frame}`,
+  `frame-src 'self' ${EDITOR_PLAYER_ORIGINS.join(' ')} ${stripe.frame}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -258,6 +260,19 @@ const nextConfig: NextConfig = {
       // or snippet anywhere a crawler sees one anyway.
       {
         source: '/showcase/:token',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
+          },
+          { key: 'Cache-Control', value: 'private, no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+      // The named links, /showcase/<name>/<code> (owner, 18 Dec 2026): the
+      // same headers.
+      {
+        source: '/showcase/:name/:code',
         headers: [
           {
             key: 'X-Robots-Tag',

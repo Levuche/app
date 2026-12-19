@@ -3,7 +3,6 @@
 // agents refused with 403, one workspace's records out of another's reach,
 // and the kill switch and the pilot switch logged. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +22,7 @@ import {
   setSellingAllowed,
   siteIdByHandle,
 } from './switches.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-selling-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -46,20 +46,7 @@ const card: SaleCard = {
 };
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

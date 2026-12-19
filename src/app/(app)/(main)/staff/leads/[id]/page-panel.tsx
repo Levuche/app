@@ -5,7 +5,7 @@ import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import type { LeadPage } from '@/lib/lead-pages';
 import { LEAD_PLATFORMS, PLATFORM_NAMES } from '@/lib/leads';
-import { SHOWCASE_STATES } from '@/lib/showcase';
+import { SHOWCASE_STATES, showcaseLinkPath } from '@/lib/showcase';
 import { appUrl } from '@/lib/site';
 import {
   linkLeadPage,
@@ -234,7 +234,7 @@ export function PagePanel({
                       </span>
                       <input
                         readOnly
-                        value={`${appUrl}/showcase/${page.link.token}`}
+                        value={`${appUrl}${showcaseLinkPath(page.link.token, page.handle)}`}
                         className={cn(field, 'font-mono text-sm')}
                         data-share-link
                       />

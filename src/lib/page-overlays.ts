@@ -12,7 +12,7 @@ import { blockPanel, isSellingBlock, readyProps } from './blocks.ts';
 import { PRODUCT_PRICE_SHOWN } from './selling/products.ts';
 
 /*
- * Sheets and pop-ups over a page (C6 of the Gui Paulino clone test): any
+ * Sheets and pop-ups over a page (C6 of the reference page rebuild test): any
  * link can open, over the page, the sections set to show in the pop-up of
  * the name it links to (`#guides`). ui draws the link as a button and the
  * pop-up as the browser's own dialog, with no script; the page's part is

@@ -403,8 +403,10 @@ async function sharedShowcase(page: Page) {
     handle
   );
   const field = row.locator('[data-share-link]');
-  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
-  return { handle, token: (await field.inputValue()).split('/showcase/')[1] };
+  await expect(field).toHaveValue(
+    /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/
+  );
+  return { handle, token: (await field.inputValue()).split('/').pop() ?? '' };
 }
 
 /** A permanent showcase made on the staff screen; its share link's token. */
@@ -445,7 +447,7 @@ async function permanentShowcase(page: Page) {
     handle
   );
   const url = await row.locator('[data-share-link]').inputValue();
-  return url.split('/showcase/')[1];
+  return url.split('/').pop() ?? '';
 }
 
 /**

@@ -11,7 +11,13 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
 
 - `.github/workflows/ci.yml` checks, builds and tests every pull request and
   every push to `dev`, `main` and `docs/` branches (once per change, not
-  twice). It needs no secrets.
+  twice). It needs no secrets. The checks, the build and six parts of the
+  end-to-end tests run side by side (about 12 minutes in all). A push to
+  `dev` or `main` whose code is exactly what its pull request's run already
+  passed on (the same git tree, so the base didn't move before the merge)
+  isn't tested again: its run passes in about a minute ("Already tested"),
+  and the deploy below starts at once. Any other merged commit is tested in
+  full.
 - `.github/workflows/deploy.yml` deploys `dev` and `main` after each merge,
   then checks `/api/health`.
 - `.github/workflows/preview.yml` uploads each pull request into `dev` as a
@@ -148,7 +154,10 @@ three checks turn Done, then the domain show the page.
 
 `next.config.ts` sends a Content-Security-Policy with every response,
 allowing only the app's own origin, the Buildbase API, Stripe's card fields
-(Buildbase's billing screens), YouTube's privacy-mode player, Cloudflare
+(Buildbase's billing screens), the players a creator can press play on in
+the editor (`EDITOR_PLAYER_ORIGINS` in `src/lib/editor-players.ts`: YouTube's
+privacy-mode player, Spotify, Vimeo, Twitch and the rest; the app still
+allows no `<object>`), Cloudflare
 Web Analytics (the beacon Cloudflare adds to the page) and the hosts of the
 tags attached in Buildbase's Tracking & tags (GA4, Tag Manager, Google Ads
 and the other providers the SDK supports). It is
@@ -360,7 +369,10 @@ owner (the agent connector never changes webhooks):
    webhook endpoint at `https://app-dev.levuche.com/api/webhooks/buildbase`
    subscribed to `addon.revoked`, `addon.expired`, `payment.refunded`,
    `user.deleted` and `workspace.deleted` (the last two free the pages an
-   idle guest leaves behind, #1113),
+   idle guest leaves behind, #1113), and the selling events `order.paid`,
+   `order.refunded`, `order.disputed`, `order.fulfilled`, `payout.failed`,
+   `payout.paid` and `seller.status_changed` (#351,
+   [SELLING.md](SELLING.md#setup-owner)),
    and copy its signing secret (shown once).
 2. Set it on the dev Worker, never in the repo:
 

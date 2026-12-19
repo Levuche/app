@@ -1,0 +1,117 @@
+# Selling events
+
+What Buildbase tells the app about a page's sales, and what the app does
+with it (#351). The rest of selling is in [SITES.md](SITES.md#buying)
+(`/buy` and the order page), [ROLES.md](ROLES.md) (who may do what) and the
+shared skill `levuche-selling`.
+
+## The endpoint
+
+Selling events come to the one signed webhook,
+`POST /api/webhooks/buildbase` ([SITES.md](SITES.md#billing-events), #282).
+There is no second endpoint and no second access bypass on app-dev: the
+path Cloudflare Access lets through is the same one.
+
+`handleBuildbaseWebhook` (`src/lib/billing-events.ts`) checks, in order:
+the signing secret is set (else 503, nothing read), the signature over the
+raw body (bad, missing or older than five minutes: 401), the body is JSON
+with an `evt_` id that matches `x-buildbase-event-id` (else 400). Only then
+does it hand a selling event to `takeSellingEvent`
+(`src/lib/selling-events.ts`). Every other event goes on to the billing
+events as before.
+
+## Events taken
+
+| Event                   | What the app keeps and does                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `order.paid`            | Kept: the order counts as a sale of the page (`sellingCounts`).                                                                |
+| `order.refunded`        | Kept with `full` or `partial` (Buildbase's `paymentStatus` `refunded` or not). A full refund counts as refunded.               |
+| `order.disputed`        | Sent at open (`dispute.outcome` null: kept as `open`) and at close (`won` or `lost`). An open one shows its notice on Home.    |
+| `order.fulfilled`       | Kept only (a line the seller delivers was marked sent). Nothing on screen yet.                                                 |
+| `payout.failed`         | Kept as `failed`: Home shows "Stripe couldn't pay you out" until a later payout is paid.                                       |
+| `payout.paid`           | Kept as `paid`: clears an earlier failed payout's notice.                                                                      |
+| `seller.status_changed` | Kept with the new status, for the page whose seller id is kept in `sites.seller_ref`. Nothing else yet (see "Seller changes"). |
+
+Each event is one row of `selling_events` (migration
+`0055_selling_events.sql`): the event id as key, the event, Buildbase's
+time, the page, the order, payout or seller id, one word of state and
+whether a page matched (`recorded` or `no-site`). A retry or replay of the
+same id answers 200 with `duplicate` and changes nothing; two deliveries at
+once keep one. The table is insert-only.
+
+**Never the buyer.** A guest buyer's Buildbase id is their email, so
+`order.buyer` is not read at all. No amounts, no Stripe failure message,
+no names. The log line has ids and the state only.
+
+An event that names no Levuche page is kept as `no-site`, logged
+(`Buildbase selling event` with `outcome: "no-site"`) and answered 200, so
+Buildbase doesn't retry it. A known event with a broken `data` does the
+same; it never throws.
+
+## Finding the page
+
+Levuche's sellers are workspaces (Start selling, #187), and a page is one
+workspace. An order or payout is matched by its seller's subject
+(`type: 'workspace'`), then by the seller id in `sites.seller_ref`, then by
+an item a Put on sale press named (`sale_confirmations.item_id`).
+`seller.status_changed` carries only `sellerId`, so it matches only through
+`seller_ref`, which today is kept only when the team pauses a page in the
+pilot (`src/lib/selling/pause-seller.ts`).
+
+## Home notices
+
+Home (`src/app/(app)/sites/[workspaceId]/selling-notices.tsx`) shows them
+to the owner and admins only (`seeSales`, like every money notice), with
+the words in `selling-copy.ts` (`CREATOR_SELLING_WORDS.homeNotices`):
+
+- **A buyer disputed an order**: while any order's dispute is open; it
+  links to Selling > Orders. A dispute counts as closed once its closing
+  event is kept, even when that came first.
+- **Stripe couldn't pay you out**: while the latest failed payout has no
+  later paid one; it links to Selling > Payouts.
+
+`sellingNotices(db, workspaceId, siteId)` reads both, scoped to the
+workspace, so another workspace's id reads nothing.
+
+## Sales counts
+
+Levuche keeps no sales counts of its own yet (the B6 counts the issue
+names don't exist). `sellingCounts(db, workspaceId, siteId)` counts a
+page's paid orders and its orders refunded in full from `selling_events`,
+once per order. The Selling area still reads its lists from Buildbase.
+
+## Seller changes
+
+Buildbase does send seller events: `seller.status_changed` with
+`{ sellerId, previousStatus, status, reason }` (reasons `approved`,
+`paused`, `resumed`, `closed`, `account_deleted`,
+`stripe_account_updated`), in `@buildbase/sdk` 1.19's `WEBHOOK_EVENTS`.
+
+The sites Worker keeps no seller state to clear. `/buy` reads the item
+from Buildbase and keeps that read for `BUY_ITEM_CACHE_SECONDS` (60 by
+default) in the Worker's own memory, one copy per isolate, which the app
+Worker can't reach. A seller paused or closed meanwhile is refused at
+checkout by Buildbase itself (`SELLER_CANNOT_SELL`), so `/buy` shows "not
+taking orders" within that minute. If a longer cache is ever added (KV, or
+the Cache API), this event is where it should be cleared, by the page the
+seller matches.
+
+## Setup (owner)
+
+The owner adds the events to the existing webhook endpoint in the
+Buildbase console; agents never change webhooks.
+
+1. **Development first.** In the development environment, open the
+   endpoint `https://app-dev.levuche.com/api/webhooks/buildbase` and add
+   `order.paid`, `order.refunded`, `order.disputed`, `order.fulfilled`,
+   `payout.failed`, `payout.paid` and `seller.status_changed` to the events
+   it already takes. The signing secret stays the same.
+2. Check it on app-dev with test keys: buy with the card ending 4242 and
+   see `Buildbase selling event` with `order.paid` and `recorded` in the
+   Worker log within a minute; refund it in Selling and see
+   `order.refunded`; buy with the card ending 0259 and see the dispute
+   notice on Home.
+3. **Then production**, the same events on
+   `https://app.levuche.com/api/webhooks/buildbase`.
+
+Until the events are added, nothing is sent and nothing changes.

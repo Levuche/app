@@ -3,7 +3,6 @@
 // pictures only from the site, never another creator's site, and every
 // change listed for the Publish screen. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +13,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const {
   arrangeSections,
@@ -40,20 +40,7 @@ const KEPT = '0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 const NOT_KEPT = '1f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -1444,4 +1431,90 @@ test('arrange_sections says how rows are sized, and each tile shape on even rows
     screen: 'tablet',
     places: null,
   });
+});
+
+test('check_design reads the draft, names each problem with its fix, and reads only (dev trial, 19 Dec 2026)', async () => {
+  const { checkDesignTool } = await import('./check-design-tool.ts');
+  const site = await store().current();
+  assert.ok(site);
+  const home = (await store().pages(site.id)).find((page) => page.isHome);
+  assert.ok(home);
+  // The header an agent made on its own: the starting photo size, a 1px
+  // wide file, and ring words that end with a dot.
+  const header = await store().addBlock(home.id, 'creator-header', {
+    name: 'Maya',
+    tagline: 'Pots and glazes from my studio in Pune.',
+    avatar: fileUrl(appUrl, KEPT),
+    wordRing: 'Pots • Glazes • Classes • Studio days •',
+  });
+  const text = await store().addBlock(home.id, 'text-block', {
+    text: 'I make pots in Pune.',
+    tag: { text: 'About me', place: 'inside', corner: 'top-end' },
+  });
+  assert.ok(header && text);
+  type Answer = {
+    site_id: string;
+    counts: { high: number; medium: number; low: number };
+    findings: {
+      kind: string;
+      severity: string;
+      section_id?: string;
+      fix: string;
+    }[];
+    ready: boolean;
+    also_look: string;
+  };
+  const before = await call<Answer>(checkDesignTool, { site_id: MINE });
+  const at = (answer: Answer, id: string) =>
+    answer.findings
+      .filter((one) => one.section_id === id)
+      .map((one) => one.kind);
+  assert.equal(before.ready, false);
+  assert.ok(before.counts.medium > 0);
+  for (const kind of [
+    'profile-small',
+    'ring-double-separator',
+    'picture-small',
+  ])
+    assert.ok(at(before, header.id).includes(kind), kind);
+  assert.deepEqual(at(before, text.id), ['badge-over-content']);
+  assert.match(before.also_look, /phone and a computer/);
+  // It changed nothing.
+  assert.equal(
+    (await store().blocks(home.id)).find((one) => one.id === header.id)?.props
+      .wordRing,
+    'Pots • Glazes • Classes • Studio days •'
+  );
+
+  // Fixed as it says, those findings go.
+  await store().updateBlock(header.id, {
+    name: 'Maya',
+    tagline: 'Pots and glazes from my studio in Pune.',
+    avatar: fileUrl(appUrl, KEPT),
+    avatarSize: 136,
+    wordRing: 'Pots • Glazes • Classes • Studio days',
+  });
+  await store().updateBlock(text.id, {
+    text: 'I make pots in Pune.',
+    tag: { text: 'About me', place: 'above' },
+  });
+  const after = await call<Answer>(checkDesignTool, { site_id: MINE });
+  assert.deepEqual(at(after, header.id), ['picture-small']);
+  assert.deepEqual(at(after, text.id), []);
+  await store().removeBlock(header.id);
+  await store().removeBlock(text.id);
+
+  // A viewer's agent may check (it only reads); someone else's page is not
+  // found; and it takes nothing but site_id.
+  assert.equal(
+    (await call<Answer>(checkDesignTool, { site_id: VIEWING })).site_id,
+    VIEWING
+  );
+  await fails(checkDesignTool, { site_id: OTHERS }, 'not_found');
+  await fails(
+    checkDesignTool,
+    { site_id: MINE, fix: true },
+    'invalid_arguments'
+  );
+  assert.deepEqual(checkDesignTool.requiredScopes, ['sites:read']);
 });
