@@ -30,6 +30,37 @@ export const SITES_URL =
     ''
   ) ?? null;
 export const LIVE_PAGE = process.env.E2E_LIVE_PAGE?.trim() || null;
+
+/**
+ * The dev sites host (sites-dev.levuche.com) is behind Cloudflare Access,
+ * like the dev app (docs/DEPLOY.md); levuche.page in production isn't.
+ * Without the Access service token the checks read Access's sign-in page,
+ * not the Worker. So on dev the token goes with requests to the sites
+ * host's own origin only, as e2e/fixtures.ts does for the app, and never
+ * in production or on a local run.
+ */
+const accessId = process.env.CF_ACCESS_CLIENT_ID;
+const accessSecret = process.env.CF_ACCESS_CLIENT_SECRET;
+export const SITES_ACCESS_HEADERS: Record<string, string> | undefined =
+  TARGET === 'dev' && accessId && accessSecret
+    ? {
+        'CF-Access-Client-Id': accessId,
+        'CF-Access-Client-Secret': accessSecret,
+      }
+    : undefined;
+
+/** Sends the Access token (dev only) with this page's requests to the sites host. */
+export async function passSitesAccess(page: Page) {
+  const headers = SITES_ACCESS_HEADERS;
+  if (!headers || !SITES_URL) return;
+  const origin = new URL(SITES_URL).origin;
+  await page.route(
+    (url) => url.origin === origin,
+    (route) =>
+      route.fallback({ headers: { ...route.request().headers(), ...headers } })
+  );
+}
+
 /** The marketing website each build links to (src/lib/site.ts). */
 export const WEBSITE_HOST =
   TARGET === 'production' ? 'levuche.com' : 'dev.levuche.com';
