@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AccountTermsNote } from '@/components/account-terms-note';
 import { PageShell } from '@/components/page-shell';
 import { SignInButton } from '@/components/sign-in';
 import { isAuthConfigured } from '@/lib/buildbase-config';
@@ -59,7 +60,10 @@ export default async function Unauthorized() {
           </>
         )}
         {isAuthConfigured ? (
-          <SignInButton />
+          <>
+            <SignInButton />
+            <AccountTermsNote />
+          </>
         ) : (
           <p className="m-0">Sign-in isn&apos;t open on this address yet.</p>
         )}
