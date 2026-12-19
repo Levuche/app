@@ -1092,3 +1092,35 @@ test('a slow discard of one line is sent once, and one that never arrives change
   await expect(whatChanged(page).getByRole('listitem')).toHaveCount(1);
   await expect(changeLine(page, 'Profile')).toBeVisible();
 });
+
+// An example's made-up links and sample pictures (#583): Publish lists the
+// sections that still hold them, and publishing still works.
+test('a section still holding an example link is listed, and publishing still works', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Left from an example');
+  await removeEmptyBlocks(page, id);
+  await markPaid(request, id);
+  await addText(page, id, 'Book a call at https://example.com/book');
+
+  await page.goto(`/sites/${id}/publish`);
+  const leftovers = page.locator('[data-example-leftovers]');
+  await expect(
+    leftovers.getByRole('heading', { name: 'Still from an example' })
+  ).toBeVisible();
+  await expect(leftovers.locator('[data-example-leftover]')).toHaveCount(1);
+  await expect(leftovers).toContainText(
+    'It still links to a made-up example address.'
+  );
+  await expectNoA11yViolations(page);
+
+  // Change opens that section in the editor.
+  await leftovers.getByRole('link', { name: /^Change / }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/edit\\?block=`));
+
+  // It's a warning, not a fix: the page still publishes.
+  await publish(page, id);
+  await expect(page.getByRole('status').first()).toBeVisible();
+});
