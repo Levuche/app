@@ -5,7 +5,6 @@
 // stand-in fetch, never the web. Run with `npm test`.
 import '../../test/load-ui.ts';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +19,7 @@ import { shortLinkStore } from '../short-link-store.ts';
 import { appUrl } from '../site.ts';
 import { storeFormAnswer } from '../forms.ts';
 import { WHO_CAN } from '../permissions.ts';
+import { migratedD1 } from '../../test/d1.ts';
 // After load-ui: the link card reader reaches @levuche/ui (oEmbed links).
 const { listFormAnswersTool, listShortLinks, listVersions, readLinkCard } =
   await import('./site-tools.ts');
@@ -47,20 +47,7 @@ const bucket: FileBucket = {
 };
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

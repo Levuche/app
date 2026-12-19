@@ -4,7 +4,6 @@
 // never another creator's site, and link changes listed for the Publish
 // screen. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +15,7 @@ import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 import { policyStore } from '../policy-store.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const {
   createPolicy,
@@ -38,20 +38,7 @@ const OTHERS = 'b'.repeat(24);
 const VIEWING = 'd'.repeat(24);
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

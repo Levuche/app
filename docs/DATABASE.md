@@ -272,6 +272,13 @@ another's rows, blocks and versions included (`addBlock`, `updateBlock`,
 `moveBlock` and `removeBlock` keep a page's block positions numbered 0, 1,
 2…).
 
+The database tests don't apply the migrations themselves: `npm test` first
+applies them once into a template local D1 (`src/test/d1.ts`, kept in the
+system temp dir and named by a hash of `migrations/`, `wrangler.jsonc` and
+the Wrangler version), and each test file copies it with
+`migratedD1(dir)` before `getPlatformProxy`. A new D1 test does the same.
+A changed migration makes a new template by itself.
+
 ## Changing the tables
 
 1. Add a migration, never edit one that has been applied:
