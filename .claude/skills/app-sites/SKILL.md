@@ -793,6 +793,17 @@ coloured sections. Never Levuche's navy on a creator page: it was about
   Selling on with `CHECKOUT_HOSTS` or the Buildbase key missing fails the
   deploy (#772). The route answers only on the apex and the dev host, so a
   creator page keeps `/_health` for itself.
+- Then the browser checks in `e2e/deployed/` run against what was just
+  deployed (projects `deployed` and `deployed-phone`), and again every night
+  in `nightly.yml`, which opens a `nightly check` issue on failure. They
+  only read: never sign in, save, publish or press **Continue to payment**.
+  A new page or flow that must work after each deploy gets a read-only spec
+  there; it runs in PR CI against the local build too (`target.ts` picks
+  the hosts). The live test page comes from the repo variables
+  `E2E_LIVE_PAGE_DEV` and `E2E_LIVE_PAGE_PRODUCTION` (docs/DEPLOY.md).
+  Locally the Worker's root sends the intro to `https://localhost/` (no
+  port) and its icons load over http, which its CSP refuses: the specs
+  check the redirect and ignore those icon refusals when not deployed.
 
 ## In the end-to-end tests (#185)
 
@@ -850,7 +861,7 @@ are drawn changes every creator's live page without a republish. Two
 things watch for that:
 
 - **The ui each version went out with:** `versions.ui_version` (migration
-  0055), written by `publish` and `republish` from `UI_VERSION`
+  0057), written by `publish` and `republish` from `UI_VERSION`
   (`src/lib/ui-version.ts`, read from `@levuche/ui/package.json`). Older
   versions have NULL. Nothing shows it yet; read it in D1 to tell a page
   that changed with a release from one that was republished.
@@ -904,12 +915,23 @@ things watch for that:
 - The app's root layout loads Buildbase (tags, cookie banner, referral),
   New Relic and the WebMCP tools on every page. A page of the app that
   shows a creator's page to visitors (`/draft/<token>`, a showcase's
-  `/showcase/<token>`, #565) must start with a path in
+  `/showcase/<name>/<code>` or older `/showcase/<token>`, #565) must
+  start with a path in
   `src/lib/private-paths.ts`, which turns all three off, and get its
   `noindex`, `no-store` and `no-referrer` headers in `next.config.ts`.
   `e2e/showcase.spec.ts` checks no request reaches Buildbase from one.
+- Showcase links (owner, 18 Dec 2026) are `/showcase/<name>/<code>`:
+  the page's name on levuche.page so the creator sees their own name in
+  the DM, then a 12-letter random code (no 0, 1, i, l, o). Only the code
+  opens the page; a name that isn't the page's now (address changed,
+  typo) redirects to the right one, and `/showcase/<code>` alone works
+  too. Links made before are 64-letter tokens and keep working, bare or
+  with the name in front. Both routes draw `src/app/showcase/showcase-view.tsx`
+  (`[token]/page.tsx` and `[token]/[code]/page.tsx`); both paths need
+  their headers in `next.config.ts`. Never make a link from the name
+  alone: an unclaimed page is private, and anyone could open it.
 - A showcase link's chat card (og and twitter tags in
-  `src/app/showcase/[token]/page.tsx`, words in `SHOWCASE_WORDS.card`) is
+  `src/app/showcase/showcase-view.tsx`, words in `SHOWCASE_WORDS.card`) is
   Levuche's own picture and line and never names the creator, with no
   `og:url`. If a sent link shows another site's card, look at the message
   first: a chat app makes one card per message, from the first web address

@@ -269,6 +269,19 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'no-referrer' },
         ],
       },
+      // The named links, /showcase/<name>/<code> (owner, 18 Dec 2026): the
+      // same headers.
+      {
+        source: '/showcase/:name/:code',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
+          },
+          { key: 'Cache-Control', value: 'private, no-store' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
       // Private draft previews (#21): never indexed or kept by a cache.
       {
         source: '/draft/:token',

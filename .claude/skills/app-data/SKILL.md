@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0055, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0057, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -62,8 +62,9 @@ payment details.
 | `0048_discarded_by_agent`     | app#1083. `discarded_drafts.agent_client` (NULL for a person's discard): the client id of the AI agent that discarded for `discarded_by`. `discardDraft`'s fifth argument writes it, `discarded()` answers it as `agent`, and Publish then says an AI agent discarded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `0049_affiliate_badge`        | `affiliate_codes` (Buildbase user id PK, `code` or NULL, `read_at`): the person's own active Levuche affiliate code, read on the server with their session (`src/lib/my-affiliate.ts`, `keepCode`/`keptCode` in `src/lib/affiliate-codes.ts`), never from the browser. `sites.badge_ref`: the workspace owner's code for the live badge and Made with Levuche (`setBadgeRef` on their own workspaces, `takeBadgeRef` on a new page, `finishClaim` on a claim; never a showcase). Both CHECK 3–32 of `A-Z0-9_-`. The sites Worker reads `badge_ref` with the site and puts it in the ETag and cache key.                                                                                                                                                                                                                                                                                                                                                             |
 | `0054_agent_footer_changes`   | app#1171. `agent_changes` made again (as in 0015, keeping `discarded_at` from 0045) with one more kind, `footer`: the site's own footer, from `set_footer` (`page_id` is home's). It was noted as `policy`, so Publish called it Policy links and a discard of the Footer part left the line standing. `agentPart` maps it to `PART.footer()`, and `agentChangesOf` sets it aside when the footer is discarded. Rows noted as `policy` before stay as they are.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `0055_version_ui`             | app#1177. `versions.ui_version`: the @levuche/ui a version went out with (`UI_VERSION`, `src/lib/ui-version.ts`), written by `publish` and `republish`; NULL before. See the app-sites skill, Sample page drawings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `0055_selling_events`         | #351. `selling_events` (Buildbase `evt_` id as key, `event` CHECKed to `SELLING_EVENTS` in `src/lib/selling-events.ts`, `event_at` Buildbase's time, `site_id` no FK, `order_id`, `payout_id`, `seller_id`, `state` one lower-case word, `outcome` `recorded`/`no-site`; insert-only by trigger). Never the buyer. Purge keeps it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `0057_version_ui`             | app#1177. `versions.ui_version`: the @levuche/ui a version went out with (`UI_VERSION`, `src/lib/ui-version.ts`), written by `publish` and `republish`; NULL before. See the app-sites skill, Sample page drawings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -427,6 +428,35 @@ people in one browser clears localStorage too (`signInAs` in
 - e2e: `e2e/billing-events.spec.ts` signs events with the made-up
   `BUILDBASE_WEBHOOK_SECRET` in `e2e/e2e.env`; the stand-in answers the
   public catalog and `POST /e2e/unpaid`.
+
+## Selling events (#351)
+
+- Same endpoint and checks as the billing events: `handleBuildbaseWebhook`
+  checks the secret, signature and body, then hands an event in
+  `SELLING_EVENTS` (`order.paid`, `order.refunded`, `order.disputed`,
+  `order.fulfilled`, `payout.failed`, `payout.paid`,
+  `seller.status_changed`) to `takeSellingEvent`
+  (`src/lib/selling-events.ts`, tested in `selling-events.test.ts` through
+  the handler). Never write a selling event before that hand-off.
+- Replays: a SELECT on `selling_events` answers the common retry; the
+  INSERT's primary key settles two at once (the second answers
+  `duplicate`). One statement, no batch: the event changes nothing else.
+- Never read `order.buyer`: a guest's Buildbase id there is their email.
+  Keep ids and one word of state only (dispute `open`/`won`/`lost`, refund
+  `full`/`partial`, payout `failed`/`paid`, the seller's new status); no
+  amounts or Stripe failure message, in the row or the log.
+- The page: seller subject `workspace` → `sites.workspace_id`, else
+  `sites.seller_ref`, else `sale_confirmations.item_id`. No page →
+  `no-site`, 200, logged. A broken `data` reads as nulls, never a throw.
+- `order.disputed` comes at open (`dispute.outcome` null) and at close.
+  `sellingNotices` treats a dispute as open until a `won`/`lost` row for the
+  same order exists, whichever arrived first; a failed payout stands until
+  a `payout.paid` with a later `event_at` (same second: later
+  `received_at`). Both reads join `sites` on the workspace.
+- No sales counts table exists: `sellingCounts` counts distinct orders
+  from the events. Add a counts table only with a reason; derive first.
+- Home shows the notices only with `allows('seeSales')`, and draws without
+  them when the read fails.
 
 ## Selling records and switches (#186)
 
