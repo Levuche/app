@@ -7,7 +7,6 @@
 // and the confirm side sees a policy draft that changed. Run with `npm test`.
 import '../../test/load-ui.ts';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +19,7 @@ import { siteStore } from '../db.ts';
 import { policyStore } from '../policy-store.ts';
 import { shortLinkStore } from '../short-link-store.ts';
 import type { Actor } from '../ops/access.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-link-policy-actions-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -61,20 +61,7 @@ const FIELDS = {
 };
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

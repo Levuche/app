@@ -11,7 +11,13 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
 
 - `.github/workflows/ci.yml` checks, builds and tests every pull request and
   every push to `dev`, `main` and `docs/` branches (once per change, not
-  twice). It needs no secrets.
+  twice). It needs no secrets. The checks, the build and six parts of the
+  end-to-end tests run side by side (about 12 minutes in all). A push to
+  `dev` or `main` whose code is exactly what its pull request's run already
+  passed on (the same git tree, so the base didn't move before the merge)
+  isn't tested again: its run passes in about a minute ("Already tested"),
+  and the deploy below starts at once. Any other merged commit is tested in
+  full.
 - `.github/workflows/deploy.yml` deploys `dev` and `main` after each merge,
   then checks `/api/health`.
 - `.github/workflows/preview.yml` uploads each pull request into `dev` as a
