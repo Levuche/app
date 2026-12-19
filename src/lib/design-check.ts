@@ -19,6 +19,7 @@ import {
   designHighlightFont,
   designScheme,
   headingColorProblem,
+  pageLanguage,
   type DesignVersion,
   type PageDesign,
 } from './design.ts';
@@ -201,6 +202,112 @@ function badgeFinding(block: CheckedBlock, path: string): DesignFinding[] {
   ];
 }
 
+/** Link words that don't say where a link goes (2.4.4). */
+const VAGUE_LINK =
+  /^(click( here)?|tap( here)?|here|link|this link|more|read more|learn more|see more|go|open|visit)[.!:]*$/i;
+/** Alt text that is a file name or a stand-in, not a description (1.1.1). */
+const FILE_LIKE_ALT =
+  /(\.(jpe?g|png|webp|gif|heic|avif|svg)$)|^(img|image|photo|picture|pic|dsc|screenshot|untitled)[\s_-]*\d*$/i;
+/** Letters in scripts other than Latin, to catch a page in the wrong language. */
+const NOT_LATIN =
+  /[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/gu;
+const LATIN = /[a-z\u00c0-\u024f]/giu;
+
+/** Every object inside a section's settings, with the setting it sits in. */
+function* objectsIn(
+  value: unknown,
+  at = ''
+): Generator<{ at: string; one: Record<string, unknown> }> {
+  if (Array.isArray(value))
+    for (const [i, item] of value.entries())
+      yield* objectsIn(item, `${at}[${i}]`);
+  else if (record(value)) {
+    const one = value as Record<string, unknown>;
+    yield { at, one };
+    for (const [key, inner] of Object.entries(one))
+      if (typeof inner === 'object' && inner !== null)
+        yield* objectsIn(inner, at ? `${at}.${key}` : key);
+  }
+}
+
+/** All the words a section shows, for the language check. */
+function wordsOf(value: unknown, into: string[] = []): string[] {
+  if (typeof value === 'string') {
+    if (!/^(https?:|#|mailto:|tel:)/.test(value)) into.push(value);
+  } else if (Array.isArray(value)) value.forEach((one) => wordsOf(one, into));
+  else if (record(value))
+    for (const [key, inner] of Object.entries(value as Record<string, unknown>))
+      if (!/^(href|src|avatar|poster|url|icon|color|colour)$/i.test(key))
+        wordsOf(inner, into);
+  return into;
+}
+
+function contentFindings(block: CheckedBlock, path: string): DesignFinding[] {
+  const found: DesignFinding[] = [];
+  const where = { path, section_id: block.id, section_type: block.type };
+  const labels = new Map<string, Set<string>>();
+  for (const { at, one } of objectsIn(block.props)) {
+    const href = text(one.href).trim();
+    const label = text(one.label).trim();
+    if (href && label) {
+      if (VAGUE_LINK.test(label))
+        found.push({
+          ...where,
+          kind: 'vague-link',
+          severity: 'medium',
+          what: `A link says only "${label}": a screen reader user hearing the links on their own can't tell where it goes.`,
+          fix: `update_section with ${at || 'the link'}.label saying where it goes, as "Watch my studio tour".`,
+        });
+      const hrefs = labels.get(label.toLowerCase()) ?? new Set<string>();
+      hrefs.add(href);
+      labels.set(label.toLowerCase(), hrefs);
+    }
+    const alt = text(one.alt).trim();
+    if (alt && FILE_LIKE_ALT.test(alt))
+      found.push({
+        ...where,
+        kind: 'alt-not-description',
+        severity: 'medium',
+        what: `A picture's description is "${alt}", a file name or stand-in: screen readers read it out as it is.`,
+        fix: `update_section with ${at ? `${at}.alt` : 'alt'} describing what the picture shows, or "" if it is only decoration.`,
+      });
+  }
+  for (const [label, hrefs] of labels)
+    if (hrefs.size > 1)
+      found.push({
+        ...where,
+        kind: 'same-words-different-links',
+        severity: 'low',
+        what: `${hrefs.size} links say "${label}" but go to different places.`,
+        fix: 'update_section so each link’s words say where it goes.',
+      });
+  return found;
+}
+
+function languageFinding(
+  design: PageDesign,
+  pages: readonly CheckedPage[]
+): DesignFinding[] {
+  const words = pages
+    .flatMap((page) => page.blocks.flatMap((block) => wordsOf(block.props)))
+    .join(' ');
+  const other = words.match(NOT_LATIN)?.length ?? 0;
+  const latin = words.match(LATIN)?.length ?? 0;
+  const language = pageLanguage(design);
+  const latinLanguage =
+    /^(en|es|fr|de|it|pt|nl|sv|da|nb|no|fi|pl|cs|ro|hu|tr|id|ms|vi|sw|tl)(-|$)/i;
+  if (other >= 40 && other > latin && latinLanguage.test(language))
+    return [
+      {
+        kind: 'page-language',
+        severity: 'high',
+        what: `Most of the page's words are not in the Latin alphabet, but its language is set to "${language}": screen readers read them with the wrong voice.`,
+        fix: 'set_design with the language the page is written in, as "hi" for Hindi or "ar" for Arabic.',
+      },
+    ];
+  return [];
+}
+
 /** Every finding for a site's draft, the worst first. */
 export function checkDesign(input: DesignCheckInput): DesignFinding[] {
   const found: DesignFinding[] = [...colourFindings(input.design)];
@@ -209,7 +316,9 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
       if (block.type === 'creator-header')
         found.push(...headerFindings(block, page.path, input.pictureWidth));
       found.push(...badgeFinding(block, page.path));
+      found.push(...contentFindings(block, page.path));
     }
+  found.push(...languageFinding(input.design, input.pages));
   if (!input.design.look)
     found.push({
       kind: 'starting-look',

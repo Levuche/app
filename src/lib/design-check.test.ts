@@ -171,3 +171,103 @@ test('colours that don’t read are high: card words and button words', () => {
   assert.ok(contrast.some((one) => /cards/.test(one.what)));
   assert.ok(contrast.some((one) => /Button/.test(one.what)));
 });
+
+test('words a screen reader reads: vague links, file names as alt, the page language', () => {
+  const page = (
+    blocks: { id: string; type: string; props: Record<string, unknown> }[]
+  ) => ({
+    ...naive,
+    design: readDesign({ look: 'clean' }),
+    shareTitle: 'x',
+    pages: [{ path: '', blocks }],
+  });
+  const kindsOf = (input: Parameters<typeof checkDesign>[0]) =>
+    checkDesign(input).map((one) => one.kind);
+  // The trial's links and pictures were all specific: nothing to flag.
+  const good = page([
+    {
+      id: 'l1',
+      type: 'link-list',
+      props: {
+        links: [
+          { label: 'Big Tech interview roadmap', href: 'https://a.example/1' },
+          {
+            label: '7-day AI Engineering roadmap',
+            href: 'https://a.example/2',
+          },
+        ],
+      },
+    },
+    {
+      id: 'i1',
+      type: 'site-image',
+      props: { src: 'https://a.example/p', alt: 'A tray of iced cookies' },
+    },
+    {
+      id: 's1',
+      type: 'social-icons',
+      props: { links: [{ href: 'https://a.example/ig', label: 'Instagram' }] },
+    },
+  ]);
+  assert.deepEqual(kindsOf(good), []);
+  // Spanish words in Latin letters on an English page are not flagged.
+  assert.deepEqual(
+    kindsOf(
+      page([
+        {
+          id: 't',
+          type: 'text-block',
+          props: { text: 'Hecho con amor. 7 luces, 7 deseos.' },
+        },
+      ])
+    ),
+    []
+  );
+
+  const bad = page([
+    {
+      id: 'l1',
+      type: 'link-list',
+      props: {
+        links: [
+          { label: 'Click here', href: 'https://a.example/1' },
+          { label: 'Shop', href: 'https://a.example/2' },
+          { label: 'Shop', href: 'https://a.example/3' },
+        ],
+      },
+    },
+    {
+      id: 'i1',
+      type: 'site-image',
+      props: { src: 'https://a.example/p', alt: 'IMG_2041.jpg' },
+    },
+  ]);
+  const found = checkDesign(bad);
+  const vague = found.find((one) => one.kind === 'vague-link');
+  assert.equal(vague?.section_id, 'l1');
+  assert.match(vague?.fix ?? '', /links\[0\]\.label/);
+  assert.ok(found.some((one) => one.kind === 'same-words-different-links'));
+  assert.match(
+    found.find((one) => one.kind === 'alt-not-description')?.fix ?? '',
+    /alt/
+  );
+
+  // A page written in Devanagari but set to English.
+  const hindi = page([
+    {
+      id: 't',
+      type: 'text-block',
+      props: {
+        text: 'नमस्ते, मैं हेमू हूँ। मैं हिंदी में समझाता हूँ कि ऐप कैसे काम करते हैं: एपीआई, डेटाबेस, लॉगिन और टोकन।',
+      },
+    },
+  ]);
+  assert.ok(kindsOf(hindi).includes('page-language'));
+  assert.deepEqual(
+    kindsOf({
+      ...hindi,
+      design: readDesign({ look: 'clean', language: 'hi' }),
+    }),
+    []
+  );
+});
