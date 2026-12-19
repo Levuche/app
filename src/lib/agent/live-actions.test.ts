@@ -18,6 +18,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
 import type { Actor } from '../ops/access.ts';
+import { KEPT_VERSIONS } from '../versions-kept.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-live-actions-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -340,4 +341,19 @@ test('the creator’s side prepares again, sees what changed, and runs it', asyn
     address: 'https://maya.levuche.page',
   });
   assert.equal((await live(PAID)).liveVersion, 2);
+});
+
+test('a version older than the last ten can’t go live again (#1201)', async () => {
+  const store = siteStore(db, { workspaceId: PAID });
+  const site = await live(PAID);
+  for (let i = 0; i < KEPT_VERSIONS; i++)
+    assert.ok(await store.publish(site.id, 'u1', null));
+  const versions = await store.versions(site.id);
+  assert.equal(versions.find((v) => v.number === 1)?.canGoBack, false);
+  assert.equal(versions[0].canGoBack, true);
+  await fails(
+    'rollback_version',
+    { site_id: PAID, number: 1, request_key: 'rb-too-old' },
+    'not_now'
+  );
 });

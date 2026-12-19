@@ -14,6 +14,7 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  PackRow,
   usePageWords,
   FormSection,
   filled,
@@ -90,8 +91,11 @@ import {
   PRODUCT_PRICE_SHOWN,
 } from '@/lib/selling/products';
 import { livePresets, presetAmounts, TIP_JAR } from '@/lib/selling/tips';
+import type { PictureSize } from '@/lib/picture-sizes';
+import { sizedProps } from '@/lib/sized-pictures';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
+import { packRowProps } from '@/lib/selling/pack-row';
 
 /** Social icons with a name beside a globe grow from round icons to pills. */
 const NAMED_PILLS = '[&_[data-link-named]]:w-auto [&_[data-link-named]]:px-3';
@@ -404,6 +408,19 @@ function drawReady(
       forVisitors && sales && Object.hasOwn(sales, block.id)
         ? sales[block.id]
         : null;
+    if (block.type === 'pack-row')
+      return (
+        <PackRow
+          {...(packRowProps(
+            block.props,
+            sale && {
+              price: priceWords(sale, BUYER_SELLING_WORDS.price),
+              buyHref: sale.buyHref,
+            },
+            CREATOR_SELLING_WORDS.saleCard.notOnSaleYet
+          ) as ComponentProps<typeof PackRow>)}
+        />
+      );
     if (block.type === TIP_JAR)
       return sale
         ? tipJarOnSale(block.props, sale)
@@ -468,6 +485,18 @@ const inOverlayNote = (name: string, children: ReactNode, plays = false) => (
 );
 
 /**
+ * The block with its uploaded pictures sized (#1202), on a page the app
+ * draws itself; a live page's pictures are sized by the sites Worker.
+ */
+const sized = (
+  block: ReadyBlock,
+  pictures: ReadonlyMap<string, PictureSize> | undefined
+): ReadyBlock =>
+  pictures?.size
+    ? { ...block, props: sizedProps(block.type, block.props, pictures) }
+    : block;
+
+/**
  * A page's saved blocks as the grid draws them, in reading order. A block
  * that isn't filled in yet is left out, or, in the editor (`unfinished`),
  * drawn by that function instead, so the creator sees where it will go.
@@ -485,6 +514,7 @@ export function pageBlocks(
     states,
     sales,
     privacy,
+    pictures,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -516,6 +546,13 @@ export function pageBlocks(
      * published on sale with. Any other selling section isn't drawn.
      */
     sales?: Readonly<Record<string, SectionSale>>;
+    /**
+     * The sizes of the page's uploaded pictures (pagePictureSizes), on a
+     * page the app draws itself: a showcase or the private preview link
+     * (#1202). Each picture then gets its width, height and srcset, as on a
+     * live page. Left out, pictures draw as saved.
+     */
+    pictures?: ReadonlyMap<string, PictureSize>;
   } = {}
 ): PageBlock[] {
   return readyBlocks(
@@ -526,7 +563,7 @@ export function pageBlocks(
     if (block.overlay && !unfinished) return [];
     if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
     const drawn = drawReady(
-      block,
+      sized(block, pictures),
       unfinished,
       forVisitors,
       forms,
@@ -567,6 +604,7 @@ export function pageOverlaySheets(
     states,
     sales,
     privacy,
+    pictures,
   }: {
     forVisitors?: boolean;
     /** As for pageBlocks: the Privacy policy under each form (#10). */
@@ -577,6 +615,8 @@ export function pageOverlaySheets(
     states?: readonly string[];
     /** As for pageBlocks: the selling sections on sale (#190). */
     sales?: Readonly<Record<string, SectionSale>>;
+    /** As for pageBlocks: the page's picture sizes (#1202). */
+    pictures?: ReadonlyMap<string, PictureSize>;
   } = {}
 ): ReactNode[] {
   const ready = readyBlocks(blocks, false, saleIds(forVisitors, sales)).filter(
@@ -591,7 +631,14 @@ export function pageOverlaySheets(
           data-page-block={block.id}
           className="flex min-w-0 flex-col"
         >
-          {drawReady(block, undefined, forVisitors, forms, sales, privacy)}
+          {drawReady(
+            sized(block, pictures),
+            undefined,
+            forVisitors,
+            forms,
+            sales,
+            privacy
+          )}
         </div>
       ))}
     </SiteOverlay>

@@ -1115,8 +1115,9 @@ buying, or the publish form, which posts to the publish screen's
 `publishSite`. Admins and editors change it; viewers see the same screen
 with nothing to change.
 
-- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
-  from @levuche/ui that draw the same on a live page (no script; checked by
+- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the sections
+  from @levuche/ui (46 on 18 Dec 2026; count the list rather than trust a
+  number here) that draw the same on a live page (no script; checked by
   `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
   with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
