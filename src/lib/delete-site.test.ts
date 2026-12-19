@@ -2,6 +2,7 @@
 // migrations and an R2 bucket in memory. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -14,6 +15,7 @@ import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
+import { tipMessageStore } from './selling/tips.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-delete-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
