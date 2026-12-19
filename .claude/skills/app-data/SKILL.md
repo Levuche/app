@@ -552,8 +552,13 @@ owner's call.
 ## Tests
 
 `src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts`,
-`delete-site.test.ts`, `discard-draft.test.ts`, `selling/records.test.ts` run migrations
-into a temp dir and use `getPlatformProxy`. Files they import must run in
+`delete-site.test.ts`, `discard-draft.test.ts`, `selling/records.test.ts` and the
+other D1 tests (48 files in December 2026) copy a migrated local D1 into a
+temp dir with `migratedD1(dir)` from `src/test/d1.ts`, then use
+`getPlatformProxy`. Never run `wrangler d1 migrations apply` in a test
+file: it takes most of a minute, and 48 files doing it made `npm test`
+take 9 to 14 minutes in CI. `npm test` makes the template once (named by
+a hash of `migrations/`, so a new migration makes a new one). Files they import must run in
 plain Node (relative `.ts` imports, no Next). Plain Node can't load
 @levuche/ui on `dev` (its loader comes with app#87), so a pure helper that
 needs ui's link check takes it as a parameter: `src/lib/legal.ts` takes
