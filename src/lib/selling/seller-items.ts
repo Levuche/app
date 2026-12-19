@@ -90,7 +90,9 @@ export type ProductPrice =
       minimum: number;
       suggested?: number | null;
       maximum?: number | null;
-    };
+    }
+  /** Given away in a Free download section (#365): nothing to pay. */
+  | { mode: 'free'; currency: string };
 
 /** The words and price an agent sets on a product. */
 export interface ProductFields {
@@ -124,7 +126,9 @@ export function readProductPrice(
       !(
         mode === 'fixed'
           ? ['mode', 'currency', 'amount']
-          : ['mode', 'currency', 'minimum', 'suggested', 'maximum']
+          : mode === 'free'
+            ? ['mode', 'currency']
+            : ['mode', 'currency', 'minimum', 'suggested', 'maximum']
       ).includes(key)
   );
   if (extra.length)
@@ -157,7 +161,9 @@ export function readProductPrice(
       suggested: (value.suggested as number | undefined) ?? null,
       maximum: (value.maximum as number | undefined) ?? null,
     };
-  } else return { problem: 'price.mode is fixed or pwyw.' };
+  } else if (mode === 'free') {
+    price = { mode, currency };
+  } else return { problem: 'price.mode is fixed, pwyw or free.' };
   if (!priceTerms(readLivePrice(buildbasePrice(price, PRICE_ID))))
     return {
       problem:
@@ -170,14 +176,16 @@ export function readProductPrice(
 function buildbasePrice(price: ProductPrice, id: string): Fields {
   return price.mode === 'fixed'
     ? { id, currency: price.currency, mode: 'fixed', amount: price.amount }
-    : {
-        id,
-        currency: price.currency,
-        mode: 'pwyw',
-        minimum: price.minimum,
-        ...(price.suggested != null ? { suggested: price.suggested } : {}),
-        ...(price.maximum != null ? { maximum: price.maximum } : {}),
-      };
+    : price.mode === 'free'
+      ? { id, currency: price.currency, mode: 'free' }
+      : {
+          id,
+          currency: price.currency,
+          mode: 'pwyw',
+          minimum: price.minimum,
+          ...(price.suggested != null ? { suggested: price.suggested } : {}),
+          ...(price.maximum != null ? { maximum: price.maximum } : {}),
+        };
 }
 
 /**
@@ -293,6 +301,12 @@ export function sellerLiveItem(item: Fields): LiveItem | null {
     title: typeof item.title === 'string' ? item.title : '',
     typeKey: typeof item.typeKey === 'string' ? item.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    // A free item can't have them (#365): pick_product refuses it.
+    buyerCountries: Array.isArray(item.buyerCountries)
+      ? item.buyerCountries.filter(
+          (code): code is string => typeof code === 'string'
+        )
+      : [],
     variants: variants.filter(isRecord).map((variant) => ({
       id: String(variant.id ?? ''),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])

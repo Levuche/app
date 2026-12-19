@@ -112,6 +112,22 @@ export const ONLY: Record<
     item.variants[0].ready = false;
     return draftOf(sellingBlock());
   },
+  'free-countries': (context) => {
+    // A Free download (#365) whose free item is limited to some countries.
+    const item = context.items.item1;
+    assert.ok(item);
+    item.buyerCountries = ['US'];
+    item.variants[0].prices[0] = {
+      id: 'p1',
+      currency: 'usd',
+      amount: null,
+      mode: 'free',
+    };
+    context.confirmations = {
+      b1: { ...context.confirmations.b1, amount: 0, priceMode: 'free' },
+    };
+    return draftOf({ id: 'b1', type: 'lead-magnet', props: { sell } });
+  },
   'policies-missing': (context) => {
     context.policies = { terms: true, refund: false, privacy: true };
     return draftOf(sellingBlock());

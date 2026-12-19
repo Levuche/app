@@ -138,4 +138,55 @@ test('the card’s Seller terms link opens the section for what it sells', async
   assert.equal(sellerTermsHref(site, 'course'), `${site}/seller-terms`);
   assert.equal(sellerTermsHref(site, 'toString'), `${site}/seller-terms`);
   assert.equal(sellerTermsHref(site), `${site}/seller-terms`);
+  // A free download opens the free downloads section (#365).
+  assert.equal(
+    sellerTermsHref(site, 'download', 'free'),
+    `${site}/seller-terms#free`
+  );
+});
+
+test('a Free download’s card is its free price, at 0, and reads back (#365)', () => {
+  const gift: LiveItem = {
+    ...ITEM,
+    variants: [
+      {
+        id: 'default',
+        prices: [
+          { id: 'usd-1200', currency: 'usd', amount: 1200 },
+          { id: 'gift', currency: 'usd', amount: null, mode: 'free' },
+        ],
+      },
+    ],
+  };
+  const sell = { ...SELL, priceId: 'gift' };
+  assert.deepEqual(cardOf(sell, gift, ['free']), {
+    ...sell,
+    amount: 0,
+    currency: 'usd',
+    typeKey: 'download',
+    ...FIXED,
+    priceMode: 'free',
+  });
+  // A paid section never makes a card from a free price (it reads the
+  // variant's paid price, so the press reads as stale), nor a Free download
+  // from a paid one.
+  assert.equal(cardOf(sell, gift)?.priceMode, 'fixed');
+  assert.equal(cardOf(SELL, ITEM, ['free']), null);
+
+  const body = {
+    card: {
+      ...sell,
+      amount: 0,
+      currency: 'usd',
+      typeKey: 'download',
+      priceMode: 'free',
+    },
+    feeRuleHash: HASH,
+    termsVersion: 'v1',
+  };
+  assert.equal(readShown(body)?.card.priceMode, 'free');
+  assert.equal(
+    readShown({ ...body, card: { ...body.card, amount: 100 } }),
+    null
+  );
 });

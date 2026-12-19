@@ -359,6 +359,26 @@ const TURN_ON: Record<
     // A download whose file is still a draft: nothing for buyers yet.
     world.contents.item1 = { v1: false };
   },
+  'free-countries': async () => {
+    // A Free download (#365) whose free item is limited to some countries.
+    world.items.item3 = {
+      ...liveItem('item3'),
+      buyerCountries: ['US'],
+      variants: [
+        {
+          id: 'v1',
+          prices: [{ id: 'p1', currency: 'usd', amount: null, mode: 'free' }],
+        },
+      ],
+    };
+    world.contents.item3 = { v1: true };
+    const block = await store().addBlock(homeId, 'lead-magnet', {
+      title: 'Made-up freebie',
+      sell: { ...SELL, itemId: 'item3' },
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
   'policies-missing': async () => {
     await store().setLegal(siteId, {
       terms: 'https://example.com/terms',

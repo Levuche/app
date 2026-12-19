@@ -3,9 +3,9 @@
  * section can sell, and the `sell` ref a pick writes.
  *
  * A page sells only its own workspace's items (D3, rule 3), and a section
- * only the item types it takes: Featured product sells downloads first
- * (the 5 Dec scope in #188); free and pay-what-you-want items wait for
- * their types. The price shown is the item's, never typed (rule 2), so a
+ * only the item types it takes: Featured product sells downloads (the 5
+ * Dec scope in #188) at a fixed price or pay what you want (#357), and a
+ * Free download gives away a download with a free price (#365). The price shown is the item's, never typed (rule 2), so a
  * product without a fixed price on sale can't be picked yet.
  *
  * Plain data and functions with only type imports (node's test runner
@@ -39,13 +39,54 @@ export function itemSellOf(value: unknown): ItemSell | null {
  */
 export const PRODUCT_PRICE_SHOWN = 'productPriceShown';
 
-/** The item types each selling section takes, by its type. */
+/**
+ * The item types each selling section takes, by its type. A Free download
+ * (`lead-magnet`, #365) gives away a download with a free price; if the
+ * owner publishes a separate free type in Buildbase instead (#366), its
+ * key joins this list.
+ */
 export const SECTION_ITEM_TYPES: Readonly<
   Record<SellingBlockType, readonly string[]>
 > = {
   'featured-pack': ['download'],
   'pack-row': ['download'],
+  'lead-magnet': ['download'],
 };
+
+/**
+ * The prices each selling section sells: a paid section a fixed price or
+ * pay what you want, a Free download only a free price (#365). A free
+ * price in a paid section, or a paid one in a Free download, is never
+ * listed, picked or put on sale.
+ */
+export const SECTION_PRICE_MODES: Readonly<
+  Record<SellingBlockType, readonly PriceMode[]>
+> = {
+  'featured-pack': ['fixed', 'pwyw'],
+  'pack-row': ['fixed', 'pwyw'],
+  'lead-magnet': ['free'],
+};
+
+/** What a selling section takes: its item types and its price modes. */
+export const sectionTakes = (type: SellingBlockType) => ({
+  types: SECTION_ITEM_TYPES[type],
+  modes: SECTION_PRICE_MODES[type],
+});
+
+/**
+ * Why a product can't be picked for a section though it is of a type the
+ * section takes, or null when it can be (#365, decision 7): a free item
+ * with buyer countries, because Buildbase refuses such a claim.
+ */
+export type PickRefusal = 'free-countries';
+export function pickRefusal(
+  item: LiveItem | null,
+  modes: readonly PriceMode[]
+): PickRefusal | null {
+  return item && modes.includes('free') && (item.buyerCountries ?? []).length
+    ? 'free-countries'
+    : null;
+}
 
 /** A product as the picker lists it: what's shown and what a pick writes. */
 export interface PageProduct {
@@ -68,20 +109,28 @@ export interface PageProduct {
 /**
  * The product a section can sell from `item`, or null: an item of this
  * workspace's own, of a type the section takes, with a price a page can
- * sell (priceTerms: a fixed price, or pay what you want, #357): its first
- * variant's first one, as Buildbase lists them.
+ * sell (priceTerms: a fixed price, pay what you want, #357, or free, #365)
+ * of a mode the section takes: its first variant's first one, as
+ * Buildbase lists them. A free item with buyer countries is never one
+ * (pickRefusal).
  */
 export function pageProduct(
   item: LiveItem | null,
   workspaceId: string,
-  types: readonly string[]
+  types: readonly string[],
+  modes: readonly PriceMode[] = ['fixed', 'pwyw']
 ): PageProduct | null {
   if (!item) return null;
   if (item.seller.type !== 'workspace' || item.seller.id !== workspaceId)
     return null;
   if (!types.includes(item.typeKey)) return null;
+  if (pickRefusal(item, modes)) return null;
+  const takes = (one: LiveItem['variants'][number]['prices'][number]) => {
+    const terms = priceTerms(one);
+    return terms !== null && modes.includes(terms.priceMode);
+  };
   for (const variant of item.variants) {
-    const price = variant.prices.find((one) => priceTerms(one) !== null);
+    const price = variant.prices.find(takes);
     const terms = price && priceTerms(price);
     if (!variant.id || !price || !terms) continue;
     const product: PageProduct = {
@@ -103,10 +152,11 @@ export function pageProduct(
 export function pageProducts(
   items: readonly (LiveItem | null)[],
   workspaceId: string,
-  types: readonly string[]
+  types: readonly string[],
+  modes: readonly PriceMode[] = ['fixed', 'pwyw']
 ): PageProduct[] {
   return items
-    .map((item) => pageProduct(item, workspaceId, types))
+    .map((item) => pageProduct(item, workspaceId, types, modes))
     .filter((one): one is PageProduct => one !== null);
 }
 
@@ -154,21 +204,28 @@ export const productItem = (
     {
       id: product.variantId,
       prices: [
-        product.priceMode === 'pwyw'
+        product.priceMode === 'free'
           ? {
               id: product.priceId,
               currency: product.currency,
               amount: null,
-              mode: 'pwyw',
-              minimum: product.minimum ?? product.amount,
-              suggested: product.suggested ?? null,
-              maximum: product.maximum ?? null,
+              mode: 'free',
             }
-          : {
-              id: product.priceId,
-              currency: product.currency,
-              amount: product.amount,
-            },
+          : product.priceMode === 'pwyw'
+            ? {
+                id: product.priceId,
+                currency: product.currency,
+                amount: null,
+                mode: 'pwyw',
+                minimum: product.minimum ?? product.amount,
+                suggested: product.suggested ?? null,
+                maximum: product.maximum ?? null,
+              }
+            : {
+                id: product.priceId,
+                currency: product.currency,
+                amount: product.amount,
+              },
       ],
     },
   ],

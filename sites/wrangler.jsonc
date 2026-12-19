@@ -120,6 +120,14 @@
       "namespace_id": "47108",
       "simple": { "limit": 20, "period": 60 },
     },
+    // Free claims on /buy (#365): 2 a minute from one email to one page,
+    // keyed by a hash of the email (never the email), counted after the
+    // per-IP limit and before Buildbase is asked.
+    {
+      "name": "CLAIM_LIMITER",
+      "namespace_id": "47109",
+      "simple": { "limit": 2, "period": 60 },
+    },
   ],
   "env": {
     // The dev Worker: one levuche.com address, with the handle as the first
@@ -169,6 +177,11 @@
           "name": "DOWNLOAD_LIMITER",
           "namespace_id": "47208",
           "simple": { "limit": 20, "period": 60 },
+        },
+        {
+          "name": "CLAIM_LIMITER",
+          "namespace_id": "47209",
+          "simple": { "limit": 2, "period": 60 },
         },
       ],
     },
