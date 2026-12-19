@@ -144,6 +144,13 @@ export function OrderView({
     const said = standingWords(order);
     const paid = order.standing !== 'confirming';
     const tip = order.typeKey === TIP_TYPE;
+    // A tip's thank-you is headed with who it's from, unless the message
+    // has a title of its own: the item's name, which a message with no
+    // title of its own carries, is already the order's heading above it.
+    const tipThanks = (note: Order['notes'][number]) =>
+      tip &&
+      note.kind === 'message' &&
+      (!note.title || note.title === order.title);
     body = (
       <div className="flex flex-col gap-5">
         {fileNote ? (
@@ -181,7 +188,9 @@ export function OrderView({
               <li key={i} className="flex flex-col gap-1">
                 {note.title || (tip && note.kind === 'message') ? (
                   <p className="m-0 font-semibold">
-                    {note.title || WORDS.tip.fromCreator(order.seller)}
+                    {tipThanks(note)
+                      ? WORDS.tip.fromCreator(order.seller)
+                      : note.title}
                   </p>
                 ) : null}
                 {note.kind === 'link' ? (
