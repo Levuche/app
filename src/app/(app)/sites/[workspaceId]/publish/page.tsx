@@ -481,9 +481,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     Still from an example
                   </h3>
                   <p className="m-0">
-                    These sections still hold an example&apos;s made-up links
-                    or sample pictures. You can publish anyway, but visitors
-                    will see them.
+                    These sections still hold an example&apos;s made-up links or
+                    sample pictures. You can publish anyway, but visitors will
+                    see them.
                   </p>
                   <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
                     {leftovers.map((left) => (
