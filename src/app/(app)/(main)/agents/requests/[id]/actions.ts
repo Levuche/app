@@ -11,6 +11,8 @@ import { agentRequests, isRequestId } from '@/lib/agent/requests';
 import { agentRevocations } from '@/lib/agent/revocations';
 import { mayDecline } from '@/lib/agent/routing';
 import { bb, requireUser } from '@/lib/buildbase';
+import { isGuest, savePageHref } from '@/lib/guest';
+import { agentBuyNeedsEmail } from '@/lib/guest-upgrade';
 import { database, fileBucket } from '@/lib/sites';
 import { seatOn } from '@/lib/waiting-requests';
 
@@ -35,6 +37,15 @@ export async function confirmAgentRequest(form: FormData) {
   const user = await requireUser();
   const db = await database();
   const store = agentRequests(db);
+  // A guest confirming a buy gives an email first, as at Buy (#1108).
+  const asked = await store.find(id);
+  if (
+    asked &&
+    agentBuyNeedsEmail(HELD_ACTIONS.get(asked.tool)?.group, {
+      guest: isGuest(user),
+    })
+  )
+    redirect(savePageHref(asked.workspaceId));
   const actor = dashboardActor(
     user,
     bb.workspace,

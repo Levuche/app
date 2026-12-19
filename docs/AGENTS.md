@@ -16,7 +16,10 @@ built with Buildbase's agent kit (`@buildbase/sdk/mcp`).
 3. Buildbase calls `POST /api/agent/token` with the Levuche agent client's
    secret. The app mints the agent's token: signed with `SYSTEM_SECRET`, for
    `/mcp` only (its audience), lasting an hour, with the creator's
-   Buildbase session sealed inside. Blocked accounts get none.
+   Buildbase session sealed inside. Blocked accounts get none, and nor do guests
+   (#1108, `isGuestGrant`): they are told "Save your page first, then
+   connect an agent." A guest who confirms an agent's buy request goes to
+   the email step first, as at Buy.
 4. On every call to `/mcp` the token is checked (signature, audience,
    expiry), then `agent_revocations` (migration 0012): a token minted before
    the creator disconnected that agent is refused.
@@ -182,7 +185,7 @@ never reads the dashboard's cookie.
 | `get_request`                | `sites:read`    | What came of a request that waited for the creator                                                                                                                                                                                                                                                                                                                       |
 | `get_user_profile`           | (Buildbase)     | Who the agent is connected as                                                                                                                                                                                                                                                                                                                                            |
 | `make_showcase`              | `sites:edit`    | Levuche team only: makes a page they made a showcase for an account on any platform; with `lead_id` it links the page to the lead and uses the lead's first account when none is given; refused for a lead marked do_not_contact or an account of one; `permanent` keeps it for good as an example (no end, links never end, no claim)                                   |
-| `share_showcase_link`        | `sites:edit`    | Levuche team only: the showcase's working share link (with `lead_id`, checked against the page's lead and noted in its history; at most 10 new links in 10 minutes; none for a lead marked do_not_contact), or a new one when none works or `new_link` is true (it turns the older one off); links don't end; to send by direct message, or in public on a permanent one |
+| `share_showcase_link`        | `sites:edit`    | Team only: the working share link, `/showcase/<page name>/<code>` (old 64-letter links still work); with `lead_id` checked against the page's lead and noted in its history; 10 new links in 10 min at most; none for a do_not_contact lead; a new one when none works or `new_link` (turns the older off); links don't end; send by DM, or in public on a permanent one |
 | `restore_showcase`           | `sites:edit`    | Levuche team only: brings back a showcase a team member removed from its share link, with a reason for the log, and returns a new 15-day link; refused (`forbidden`) when anyone else removed it, which only an admin can override on `/staff/showcases`                                                                                                                 |
 | `find_lead`                  | `sites:read`    | Levuche team only: looks creators up in the lead dashboard by link, handle or name, every way of typing an account matching                                                                                                                                                                                                                                              |
 | `create_lead`                | `sites:edit`    | Levuche team only: saves a lead with all its accounts as researched; refused (`duplicate`, with the lead's id) when any account is already a lead                                                                                                                                                                                                                        |
@@ -552,7 +555,8 @@ creator's own policy pages. Publishing a policy's version, and putting it
 on the live page now, are in the `live` group below
 (`src/lib/agent/link-policy-actions.ts`), so they ask the creator first by
 default; only a policy that was never published can be removed. A link
-change is listed on Publish (`policy`).
+change is listed on Publish (`policy`), and a change to the site's own
+footer on a line of its own (`footer`, #1171).
 
 Everything beyond the draft goes through "Ask or Allow" below. Kept for the
 creator, in the app, because they can't be undone: removing a published
@@ -798,7 +802,8 @@ so does it, and `rollback_version`, when the live version sells (#193). A
 page of free sections gets the same answers as before.
 
 Every change a section or design tool makes is kept in `agent_changes`
-(migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`: the
+(migration 0013, widened by 0015 for `design`, `layout`, `sharing` and `policy`,
+and by 0054 for `footer`: the
 site, page, section, what happened, the agent's client id, the creator,
 when). The Publish screen lists those since the live version
 (`agentChangeLines` in `src/lib/publish.ts`), one line per section as it

@@ -363,6 +363,8 @@ export const PRIVACY_REMINDER_WORDS = {
 export interface WrittenPolicy {
   kind: string;
   newest: object | null;
+  /** It has a draft waiting to be published. */
+  draft?: boolean;
 }
 
 /**

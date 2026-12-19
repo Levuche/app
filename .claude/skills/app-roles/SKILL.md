@@ -96,7 +96,22 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
 - Notices go only to roles that may see what they're about (#443). A
   money or audience email reads its people with `noticeRecipients`
   (`src/lib/notice-recipients.ts`: owner, then admins, read when sent);
-  never hand-filter Buildbase's members again.
+  never hand-filter Buildbase's members again. It skips a guest owner.
+- Guests (#1108, Buildbase's `isAnonymous`) own their pages like anyone;
+  they aren't a role. Read it only with `isGuest(user)` and show a person
+  with `shownName`/`shownEmail` (`src/lib/guest.ts`), never `user.email`
+  by hand: a guest's address is a placeholder that is never shown or
+  emailed. A guest gets the banner and Save my page, never Sign out.
+  A guest never reaches a checkout (#1111): `checkBuy` stops them with
+  `buyNeedsEmail` (`src/lib/guest-upgrade.ts`) and BuyForm shows the
+  email and code step (`useGuestUpgrade`) first. Keep both when adding a
+  new way to buy. A guest whose email has an account moves the page
+  instead (#1112): `startMove` (owner and guest only) writes a ticket,
+  `/move` takes it once as a real account (`src/lib/move-ticket.ts`).
+  Only an unpublished page that isn't a showcase moves. An idle guest's
+  pages that never went live are freed by Buildbase's signed webhook
+  (#1113, `src/lib/guest-cleanup.ts`); no person can ask for that.
+  The whole flow is in docs/AUTH.md (Guests); the funnel in docs/FUNNEL.md.
 - Add a test that a role without the permission is refused.
 
 ## Defaults

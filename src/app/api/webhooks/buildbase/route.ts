@@ -7,19 +7,23 @@ import {
   WEBHOOK_MAX_BYTES,
 } from '@/lib/billing-events';
 import { buildbase } from '@/lib/buildbase-config';
+import { purgeDeletedSites } from '@/lib/delete-site';
 import { appUrl } from '@/lib/site';
-import { database } from '@/lib/sites';
+import { database, fileBucket } from '@/lib/sites';
 import { emailConfig } from '@/lib/transactional-email';
 
 /**
  * POST /api/webhooks/buildbase: Buildbase's signed events (#282), one
- * endpoint for every Buildbase event the app takes (the buyer receipt,
- * #199, comes here too). The endpoint and its signing secret are added in
+ * endpoint for every Buildbase event the app takes: billing and account
+ * events, and the selling events (#351, src/lib/selling-events.ts,
+ * docs/SELLING.md); the buyer receipt (#199) comes here too. The endpoint and its signing secret are added in
  * the Buildbase console (development first) and the secret is the Worker
  * secret BUILDBASE_WEBHOOK_SECRET (docs/DEPLOY.md). Without it every
  * delivery answers 503 and nothing is read. The work is in
  * src/lib/billing-events.ts; a page taken offline emails its creator after
  * the answer (src/lib/billing-email.ts, off without BUILDBASE_API_TOKEN).
+ * An idle guest Buildbase removed (#1113) has their unpublished pages
+ * removed for good after the answer too (src/lib/guest-cleanup.ts).
  */
 export const dynamic = 'force-dynamic';
 
@@ -70,6 +74,20 @@ export async function POST(request: Request) {
       after(() =>
         tellCreatorOffline(db, takedown, { config: emailConfig(), appUrl })
       ),
+    onFreed: async () =>
+      after(async () => {
+        try {
+          await purgeDeletedSites(db, await fileBucket());
+        } catch (error) {
+          // The next purge while creators use the app removes them instead.
+          console.error(
+            JSON.stringify({
+              message: 'Could not remove an idle guest’s pages',
+              error: error instanceof Error ? error.message : 'unknown',
+            })
+          );
+        }
+      }),
   });
   return json(answer.body, answer.status);
 }

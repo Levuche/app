@@ -470,7 +470,9 @@ export default async function StartSellingPage({
                 {': '}
                 {start.facts.policies[kind]
                   ? STEP.policies.written
-                  : STEP.policies.notWritten}
+                  : start.facts.policyDrafts?.[kind]
+                    ? STEP.policies.draft
+                    : STEP.policies.notWritten}
               </li>
             ))}
           </ul>

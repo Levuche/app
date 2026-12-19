@@ -18,6 +18,8 @@ import {
   packOfFeature,
   packsPath,
 } from '@/lib/packs';
+import { savePageHref } from '@/lib/guest';
+import { buyNeedsEmail, EMAIL_NEEDED } from '@/lib/guest-upgrade';
 import { appUrl } from '@/lib/site';
 import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
@@ -40,6 +42,8 @@ import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
  * for the badge, saying what happened.
  */
 function backTo(workspaceId: string, feature: string, outcome: string) {
+  // A guest adds an email first (#1111), on Publish whatever they buy.
+  if (outcome === EMAIL_NEEDED) return savePageHref(workspaceId);
   if (feature === NO_BADGE_FEATURE) return badgePath(workspaceId, outcome);
   if (feature === DOMAIN_FEATURE)
     return `/sites/${workspaceId}/domain?done=${outcome}`;
@@ -65,11 +69,14 @@ function done(workspaceId: string, feature: string, outcome: string): never {
  * for the browser.
  */
 async function checkBuy(
-  { paid, paidKnown, packs, noBadge }: SiteAccess,
+  access: SiteAccess,
   workspaceId: string,
   slug: string
 ): Promise<{ offer: AddOn } | { outcome: string }> {
   if (!isAddOnFeature(slug)) return { outcome: '' };
+  // A guest never reaches the checkout, whatever the browser sends (#1111).
+  if (buyNeedsEmail(access)) return { outcome: EMAIL_NEEDED };
+  const { paid, paidKnown, packs, noBadge } = access;
   const pack = packOfFeature(slug);
   if (pack) {
     // Fail closed: what the page owns must be known before selling it more.

@@ -301,6 +301,7 @@ export const CREATOR_SELLING_WORDS = {
         privacy: 'Privacy policy',
         written: 'Written',
         notWritten: 'Not written yet',
+        draft: 'Draft, not published yet',
         button: 'Write your policies',
       },
       firstProduct: {
@@ -919,6 +920,26 @@ export const CREATOR_SELLING_WORDS = {
     refundedPart: (amount: string) => `${amount} refunded`,
     newer: 'Newer sales',
     older: 'Older sales',
+  },
+  /**
+   * Home's selling notices (#351), from Buildbase's events, for the owner
+   * and admins (`seeSales`). Not on a board yet. A dispute's notice goes
+   * once it closes; a failed payout's once a later one reaches the bank.
+   */
+  homeNotices: {
+    dispute: {
+      title: 'A buyer disputed an order',
+      body: (count: number) =>
+        count === 1
+          ? 'A buyer asked their bank to take back what they paid for an order. Stripe asks you for proof of the sale: answer it there before the date Stripe gives, or the money goes back to the buyer.'
+          : `Buyers asked their bank to take back what they paid for ${count} orders. Stripe asks you for proof of each sale: answer it there before the date Stripe gives, or the money goes back to the buyer.`,
+      link: 'See your orders',
+    },
+    payoutFailed: {
+      title: 'Stripe couldn’t pay you out',
+      body: 'Your bank turned down a payout, so the money is back in your Stripe balance. Check the bank account your sales are paid to; once it’s right, the money goes out again.',
+      link: 'See your payouts',
+    },
   },
 } as const;
 

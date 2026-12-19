@@ -166,6 +166,12 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   data holds its final size meanwhile (`levuche-design-system`, Components).
   The header is a fixed `h-14`, so the switcher's label settling never
   moves the rest.
+- Guests (#1108, docs/AUTH.md Guests): a session may be a guest that came
+  through Buildbase's Continue as guest. The shell shows the guest banner
+  and Save my page in place of Sign out (`guest-banner.tsx`,
+  `account-menu.tsx`); a new screen that names the person uses
+  `shownName`/`shownEmail`, and a new way to buy keeps the email step
+  first. The creator guide is docs/help/guest.md.
 - On a phone (below `sm`) the account button is a person mark (`UserIcon`)
   with the name kept for screen readers (`max-sm:sr-only`), and the
   header's right side is `shrink-0`: a name beside the switcher overlapped
@@ -703,6 +709,15 @@ so Home still draws when stats can't be read.
 - A Link that opens a slow screen (the shell's places, first steps) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
+- Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,
+  owner and admins only (`allows('seeSales')`; money notices, docs/ROLES.md):
+  `section[data-selling-notice="dispute"]` "A buyer disputed an order"
+  (link "See your orders", `/selling/orders`) and
+  `section[data-selling-notice="payout-failed"]` "Stripe couldn’t pay you
+  out" (link "See your payouts", `/selling/payouts`), words in
+  `CREATOR_SELLING_WORDS.homeNotices`. Read by `sellingNotices`
+  (`src/lib/selling-events.ts`) from Buildbase's events; a failed read
+  draws Home without them. e2e: `selling-events.spec.ts`.
 - Seller terms change card (#198, `terms-change.tsx`), editors only, first
   in the left column: `section[data-terms-change=<version>]` "Seller terms
   change on [date]" (after the date "Seller terms changed on [date]"), a
@@ -914,6 +929,21 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   one pages read. Keep such state on `globalThis` under a `Symbol.for` key,
   as `src/lib/session-memo.ts` does; e2e caught it in auth.spec ("signing
   out ends the session on levuche.com too").
+- **A remembered guest** (Dec 2026, #1111): the profile memo kept a guest's
+  answer for 30 seconds after they gave an email, so the checkout still saw
+  a guest and sent them back to Save my page. `getUser` never remembers a
+  guest (`sessionMemo`'s `keep`); anything that changes who someone is
+  must not be read from the memo. e2e caught it in guest.spec.
+- **The stand-in's sign-in races the test** (Dec 2026, #1114): in e2e the
+  mock Buildbase's `/hosted` page sends the browser straight back signed in
+  as `e2e-session`. A step that ends in the app's own sign-in (Save my
+  page, Sign in and keep this page) then races the test's `signInAs`, and
+  `/move` runs twice (`/?moved=missing`). Block it first, as a person
+  would wait at sign-in: `page.route(`${MOCK}/hosted**`, (r) => r.abort())`.
+- **Long showcase tests** (Dec 2026): the quick copy added wrangler d1 reads
+  to showcase.spec's permanent test, which went past 30 s on CI. Give such a
+  test `test.setTimeout(60_000)`, and after a staff confirm wait for its
+  status text before checking the row or leaving the page.
 - **Saving too fast** (scale check, Dec 2026): `siteAction` asks
   `SAVE_LIMITER` (120 saves a minute per person, in `wrangler.jsonc`;
   `savesUsedUp` in `src/lib/limiters.ts`, which lets the save through if
@@ -2318,7 +2348,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   everyone else sees `[data-ask-owner]` and no steps). It redirects with
   `?done=<outcome>#sellerTerms`. The payments step holds Buildbase's
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
-  agents never do it). `[data-not-open]` outside the pilot,
+  agents never do it). The policies step lists Terms, Refund policy and
+  Privacy policy as Written (linked, or written with a published
+  version), "Draft, not published yet" (written in Levuche but never
+  published: `sellingPolicyDrafts`, `StartFacts.policyDrafts`) or Not
+  written yet. A draft never ticks the step: creators read "Not written
+  yet" over a waiting draft as a bug. `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
   `[data-ready]` once all five are done. The firstProduct step also holds
   `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >

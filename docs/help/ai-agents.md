@@ -97,7 +97,7 @@ undone: you do that in Levuche. An agent can make up to 120 requests a minute.
 
 When an agent has changed your draft, the **Publish** screen lists its
 changes under **Changed by an AI agent**: each section it added, changed or
-removed, and the design, layout, search words or policy links if it changed them. **See
+removed, and the design, layout, search words, policy links or footer if it changed them. **See
 it** opens a section in the editor, and its links are written out in full,
 so you can see where each one goes. Look them over, then choose
 **Publish**.

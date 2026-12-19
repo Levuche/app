@@ -494,6 +494,26 @@ export function sellingPolicies(
   };
 }
 
+/**
+ * The selling policies that have a draft waiting but count for nothing
+ * yet: written in Levuche, never published, and not linked either. Start
+ * selling says "Draft, not published yet" for them, not "Not written yet".
+ */
+export function sellingPolicyDrafts(
+  legal: unknown,
+  written: readonly WrittenPolicy[]
+): { terms: boolean; refund: boolean; privacy: boolean } {
+  const counted = sellingPolicies(legal, written);
+  const waiting = (kind: 'terms' | 'refund' | 'privacy') =>
+    !counted[kind] &&
+    written.some((one) => one.kind === kind && one.draft === true);
+  return {
+    terms: waiting('terms'),
+    refund: waiting('refund'),
+    privacy: waiting('privacy'),
+  };
+}
+
 export interface SellingLoad {
   db: D1Database;
   workspaceId: string;

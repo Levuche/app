@@ -24,6 +24,11 @@ It gives, for each of the last 12 weeks by creation date: pages created,
 published, published within 7 days, live now, and published then taken
 offline or deleted.
 
+A guest (#1108) presses Buy once: `checkout_opened` counts that press,
+before the email step, and the checkout opens after the code with no
+second press, so a guest is counted once. A guest who starts from Save my
+page and goes on to pay from there is not counted.
+
 `checkout_opened` is sent from the browser, so it reaches analytics only
 as the visitor's cookie choice allows and undercounts. Read it as a
 trend, not an exact number.
@@ -35,22 +40,52 @@ from `src/lib/editor-events.ts`. Like `checkout_opened` they are sent
 from the browser, reach Google Analytics only as the creator's cookie
 choice allows, and so undercount: read them as trends.
 
-| Event                 | When                                                   | Props                                                       |
-| --------------------- | ------------------------------------------------------ | ----------------------------------------------------------- |
-| `site_created`        | the Brand tab opens on a new page (`?start=1`)         | none                                                        |
-| `handle_claimed`      | the page's address changed in Settings                 | none                                                        |
-| `block_added`         | a section was added in the editor                      | `type`, the section's kind                                  |
-| `block_removed`       | a section was removed                                  | `type`                                                      |
-| `picture_uploaded`    | a picture was saved, in the editor or on the Brand tab | `size`: `under_100kb`, `100_500kb`, `500kb_2mb`, `over_2mb` |
-| `published`           | a version went live                                    | `first`: true for version 1                                 |
-| `rolled_back`         | an earlier version was made live                       | none                                                        |
-| `went_offline`        | Take your page down was pressed                        | none                                                        |
-| `preview_link_shared` | the private preview link was turned on                 | none                                                        |
-| `short_link_created`  | a short link was made                                  | none                                                        |
+| Event                  | When                                                                                                                    | Props                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `site_created`         | the Brand tab opens on a new page (`?start=1`), or the editor on a quick copy (`?made=1`, #1110)                        | none                                                        |
+| `guest_started`        | a guest (#1108) opens a quick copy of a showcase, once per guest                                                        | none                                                        |
+| `checkout_email_added` | a guest's email code was accepted at Buy or Save my page (#1111): they are an account now                               | none                                                        |
+| `guest_move_started`   | a guest whose email already has an account pressed Sign in and keep this page (#1112); the page moves once they sign in | none                                                        |
+| `handle_claimed`       | the page's address changed in Settings                                                                                  | none                                                        |
+| `block_added`          | a section was added in the editor                                                                                       | `type`, the section's kind                                  |
+| `block_removed`        | a section was removed                                                                                                   | `type`                                                      |
+| `picture_uploaded`     | a picture was saved, in the editor or on the Brand tab                                                                  | `size`: `under_100kb`, `100_500kb`, `500kb_2mb`, `over_2mb` |
+| `published`            | a version went live                                                                                                     | `first`: true for version 1                                 |
+| `rolled_back`          | an earlier version was made live                                                                                        | none                                                        |
+| `went_offline`         | Take your page down was pressed                                                                                         | none                                                        |
+| `preview_link_shared`  | the private preview link was turned on                                                                                  | none                                                        |
+| `short_link_created`   | a short link was made                                                                                                   | none                                                        |
 
 No prop holds page text, a link, a name or an email. In Google Analytics,
 a funnel exploration "site_created > checkout_opened > published" shows
 where new creators stop.
+
+## The guest funnel from ads
+
+Ad visitors start as guests (#1108, [AUTH.md](AUTH.md)): no email until
+Buy. Read these steps in order, week by week; each comes from the event
+in the first column.
+
+| Step                   | Sent by                                                                                                            | Meta event (Buildbase Tracking & tags)                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Ad click               | the ad, landing on a permanent showcase with its tracking ids                                                      | the ad's own click                                         |
+| `guest_started`        | the browser, once per guest, when the quick copy opens (#1110)                                                     | a custom event, browser only (owner's choice, 17 Dec 2026) |
+| `site_created`         | the browser, the editor on the quick copy (`?made=1`)                                                              | none                                                       |
+| `checkout_email_added` | the browser when the code is accepted (#1111); Buildbase sends `user.registered` from the guest at the same moment | CompleteRegistration, if mapped                            |
+| `checkout_opened`      | the browser, the Buy press (a guest presses once; the checkout opens after the code)                               | InitiateCheckout, if mapped                                |
+| `purchase`             | Buildbase from the Stripe session, and the browser on return                                                       | Purchase                                                   |
+| `published`            | the browser, the first publish                                                                                     | none                                                       |
+
+A guest who signs in with an account they already have sends
+`guest_move_started` in place of `checkout_email_added` (#1112), then
+`checkout_opened` from their own account. Guests who never give an email
+are removed by Buildbase after 30 idle days, with their unpublished pages
+(#1113), so a page created that never reaches `checkout_email_added`
+leaves no address behind.
+
+Meta's mapping lives in Buildbase's Tracking & tags, not in the app: the
+app only names the events. Being browser events, they undercount as the
+cookie choice allows; read them as a trend.
 
 ## Visits from creator pages
 

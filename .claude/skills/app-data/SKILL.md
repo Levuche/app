@@ -61,7 +61,9 @@ payment details.
 | `0047_link_card_refresh`      | #5. `link_card_reads` (block PK, site, href, `state` JSON per field: what the page last gave and what the card held from it, `read_at`, `misses`; both FKs cascade, `purgeDeletedSites` deletes it first) for the sites Worker's weekly-a-card link-card refresh (`src/lib/link-card-refresh.ts`, draft only); and `draft_saves` made again so `via` takes 'refresh' (user 'levuche'). SQLite can't change a CHECK: copy into `_new`, drop, rename, index again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `0048_discarded_by_agent`     | app#1083. `discarded_drafts.agent_client` (NULL for a person's discard): the client id of the AI agent that discarded for `discarded_by`. `discardDraft`'s fifth argument writes it, `discarded()` answers it as `agent`, and Publish then says an AI agent discarded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `0049_affiliate_badge`        | `affiliate_codes` (Buildbase user id PK, `code` or NULL, `read_at`): the person's own active Levuche affiliate code, read on the server with their session (`src/lib/my-affiliate.ts`, `keepCode`/`keptCode` in `src/lib/affiliate-codes.ts`), never from the browser. `sites.badge_ref`: the workspace owner's code for the live badge and Made with Levuche (`setBadgeRef` on their own workspaces, `takeBadgeRef` on a new page, `finishClaim` on a claim; never a showcase). Both CHECK 3–32 of `A-Z0-9_-`. The sites Worker reads `badge_ref` with the site and puts it in the ETag and cache key.                                                                                                                                                                                                                                                                                                                                                             |
+| `0054_agent_footer_changes`   | app#1171. `agent_changes` made again (as in 0015, keeping `discarded_at` from 0045) with one more kind, `footer`: the site's own footer, from `set_footer` (`page_id` is home's). It was noted as `policy`, so Publish called it Policy links and a discard of the Footer part left the line standing. `agentPart` maps it to `PART.footer()`, and `agentChangesOf` sets it aside when the footer is discarded. Rows noted as `policy` before stay as they are.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `0055_selling_events`         | #351. `selling_events` (Buildbase `evt_` id as key, `event` CHECKed to `SELLING_EVENTS` in `src/lib/selling-events.ts`, `event_at` Buildbase's time, `site_id` no FK, `order_id`, `payout_id`, `seller_id`, `state` one lower-case word, `outcome` `recorded`/`no-site`; insert-only by trigger). Never the buyer. Purge keeps it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -236,7 +238,8 @@ draft changed' END)`. When someone saved meanwhile, `json()` raises
   (`draftChanges(kept, draft)`), for the words on Publish. Agents' rows
   get `discarded_at` only for the parts picked (`agentChangesOf`): a
   section's rows by block id, the order line, `layout`, `design`,
-  `policy`, and `sharing` only once no sharing part is left changed.
+  `policy` (the policy links part), `footer` (the footer part, #1171), and
+  `sharing` only once no sharing part is left changed.
 - A discard an AI agent made (app#1083): `discardDraft(siteId, by, seen,
 keys, agent)` takes the agent's client id as its fifth argument and keeps
   it in `discarded_drafts.agent_client` (migration 0048); a person's
@@ -389,6 +392,18 @@ people in one browser clears localStorage too (`signInAs` in
   charge can be a pack's, and Buildbase sends `addon.revoked` (reason
   `refunded`) when a refund takes an add-on back. Unknown events: 200,
   logged as `ignored`.
+- Moving a guest's page (#1112, `moveGuestSite`): the guest's `draft_saves`
+  rows become the real account's in the same move, or the editor and Publish
+  say "A former teammate changed this draft" about the person's own edits
+  (the guest account is gone from the team). Anything else keyed by the
+  guest's user id on a moved page needs the same.
+- Idle guests (#1113): `user.deleted` with `by: guest_expired`, and
+  `workspace.deleted`, free pages whose `sites.guest_owner` is set and that
+  never went live (`src/lib/guest-cleanup.ts`, outcome `freed`): they are
+  marked deleted RESTORE_DAYS ago in the event's batch, and the route's
+  `onFreed` runs `purgeDeletedSites` after the answer. `makeSite` marks a
+  guest's page; `moveGuestSite` and `listSites` (a signed-in real account)
+  clear the mark. Any other `by` only logs.
 - The creator reads the hold with `billingHold(db, workspaceId, siteId)`
   (scoped like `pauseNotice`); staff read `billingEventLog`.
 - Creator email: `handleBuildbaseWebhook` calls `onTakenOffline` only for
@@ -406,6 +421,35 @@ people in one browser clears localStorage too (`signInAs` in
 - e2e: `e2e/billing-events.spec.ts` signs events with the made-up
   `BUILDBASE_WEBHOOK_SECRET` in `e2e/e2e.env`; the stand-in answers the
   public catalog and `POST /e2e/unpaid`.
+
+## Selling events (#351)
+
+- Same endpoint and checks as the billing events: `handleBuildbaseWebhook`
+  checks the secret, signature and body, then hands an event in
+  `SELLING_EVENTS` (`order.paid`, `order.refunded`, `order.disputed`,
+  `order.fulfilled`, `payout.failed`, `payout.paid`,
+  `seller.status_changed`) to `takeSellingEvent`
+  (`src/lib/selling-events.ts`, tested in `selling-events.test.ts` through
+  the handler). Never write a selling event before that hand-off.
+- Replays: a SELECT on `selling_events` answers the common retry; the
+  INSERT's primary key settles two at once (the second answers
+  `duplicate`). One statement, no batch: the event changes nothing else.
+- Never read `order.buyer`: a guest's Buildbase id there is their email.
+  Keep ids and one word of state only (dispute `open`/`won`/`lost`, refund
+  `full`/`partial`, payout `failed`/`paid`, the seller's new status); no
+  amounts or Stripe failure message, in the row or the log.
+- The page: seller subject `workspace` → `sites.workspace_id`, else
+  `sites.seller_ref`, else `sale_confirmations.item_id`. No page →
+  `no-site`, 200, logged. A broken `data` reads as nulls, never a throw.
+- `order.disputed` comes at open (`dispute.outcome` null) and at close.
+  `sellingNotices` treats a dispute as open until a `won`/`lost` row for the
+  same order exists, whichever arrived first; a failed payout stands until
+  a `payout.paid` with a later `event_at` (same second: later
+  `received_at`). Both reads join `sites` on the workspace.
+- No sales counts table exists: `sellingCounts` counts distinct orders
+  from the events. Add a counts table only with a reason; derive first.
+- Home shows the notices only with `allows('seeSales')`, and draws without
+  them when the read fails.
 
 ## Selling records and switches (#186)
 

@@ -1,15 +1,25 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { requireUser } from '@/lib/buildbase';
+import { ownCopyOf } from '@/lib/db';
+import { isGuest } from '@/lib/guest';
 import { exampleFrom } from '@/lib/example-start';
 import { isHandle } from '@/lib/handle';
-import { inspiredSource, inspiredStartFrom, likeFrom } from '@/lib/inspired';
-import { copyableShowcase } from '@/lib/showcase-copy';
+import {
+  inspiredName,
+  inspiredSource,
+  inspiredStartFrom,
+  likeFrom,
+} from '@/lib/inspired';
+import { wantsQuick } from '@/lib/quick-copy';
+import { copyableShowcase, showcaseHome } from '@/lib/showcase-copy';
 import { database } from '@/lib/sites';
 import { ExampleChoice } from './example-choice';
 import { ExamplePicker } from './example-picker';
 import { InspiredChoice } from './inspired-choice';
 import { NewSiteForm } from './new-site-form';
+import { QuickCopyForm } from './quick-copy-form';
 import { ShowcaseChoice } from './showcase-choice';
 
 export const metadata: Metadata = { title: 'New page' };
@@ -21,7 +31,8 @@ interface Props {
    * and ?like=<handle> (with ?name=), from a live page's "Get your own
    * page" badge and the public "Inspired by" screen (#8), and
    * ?showcase=<token>, from a permanent showcase's "Make a page like this"
-   * (an exact copy of it).
+   * (an exact copy of it), with ?quick=1 to make that copy at once
+   * (#1110).
    */
   searchParams: Promise<{
     handle?: string | string[];
@@ -30,11 +41,12 @@ interface Props {
     name?: string | string[];
     look?: string | string[];
     showcase?: string | string[];
+    quick?: string | string[];
   }>;
 }
 
 export default async function NewSite({ searchParams }: Props) {
-  await requireUser();
+  const user = await requireUser();
   const {
     handle: asked,
     example: picked,
@@ -42,6 +54,7 @@ export default async function NewSite({ searchParams }: Props) {
     name,
     look,
     showcase: copied,
+    quick,
   } = await searchParams;
   const wanted = (typeof asked === 'string' ? asked : '').trim().toLowerCase();
   const example = exampleFrom(picked);
@@ -50,6 +63,28 @@ export default async function NewSite({ searchParams }: Props) {
   // A page's look, only when there's no example, and only a live page.
   const liked = example || showcase ? undefined : likeFrom(like);
   const source = liked ? await inspiredSource(db, liked) : null;
+  // A quick copy (#1110): their copy from before if there is one,
+  // otherwise made at once, with no form.
+  const quickHome =
+    showcase && wantsQuick(quick) ? showcaseHome(showcase.draft) : null;
+  if (showcase && quickHome && typeof copied === 'string') {
+    const existing = await ownCopyOf(db, user.id, showcase.siteId);
+    if (existing) redirect(`/sites/${existing}/edit`);
+    return (
+      <main className="font-app mx-auto flex w-full max-w-[40rem] flex-1 flex-col gap-6 p-4 md:p-6">
+        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+          Make a page
+        </h1>
+        <ShowcaseChoice showcase={showcase} token={copied} />
+        <QuickCopyForm
+          token={copied}
+          name={inspiredName(quickHome, showcase.handle)}
+          guest={isGuest(user)}
+          userId={user.id}
+        />
+      </main>
+    );
+  }
   const typedName =
     typeof name === 'string' ? name.trim().slice(0, 60) : undefined;
 

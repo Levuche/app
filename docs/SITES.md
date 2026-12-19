@@ -155,7 +155,10 @@ clears the reason.
 `POST /api/webhooks/buildbase` (#282) takes Buildbase's signed events, the
 one endpoint for every Buildbase event the app handles (the buyer receipt,
 #199, joins it). The logic is `handleBuildbaseWebhook` in
-`src/lib/billing-events.ts`.
+`src/lib/billing-events.ts`. Selling events (`order.*`, `payout.*`,
+`seller.status_changed`, #351) pass the same checks and then go to
+`src/lib/selling-events.ts` and their own log, `selling_events`:
+[SELLING.md](SELLING.md).
 
 - **Checks, in order.** No `BUILDBASE_WEBHOOK_SECRET` set: 503 and nothing
   read. Then the signature over the raw body with the SDK's
@@ -187,6 +190,17 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
 - **`payment.refunded`** is logged only: it names a charge, which may be a
   pack's, and a refund that takes an add-on back also sends
   `addon.revoked` (reason `refunded`), which does the work.
+- **Idle guests (#1113).** Buildbase removes a guest who never gave an
+  email after 30 days idle and sends `user.deleted` (`by: guest_expired`)
+  and `workspace.deleted`. The guest's pages that never went live are
+  marked deleted long enough ago that the usual purge removes them at once,
+  after the answer: sections, pictures, files and the address
+  (`src/lib/guest-cleanup.ts`, outcome `freed`). A page is a guest's while
+  `sites.guest_owner` names its maker: cleared when it moves into an
+  account (#1112) or its maker signs in with an email. An account deleted
+  by its owner or an admin, a real account's page, a page that ever went
+  live and one moving into an account right now are left alone (`logged`
+  or `no-site`).
 - **Any other event** answers 200 and is logged as `ignored`.
 - **Telling the creator.** Home shows "Your page was taken offline" with
   the reason (`BillingHoldNotice`), a Buy link for those who manage billing,
@@ -408,6 +422,13 @@ press (a new price, a removed item), the page says it isn't on sale and
 starts no checkout. Pressing Continue to payment sends the buyer's name and
 email to Buildbase's guest checkout and on to its payment page; the
 buyer's details are never kept or logged by levuche.page.
+
+After each deploy, `deploy.yml` reads `levuche.page/_health` (and
+`sites-dev.levuche.com/_health` on dev). It answers yes or no for
+`selling`, `checkoutHosts`, `buildbaseKey` and the kill switch, never a
+value. Selling on with a setting missing fails the deploy, since every buy
+page would quietly say it isn't taking orders (#772); selling off is only
+said.
 
 Buildbase limits guest checkouts per buyer address (10 a minute, 20 an
 hour) and per app (5,000 a day). Started from the Worker, every buyer
@@ -864,10 +885,17 @@ screen at `/staff/showcases`.
   `setShowcasePermanent`). Its share link may be shown in public, on
   levuche.com/showcases. Its badge says "Example page", its details say "Made by
   Levuche as an example for @name…", and instead of Claim and Remove it
-  offers **Make a page like this** (`/new?showcase=<token>`): an exact copy
-  of its home page, sections, words, look, frame and arrangement, with its
-  pictures and fonts copied into the new page (`src/lib/showcase-copy.ts`),
-  left-out sections still out. Nobody can claim or remove a permanent one
+  offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
+  exact copy of its home page, sections, words, look, frame and
+  arrangement, with its pictures and fonts copied into the new page
+  (`src/lib/showcase-copy.ts`), left-out sections still out. With `quick=1`
+  (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
+  is made at once, signed in or as a guest, named after the example and at
+  a generated free address (`<handle>-k3f9`), and opens in the editor
+  (`?made=1`, counted as `site_created`); a second visit opens the copy
+  that person already made (`sites.copied_from`, `copied_by`, `ownCopyOf`).
+  The link keeps the visit's `utm_*` tags and `ref`. Without `quick`, the
+  usual Make a page form shows. Nobody can claim or remove a permanent one
   (`claimableShowcase`, `startClaim`, `finishClaim` and `removeShowcase`
   all refuse; a claim post goes back to the page); the owner chose that,
   since the link is public. **Stop being permanent** turns its links off at
@@ -879,7 +907,7 @@ screen at `/staff/showcases`.
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
   never cached, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
-  opens `/new?showcase=<handle>` (`exampleHref`; `copyableShowcase` takes a
+  opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
   handle as well as a token). Only the home path; other paths 404. A
   showcase that isn't permanent, or a removed one, still 404s there. The
   share picture and site icon of a page that isn't live may not serve

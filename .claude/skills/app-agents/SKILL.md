@@ -23,6 +23,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 
 ## Rules
 
+- **Guests don't connect agents** (#1108): the token route refuses a
+  guest's grant (`isGuestGrant`: `isAnonymous`, or Buildbase's
+  `@anonymous.invalid` address, since the grant's claims may not carry
+  `isAnonymous`) with "Save your page first, then connect an agent." The
+  agent's purchase confirm sends a guest to the email step first
+  (`agentBuyNeedsEmail`, the `billing` group), as the Buy button does.
 - **Every tool goes through `siteAccess(actor, db, workspaceId)`** with the
   Actor from `agentActor(ctx)`: Buildbase is asked as the creator's own
   session (`ctx.bb`), and anyone else's site is `not_found`. Never read the
@@ -57,6 +63,13 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   which. Links don't end (owner, 10 Dec 2026), so a new one turns the
   older one off; turning links off with no new one is on the team's
   screen only (`/staff/showcases`).
+  Every place that hands out a showcase link builds it with
+  `showcaseLinkPath(token, handle)` (showcase.ts):
+  `/showcase/<page's levuche.page name>/<code>`, a 12-letter code since
+  18 Dec 2026 (owner: the old 64-letter links looked like spam in a DM).
+  A link's `handle` comes back from `shareShowcase`,
+  `currentShowcaseLink` and restores. Never write `/showcase/${token}` by
+  hand: it drops the name.
   The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
   `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
   `list_leads`, `start_research_batch`) are team only the same way, in
@@ -147,8 +160,14 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or
   its change goes live unseen; a page- or site-wide change uses its own
-  action (`design`, `layout`, `sharing`, `policy`, migration 0015) and needs a line
-  in `agentChangeLines` (`src/lib/publish.ts`). Don't note a call that
+  action (`design`, `layout`, `sharing`, `policy`, migration 0015; `footer`,
+  migration 0054) and needs a line in `agentChangeLines`
+  (`src/lib/publish.ts`). Give each part of What changed that can be
+  discarded alone its own action, with its case in `agentPart` and in
+  `agentChangesOf` (`src/lib/db.ts`): a part that borrows another's action
+  is named wrongly on Publish and stays listed after its own discard, as
+  the footer did under `policy` (#1171). A new action means a new
+  migration, since `agent_changes.action` has a CHECK. Don't note a call that
   changed nothing. `publishSite` refuses when a change is newer
   than the list the creator saw (`agentSeen`).
 - **Discard is the Publish screen's own, as three tools (#1083,
@@ -413,7 +432,8 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   null clears one part, `checkFooter` names each bad link by path, and
   `divider: false` (the line above, #784) is the only divider value saved,
   so a footer saved before it keeps its line; it is
-  noted as `policy` too, so Publish lists it under policy links.
+  noted as `footer` (`noteLinks(ctx, site, 'footer')`, #1171), so Publish
+  lists it as Footer and a discard of the Footer part sets it aside.
 - **Short links go through `checkShortLink`** (with `fullLink` and
   `isSafeHref`, as the Settings form does). `create_short_link` and
   `change_short_link` are held `live` actions, found by name (agents never

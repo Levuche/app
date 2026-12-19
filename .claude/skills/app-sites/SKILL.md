@@ -11,22 +11,23 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                    |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                               |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                  |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                  |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)               |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                             |
-| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                         |
-| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                         |
-| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts` |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                    |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                  |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                    |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                       |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                               |
+| File                                  | Role                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                           |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                              |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                              |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                           |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                                         |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                     |
+| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`) |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                     |
+| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`             |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                              |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                   |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                           |
 
 ## Request → page
 
@@ -297,7 +298,7 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   share `utm_source` such as `share`, `qr`, `ig_web_copy_link`, or
   `utm_campaign=share_via`). Tags the creator or `tagOutboundLinks` put on
   an X or LinkedIn link stay: readyProps runs after tagging, so dropping
-  every utm_ there stripped them from the live page. Other parts stay byte
+  every utm\_ there stripped them from the live page. Other parts stay byte
   for byte. It runs in
   `readyProps` on every link field (live page and preview), in `taggedHref`
   before the already-tagged check, in `linkFromPaste`, and when a link box
@@ -577,6 +578,14 @@ CSP, and keep it true in the same pull request.
   per country with `STATS_PING_OFF`; owners, keys and agents get daily
   totals only. The approved privacy wording (website#199) promises these,
   so code must match it.
+- Ad tags (app#269, `ad-tags.ts`): for a handle in the Worker var
+  `AD_TAGS_SITES` (empty in the repo; Levuche's own pages, never a
+  creator's), a visit with `utm_*` or an ad click id (`fbclid`, `gclid`,
+  …) gets the kept copy with those tags added to links to Levuche's own
+  hosts, and `utm_content=<page>` when nothing names it. That answer is
+  `private, no-store` with no ETag and is never kept, so the kept copy
+  stays clean. Footer links (`utm_source=levuche_page`) are left alone.
+  Nothing is stored; it is off until the ads legal check is done.
 - `record()` does nothing without the binding (tests, local dev) and
   catches a throwing `writeDataPoint` (logs once, page still served). Don't
   `await` it: `writeDataPoint` is non-blocking and returns void.
@@ -743,6 +752,23 @@ page starts using classes from a new app component, add that file to the
   SSL (it covers one subdomain level): Advanced Certificate Manager, a paid
   add-on, or a separate dev domain.
 - Speed: `npm run sites:speed <address>`.
+- After the sites Worker deploys, `deploy.yml` reads `/_health` on
+  levuche.page (production) or sites-dev.levuche.com (dev): yes or no for
+  each selling setting, never a value (`sellingHealth` in `buy.ts`).
+  Selling on with `CHECKOUT_HOSTS` or the Buildbase key missing fails the
+  deploy (#772). The route answers only on the apex and the dev host, so a
+  creator page keeps `/_health` for itself.
+- Then the browser checks in `e2e/deployed/` run against what was just
+  deployed (projects `deployed` and `deployed-phone`), and again every night
+  in `nightly.yml`, which opens a `nightly check` issue on failure. They
+  only read: never sign in, save, publish or press **Continue to payment**.
+  A new page or flow that must work after each deploy gets a read-only spec
+  there; it runs in PR CI against the local build too (`target.ts` picks
+  the hosts). The live test page comes from the repo variables
+  `E2E_LIVE_PAGE_DEV` and `E2E_LIVE_PAGE_PRODUCTION` (docs/DEPLOY.md).
+  Locally the Worker's root sends the intro to `https://localhost/` (no
+  port) and its icons load over http, which its CSP refuses: the specs
+  check the redirect and ignore those icon refusals when not deployed.
 
 ## In the end-to-end tests (#185)
 
@@ -816,12 +842,23 @@ page starts using classes from a new app component, add that file to the
 - The app's root layout loads Buildbase (tags, cookie banner, referral),
   New Relic and the WebMCP tools on every page. A page of the app that
   shows a creator's page to visitors (`/draft/<token>`, a showcase's
-  `/showcase/<token>`, #565) must start with a path in
+  `/showcase/<name>/<code>` or older `/showcase/<token>`, #565) must
+  start with a path in
   `src/lib/private-paths.ts`, which turns all three off, and get its
   `noindex`, `no-store` and `no-referrer` headers in `next.config.ts`.
   `e2e/showcase.spec.ts` checks no request reaches Buildbase from one.
+- Showcase links (owner, 18 Dec 2026) are `/showcase/<name>/<code>`:
+  the page's name on levuche.page so the creator sees their own name in
+  the DM, then a 12-letter random code (no 0, 1, i, l, o). Only the code
+  opens the page; a name that isn't the page's now (address changed,
+  typo) redirects to the right one, and `/showcase/<code>` alone works
+  too. Links made before are 64-letter tokens and keep working, bare or
+  with the name in front. Both routes draw `src/app/showcase/showcase-view.tsx`
+  (`[token]/page.tsx` and `[token]/[code]/page.tsx`); both paths need
+  their headers in `next.config.ts`. Never make a link from the name
+  alone: an unclaimed page is private, and anyone could open it.
 - A showcase link's chat card (og and twitter tags in
-  `src/app/showcase/[token]/page.tsx`, words in `SHOWCASE_WORDS.card`) is
+  `src/app/showcase/showcase-view.tsx`, words in `SHOWCASE_WORDS.card`) is
   Levuche's own picture and line and never names the creator, with no
   `og:url`. If a sent link shows another site's card, look at the message
   first: a chat app makes one card per message, from the first web address
@@ -834,6 +871,12 @@ page starts using classes from a new app component, add that file to the
   `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Keep the
   `showcase_permanent = 1 AND showcase_removed_at IS NULL` check in
   `findSite` if you touch it, or every showcase leaks.
+- Make a page like this on a permanent showcase is a quick copy (#1110):
+  `/new?showcase=<token>&quick=1` makes the page at once (`quickCopy` in
+  `new/actions.ts`, sharing `makeSite` with the form) and a second visit
+  opens the same copy (`ownCopyOf`, by the person's own Buildbase id). Build
+  any new link to it with `quickCopyHref` (`src/lib/quick-copy.ts`), which
+  keeps only `utm_*` and `ref`.
 - A plain form POST (one that works without a script) can't use the SDK's
   `refuseCrossSiteAuthPost`: it answers "Content-Type must be
   application/json". Use `refuseCrossSiteFormPost` in

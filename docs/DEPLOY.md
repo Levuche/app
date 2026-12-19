@@ -358,7 +358,12 @@ owner (the agent connector never changes webhooks):
 
 1. In the Buildbase console, in the **development** environment, add a
    webhook endpoint at `https://app-dev.levuche.com/api/webhooks/buildbase`
-   subscribed to `addon.revoked`, `addon.expired` and `payment.refunded`,
+   subscribed to `addon.revoked`, `addon.expired`, `payment.refunded`,
+   `user.deleted` and `workspace.deleted` (the last two free the pages an
+   idle guest leaves behind, #1113), and the selling events `order.paid`,
+   `order.refunded`, `order.disputed`, `order.fulfilled`, `payout.failed`,
+   `payout.paid` and `seller.status_changed` (#351,
+   [SELLING.md](SELLING.md#setup-owner)),
    and copy its signing secret (shown once).
 2. Set it on the dev Worker, never in the repo:
 
@@ -476,6 +481,53 @@ Without a secret the job only lists the docs; without `write` it runs
 `--dry-run`. To see it locally: `node scripts/sync-help-docs.mjs --dry-run`
 (add `BUILDBASE_API_TOKEN` to compare with what's there).
 
+## Checks after each deploy, and every night
+
+Each deploy, after its health check, checks what it just put live in a real
+browser (Chromium, desktop and phone sizes). The checks are in
+`e2e/deployed/` and only read: they never sign in, save, publish or pay.
+
+- The app: the sign-in page loads with no script or security-header (CSP)
+  error, passes the accessibility check and keeps its layout; a page that
+  needs signing in answers 401, and an unknown page 404.
+- The sites Worker: `/_health` says whether selling is set up (yes or no for
+  each setting, never a value), and if selling is on, every setting it needs
+  is there; the intro page and a free address's page load.
+- A live test page, when one is set: it loads with no error, and if it sells,
+  its buy page opens with a price and an enabled **Continue to payment**,
+  which the check never presses.
+
+A failed check fails the deploy job, but what was deployed stays live: look
+at the run's report (artifact `after-deploy-dev` or
+`after-deploy-production`, with screenshots, video and a trace) and fix
+forward or roll back.
+
+The same checks run every night at 02:30 UTC against dev and production
+(**Actions** > **Nightly checks**, or **Run workflow** to run them now). A
+failure opens an issue labelled `nightly check`, or adds a comment to the one
+already open, with a link to the run.
+
+**Settings for the owner,** in **Settings** > **Secrets and variables** >
+**Actions** > **Variables** (repository variables, not secret):
+
+- `E2E_LIVE_PAGE_DEV`: the address of a published test page on dev, such as
+  `https://sites-dev.levuche.com/<handle>`.
+- `E2E_LIVE_PAGE_PRODUCTION`: a published page on levuche.page that should
+  always work, best one that sells.
+
+With neither set, the live-page check is skipped and the rest still runs.
+The dev checks use the `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`
+secrets of the `development` environment to pass the team sign-in.
+
+The same specs also run in each pull request's CI against the local build,
+so a change that breaks them fails before it merges. To run them against a
+deployed host yourself:
+
+```sh
+E2E_BASE_URL=https://app.levuche.com E2E_SITES_URL=https://levuche.page \
+E2E_TARGET=production npx playwright test --project=deployed --project=deployed-phone
+```
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
@@ -564,6 +616,62 @@ Meta's script host comes from the SDK's list (`TAG_SCRIPT_ORIGINS`);
 `www.facebook.com` is under `img-src https:` and in `connect-src`. A
 creator's buyers never reach Levuche's pixel: their sales are on
 levuche.page, which loads no pixel.
+
+## Christmas ads: what to switch on, and in what order
+
+Levuche's own ads (Christmas 2026, app#269) send people from Facebook,
+Instagram and YouTube to Levuche's own pages on levuche.page; the page's
+"Make yours" link goes on to the app, where the sign-up and the purchase
+happen. Nothing here is on until the owner switches it on, and none of it
+is switched on before the legal check below.
+
+**What is counted, and where.**
+
+| Event    | Sent by                                 | Meta                 | Google Ads (YouTube)    | Google Analytics |
+| -------- | --------------------------------------- | -------------------- | ----------------------- | ---------------- |
+| Sign-up  | Buildbase SDK, browser and its server   | CompleteRegistration | the sign-up conversion  | `sign_up`        |
+| Purchase | `CheckoutReturn` and Buildbase's server | Purchase             | the purchase conversion | `purchase`       |
+| Login    | Buildbase SDK, browser                  | not sent             | not sent                | `login`          |
+
+The SDK sends no login to ad networks on purpose: a returning customer's
+login isn't a conversion, and counting it would credit ads with people
+who were already customers. Every event goes after the visitor's yes to
+marketing cookies, as the "Meta ads" section above says.
+
+**Per page.** levuche.page and the app are different sites, so an ad's
+click id and tags would stop at the page. For the handles in the sites
+Worker var `AD_TAGS_SITES`, the Worker passes the visit's `utm_*` and
+click id (`fbclid`, `gclid`, …) on to the page's links to levuche.com and
+the app, and adds `utm_content=<page>` when the ad doesn't name one
+(`sites/src/ad-tags.ts`). In Google Analytics, session campaign and
+content then say which ad and which page brought each sign-up and sale;
+Meta and Google Ads report per ad, and each ad points at one page.
+
+**Owner steps, after the legal check, dev first:**
+
+1. Meta: the Meta Pixel row and Server-side conversions, as in "Meta
+   ads" above, attached to the app's and levuche.com's sign-in clients.
+   Check with the Test event code, then clear it.
+2. Google Ads (YouTube): a Google Ads row (`AW-…`) in Tracking & tags,
+   with the conversion id for the sign-up and the one for the purchase,
+   attached to the same clients. Don't also import the same GA4 events
+   into Google Ads, or each counts twice. Turn on auto-tagging in Google
+   Ads, so ads carry `gclid`.
+3. levuche.page: set `AD_TAGS_SITES` in `sites/wrangler.jsonc` to the
+   Christmas pages' handle and deploy the sites Worker.
+4. Each ad's address: the page, with
+   `utm_source=facebook&utm_medium=paid_social&utm_campaign=christmas26&utm_content=<ad name>`
+   (YouTube: `utm_source=youtube&utm_medium=paid_video`). Meta adds
+   `fbclid` itself.
+
+**The legal check covers** (docs/ANALYTICS.md 10.3 point 5): the privacy
+page, which says Levuche doesn't use data for ads; the cookies page
+(Meta's `_fbp` and `_fbc`, Google Ads' `_gcl_au`, Buildbase's `bb_attr`);
+California's "Do Not Sell or Share" link and honouring Global Privacy
+Control for ads; the consent banner's marketing choice for the EU, UK
+and Switzerland; and Meta's Business Tools Terms and Google Ads' data
+terms, which the owner accepts in those tools. Passing a click id on from
+levuche.page is named on the privacy page too.
 
 ## Errors (New Relic)
 

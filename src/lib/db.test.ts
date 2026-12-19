@@ -16,6 +16,7 @@ import {
   HOLD_DAYS,
   MAX_BLOCKS,
   MAX_HELD_HANDLES,
+  ownCopyOf,
   RESTORE_DAYS,
   restoreUntil,
   siteStore,
@@ -727,6 +728,33 @@ test('a live page can be started from, and counts the pages made from it (#8)', 
   // Offline, it can't be started from any more.
   await store.setOffline(source.id, true);
   assert.equal(await inspiredSource(db, 'inspired-src'), null);
+});
+
+test('a quick copy of a showcase is found again for its maker only (#1110)', async () => {
+  const showcase = siteStore(db, { workspaceId: 'ws-copy-source' });
+  const source = await showcase.create('copy-source');
+  assert.ok(source);
+  assert.equal(await ownCopyOf(db, 'user-copier', source.id), null);
+
+  const first = siteStore(db, { workspaceId: 'ws-copy-1' });
+  const one = await first.create('copy-source-a1b2');
+  assert.ok(one);
+  await first.setCopiedFrom(one.id, source.id, 'user-copier');
+  assert.equal(await ownCopyOf(db, 'user-copier', source.id), 'ws-copy-1');
+  // Someone else who copies the same showcase has their own.
+  assert.equal(await ownCopyOf(db, 'user-other', source.id), null);
+  // Set once: a later call doesn't move it to another person or showcase.
+  await first.setCopiedFrom(one.id, 'another-source', 'user-other');
+  assert.equal(await ownCopyOf(db, 'user-other', 'another-source'), null);
+  // Only on the workspace's own page, and never the showcase itself.
+  await first.setCopiedFrom(source.id, 'x', 'user-copier');
+  assert.equal(await ownCopyOf(db, 'user-copier', 'x'), null);
+  await showcase.setCopiedFrom(source.id, source.id, 'user-copier');
+  assert.equal(await ownCopyOf(db, 'user-copier', source.id), 'ws-copy-1');
+
+  // A deleted copy is no longer opened.
+  await first.deleteSite(one.id);
+  assert.equal(await ownCopyOf(db, 'user-copier', source.id), null);
 });
 
 test('a deleted site keeps its address and comes back as it was', async () => {

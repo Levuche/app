@@ -14,7 +14,7 @@ account ids, emails or anyone's personal data.
    `gh api repos/Levuche/design/contents/.claude/skills/<name>/SKILL.md -H "Accept: application/vnd.github.raw"`.
    This repo's own skills are in `.claude/skills/`; if your Skill tool
    doesn't list them, read the files.
-2. Read README "Start here", then `docs/` (AGENTS, ANALYTICS, AUTH, BRANCHES, DATABASE, DEPLOY, ROLES, SITES).
+2. Read README "Start here", then `docs/` (AGENTS, ANALYTICS, AUTH, BRANCHES, DATABASE, DEPLOY, ROLES, SELLING, SITES).
 3. Load the skills for the job (each one's description says when).
 4. Before building any feature, load `app-roles` and plan its roles
    first (see "Roles first" below).
@@ -58,6 +58,21 @@ side menu, words that hide on phones) gets a tooltip from `Tip`
 (`src/components/app-ui/tooltip.tsx`), never a `title` or a tooltip of
 its own. The end-to-end accessibility check and ESLint fail without it.
 Details: `app-editor-dashboard`.
+
+## Tests with every change
+
+Every pull request that changes code adds or changes a test for it, in the
+same pull request: a unit test beside the code (`*.test.ts`), an end-to-end
+spec in `e2e/` for a screen or a flow (desktop and phone, with the
+accessibility and layout checks), and a read-only spec in `e2e/deployed/`
+for anything that must still work after each deploy. A fix starts with a
+test that fails before it. Money, sign-in, roles and deletes are tested for
+success, bad input, a refused role, a dependency down and a duplicate
+request. Never skip, loosen or delete a test to get green. Fill the "Tests"
+part of the pull request with each check as PASS, FAIL or NOT RUN (with the
+reason); CI refuses a code change with no test unless "No test needed:" is
+ticked with a reason. Details: the shared skill `testing`, and for selling
+`levuche-selling`.
 
 ## This repo's own skills
 
