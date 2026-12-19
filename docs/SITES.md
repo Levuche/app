@@ -155,7 +155,10 @@ clears the reason.
 `POST /api/webhooks/buildbase` (#282) takes Buildbase's signed events, the
 one endpoint for every Buildbase event the app handles (the buyer receipt,
 #199, joins it). The logic is `handleBuildbaseWebhook` in
-`src/lib/billing-events.ts`.
+`src/lib/billing-events.ts`. Selling events (`order.*`, `payout.*`,
+`seller.status_changed`, #351) pass the same checks and then go to
+`src/lib/selling-events.ts` and their own log, `selling_events`:
+[SELLING.md](SELLING.md).
 
 - **Checks, in order.** No `BUILDBASE_WEBHOOK_SECRET` set: 503 and nothing
   read. Then the signature over the raw body with the SDK's

@@ -163,8 +163,9 @@ test('the team makes its own page a showcase and gets a working link', async () 
     { site_id: TEAM_PAGE } as never,
     ctx(byDomain)
   )) as { link: string };
-  const token = shared.link.split('/showcase/')[1];
-  assert.match(token, /^[0-9a-z]{64}$/);
+  // The page's name, then a short code (owner, 18 Dec 2026).
+  assert.match(shared.link, /\/showcase\/mayamakes\/[2-9a-hjkmnp-z]{12}$/);
+  const token = shared.link.split('/').pop() ?? '';
   assert.ok(await showcaseByToken(db, token));
 
   // Asked again, it gives the same working link rather than another.
@@ -183,7 +184,7 @@ test('the team makes its own page a showcase and gets a working link', async () 
   assert.notEqual(fresh.link, shared.link);
   assert.equal(fresh.made_now, true);
   assert.equal(await showcaseByToken(db, token), null);
-  assert.ok(await showcaseByToken(db, fresh.link.split('/showcase/')[1]));
+  assert.ok(await showcaseByToken(db, fresh.link.split('/').pop() ?? ''));
 });
 
 test('restore_showcase brings back a team member’s removal, and refuses anyone else’s', async () => {
@@ -197,7 +198,7 @@ test('restore_showcase brings back a team member’s removal, and refuses anyone
       { site_id: TEAM_PAGE } as never,
       ctx(staff)
     )) as { link: string };
-    return shared.link.split('/showcase/')[1];
+    return shared.link.split('/').pop() ?? '';
   };
   const restore = (
     profile: Record<string, unknown>,
@@ -219,7 +220,8 @@ test('restore_showcase brings back a team member’s removal, and refuses anyone
   );
   await refused(restore(staff, ' '), 'invalid_arguments');
   const back = (await restore(byDomain)) as { link: string };
-  const token = back.link.split('/showcase/')[1];
+  assert.match(back.link, /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/);
+  const token = back.link.split('/').pop() ?? '';
   assert.ok(await showcaseByToken(db, token));
   const id = await siteId();
   const [last] = (await takedownLog(db)).filter((one) => one.siteId === id);

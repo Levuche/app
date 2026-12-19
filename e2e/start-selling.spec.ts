@@ -183,13 +183,15 @@ test('the owner works through Start selling, one step at a time', async ({
   );
 
   // A refund policy written but never published: a draft, still not done.
+  // Its ids carry the handle, as each screen size runs this on the same D1.
+  const policyId = `e2e-refund-${handle}`;
   d1(
     `INSERT INTO policies (id, site_id, kind, position)
-     VALUES ('e2e-refund', ${siteOf(handle)}, 'refund', 0)`
+     VALUES ('${policyId}', ${siteOf(handle)}, 'refund', 0)`
   );
   d1(
     `INSERT INTO policy_versions (id, policy_id, status, title, slug)
-     VALUES ('e2e-refund-draft', 'e2e-refund', 'draft', 'Refund policy', 'refunds')`
+     VALUES ('${policyId}-draft', '${policyId}', 'draft', 'Refund policy', 'refunds')`
   );
   await page.goto(`${APP}/sites/${id}/selling/setup`);
   await expect(policies).toHaveAttribute('data-step-state', 'current');

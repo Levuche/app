@@ -862,12 +862,23 @@ page starts using classes from a new app component, add that file to the
 - The app's root layout loads Buildbase (tags, cookie banner, referral),
   New Relic and the WebMCP tools on every page. A page of the app that
   shows a creator's page to visitors (`/draft/<token>`, a showcase's
-  `/showcase/<token>`, #565) must start with a path in
+  `/showcase/<name>/<code>` or older `/showcase/<token>`, #565) must
+  start with a path in
   `src/lib/private-paths.ts`, which turns all three off, and get its
   `noindex`, `no-store` and `no-referrer` headers in `next.config.ts`.
   `e2e/showcase.spec.ts` checks no request reaches Buildbase from one.
+- Showcase links (owner, 18 Dec 2026) are `/showcase/<name>/<code>`:
+  the page's name on levuche.page so the creator sees their own name in
+  the DM, then a 12-letter random code (no 0, 1, i, l, o). Only the code
+  opens the page; a name that isn't the page's now (address changed,
+  typo) redirects to the right one, and `/showcase/<code>` alone works
+  too. Links made before are 64-letter tokens and keep working, bare or
+  with the name in front. Both routes draw `src/app/showcase/showcase-view.tsx`
+  (`[token]/page.tsx` and `[token]/[code]/page.tsx`); both paths need
+  their headers in `next.config.ts`. Never make a link from the name
+  alone: an unclaimed page is private, and anyone could open it.
 - A showcase link's chat card (og and twitter tags in
-  `src/app/showcase/[token]/page.tsx`, words in `SHOWCASE_WORDS.card`) is
+  `src/app/showcase/showcase-view.tsx`, words in `SHOWCASE_WORDS.card`) is
   Levuche's own picture and line and never names the creator, with no
   `og:url`. If a sent link shows another site's card, look at the message
   first: a chat app makes one card per message, from the first web address

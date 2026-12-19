@@ -35,7 +35,12 @@ import {
 } from './showcase-store.ts';
 import { copyableShowcase, copyShowcase } from './showcase-copy.ts';
 import { keepPicture, type FileBucket } from './files.ts';
-import { FOREVER } from './showcase.ts';
+import {
+  FOREVER,
+  hashShareToken,
+  newShareToken,
+  showcaseLinkPath,
+} from './showcase.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-showcase-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -113,7 +118,12 @@ test('a showcase opens only at its share link, which doesn’t end', async () =>
     token: first.token,
     endsAt: FOREVER,
     permanent: false,
+    handle: 'maya',
   });
+  // A new link is a short code, with the page's name beside it, so the
+  // link reads /showcase/maya/<code> (owner, 18 Dec 2026).
+  assert.match(first.token, /^[2-9a-hjkmnp-z]{12}$/);
+  assert.equal(first.handle, 'maya');
 
   // A new link turns the older one off: one working link at a time.
   const later = new Date(now.getTime() + 1000);
@@ -128,6 +138,8 @@ test('a showcase opens only at its share link, which doesn’t end', async () =>
 
   // Unknown and malformed tokens open nothing.
   assert.equal(await showcaseByToken(db, 'a'.repeat(64), now), null);
+  assert.equal(await showcaseByToken(db, 'k7p2qx9m4tab', now), null);
+  assert.equal(await showcaseByToken(db, 'maya', now), null);
   assert.equal(await showcaseByToken(db, '../etc', now), null);
 
   const [row] = (await showcases(db, later)).filter(
@@ -151,6 +163,43 @@ test('a showcase opens only at its share link, which doesn’t end', async () =>
   assert.ok(again && (await showcaseByToken(db, again.token, later)));
   // Never on a page that isn't a showcase.
   assert.equal(await turnOffShowcaseLinks(db, 'no-such-site'), 0);
+});
+
+test('a link made before named links still opens its showcase (18 Dec 2026)', async () => {
+  const { site } = await page('ws-show-old', 'old-link');
+  assert.equal(
+    await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' }),
+    'made'
+  );
+  // A link as they were made before: a 64-letter token, kept beside its
+  // hash, as the 27 sent on 18 Dec 2026 were.
+  const token = newShareToken();
+  await db
+    .prepare(
+      `INSERT INTO showcase_links (token_hash, site_id, made_by, ends_at, token)
+       VALUES (?1, ?2, 'staff1', ?3, ?4)`
+    )
+    .bind(await hashShareToken(token), site.id, FOREVER, token)
+    .run();
+  const found = await showcaseByToken(db, token);
+  assert.equal(found?.handle, 'old-link');
+  // Copying the working link again keeps it, now with the page's name, so
+  // /showcase/old-link/<token> opens the same page as /showcase/<token>.
+  assert.deepEqual(await currentShowcaseLink(db, site.id), {
+    token,
+    endsAt: FOREVER,
+    permanent: false,
+    handle: 'old-link',
+  });
+  assert.equal(
+    showcaseLinkPath(token, found?.handle),
+    `/showcase/old-link/${token}`
+  );
+  // Only a new link turns it off.
+  const fresh = await shareShowcase(db, site.id, 'staff1');
+  assert.ok(fresh && fresh.token.length === 12);
+  assert.equal(await showcaseByToken(db, token), null);
+  assert.ok(await showcaseByToken(db, fresh.token));
 });
 
 test('a showcase can’t be published, and a published page can’t be one', async () => {

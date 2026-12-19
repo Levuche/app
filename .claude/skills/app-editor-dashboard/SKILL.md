@@ -709,6 +709,15 @@ so Home still draws when stats can't be read.
 - A Link that opens a slow screen (the shell's places, first steps) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
+- Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,
+  owner and admins only (`allows('seeSales')`; money notices, docs/ROLES.md):
+  `section[data-selling-notice="dispute"]` "A buyer disputed an order"
+  (link "See your orders", `/selling/orders`) and
+  `section[data-selling-notice="payout-failed"]` "Stripe couldn’t pay you
+  out" (link "See your payouts", `/selling/payouts`), words in
+  `CREATOR_SELLING_WORDS.homeNotices`. Read by `sellingNotices`
+  (`src/lib/selling-events.ts`) from Buildbase's events; a failed read
+  draws Home without them. e2e: `selling-events.spec.ts`.
 - Seller terms change card (#198, `terms-change.tsx`), editors only, first
   in the left column: `section[data-terms-change=<version>]` "Seller terms
   change on [date]" (after the date "Seller terms changed on [date]"), a
