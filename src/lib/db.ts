@@ -15,6 +15,8 @@ import {
   withoutChanges,
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
+import { KEPT_VERSION_SQL } from './versions-kept.ts';
+import { UI_VERSION } from './ui-version.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
@@ -302,6 +304,11 @@ export interface VersionInfo {
   publishedAt: string;
   /** The policy versions it shows (#10), in footer order. */
   policies: { title: string; number: number }[];
+  /**
+   * One of the last ten versions or the live one (KEPT_VERSIONS, #1201):
+   * it keeps its pictures and can go live again. Older ones can't.
+   */
+  canGoBack: boolean;
 }
 
 /** True while the draft differs from what visitors see (or nothing is live). */
@@ -931,16 +938,19 @@ export function siteStore(
     },
 
     /**
-     * Adds a block at the end of a page. Null when the page isn't this
-     * workspace's or already holds MAX_BLOCKS.
+     * Adds a block with its settings, at the end of a page or at `at` in its
+     * reading order (from 0; clamped to the page), all in one batch (#1184):
+     * the section is saved filled in and in its place, or not at all. Null
+     * when the page isn't this workspace's or already holds MAX_BLOCKS.
      */
     async addBlock(
       pageId: string,
       type: string,
-      props: Record<string, unknown>
+      props: Record<string, unknown>,
+      at?: number
     ): Promise<Block | null> {
       const id = crypto.randomUUID();
-      const { meta } = await db
+      const insert = db
         .prepare(
           `INSERT INTO blocks (id, page_id, type, props, position)
            SELECT ?3, p.id, ?4, ?5, coalesce(
@@ -948,9 +958,29 @@ export function siteStore(
            FROM pages p WHERE p.id = ?2 AND p.${OWN_SITE}
            AND (SELECT count(*) FROM blocks WHERE page_id = p.id) < ?6`
         )
-        .bind(workspaceId, pageId, id, type, JSON.stringify(props), MAX_BLOCKS)
-        .run();
-      if (meta.changes === 0) return null;
+        .bind(workspaceId, pageId, id, type, JSON.stringify(props), MAX_BLOCKS);
+      if (at === undefined || !Number.isFinite(at)) {
+        const { meta } = await insert.run();
+        if (meta.changes === 0) return null;
+      } else {
+        const ids = (await this.blocks(pageId)).map((b) => b.id);
+        ids.splice(Math.max(0, Math.min(ids.length, Math.trunc(at))), 0, id);
+        // Numbers the page around the new block only if it went in.
+        const [added] = await db.batch([
+          insert,
+          ...ids.map((one, position) =>
+            db
+              .prepare(
+                `UPDATE blocks SET position = ?4 WHERE id = ?3 AND page_id = ?2
+                 AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})
+                 AND position != ?4
+                 AND EXISTS (SELECT 1 FROM blocks WHERE id = ?5)`
+              )
+              .bind(workspaceId, pageId, one, position, id)
+          ),
+        ]);
+        if (added.meta.changes === 0) return null;
+      }
       return (await this.blocks(pageId)).find((b) => b.id === id) ?? null;
     },
 
@@ -1216,8 +1246,8 @@ export function siteStore(
           const [inserted] = await db.batch([
             db
               .prepare(
-                `INSERT INTO versions (site_id, number, snapshot, note, published_by)
-                 SELECT id, ?3, ?4, ?5, ?6 FROM sites
+                `INSERT INTO versions (site_id, number, snapshot, note, published_by, ui_version)
+                 SELECT id, ?3, ?4, ?5, ?6, ?7 FROM sites
                  WHERE id = ?2 AND workspace_id = ?1 AND status IN ${PUBLISHABLE}
                  AND showcase_for IS NULL`
               )
@@ -1227,7 +1257,8 @@ export function siteStore(
                 number,
                 JSON.stringify(snapshot),
                 note,
-                publishedBy
+                publishedBy,
+                UI_VERSION
               ),
             db
               .prepare(
@@ -1294,7 +1325,8 @@ export function siteStore(
         db
           .prepare(
             `SELECT v.number, v.note, v.published_by AS publishedBy,
-             v.published_at AS publishedAt FROM versions v
+             v.published_at AS publishedAt,
+             ${KEPT_VERSION_SQL} AS canGoBack FROM versions v
              JOIN sites s ON s.id = v.site_id
              WHERE v.site_id = ?2 AND s.workspace_id = ?1
              ORDER BY v.number DESC`
@@ -1321,9 +1353,15 @@ export function siteStore(
           ...(shown.get(pin.version) ?? []),
           { title: pin.title, number: pin.number },
         ]);
-      return (versions.results as Omit<VersionInfo, 'policies'>[]).map(
-        (version) => ({ ...version, policies: shown.get(version.number) ?? [] })
-      );
+      return (
+        versions.results as (Omit<VersionInfo, 'policies' | 'canGoBack'> & {
+          canGoBack: number;
+        })[]
+      ).map((version) => ({
+        ...version,
+        canGoBack: Boolean(version.canGoBack),
+        policies: shown.get(version.number) ?? [],
+      }));
     },
 
     /**
@@ -1357,13 +1395,21 @@ export function siteStore(
           const [inserted] = await db.batch([
             db
               .prepare(
-                `INSERT INTO versions (site_id, number, snapshot, note, published_by)
-                 SELECT s.id, ?3, v.snapshot, ?5, ?6 FROM sites s
+                `INSERT INTO versions (site_id, number, snapshot, note, published_by, ui_version)
+                 SELECT s.id, ?3, v.snapshot, ?5, ?6, ?7 FROM sites s
                  JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
                  WHERE s.id = ?2 AND s.workspace_id = ?1 AND s.live_version = ?4
                  AND s.status IN ('live', 'offline')`
               )
-              .bind(workspaceId, siteId, number, live, note, publishedBy),
+              .bind(
+                workspaceId,
+                siteId,
+                number,
+                live,
+                note,
+                publishedBy,
+                UI_VERSION
+              ),
             db
               .prepare(
                 `INSERT INTO version_policies (site_id, version, policy_id, policy_version_id)
@@ -1419,7 +1465,8 @@ export function siteStore(
 
     /**
      * Makes an older (or newer) version the live one. The draft stays as it
-     * is. False when there's no such version or the site can't change.
+     * is. False when there's no such version, it is too old to keep its
+     * pictures (KEPT_VERSIONS, #1201), or the site can't change.
      */
     async rollback(siteId: string, number: number) {
       const { meta } = await db
@@ -1427,7 +1474,8 @@ export function siteStore(
           `UPDATE sites SET live_version = ?3,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND workspace_id = ?1 AND status IN ('live', 'offline')
-           AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+           AND EXISTS (SELECT 1 FROM versions v
+             WHERE v.site_id = ?2 AND v.number = ?3 AND ${KEPT_VERSION_SQL})`
         )
         .bind(workspaceId, siteId, number)
         .run();

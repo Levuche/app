@@ -10,6 +10,14 @@
 // about 4% smaller than the original, so it spent a free resize for almost
 // nothing.
 
+import type { D1Database } from '@cloudflare/workers-types';
+
+/** An uploaded picture's own width and height, in px. */
+export interface PictureSize {
+  width: number;
+  height: number;
+}
+
 /** The widths a picture is offered at, smallest first. */
 export const PICTURE_WIDTHS = [400, 800] as const;
 
@@ -73,4 +81,40 @@ export function pictureSrcSet(src: string, width: number): string {
     ...smaller.map((each) => `${widthUrl(src, each)} ${each}w`),
     `${src} ${width}w`,
   ].join(', ');
+}
+
+/**
+ * The width and height of each of `ids`, read in one query per 100, from
+ * the nearest read replica where there is one. Empty when the database
+ * can't say: the page is then drawn without them, as before.
+ */
+export async function pictureSizes(
+  db: D1Database,
+  ids: readonly string[]
+): Promise<Map<string, PictureSize>> {
+  const sizes = new Map<string, PictureSize>();
+  if (ids.length === 0) return sizes;
+  try {
+    const reader =
+      (
+        db as D1Database & {
+          withSession?: (constraint: string) => Pick<D1Database, 'prepare'>;
+        }
+      ).withSession?.('first-unconstrained') ?? db;
+    // D1 takes up to 100 values in one statement.
+    for (let at = 0; at < ids.length; at += 100) {
+      const some = ids.slice(at, at + 100);
+      const { results } = await reader
+        .prepare(
+          `SELECT id, width, height FROM files WHERE id IN (${some.map((_, n) => `?${n + 1}`).join(', ')})`
+        )
+        .bind(...some)
+        .all<{ id: string; width: number; height: number }>();
+      for (const row of results)
+        sizes.set(row.id, { width: row.width, height: row.height });
+    }
+  } catch (error) {
+    console.error('Picture sizes were not read', error);
+  }
+  return sizes;
 }

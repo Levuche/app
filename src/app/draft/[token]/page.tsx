@@ -10,6 +10,7 @@ import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
 import { newestPolicies, privacyPolicyLink } from '@/lib/policy-pins';
 import { database } from '@/lib/sites';
+import { pagePictureSizes } from '@/lib/sized-pictures';
 
 type Props = {
   params: Promise<{ token: string }>;
@@ -53,7 +54,11 @@ export default async function DraftPreview({ params, searchParams }: Props) {
   const found = await draftByPreviewToken(db, token);
   const home = found?.draft.pages.find((page) => page.path === '');
   if (!found || !home) notFound();
-  const policies = await newestPolicies(db, found.siteId);
+  const [policies, pictures] = await Promise.all([
+    newestPolicies(db, found.siteId),
+    // Each uploaded picture's size and smaller copies, as live (#1202).
+    pagePictureSizes(db, home.blocks),
+  ]);
   // The creator's Privacy policy, under each form and sign-up (#10).
   const privacy = privacyPolicyLink(
     policies,
@@ -74,11 +79,13 @@ export default async function DraftPreview({ params, searchParams }: Props) {
           forVisitors: true,
           states,
           privacy,
+          pictures,
         })}
         overlays={pageOverlaySheets(home.blocks, {
           forVisitors: true,
           states,
           privacy,
+          pictures,
         })}
         frame={home.frame}
         theme={designTheme(readDesign(found.draft.theme))}

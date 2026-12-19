@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0043, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0057, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -64,6 +64,7 @@ payment details.
 | `0054_agent_footer_changes`   | app#1171. `agent_changes` made again (as in 0015, keeping `discarded_at` from 0045) with one more kind, `footer`: the site's own footer, from `set_footer` (`page_id` is home's). It was noted as `policy`, so Publish called it Policy links and a discard of the Footer part left the line standing. `agentPart` maps it to `PART.footer()`, and `agentChangesOf` sets it aside when the footer is discarded. Rows noted as `policy` before stay as they are.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `0055_selling_events`         | #351. `selling_events` (Buildbase `evt_` id as key, `event` CHECKed to `SELLING_EVENTS` in `src/lib/selling-events.ts`, `event_at` Buildbase's time, `site_id` no FK, `order_id`, `payout_id`, `seller_id`, `state` one lower-case word, `outcome` `recorded`/`no-site`; insert-only by trigger). Never the buyer. Purge keeps it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `0057_version_ui`             | app#1177. `versions.ui_version`: the @levuche/ui a version went out with (`UI_VERSION`, `src/lib/ui-version.ts`), written by `publish` and `republish`; NULL before. See the app-sites skill, Sample page drawings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -297,8 +298,14 @@ address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, t
 checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
 metadata out, room left). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
-version, theme or discarded draft that can still be put back names
-(app#1061), and anything under an hour old). `keptFiles(db,
+kept version, theme, report's copy or discarded draft that can still be
+put back names (app#1061), and anything under an hour old). Only the
+last `KEPT_VERSIONS` (10) versions and the live one are kept
+(`src/lib/versions-kept.ts`, #1201): `KEPT_VERSION_SQL` is the one rule,
+used by `sweepFiles`, `versions()` (`canGoBack`) and `rollback`, which
+refuses an older one. Version rows are never deleted (`version_policies`,
+`version_sales` and reports point at them), so an old version stays in
+the list as "Too old to go back to". `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one
 uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.

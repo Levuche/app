@@ -25,6 +25,7 @@ import {
 import { inspiredSource } from './inspired.ts';
 import { keepCode, keptCode } from './affiliate-codes.ts';
 import { starterBlocks } from './starter.ts';
+import { UI_VERSION } from './ui-version.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-db-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -267,6 +268,61 @@ test('blocks are added, changed, moved and removed in order', async () => {
   );
 });
 
+test('a block goes in filled in and in its place, in one batch (#1184)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-add-at' });
+  const site = await store.create('add-at', starterBlocks('Add at'));
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const order = async () =>
+    (await store.blocks(home.id)).map((b) => [b.type, b.position]);
+
+  const copy = await store.addBlock(home.id, 'text-block', { text: 'Copy' }, 1);
+  assert.ok(copy);
+  assert.deepEqual(copy.props, { text: 'Copy' });
+  assert.equal(copy.position, 1);
+  assert.deepEqual(await order(), [
+    ['creator-header', 0],
+    ['text-block', 1],
+    ['social-icons', 2],
+    ['link-list', 3],
+  ]);
+  // Past the end goes to the end; 0 goes first.
+  assert.ok(await store.addBlock(home.id, 'spacer', {}, 99));
+  assert.ok(await store.addBlock(home.id, 'quote-block', {}, 0));
+  assert.deepEqual(
+    (await order()).map(([type]) => type),
+    [
+      'quote-block',
+      'creator-header',
+      'text-block',
+      'social-icons',
+      'link-list',
+      'spacer',
+    ]
+  );
+
+  // Another workspace adds nothing and moves nothing.
+  const theirs = siteStore(db, { workspaceId: 'ws-add-at-theirs' });
+  const before = await order();
+  assert.equal(await theirs.addBlock(home.id, 'text-block', {}, 0), null);
+  assert.deepEqual(await order(), before);
+});
+
+test('a full page takes no block in its middle and keeps its order', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-full-at' });
+  const site = await store.create('full-at');
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  for (let i = 0; i < MAX_BLOCKS; i++)
+    assert.ok(await store.addBlock(home.id, 'text-block', { text: `${i}` }));
+  const before = (await store.blocks(home.id)).map((b) => [b.id, b.position]);
+  assert.equal(await store.addBlock(home.id, 'text-block', {}, 2), null);
+  assert.deepEqual(
+    (await store.blocks(home.id)).map((b) => [b.id, b.position]),
+    before
+  );
+});
+
 test("one workspace can't change another's blocks", async () => {
   const mine = siteStore(db, { workspaceId: 'ws-blocks-mine' });
   const theirs = siteStore(db, { workspaceId: 'ws-blocks-theirs' });
@@ -383,6 +439,15 @@ test('publishing makes numbered versions, and rolling back keeps the draft', asy
   assert.equal(hasDraftChanges(site), true);
 
   assert.equal(await store.publish(site.id, 'user-1', 'First'), 1);
+  // Each version keeps the ui it went out with (app#1177).
+  const drawnWith = await db
+    .prepare(
+      'SELECT ui_version AS ui FROM versions WHERE site_id = ?1 AND number = 1'
+    )
+    .bind(site.id)
+    .first<{ ui: string }>();
+  assert.equal(drawnWith?.ui, UI_VERSION);
+  assert.match(UI_VERSION, /^\d+\.\d+\.\d+/);
   let now = await store.get(site.id);
   assert.ok(now);
   assert.equal(now.status, 'live');
