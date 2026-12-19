@@ -2231,31 +2231,19 @@ as selling only once it's linked to a real product (`sellsProduct` in
 and no product brings no reminder. It never hides Publish.
 
 `ExampleLeftovers` (`src/components/example-leftovers.tsx`, #583) is the
-second note in the same spot on Publish, for people who can publish, and
-in the editor's Publish sheet above the note field: the sections that still
-show the content of the example the page began as, each with "Change
-<section>" (a link to `edit?block=<id>` on the screen, a button that closes
-the sheet and opens the section in the editor; six listed, then "And N more
-sections."). A page doesn't keep which example it was copied from, so the
-list is read from the settings alone:
-
-- `src/lib/example-leftovers.ts` (server only: it reads every example)
-  builds the sentences and links that are word for word an example's;
-  `exampleLeftovers(draft)` is the Publish screen's list and
-  `publish_site`'s `example_content`, `pageSample(blocks)` hands the editor
-  the few found on its page (`publishing.sample`).
-- `src/lib/sample-content.ts` (light, the editor's) does the check:
-  `pictures` under levuche.com's `/examples/`, `links` to example.com, to
-  the sample phone number or one of the known links (an example's profiles,
-  its sample video), and `words` that are a known sentence (25 characters
-  or more, so a label like "Join the newsletter" is never counted) or map
-  address. `leftoverSections(blocks, known)` makes the list from the
-  editor's sections as they are now.
-
-Never import `example-leftovers.ts` from a client file (it would ship every
-example to the browser), never add the note to `publishProblems` (it's a
-reminder like the Privacy one), and when ui adds a new kind of sample
-content to its examples, add it to `sample-content.ts`.
+second note in the same spot on Publish, for people who can publish: the
+sections that still show the content of the example the page began as, each
+with a "Change <section>" link to `edit?block=<id>` (six listed, then "And
+N more sections."). `exampleLeftovers(draft)` in
+`src/lib/example-leftovers.ts` finds them from the settings alone (a page
+doesn't keep which example it was copied from): `pictures` under
+levuche.com's `/examples/`, `links` to example.com, to the sample phone
+number or word for word an example's link (its profiles, its sample video),
+and `words` that are word for word an example's sentence (25 characters or
+more, so a label like "Join the newsletter" is never counted) or its map
+address. `publish_site` gives agents the same list as `example_content`. It
+is a reminder like the Privacy one: never add it to `publishProblems`, and
+when ui adds a new kind of sample content to its examples, add it here.
 
 ## Publish (`/sites/[workspaceId]/publish`)
 

@@ -10,7 +10,6 @@ import { currentSessionId } from '@/lib/buildbase';
 import { agentsOn, buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
-import { pageSample } from '@/lib/example-leftovers';
 import { siteAddress } from '@/lib/handle';
 import { appUrl } from '@/lib/site';
 import { keptFiles } from '@/lib/files';
@@ -199,7 +198,6 @@ export default async function EditPage({ params, searchParams }: Props) {
               policies,
               byAgents: agentChanges.length > 0,
               teammates,
-              sample: pageSample(blocks),
               selling,
             }}
           />

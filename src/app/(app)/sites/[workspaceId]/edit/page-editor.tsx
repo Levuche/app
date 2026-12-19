@@ -44,7 +44,6 @@ import {
 } from '@/components/app-icons';
 import { ScreenHeader, TopBarActions } from '@/components/app-ui/screen-header';
 import { CreatorPage } from '@/components/creator-page';
-import { ExampleLeftovers } from '@/components/example-leftovers';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
@@ -115,7 +114,6 @@ import {
   ownFiles,
 } from '@/lib/publish';
 import { panelOfPath, type Panel } from '@/lib/setting-panels';
-import { leftoverSections } from '@/lib/sample-content';
 import { galleryUrl } from '@/lib/site';
 import { sectionHelpHref } from '@/lib/section-help';
 import type { PackShown } from '@/lib/packs';
@@ -298,12 +296,6 @@ export type Publishing = {
    * (#437). Publishing isn't blocked by it.
    */
   teammates: string | null;
-  /**
-   * The sentences and links on the page that are word for word an
-   * example's (#583, pageSample), to say which sections still show an
-   * example's content as they're changed. A note, never a block.
-   */
-  sample: { words: string[]; links: string[] };
   /**
    * What the selling checks compare the page with (#192), read on the
    * server when the page sells or has pack sections; null otherwise, or
@@ -1813,12 +1805,6 @@ export function PageEditor({
       : []),
     ...designProblems(design),
   ];
-  // The sections that still show the content of the example the page began
-  // as (#583), as they are now: the Publish screen's note, never a block.
-  const leftovers = leftoverSections(blocks, {
-    words: new Set(publishing.sample.words),
-    links: new Set(publishing.sample.links),
-  });
   const { published, paid, status } = publishing;
   // The selling checks on the sections as they are now: `free` for a page
   // of free sections, which shows nothing of them.
@@ -2835,14 +2821,6 @@ export function PageEditor({
                 <SellingSummary
                   check={sellingCheck}
                   workspaceId={workspaceId}
-                />
-                <ExampleLeftovers
-                  sections={leftovers}
-                  workspaceId={workspaceId}
-                  onOpenSection={(id) => {
-                    publishSheet.current?.close();
-                    showSettings(id);
-                  }}
                 />
                 <PolicyPins
                   workspaceId={workspaceId}
