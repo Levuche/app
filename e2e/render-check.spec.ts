@@ -83,8 +83,12 @@ test('sample pages draw as the last release drew them', async ({
     live
       .map(
         ({ id, handle, snapshot }) =>
-          `INSERT INTO sites (id, workspace_id, status, live_version)
-           VALUES (${quoted(id)}, ${quoted(id)}, 'live', 1);
+          // Selling on, as every new page starts (src/lib/db.ts): the
+          // column's own default is off, which would list each sample under
+          // /staff's "Selling off" with a button too wide for a phone, and
+          // e2e/staff-stats.spec.ts shares this database.
+          `INSERT INTO sites (id, workspace_id, status, live_version, selling_allowed)
+           VALUES (${quoted(id)}, ${quoted(id)}, 'live', 1, 1);
          INSERT INTO handles (handle, site_id, kind)
            VALUES (${quoted(handle)}, ${quoted(id)}, 'site');
          INSERT INTO versions (site_id, number, snapshot, published_by)
