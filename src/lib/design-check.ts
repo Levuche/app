@@ -180,6 +180,16 @@ function headerFindings(
       what: `The photo's file is ${width}px wide, drawn at ${photo}px: it looks soft on a phone's sharp screen.`,
       fix: `Ask the creator for a bigger photo (at least ${photo * 2}px) and upload it with upload_picture.`,
     });
+  // Search engines and AI answers read who the creator is from words on
+  // the page, not from their photo (Google's AI features guide, Bing).
+  if (!text(props.tagline).trim())
+    found.push({
+      ...where,
+      kind: 'no-intro-line',
+      severity: 'medium',
+      what: 'The top of the page has no line saying who the creator is and what they offer: visitors, search engines and AI answers have only the name to go on.',
+      fix: 'update_section with a tagline in the creator’s words, as "Custom cookies and cakes in Austin".',
+    });
   const ring = text(props.wordRing).trim();
   if (!ring) return found;
   if (TRAILING_SEPARATOR.test(ring))
@@ -338,6 +348,23 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
       found.push(...contentFindings(block, page.path));
     }
   found.push(...languageFinding(input.design, input.pages));
+  // The creator's own profiles become the page's sameAs, which ties it to
+  // them in search and AI answers (sites/src/structured-data.ts).
+  const hasProfiles = input.pages.some((page) =>
+    page.blocks.some(
+      (block) =>
+        block.type === 'social-icons' &&
+        [...objectsIn(block.props)].some(({ one }) => text(one.href).trim())
+    )
+  );
+  if (input.pages.length && !hasProfiles)
+    found.push({
+      kind: 'no-own-profiles',
+      severity: 'low',
+      path: '',
+      what: 'The page links to none of the creator’s own profiles, so search engines and AI answers can’t tie it to their Instagram or YouTube.',
+      fix: 'add_section social-icons with the creator’s own profile links.',
+    });
   if (!input.design.look)
     found.push({
       kind: 'starting-look',

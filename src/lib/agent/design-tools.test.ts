@@ -1456,6 +1456,7 @@ test('check_design reads the draft, names each problem with its fix, and reads o
   // wide file, and ring words that end with a dot.
   const header = await store().addBlock(home.id, 'creator-header', {
     name: 'Maya',
+    tagline: 'Pots and glazes from my studio in Pune.',
     avatar: fileUrl(appUrl, KEPT),
     wordRing: 'Pots • Glazes • Classes • Studio days •',
   });
@@ -1501,6 +1502,7 @@ test('check_design reads the draft, names each problem with its fix, and reads o
   // Fixed as it says, those findings go.
   await store().updateBlock(header.id, {
     name: 'Maya',
+    tagline: 'Pots and glazes from my studio in Pune.',
     avatar: fileUrl(appUrl, KEPT),
     avatarSize: 136,
     wordRing: 'Pots • Glazes • Classes • Studio days',

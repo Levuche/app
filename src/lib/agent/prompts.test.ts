@@ -69,8 +69,18 @@ test('build_my_page and the levuche instructions leave selling steps to the crea
 });
 
 test('build_my_page and the levuche instructions ask for the design check before publish', async () => {
-  const { DESIGN_GUIDANCE, LEVUCHE_INSTRUCTIONS } =
-    await import('./prompts.ts');
+  const {
+    ACCESS_GUIDANCE,
+    DESIGN_GUIDANCE,
+    LEVUCHE_INSTRUCTIONS,
+    SEARCH_GUIDANCE,
+  } = await import('./prompts.ts');
+  assert.ok(LEVUCHE_INSTRUCTIONS.includes(ACCESS_GUIDANCE));
+  for (const rule of [/alt/, /captions/, /colour alone/, /language/, /flash/])
+    assert.match(ACCESS_GUIDANCE, rule);
+  assert.ok(LEVUCHE_INSTRUCTIONS.includes(SEARCH_GUIDANCE));
+  for (const rule of [/tagline/, /sameAs/, /affiliate/, /set_sharing/])
+    assert.match(SEARCH_GUIDANCE, rule);
   const prompt = (await get({ about: 'A page for my bakery.' })).messages[0]
     .content.text;
   assert.ok(LEVUCHE_INSTRUCTIONS.includes(DESIGN_GUIDANCE));
@@ -85,6 +95,8 @@ test('build_my_page and the levuche instructions ask for the design check before
   await import('../../test/load-ui.ts');
   const { agentTools } = await import('./catalog.ts');
   const served = new Set(agentTools.map((tool) => tool.name));
-  for (const name of DESIGN_GUIDANCE.match(/\b[a-z]+_[a-z_]+\b/g) ?? [])
+  for (const name of `${DESIGN_GUIDANCE} ${SEARCH_GUIDANCE}`.match(
+    /\b[a-z]+_[a-z_]+\b/g
+  ) ?? [])
     assert.ok(served.has(name), `${name} is not a served tool`);
 });

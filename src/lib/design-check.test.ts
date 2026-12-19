@@ -11,13 +11,25 @@ const { readDesign } = await import('./design.ts');
 const header = (props: Record<string, unknown>) => ({
   id: 'h1',
   type: 'creator-header',
-  props: { name: 'Pratiksha', avatar: 'https://app.example/files/x', ...props },
+  props: {
+    name: 'Pratiksha',
+    avatar: 'https://app.example/files/x',
+    tagline: 'Software engineer sharing tech and AI.',
+    ...props,
+  },
 });
 const textBlock = (tag: Record<string, unknown>) => ({
   id: 't1',
   type: 'text-block',
   props: { text: 'I’m a software engineer.', tag },
 });
+const social = {
+  id: 's0',
+  type: 'social-icons',
+  props: {
+    links: [{ href: 'https://instagram.example/p', label: 'Instagram' }],
+  },
+};
 const kinds = (input: Parameters<typeof checkDesign>[0]) =>
   checkDesign(input).map((one) => `${one.severity} ${one.kind}`);
 
@@ -77,6 +89,7 @@ test('the same page fixed as the trial fixed it has no high or medium finding', 
             wordRing: 'Tech • AI • Interviews • Experiences • Lifestyle',
           }),
           textBlock({ text: 'About me', place: 'above' }),
+          social,
         ],
       },
     ],
@@ -179,7 +192,7 @@ test('words a screen reader reads: vague links, file names as alt, the page lang
     ...naive,
     design: readDesign({ look: 'clean' }),
     shareTitle: 'x',
-    pages: [{ path: '', blocks }],
+    pages: [{ path: '', blocks: [...blocks, social] }],
   });
   const kindsOf = (input: Parameters<typeof checkDesign>[0]) =>
     checkDesign(input).map((one) => one.kind);
@@ -285,4 +298,46 @@ test('a name in its own colour that is too faint on the page is high (axe found 
   assert.equal(faint[0].severity, 'high');
   assert.equal(faint[0].section_id, 'h1');
   assert.deepEqual(at('#2d2616'), []);
+});
+
+test('who the creator is: an intro line and their own profiles, for search and AI answers', () => {
+  const base = {
+    ...naive,
+    design: readDesign({ look: 'clean' }),
+    shareTitle: 'x',
+  };
+  const bare = checkDesign({
+    ...base,
+    pages: [{ path: '', blocks: [header({ avatarSize: 136, tagline: '' })] }],
+  });
+  assert.ok(
+    bare.some(
+      (one) => one.kind === 'no-intro-line' && one.severity === 'medium'
+    )
+  );
+  assert.ok(
+    bare.some((one) => one.kind === 'no-own-profiles' && one.severity === 'low')
+  );
+  const full = checkDesign({
+    ...base,
+    pages: [{ path: '', blocks: [header({ avatarSize: 136 }), social] }],
+  });
+  assert.deepEqual(
+    full.map((one) => one.kind).filter((kind) => /intro|profiles/.test(kind)),
+    []
+  );
+  // An icon row with no links yet doesn't count.
+  const empty = checkDesign({
+    ...base,
+    pages: [
+      {
+        path: '',
+        blocks: [
+          header({ avatarSize: 136 }),
+          { ...social, props: { links: [] } },
+        ],
+      },
+    ],
+  });
+  assert.ok(empty.some((one) => one.kind === 'no-own-profiles'));
 });

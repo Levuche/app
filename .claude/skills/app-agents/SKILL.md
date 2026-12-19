@@ -425,6 +425,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `ACCESS_GUIDANCE` holds the accessibility asks no check can read (alt
   meaning, captions, colour alone, language, flashing); the `levuche-page`
   agent skill (`agent-discovery.ts`) says the same in step 4.
+  `SEARCH_GUIDANCE` holds the creator's part of search and AI answers
+  (tagline, own profiles, sharing words, paid-link disclosure); the
+  platform's part is in sites/ (robots, sitemap, structured data).
   `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that
   check without a site or a save: `css` and `scope` (page or section), and
   answers `ok`, `characters`, `limit` and ui's `problems` by line.
