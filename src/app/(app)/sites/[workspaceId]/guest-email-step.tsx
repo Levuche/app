@@ -3,6 +3,7 @@
 import { type UseGuestUpgrade, useSaaSAuth } from '@buildbase/sdk/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { AccountTermsNote } from '@/components/account-terms-note';
 import { Button, TextField } from '@/components/app-ui';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import {
@@ -250,6 +251,7 @@ export function GuestEmailStep({
           {wait > 0 ? `${words.send} in ${wait}s` : words.send}
         </Button>
       )}
+      <AccountTermsNote />
     </form>
   );
 }

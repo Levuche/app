@@ -35,6 +35,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { changeLines } from '@/lib/change-lines';
 import { changesInWords } from '@/lib/draft-changes';
+import { exampleLeftovers } from '@/lib/example-leftovers';
 import { ago } from '@/lib/draft-saves';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
@@ -178,6 +179,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
+  // Made-up links and sample pictures an example left (#583): a warning
+  // for everyone on the team, never a fix that stops publishing.
+  const leftovers = draft ? exampleLeftovers(draft) : [];
   // Publishing needs SITE_PUBLISH (the owner, admins and editors).
   const editable = can(SITE_PUBLISH);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
@@ -464,6 +468,46 @@ export default async function PublishPage({ params, searchParams }: Props) {
           ) : (
             <>
               <PayoutsPaused check={check} workspaceId={workspaceId} />
+              {leftovers.length ? (
+                <section
+                  aria-labelledby="example-leftovers"
+                  data-example-leftovers
+                  className="flex flex-col gap-2"
+                >
+                  <h3
+                    id="example-leftovers"
+                    className="text-app-body m-0 font-semibold"
+                  >
+                    Still from an example
+                  </h3>
+                  <p className="m-0">
+                    These sections still hold an example&apos;s made-up links or
+                    sample pictures. You can publish anyway, but visitors will
+                    see them.
+                  </p>
+                  <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
+                    {leftovers.map((left) => (
+                      <li key={left.blockId} data-example-leftover>
+                        <StatusChip tone="draft">From an example</StatusChip>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="font-medium">{left.label}</span>
+                          <span className="text-lv-text-2 text-app-small">
+                            {left.what.join(' ')}
+                          </span>
+                        </span>
+                        {editable ? (
+                          <Link
+                            className={buttonClasses('outline', 'h-8 px-3')}
+                            href={`/sites/${workspaceId}/edit?block=${left.blockId}`}
+                          >
+                            Change {left.label.toLowerCase()}
+                          </Link>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
               <p className="m-0">
                 {site.liveVersion === null
                   ? 'Your page isn’t live yet. Publishing puts it at your link for anyone to see.'

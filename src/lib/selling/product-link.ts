@@ -1,7 +1,7 @@
 /*
  * Whether a section is linked to a real product: the one check for "does
- * this section sell", for every section, now and later (B4 of the Gui
- * Paulino clone test).
+ * this section sell", for every section, now and later (B4 of the reference
+ * page rebuild test).
  *
  * A section can sell when ui gives it a product setting (`type: 'product'`,
  * such as `sell`), at the top of its settings or inside a list item or a
