@@ -236,14 +236,23 @@ test('a fan tips from a preset, with a message only the owner sees', async ({
   await page.goto(`${buyUrl}?amount=200`);
   await expect(amount).toHaveValue('5.00');
 
-  // Under the least: the form again, and no checkout started.
+  // Under the least: the browser holds the press back (the box's min)...
   await amount.fill('2.00');
   await page.getByLabel('Your name').fill('Test Fan');
   await page.getByLabel('Your email').fill('fan@example.com');
   await page.getByLabel('Message (optional)').fill('Keep going');
-  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  const pressContinue = () =>
+    page.getByRole('button', { name: 'Continue to payment' }).click();
+  await pressContinue();
+  await expect(page).toHaveURL(`${buyUrl}?amount=200`);
+  // ...and sent anyway, the server answers with the form again and starts
+  // no checkout, as e2e/buy.spec.ts checks for a download.
+  await amount.evaluate((el: HTMLInputElement) => {
+    if (el.form) el.form.noValidate = true;
+  });
+  await pressContinue();
   await expect(page).toHaveURL(buyUrl);
-  await expect(main).toContainText('Pay at least $3.00.');
+  await expect(main).toContainText('Pay at least $3.');
   await expect(page.getByLabel('Message (optional)')).toHaveValue('Keep going');
   expect(await checkouts(request, id)).toEqual([]);
   expect(messagesKept(id)).toBe(0);
