@@ -27,7 +27,7 @@ export const checkDesignTool = defineMcpTool<never, AgentContext>({
   name: 'check_design',
   title: 'Check a page’s design',
   description:
-    'Checks the draft for design problems an agent often leaves behind: words that don’t read on their colour, the creator’s photo left small or blurry, words round the photo too small or ending in a doubled separator, a badge pinned over a section’s words, the page left in Levuche’s starting look, too many fonts, no title for sharing. Each finding has a severity (high, medium, low), where it is (path, section_id) and the tool and setting that fix it. Call it after building or changing a page and before publish_site, fix every high and medium finding, then call it again. Reads only.',
+    'Checks the draft for design problems an agent often leaves behind: words that don’t read on their colour, the creator’s photo left small or blurry, words round the photo too small or ending in a doubled separator, a badge pinned over a section’s words, a name in its own colour too faint to read, link words that don’t say where they go, a picture described by its file name, a page written in another alphabet but set to a Latin language, the page left in Levuche’s starting look, too many fonts, no title for sharing. Each finding has a severity (high, medium, low), where it is (path, section_id) and the tool and setting that fix it. Call it after building or changing a page and before publish_site, fix every high and medium finding, then call it again. Reads only.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
