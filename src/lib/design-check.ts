@@ -73,6 +73,7 @@ const TINY_RING_TEXT = 9;
 const TRAILING_SEPARATOR = /[•·●|\-–—/]\s*$/;
 
 const NORMAL_TEXT = 4.5;
+const LARGE_TEXT = 3;
 
 const num = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -139,11 +140,27 @@ function colourFindings(design: PageDesign): DesignFinding[] {
 function headerFindings(
   block: CheckedBlock,
   path: string,
-  pictureWidth: DesignCheckInput['pictureWidth']
+  pictureWidth: DesignCheckInput['pictureWidth'],
+  design: PageDesign
 ): DesignFinding[] {
   const found: DesignFinding[] = [];
   const where = { path, section_id: block.id, section_type: block.type };
   const props = block.props;
+  // The name in the creator's own colour (nameTint): the editor warns when
+  // it's faint but saves it, and a name the size of a heading needs 3:1.
+  const tint = text(props.nameTint);
+  for (const version of tint ? versionsOf(design) : []) {
+    const page = designColors(design, version).bg;
+    const ratio = page ? contrastRatio(tint, page) : null;
+    if (ratio !== null && ratio < LARGE_TEXT)
+      found.push({
+        ...where,
+        kind: 'low-contrast',
+        severity: 'high',
+        what: `The creator's name is ${round2(ratio)}:1 on the page; a name this size needs ${LARGE_TEXT}:1 to read.`,
+        fix: 'update_section with nameTint null (the page’s own colour) or a darker or lighter one.',
+      });
+  }
   const avatar = text(props.avatar);
   const photo = num(props.avatarSize, STARTING_PHOTO);
   if (avatar && photo < MIN_PHOTO)
@@ -314,7 +331,9 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
   for (const page of input.pages)
     for (const block of page.blocks) {
       if (block.type === 'creator-header')
-        found.push(...headerFindings(block, page.path, input.pictureWidth));
+        found.push(
+          ...headerFindings(block, page.path, input.pictureWidth, input.design)
+        );
       found.push(...badgeFinding(block, page.path));
       found.push(...contentFindings(block, page.path));
     }

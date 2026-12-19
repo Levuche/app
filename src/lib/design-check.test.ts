@@ -271,3 +271,18 @@ test('words a screen reader reads: vague links, file names as alt, the page lang
     []
   );
 });
+
+test('a name in its own colour that is too faint on the page is high (axe found 1.19:1 on dev)', () => {
+  const at = (nameTint: string) =>
+    checkDesign({
+      ...naive,
+      design: readDesign({ look: 'clean' }),
+      shareTitle: 'x',
+      pages: [{ path: '', blocks: [header({ avatarSize: 136, nameTint })] }],
+    }).filter((one) => one.kind === 'low-contrast');
+  const faint = at('#e8e4dc');
+  assert.equal(faint.length, 1);
+  assert.equal(faint[0].severity, 'high');
+  assert.equal(faint[0].section_id, 'h1');
+  assert.deepEqual(at('#2d2616'), []);
+});
