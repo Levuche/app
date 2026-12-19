@@ -62,7 +62,7 @@ test('an agent can set each kind on a card', () => {
     { type: 'stack', covers: FAN.covers },
     { type: 'picture', src: 'https://example.com/cover.jpg', alt: 'Cover' },
     { type: 'icon', icon: '📦', place: 'end', size: 'sm' },
-    { type: 'photo', name: 'Gui Paulino', live: true },
+    { type: 'photo', name: 'Grey Pine', live: true },
   ];
   for (const type of CARDS)
     for (const media of kinds)

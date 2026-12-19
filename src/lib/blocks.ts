@@ -279,7 +279,7 @@ const LOOK_NAMES = [
   'tag',
   'presence',
   'headingFont',
-  // A section's own colour for words set apart (the Gui Paulino rebuild).
+  // A section's own colour for words set apart (the reference page rebuild).
   'highlightColor',
   'hideOn',
   'overlay',
