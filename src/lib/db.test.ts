@@ -2,7 +2,6 @@
 // prove that one workspace can't read or change another's rows.
 // Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,26 +25,14 @@ import { inspiredSource } from './inspired.ts';
 import { keepCode, keptCode } from './affiliate-codes.ts';
 import { starterBlocks } from './starter.ts';
 import { UI_VERSION } from './ui-version.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-db-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

@@ -4,7 +4,6 @@
 // C10, B7 to B9). Run with `npm test`. Test data is made up: no real
 // creator is named here.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,26 +28,14 @@ import {
 import { createLead, getLead, listLeads, setStatus } from './lead-store.ts';
 import type { LeadActor } from './leads.ts';
 import { finishClaim, startClaim } from './showcase-store.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-lead-pages-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
