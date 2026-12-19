@@ -21,6 +21,7 @@ import { showcaseByToken } from '@/lib/showcase-store';
 import { undoable } from '@/lib/showcase-takedowns';
 import { site } from '@/lib/site';
 import { database } from '@/lib/sites';
+import { pagePictureSizes } from '@/lib/sized-pictures';
 import { getUser } from '@/lib/buildbase';
 import { isStaff } from '@/lib/staff';
 import { UNDO_MINUTES } from '@/lib/showcase';
@@ -210,12 +211,14 @@ export async function ShowcaseView({
   const blocks = home.blocks.filter(
     (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
   );
+  // Each uploaded picture's size and smaller copies, as on a live page (#1202).
+  const pictures = await pagePictureSizes(await database(), blocks);
 
   return (
     <>
       <CreatorPage
-        blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
-        overlays={pageOverlaySheets(blocks, { forVisitors: true })}
+        blocks={pageBlocks(blocks, undefined, { forVisitors: true, pictures })}
+        overlays={pageOverlaySheets(blocks, { forVisitors: true, pictures })}
         frame={home.frame}
         // Where each section sits on each screen, as on the live page.
         layouts={home.layouts as PageLayouts}

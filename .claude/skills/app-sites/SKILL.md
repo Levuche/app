@@ -329,6 +329,15 @@ held by `form-action`.
   (`version_sales` JOIN `sale_confirmations`, `versionSales`). The live page
   draws a section on sale (with its price and a Buy link to `/buy`) only
   when it's pinned; otherwise ui's not-on-sale state.
+- The two selling sections draw differently (#1192): Featured product as
+  ui's `FeaturedPack` (`onSale`/`notOnSale` in `page-blocks.tsx`), Product
+  in a list as ui's compact `PackRow` (`packRowProps` in
+  `src/lib/selling/pack-row.ts`). PackRow shows its buy link only with
+  `sell`, and the app never puts the product on the page, so it gets the
+  stand-in `ROW_SELLS`: on sale with `buyHref` (BuyLink), in the editor
+  with `renderBuy` drawing a button that does nothing. The stand-in's ids
+  never reach the HTML (`pack-row.test.ts`). Never draw `pack-row` as a
+  `FeaturedPack` again: the editor names them as two sections.
 - Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
   `sites.selling_allowed`), then Buildbase's item (`items.get` with a
   session from `token.exchange` of the org key, kept until a minute before
@@ -556,6 +565,21 @@ CSP, and keep it true in the same pull request.
   scanner reads them case-blind. `data-frame="column"` picks the column's
   `sizes`, so don't rename it either; the same goes for ui's
   `--grid-*-col`, `--items-*` and `data-items-track` names.
+  The screens switch at `SCREEN_WIDTHS` in `pictures.ts` (the grid's
+  tablet and desktop, a list's tablet and computer, in px), kept there so
+  the Worker's tests load it without ui. `screen-widths.test.ts` checks them
+  against ui's `GRID_BREAKPOINTS` and `ITEM_SCREENS` (#1189): when a ui bump
+  moves them (ui#496: 768 and 1024 px for all three), change `SCREEN_WIDTHS`
+  and the `sizes` strings in `pictures.test.ts` in the bump PR.
+- The app's own draft preview (`/draft/[token]`) and showcase
+  (`/showcase/[token]`) pages draw blocks in React, not through the Worker,
+  so they size pictures before drawing (#1202): `pagePictureSizes(db,
+blocks)` in `src/lib/sized-pictures.ts` reads every uploaded picture's
+  size from D1 at once (`pictureSizes` in `src/lib/picture-sizes.ts`,
+  shared with `sites/src/pictures.ts`), and `pageBlocks(..., { pictures })`
+  gives each picture setting its `width`, `height` and `srcSet` of `?w=`
+  copies. `tech-stack` and `qr-code` take a bare address, so they stay as
+  saved (`ADDRESS_ONLY`).
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
   (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes
@@ -717,6 +741,17 @@ Live pages use `sites/src/site.css`, not the app's `globals.css`. If a live
 page starts using classes from a new app component, add that file to the
 `@source` lines there, or the classes won't exist on levuche.page. Run
 `npm run sites:css` before `npm run sites:dev`.
+`sites/src/stylesheet-sources.test.ts` (#1190) walks every file
+`render.tsx` reaches and fails when one that names classes isn't in the
+list, so `npm test` catches a forgotten line. That includes helpers in
+`src/lib` that page-blocks calls, like `src/lib/selling/pack-row.ts`:
+#1220 missed its line and dev's CI caught it.
+
+The page-wide focus ring (`:focus-visible` in `site.css`) is
+`var(--site-text, var(--lv-primary))`: the text colour where the focused
+control sits, so it is at least 3:1 on every look, light and dark, and on
+coloured sections. Never Levuche's navy on a creator page: it was about
+1.5:1 on dark looks (#1179). `sites/src/focus-ring.test.ts` checks it.
 
 ## Local and deploy
 
@@ -809,13 +844,51 @@ page starts using classes from a new app component, add that file to the
   `get_section_catalog` through `/mcp`, publishes on the Publish screen and
   checks the live page and the editor preview draw the same sections, each
   picture answers, and nothing scrolls sideways (desktop and phone). A new
-  section fails it until it gets settings in `SETTINGS`. Players with no
+  section fails it until it gets settings in `SETTINGS`
+  (`e2e/section-settings.ts`, shared with the render check). Players with no
   readable poster are drawn as link cards (this run reaches no other
   site), which the spec allows. The live page's CSP allows only https
   pictures, so it asks for each picture instead of reading the page.
 - The Worker keeps pages in `caches.default`, in wrangler dev too: a test
   that changes a live page and reads it again needs a new handle or a
   new version, not the same address read twice.
+
+## Sample page drawings: what a deploy changes on live pages (#1177)
+
+A version keeps data, not HTML: the Worker draws it with the code it was
+built with, @levuche/ui included, so a ui bump or a change to how sections
+are drawn changes every creator's live page without a republish. Two
+things watch for that:
+
+- **The ui each version went out with:** `versions.ui_version` (migration
+  0057), written by `publish` and `republish` from `UI_VERSION`
+  (`src/lib/ui-version.ts`, read from `@levuche/ui/package.json`). Older
+  versions have NULL. Nothing shows it yet; read it in D1 to tell a page
+  that changed with a release from one that was republished.
+- **The render check:** `e2e/render-check.spec.ts` (desktop project, local
+  runs, so the e2e job in CI) puts each sample page in
+  `e2e/render-check/samples.ts` live straight in D1 under a handle new to
+  the run, reads it from the Worker and holds the HTML against
+  `e2e/render-check/drawings/<name>.html`, which is how the last release
+  drew it. Any difference fails and names the pages; each new drawing is
+  attached to the report. The samples are made up (every section from
+  `SETTINGS`, both frames, a dark and a paper design), never a creator's
+  page, since this repo is public (the owner's choice, Dec 2026).
+- **When the change is meant** (a ui bump, a new section, a drawing fix):
+  run `UPDATE_DRAWINGS=1 npx playwright test render-check --project=desktop`
+  and commit `e2e/render-check/drawings/` in the same PR, so its diff
+  shows reviewers what changes on live pages. With the Worker and the
+  stand-in Buildbase server already running (as playwright.config.ts
+  starts them), a config with no `webServer` runs just this spec without
+  building the app.
+- Left out of a drawing: the run's handle (back to `sample-<name>`), the
+  sharing picture's name (it is made from the handle) and the stylesheet,
+  which is the same on every page and large. The HTML carries every class,
+  so a class change shows (ui#496's 768 and 1024 px widths changed the two
+  `beside` pages: `@2xl`/`@4xl` to `@3xl`/`@5xl`); a change only to what a
+  class or token means in CSS does not.
+- The drawings are in `.prettierignore`: they are the Worker's HTML as
+  drawn, one tag to a line.
 
 ## Pitfalls
 

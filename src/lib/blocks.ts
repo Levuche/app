@@ -162,11 +162,31 @@ export const isEditorBlock = (type: string): type is EditorBlockType =>
   (OFFERED_BLOCKS as readonly string[]).includes(type);
 
 /**
+ * Sections Add a section no longer offers, by type, with the name the editor
+ * shows (#1178). A page that already has one keeps drawing it, and its
+ * creator can still change or remove it; nobody can add a new one. When a
+ * type leaves EDITOR_BLOCKS or LINK_BLOCKS, move it here with its label
+ * instead of deleting it: a type that is neither offered nor retired is left
+ * off every live page that uses it, without a word.
+ * `retired-sections.test.ts` fails when a type that was ever saved goes
+ * missing.
+ */
+export const RETIRED_BLOCKS: Readonly<Record<string, string>> = {};
+
+/**
+ * Whether a saved section of this type still draws and can be edited: one
+ * Add a section offers, or one it used to (RETIRED_BLOCKS). Adding still
+ * goes by isEditorBlock.
+ */
+export const isSavedBlock = (type: string) =>
+  isEditorBlock(type) || Object.hasOwn(RETIRED_BLOCKS, type);
+
+/**
  * The selling sections (#186, #193; pack-row #357): saved and edited like any block once
  * on a page, but added only on a page whose selling is visible
- * (sellingVisible), and for now only by an AI agent's add_section, as
- * "Not on sale yet". The creator's Add a section lists them as coming
- * next until the sale card (#189) lets them pick a product.
+ * (sellingVisible), as "Not on sale yet": by the creator from Add a
+ * section (SELLING_CHOICES in section-menu.ts) or by an AI agent's
+ * add_section. The creator picks the product in its settings.
  */
 export const SELLING_BLOCKS = ['featured-pack', 'pack-row'] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
@@ -510,11 +530,13 @@ const LABELS: Record<EditorBlockType, string> = {
 
 /**
  * A block's settings panel, or undefined for a block the app doesn't
- * save. A selling section's panel leaves out what comes with its product.
+ * save. A section that is no longer offered (RETIRED_BLOCKS) still has one,
+ * so pages that have it keep drawing it. A selling section's panel leaves
+ * out what comes with its product.
  */
 export function blockPanel(type: string): BlockPanel | undefined {
   const selling = isSellingBlock(type);
-  const info = isEditorBlock(type) || selling ? blockInfo(type) : undefined;
+  const info = isSavedBlock(type) || selling ? blockInfo(type) : undefined;
   if (!info) return undefined;
   return {
     label:
@@ -522,7 +544,7 @@ export function blockPanel(type: string): BlockPanel | undefined {
         ? CREATOR_SELLING_WORDS.section.row.name
         : selling
           ? CREATOR_SELLING_WORDS.section.name
-          : LABELS[type as EditorBlockType],
+          : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
     kind: info.kind,
     settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
