@@ -1,0 +1,244 @@
+// The design check (check_design, docs/AGENTS.md): what makes a creator's
+// page look broken or plain, read from the draft's own settings, so an AI
+// agent can find it and fix it before the creator looks. Every finding
+// names the tool and setting that fixes it.
+//
+// Found on a trial of ten pages on dev (19 Dec 2026), each one a mistake an
+// agent made on its own: the photo left at its starting 76px, words round
+// the photo shrunk to 7-8px, a ring that ended "• •" because the words
+// already ended with a dot, a badge pinned inside a text section over its
+// first line, and every page left in the starting look. What only a drawn
+// page shows (words escaping a card, two sections overlapping) stays with
+// the layout check in e2e and the levuche-ui-review skill.
+import { contrastRatio, wordRingShape } from '@levuche/ui';
+import {
+  designBodyFont,
+  designColors,
+  designHeadingColor,
+  designHeadingFont,
+  designHighlightFont,
+  designScheme,
+  headingColorProblem,
+  type DesignVersion,
+  type PageDesign,
+} from './design.ts';
+
+export type CheckSeverity = 'high' | 'medium' | 'low';
+
+export interface DesignFinding {
+  kind: string;
+  severity: CheckSeverity;
+  /** The page's address after the site's ('' for the home page). */
+  path?: string;
+  section_id?: string;
+  section_type?: string;
+  /** What is wrong, in plain words. */
+  what: string;
+  /** How to fix it with the tools. */
+  fix: string;
+}
+
+export interface CheckedBlock {
+  id: string;
+  type: string;
+  props: Record<string, unknown>;
+}
+
+export interface CheckedPage {
+  path: string;
+  blocks: readonly CheckedBlock[];
+}
+
+export interface DesignCheckInput {
+  design: PageDesign;
+  pages: readonly CheckedPage[];
+  /** The home page's search and sharing title, if set. */
+  shareTitle: string | null;
+  /** The width in px of each uploaded picture the check asks about. */
+  pictureWidth?: (address: string) => number | null;
+}
+
+/** The creator header's photo size when the creator hasn't set one. */
+export const STARTING_PHOTO = 76;
+/** The smallest photo that reads as the page's own (owner, Dec 2026). */
+export const MIN_PHOTO = 96;
+/** The photo size the check suggests. */
+export const SUGGESTED_PHOTO = 136;
+/** Ring words smaller than this are hard to read on a phone. */
+export const MIN_RING_TEXT = 10;
+/** And smaller than this, hardly at all. */
+const TINY_RING_TEXT = 9;
+/** A separator the creator typed at the end of the ring words. */
+const TRAILING_SEPARATOR = /[•·●|\-–—/]\s*$/;
+
+const NORMAL_TEXT = 4.5;
+
+const num = (value: unknown, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const record = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+const versionsOf = (design: PageDesign): DesignVersion[] =>
+  design.scheme === 'auto'
+    ? ['light', 'dark']
+    : [designScheme(design) === 'dark' ? 'dark' : 'light'];
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+function colourFindings(design: PageDesign): DesignFinding[] {
+  const found: DesignFinding[] = [];
+  const defaults = record(design.sectionDefaults) ?? {};
+  const surface = record(defaults.surface);
+  const button = record(defaults.buttonStyle);
+  for (const version of versionsOf(design)) {
+    const colors = designColors(design, version);
+    const on = version === 'dark' && design.scheme === 'auto' ? ' in dark' : '';
+    for (const kind of ['heading', 'subheading'] as const) {
+      const own = designHeadingColor(design, kind, version);
+      if (!own) continue;
+      const problem = headingColorProblem(design, own, version);
+      if (problem)
+        found.push({
+          kind: 'low-contrast',
+          severity: 'high',
+          what: `The ${kind} colour is ${round2(problem.ratio)}:1 on the page${on}; it needs ${problem.needed}:1 to read.`,
+          fix: `set_design with a darker or lighter ${kind}_colour, or null for the look's own.`,
+        });
+    }
+    const card = text(surface?.color);
+    if (card && colors.text) {
+      const ratio = contrastRatio(colors.text, card);
+      if (ratio !== null && ratio < NORMAL_TEXT)
+        found.push({
+          kind: 'low-contrast',
+          severity: 'high',
+          what: `Words on the sections' cards are ${round2(ratio)}:1 on ${card}${on}; they need ${NORMAL_TEXT}:1.`,
+          fix: 'set_design section_defaults.surface with a card colour further from the words (a near-white on a light page, a near-black on a dark one).',
+        });
+    }
+    const fill = text(button?.fill);
+    const ink = text(button?.ink);
+    if (fill && ink) {
+      const ratio = contrastRatio(ink, fill);
+      if (ratio !== null && ratio < NORMAL_TEXT)
+        found.push({
+          kind: 'low-contrast',
+          severity: 'high',
+          what: `Button words are ${round2(ratio)}:1 on the button${on}; they need ${NORMAL_TEXT}:1.`,
+          fix: 'set_design section_defaults.buttonStyle with an ink of white or near-black, whichever reads on the fill, or a darker fill.',
+        });
+    }
+  }
+  return found;
+}
+
+function headerFindings(
+  block: CheckedBlock,
+  path: string,
+  pictureWidth: DesignCheckInput['pictureWidth']
+): DesignFinding[] {
+  const found: DesignFinding[] = [];
+  const where = { path, section_id: block.id, section_type: block.type };
+  const props = block.props;
+  const avatar = text(props.avatar);
+  const photo = num(props.avatarSize, STARTING_PHOTO);
+  if (avatar && photo < MIN_PHOTO)
+    found.push({
+      ...where,
+      kind: 'profile-small',
+      severity: 'medium',
+      what: `The creator's photo is ${photo}px, small for the top of their page.`,
+      fix: `update_section with avatarSize ${SUGGESTED_PHOTO} (96 at the least).`,
+    });
+  const width = avatar && pictureWidth ? pictureWidth(avatar) : null;
+  if (width !== null && width < photo * 2)
+    found.push({
+      ...where,
+      kind: 'picture-small',
+      severity: 'low',
+      what: `The photo's file is ${width}px wide, drawn at ${photo}px: it looks soft on a phone's sharp screen.`,
+      fix: `Ask the creator for a bigger photo (at least ${photo * 2}px) and upload it with upload_picture.`,
+    });
+  const ring = text(props.wordRing).trim();
+  if (!ring) return found;
+  if (TRAILING_SEPARATOR.test(ring))
+    found.push({
+      ...where,
+      kind: 'ring-double-separator',
+      severity: 'medium',
+      what: `The words round the photo end with "${ring.slice(-1)}", and Levuche adds its own between repeats, so the ring shows two in a row.`,
+      fix: 'update_section with wordRing without the last separator.',
+    });
+  const words = ring.replace(TRAILING_SEPARATOR, '').trim();
+  const shape = wordRingShape(photo, words, '•', props.avatarRing ? 4 : 0);
+  if (shape.fontSize < MIN_RING_TEXT)
+    found.push({
+      ...where,
+      kind: 'small-text',
+      severity: shape.fontSize < TINY_RING_TEXT ? 'high' : 'medium',
+      what: `The words round the photo are ${shape.fontSize}px: too many words for a ${photo}px photo.`,
+      fix: `update_section with a bigger avatarSize (${SUGGESTED_PHOTO} or more) or fewer words in wordRing.`,
+    });
+  return found;
+}
+
+function badgeFinding(block: CheckedBlock, path: string): DesignFinding[] {
+  const tag = record(block.props.tag);
+  if (!tag || !text(tag.text).trim() || tag.place !== 'inside') return [];
+  return [
+    {
+      path,
+      section_id: block.id,
+      section_type: block.type,
+      kind: 'badge-over-content',
+      severity: 'medium',
+      what: `The badge "${text(tag.text).trim()}" is pinned inside the section, over its content: on a phone it covers the first words.`,
+      fix: 'update_section with tag.place "above" (or "edge", across the corner).',
+    },
+  ];
+}
+
+/** Every finding for a site's draft, the worst first. */
+export function checkDesign(input: DesignCheckInput): DesignFinding[] {
+  const found: DesignFinding[] = [...colourFindings(input.design)];
+  for (const page of input.pages)
+    for (const block of page.blocks) {
+      if (block.type === 'creator-header')
+        found.push(...headerFindings(block, page.path, input.pictureWidth));
+      found.push(...badgeFinding(block, page.path));
+    }
+  if (!input.design.look)
+    found.push({
+      kind: 'starting-look',
+      severity: 'low',
+      what: 'The page is still in Levuche’s starting look, so it looks like every new page.',
+      fix: 'set_design with a look, colours and fonts that fit the creator: their own colours (from their photos and posts) or ones that suit their kind of page.',
+    });
+  const fonts = new Set(
+    [
+      designBodyFont(input.design),
+      designHeadingFont(input.design),
+      designHighlightFont(input.design),
+    ].filter((one): one is string => typeof one === 'string' && one !== '')
+  );
+  if (fonts.size > 2)
+    found.push({
+      kind: 'too-many-fonts',
+      severity: 'low',
+      what: `The page uses ${fonts.size} fonts; it reads calmer with one, or two that differ clearly.`,
+      fix: 'set_design with highlight_font null, or the heading_font the same as body_font.',
+    });
+  if (!input.shareTitle?.trim())
+    found.push({
+      kind: 'no-share-title',
+      severity: 'low',
+      path: '',
+      what: 'The page has no title for search engines and shared links.',
+      fix: 'set_sharing with a title in the creator’s words.',
+    });
+  const order: Record<CheckSeverity, number> = { high: 0, medium: 1, low: 2 };
+  return found.sort((a, b) => order[a.severity] - order[b.severity]);
+}

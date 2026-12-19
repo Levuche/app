@@ -67,3 +67,24 @@ test('build_my_page and the levuche instructions leave selling steps to the crea
       /\byou (can|may|should) (accept|agree|buy|refund|put)|\b(accept|agree to) the seller terms for/i
     );
 });
+
+test('build_my_page and the levuche instructions ask for the design check before publish', async () => {
+  const { DESIGN_GUIDANCE, LEVUCHE_INSTRUCTIONS } =
+    await import('./prompts.ts');
+  const prompt = (await get({ about: 'A page for my bakery.' })).messages[0]
+    .content.text;
+  assert.ok(LEVUCHE_INSTRUCTIONS.includes(DESIGN_GUIDANCE));
+  for (const text of [prompt, LEVUCHE_INSTRUCTIONS]) {
+    assert.match(text, /check_design/);
+    assert.match(text, /high and medium/);
+    assert.match(text, /ready is true/);
+  }
+  // The check comes before the creator is sent to Publish.
+  assert.ok(prompt.indexOf('check_design') < prompt.indexOf('publish_site'));
+  // It only names tools the server serves.
+  await import('../../test/load-ui.ts');
+  const { agentTools } = await import('./catalog.ts');
+  const served = new Set(agentTools.map((tool) => tool.name));
+  for (const name of DESIGN_GUIDANCE.match(/\b[a-z]+_[a-z_]+\b/g) ?? [])
+    assert.ok(served.has(name), `${name} is not a served tool`);
+});

@@ -413,6 +413,15 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   (`pageStyleWarnings`), as update_section does for a section. `get_design` echoes them (null when unset) and lists
   the fields under `choices.section_defaults`. Style presets don't carry
   them.
+  `check_design` (check-design-tool.ts, `sites:read`) runs the design
+  check (`src/lib/design-check.ts`) on the draft: findings with severity,
+  path, section_id and the tool and setting that fix them, `ready` when no
+  high or medium is left. It reuses ui's `wordRingShape` and
+  `contrastRatio` and design.ts's `headingColorProblem`, never a copy, so
+  it judges a ring or a colour as the page draws it. A new finding goes in
+  design-check.ts with a test in design-check.test.ts; the prompt and
+  instructions name it through `DESIGN_GUIDANCE` (prompts.ts), and
+  `prompts.test.ts` checks that every tool it names is served.
   `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that
   check without a site or a save: `css` and `scope` (page or section), and
   answers `ok`, `characters`, `limit` and ui's `problems` by line.
