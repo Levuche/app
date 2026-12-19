@@ -91,6 +91,15 @@ jobs:
 
       - run: npm ci
 
+      # Next.js keeps its compiled work in .next/cache: a build that starts
+      # from the last one's (this pull request's, or dev's) is much faster.
+      - name: Keep the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-preview-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-preview-${{ hashFiles('package-lock.json') }}-
+
       - name: Build
         run: npx opennextjs-cloudflare build
 
@@ -155,9 +164,28 @@ jobs:
 
       # After the link is posted: the same end-to-end tests as CI, against
       # the deployed preview, so the Worker runtime is covered too.
-      - name: Install Chromium for Playwright
+      # Chromium is kept in GitHub's cache by Playwright version; its system
+      # libraries still install each time.
+      - name: Playwright's version
+        id: pw
         if: steps.upload.outputs.url != ''
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Chromium
+        id: browsers
+        if: steps.upload.outputs.url != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+
+      - name: Install Chromium for Playwright
+        if: steps.upload.outputs.url != '' && steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium's system libraries
+        if: steps.upload.outputs.url != '' && steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Run the end-to-end tests on the preview
         if: steps.upload.outputs.url != ''

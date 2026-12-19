@@ -3,7 +3,6 @@
 // refused with the existing lead (A9), and an agent can never set the
 // statuses only a person sets (B5). Run with `npm test`. Made-up data only.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,26 +22,14 @@ import {
   startResearchBatchTool,
   updateLeadTool,
 } from './lead-tools.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-lead-tools-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

@@ -4,7 +4,6 @@
 // picture, and what isn't a picture, or isn't public, is refused. Pictures
 // are served by a stand-in fetch, never the web. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +17,7 @@ import type { FileBucket } from '../files.ts';
 import { fileUrl } from '../files.ts';
 import { appUrl } from '../site.ts';
 import { uploadPicture } from './picture-tool.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-picture-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -39,20 +39,7 @@ const bucket: FileBucket = {
 };
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

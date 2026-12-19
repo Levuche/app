@@ -57,13 +57,64 @@ jobs:
           fi
           echo "$HEAD into $BASE is allowed."
 
-  check:
-    name: Check and build
+  # A merged commit whose code is exactly what its pull request's CI already
+  # tested and passed (the same git tree: dev, or main, didn't move between
+  # that run and the merge) isn't tested again: the jobs below are skipped
+  # and the run passes in about a minute, so the deploy (deploy.yml, which
+  # waits for this run) starts at once. Any other merged commit is tested
+  # in full. Pull requests from this repository record the tree they passed
+  # on as an artifact, ci-passed-<tree> ("Remember the tested code", last).
+  tested:
+    name: Already tested
+    if: ${{ github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.find.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find a passed pull request run on the same code
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-passed-$tree&per_page=20" \
+            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' 2>/dev/null) || runs=""
+          for run in $runs; do
+            # Only a finished, passed pull request run of this workflow from
+            # a branch of this repository counts.
+            url=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+              --jq 'select(.status == "completed" and .conclusion == "success" and .event == "pull_request" and .path == ".github/workflows/ci.yml" and .head_repository.full_name == $ENV.GITHUB_REPOSITORY) | .html_url' 2>/dev/null) || url=""
+            if [ -n "$url" ]; then
+              echo "This code (tree $tree) passed in $url, so it isn't tested again."
+              echo "Already tested: $url" >> "$GITHUB_STEP_SUMMARY"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No passed pull request run on tree $tree: testing it in full."
+
+  # "Check and build" runs as three jobs side by side, each on its own
+  # machine, and one more under the old name that passes only when all
+  # three passed: the rulesets on dev and main require "Check and build" by
+  # name (docs/BRANCHES.md). Run one after another they took 10 to 17
+  # minutes; side by side the slowest takes about four.
+  lint:
+    name: Lint and types
+    needs: tested
     # A docs/ branch's push runs only the end-to-end tests, for the pictures;
     # its pull request runs this.
-    if: ${{ github.event_name != 'push' || !startsWith(github.ref_name, 'docs/') }}
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' && (github.event_name != 'push' || !startsWith(github.ref_name, 'docs/')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,34 +136,12 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      - name: Database tests (migrations on a throwaway local D1)
-        run: npm test
-
-      - name: Bundle the sites Worker (dry run, no deploy)
-        run: |
-          npm run sites:build 2>&1 | tee sites-output.txt
-          echo "## Sites Worker" >> "$GITHUB_STEP_SUMMARY"
-          grep "Total Upload" sites-output.txt >> "$GITHUB_STEP_SUMMARY" || true
-
-      - name: Build for Cloudflare Workers (OpenNext, runs next build)
-        run: npm run cf:build
-
-      - name: Bundle the Worker (dry run, no deploy)
-        run: |
-          npx wrangler deploy --dry-run --outdir .wrangler/dry-run 2>&1 | tee wrangler-output.txt
-          echo "## Cloudflare Worker" >> "$GITHUB_STEP_SUMMARY"
-          grep "Total Upload" wrangler-output.txt >> "$GITHUB_STEP_SUMMARY" || true
-
-  e2e:
-    name: End-to-end tests
+  unit:
+    name: Unit and database tests
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' && (github.event_name != 'push' || !startsWith(github.ref_name, 'docs/')) }}
     runs-on: ubuntu-24.04
-    # The redesign's picture branches also take every app screen at five
-    # sizes (e2e/redesign-pictures.spec.ts), which needs more time as screens are added.
-    # The rest took about 25 minutes on two workers by December 2026, and
-    # runs near 30 were cut off a few tests from the end. By mid December a
-    # push run on dev or main took about 43 minutes and was cut off at 45
-    # after every test had passed, so the limit is now 60.
-    timeout-minutes: ${{ startsWith(github.ref_name, 'docs/redesign') && 75 || 60 }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,38 +154,292 @@ jobs:
 
       - run: npm ci
 
-      - name: Install Chromium, Firefox and WebKit for Playwright
-        run: npx playwright install --with-deps chromium firefox webkit
+      # The migrations are applied once to a throwaway local D1, and each
+      # database test copies it (src/test/d1.ts).
+      - name: Unit and database tests
+        run: npm test
+
+  build:
+    name: Build
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' && (github.event_name != 'push' || !startsWith(github.ref_name, 'docs/')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Next.js keeps its compiled work in .next/cache: a build that starts
+      # from the last one's takes seconds where a cold one takes a minute.
+      - name: Restore the Next.js build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-cf-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-cf-${{ hashFiles('package-lock.json') }}-
+
+      - name: Bundle the sites Worker (dry run, no deploy)
+        run: |
+          npm run sites:build 2>&1 | tee sites-output.txt
+          echo "## Sites Worker" >> "$GITHUB_STEP_SUMMARY"
+          grep "Total Upload" sites-output.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Build for Cloudflare Workers (OpenNext, runs next build)
+        run: npm run cf:build
+
+      - name: Keep the Next.js build cache
+        if: ${{ success() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-cf-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+
+      - name: Bundle the Worker (dry run, no deploy)
+        run: |
+          npx wrangler deploy --dry-run --outdir .wrangler/dry-run 2>&1 | tee wrangler-output.txt
+          echo "## Cloudflare Worker" >> "$GITHUB_STEP_SUMMARY"
+          grep "Total Upload" wrangler-output.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+  check:
+    name: Check and build
+    needs: [tested, lint, unit, build]
+    if: ${{ !cancelled() && (github.event_name != 'push' || !startsWith(github.ref_name, 'docs/')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: All three passed
+        env:
+          SKIP: ${{ needs.tested.outputs.skip }}
+          LINT: ${{ needs.lint.result }}
+          UNIT: ${{ needs.unit.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          if [ "$SKIP" = true ]; then
+            echo "Already tested: see the Already tested job."
+            exit 0
+          fi
+          echo "Lint and types: $LINT. Unit and database tests: $UNIT. Build: $BUILD."
+          if [ "$LINT" != success ] || [ "$UNIT" != success ] || [ "$BUILD" != success ]; then
+            echo "::error::A check failed. Open the failed job above for the reason."
+            exit 1
+          fi
+
+  # The end-to-end tests run in six parts side by side (Playwright
+  # --shard), each on its own machine with its own app, sites Worker and
+  # local D1. In one job on two workers they took 37 to 53 minutes by mid
+  # December 2026 (about 85 test-minutes); in six parts each takes a few
+  # minutes to set up and about seven to test. Each part keeps a blob
+  # report, and "End-to-end tests" below merges them into the one HTML
+  # report. Parts are split by test count in the order of the projects in
+  # playwright.config.ts, so the last part gets the tablet, the buying tests
+  # in Firefox and WebKit and the deployed checks; only it installs Firefox
+  # and WebKit.
+  e2e:
+    name: End-to-end tests (part ${{ matrix.shard }} of 6)
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
+    runs-on: ubuntu-24.04
+    # The redesign's picture branches also take every app screen at five
+    # sizes (e2e/redesign-pictures.spec.ts), which needs more time as
+    # screens are added.
+    timeout-minutes: ${{ startsWith(github.ref_name, 'docs/redesign') && 60 || 30 }}
+    strategy:
+      # Every part runs to the end, so one failure shows all the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      BROWSERS: ${{ matrix.shard == 6 && 'chromium firefox webkit' || 'chromium' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The browsers are kept in GitHub's cache by Playwright version; the
+      # system libraries they need still install each time.
+      - name: Playwright's version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browsers
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.shard == 6 && 'all' || 'chromium' }}
+
+      - name: Install the browsers (${{ env.BROWSERS }})
+        if: ${{ steps.browsers.outputs.cache-hit != 'true' }}
+        run: npx playwright install --with-deps $BROWSERS
+
+      - name: Install the browsers' system libraries
+        if: ${{ steps.browsers.outputs.cache-hit == 'true' }}
+        run: npx playwright install-deps $BROWSERS
+
+      - name: Restore the Next.js build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-e2e-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-e2e-${{ hashFiles('package-lock.json') }}-
 
       # Built with sign-in pointed at the tests' stand-in Buildbase server.
       - name: Build
         run: npm run e2e:build
 
-      - name: Run the end-to-end tests
-        run: npm run e2e
-
-      # What went wrong, when a test fails: the HTML report with each
-      # failed test's trace, screenshot and video.
-      - name: Keep the test report
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # One part keeps the cache for the next run; the others built the same.
+      - name: Keep the Next.js build cache
+        if: ${{ success() && matrix.shard == 1 }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: e2e-report
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 14
+          path: .next/cache
+          key: next-e2e-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
 
-      # The help guides' pictures (#37), taken by e2e/help-pictures.spec.ts.
-      # To change one, copy it into public/guide-pictures/.
-      - name: Keep the help guides' pictures
+      - name: Run part ${{ matrix.shard }} of the end-to-end tests
+        run: npx playwright test --shard=${{ matrix.shard }}/6 --reporter=github,list,blob
+
+      # Merged with the other parts' by "End-to-end tests" below. The blob
+      # has each failed test's trace, screenshot and video.
+      - name: Keep this part's report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: help-pictures
+          name: e2e-blob-${{ matrix.shard }}
+          path: blob-report/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      # The help guides' pictures (#37), taken by e2e/help-pictures.spec.ts.
+      # Merged below into one help-pictures artifact.
+      - name: Keep this part's help guide pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: help-pictures-${{ matrix.shard }}
           path: test-results/help-pictures/
           if-no-files-found: ignore
+          retention-days: 3
+
+  # The required check (docs/BRANCHES.md): passes only when every part
+  # passed. It also keeps the merged HTML report when a test failed, and the
+  # help guides' pictures from every part as one artifact.
+  e2e-result:
+    name: End-to-end tests
+    needs: [tested, e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FAILED: ${{ needs.tested.outputs.skip != 'true' && needs.e2e.result != 'success' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ env.FAILED == 'true' }}
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ env.FAILED == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: ${{ env.FAILED == 'true' }}
+        run: npm ci
+
+      - name: Fetch the parts' reports
+        if: ${{ env.FAILED == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-blob-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      # What went wrong, when a test fails: the HTML report with each
+      # failed test's trace, screenshot and video, from every part.
+      - name: Merge them into one HTML report
+        if: ${{ env.FAILED == 'true' }}
+        run: npx playwright merge-reports --reporter html ./all-blob-reports
+
+      - name: Keep the test report
+        if: ${{ env.FAILED == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # To change a help guide picture, copy it into public/guide-pictures/.
+      - name: Fetch the parts' help guide pictures
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: help-pictures-*
+          path: help-pictures
+          merge-multiple: true
+
+      - name: Keep the help guides' pictures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: help-pictures
+          path: help-pictures/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Every part passed
+        env:
+          SKIP: ${{ needs.tested.outputs.skip }}
+          RESULT: ${{ needs.e2e.result }}
+        run: |
+          if [ "$SKIP" = true ]; then
+            echo "Already tested: see the Already tested job."
+            exit 0
+          fi
+          if [ "$RESULT" != success ]; then
+            echo "::error::An end-to-end test failed ($RESULT). Open the failed part above, or the e2e-report artifact."
+            exit 1
+          fi
+
+  # After a pull request from this repository passes both required checks,
+  # its tested code (the tree of the merge commit it ran on) is recorded, so
+  # the run after the merge can skip testing it again ("Already tested",
+  # first).
+  remember:
+    name: Remember the tested code
+    needs: [check, e2e-result]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.check.result == 'success' && needs.e2e-result.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Name the tested tree
+        id: tree
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "Pull request #${{ github.event.pull_request.number }} passed on $GITHUB_SHA (tree $tree)" > tested.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-passed-${{ steps.tree.outputs.tree }}
+          path: tested.txt
           retention-days: 14
 
   # On a push to a docs/ branch, the pictures above also go to the branch
@@ -165,7 +448,7 @@ jobs:
   # public/guide-pictures/. Only this job may write, and only that branch.
   guide-pictures:
     name: Guide pictures branch
-    needs: e2e
+    needs: e2e-result
     if: ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref_name, 'docs/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
