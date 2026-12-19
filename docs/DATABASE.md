@@ -126,7 +126,7 @@ and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
 | `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                                                                  |
 | `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                                                                     |
 | `layouts`            | page and screen (phone, tablet, desktop): where each block sits on the grid                                                                                                                           |
-| `versions`           | publish: the whole site as published, with a note, who published it and when                                                                                                                          |
+| `versions`           | publish: the whole site as published, with a note, who published it and when, and the @levuche/ui it went out with (`ui_version`, 0057, #1177)                                                        |
 | `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                                                                       |
 | `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                                                                 |
 | `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                                                                       |
@@ -271,6 +271,13 @@ migration applied, and checks that one workspace can't read or change
 another's rows, blocks and versions included (`addBlock`, `updateBlock`,
 `moveBlock` and `removeBlock` keep a page's block positions numbered 0, 1,
 2…).
+
+The database tests don't apply the migrations themselves: `npm test` first
+applies them once into a template local D1 (`src/test/d1.ts`, kept in the
+system temp dir and named by a hash of `migrations/`, `wrangler.jsonc` and
+the Wrangler version), and each test file copies it with
+`migratedD1(dir)` before `getPlatformProxy`. A new D1 test does the same.
+A changed migration makes a new template by itself.
 
 ## Changing the tables
 

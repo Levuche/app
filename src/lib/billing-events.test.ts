@@ -2,7 +2,6 @@
 // migrations: the signature, replays, and what each event does to a page.
 // Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,26 +29,14 @@ import {
 import { siteStore } from './db.ts';
 import { pauseSite, unpauseSite } from './moderation.ts';
 import { starterBlocks } from './starter.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-billing-events-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

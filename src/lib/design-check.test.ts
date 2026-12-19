@@ -1,0 +1,343 @@
+// The design check (design-check.ts): each finding from the dev trial of
+// 19 Dec 2026, and a page with them fixed that passes. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import '../test/load-ui.ts';
+
+const { checkDesign, MIN_RING_TEXT, SUGGESTED_PHOTO } =
+  await import('./design-check.ts');
+const { readDesign } = await import('./design.ts');
+
+const header = (props: Record<string, unknown>) => ({
+  id: 'h1',
+  type: 'creator-header',
+  props: {
+    name: 'Pratiksha',
+    avatar: 'https://app.example/files/x',
+    tagline: 'Software engineer sharing tech and AI.',
+    ...props,
+  },
+});
+const textBlock = (tag: Record<string, unknown>) => ({
+  id: 't1',
+  type: 'text-block',
+  props: { text: 'I’m a software engineer.', tag },
+});
+const social = {
+  id: 's0',
+  type: 'social-icons',
+  props: {
+    links: [{ href: 'https://instagram.example/p', label: 'Instagram' }],
+  },
+};
+const kinds = (input: Parameters<typeof checkDesign>[0]) =>
+  checkDesign(input).map((one) => `${one.severity} ${one.kind}`);
+
+// The page an agent made on its own in the trial.
+const naive = {
+  design: readDesign({}),
+  pages: [
+    {
+      path: '',
+      blocks: [
+        header({
+          wordRing: 'Tech • AI • Interviews • Experiences • Lifestyle •',
+        }),
+        textBlock({ text: 'About me', place: 'inside', corner: 'top-end' }),
+      ],
+    },
+  ],
+  shareTitle: null,
+  pictureWidth: () => 160,
+};
+
+test('finds what the trial found on a page an agent made on its own', () => {
+  const found = kinds(naive);
+  assert.ok(found.includes('medium profile-small'));
+  assert.ok(found.includes('medium ring-double-separator'));
+  assert.ok(found.some((one) => /^(high|medium) small-text$/.test(one)));
+  assert.ok(found.includes('medium badge-over-content'));
+  assert.ok(found.includes('low starting-look'));
+  assert.ok(found.includes('low no-share-title'));
+  // The worst first.
+  const order = { high: 0, medium: 1, low: 2 } as const;
+  const severities = checkDesign(naive).map((one) => order[one.severity]);
+  assert.deepEqual(
+    severities,
+    [...severities].sort((a, b) => a - b)
+  );
+  // Every finding says where and how to fix it.
+  for (const one of checkDesign(naive)) {
+    assert.ok(one.what.length > 10);
+    assert.match(one.fix, /[a-z]+_[a-z]+/);
+  }
+  const ring = checkDesign(naive).find((one) => one.kind === 'small-text');
+  assert.equal(ring?.section_id, 'h1');
+  assert.equal(ring?.path, '');
+});
+
+test('the same page fixed as the trial fixed it has no high or medium finding', () => {
+  const fixed = {
+    ...naive,
+    design: readDesign({ look: 'clean' }),
+    pages: [
+      {
+        path: '',
+        blocks: [
+          header({
+            avatarSize: SUGGESTED_PHOTO,
+            wordRing: 'Tech • AI • Interviews • Experiences • Lifestyle',
+          }),
+          textBlock({ text: 'About me', place: 'above' }),
+          social,
+        ],
+      },
+    ],
+    shareTitle: 'Pratiksha',
+    pictureWidth: () => 400,
+  };
+  assert.deepEqual(kinds(fixed), []);
+});
+
+test('ring words: few words on a small photo are fine, many shrink below the floor', () => {
+  const at = (avatarSize: number, wordRing: string) =>
+    checkDesign({
+      ...naive,
+      pages: [{ path: '', blocks: [header({ avatarSize, wordRing })] }],
+    }).find((one) => one.kind === 'small-text');
+  assert.equal(at(136, 'Coding • Backend • AI • Hindi'), undefined);
+  const small = at(76, 'Tech • AI • Interviews • Experiences • Lifestyle');
+  assert.ok(small);
+  assert.match(small.what, /px/);
+  assert.ok(MIN_RING_TEXT >= 10);
+  // No ring, no ring findings.
+  assert.deepEqual(
+    checkDesign({
+      ...naive,
+      pages: [{ path: '', blocks: [header({ avatarSize: 136 })] }],
+    })
+      .map((one) => one.kind)
+      .filter((kind) => /ring|small-text/.test(kind)),
+    []
+  );
+});
+
+test('a soft photo file is low, and unknown sizes say nothing', () => {
+  const page = { path: '', blocks: [header({ avatarSize: 136 })] };
+  const soft = checkDesign({
+    ...naive,
+    pages: [page],
+    pictureWidth: () => 160,
+  });
+  assert.ok(
+    soft.some((one) => one.kind === 'picture-small' && one.severity === 'low')
+  );
+  const unknown = checkDesign({
+    ...naive,
+    pages: [page],
+    pictureWidth: () => null,
+  });
+  assert.equal(
+    unknown.some((one) => one.kind === 'picture-small'),
+    false
+  );
+});
+
+test('a badge above or across the edge is fine; only one pinned inside is flagged', () => {
+  for (const place of ['above', 'edge', undefined])
+    assert.equal(
+      checkDesign({
+        ...naive,
+        pages: [{ path: '', blocks: [textBlock({ text: 'New', place })] }],
+      }).some((one) => one.kind === 'badge-over-content'),
+      false,
+      String(place)
+    );
+  // A badge with no words draws nothing.
+  assert.equal(
+    checkDesign({
+      ...naive,
+      pages: [
+        { path: '', blocks: [textBlock({ text: ' ', place: 'inside' })] },
+      ],
+    }).some((one) => one.kind === 'badge-over-content'),
+    false
+  );
+});
+
+test('colours that don’t read are high: card words and button words', () => {
+  const found = checkDesign({
+    ...naive,
+    design: readDesign({
+      look: 'clean',
+      sectionDefaults: {
+        surface: { fill: 'solid', color: '#222222' },
+        buttonStyle: { fill: '#f5f5f5', ink: '#ffffff' },
+      },
+    }),
+    pages: [],
+    shareTitle: 'x',
+  });
+  const contrast = found.filter((one) => one.kind === 'low-contrast');
+  assert.ok(contrast.length >= 2, JSON.stringify(found));
+  assert.ok(contrast.every((one) => one.severity === 'high'));
+  assert.ok(contrast.some((one) => /cards/.test(one.what)));
+  assert.ok(contrast.some((one) => /Button/.test(one.what)));
+});
+
+test('words a screen reader reads: vague links, file names as alt, the page language', () => {
+  const page = (
+    blocks: { id: string; type: string; props: Record<string, unknown> }[]
+  ) => ({
+    ...naive,
+    design: readDesign({ look: 'clean' }),
+    shareTitle: 'x',
+    pages: [{ path: '', blocks: [...blocks, social] }],
+  });
+  const kindsOf = (input: Parameters<typeof checkDesign>[0]) =>
+    checkDesign(input).map((one) => one.kind);
+  // The trial's links and pictures were all specific: nothing to flag.
+  const good = page([
+    {
+      id: 'l1',
+      type: 'link-list',
+      props: {
+        links: [
+          { label: 'Big Tech interview roadmap', href: 'https://a.example/1' },
+          {
+            label: '7-day AI Engineering roadmap',
+            href: 'https://a.example/2',
+          },
+        ],
+      },
+    },
+    {
+      id: 'i1',
+      type: 'site-image',
+      props: { src: 'https://a.example/p', alt: 'A tray of iced cookies' },
+    },
+    {
+      id: 's1',
+      type: 'social-icons',
+      props: { links: [{ href: 'https://a.example/ig', label: 'Instagram' }] },
+    },
+  ]);
+  assert.deepEqual(kindsOf(good), []);
+  // Spanish words in Latin letters on an English page are not flagged.
+  assert.deepEqual(
+    kindsOf(
+      page([
+        {
+          id: 't',
+          type: 'text-block',
+          props: { text: 'Hecho con amor. 7 luces, 7 deseos.' },
+        },
+      ])
+    ),
+    []
+  );
+
+  const bad = page([
+    {
+      id: 'l1',
+      type: 'link-list',
+      props: {
+        links: [
+          { label: 'Click here', href: 'https://a.example/1' },
+          { label: 'Shop', href: 'https://a.example/2' },
+          { label: 'Shop', href: 'https://a.example/3' },
+        ],
+      },
+    },
+    {
+      id: 'i1',
+      type: 'site-image',
+      props: { src: 'https://a.example/p', alt: 'IMG_2041.jpg' },
+    },
+  ]);
+  const found = checkDesign(bad);
+  const vague = found.find((one) => one.kind === 'vague-link');
+  assert.equal(vague?.section_id, 'l1');
+  assert.match(vague?.fix ?? '', /links\[0\]\.label/);
+  assert.ok(found.some((one) => one.kind === 'same-words-different-links'));
+  assert.match(
+    found.find((one) => one.kind === 'alt-not-description')?.fix ?? '',
+    /alt/
+  );
+
+  // A page written in Devanagari but set to English.
+  const hindi = page([
+    {
+      id: 't',
+      type: 'text-block',
+      props: {
+        text: 'नमस्ते, मैं हेमू हूँ। मैं हिंदी में समझाता हूँ कि ऐप कैसे काम करते हैं: एपीआई, डेटाबेस, लॉगिन और टोकन।',
+      },
+    },
+  ]);
+  assert.ok(kindsOf(hindi).includes('page-language'));
+  assert.deepEqual(
+    kindsOf({
+      ...hindi,
+      design: readDesign({ look: 'clean', language: 'hi' }),
+    }),
+    []
+  );
+});
+
+test('a name in its own colour that is too faint on the page is high (axe found 1.19:1 on dev)', () => {
+  const at = (nameTint: string) =>
+    checkDesign({
+      ...naive,
+      design: readDesign({ look: 'clean' }),
+      shareTitle: 'x',
+      pages: [{ path: '', blocks: [header({ avatarSize: 136, nameTint })] }],
+    }).filter((one) => one.kind === 'low-contrast');
+  const faint = at('#e8e4dc');
+  assert.equal(faint.length, 1);
+  assert.equal(faint[0].severity, 'high');
+  assert.equal(faint[0].section_id, 'h1');
+  assert.deepEqual(at('#2d2616'), []);
+});
+
+test('who the creator is: an intro line and their own profiles, for search and AI answers', () => {
+  const base = {
+    ...naive,
+    design: readDesign({ look: 'clean' }),
+    shareTitle: 'x',
+  };
+  const bare = checkDesign({
+    ...base,
+    pages: [{ path: '', blocks: [header({ avatarSize: 136, tagline: '' })] }],
+  });
+  assert.ok(
+    bare.some(
+      (one) => one.kind === 'no-intro-line' && one.severity === 'medium'
+    )
+  );
+  assert.ok(
+    bare.some((one) => one.kind === 'no-own-profiles' && one.severity === 'low')
+  );
+  const full = checkDesign({
+    ...base,
+    pages: [{ path: '', blocks: [header({ avatarSize: 136 }), social] }],
+  });
+  assert.deepEqual(
+    full.map((one) => one.kind).filter((kind) => /intro|profiles/.test(kind)),
+    []
+  );
+  // An icon row with no links yet doesn't count.
+  const empty = checkDesign({
+    ...base,
+    pages: [
+      {
+        path: '',
+        blocks: [
+          header({ avatarSize: 136 }),
+          { ...social, props: { links: [] } },
+        ],
+      },
+    ],
+  });
+  assert.ok(empty.some((one) => one.kind === 'no-own-profiles'));
+});

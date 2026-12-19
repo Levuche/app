@@ -1077,8 +1077,8 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
   `withFont` still maps an old preset onto the pair (a pair sets
-  `headingFont`, a single font removes it). Words set apart (the Gui
-  Paulino rebuild) take their own font (`highlightFont`, the "Words set
+  `headingFont`, a single font removes it). Words set apart (the reference
+  page rebuild) take their own font (`highlightFont`, the "Words set
   apart" select, `withHighlightFont`, null: they follow the headings) and
   colour (`highlightColor`, `HighlightColorField` under the page colours,
   `withHighlightColor`). A colour that fails `highlightColorProblem` (ui's
@@ -1330,8 +1330,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     props at its place, open. Profile is open on load and a restored or
     added section opens, so a test that clicks its button **closes** it:
     check `aria-expanded` instead. Then one dashed "Add a section" button.
-  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
-    shows the phone preview), preview at phone 390, tablet 820, desktop
+  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (on every
+    editor width since #1188: on a phone or tablet the bigger screens zoom
+    to fit, like on a computer), preview at phone 390, tablet 820, desktop
     1200, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. A tablet or
     computer page (`[data-preview-page]`) is laid out at that true width
     and CSS-`zoom`ed down to fit the room (`fit`, kept by a
@@ -1463,8 +1464,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `GALLERY`; `section-help.test.ts` fails for an offered section with no
   page, so add the website page first. Its `aria-label` starts with the
   visible words, or axe's label-content-name-mismatch fails the editor e2e.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (28, in panel
-  order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
+- Taking a section out of Add a section (#1178): offered and drawn are
+  separate. Move the type from `EDITOR_BLOCKS` or `LINK_BLOCKS` into
+  `RETIRED_BLOCKS` with its label, never just delete it. `blockPanel` (and
+  so `readyProps`, the live page and the editor's panel) goes by
+  `isSavedBlock`, offered or retired, while adding (Add a section, Paste,
+  `add_section`) still goes by `isEditorBlock`. A type with neither is left
+  off every live page that has it, without a word.
+  `retired-sections.test.ts` keeps `EVER_SAVED`, every type ever saved, and
+  fails when one loses its panel; add a new type there when it's first
+  offered. ui must keep drawing a retired type too.
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (46 on 18 Dec
+  2026, #1193; count the list, not this number; in panel order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and
   video, Text, Trust, Contact, Places and codes), and `findSections` (word
@@ -1855,7 +1866,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   agent's change, checked against the section as it will be
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
-  `PLAYERS` entry or a rule in `sectionFieldProblem`. `PLAYERS` in
+  `PLAYERS` entry or a rule in `sectionFieldProblem`, and a player whose
+  frame loads from a new site needs that site in `EDITOR_PLAYER_ORIGINS`
+  (`src/lib/editor-players.ts`), the app CSP's `frame-src`, or play is
+  blocked in the editor on app.levuche.com (#1191);
+  `editor-players.test.ts` fails until it's there. `PLAYERS` in
   `paste-link.ts` is a `Record<EmbedService, …>`, so each service ui adds
   to `EMBED_SERVICES` fails the type check until it has an entry (ui
   0.25.0 added Apple Podcasts, Twitch, X and Threads, all to `link-embed`).
@@ -1973,7 +1988,12 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
 - Where: right after the selected block (the profile when the editor
-  opens), at the end when none is. `addAt` returns the new block. The grid
+  opens), at the end when none is. `addAt` returns the new block. Adding,
+  a paste, Duplicate and putting a removed section back are one
+  `addBlock` call with its settings and place (#1184): the store inserts
+  and renumbers the page in one D1 batch, so a section is never left empty
+  or at the end when a later save fails. Never add a section and then
+  `saveBlock` or `moveBlock` it as separate calls. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
   through ui's `fitLayout`, which adds new blocks at the bottom). A block
   added with `after` (Add below, a paste with a section selected,

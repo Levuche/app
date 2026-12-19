@@ -12,12 +12,11 @@ it (see [Working as a team](team.md)).
    don't see yet, **Review and publish** on **Home** opens it too.
 2. If anything needs a fix, it's listed with a **Fix** button that opens
    that section. Fix it, then choose **Publish** again.
-3. If your page began as a copy of an example, a note lists the sections
-   that still show the example's content: made-up words, sample links
-   (they go to example.com) or sample pictures. Visitors would see it as
-   yours, so choose **Change** beside a section to open it and put in your
-   own. It's a reminder: you can publish anyway if you mean to keep
-   something.
+3. If your page began as a copy of an example, **Still from an example**
+   lists the sections that still hold the example's made-up links (they go
+   to example.com) or sample pictures. Visitors would see them as yours, so
+   choose **Change** beside a section to open it and put in your own. It's
+   a reminder: you can publish anyway if you mean to keep something.
 4. The first time, [buy your page](#buy-your-page).
 5. Add a note about what changed if you like. It shows in your
    [versions](versions.md).

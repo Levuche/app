@@ -87,7 +87,7 @@ ticked with a reason. Details: the shared skill `testing`, and for selling
 Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
 `levuche-brand`, `levuche-design-system`, `levuche-release`,
 `levuche-new-section`,
-`levuche-live-check`, `levuche-ui-review`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
+`levuche-live-check`, `levuche-ui-review`, `levuche-design-sense`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
 `github`, `stripe-checkout`, `google-analytics`, `nextjs`, `testing`.
 
 ## Before you push

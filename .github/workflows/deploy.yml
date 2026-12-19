@@ -268,8 +268,12 @@ jobs:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
+          auth=()
+          if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+            auth=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          fi
           for i in $(seq 1 12); do
-            [ "$(curl -s -o /dev/null -w '%{http_code}' https://sites-dev.levuche.com/_health || true)" = "200" ] && break
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" https://sites-dev.levuche.com/_health || true)" = "200" ] && break
             sleep 10
           done
           npx playwright test --project=deployed --project=deployed-phone

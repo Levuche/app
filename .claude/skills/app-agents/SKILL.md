@@ -63,6 +63,13 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   which. Links don't end (owner, 10 Dec 2026), so a new one turns the
   older one off; turning links off with no new one is on the team's
   screen only (`/staff/showcases`).
+  Every place that hands out a showcase link builds it with
+  `showcaseLinkPath(token, handle)` (showcase.ts):
+  `/showcase/<page's levuche.page name>/<code>`, a 12-letter code since
+  18 Dec 2026 (owner: the old 64-letter links looked like spam in a DM).
+  A link's `handle` comes back from `shareShowcase`,
+  `currentShowcaseLink` and restores. Never write `/showcase/${token}` by
+  hand: it drops the name.
   The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
   `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
   `list_leads`, `start_research_batch`) are team only the same way, in
@@ -406,6 +413,21 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   (`pageStyleWarnings`), as update_section does for a section. `get_design` echoes them (null when unset) and lists
   the fields under `choices.section_defaults`. Style presets don't carry
   them.
+  `check_design` (check-design-tool.ts, `sites:read`) runs the design
+  check (`src/lib/design-check.ts`) on the draft: findings with severity,
+  path, section_id and the tool and setting that fix them, `ready` when no
+  high or medium is left. It reuses ui's `wordRingShape` and
+  `contrastRatio` and design.ts's `headingColorProblem`, never a copy, so
+  it judges a ring or a colour as the page draws it. A new finding goes in
+  design-check.ts with a test in design-check.test.ts; the prompt and
+  instructions name it through `DESIGN_GUIDANCE` (prompts.ts), and
+  `prompts.test.ts` checks that every tool it names is served.
+  `ACCESS_GUIDANCE` holds the accessibility asks no check can read (alt
+  meaning, captions, colour alone, language, flashing); the `levuche-page`
+  agent skill (`agent-discovery.ts`) says the same in step 4.
+  `SEARCH_GUIDANCE` holds the creator's part of search and AI answers
+  (tagline, own profiles, sharing words, paid-link disclosure); the
+  platform's part is in sites/ (robots, sitemap, structured data).
   `check_custom_css` (design-tools.ts, `sites:read`, #735) runs that
   check without a site or a save: `css` and `scope` (page or section), and
   answers `ok`, `characters`, `limit` and ui's `problems` by line.

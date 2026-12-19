@@ -4,7 +4,6 @@
 // are off, and a draft with three pictures when they're on.
 // Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +17,7 @@ import { ScreenshotError, type ShotDevice } from '../page-screenshots.ts';
 import { makeShowcase, setShowcasePermanent } from '../showcase-store.ts';
 import type { ShowcaseStories, StoredStory } from '../showcase-stories.ts';
 import { makeShowcaseStory } from './showcase-story-tools.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-make-story-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -27,20 +27,7 @@ const TEAM = 'a'.repeat(24);
 const STORE = 'https://storage.googleapis.com/buildbase/orgs/o-dev/assets';
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

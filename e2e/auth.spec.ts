@@ -36,6 +36,24 @@ test('a signed-out visitor sees only the sign-in screen', async ({ page }) => {
   await expectNoA11yViolations(page);
 });
 
+// Signing in creates the account, and the Terms say creating one means
+// agreeing to them, so the line and both links show beside the button (#661).
+test('the sign-in screen links to the Terms and Privacy policy', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const note = page.locator('[data-legal-note="account"]');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('By continuing, you agree to');
+  await expect(note.getByRole('link', { name: 'Terms' })).toHaveAttribute(
+    'href',
+    /^https:\/\/(dev\.)?levuche\.com\/terms$/
+  );
+  await expect(
+    note.getByRole('link', { name: 'Privacy policy' })
+  ).toHaveAttribute('href', /^https:\/\/(dev\.)?levuche\.com\/privacy$/);
+});
+
 // The test creator has no sites, so the app sends them on to make one
 // (e2e/sites.spec.ts covers sites).
 test('signing in comes back to the app', async ({ page, context }) => {
