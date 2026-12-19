@@ -1030,8 +1030,8 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
   `withFont` still maps an old preset onto the pair (a pair sets
-  `headingFont`, a single font removes it). Words set apart (the Gui
-  Paulino rebuild) take their own font (`highlightFont`, the "Words set
+  `headingFont`, a single font removes it). Words set apart (the reference
+  page rebuild) take their own font (`highlightFont`, the "Words set
   apart" select, `withHighlightFont`, null: they follow the headings) and
   colour (`highlightColor`, `HighlightColorField` under the page colours,
   `withHighlightColor`). A colour that fails `highlightColorProblem` (ui's

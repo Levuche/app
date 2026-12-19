@@ -1062,7 +1062,7 @@ export function DesignPanel({
  * (#3, #18). The ready colour in use shows pressed.
  */
 /**
- * The colour of words set apart (the Gui Paulino rebuild): the words a
+ * The colour of words set apart (the reference page rebuild): the words a
  * creator marks in a heading or title. Left unset they keep the words' own
  * colour. A colour that wouldn't read on the page isn't kept, and says why.
  */
