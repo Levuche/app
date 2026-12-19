@@ -2230,21 +2230,6 @@ as selling only once it's linked to a real product (`sellsProduct` in
 `src/lib/blocks.ts`, B4). A booking or membership card with a typed price
 and no product brings no reminder. It never hides Publish.
 
-`ExampleLeftovers` (`src/components/example-leftovers.tsx`, #583) is the
-second note in the same spot on Publish, for people who can publish: the
-sections that still show the content of the example the page began as, each
-with a "Change <section>" link to `edit?block=<id>` (six listed, then "And
-N more sections."). `exampleLeftovers(draft)` in
-`src/lib/example-leftovers.ts` finds them from the settings alone (a page
-doesn't keep which example it was copied from): `pictures` under
-levuche.com's `/examples/`, `links` to example.com, to the sample phone
-number or word for word an example's link (its profiles, its sample video),
-and `words` that are word for word an example's sentence (25 characters or
-more, so a label like "Join the newsletter" is never counted) or its map
-address. `publish_site` gives agents the same list as `example_content`. It
-is a reminder like the Privacy one: never add it to `publishProblems`, and
-when ui adds a new kind of sample content to its examples, add it here.
-
 ## Publish (`/sites/[workspaceId]/publish`)
 
 Under the Page tab; h1 always "Publish". From `xl` the screen is two

@@ -204,26 +204,6 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await expect(preview).toContainText('Do you offer group rates?');
   await expect(preview).not.toContainText('Maths Made Kind');
 
-  // The Publish screen says which sections still show the example's
-  // made-up content, each with a link to it in the editor (#583).
-  const site = page.url().replace(/\/edit.*$/, '');
-  await page.goto(`${site}/publish`);
-  const leftovers = page.locator('[data-example-leftovers]');
-  await expect(leftovers).toContainText(
-    '6 sections still show the example’s content.'
-  );
-  const sections = leftovers.locator('[data-example-leftover]');
-  await expect(sections).toHaveCount(6);
-  await expect(sections.first()).toContainText(
-    'Profile: made-up words and sample pictures'
-  );
-  await expect(sections.nth(2)).toContainText('Membership: sample links');
-  await expect(
-    sections.first().getByRole('link', { name: 'Change profile' })
-  ).toHaveAttribute('href', /\/edit\?block=[0-9a-f-]+$/);
-  await expectNoA11yViolations(page);
-  await page.goto(`${site}/edit`);
-
   // An example's theme is none of the six looks, so Design says which theme
   // the page has in place of a picked look (#701), until they pick one.
   await page.goto(page.url().replace(/\/edit.*$/, '/edit?tab=design'));

@@ -1175,42 +1175,6 @@ test('publish_site hands publishing to the creator and changes nothing', async (
   await fails(publishSite, { site_id: OTHERS }, 'not_found');
 });
 
-test('publish_site names the sections that still show an example’s content (#583)', async () => {
-  const { publishSite } = await import('./publish-tool.ts');
-  type Answer = {
-    example_content?: {
-      section_id: string;
-      label: string;
-      still_has: string[];
-    }[];
-  };
-  const before = await call<Answer>(publishSite, { site_id: MINE });
-  const { section } = await call<{ section: Section }>(addSection, {
-    site_id: MINE,
-    type: 'link-list',
-    settings: {
-      links: [{ label: 'My shop', href: 'https://example.com/shop' }],
-    },
-  });
-  const answer = await call<Answer>(publishSite, { site_id: MINE });
-  assert.deepEqual(
-    answer.example_content?.filter(
-      (one) => one.section_id === section.section_id
-    ),
-    [
-      {
-        section_id: section.section_id,
-        label: 'Links',
-        still_has: ['links'],
-      },
-    ]
-  );
-  await call(removeSection, { site_id: MINE, section_id: section.section_id });
-  // Gone with the section, and left out when there's nothing to say.
-  assert.deepEqual(await call<Answer>(publishSite, { site_id: MINE }), before);
-  assert.match(publishSite.description ?? '', /example_content/);
-});
-
 /** Runs `body` with this deploy built for selling and MINE in the pilot. */
 async function inPilot(body: () => Promise<void>) {
   const site = await siteStore(db, { workspaceId: MINE }).current();

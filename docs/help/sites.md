@@ -35,8 +35,7 @@ blank one. Pick how under **Start with**:
 - **A copy of the example**: your page opens looking just like it, with
   its sections, its theme and its sample words, links and pictures. Your
   page's name goes in the header. The rest is made up, so change it to your
-  own before you publish: [**Publish**](publishing.md#publish) lists the
-  sections that still show it. An example that is a page of tiles keeps each
+  own before you publish. An example that is a page of tiles keeps each
   tile where it sits, on a phone, a tablet and a computer; move them in
   **Arrange**.
 - **Its look only**: the example's colours, fonts and background, with the
