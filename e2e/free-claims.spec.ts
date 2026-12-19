@@ -140,9 +140,9 @@ async function freeOnSale(
   await expect(
     card.getByRole('link', { name: 'Creator rules' })
   ).toHaveAttribute('href', `${WEBSITE}/seller-terms#free`);
-  // The editor's title streams in after its body: wait for it before axe.
-  await expect(page).toHaveTitle(/\S/);
-  await expectNoA11yViolations(page);
+  // Axe on the card itself: the editor's own pages are checked by their
+  // specs, and its preview frame can be mid-load here.
+  await expectNoA11yViolations(page, '[data-sale-card]');
   await card.getByLabel('I confirm the above').check();
   await card.getByRole('button', { name: 'Put on sale' }).click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
@@ -173,11 +173,11 @@ test('a visitor claims a free download and gets it by email', async ({
   await expect(main.getByRole('checkbox')).toHaveCount(0);
   // The hidden field a person never fills is out of sight: in a box hidden
   // from screen readers, no bigger than a pixel, and skipped by Tab.
-  const trap = main.locator('input[name="website"]');
+  const trap = main.locator(
+    '[data-honeypot][aria-hidden="true"] input[name="website"]'
+  );
+  await expect(trap).toHaveCount(1);
   await expect(trap).toHaveAttribute('tabindex', '-1');
-  await expect(
-    main.locator('[data-honeypot][aria-hidden="true"]').locator(trap)
-  ).toHaveCount(1);
   const box = await main.locator('[data-honeypot]').boundingBox();
   expect(box === null || (box.width <= 1 && box.height <= 1)).toBe(true);
   await expectNoA11yViolations(page);
