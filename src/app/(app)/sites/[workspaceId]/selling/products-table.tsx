@@ -338,7 +338,11 @@ export function ProductsTable({
                         )}
                       </TableCell>
                       <TableCell label={WORDS.columns.sold} numeric>
-                        {row.sold === null ? WORDS.soldUnknown : row.sold}
+                        {row.sold === null
+                          ? WORDS.soldUnknown
+                          : row.free
+                            ? WORDS.claimed(row.sold)
+                            : row.sold}
                       </TableCell>
                     </TableRow>
                   );

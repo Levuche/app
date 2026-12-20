@@ -188,7 +188,16 @@ export const isSavedBlock = (type: string) =>
  * from Add a section (SELLING_CHOICES in section-menu.ts) or by an AI
  * agent's add_section. The creator picks the product in its settings.
  */
-export const SELLING_BLOCKS = ['featured-pack', 'pack-row', 'tip-jar'] as const;
+export const SELLING_BLOCKS = [
+  'featured-pack',
+  'pack-row',
+  // A Free download (#365): ui's LeadMagnet with a free product. Without a
+  // product it is an email form, which stays out of the editor until the
+  // inbox (#29, #343 decision 2), so it is offered only as a selling section.
+  'lead-magnet',
+  // A Tip jar (#361): sells a tip, pay what you want only.
+  'tip-jar',
+] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
 export const isSellingBlock = (type: string): type is SellingBlockType =>
@@ -375,6 +384,8 @@ function editable(fields: readonly SettingField[]): SettingField[] {
  */
 const NOT_YET: Readonly<Record<string, readonly string[]>> = {
   'social-card': ['postLimit', 'postRatio'],
+  // Only for an email form, which the editor doesn't offer (#365).
+  'lead-magnet': ['placeholder'],
 };
 
 /** Choice words that would promise what isn't there yet (#260). */
@@ -542,11 +553,13 @@ export function blockPanel(type: string): BlockPanel | undefined {
     label:
       type === 'pack-row'
         ? CREATOR_SELLING_WORDS.section.row.name
-        : type === 'tip-jar'
-          ? CREATOR_SELLING_WORDS.section.tip.name
-          : selling
-            ? CREATOR_SELLING_WORDS.section.name
-            : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
+        : type === 'lead-magnet'
+          ? CREATOR_SELLING_WORDS.section.free.name
+          : type === 'tip-jar'
+            ? CREATOR_SELLING_WORDS.section.tip.name
+            : selling
+              ? CREATOR_SELLING_WORDS.section.name
+              : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
     kind: info.kind,
     settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)

@@ -31,7 +31,8 @@ import { sellingPaths } from '../selling/gates.ts';
 import {
   pageProduct,
   productSell,
-  SECTION_ITEM_TYPES,
+  pickRefusal,
+  sectionTakes,
 } from '../selling/products.ts';
 import {
   buildbaseSellerItems,
@@ -130,9 +131,9 @@ const productIdInput = {
 const priceInput = {
   type: 'object',
   description:
-    'The price in the currency’s smallest unit (cents for usd: 1200 is 12.00). mode fixed takes amount; mode pwyw (the buyer chooses) takes minimum, and optionally suggested and maximum.',
+    'The price in the currency’s smallest unit (cents for usd: 1200 is 12.00). mode fixed takes amount; mode pwyw (the buyer chooses) takes minimum, and optionally suggested and maximum; mode free (given away in a Free download section, for a name and email) takes only currency.',
   properties: {
-    mode: { type: 'string', enum: ['fixed', 'pwyw'] },
+    mode: { type: 'string', enum: ['fixed', 'pwyw', 'free'] },
     currency: {
       type: 'string',
       description: 'Three lowercase letters, as usd or eur.',
@@ -494,7 +495,7 @@ export const saveProduct = defineMcpTool<never, AgentContext>({
       product: productLine(saved),
       on_sale: false,
       line: NOT_ON_SALE,
-      next: 'Add its files with upload_product_file and prepare_release, and show it in a Featured product or Product in a list section with pick_product.',
+      next: 'Add its files with upload_product_file and prepare_release, and show it in a Featured product, Product in a list or Free download (for a free product) section with pick_product.',
     };
   },
 });
@@ -818,7 +819,7 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
   name: 'pick_product',
   title: 'Show a product in a selling section',
   description:
-    'Sets the download product a Featured product or Product in a list section of the draft shows, or takes it off (product_id null). The product has to be one of the page’s own downloads with a price; a draft product is fine. The section shows the product’s own price, never a typed one, and a section with no title takes the product’s. This changes only the draft section: only the creator offers it to buyers and publishes, in Levuche.',
+    'Sets the download product a Featured product, Product in a list or Free download section of the draft shows, or takes it off (product_id null). The product has to be one of the page’s own downloads with a price, a free one for a Free download; a draft product is fine. The section shows the product’s own price, never a typed one, and a section with no title takes the product’s. This changes only the draft section: only the creator offers it to buyers and publishes, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -870,7 +871,7 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
       );
     if (!isSellingBlock(block.type))
       throw new McpToolError(
-        'That section doesn’t show a product. Pick one for a Featured product or Product in a list section.',
+        'That section doesn’t show a product. Pick one for a Featured product, Product in a list or Free download section.',
         { code: 'invalid_arguments' }
       );
     // A Tip jar sells a tip product (#361), which these tools don't draft
@@ -888,12 +889,18 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
       const api = sellerApi(ctx);
       const { item } = await ownDownload(api, site.workspaceId, product_id);
       const live = sellerLiveItem(item);
-      const product =
-        live &&
-        pageProduct(live, site.workspaceId, SECTION_ITEM_TYPES[block.type]);
+      const { types, modes } = sectionTakes(block.type);
+      if (pickRefusal(live, modes))
+        throw new McpToolError(
+          'That free product is limited to some countries, and a free product can’t be. The creator takes the country list off it in Levuche.',
+          { code: 'invalid_arguments' }
+        );
+      const product = live && pageProduct(live, site.workspaceId, types, modes);
       if (!product)
         throw new McpToolError(
-          'That product can’t be shown here: it has to be one of this page’s own downloads with a fixed price above 0 or a buyer-chosen price with a minimum. Set its price with save_product.',
+          modes.includes('free')
+            ? 'That product can’t be shown here: a Free download section shows one of this page’s own downloads with a free price. Set its price with save_product, mode free.'
+            : 'That product can’t be shown here: it has to be one of this page’s own downloads with a fixed price above 0 or a buyer-chosen price with a minimum. Set its price with save_product.',
           { code: 'invalid_arguments' }
         );
       sell = { ...productSell(product) };

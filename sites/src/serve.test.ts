@@ -3255,6 +3255,7 @@ test('the check after a deploy says whether selling is set up, as yes or no only
       selling: true,
       checkoutHosts: true,
       buildbaseKey: true,
+      claimLimiter: false,
       killSwitch: true,
       ready: true,
     });
@@ -3276,6 +3277,7 @@ test('the check after a deploy says whether selling is set up, as yes or no only
     selling: true,
     checkoutHosts: false,
     buildbaseKey: true,
+    claimLimiter: false,
     killSwitch: false,
     ready: false,
   });

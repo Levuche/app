@@ -13,7 +13,7 @@
 import { cardCurrent, type SaleCard } from './current.ts';
 import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
 import type { LiveItem } from './gates.ts';
-import { cardFor, priceTerms } from './price-terms.ts';
+import { cardFor, priceTerms, type PriceMode } from './price-terms.ts';
 
 /** What a Put on sale press agrees to, as the card showed it. */
 export interface SaleCardShown {
@@ -55,18 +55,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * The card a section's `sell` makes with the item as Buildbase has it now,
  * or null when the item no longer has that variant and price, or the
- * price is neither a fixed amount above 0 nor pay what you want from
- * above 0 (priceTerms; free claims come later, #200).
+ * price is not one the section sells (priceTerms, and `modes`: a paid
+ * section takes a fixed amount above 0 or pay what you want, a Free
+ * download only a free price, #365; products.ts SECTION_PRICE_MODES).
  */
 export function cardOf(
   sell: { itemId: string; variantId: string; priceId: string },
-  item: LiveItem | null
+  item: LiveItem | null,
+  modes: readonly PriceMode[] = ['fixed', 'pwyw']
 ): SaleCard | null {
   if (!item || item.id !== sell.itemId) return null;
   const prices =
     item.variants.find((variant) => variant.id === sell.variantId)?.prices ??
     [];
-  const sellable = (one: (typeof prices)[number]) => priceTerms(one) !== null;
+  const sellable = (one: (typeof prices)[number]) => {
+    const terms = priceTerms(one);
+    return terms !== null && modes.includes(terms.priceMode);
+  };
   // The picked price while Buildbase still has it; after a price change
   // (Buildbase retires the old price and adds a new one) the variant's
   // price now, so the card shows the new price and reads as stale.
@@ -112,8 +117,13 @@ export function readShown(value: unknown): SaleCardShown | null {
     one === undefined ||
     (typeof one === 'number' && Number.isInteger(one) && one >= 0);
   const pwyw = card.priceMode === 'pwyw';
+  const free = card.priceMode === 'free';
   if (
-    (card.priceMode !== undefined && card.priceMode !== 'fixed' && !pwyw) ||
+    (card.priceMode !== undefined &&
+      card.priceMode !== 'fixed' &&
+      !pwyw &&
+      !free) ||
+    (free && card.amount !== 0) ||
     ![card.minimum, card.suggested, card.maximum].every(amountOrNull) ||
     (pwyw && typeof card.minimum !== 'number')
   )
@@ -142,7 +152,7 @@ export function readShown(value: unknown): SaleCardShown | null {
       amount: card.amount,
       currency: card.currency.toLowerCase(),
       typeKey: card.typeKey,
-      priceMode: pwyw ? 'pwyw' : 'fixed',
+      priceMode: pwyw ? 'pwyw' : free ? 'free' : 'fixed',
       minimum: pwyw ? (card.minimum as number) : null,
       suggested: pwyw ? ((card.suggested as number | null) ?? null) : null,
       maximum: pwyw ? ((card.maximum as number | null) ?? null) : null,

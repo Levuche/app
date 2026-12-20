@@ -160,7 +160,12 @@ export function OrderView({
         ) : null}
         <OrderSummary
           title={order.title || order.seller}
-          price={formatPrice(order.total)}
+          price={
+            // A free claim (#365) reads "Free", never "$0.00".
+            order.total.amount === 0
+              ? BUYER_SELLING_WORDS.price.free
+              : formatPrice(order.total)
+          }
           seller={order.seller}
           state={order.standing === 'confirming' ? 'confirming' : 'paid'}
           downloads={order.files.map((file) => ({

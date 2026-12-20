@@ -219,6 +219,14 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
+          // #365.
+          {
+            type: 'lead-magnet',
+            name: 'Free download',
+            shows: 'Something free people get by email',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
           {
             type: 'tip-jar',
             name: 'Tip jar',

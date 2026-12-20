@@ -36,7 +36,11 @@ import {
 } from '../selling-copy.ts';
 import { cardCurrent, type SaleCard, type TermsState } from './current.ts';
 import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
-import { SECTION_ITEM_TYPES } from './products.ts';
+import {
+  pickRefusal,
+  SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+} from './products.ts';
 import { presetAmounts, presetsFit, TIP_JAR } from './tips.ts';
 import { sellingTabPath } from './tabs.ts';
 
@@ -98,6 +102,7 @@ export function sellingSections(draft: DraftLike): SellingSection[] {
       (block) =>
         sellOf(block.props) !== undefined ||
         blockInfo(block.type)?.group === 'selling' ||
+        // A Free download is in ui's offers group (#365).
         Object.hasOwn(SECTION_ITEM_TYPES, block.type)
     )
     .map((block) => ({
@@ -156,6 +161,12 @@ export interface LiveItem {
   typeKey: string;
   /** Who sells it: a page's seller is its workspace (D3). */
   seller: { type: string; id: string };
+  /**
+   * The countries the item sells to, when Buildbase limits it; empty or
+   * left out when it doesn't. A free item can't have them (#365,
+   * decision 7): Buildbase refuses such a claim, so free-countries.
+   */
+  buyerCountries?: readonly string[];
   variants: {
     id: string;
     prices: LivePrice[];
@@ -289,6 +300,13 @@ function checkSection(
   // A download with no published file, link, key or message: buyers
   // would pay for nothing (#357).
   if (variant.ready === false) return { gate: { code: 'product-empty' } };
+  // The prices the section sells: a paid section never sells a free
+  // price, and a Free download only a free one (#365).
+  const modes = Object.hasOwn(SECTION_PRICE_MODES, section.type)
+    ? SECTION_PRICE_MODES[section.type as keyof typeof SECTION_PRICE_MODES]
+    : (['fixed', 'pwyw'] as const);
+  // A free item limited to some countries: Buildbase refuses its claims.
+  if (pickRefusal(item, modes)) return { gate: { code: 'free-countries' } };
   // A tip jar's amounts must all fit the price it sells at (#361): a
   // preset outside the least and most would lead to a refused buy page.
   // A price that can no longer be sold is the price check's to name.
@@ -330,7 +348,8 @@ function checkSection(
     }
   );
   if (!confirmed) return { gate: { code: 'section-unconfirmed' } };
-  if (priceTerms(price) && cardCurrent(confirmed, card))
+  const terms = priceTerms(price);
+  if (terms && modes.includes(terms.priceMode) && cardCurrent(confirmed, card))
     return {
       sale: {
         product: item.title,
@@ -552,6 +571,7 @@ export function gateLine(
       // Set in Selling > Seller details (#1065).
       return to(paths.sellerDetails, words.fix?.() ?? '');
     case 'product-empty':
+    case 'free-countries':
       // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');
     default:

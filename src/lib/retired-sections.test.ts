@@ -81,6 +81,7 @@ const EVER_SAVED = [
   'booking-embed',
   'featured-pack',
   'pack-row',
+  'lead-magnet',
   'tip-jar',
 ];
 

@@ -118,9 +118,13 @@ test('prices are ones a page can show', () => {
     { mode: 'fixed', currency: 'us', amount: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 0 },
     { mode: 'pwyw', currency: 'usd', minimum: 300, suggested: 200 },
-    { mode: 'free', currency: 'usd' },
+    { mode: 'free', currency: 'usd', amount: 0 },
   ])
     assert.ok('problem' in readProductPrice(bad), JSON.stringify(bad));
+  // A free product, for the Free download section (#365).
+  assert.deepEqual(readProductPrice({ mode: 'free', currency: 'usd' }), {
+    price: { mode: 'free', currency: 'usd' },
+  });
 });
 
 test('a changed price keeps its id, and view-only fields aren’t sent', () => {

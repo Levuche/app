@@ -92,9 +92,25 @@
 // - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
 //   workspaces.selling.list), oldest first, so a test can show a page of
 //   free sections asks Buildbase nothing about selling (#192).
+// - GET /e2e/receipts?workspaceId=: the receipt links Buildbase would mail
+//   for each paid or claimed order (#365), newest last, as { orderId, link }.
+//   Buildbase links the org's Order page setting; here it is the order's
+//   own return address, the page's /order, with `order` and `token` added.
+//
+// A free price (amount 0) is claimed at once (#365): the order completes
+// with no checkout page. A second claim of the same free variant by the
+// same email is refused, 422 CHECKOUT_REFUSED with the problem code
+// CLAIMED_AGAIN_PROBLEM [dev check #366: Buildbase's docs don't name it
+// yet]; only a hash of the email is kept for it.
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
+
+/**
+ * The problem code of a second free claim by one email, as the app reads
+ * it (CLAIMED_AGAIN_PROBLEMS in src/lib/selling/buy.ts). [dev check #366]
+ */
+export const CLAIMED_AGAIN_PROBLEM = 'per_buyer_limit';
 
 /** The made-up organization id in e2e/e2e.env. */
 export const STAND_IN_ORG = '000000000000000000000e2e';
@@ -267,6 +283,8 @@ export function createSelling({
   const limited = { all: false, workspaces: new Set() };
   /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
   const limitedAddresses = new Set();
+  /** Free claims made: item, variant and a hash of the email, never it. */
+  const claims = new Set();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
   const iso = () => now().toISOString();
@@ -645,6 +663,21 @@ export function createSelling({
       ]);
     if (entry.state === 'sold_out' || variant.stock.available < quantity)
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
+    const claim =
+      chosen.mode === 'free'
+        ? `${id}:${variant.id}:${createHash('sha256')
+            .update(body.email.trim().toLowerCase())
+            .digest('hex')}`
+        : null;
+    if (claim && claims.has(claim))
+      return refusal(422, 'CHECKOUT_REFUSED', 'Already claimed', [
+        {
+          path: 'variantId',
+          code: CLAIMED_AGAIN_PROBLEM,
+          message: 'This buyer already claimed it',
+        },
+      ]);
+    if (claim) claims.add(claim);
 
     variant.stock.available -= quantity;
     const order = newOrder(
@@ -809,6 +842,19 @@ export function createSelling({
           ? reads.filter((one) => one.workspaceId === workspaceId)
           : reads,
       };
+    }
+    if (method === 'GET' && path === '/e2e/receipts') {
+      const workspaceId = params.get('workspaceId');
+      const receipts = [];
+      for (const [orderId, kept] of orders) {
+        if (workspaceId && kept.workspaceId !== workspaceId) continue;
+        if (kept.order.paymentStatus !== 'paid') continue;
+        const link = new URL(kept.successUrl);
+        link.searchParams.set('order', orderId);
+        link.searchParams.set('token', kept.token);
+        receipts.push({ orderId, link: link.href });
+      }
+      return { status: 200, body: receipts };
     }
     if (method === 'GET' && path === '/e2e/calls') {
       const workspaceId = params.get('workspaceId');
