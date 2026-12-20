@@ -204,6 +204,13 @@ host, so `document()` adds `<link rel="preconnect">` for at most two
 origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
 `url()` (never plain links).
 
+A picture that fails to load shows a panel in the page's `--site-surface-2`
+instead of the broken icon and alt text (#680): `img::after` in
+`site.css`, drawn only for a broken `<img>` (Chrome, Edge, Firefox; Safari
+shows what it always did). Every `<img>` not placed with `absolute` or
+`fixed` gets `position: relative` for it, so never give all pictures a
+position (`sites/src/broken-picture.test.ts`).
+
 ## Sharing and search (#7)
 
 - `share-<16 hex>.png` at the site's root: `sitePicture()` builds the
