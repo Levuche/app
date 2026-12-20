@@ -29,10 +29,7 @@ import { PolicyView } from '../../src/components/policy-view';
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
 import { legalLinks } from '../../src/lib/legal';
-import {
-  formPrivacyLink,
-  privacyPolicyLink,
-} from '../../src/lib/policy-pins';
+import { formPrivacyLink, privacyPolicyLink } from '../../src/lib/policy-pins';
 import { readSellerContact } from '../../src/lib/seller-contact';
 import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
