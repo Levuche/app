@@ -425,8 +425,8 @@ buyer's details are never kept or logged by levuche.page.
 
 After each deploy, `deploy.yml` reads `levuche.page/_health` (and
 `sites-dev.levuche.com/_health` on dev). It answers yes or no for
-`selling`, `checkoutHosts`, `buildbaseKey` and the kill switch, never a
-value. Selling on with a setting missing fails the deploy, since every buy
+`selling`, `checkoutHosts`, `buildbaseKey`, `claimLimiter` and the kill
+switch, never a value. Selling on with a setting missing fails the deploy, since every buy
 page would quietly say it isn't taking orders (#772); selling off is only
 said.
 
@@ -452,6 +452,38 @@ and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
 
+### Free claims (#365)
+
+A Free download section (`lead-magnet`) with a free product on sale links
+to the same `<page>/buy/<section id>`, drawn in claim mode: "Free" in place
+of a price, name and email, Get it free, no amount, no refund line and no
+marketing box. The press is the same guest checkout with no amount, and
+Buildbase completes a free order at once (no `url`) and mails its Order
+Receipt, which links the page's `/order`. Before Buildbase is asked:
+
+- A hidden field (`website`, `HONEYPOT_FIELD` in
+  `src/lib/selling/buy.ts`) that a person never sees: filled, the claim
+  goes to "Check your email" and nothing is sent.
+- `BUY_LIMITER` as for a buy, then `CLAIM_LIMITER` (2 a minute per page and
+  email): its key is the page and a sha256 of the email, never the email,
+  and the limiter keeps it only for its window. Hit, the page says the
+  email already claimed it.
+- Only then is the item read again, fresh (no cache), and checked as for a
+  buy. A free item limited to some countries is never claimed (Buildbase
+  refuses such a claim, #343 decision 7; the publish gate
+  `free-countries` asks the creator to take the list off).
+
+What a claimer sees next is `FREE_CLAIM_DELIVERY` in
+`src/lib/selling/decisions.ts` (#343 3.a, the owner's): `email` (default)
+answers 303 to `/buy/<section id>?claimed=1`, "Check your email", with no
+order link or token on screen; `right-away` sends them to the order page
+as after a payment. Buildbase's refusal of a second claim by one email
+reads as the same "already claimed" state (`CLAIMED_AGAIN_PROBLEMS`,
+[dev check #366]). A free claim takes no Levuche fee. Tests:
+`sites/src/claim.test.ts`; e2e `e2e/free-claims.spec.ts`
+(`TEST_CLAIM_DELIVERY`, read only on localhost, switches the delivery
+there).
+
 The Worker needs, per deploy:
 
 - `SELLING` set to `on`, and the kill switch and the page's own switch on
@@ -467,8 +499,9 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
-- The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
-  `sites/wrangler.jsonc`).
+- The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
+  bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
+  `claimLimiter` too.
 
 Set them in the Worker's dashboard (Settings > Variables and Secrets);
 `"keep_vars": true` in `sites/wrangler.jsonc` keeps them on each deploy

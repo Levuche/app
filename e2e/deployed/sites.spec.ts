@@ -32,6 +32,8 @@ test('@deployed selling is set up on the sites Worker (#772)', async ({
       buildbaseKey: true,
       ready: true,
     });
+    // Free claims' per-email limit (#365), a binding in wrangler.jsonc.
+    expect(health.claimLimiter, 'the free claim limit').toBe(true);
   }
   expect(health.killSwitch).not.toBeNull();
 });

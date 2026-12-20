@@ -8,9 +8,12 @@ import {
   pageProducts,
   pickedItem,
   pickedPrice,
+  pickRefusal,
   productItem,
   productSell,
   SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+  sectionTakes,
 } from './products.ts';
 
 const WORKSPACE = 'ws-1';
@@ -155,4 +158,31 @@ test('a pick writes the item, its variant and its price, and the editor reads th
     ),
     null
   );
+});
+
+test('a Free download takes only a free download, never one limited to countries (#365)', () => {
+  const FREE = SECTION_PRICE_MODES['lead-magnet'];
+  assert.deepEqual(FREE, ['free']);
+  assert.deepEqual(SECTION_ITEM_TYPES['lead-magnet'], ['download']);
+  assert.deepEqual(sectionTakes('lead-magnet'), {
+    types: ['download'],
+    modes: ['free'],
+  });
+  const gift = item({
+    variants: [
+      {
+        id: 'default',
+        prices: [{ id: 'gift', currency: 'usd', amount: null, mode: 'free' }],
+      },
+    ],
+  });
+  assert.equal(pageProduct(gift, WORKSPACE, TYPES, FREE)?.priceMode, 'free');
+  assert.equal(pageProduct(gift, WORKSPACE, TYPES, FREE)?.amount, 0);
+  // A paid section never lists it; the Free download never lists a paid one.
+  assert.equal(pageProduct(gift, WORKSPACE, TYPES), null);
+  assert.equal(pageProduct(item(), WORKSPACE, TYPES, FREE), null);
+  const limited = { ...gift, buyerCountries: ['US'] };
+  assert.equal(pickRefusal(limited, FREE), 'free-countries');
+  assert.equal(pickRefusal(limited, ['fixed', 'pwyw']), null);
+  assert.equal(pageProduct(limited, WORKSPACE, TYPES, FREE), null);
 });

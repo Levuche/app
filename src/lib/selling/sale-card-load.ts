@@ -9,7 +9,12 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { SellingSources } from '../selling.ts';
 import { versionInEffect } from './current.ts';
 import { feeRuleHash, feeSplitForNow, stripeEstimateFor } from './fees.ts';
-import { itemSellOf, pageProduct, SECTION_ITEM_TYPES } from './products.ts';
+import {
+  itemSellOf,
+  pageProduct,
+  SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+} from './products.ts';
 import { sellingRecords } from './records.ts';
 import {
   cardOf,
@@ -62,7 +67,9 @@ export async function loadSaleCard(
   const sell = itemSellOf(block.props.sell);
   const types =
     SECTION_ITEM_TYPES[block.type as keyof typeof SECTION_ITEM_TYPES];
-  if (!sell || !types) return { missing: 'no-product' };
+  const modes =
+    SECTION_PRICE_MODES[block.type as keyof typeof SECTION_PRICE_MODES];
+  if (!sell || !types || !modes) return { missing: 'no-product' };
   let item, rule, versions;
   try {
     [item, rule, versions] = await Promise.all([
@@ -74,7 +81,9 @@ export async function loadSaleCard(
     return { missing: 'cant-check' };
   }
   const card =
-    pageProduct(item, workspaceId, types) && item ? cardOf(sell, item) : null;
+    pageProduct(item, workspaceId, types, modes) && item
+      ? cardOf(sell, item, modes)
+      : null;
   if (!item && load.isDraft) {
     try {
       if (await load.isDraft(sell.itemId)) return { missing: 'product-draft' };
@@ -83,12 +92,23 @@ export async function loadSaleCard(
     }
   }
   if (!item || !card) return { missing: 'product-gone' };
-  const split = feeSplitForNow(
-    card.amount,
-    card.currency,
-    rule,
-    stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
-  );
+  // A free claim has no fee and no card fee (#343, decision 4), so it
+  // needs no Stripe estimate.
+  const split =
+    card.priceMode === 'free'
+      ? {
+          currency: card.currency.toLowerCase(),
+          buyerPays: 0,
+          fee: 0,
+          stripeFee: 0,
+          creatorGets: 0,
+        }
+      : feeSplitForNow(
+          card.amount,
+          card.currency,
+          rule,
+          stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
+        );
   if (!split) return { missing: 'no-fees' };
   // Pay what you want: the lines at the suggested amount too (#357).
   const suggestedSplit =
