@@ -25,3 +25,9 @@ npm-debug.log*
 /test-results/
 /playwright-report/
 /sites/generated/
+
+# Shared skills copied from Levuche/design by .claude/shared-skills.mjs
+# (design#100). This repo's own skills start with "app-" and are kept.
+/.claude/skills/*
+!/.claude/skills/app-*/
+/.claude/.design-cache/
