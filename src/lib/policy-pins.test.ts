@@ -11,6 +11,7 @@ import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
 import {
   footerPolicyLinks,
+  formPrivacyLink,
   newestPolicies,
   privacyPolicyLink,
 } from './policy-pins.ts';
@@ -102,6 +103,21 @@ test('a form links the written Privacy policy, else the linked one, else none', 
     { label: 'Privacy policy', href: 'https://a.com/p' }
   );
   assert.equal(privacyPolicyLink([], linked.slice(0, 1), ''), null);
+});
+
+test('a form with no Privacy policy of the creator’s links Levuche’s (#662)', () => {
+  const own = { label: 'Privacy policy', href: 'https://a.com/p' };
+  assert.deepEqual(formPrivacyLink(own, 'https://levuche.com'), own);
+  assert.deepEqual(formPrivacyLink(null, 'https://levuche.com'), {
+    label: 'Levuche Privacy',
+    href: 'https://levuche.com/privacy',
+    levuche: true,
+  });
+  // A website given with a slash at the end gets no second one.
+  assert.equal(
+    formPrivacyLink(null, 'https://dev.levuche.com/').href,
+    'https://dev.levuche.com/privacy'
+  );
 });
 
 test('the preview link shows each policy at its newest version, drafts included', async () => {
