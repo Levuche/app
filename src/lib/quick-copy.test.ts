@@ -68,3 +68,19 @@ test('the quick copy link keeps utm tags and ref, nothing else', () => {
   assert.equal(url.searchParams.get('email'), null);
   assert.equal(url.searchParams.get('utm_bad'), null);
 });
+
+test('the quick copy link keeps Meta’s click id, and only a plain one', () => {
+  const id = `IwAR${'x'.repeat(200)}_a-b`;
+  const kept = new URL(
+    quickCopyHref('tok123', { fbclid: id }),
+    'https://app.example'
+  );
+  assert.equal(kept.searchParams.get('fbclid'), id);
+  for (const bad of ['', 'a b', '<script>', 'x'.repeat(501), ['a', 'b']]) {
+    const url = new URL(
+      quickCopyHref('tok123', { fbclid: bad }),
+      'https://app.example'
+    );
+    assert.equal(url.searchParams.get('fbclid'), null);
+  }
+});
