@@ -44,6 +44,9 @@ const BANNED: [string, RegExp][] = [
   ['Stripe Connect', /stripe connect/i],
   ['merchant of record', /merchant of record/i],
   ['platform fee', /platform fee/i],
+  // A tip is support for the creator, never a gift to a cause (#361).
+  ['donation', /\bdonat/i],
+  ['charity', /\bcharit/i],
   // A free claim gets the download, nothing more (#365): nobody becomes a
   // subscriber or joins a list.
   ['subscriber', /\bsubscri/i],

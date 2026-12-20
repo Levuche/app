@@ -703,6 +703,7 @@ export const render: Renderer = {
           action={view.action}
           values={view.values}
           invalid={view.invalid}
+          tip={view.tip}
           home={`${site.base}/`}
           theme={designTheme(design)}
           footer={

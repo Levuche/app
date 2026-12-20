@@ -16,6 +16,7 @@ import {
   SECTION_PRICE_MODES,
 } from './products.ts';
 import { sellingRecords } from './records.ts';
+import { presetAmounts, presetsFit, TIP_JAR } from './tips.ts';
 import {
   cardOf,
   feePercentWords,
@@ -48,6 +49,7 @@ export interface SaleCardLoad {
  * - `cant-check`: Buildbase didn't answer.
  * - `no-fees`: the fee lines can't be worked out honestly.
  * - `no-terms`: no Seller terms version is in effect.
+ * - `tip-amounts`: a Tip jar's amounts don't all fit its price (#361).
  */
 export type SaleCardMissing =
   | 'no-product'
@@ -55,7 +57,8 @@ export type SaleCardMissing =
   | 'product-gone'
   | 'cant-check'
   | 'no-fees'
-  | 'no-terms';
+  | 'no-terms'
+  | 'tip-amounts';
 
 export type SaleCardLoaded =
   { ok: SaleCardView } | { missing: SaleCardMissing };
@@ -92,6 +95,9 @@ export async function loadSaleCard(
     }
   }
   if (!item || !card) return { missing: 'product-gone' };
+  // A Tip jar goes on sale only with amounts its buy page takes (#361).
+  if (block.type === TIP_JAR && !presetsFit(presetAmounts(block.props), card))
+    return { missing: 'tip-amounts' };
   // A free claim has no fee and no card fee (#343, decision 4), so it
   // needs no Stripe estimate.
   const split =

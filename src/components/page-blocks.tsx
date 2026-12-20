@@ -53,6 +53,7 @@ import {
   MediaKit,
   StatsRow,
   Timeline,
+  TipJar,
   GoalTracker,
   ProgressList,
   ReelGrid,
@@ -86,7 +87,11 @@ import {
   readyBlocks,
   type ReadyBlock,
 } from '@/lib/page-overlays';
-import { PRODUCT_PRICE_SHOWN } from '@/lib/selling/products';
+import {
+  PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_PRICE_SHOWN,
+} from '@/lib/selling/products';
+import { livePresets, presetAmounts, TIP_JAR } from '@/lib/selling/tips';
 import type { PictureSize } from '@/lib/picture-sizes';
 import { sizedProps } from '@/lib/sized-pictures';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -324,6 +329,57 @@ const onSale = (
   />
 );
 
+/**
+ * A Tip jar in the editor (#361): its amounts in the picked product's
+ * currency, as ui's form draws them, or "Not on sale yet" in place of the
+ * amounts before a product is picked (no currency to write them in).
+ */
+const tipJarInEditor = ({
+  [PRODUCT_PRICE_SHOWN]: _shown,
+  [PRODUCT_CURRENCY_SHOWN]: currency,
+  ...props
+}: Record<string, unknown>) =>
+  typeof currency === 'string' ? (
+    <TipJar
+      {...(props as ComponentProps<typeof TipJar>)}
+      currencyCode={currency}
+    />
+  ) : (
+    <TipJar
+      {...(props as ComponentProps<typeof TipJar>)}
+      sellState="unavailable"
+      sellLabels={{
+        unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet,
+      }}
+    />
+  );
+
+/**
+ * A Tip jar on sale (#361): each preset that fits the confirmed price is a
+ * plain link to `/buy/<section>?amount=<minor>`, which only prefills the
+ * buy page's box; "Other amount" opens the buy page itself.
+ */
+const tipJarOnSale = (
+  {
+    [PRODUCT_PRICE_SHOWN]: _shown,
+    [PRODUCT_CURRENCY_SHOWN]: _currency,
+    ...props
+  }: Record<string, unknown>,
+  sale: SectionSale
+) => (
+  <TipJar
+    {...(props as ComponentProps<typeof TipJar>)}
+    amounts={livePresets(presetAmounts(props), {
+      amount: sale.amount,
+      priceMode: sale.priceMode ?? 'fixed',
+      minimum: sale.minimum ?? null,
+      maximum: sale.maximum ?? null,
+    })}
+    buyHref={sale.buyHref}
+    currencyCode={sale.currency.toUpperCase()}
+  />
+);
+
 /** A selling section's sale on a live page: its price and buy page. */
 export interface SectionSale {
   amount: number;
@@ -332,6 +388,8 @@ export interface SectionSale {
   /** Pay what you want (#1038): the card reads "Pay what you want, from …". */
   priceMode?: 'fixed' | 'pwyw' | 'free';
   minimum?: number | null;
+  /** Pay what you want's most (#361): a Tip jar links only amounts within it. */
+  maximum?: number | null;
 }
 
 /**
@@ -414,6 +472,10 @@ function drawReady(
           ) as ComponentProps<typeof PackRow>)}
         />
       );
+    if (block.type === TIP_JAR)
+      return sale
+        ? tipJarOnSale(block.props, sale)
+        : tipJarInEditor(block.props);
     return sale ? onSale(block.props, sale) : notOnSale(block.props);
   }
   const posting = isPostingBlock(block.type);

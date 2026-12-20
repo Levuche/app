@@ -7,7 +7,9 @@
 // starts. The buyer's name and email go to Buildbase and nowhere else:
 // never kept here, never logged. The checkout starts on Buildbase's server
 // route with the org key and the buyer's own address (#350), so its guest
-// limits count each buyer, not this Worker.
+// limits count each buyer, not this Worker. A tip (#361) may carry the
+// fan's optional private message: kept in tip_messages by order id only
+// once Buildbase started the checkout, never with their name or email.
 //
 // A Free download's section (#365) makes the same page a claim page: no
 // price, "Get it free", a hidden field bots fill (a claim with it filled
@@ -56,6 +58,13 @@ import {
   termsOf,
 } from '../../src/lib/selling/price-terms.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
+import {
+  cleanTipMessage,
+  prefilledAmount,
+  TIP_MESSAGE_FIELD,
+  TIP_TYPE,
+  tipMessageStore,
+} from '../../src/lib/selling/tips.ts';
 import {
   BUYER_SELLING_WORDS,
   type BuyStateCode,
@@ -137,7 +146,7 @@ export interface BuyView {
   refundText: string;
   /** The form's address, a path on this site. */
   action: string;
-  values?: { name?: string; email?: string; amount?: string };
+  values?: { name?: string; email?: string; amount?: string; message?: string };
   /**
    * Pay what you want: ui's amount box, from the price and what the buyer
    * typed (buyAmount); none for a fixed price or when not open.
@@ -148,7 +157,11 @@ export interface BuyView {
     email?: boolean;
     /** Pay what you want: why the typed amount can't be charged. */
     amount?: 'not-an-amount' | 'too-low' | 'too-high';
+    /** A tip's message past TIP_MESSAGE_MAX characters (#361). */
+    message?: boolean;
   };
+  /** The section sells a tip (#361): "Your tip" and the message box. */
+  tip?: boolean;
 }
 
 /** What serve.ts answers with. */
@@ -264,7 +277,7 @@ async function readItem(
   env: BuyEnv,
   key: NonNullable<ReturnType<typeof orgKey>>,
   sale: SaleCard,
-  /** A claim reads the item afresh (#365), once its form and limits pass. */
+  /** A press reads the item afresh (#361, #365), once its form and limits pass. */
   fresh = false
 ) {
   const seconds = Number(env.BUY_ITEM_CACHE_SECONDS ?? 60);
@@ -333,7 +346,9 @@ async function readForm(request: Request): Promise<FormData | null> {
   const type = request.headers.get('Content-Type')?.split(';')[0].trim();
   if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
   const length = Number(request.headers.get('Content-Length') ?? 0);
-  if (length > 4096) return null;
+  // A tip's message (#361) takes up to 300 characters, each up to 4 bytes
+  // and more once form-encoded: room for it beside the name and email.
+  if (length > 8192) return null;
   try {
     return await request.formData();
   } catch {
@@ -409,6 +424,7 @@ export async function serveBuy({
       seller: read?.buy.sellerName || pageName,
       refundText: read?.buy.refundPolicy ?? '',
       action,
+      ...(sale?.typeKey === TIP_TYPE ? { tip: true } : {}),
       ...(isClaim(sale) ? { claim: { honeypot: HONEYPOT_FIELD } } : {}),
       ...extra,
     };
@@ -446,7 +462,10 @@ export async function serveBuy({
 
   let read: { live: LiveItem; buy: BuyItem } | null;
   try {
-    read = await readItem(env, key, sale);
+    // The cached read first, also on a press: the fresh read waits until
+    // the form and the rate limit have passed, so a stream of empty
+    // presses can't each cost a Buildbase read.
+    read = await readItem(env, key, sale, false);
   } catch (error) {
     console.error(
       'The buy page could not read its item',
@@ -480,7 +499,23 @@ export async function serveBuy({
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
-  if (!post) return page('open', read);
+  // A preset's link (`?amount=`, #361) only fills the box in: the press
+  // posts what the box holds, and that is checked again below.
+  if (!post) {
+    const prefill =
+      sale.priceMode === 'pwyw'
+        ? prefilledAmount(url.searchParams.get('amount'), {
+            ...termsOf(sale),
+            currency: sale.currency,
+          })
+        : undefined;
+    return page(
+      'open',
+      read,
+      200,
+      prefill ? { values: { amount: prefill } } : {}
+    );
+  }
 
   // The press: the buyer's name and email, and nothing else from the form.
   const form = await readForm(request);
@@ -499,14 +534,30 @@ export async function serveBuy({
     sale.priceMode === 'pwyw' && typeof typed === 'string'
       ? { amount: typed.slice(0, 20) }
       : {};
-  if (buyer.invalid.name || buyer.invalid.email || 'invalid' in amount)
+  // A tip's optional message (#361): only for a tip, checked here and
+  // kept only once the checkout started.
+  const tip = sale.typeKey === TIP_TYPE;
+  const typedMessage = tip ? form.get(TIP_MESSAGE_FIELD) : null;
+  const message = tip ? cleanTipMessage(typedMessage) : { message: null };
+  const messageBack =
+    tip && typeof typedMessage === 'string' && typedMessage.trim()
+      ? { message: typedMessage.slice(0, 2000) }
+      : {};
+  if (
+    buyer.invalid.name ||
+    buyer.invalid.email ||
+    'invalid' in amount ||
+    'invalid' in message
+  )
     return page('open', read, 422, {
-      values: { ...buyer.values, ...amountBack },
+      values: { ...buyer.values, ...amountBack, ...messageBack },
       invalid: {
         ...buyer.invalid,
         ...('invalid' in amount ? { amount: amount.invalid } : {}),
+        ...('invalid' in message ? { message: true } : {}),
       },
     });
+  const kept = 'message' in message ? message.message : null;
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   if (
@@ -550,6 +601,23 @@ export async function serveBuy({
     if (read!.buy.soldOut) return page('sold-out', read);
     if (!soldHere(read!.buy.buyerCountries, buyerCountry))
       return page('not-sold-here', read);
+  }
+
+  // A press to pay: the fresh read now (#361), so what the buyer pays is
+  // checked against the item as Buildbase has it this moment, not a minute
+  // ago. A claim had its own above.
+  if (!claim) {
+    try {
+      read = await readItem(env, key, sale, true);
+    } catch (error) {
+      console.error(
+        'The buy page could not read its item',
+        withoutQueries(String(error))
+      );
+      return page('busy', null, 503);
+    }
+    const fresh = buyState({ open, sale, section, item: read?.live ?? null });
+    if (fresh !== 'open') return page(fresh, read);
   }
 
   let answer: Response;
@@ -609,7 +677,7 @@ export async function serveBuy({
     );
     if (refusal === 'email')
       return page('open', read, 422, {
-        values: { ...buyer.values, ...amountBack },
+        values: { ...buyer.values, ...amountBack, ...messageBack },
         invalid: { email: true },
       });
     if (refusal === 'failed') return page('busy', read, 502);
@@ -620,6 +688,20 @@ export async function serveBuy({
     url?: unknown;
     order?: { _id?: unknown };
     token?: unknown;
+  };
+  // The fan's message, kept only once the order exists and the buyer is
+  // on their way to pay or to their order (#361). A message that can't be
+  // kept never stops the tip: it's logged without its words.
+  const keep = async () => {
+    if (!kept || typeof done.order?._id !== 'string') return;
+    await tipMessageStore(env.DB)
+      .save(siteId, done.order._id, kept)
+      .catch((error: unknown) =>
+        // The error's kind only: its text could carry what was bound.
+        console.error(
+          `A tip message was not kept (${error instanceof Error ? error.name : 'unknown'})`
+        )
+      );
   };
   if (
     done.url === null &&
@@ -633,6 +715,7 @@ export async function serveBuy({
     const order = new URL(`${url.origin}${orderPath}`);
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
+    await keep();
     return { kind: 'pay', location: order.href };
   }
   // A claim that Buildbase answers with a payment page: the price became
@@ -649,6 +732,7 @@ export async function serveBuy({
     console.error('A checkout answered an address it may not send buyers to');
     return page('not-taking-orders', read, 502);
   }
+  await keep();
   return { kind: 'pay', location };
 }
 
