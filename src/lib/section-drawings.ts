@@ -234,6 +234,15 @@ export const SECTION_DRAWINGS: Readonly<
     bar(16.5, 11.6, 4, 1.4, 'soft'),
     bar(21.5, 13.2, 5.5, 3.6, 'ink', 1.5),
   ],
+  // A Free download (#365): a file coming down into a tray, then the field
+  // for an email and the button that sends it.
+  'lead-magnet': [
+    line('M16 2.8v6.4'),
+    line('M13 6.4l3 3 3-3'),
+    line('M10.5 11.8h11'),
+    box(3.5, 15, 15, 5.6, 1.2),
+    bar(20.5, 15, 8, 5.6, 'ink', 1.5),
+  ],
   'top-picks': [
     star(6, 6, 3),
     bar(11, 5, 16, 2),

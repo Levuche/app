@@ -212,6 +212,12 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     hint: CREATOR_SELLING_WORDS.section.row.hint,
     group: 'selling',
   },
+  {
+    type: 'lead-magnet',
+    label: CREATOR_SELLING_WORDS.section.free.name,
+    hint: CREATOR_SELLING_WORDS.section.free.hint,
+    group: 'selling',
+  },
 ];
 
 /**

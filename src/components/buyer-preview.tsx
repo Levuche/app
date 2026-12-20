@@ -15,7 +15,9 @@ import type { SellerContact } from '@/lib/seller-contact';
 import { OrderContact } from '@/components/seller-contact-lines';
 import type { FeeSplit } from '@/lib/selling/fees';
 import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
-import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { HONEYPOT_FIELD } from '@/lib/selling/buy';
+import { FREE_CLAIM_DELIVERY } from '@/lib/selling/decisions';
+import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
 const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
@@ -74,6 +76,7 @@ export function BuyerPreview({
   liveHref,
   split,
   feePercent,
+  claim = false,
 }: {
   /** The selling section as the draft has it. */
   block: Pick<Block, 'id' | 'type' | 'props'>;
@@ -95,8 +98,14 @@ export function BuyerPreview({
   liveHref: string;
   split: FeeSplit;
   feePercent: string;
+  /**
+   * A Free download (#365): the claim page, no payment step, and the
+   * page a claim ends on (FREE_CLAIM_DELIVERY).
+   */
+  claim?: boolean;
 }) {
   const buyPath = `/buy/${block.id}`;
+  const shownPrice = claim ? BUYER_SELLING_WORDS.price.free : price;
   return (
     <div data-buyer-preview className="flex flex-col gap-6">
       <p className="m-0">{WORDS.lead}</p>
@@ -124,6 +133,7 @@ export function BuyerPreview({
           >
             <BuyView
               state="open"
+              claim={claim ? { honeypot: HONEYPOT_FIELD } : undefined}
               title={product}
               price={price}
               amount={buyAmount}
@@ -139,21 +149,23 @@ export function BuyerPreview({
             />
           </fieldset>
         </Step>
-        <Step number={3} name={WORDS.steps.payment} id="payment">
-          <div
-            className="border-lv-line rounded-app-lg bg-lv-surface-2 flex flex-col gap-1 border p-4"
-            data-preview-payment
-          >
-            <p className="m-0 font-semibold">{WORDS.paymentFrame.title}</p>
-            <p className="m-0">{seller}</p>
-            <p className="m-0 font-semibold tabular-nums">{price}</p>
-            {refundText ? (
-              <p className={hint}>{WORDS.paymentFrame.refunds(refundText)}</p>
-            ) : null}
-            <p className={hint}>{WORDS.paymentFrame.note}</p>
-          </div>
-        </Step>
-        <Step number={4} name={WORDS.steps.order} id="order">
+        {claim ? null : (
+          <Step number={3} name={WORDS.steps.payment} id="payment">
+            <div
+              className="border-lv-line rounded-app-lg bg-lv-surface-2 flex flex-col gap-1 border p-4"
+              data-preview-payment
+            >
+              <p className="m-0 font-semibold">{WORDS.paymentFrame.title}</p>
+              <p className="m-0">{seller}</p>
+              <p className="m-0 font-semibold tabular-nums">{price}</p>
+              {refundText ? (
+                <p className={hint}>{WORDS.paymentFrame.refunds(refundText)}</p>
+              ) : null}
+              <p className={hint}>{WORDS.paymentFrame.note}</p>
+            </div>
+          </Step>
+        )}
+        <Step number={claim ? 3 : 4} name={WORDS.steps.order} id="order">
           <div className={frame} data-preview-frame>
             <CreatorPage
               frame="column"
@@ -166,8 +178,13 @@ export function BuyerPreview({
                     <div className="flex flex-col gap-5">
                       <OrderSummary
                         title={product}
-                        price={price}
+                        price={shownPrice}
                         seller={seller}
+                        state={
+                          claim && FREE_CLAIM_DELIVERY === 'email'
+                            ? 'check-email'
+                            : 'paid'
+                        }
                         headingAs="h2"
                         backHref={liveHref}
                       />
@@ -196,7 +213,7 @@ export function BuyerPreview({
         </h2>
         <p className="m-0">{WORDS.whatYouGet.forEachSale(product)}</p>
         <SaleSplit
-          split={{ ...split, free: false }}
+          split={{ ...split, free: claim }}
           labels={{
             buyerPays: SPLIT.buyerPays,
             fee: SPLIT.levucheFee(feePercent),
@@ -205,8 +222,12 @@ export function BuyerPreview({
             free: SALE_SPLIT_LABELS.free,
           }}
         />
-        <p className={hint}>{SPLIT.payout}</p>
-        <p className={hint}>{WORDS.whatYouGet.refunds}</p>
+        {claim ? null : (
+          <>
+            <p className={hint}>{SPLIT.payout}</p>
+            <p className={hint}>{WORDS.whatYouGet.refunds}</p>
+          </>
+        )}
       </section>
     </div>
   );

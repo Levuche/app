@@ -11,7 +11,7 @@
  * side, for /buy, which has no workspace of its own.
  */
 import type { D1Database } from '@cloudflare/workers-types';
-import type { Acceptance, SaleCard } from './current.ts';
+import { storedMode, type Acceptance, type SaleCard } from './current.ts';
 import {
   CREATOR_AGREEMENTS,
   type BuyerConsentKind,
@@ -234,7 +234,9 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
         !Number.isInteger(card.amount) ||
         card.amount < 0 ||
         !/^[a-zA-Z]{3}$/.test(card.currency) ||
-        ![undefined, 'fixed', 'pwyw'].includes(card.priceMode) ||
+        ![undefined, 'fixed', 'pwyw', 'free'].includes(card.priceMode) ||
+        // A free claim is 0, and nothing else is (#365).
+        (card.priceMode === 'free' && card.amount !== 0) ||
         [card.minimum, card.suggested, card.maximum].some(
           (one) =>
             one !== undefined &&
@@ -270,7 +272,8 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           given.feeRuleHash,
           given.termsVersion,
           actor.userId,
-          card.priceMode ?? 'fixed',
+          // A free claim is kept as fixed at 0 (storedMode, #365).
+          storedMode(card),
           card.minimum ?? null,
           card.suggested ?? null,
           card.maximum ?? null,

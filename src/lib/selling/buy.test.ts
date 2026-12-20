@@ -12,6 +12,11 @@ import {
   buyState,
   checkoutHosts,
   checkoutRefusal,
+  claimEmailKey,
+  CLAIMED_AGAIN_PROBLEMS,
+  honeypotFilled,
+  HONEYPOT_FIELD,
+  isClaim,
   publishedSellingBlock,
   readBuyItem,
   soldHere,
@@ -283,5 +288,73 @@ test('a pay what you want press is open at its confirmed terms', () => {
       item,
     }),
     'open'
+  );
+});
+
+test('a Free download is open only for a free price, with no country list (#365)', () => {
+  const freeItem: LiveItem = {
+    ...ITEM,
+    variants: [
+      {
+        id: 'default',
+        prices: [{ id: 'p1', currency: 'usd', amount: null, mode: 'free' }],
+      },
+    ],
+  };
+  const claim: SaleCard = { ...SALE, amount: 0, priceMode: 'free' };
+  const freeSection = { ...SECTION, type: 'lead-magnet' };
+  const at = (over: Partial<Parameters<typeof buyState>[0]>) =>
+    buyState({
+      open: true,
+      sale: claim,
+      section: freeSection,
+      item: freeItem,
+      ...over,
+    });
+  assert.equal(at({}), 'open');
+  assert.equal(isClaim(claim), true);
+  assert.equal(isClaim(SALE), false);
+  assert.equal(isClaim(null), false);
+  // A free price in a paid section, a paid one in the Free download.
+  assert.equal(at({ section: SECTION }), 'not-on-sale');
+  assert.equal(at({ sale: SALE, item: ITEM }), 'not-on-sale');
+  // A free item limited to some countries is never claimed.
+  assert.equal(
+    at({ item: { ...freeItem, buyerCountries: ['US'] } }),
+    'not-on-sale'
+  );
+  assert.equal(at({ open: false }), 'not-taking-orders');
+  // A free claim charges nothing, whatever the form says.
+  const form = new FormData();
+  form.set('amount', '9');
+  assert.deepEqual(buyerAmount(form, claim), { amount: 0 });
+});
+
+test('the hidden field and the per-email key keep no email (#365)', async () => {
+  const form = new FormData();
+  assert.equal(honeypotFilled(form), false);
+  form.set(HONEYPOT_FIELD, '   ');
+  assert.equal(honeypotFilled(form), false);
+  form.set(HONEYPOT_FIELD, 'https://spam.example');
+  assert.equal(honeypotFilled(form), true);
+
+  const key = await claimEmailKey('site-1', ' Ana@Example.com ');
+  assert.match(key, /^site-1:[0-9a-f]{64}$/);
+  assert.equal(key.toLowerCase().includes('example'), false);
+  assert.equal(await claimEmailKey('site-1', 'ana@example.com'), key);
+  assert.notEqual(await claimEmailKey('site-2', 'ana@example.com'), key);
+  assert.notEqual(await claimEmailKey('site-1', 'bo@example.com'), key);
+});
+
+test('the same email claiming again reads as claimed already (#365)', () => {
+  for (const code of CLAIMED_AGAIN_PROBLEMS)
+    assert.equal(
+      checkoutRefusal(422, 'CHECKOUT_REFUSED', [{ path: 'variantId', code }]),
+      'claimed-already'
+    );
+  // Other refusals keep their words.
+  assert.equal(
+    checkoutRefusal(422, 'CHECKOUT_REFUSED', [{ path: 'email', code: 'x' }]),
+    'email'
   );
 });
