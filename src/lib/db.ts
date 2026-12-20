@@ -1464,6 +1464,26 @@ export function siteStore(
     },
 
     /**
+     * What version `number` of the site holds, when it is one rollback can
+     * still go back to (KEPT_VERSIONS, #1201); null otherwise. Rollback runs
+     * the publish checks over it before it goes live again.
+     */
+    async versionSnapshot(
+      siteId: string,
+      number: number
+    ): Promise<SiteSnapshot | null> {
+      const row = await db
+        .prepare(
+          `SELECT v.snapshot FROM versions v JOIN sites s ON s.id = v.site_id
+           WHERE s.id = ?2 AND s.workspace_id = ?1 AND v.number = ?3
+           AND ${KEPT_VERSION_SQL}`
+        )
+        .bind(workspaceId, siteId, number)
+        .first<{ snapshot: string }>();
+      return row ? (JSON.parse(row.snapshot) as SiteSnapshot) : null;
+    },
+
+    /**
      * Makes an older (or newer) version the live one. The draft stays as it
      * is. False when there's no such version, it is too old to keep its
      * pictures (KEPT_VERSIONS, #1201), or the site can't change.

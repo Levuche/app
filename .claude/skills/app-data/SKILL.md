@@ -85,6 +85,10 @@ Conventions: TEXT ids, ISO timestamps
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
+  `rollbackSite` first reads the version with `versionSnapshot` and runs
+  the publish checks over it (a showcase never; pack and selling sections
+  through `loadSellingContext`, no answer counting as a no), so a version
+  only goes live again when it could be published now.
   Two publishes at once both land: the loser of the version number retries
   (up to 3 times) and takes the next one, so the newer is live. Covered by
   db.test "two publishes at once…" and e2e publish.spec "two people who
@@ -282,7 +286,10 @@ table. `heldHandles(siteId)` lists the ones still forwarding.
 
 Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 `startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
-`/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
+`/api/uploads/<token>` (10 min, only a hash stored; the body is read with
+`readBodyUpTo` in `src/lib/read-body.ts`, which stops at the limit with
+or without a Content-Length, as the font upload does: never
+`request.arrayBuffer()` on a body a visitor sends) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
 served at `/files/<id>` (immutable, `CSP: sandbox`; each data centre keeps a
 copy in the Cache API for a day, keyed by the address without its query, and

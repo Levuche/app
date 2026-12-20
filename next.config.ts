@@ -8,6 +8,7 @@ import {
 } from './src/lib/agent-discovery.ts';
 import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
 import { EDITOR_PLAYER_ORIGINS } from './src/lib/editor-players.ts';
+import { privatePageHeaderRules } from './src/lib/private-paths.ts';
 import {
   NEW_RELIC_CONNECT_ORIGINS,
   NEW_RELIC_SCRIPT_ORIGIN,
@@ -256,41 +257,9 @@ const nextConfig: NextConfig = {
         source: '/',
         headers: [{ key: 'Link', value: DISCOVERY_LINK_HEADER }],
       },
-      // Showcase share links (#565): as the draft preview, and no archive
-      // or snippet anywhere a crawler sees one anyway.
-      {
-        source: '/showcase/:token',
-        headers: [
-          {
-            key: 'X-Robots-Tag',
-            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
-          },
-          { key: 'Cache-Control', value: 'private, no-store' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-        ],
-      },
-      // The named links, /showcase/<name>/<code> (owner, 18 Dec 2026): the
-      // same headers.
-      {
-        source: '/showcase/:name/:code',
-        headers: [
-          {
-            key: 'X-Robots-Tag',
-            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
-          },
-          { key: 'Cache-Control', value: 'private, no-store' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-        ],
-      },
-      // Private draft previews (#21): never indexed or kept by a cache.
-      {
-        source: '/draft/:token',
-        headers: [
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-          { key: 'Cache-Control', value: 'private, no-store' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-        ],
-      },
+      // The private preview and showcase links (#21, #565), every page
+      // under them: src/lib/private-paths.ts.
+      ...privatePageHeaderRules(),
     ];
   },
 };

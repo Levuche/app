@@ -6,6 +6,7 @@ import {
   sweepFiles,
 } from '@/lib/files';
 import { megabytes } from '@/lib/pictures';
+import { readBodyUpTo } from '@/lib/read-body';
 import { appUrl } from '@/lib/site';
 import { database, fileBucket } from '@/lib/sites';
 
@@ -47,10 +48,9 @@ export async function PUT(
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
-  const length = Number(request.headers.get('content-length') ?? 0);
-  if (length > MAX_UPLOAD_BYTES)
-    return answer({ error: ERRORS['too-big'] }, 413);
-  const sent = new Uint8Array(await request.arrayBuffer());
+  // Read only up to the limit, with or without a Content-Length.
+  const sent = await readBodyUpTo(request, MAX_UPLOAD_BYTES);
+  if (!sent) return answer({ error: ERRORS['too-big'] }, 413);
   const db = await database();
   const bucket = await fileBucket();
   const result = await finishUpload(db, bucket, token, sent);
