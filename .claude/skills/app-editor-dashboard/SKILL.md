@@ -2160,7 +2160,9 @@ as `written` (`privacyReminder`, `draftPrivacyReminder`), and pass the
 blocks with their props, not only their types: a block that can sell counts
 as selling only once it's linked to a real product (`sellsProduct` in
 `src/lib/blocks.ts`, B4). A booking or membership card with a typed price
-and no product brings no reminder. It never hides Publish.
+and no product brings no reminder. It never hides Publish. Visitors are
+never left with no notice: with no Privacy policy of the creator's, the
+line under a form links Levuche Privacy instead (`formPrivacyLink`, #662).
 
 ## Publish (`/sites/[workspaceId]/publish`)
 

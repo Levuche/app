@@ -389,8 +389,8 @@ function drawReady(
   );
 }
 
-/** The page's Privacy policy, as privacyPolicyLink answers it. */
-type PrivacyLink = { label: string; href: string };
+/** The page's Privacy policy, or Levuche's (formPrivacyLink). */
+type PrivacyLink = { label: string; href: string; levuche?: boolean };
 
 /**
  * A section's own custom style (C19), when it's drawn as written:
@@ -460,9 +460,9 @@ export function pageBlocks(
      */
     forVisitors?: boolean;
     /**
-     * The page's Privacy policy (privacyPolicyLink), drawn under each form
-     * section, contact form and newsletter sign-up (#10). Left out, or null
-     * when the page has none, no line shows.
+     * The page's Privacy policy, or Levuche's when it has none
+     * (formPrivacyLink, #662), drawn under each form section, contact form
+     * and newsletter sign-up (#10). Left out, or null, no line shows.
      */
     privacy?: PrivacyLink | null;
     /**
