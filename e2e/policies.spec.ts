@@ -294,7 +294,7 @@ function d1<T>(sql: string): T[] {
   return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
 }
 
-test('a form and a newsletter sign-up link the creator’s Privacy policy', async ({
+test('a form and a newsletter sign-up link the creator’s Privacy policy, else Levuche’s', async ({
   page,
   browser,
 }) => {
@@ -322,9 +322,18 @@ test('a form and a newsletter sign-up link the creator’s Privacy policy', asyn
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
   const notes = visitor.locator('[data-legal-note="form"]');
-  // With no Privacy policy, no line shows.
+  // With no Privacy policy of the creator's, each form says who gets the
+  // answers and links Levuche's (#662).
   await expect(visitor.locator('[data-block="creator-footer"]')).toBeVisible();
-  await expect(notes).toHaveCount(0);
+  await expect(notes).toHaveCount(2);
+  for (const note of await notes.all()) {
+    await expect(note).toHaveText(
+      'Your answers go to the person who runs this page. How Levuche handles them: Levuche Privacy'
+    );
+    await expect(
+      note.getByRole('link', { name: 'Levuche Privacy' })
+    ).toHaveAttribute('href', /^https:\/\/(dev\.)?levuche\.com\/privacy$/);
+  }
 
   await linkPolicy(page, id, 'Privacy policy', 'https://ask.example/privacy');
   await visitor.reload();

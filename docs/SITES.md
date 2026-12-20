@@ -603,7 +603,12 @@ live page (`sites/src/forms.ts`):
 The creator reads the answers in the app (Answers, on the page's
 overview), and agents read them with `list_form_answers`. A page with a
 form section asks for a Privacy policy, as any section that collects
-details (`detailsKindOf` in `src/lib/legal.ts`).
+details (`detailsKindOf` in `src/lib/legal.ts`). Under each form, contact
+form and newsletter sign-up, visitors see the page's own Privacy policy;
+when the creator has none, a line says the answers go to the person who
+runs the page and links Levuche Privacy on the environment's website
+(`formPrivacyLink` in `src/lib/policy-pins.ts`, #662). Publishing is never
+stopped for it.
 
 ## Page states
 

@@ -7,7 +7,7 @@ import { checkoutLinks, type LegalLink } from '@/lib/legal';
  * in the creator's theme. Nothing shows when the creator has no such policy.
  * FormPrivacyNote goes right under a form section, contact form or
  * newsletter sign-up (pageBlocks' `privacy`), on the live page and the
- * private preview link. CheckoutTermsNote is for just above a buy button
+ * private preview link; Levuche's own when the creator has none (#662). CheckoutTermsNote is for just above a buy button
  * (PackCheckout's `consent` slot sits there).
  */
 
@@ -33,8 +33,20 @@ function joined(links: LegalLink[]) {
 export function FormPrivacyNote({
   privacy,
 }: {
-  privacy: { label: string; href: string };
+  privacy: { label: string; href: string; levuche?: boolean };
 }) {
+  // No policy of the creator's own (#662): say who gets the answers, and
+  // link Levuche's.
+  if (privacy.levuche)
+    return (
+      <p data-legal-note="form" data-levuche-privacy className={note}>
+        Your answers go to the person who runs this page. How Levuche handles
+        them:{' '}
+        <SiteLink href={privacy.href} className={link}>
+          {privacy.label}
+        </SiteLink>
+      </p>
+    );
   return (
     <p data-legal-note="form" className={note}>
       How your details are used:{' '}

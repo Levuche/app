@@ -86,3 +86,24 @@ html {
     opacity: 0;
   }
 }
+
+/*
+ * A picture that fails to load (#680): a quiet panel in the page's own
+ * colours instead of the browser's broken-picture icon and its alt text
+ * spilling over the layout. Creator pages run no script, so this is CSS
+ * only: a broken <img> draws its ::after (Chrome, Edge, Firefox) and one
+ * that loads never does, so a loaded picture, see-through ones included,
+ * looks as before. Safari draws neither and stays as it was. Screen
+ * readers still read the alt text. A picture placed with `absolute` is
+ * already the box its ::after fills, so it keeps its own position.
+ */
+img:not(.absolute, .fixed) {
+  position: relative;
+}
+img::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--site-surface-2, var(--lv-surface));
+}

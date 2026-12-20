@@ -68,7 +68,7 @@ in the first column.
 
 | Step                   | Sent by                                                                                                            | Meta event (Buildbase Tracking & tags)                     |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| Ad click               | the ad, landing on a permanent showcase with its tracking ids                                                      | the ad's own click                                         |
+| Ad click               | the ad, landing on a permanent showcase with its tracking ids; the app's tags load there (showcase-tags.tsx)       | PageView (the ad's own click too)                          |
 | `guest_started`        | the browser, once per guest, when the quick copy opens (#1110)                                                     | a custom event, browser only (owner's choice, 17 Dec 2026) |
 | `site_created`         | the browser, the editor on the quick copy (`?made=1`)                                                              | none                                                       |
 | `checkout_email_added` | the browser when the code is accepted (#1111); Buildbase sends `user.registered` from the guest at the same moment | CompleteRegistration, if mapped                            |

@@ -516,6 +516,14 @@ The same checks run every night at 02:30 UTC against dev and production
 failure opens an issue labelled `nightly check`, or adds a comment to the one
 already open, with a link to the run.
 
+A scheduled run always starts from the default branch, `dev`, and the
+`production` environment only allows `main`. So the run from `dev` checks
+dev and then starts **Nightly checks** again on `main`, which checks
+production; the two runs show side by side in **Actions**. **Run workflow**
+from `dev` does both, and from `main` checks production only. Any other
+workflow that needs the `production` environment on a schedule must do the
+same.
+
 **Settings for the owner,** in **Settings** > **Secrets and variables** >
 **Actions** > **Variables** (repository variables, not secret):
 

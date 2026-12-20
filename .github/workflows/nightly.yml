@@ -6,6 +6,11 @@ name: Nightly checks
 # Cloudflare changing, a certificate) shows within a day. A failure opens
 # an issue labelled "nightly check", or adds a comment to the one already
 # open, with a link to the run and its report. "Run workflow" runs it now.
+#
+# A scheduled run always starts from the default branch (dev), and the
+# production environment only allows main. So a run from dev checks dev and
+# then starts this workflow again on main, and a run from main checks
+# production. Running it from main by hand checks production only.
 
 on:
   schedule:
@@ -24,15 +29,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: dev
-            environment: development
-            app: https://app-dev.levuche.com
-            sites: https://sites-dev.levuche.com
-          - target: production
-            environment: production
-            app: https://app.levuche.com
-            sites: https://levuche.page
+        # From main: production. From any other branch: dev.
+        include: ${{ fromJSON(github.ref == 'refs/heads/main' && '[{"target":"production","environment":"production","app":"https://app.levuche.com","sites":"https://levuche.page"}]' || '[{"target":"dev","environment":"development","app":"https://app-dev.levuche.com","sites":"https://sites-dev.levuche.com"}]') }}
     environment: ${{ matrix.environment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,9 +72,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  production:
+    name: Start the production check on main
+    # Only main may use the production environment. GitHub lets the
+    # workflow's own token start another run through workflow_dispatch.
+    if: ${{ github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Run Nightly checks on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/dispatches" \
+            -f ref=main
+
   report:
     name: Open an issue when a check fails
-    needs: check
+    needs: [check, production]
     if: ${{ failure() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
