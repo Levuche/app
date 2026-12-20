@@ -187,14 +187,15 @@ test('a guest whose email has an account signs in and keeps the page', async ({
   // cookie the page's scripts can't read. The stand-in's sign-in page would
   // send the browser straight back signed in as someone else, racing the
   // sign-in below, so it waits here as a person would.
-  await page.route(`${MOCK}/hosted**`, (route) => route.abort());
+  await page.route(`${MOCK}/hosted**`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>' })
+  );
   const signedOut = page.waitForResponse('**/api/auth/signout');
-  const toHosted = page.waitForRequest(`${MOCK}/hosted**`);
   await page
     .getByRole('button', { name: 'Sign in and keep this page' })
     .click();
   await signedOut;
-  await toHosted;
+  await page.waitForURL(`${MOCK}/hosted**`);
   const ticket = (await context.cookies()).find(
     (one) => one.name === 'lv-move'
   );
