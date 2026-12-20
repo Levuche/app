@@ -10,8 +10,8 @@ either ends it on both.
    session and calls Next.js's `unauthorized()`, so the visitor gets the
    sign-in screen (`src/app/unauthorized.tsx`) with a 401, at the same
    address. Nothing the page renders reaches them. Under Sign in, and under
-   a guest's email step, a line links Levuche's Terms and Privacy policy
-   (`AccountTermsNote`, #661), because signing in creates the account. The home page (`/`) is
+   a guest's email step, a line says the person is 18 or over and links Levuche's Terms
+   and Privacy policy (`AccountTermsNote`, #661), because signing in creates the account. The home page (`/`) is
    the one exception: a request without the session cookie is rewritten to
    `/sign-in` (`next.config.ts`), the same screen with a 200, so AI agents
    and readiness checkers can read it and its `Link` header

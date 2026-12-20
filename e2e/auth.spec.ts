@@ -44,7 +44,9 @@ test('the sign-in screen links to the Terms and Privacy policy', async ({
   await page.goto('/');
   const note = page.locator('[data-legal-note="account"]');
   await expect(note).toBeVisible();
-  await expect(note).toContainText('By continuing, you agree to');
+  await expect(note).toContainText(
+    "By continuing, you confirm you're 18 or over and agree to"
+  );
   await expect(note.getByRole('link', { name: 'Terms' })).toHaveAttribute(
     'href',
     /^https:\/\/(dev\.)?levuche\.com\/terms$/

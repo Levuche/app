@@ -7,12 +7,14 @@ const link = 'text-lv-link underline underline-offset-2';
  * Sign in, where signing in creates the account, and under a guest's email
  * step, where the guest becomes an account. The Terms say that creating an
  * account means agreeing to them, so the line has to be there, in plain
- * view, before the person goes on.
+ * view, before the person goes on. The Terms set the minimum age at 18,
+ * so the line says it too.
  */
 export function AccountTermsNote() {
   return (
     <p data-legal-note="account" className="text-lv-text-2 text-app-small m-0">
-      By continuing, you agree to Levuche&apos;s{' '}
+      By continuing, you confirm you&apos;re 18 or over and agree to
+      Levuche&apos;s{' '}
       <a href={termsUrl} className={link}>
         Terms
       </a>
