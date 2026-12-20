@@ -684,6 +684,7 @@ export const render: Renderer = {
       children: (
         <BuyView
           state={view.state}
+          claim={view.claim}
           title={view.title}
           detail={view.detail}
           image={view.image}

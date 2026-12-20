@@ -17,9 +17,14 @@ import {
   type PageProduct,
   pageProduct,
   pageProducts,
+  pickRefusal,
+  type PickRefusal,
   productSell,
   SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+  sectionTakes,
 } from '@/lib/selling/products';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingVisible } from '@/lib/selling/switches';
 import {
   loadSaleCard,
@@ -407,7 +412,8 @@ export const listProducts = siteAction(
         ok: pageProducts(
           items,
           access.site.workspaceId,
-          SECTION_ITEM_TYPES[type]
+          SECTION_ITEM_TYPES[type],
+          SECTION_PRICE_MODES[type]
         ),
       };
     } catch {
@@ -462,15 +468,19 @@ export const pickProduct = siteAction(
     let title: string | undefined;
     if (itemId !== null) {
       let product: PageProduct | null;
+      let refused: PickRefusal | null;
       try {
-        product = pageProduct(
-          await (await productSources()).item(itemId),
-          access.site.workspaceId,
-          SECTION_ITEM_TYPES[current.type]
-        );
+        const item = await (await productSources()).item(itemId);
+        const { types, modes } = sectionTakes(current.type);
+        product = pageProduct(item, access.site.workspaceId, types, modes);
+        refused = pickRefusal(item, modes);
       } catch {
         return { error: CANT_CHECK };
       }
+      // A free item with buyer countries: Buildbase refuses its claims
+      // (#365, decision 7).
+      if (refused)
+        return { error: CREATOR_SELLING_WORDS.saleCard.picker.freeCountries };
       if (!product)
         return { error: 'That product can’t be sold here. Pick another.' };
       sell = { ...productSell(product) };

@@ -1463,7 +1463,14 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   page's own products from Buildbase (`listProducts`, reading
   `workspaces.items.list` through `SellingSources.items`, filtered by
   `pageProducts` in `src/lib/selling/products.ts`: this workspace's,
-  of a type in `SECTION_ITEM_TYPES`, with a fixed price above 0). Picking
+  of a type in `SECTION_ITEM_TYPES`, with a price mode the section takes
+  in `SECTION_PRICE_MODES`: Featured product and Product in a list a
+  fixed price above 0 or pay what you want, Free download (`lead-magnet`,
+  #365) only a free price, and never a free item limited to some
+  countries, `pickRefusal`). A Free download's card says "Free. No fee."
+  (`SaleSplit` `split.free`), links the Seller terms at `#free` and has
+  no payout line; the Products table counts its claims as "people
+  claimed", never subscribers. Picking
   one runs `pickProduct` in the block's save queue: owner and admins only
   (`siteAction('sell')` plus `SITE_EDIT`; the page passes `canSell`, an
   editor reads who picks), the item read again from Buildbase, `sell`

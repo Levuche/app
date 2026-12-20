@@ -14,6 +14,7 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  LeadMagnet,
   PackRow,
   usePageWords,
   FormSection,
@@ -329,8 +330,57 @@ export interface SectionSale {
   currency: string;
   buyHref: string;
   /** Pay what you want (#1038): the card reads "Pay what you want, from …". */
-  priceMode?: 'fixed' | 'pwyw';
+  priceMode?: 'fixed' | 'pwyw' | 'free';
   minimum?: number | null;
+}
+
+/**
+ * What a Free download's LeadMagnet takes as its `sell` (#365): ui draws
+ * its "Get it free" link only for an item, but the page never carries the
+ * item's ids, so this stands in for it. The link goes to the claim page
+ * (`buyHref`), which reads the real item on the server.
+ */
+const FREE_DOWNLOAD_SELL = {
+  itemId: 'free-download',
+  variantId: 'free-download',
+  priceId: 'free-download',
+};
+
+/** A Free download's words and picture, without what only the app keeps. */
+const leadMagnetProps = (props: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(props).filter(
+      ([key]) => ![PRODUCT_PRICE_SHOWN, 'sell', 'placeholder'].includes(key)
+    )
+  ) as Omit<ComponentProps<typeof LeadMagnet>, 'sell'>;
+
+/**
+ * A Free download (#365): ui's LeadMagnet, "Free" above its title. On a
+ * live page, on sale: a plain link to its claim page. In the editor, or
+ * before Put on sale: the same section with "Not on sale yet" in place of
+ * the link, never an email form.
+ */
+function freeDownload(
+  props: Record<string, unknown>,
+  sale: SectionSale | null
+) {
+  const own =
+    typeof props.sellLabels === 'object' && props.sellLabels !== null
+      ? (props.sellLabels as Record<string, string>)
+      : {};
+  return (
+    <LeadMagnet
+      {...leadMagnetProps(props)}
+      sell={FREE_DOWNLOAD_SELL}
+      buyHref={sale?.buyHref}
+      sellLabels={
+        sale
+          ? own
+          : { ...own, unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet }
+      }
+      headingAs="p"
+    />
+  );
 }
 
 /** One ready block's section, as pageBlocks and the pop-ups draw it. */
@@ -350,6 +400,7 @@ function drawReady(
       forVisitors && sales && Object.hasOwn(sales, block.id)
         ? sales[block.id]
         : null;
+    if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
     if (block.type === 'pack-row')
       return (
         <PackRow
