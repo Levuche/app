@@ -18,3 +18,25 @@ export const PRIVATE_PATHS = ['/draft/', '/showcase/'] as const;
 /** Whether an address of the app is one of those pages. */
 export const isPrivatePath = (pathname: string | null | undefined) =>
   !!pathname && PRIVATE_PATHS.some((start) => pathname.startsWith(start));
+
+/**
+ * The headers every page under PRIVATE_PATHS sends, a preview's subpages
+ * (/draft/<token>/<slug>) and a showcase's named links included: never
+ * indexed or archived, never kept by a shared cache, and no referrer, so a
+ * link out of the page doesn't hand its private address to another site.
+ */
+export const PRIVATE_PAGE_HEADERS = [
+  {
+    key: 'X-Robots-Tag',
+    value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
+  },
+  { key: 'Cache-Control', value: 'private, no-store' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+];
+
+/** next.config.ts headers(): one rule per private path, every page under it. */
+export const privatePageHeaderRules = () =>
+  PRIVATE_PATHS.map((start) => ({
+    source: `${start}:path*`,
+    headers: PRIVATE_PAGE_HEADERS,
+  }));

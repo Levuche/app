@@ -476,6 +476,10 @@ test('publishing makes numbered versions, and rolling back keeps the draft', asy
   assert.equal((await store.get(site.id))?.liveVersion, 1);
   assert.deepEqual((await store.blocks(home.id))[0].props, { name: 'Pub two' });
   assert.equal(await store.rollback(site.id, 9), false);
+  // Rollback checks what a version holds before it goes live again.
+  const back = await store.versionSnapshot(site.id, 1);
+  assert.equal(back?.pages[0].blocks[0].props.name, 'Pub');
+  assert.equal(await store.versionSnapshot(site.id, 9), null);
 });
 
 test('two publishes at once each get their own number', async () => {
@@ -517,6 +521,7 @@ test("one workspace can't publish, roll back or read another's versions", async 
 
   assert.equal(await theirs.publish(site.id, 'x', null), null);
   assert.equal(await theirs.rollback(site.id, 1), false);
+  assert.equal(await theirs.versionSnapshot(site.id, 1), null);
   assert.deepEqual(await theirs.versions(site.id), []);
   assert.equal(await theirs.draft(site.id), null);
   assert.equal(await theirs.previewToken(site.id), null);

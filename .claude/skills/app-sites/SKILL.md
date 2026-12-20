@@ -612,6 +612,10 @@ CSP, and keep it true in the same pull request.
   against ui's `GRID_BREAKPOINTS` and `ITEM_SCREENS` (#1189): when a ui bump
   moves them (ui#496: 768 and 1024 px for all three), change `SCREEN_WIDTHS`
   and the `sizes` strings in `pictures.test.ts` in the bump PR.
+- Every page under `/draft/` and `/showcase/` (a preview's subpages too)
+  sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
+  with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
+  private route goes under one of those prefixes or into `PRIVATE_PATHS`.
 - The app's own draft preview (`/draft/[token]`) and showcase
   (`/showcase/[token]`) pages draw blocks in React, not through the Worker,
   so they size pictures before drawing (#1202): `pagePictureSizes(db,

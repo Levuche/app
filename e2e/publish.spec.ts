@@ -314,7 +314,9 @@ test('publishing makes a version live, and an older one can go live again', asyn
     'Version 2 is live.'
   );
   await page.goto(`/sites/${id}/settings?open=versions`);
-  await page.getByRole('button', { name: 'Go back to version 1' }).click();
+  await page
+    .getByRole('button', { name: 'Go back to this one, version 1' })
+    .click();
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 1 is live again.'
   );
@@ -350,6 +352,13 @@ test('the private preview link shows the draft until it is turned off', async ({
     'Sneak peek'
   );
   await expectNoA11yViolations(visitor);
+  // Every page under the link is as private: no cache, no referrer.
+  for (const address of [url, `${url}/no-such-page`]) {
+    const headers = (await visitor.request.get(address)).headers();
+    expect(headers['cache-control']).toContain('no-store');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+    expect(headers['x-robots-tag']).toContain('noindex');
+  }
 
   await page.getByRole('button', { name: 'Turn off the private link' }).click();
   await expect(page.getByRole('status').first()).toHaveText(

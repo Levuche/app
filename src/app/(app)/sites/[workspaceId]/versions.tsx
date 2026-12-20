@@ -131,7 +131,7 @@ export function EarlierVersions({
                           'outline',
                           'whitespace-nowrap'
                         )}
-                        aria-label={`Go back to version ${version.number}`}
+                        aria-label={`Go back to this one, version ${version.number}`}
                       >
                         Go back to this one
                       </button>

@@ -48,6 +48,11 @@ export function outcome(
   if (selling) return selling;
   if (done === 'not-published')
     return 'That didn’t publish. Reload the page and try again.';
+  // Rollback runs the publish checks over the version first.
+  if (done === 'rollback-held')
+    return 'That version didn’t go live: it has sections that need a fix first. Publish your draft instead.';
+  if (done === 'rollback-cant-check')
+    return 'We couldn’t check that version just now, so it didn’t go live. Try again in a moment.';
   if (done === 'not-changed')
     return 'That version didn’t go live. Reload the page and try again.';
   // Discard changes (#1061).
