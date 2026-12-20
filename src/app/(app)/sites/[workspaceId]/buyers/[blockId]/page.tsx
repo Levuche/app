@@ -35,6 +35,7 @@ const MISSING: Record<SaleCardMissing, string> = {
   'cant-check': CARD.cantCheck,
   'no-fees': CARD.noFees,
   'no-terms': CARD.noTerms,
+  'tip-amounts': CARD.tipAmounts,
 };
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 

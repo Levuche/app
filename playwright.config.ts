@@ -71,7 +71,11 @@ export default defineConfig({
     {
       name: 'phone',
       use: { ...devices['Pixel 7'], storageState: DESIGN_GROUPS_OPEN },
-      testIgnore: [BUY, DEPLOYED, /(^|\/)(sites-worker|selling)\.spec\.ts$/],
+      testIgnore: [
+        BUY,
+        DEPLOYED,
+        /(^|\/)(sites-worker|selling|tips)\.spec\.ts$/,
+      ],
     },
     {
       name: 'deployed',

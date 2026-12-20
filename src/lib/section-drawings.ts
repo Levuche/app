@@ -243,6 +243,15 @@ export const SECTION_DRAWINGS: Readonly<
     box(3.5, 15, 15, 5.6, 1.2),
     bar(20.5, 15, 8, 5.6, 'ink', 1.5),
   ],
+  // A Tip jar (#361): what it's for, then the amounts a fan can pick, one
+  // of them picked, and "Other amount" under them.
+  'tip-jar': [
+    bar(9, 3.5, 14, 2),
+    box(3.5, 8.5, 7, 6, 1.5),
+    bar(12.5, 8.5, 7, 6, 'ink', 1.5),
+    box(21.5, 8.5, 7, 6, 1.5),
+    bar(10, 18, 12, 1.6, 'soft'),
+  ],
   'top-picks': [
     star(6, 6, 3),
     bar(11, 5, 16, 2),

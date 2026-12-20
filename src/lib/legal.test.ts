@@ -324,6 +324,16 @@ test('a block that can sell sells only once it is linked to a product', () => {
   assert.equal(detailsKindOf(NEWSLETTER, false), 'collects');
 });
 
+test('a Tip jar with a tip product sells (#361)', async () => {
+  // ui's registry entry as it is, not a copy: its app props and group.
+  const { blockInfo } = await import('@levuche/ui');
+  const jar = blockInfo('tip-jar');
+  assert.ok(jar);
+  const info = { group: jar.group, appOnly: jar.appOnly ?? [] };
+  assert.equal(detailsKindOf(info, true), 'sells');
+  assert.equal(detailsKindOf(info, false), null);
+});
+
 test('the reminder asks for a Privacy policy only where a page needs one', () => {
   const kinds: Record<string, 'sells' | 'collects' | null> = {
     'newsletter-band': 'collects',

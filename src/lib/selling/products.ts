@@ -3,10 +3,11 @@
  * section can sell, and the `sell` ref a pick writes.
  *
  * A page sells only its own workspace's items (D3, rule 3), and a section
- * only the item types it takes: Featured product sells downloads (the 5
- * Dec scope in #188) at a fixed price or pay what you want (#357), and a
- * Free download gives away a download with a free price (#365). The price shown is the item's, never typed (rule 2), so a
- * product without a fixed price on sale can't be picked yet.
+ * only the item types it takes: Featured product and Product in a list
+ * sell downloads at a fixed price or pay what you want (#188, #357), the
+ * Tip jar sells tips, pay what you want only (#361), and a Free download
+ * gives away a download with a free price (#365). The price shown is the
+ * item's, never typed (rule 2).
  *
  * Plain data and functions with only type imports (node's test runner
  * can't load ui's own code), so the editor's actions and the tests share
@@ -40,6 +41,13 @@ export function itemSellOf(value: unknown): ItemSell | null {
 export const PRODUCT_PRICE_SHOWN = 'productPriceShown';
 
 /**
+ * The picked product's currency code ("USD"), drawn in beside its price
+ * for a Tip jar (#361), whose amounts are minor units of that currency.
+ * Never saved, like PRODUCT_PRICE_SHOWN.
+ */
+export const PRODUCT_CURRENCY_SHOWN = 'productCurrencyShown';
+
+/**
  * The item types each selling section takes, by its type. A Free download
  * (`lead-magnet`, #365) gives away a download with a free price; if the
  * owner publishes a separate free type in Buildbase instead (#366), its
@@ -51,7 +59,15 @@ export const SECTION_ITEM_TYPES: Readonly<
   'featured-pack': ['download'],
   'pack-row': ['download'],
   'lead-magnet': ['download'],
+  // A Tip jar sells a tip (#361), which is pay what you want only.
+  'tip-jar': ['tip'],
 };
+
+/**
+ * The item types sold only at a price the buyer chooses (#342 settled 4):
+ * a fixed price on one of these can't be picked or sold.
+ */
+export const BUYER_CHOOSES_TYPES: ReadonlySet<string> = new Set(['tip']);
 
 /**
  * The prices each selling section sells: a paid section a fixed price or
@@ -65,6 +81,7 @@ export const SECTION_PRICE_MODES: Readonly<
   'featured-pack': ['fixed', 'pwyw'],
   'pack-row': ['fixed', 'pwyw'],
   'lead-magnet': ['free'],
+  'tip-jar': ['pwyw'],
 };
 
 /** What a selling section takes: its item types and its price modes. */
@@ -125,9 +142,14 @@ export function pageProduct(
     return null;
   if (!types.includes(item.typeKey)) return null;
   if (pickRefusal(item, modes)) return null;
+  const buyerChooses = BUYER_CHOOSES_TYPES.has(item.typeKey);
   const takes = (one: LiveItem['variants'][number]['prices'][number]) => {
     const terms = priceTerms(one);
-    return terms !== null && modes.includes(terms.priceMode);
+    return (
+      terms !== null &&
+      modes.includes(terms.priceMode) &&
+      (!buyerChooses || terms.priceMode === 'pwyw')
+    );
   };
   for (const variant of item.variants) {
     const price = variant.prices.find(takes);

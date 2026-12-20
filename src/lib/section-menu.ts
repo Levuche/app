@@ -218,6 +218,12 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     hint: CREATOR_SELLING_WORDS.section.free.hint,
     group: 'selling',
   },
+  {
+    type: 'tip-jar',
+    label: CREATOR_SELLING_WORDS.section.tip.name,
+    hint: CREATOR_SELLING_WORDS.section.tip.hint,
+    group: 'selling',
+  },
 ];
 
 /**

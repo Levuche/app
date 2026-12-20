@@ -82,6 +82,7 @@ const EVER_SAVED = [
   'featured-pack',
   'pack-row',
   'lead-magnet',
+  'tip-jar',
 ];
 
 const UNKNOWN = 'A section Levuche knows';
