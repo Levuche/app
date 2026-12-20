@@ -159,10 +159,23 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   alone, so creator previews inherit what they did. Screens keep their
   own `<main>` and `h1` until their own redesign step.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
-- The sign-in screen's button (`sign-in.tsx`) is off while the browser asks
-  Buildbase about a session, and reads "Signing in…" only once signing in
-  has started. Both words sit in one grid cell (the longer one invisible),
-  so the button keeps one width. Anything that waits on sign-in or loaded
+- The app has a web app manifest (#695), so a phone can add it to its
+  home screen: `public/site.webmanifest` and the four `icon-*.png` beside
+  it are copies of `Levuche/design` `brand/favicon/` (copy again when the
+  brand's change, never redraw), linked by `metadata.manifest` in
+  `src/app/layout.tsx`. `web-manifest.test.ts` checks every listed icon is
+  there at its size; `e2e/app.spec.ts` reads it signed out. No service
+  worker: the app doesn't work offline and says nothing that suggests it.
+- The sign-in screen's button (`sign-in.tsx`) is **never off** while the
+  browser asks Buildbase about a session (#690: it sat dead for seconds):
+  a press then is kept (`pending` ref) and signing in starts once the
+  answer is "no session"; it is off and reads "Signing in…" only once
+  signing in has started or a press is kept. Both words sit in one grid
+  cell (the longer one invisible), so the button keeps one width. The
+  screen says how sign-in works (`[data-sign-in-how]`: a one-time code by
+  email, no password, as levuche.com/security says), and its logo is a
+  link to levuche.com (`PageShell logoHref`, `LevucheLogoLink`, #693); the
+  other simple pages keep the logo with no link. Anything that waits on sign-in or loaded
   data holds its final size meanwhile (`levuche-design-system`, Components).
   The header is a fixed `h-14`, so the switcher's label settling never
   moves the rest.
@@ -177,8 +190,14 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   header's right side is `shrink-0`: a name beside the switcher overlapped
   it (#516). `e2e/sites.spec.ts` "the top bar fits" checks no two header
   controls overlap, on every project.
-- The page switcher (`site-switcher.tsx`) draws nothing once the list loads
-  for someone with no pages. Tests run in parallel and in any order, so a
+- The page switcher (`site-switcher.tsx`) draws its own slot
+  (`[data-site-switcher]`, the classes the shell used to put round it) and
+  **keeps its room but stays out of sight** (`[data-switcher-held]`,
+  `[&>*]:invisible`, so it can't be pressed, tabbed to or read out) until
+  there is a page to switch to: before the list loads only an open page
+  says so, after it the list does. It used to show "Your pages" for a
+  moment and then go, and the side menu moved up (#688). Don't return
+  null there again. Tests run in parallel and in any order, so a
   test that needs the switcher makes its own creator and page
   (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
   from another test (the side-menu fold test failed this way in Dec 2026).
@@ -470,6 +489,11 @@ button per screen.
   every place shows whole at 360 px with nothing scrolling sideways, and
   `e2e/buy.spec.ts` Sales on a page that sells. Add a place only when a
   screen is used weekly; rarer things go in Settings. No "Back to" links.
+- Levuche's own **Terms** and **Privacy** links live at the foot of the
+  account menu (`[data-account-legal]`, #699), on this environment's
+  website (`websiteUrl`) in a new tab. The app has no footer, so don't
+  add one for them; Help, Chat with us and Service status are already in
+  the menus. A page's paid status on Home is a separate, open question.
 - "Make another page" is in the account menu (`AccountMenu`), not on a
   page's screens. **AI agents** (the app's `/agents` screen, which opens
   Buildbase's Connected agents screen for disconnecting, only when
@@ -495,7 +519,10 @@ viewers included; the CSV too. Server-drawn, no client script.
   rest read Analytics Engine, falling back to D1 with `answer.history`.
 - `stats-view.tsx`: range links (`[data-stats-range]`, `data-range`,
   `aria-current`), top numbers (`[data-stats-top] [data-stat=views|clicks|rate]`
-  with `[data-value]`, `[data-change]` "+25% on the 30 days before"),
+  with `[data-value]`, `[data-change]` from `changeWords` in
+  `stats-words.ts`: "up 25% from the 30 days before", "down 10% from…",
+  "same as…", "none in the 30 days before" when the range before had
+  nothing, #708),
   `ViewsChart`, ranked lists (`[data-stats-list=<id>] [data-row=<value>]`,
   ten then "Show all"), the links table (`[data-link-row=<key>]`, short
   links as `go/<name>` with a badge and their channels), own visits
@@ -540,7 +567,16 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   address (`readAnswerQuery`, `section=` still read from older links),
   builds the shared query (`tableQueryOf`) and links (`answerQuery`, which
   is `tableHref`), and names sections (`sectionNames`: block label, then
-  its title; numbered when two read the same; `Removed section` once gone).
+  its title; numbered when two read the same). A section taken off the
+  page keeps its name with "(removed)" (#703): `answerSections` in
+  `forms.ts` reads its kind and title from the newest published version an
+  answer to it came from (`form_answers.version`, `versions.snapshot`), so
+  no column was added; `Removed section` only when that version has no
+  such section. The tick box's `aria-label` says when it was sent with
+  `useLocalTimeWords` (`local-time.tsx`), the creator's own time as the
+  card shows, never `toUTCString()`. The contact form's own questions are
+  stored as "Name", "Email", "Message" by the Worker; a Form section's
+  questions keep the words the creator gave them.
   20 a page (`ANSWERS_PER_PAGE`, the shared default); past the last page
   redirects to it. Answers stay cards, not table rows: every form asks
   different questions.
@@ -848,8 +884,10 @@ so Home still draws when stats can't be read.
   `settings?open=<row>#<row>` first (roles.spec's leave test waited 30 s
   for "Leave this page" in the closed Team row and broke `dev` after #493).
 - `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
-  a Buildbase settings tab ('general', 'users', 'subscription'), disabled
-  until Buildbase's current workspace is this site. Don't redesign those
+  a Buildbase settings tab ('general', 'users', 'subscription'). It is
+  never disabled (#702, it read as switched off while Buildbase loaded): a
+  press before Buildbase's current workspace is this site is kept
+  (`aria-busy`) and opens the tab once it is. Don't redesign those
   screens.
 - Settings actions revalidate with `revalidatePath(path, 'layout')`, and a
   row's `<details>` stays open across the re-render because `open` doesn't
@@ -858,7 +896,10 @@ so Home still draws when stats can't be read.
 ## Own domain (`/sites/[workspaceId]/domain`, #591)
 
 A screen of its own under the Settings tab (owner's ask, 8 Dec 2026),
-opened from Settings' "Your own domain" row and Home's lapsed notice.
+opened from Settings' "Your own domain" row and Home's lapsed notice. That
+row says the yearly price too ("…for $X a year", `[data-domain-price]`,
+`priceWords(domainOffer(offers))`, #704) where own domains are open and
+Buildbase lists the offer, and "as a yearly extra" where it doesn't.
 States (`data-domain-state`): `not-bought`, `no-domain`, `checking`,
 `pointing`, `live`, `lapsed`. Buy and Renew use `BuyForm` with `feature="domain"`
 (`buy`), which returns to `?done=paid|not-paid|...`; Add, Check again and
@@ -982,7 +1023,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   A section's Edit on the page and a setting picked there (`showSettings`,
   `picked`) switch back to Sections, or nothing shows from Design. The
   switch swaps the section list for `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
-  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
+  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`; a
+  page with an example's theme has **no** look, the 22 example themes
+  being none of the six, so under the hint `[data-design-no-look]` says
+  "None of these is picked: your page has the <name> theme from an
+  example" from `exampleThemeOn(design)` in `example-start.ts`, which
+  matches on the theme's main colours, or "colours of its own" when none
+  matches; never tick a look the page doesn't have, #701), two
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
   colours, Dots, Grid, Stars, and "Where the glow starts" for a glow, "Which way
@@ -1211,7 +1258,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 
 - Brand (`brand/page.tsx`, `brand/brand-screen.tsx`): the logo (the
   site's Buildbase picture, `site.image`, changed through
-  `SiteSettingButton tab="general"`), then the editor's own `DesignPanel`
+  `SiteSettingButton tab="general"`; with none, the bubble shows
+  `initials(name)` and the words say "the first letters of its name", as
+  the page does, #702), then the editor's own `DesignPanel`
   beside the overview's `PagePreview`, saving through `saveDesign` (after
   700 ms, as the editor) and `savePageFrame`; its status line is
   `[data-brand-saving]`. Both screens share the draft theme, so a change on
@@ -1324,8 +1373,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
     in a sticky top, a `role="status"` count ("55 sections", "8 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
-    a picture slot (`[data-section-preview]`, a group icon until real
-    previews come), the name and a line on what it's for. With All and no
+    a small drawing of the section (`[data-section-preview]` holding
+    `SectionDrawing`, `[data-section-drawing=<type>]`, #705), the name and
+    a line on what it's for. The drawings are data in
+    `src/lib/section-drawings.ts`: a few marks (bar, box, dot, ring, line,
+    shape; `ink` for what the section is about, `soft` for the rest) on a
+    32 by 24 board, drawn in `currentColor` so they follow light and dark.
+    **A new section needs its drawing there**: `section-drawings.test.ts`
+    fails when a listed section (paid packs and selling included) has
+    none, when two are alike or when a mark leaves the board, so a ui bump
+    that adds a section fails until it's drawn. Look at a new one before
+    committing: render the marks to a PNG with `sharp` (it's in
+    `node_modules`) at 1.5 times, on a light and a dark tile. With All and no
     search the list is headed by group (h3). A button's name is its name and
     line ("Text Paragraphs and lists, …"), so e2e clicks
     `[data-section=…]`. A pick adds at the end and opens it. The frame's
@@ -1967,12 +2026,41 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   through `changeLayout`. Screens the grid arranges need nothing. Don't
   save an arrangement just because the editor opened: that would mark the
   draft changed.
+- **The Design tab folds into groups (#706).** In the editor (`folded` on
+  `DesignPanel`), each of the eight groups in `DESIGN_FOLDS`
+  (`src/lib/design-folds.ts`: look, colours, background, fonts, movement,
+  layout, every-section, custom-style) is a `DesignGroup`
+  (`edit/design-fold.tsx`): a native `<details data-design-fold=<name>>`
+  whose summary row says the group's name and a line on what's in it. Only
+  Look starts open; Every section also starts open while one of its
+  settings has a warning, so a fold never hides one. What a creator opened
+  or closed is kept on the device (`localStorage` `levuche.designFolds`,
+  read through `useSyncExternalStore`, so the server draws the default and
+  the kept groups open after hydration; with storage off it's held until
+  the editor closes). A folded group's own legend is `sr-only` (the row
+  says it); Look holds Light or dark too, and Layout holds the frame, the
+  rows, Arrange and Size and spacing with their own legends. The Brand
+  screen leaves `folded` off: `DesignGroup` then draws its children as they
+  are, so the cards and `[data-design-panel] > *` styles there don't
+  change. A new group goes in `DESIGN_FOLDS` and in `e2e/design-folds.ts`
+  (a unit test fails if the two differ). **Browser tests start with every
+  group open**: `playwright.config.ts` hands the desktop, phone and tablet
+  projects that kept state (`storageState: DESIGN_GROUPS_OPEN`), because
+  the settings' tests aren't about the fold. Never put it in the shared
+  `use`: Playwright sets `localStorage` by running a script on the app's
+  address, so a Firefox context with JavaScript off (the buyer in
+  `buy.spec.ts`) waits on it until the test times out. The
+  fold as a creator first finds it is tested in `editor.spec.ts` inside a
+  `describe` that starts with an empty `storageState`. A test that reads
+  a folded group's control straight after `goto('...?tab=design')` without
+  a waiting assertion can run before the kept groups open.
 - **Layout is one place (owner's pick on #551: combined, not a tab of its
   own).** In the Design tab, the parts that decide where things sit are
   kept together and in this order: the frame (`[data-design-frame]`),
   Rows of the page (`[data-design-rows]`), **Arrange sections**
   (`[data-design-arrange]`, button `[data-design-arrange-toggle]`) and Size
-  and spacing (`[data-design-sizing]`). The button is the same switch as
+  and spacing (`[data-design-sizing]`), all four inside the folded
+  **Layout** group in the editor (#706). The button is the same switch as
   the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
   phone it also moves to the preview view), is off with a reason under One
   column, and only shows where `onArrange` is given, so the Brand tab's
@@ -2187,7 +2275,14 @@ line under a form links Levuche Privacy instead (`formPrivacyLink`, #662).
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
-Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
+Under the Page tab; h1 always "Publish". From `xl` the screen is two
+columns like Home (`xl:grid-cols-[minmax(0,1fr)_340px]`, `main` widened to
+`max-w-app-content`): the aside `[data-publish-preview]` "Your page" draws
+the draft's home page with Home's `PagePreview` (#686), whenever it has a
+section. Below `xl` it's hidden and the screen keeps its one `max-w-180`
+column. The preview is inert and hidden from screen readers, but its words
+are in the page, so scope an e2e text locator to its section, not `page`.
+`publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
 `edit?block=<id>`; Publish shows only when none. `blockProblems` names
 numbers out of range, fractions where a field steps in whole numbers
@@ -2764,7 +2859,7 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-link-menu`, `data-pasted-notice`, `data-site-places`, `data-place`, `data-tab-bar`, `data-more-sheet`,
 `data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
 `data-open`, `data-sheet`, `data-next-step`, `data-section`,
-`data-section-picker`, `data-section-group`, `data-section-preview`,
+`data-section-picker`, `data-section-group`, `data-section-preview`, `data-section-drawing`,
 `data-add-after`,
 `data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
 `data-share`, `data-tag-links`, `data-share-own-picture`, `data-site-icon`,

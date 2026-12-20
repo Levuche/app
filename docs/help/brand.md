@@ -9,7 +9,11 @@ font. Changes save as you go, and visitors see them once you
 - The **Brand** tab has every choice in one place, with your logo and a
   small look at your page on a phone beside them.
 - In the editor, **Design** above your sections has the same choices
-  beside the full preview. **Sections** takes you back.
+  beside the full preview. **Sections** takes you back. There the choices
+  are a short list of groups, from **Look** to **Custom style**, each with
+  a line on what is in it. **Look** is open; press another group to open
+  it, and press it again to fold it away. The groups you leave open stay
+  open on that device the next time.
 
 A new page opens on the Brand tab first, as **Make it look like yours**.
 Nothing has to be picked there: the starting look stays until you change
@@ -22,13 +26,17 @@ it. **Next: fill in your page** takes you on to the editor.
 Your logo shows in your page's header and when your page is shared. Choose
 **Add a logo**, or **Change logo**, on the Brand tab: your page's settings
 open, where you upload a JPEG, PNG or WebP picture. Until you add one, your
-page shows the first letter of its name.
+page shows the first letters of its name.
 
 ## Look
 
 Start from a ready-made look, like Clean, Night or Paper. It sets your
 page's colours, font, corners and buttons in one go, and you can change any
 of them after.
+
+A page started from an example has that example's theme, which is none of
+these looks, so no look is picked and a line under them names the theme.
+Pick a look to use it instead.
 
 ## Light or dark
 
@@ -216,8 +224,9 @@ Choose **Profile beside the rest** or **One column**. On phones,
 everything is one column unless you arrange it.
 
 In the page editor's **Design** tab, everything about where things sit is
-together, in this order: the layout, **Rows of the page**, **Arrange
-sections**, then **Size and spacing**. **Arrange sections** opens the
+together in the **Layout** group, in this order: the layout, **Rows of the
+page**, **Arrange sections**, then **Size and spacing**. **Arrange
+sections** opens the
 board in the preview, where you move each section and set its size on a
 phone, a tablet and a computer. It needs **Profile beside the rest**.
 

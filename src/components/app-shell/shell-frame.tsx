@@ -167,12 +167,7 @@ export function ShellFrame({
           data-top-bar
           className="font-app bg-lv-surface border-lv-line md:h-app-topbar flex h-12 shrink-0 items-center gap-2 border-b px-4 md:px-6"
         >
-          <div
-            className="flex min-w-0 flex-1 md:hidden [&>*]:min-w-0"
-            data-site-switcher
-          >
-            <SiteSwitcher page={page} variant="bar" />
-          </div>
+          <SiteSwitcher page={page} variant="bar" />
           {/* A screen's main action on a phone, Publish in the editor (#910). */}
           <div
             data-topbar-phone
@@ -398,12 +393,7 @@ function SideMenu({
               </button>
             </Tip>
           </div>
-          <div
-            className="rail:mb-0 rail:justify-center rail:[&>*]:flex-none mb-2 flex min-w-0 [&>*]:min-w-0 [&>*]:flex-1"
-            data-site-switcher
-          >
-            <SiteSwitcher page={page} variant="side" />
-          </div>
+          <SiteSwitcher page={page} variant="side" />
           {page ? (
             <nav aria-label="Your page" data-site-places className={railGroup}>
               <PlaceList items={sitePlaces} pathname={pathname} look="side" />

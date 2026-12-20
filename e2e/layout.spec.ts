@@ -243,9 +243,9 @@ test.describe('layout', () => {
     test.setTimeout(300_000);
     // #904: the page switcher fills the side menu's width, and the menu
     // folds to a rail of icons from 1024 px, remembered on this device.
-    // A creator of its own with one page: with none, the switcher draws
-    // nothing once the list loads, and STAFF's pages depend on which test
-    // ran first.
+    // A creator of its own with one page: with none, the switcher stays
+    // out of sight (#688), and STAFF's pages depend on which test ran
+    // first.
     await signInAs(page, newCreator());
     await page.goto(`${APP}/new`);
     await page.getByLabel('Page name').fill('Side menu check');

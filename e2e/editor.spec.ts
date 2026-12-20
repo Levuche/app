@@ -197,6 +197,21 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await expect(preview).toContainText('Work with me');
   await expect(preview).toContainText('Do you offer group rates?');
   await expect(preview).not.toContainText('Maths Made Kind');
+
+  // An example's theme is none of the six looks, so Design says which theme
+  // the page has in place of a picked look (#701), until they pick one.
+  await page.goto(page.url().replace(/\/edit.*$/, '/edit?tab=design'));
+  const looks = page.locator('[data-design-looks]');
+  await expect(looks.getByRole('radio', { checked: true })).toHaveCount(0);
+  const noLook = page.locator('[data-design-no-look]');
+  await expect(noLook).toContainText(
+    /None of these is picked: your page has the .+ theme from an example\./
+  );
+  await page.locator('[data-look="night"]').click();
+  await expect(
+    page.locator('[data-look="night"] input[type="radio"]')
+  ).toBeChecked();
+  await expect(noLook).toHaveCount(0);
 });
 
 test('a page started from an example page of tiles keeps its tiles where they were (#536)', async ({
@@ -461,7 +476,7 @@ test('the Add sidebar finds sections by group and by search', async ({
   const count = sheet.locator('[data-section-picker] [role="status"]');
   const sections = sheet.locator('[data-section]');
 
-  // Every section, under its group's heading, each with room for a picture:
+  // Every section, under its group's heading, each with its own drawing:
   // 50 to add, the four selling sections (Featured product, Product in a
   // list, Free download and Tip jar) among them now that every page can
   // sell, and 12 locked in paid packs.
@@ -472,6 +487,16 @@ test('the Add sidebar finds sections by group and by search', async ({
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
   ).toHaveCount(1);
+  // A small drawing of each section's shape, not one icon for its whole
+  // group (#705): two sections in Trust are drawn differently.
+  await expect(
+    sheet.locator('[data-section] [data-section-preview] svg')
+  ).toHaveCount(62);
+  const drawn = (type: string) =>
+    sheet
+      .locator(`[data-section="${type}"] [data-section-drawing="${type}"]`)
+      .innerHTML();
+  expect(await drawn('faq-list')).not.toBe(await drawn('testimonials'));
 
   // A group narrows the list.
   const groups = sheet.getByRole('group', { name: 'Groups' });
@@ -1995,6 +2020,77 @@ test('a creator picks even rows for a page of tiles, and the page keeps them', a
   await saved(page);
   await seePreview(page);
   await expect(even).toHaveCount(0);
+});
+
+test.describe('the Design tab as a creator first finds it (#706)', () => {
+  // Without the open groups every other test starts with
+  // (e2e/design-folds.ts).
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('the Design tab is a short list of groups: Look open, the rest one press away, kept as left', async ({
+    page,
+  }) => {
+    await signInAs(page, newCreator());
+    const id = await makeSite(page, 'Folded design');
+    await page.goto(`/sites/${id}/edit?tab=design`);
+    const fold = (name: string) => page.locator(`[data-design-fold="${name}"]`);
+    const open = page.locator('[data-design-fold][open]');
+    const rows = page.locator('[data-design-rows]');
+
+    // Eight groups, and only Look shows its settings.
+    await expect(page.locator('[data-design-fold]')).toHaveCount(8);
+    await expect(open).toHaveCount(1);
+    await expect(fold('look')).toHaveAttribute('open', '');
+    await expect(page.locator('[data-design-looks]')).toBeVisible();
+    await expect(page.locator('[data-design-schemes]')).toBeVisible();
+    // Folded, a group says its name and what's in it.
+    await expect(fold('colours').locator('summary')).toContainText('Colours');
+    await expect(fold('colours').locator('summary')).toContainText(
+      'Your buttons, links, page and headings'
+    );
+    await expect(page.locator('[data-page-backgrounds]')).toBeHidden();
+    await expect(page.locator('[data-design-sizing]')).toBeHidden();
+    await expect(rows).toBeHidden();
+    await expectNoA11yViolations(page);
+
+    // One press opens a group, by pointer or by keyboard, and its settings
+    // work as before.
+    await fold('layout').locator('summary').click();
+    await expect(rows).toBeVisible();
+    // Where things sit and their sizes are one group (#551).
+    await expect(
+      page
+        .locator('[data-design-sizing]')
+        .getByLabel('Content width', { exact: true })
+    ).toBeVisible();
+    await fold('movement').locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-design-entrance]')).toBeVisible();
+    await rows
+      .getByRole('radio', { name: /^Even, for a page of tiles/ })
+      .check();
+    await saved(page);
+    // And one press folds a group away.
+    await fold('look').locator('summary').click();
+    await expect(page.locator('[data-design-looks]')).toBeHidden();
+    await expect(open).toHaveCount(2);
+    await expectNoA11yViolations(page);
+
+    // Kept on this device: back from Sections, and after a reload.
+    const tabs = page.locator('[data-editor-tabs]');
+    await tabs.getByRole('button', { name: 'Sections', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Sections', level: 2 })
+    ).toBeVisible();
+    await tabs.getByRole('button', { name: 'Design', exact: true }).click();
+    await expect(rows).toBeVisible();
+    await expect(page.locator('[data-design-looks]')).toBeHidden();
+    await page.reload();
+    await expect(fold('layout')).toHaveAttribute('open', '');
+    await expect(fold('movement')).toHaveAttribute('open', '');
+    await expect(open).toHaveCount(2);
+    await expect(rows.getByRole('radio', { name: /^Even/ })).toBeChecked();
+  });
 });
 
 test('a creator picks how sections appear and what links do under the pointer (C12)', async ({

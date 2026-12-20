@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cn } from '@levuche/kit';
 import { AgentChangeList } from '@/components/agent-change-list';
 import { TeammatesNote } from '@/components/teammates-note';
 import { teammatesAtWork } from '@/lib/saved-part';
@@ -37,6 +38,7 @@ import { changeLines } from '@/lib/change-lines';
 import { changesInWords } from '@/lib/draft-changes';
 import { exampleLeftovers } from '@/lib/example-leftovers';
 import { ago } from '@/lib/draft-saves';
+import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
@@ -61,6 +63,7 @@ import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { BuyForm } from '../buy-form';
+import { PagePreview } from '../page-preview';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
 import { WhatChanged } from './what-changed';
@@ -179,6 +182,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
+  // A small look at the draft beside the screen (#686), as Home shows it:
+  // its home page, when it has a section to show.
+  const front =
+    draft?.pages.find((page) => page.path === '') ?? draft?.pages[0];
+  const look = front?.blocks.length ? front : null;
   // Made-up links and sample pictures an example left (#583): a warning
   // for everyone on the team, never a fix that stops publishing.
   const leftovers = draft ? exampleLeftovers(draft) : [];
@@ -334,307 +342,356 @@ export default async function PublishPage({ params, searchParams }: Props) {
     <>
       <TrackOutcome workspaceId={workspaceId} done={doneNow} />
       <CheckoutReturn done={doneNow} />
-      <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-4 p-4 md:p-6">
+      <main
+        className={cn(
+          'font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-4 p-4 md:p-6',
+          look && 'xl:max-w-app-content'
+        )}
+      >
         <ScreenHeader
           title="Publish"
           actions={<GuideLink guide="publishing" />}
         />
 
-        <p role="status" className="m-0 font-semibold empty:hidden">
-          {said}
-        </p>
-        <WaitingRequests id="publish-requests" items={agentAsks} />
-        {justLive ? (
-          <section
-            aria-labelledby="live-link"
-            data-live-link
-            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
-          >
-            <h2 id="live-link" className="text-app-heading m-0 font-semibold">
-              Your page is live
-            </h2>
-            <p className="text-app-heading m-0 font-semibold break-all">
-              <a
-                href={ownVisitHref(address)}
-                target="_blank"
-                rel="noopener"
-                className={link}
-              >
-                {address}
-              </a>
-            </p>
-            <CopyAddress address={address} share="primary" />
-            <AffiliateLine affiliate={affiliate} />
-          </section>
-        ) : null}
-        {!editable ? (
-          <p className="m-0">
-            {readOnlyWords(ownerName)}{' '}
-            <Link
-              href={`/sites/${workspaceId}/settings?open=versions#versions`}
-              className={link}
-            >
-              See earlier versions
-            </Link>
-          </p>
-        ) : null}
-
-        <TeammatesNote note={teammates} />
-
-        {byAgents.length ? (
-          <section
-            aria-labelledby="agent-changes"
-            data-agent-changes
-            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
-          >
-            <h2
-              id="agent-changes"
-              className="text-app-heading m-0 font-semibold"
-            >
-              Changed by an AI agent
-            </h2>
-            <p className="m-0">
-              Since{' '}
-              {site.liveVersion === null
-                ? 'you started'
-                : `version ${site.liveVersion}`}
-              , an AI agent you connected changed these. Look them over before
-              you publish: each link shows where it really goes.
-            </p>
-            <AgentChangeList workspaceId={workspaceId} lines={byAgents} />
-          </section>
-        ) : null}
-
-        {changeList.length && sinceLive && site.liveVersion !== null ? (
-          <WhatChanged
-            workspaceId={workspaceId}
-            version={site.liveVersion}
-            lines={changeList}
-            seen={sinceLive.site.draftChangedAt}
-            canDiscard={canDiscard}
-            putBack={
-              discarded
-                ? `${discarder} discarded ${
-                    changesInWords(discarded.changes) || 'a change'
-                  } ${ago(discarded.at)}. That can be put back until the draft is changed again.`
-                : null
-            }
-          />
-        ) : null}
-
-        <section
-          aria-labelledby="publish-now"
-          className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border"
+        <div
+          className={cn(
+            'grid items-start gap-4',
+            look && 'xl:grid-cols-[minmax(0,1fr)_340px]'
+          )}
         >
-          <h2 id="publish-now" className="text-app-heading m-0 font-semibold">
-            {fixes.length || held ? 'Needs a fix' : 'Your draft'}
-          </h2>
-          {editable && canPublish ? (
-            <PrivacyReminder why={remind} workspaceId={workspaceId} />
-          ) : null}
-          {site.status === 'paused' ? (
-            <p className="m-0">
-              The Levuche team paused this page after a report, so it can&apos;t
-              be published.{' '}
-              <Link href={`/sites/${workspaceId}`} className={link}>
-                See why, and ask us to look again
-              </Link>
+          <div className="flex min-w-0 flex-col gap-4">
+            <p role="status" className="m-0 font-semibold empty:hidden">
+              {said}
             </p>
-          ) : check.state === 'cant-check' ? (
-            <>
-              {fixes.length ? (
-                <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
-                  {fixList}
-                </ul>
-              ) : null}
-              <SellingCantCheck retry={`/sites/${workspaceId}/publish`} />
-            </>
-          ) : fixes.length || held ? (
-            <>
-              <p className="m-0">
-                Fix these, then come back to publish. Nothing changes for
-                visitors until you do.
-              </p>
-              <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
-                {fixList}
-                <SellingLines
-                  check={check}
-                  context={{ prices: { page: cost } }}
-                  workspaceId={workspaceId}
-                />
-              </ul>
-              {mustBuy ? buyBox : null}
-            </>
-          ) : (
-            <>
-              <PayoutsPaused check={check} workspaceId={workspaceId} />
-              {leftovers.length ? (
-                <section
-                  aria-labelledby="example-leftovers"
-                  data-example-leftovers
-                  className="flex flex-col gap-2"
+            <WaitingRequests id="publish-requests" items={agentAsks} />
+            {justLive ? (
+              <section
+                aria-labelledby="live-link"
+                data-live-link
+                className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
+              >
+                <h2
+                  id="live-link"
+                  className="text-app-heading m-0 font-semibold"
                 >
-                  <h3
-                    id="example-leftovers"
-                    className="text-app-body m-0 font-semibold"
+                  Your page is live
+                </h2>
+                <p className="text-app-heading m-0 font-semibold break-all">
+                  <a
+                    href={ownVisitHref(address)}
+                    target="_blank"
+                    rel="noopener"
+                    className={link}
                   >
-                    Still from an example
-                  </h3>
+                    {address}
+                  </a>
+                </p>
+                <CopyAddress address={address} share="primary" />
+                <AffiliateLine affiliate={affiliate} />
+              </section>
+            ) : null}
+            {!editable ? (
+              <p className="m-0">
+                {readOnlyWords(ownerName)}{' '}
+                <Link
+                  href={`/sites/${workspaceId}/settings?open=versions#versions`}
+                  className={link}
+                >
+                  See earlier versions
+                </Link>
+              </p>
+            ) : null}
+
+            <TeammatesNote note={teammates} />
+
+            {byAgents.length ? (
+              <section
+                aria-labelledby="agent-changes"
+                data-agent-changes
+                className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
+              >
+                <h2
+                  id="agent-changes"
+                  className="text-app-heading m-0 font-semibold"
+                >
+                  Changed by an AI agent
+                </h2>
+                <p className="m-0">
+                  Since{' '}
+                  {site.liveVersion === null
+                    ? 'you started'
+                    : `version ${site.liveVersion}`}
+                  , an AI agent you connected changed these. Look them over
+                  before you publish: each link shows where it really goes.
+                </p>
+                <AgentChangeList workspaceId={workspaceId} lines={byAgents} />
+              </section>
+            ) : null}
+
+            {changeList.length && sinceLive && site.liveVersion !== null ? (
+              <WhatChanged
+                workspaceId={workspaceId}
+                version={site.liveVersion}
+                lines={changeList}
+                seen={sinceLive.site.draftChangedAt}
+                canDiscard={canDiscard}
+                putBack={
+                  discarded
+                    ? `${discarder} discarded ${
+                        changesInWords(discarded.changes) || 'a change'
+                      } ${ago(discarded.at)}. That can be put back until the draft is changed again.`
+                    : null
+                }
+              />
+            ) : null}
+
+            <section
+              aria-labelledby="publish-now"
+              className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border"
+            >
+              <h2
+                id="publish-now"
+                className="text-app-heading m-0 font-semibold"
+              >
+                {fixes.length || held ? 'Needs a fix' : 'Your draft'}
+              </h2>
+              {editable && canPublish ? (
+                <PrivacyReminder why={remind} workspaceId={workspaceId} />
+              ) : null}
+              {site.status === 'paused' ? (
+                <p className="m-0">
+                  The Levuche team paused this page after a report, so it
+                  can&apos;t be published.{' '}
+                  <Link href={`/sites/${workspaceId}`} className={link}>
+                    See why, and ask us to look again
+                  </Link>
+                </p>
+              ) : check.state === 'cant-check' ? (
+                <>
+                  {fixes.length ? (
+                    <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
+                      {fixList}
+                    </ul>
+                  ) : null}
+                  <SellingCantCheck retry={`/sites/${workspaceId}/publish`} />
+                </>
+              ) : fixes.length || held ? (
+                <>
                   <p className="m-0">
-                    These sections still hold an example&apos;s made-up links or
-                    sample pictures. You can publish anyway, but visitors will
-                    see them.
+                    Fix these, then come back to publish. Nothing changes for
+                    visitors until you do.
                   </p>
                   <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
-                    {leftovers.map((left) => (
-                      <li key={left.blockId} data-example-leftover>
-                        <StatusChip tone="draft">From an example</StatusChip>
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="font-medium">{left.label}</span>
-                          <span className="text-lv-text-2 text-app-small">
-                            {left.what.join(' ')}
-                          </span>
-                        </span>
-                        {editable ? (
-                          <Link
-                            className={buttonClasses('outline', 'h-8 px-3')}
-                            href={`/sites/${workspaceId}/edit?block=${left.blockId}`}
-                          >
-                            Change {left.label.toLowerCase()}
-                          </Link>
-                        ) : null}
-                      </li>
-                    ))}
+                    {fixList}
+                    <SellingLines
+                      check={check}
+                      context={{ prices: { page: cost } }}
+                      workspaceId={workspaceId}
+                    />
                   </ul>
-                </section>
-              ) : null}
-              <p className="m-0">
-                {site.liveVersion === null
-                  ? 'Your page isn’t live yet. Publishing puts it at your link for anyone to see.'
-                  : changed
-                    ? `Your draft has changes that visitors don’t see yet. Version ${site.liveVersion} is live.`
-                    : `Nothing has changed since version ${site.liveVersion}.`}
-              </p>
-              {mustBuy ? (
-                buyBox
-              ) : editable &&
-                canPublish &&
-                (site.liveVersion === null || changed) ? (
-                <form action={publishSite} className="flex flex-col gap-3">
-                  {hidden}
-                  {/* The AI agents' changes and discard as shown: publishing stops if there are newer ones. */}
-                  <input
-                    type="hidden"
-                    name="agentSeen"
-                    value={agentSeenMark(
-                      agentChanges.at(-1)?.changedAt,
-                      discarded
-                    )}
-                  />
-                  {/* The Put on sale presses shown: publishing stops if they change. */}
-                  {sells ? (
-                    <input
-                      type="hidden"
-                      name="sellingSeen"
-                      value={salesSeen(check)}
-                    />
-                  ) : null}
-                  <SellingSummary
-                    check={check}
-                    workspaceId={workspaceId}
-                    canSell={allows('sell')}
-                  />
-                  <PolicyPins workspaceId={workspaceId} policies={policies} />
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="publish-note" className="font-semibold">
-                      Note (optional)
-                    </label>
-                    <input
-                      id="publish-note"
-                      name="note"
-                      maxLength={200}
-                      aria-describedby="publish-note-help"
-                      className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md sm:text-app-body w-full max-w-xl border px-3 text-base"
-                    />
-                    <p
-                      id="publish-note-help"
-                      className="text-lv-text-2 text-app-small m-0"
+                  {mustBuy ? buyBox : null}
+                </>
+              ) : (
+                <>
+                  <PayoutsPaused check={check} workspaceId={workspaceId} />
+                  {leftovers.length ? (
+                    <section
+                      aria-labelledby="example-leftovers"
+                      data-example-leftovers
+                      className="flex flex-col gap-2"
                     >
-                      What changed, for your version history.
-                    </p>
-                  </div>
+                      <h3
+                        id="example-leftovers"
+                        className="text-app-body m-0 font-semibold"
+                      >
+                        Still from an example
+                      </h3>
+                      <p className="m-0">
+                        These sections still hold an example&apos;s made-up
+                        links or sample pictures. You can publish anyway, but
+                        visitors will see them.
+                      </p>
+                      <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
+                        {leftovers.map((left) => (
+                          <li key={left.blockId} data-example-leftover>
+                            <StatusChip tone="draft">
+                              From an example
+                            </StatusChip>
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <span className="font-medium">{left.label}</span>
+                              <span className="text-lv-text-2 text-app-small">
+                                {left.what.join(' ')}
+                              </span>
+                            </span>
+                            {editable ? (
+                              <Link
+                                className={buttonClasses('outline', 'h-8 px-3')}
+                                href={`/sites/${workspaceId}/edit?block=${left.blockId}`}
+                              >
+                                Change {left.label.toLowerCase()}
+                              </Link>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
+                  <p className="m-0">
+                    {site.liveVersion === null
+                      ? 'Your page isn’t live yet. Publishing puts it at your link for anyone to see.'
+                      : changed
+                        ? `Your draft has changes that visitors don’t see yet. Version ${site.liveVersion} is live.`
+                        : `Nothing has changed since version ${site.liveVersion}.`}
+                  </p>
+                  {mustBuy ? (
+                    buyBox
+                  ) : editable &&
+                    canPublish &&
+                    (site.liveVersion === null || changed) ? (
+                    <form action={publishSite} className="flex flex-col gap-3">
+                      {hidden}
+                      {/* The AI agents' changes and discard as shown: publishing stops if there are newer ones. */}
+                      <input
+                        type="hidden"
+                        name="agentSeen"
+                        value={agentSeenMark(
+                          agentChanges.at(-1)?.changedAt,
+                          discarded
+                        )}
+                      />
+                      {/* The Put on sale presses shown: publishing stops if they change. */}
+                      {sells ? (
+                        <input
+                          type="hidden"
+                          name="sellingSeen"
+                          value={salesSeen(check)}
+                        />
+                      ) : null}
+                      <SellingSummary
+                        check={check}
+                        workspaceId={workspaceId}
+                        canSell={allows('sell')}
+                      />
+                      <PolicyPins
+                        workspaceId={workspaceId}
+                        policies={policies}
+                      />
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="publish-note" className="font-semibold">
+                          Note (optional)
+                        </label>
+                        <input
+                          id="publish-note"
+                          name="note"
+                          maxLength={200}
+                          aria-describedby="publish-note-help"
+                          className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md sm:text-app-body w-full max-w-xl border px-3 text-base"
+                        />
+                        <p
+                          id="publish-note-help"
+                          className="text-lv-text-2 text-app-small m-0"
+                        >
+                          What changed, for your version history.
+                        </p>
+                      </div>
+                      <PressOnce
+                        className={buttonClasses('primary', 'self-start')}
+                        busy="Publishing…"
+                      >
+                        {publishLabel(check, 'Publish')}
+                      </PressOnce>
+                    </form>
+                  ) : null}
+                </>
+              )}
+            </section>
+
+            {discardable && sinceLive && site.liveVersion !== null ? (
+              <section
+                id="discard"
+                aria-labelledby="discard-title"
+                data-discard-changes
+                className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
+              >
+                <h2
+                  id="discard-title"
+                  className="text-app-heading m-0 font-semibold"
+                >
+                  Don’t want these changes?
+                </h2>
+                <p className="m-0">
+                  Discard them and your draft goes back to version{' '}
+                  {site.liveVersion}, the one visitors see. That puts back{' '}
+                  {discardable}.
+                  {policiesChanged(policies)
+                    ? ' A policy’s own draft isn’t part of this.'
+                    : ''}
+                </p>
+                <DiscardChanges
+                  // A new dialog, closed, whenever the screen is drawn again.
+                  key={`${sinceLive.site.draftChangedAt} ${doneNow ?? ''}`}
+                  workspaceId={workspaceId}
+                  version={site.liveVersion}
+                  words={discardable}
+                  seen={sinceLive.site.draftChangedAt}
+                />
+              </section>
+            ) : discarded ? (
+              <section
+                id="discard"
+                aria-labelledby="discard-title"
+                data-discarded-changes
+                className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
+              >
+                <h2
+                  id="discard-title"
+                  className="text-app-heading m-0 font-semibold"
+                >
+                  Changes discarded
+                </h2>
+                <p className="m-0">
+                  {discarder} discarded{' '}
+                  {changesInWords(discarded.changes) || 'this draft’s changes'}{' '}
+                  {ago(discarded.at)}. That can be put back until the draft is
+                  changed again.
+                </p>
+                <form action={putChangesBack}>
+                  {hidden}
                   <PressOnce
-                    className={buttonClasses('primary', 'self-start')}
-                    busy="Publishing…"
+                    className={buttonClasses('outline')}
+                    busy="Putting them back…"
                   >
-                    {publishLabel(check, 'Publish')}
+                    Put the changes back
                   </PressOnce>
                 </form>
-              ) : null}
-            </>
-          )}
-        </section>
-
-        {discardable && sinceLive && site.liveVersion !== null ? (
-          <section
-            id="discard"
-            aria-labelledby="discard-title"
-            data-discard-changes
-            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
-          >
-            <h2
-              id="discard-title"
-              className="text-app-heading m-0 font-semibold"
+              </section>
+            ) : null}
+          </div>
+          {look ? (
+            <aside
+              aria-labelledby="publish-preview"
+              data-publish-preview
+              className="bg-lv-surface border-lv-line rounded-app-lg hidden flex-col items-center gap-3 border p-4 xl:sticky xl:top-4 xl:flex"
             >
-              Don’t want these changes?
-            </h2>
-            <p className="m-0">
-              Discard them and your draft goes back to version{' '}
-              {site.liveVersion}, the one visitors see. That puts back{' '}
-              {discardable}.
-              {policiesChanged(policies)
-                ? ' A policy’s own draft isn’t part of this.'
-                : ''}
-            </p>
-            <DiscardChanges
-              // A new dialog, closed, whenever the screen is drawn again.
-              key={`${sinceLive.site.draftChangedAt} ${doneNow ?? ''}`}
-              workspaceId={workspaceId}
-              version={site.liveVersion}
-              words={discardable}
-              seen={sinceLive.site.draftChangedAt}
-            />
-          </section>
-        ) : discarded ? (
-          <section
-            id="discard"
-            aria-labelledby="discard-title"
-            data-discarded-changes
-            className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
-          >
-            <h2
-              id="discard-title"
-              className="text-app-heading m-0 font-semibold"
-            >
-              Changes discarded
-            </h2>
-            <p className="m-0">
-              {discarder} discarded{' '}
-              {changesInWords(discarded.changes) || 'this draft’s changes'}{' '}
-              {ago(discarded.at)}. That can be put back until the draft is
-              changed again.
-            </p>
-            <form action={putChangesBack}>
-              {hidden}
-              <PressOnce
-                className={buttonClasses('outline')}
-                busy="Putting them back…"
+              <h2
+                id="publish-preview"
+                className="text-app-heading text-lv-text m-0 self-stretch"
               >
-                Put the changes back
-              </PressOnce>
-            </form>
-          </section>
-        ) : null}
+                Your page
+              </h2>
+              <PagePreview
+                blocks={look.blocks}
+                frame={look.frame}
+                theme={designTheme(readDesign(draft?.theme ?? {}))}
+              />
+              <p className="text-lv-text-2 text-app-small m-0 text-center">
+                {changed || site.liveVersion === null
+                  ? 'Your draft, as it looks on a phone. Visitors see this once you publish.'
+                  : 'Your page as visitors see it on a phone.'}
+              </p>
+            </aside>
+          ) : null}
+        </div>
       </main>
     </>
   );

@@ -67,11 +67,14 @@ export function FontFields({
   readOnly,
   upload,
   onDesign,
+  named = false,
 }: {
   design: PageDesign;
   readOnly: boolean;
   upload?: UploadFont;
   onDesign: (design: PageDesign) => void;
+  /** Drawn under a row that already says its name (#706). */
+  named?: boolean;
 }) {
   const id = useId();
   const choices = designFontChoices(design);
@@ -112,7 +115,9 @@ export function FontFields({
       className="m-0 flex flex-col gap-4 border-0 p-0"
       data-design-type
     >
-      <legend className={`${legend} mb-3`}>Fonts and text size</legend>
+      <legend className={named ? 'sr-only' : `${legend} mb-3`}>
+        Fonts and text size
+      </legend>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-heading`} className="font-semibold">
           Headings

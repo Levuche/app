@@ -6,7 +6,7 @@ import {
   WorkspaceSwitcher,
 } from '@buildbase/sdk/react';
 import { useParams, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   CardIcon,
   ChevronDownIcon,
@@ -113,63 +113,80 @@ export function SiteSwitcher({
   const pageWorkspace = usePageWorkspace();
   const { workspaces, loaded } = useSaaSWorkspaces();
 
-  if (loaded && workspaces.length === 0) return null;
+  // Whether there is a page to switch to. Before the list loads, only a
+  // page that is open says so. With none, the button keeps its room and
+  // stays out of sight (#688): it used to show for a moment and then go,
+  // and the side menu moved up under it. Hidden this way it can't be
+  // pressed, tabbed to or read out.
+  const known = loaded ? workspaces.length > 0 : page !== null;
 
   return (
-    <WorkspaceSwitcher
-      trigger={(loading, workspace) => {
-        const here =
-          workspace && workspace._id === pageWorkspace ? workspace : null;
-        const shown = here && page?.workspaceId === here._id ? page : null;
-        const name = here ? here.name : 'Your pages';
-        return (
-          <Tip label={name} side="right" whenWordsHidden>
-            <span
-              aria-busy={loading}
-              data-switcher-pill
-              className={cn(
-                'font-app border-lv-line bg-lv-surface text-lv-text hover:bg-lv-surface-2 rounded-app-md flex w-full min-w-0 items-center gap-2 border text-left',
-                variant === 'side'
-                  ? 'rail:size-app-control-lg rail:justify-center rail:border-transparent rail:bg-transparent rail:p-0 px-2 py-1.5'
-                  : 'border-transparent px-1 py-1'
-              )}
-            >
+    <div
+      data-site-switcher
+      data-switcher-held={known ? undefined : ''}
+      className={cn(
+        'flex min-w-0 [&>*]:min-w-0',
+        variant === 'side'
+          ? 'rail:mb-0 rail:justify-center rail:[&>*]:flex-none mb-2 [&>*]:flex-1'
+          : 'flex-1 md:hidden',
+        !known && '[&>*]:invisible'
+      )}
+    >
+      <WorkspaceSwitcher
+        trigger={(loading, workspace) => {
+          const here =
+            workspace && workspace._id === pageWorkspace ? workspace : null;
+          const shown = here && page?.workspaceId === here._id ? page : null;
+          const name = here ? here.name : 'Your pages';
+          return (
+            <Tip label={name} side="right" whenWordsHidden>
               <span
-                aria-hidden
-                className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small rounded-app-sm flex size-8 shrink-0 items-center justify-center font-semibold"
+                aria-busy={loading}
+                data-switcher-pill
+                className={cn(
+                  'font-app border-lv-line bg-lv-surface text-lv-text hover:bg-lv-surface-2 rounded-app-md flex w-full min-w-0 items-center gap-2 border text-left',
+                  variant === 'side'
+                    ? 'rail:size-app-control-lg rail:justify-center rail:border-transparent rail:bg-transparent rail:p-0 px-2 py-1.5'
+                    : 'border-transparent px-1 py-1'
+                )}
               >
-                {here ? initials(here.name) : <PagesIcon size={16} />}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
-                <span className="text-app-label truncate font-semibold">
-                  {name}
+                <span
+                  aria-hidden
+                  className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small rounded-app-sm flex size-8 shrink-0 items-center justify-center font-semibold"
+                >
+                  {here ? initials(here.name) : <PagesIcon size={16} />}
                 </span>
-                {shown ? (
-                  <span
-                    data-page-state={shown.live ? 'live' : 'waiting'}
-                    className="text-lv-text-3 text-app-small flex min-w-0 items-center gap-1"
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        'size-1.5 shrink-0 rounded-full',
-                        shown.live ? 'bg-lv-success' : 'bg-lv-accent-strong'
-                      )}
-                    />
-                    <span className="truncate">{shown.state}</span>
+                <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
+                  <span className="text-app-label truncate font-semibold">
+                    {name}
                   </span>
-                ) : null}
+                  {shown ? (
+                    <span
+                      data-page-state={shown.live ? 'live' : 'waiting'}
+                      className="text-lv-text-3 text-app-small flex min-w-0 items-center gap-1"
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'size-1.5 shrink-0 rounded-full',
+                          shown.live ? 'bg-lv-success' : 'bg-lv-accent-strong'
+                        )}
+                      />
+                      <span className="truncate">{shown.state}</span>
+                    </span>
+                  ) : null}
+                </span>
+                <ChevronDownIcon
+                  size={16}
+                  className="text-lv-text-3 shrink-0"
+                  data-rail-hide=""
+                />
               </span>
-              <ChevronDownIcon
-                size={16}
-                className="text-lv-text-3 shrink-0"
-                data-rail-hide=""
-              />
-            </span>
-          </Tip>
-        );
-      }}
-    />
+            </Tip>
+          );
+        }}
+      />
+    </div>
   );
 }
 
@@ -177,7 +194,9 @@ export function SiteSwitcher({
  * Opens one of Buildbase's settings for the page's site, as a button with
  * words: its name and picture, its teammates, or, for those who may see
  * them, its payment and receipts (#19). Settings open for Buildbase's
- * current workspace, so the button waits until that's this site.
+ * current workspace, so a press before that's this site is kept and opens
+ * them as soon as it is. The button itself is never disabled (#702): it
+ * read as switched off to a screen reader while Buildbase loaded.
  */
 export function SiteSettingButton({
   tab,
@@ -190,20 +209,36 @@ export function SiteSettingButton({
   const { currentWorkspace } = useSaaSWorkspaces();
   const { openWorkspaceSettings } = useSaaSAuth();
   const ready = currentWorkspace?._id === pageWorkspace;
+  // The site a press came too early for: busy until Buildbase is on it.
+  const [askedFor, setAskedFor] = useState<string | null>(null);
+  const pending = useRef(false);
+  const waiting = !ready && askedFor !== null && askedFor === pageWorkspace;
   const icon = {
     general: <UserIcon />,
     users: <UsersIcon />,
     subscription: <CardIcon />,
   }[tab];
 
+  useEffect(() => {
+    if (!ready || !pending.current) return;
+    pending.current = false;
+    openWorkspaceSettings(tab);
+  }, [ready, openWorkspaceSettings, tab]);
+
   return (
     <button
       type="button"
       data-site-setting={tab}
       className={buttonClasses('outline', 'self-start')}
-      disabled={!ready}
-      aria-busy={!ready || undefined}
-      onClick={() => openWorkspaceSettings(tab)}
+      aria-busy={waiting || undefined}
+      onClick={() => {
+        if (ready) {
+          openWorkspaceSettings(tab);
+          return;
+        }
+        pending.current = true;
+        setAskedFor(pageWorkspace);
+      }}
     >
       {icon}
       {children}

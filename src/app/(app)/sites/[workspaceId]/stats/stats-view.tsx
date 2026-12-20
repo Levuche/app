@@ -10,13 +10,12 @@ import {
 } from '@/lib/page-stats';
 import type { StatsAnswer } from '@/lib/page-stats-rollup';
 import {
-  change,
+  changeWords,
   channelName,
   clickRate,
   countryName,
   DEVICE_NAMES,
   pageName,
-  RANGE_BEFORE,
   RANGE_NAMES,
   sectionName,
   STATS_WORDS,
@@ -82,7 +81,7 @@ function TopNumber({
   shown?: string;
   range: Range;
 }) {
-  const moved = change(value, before);
+  const moved = changeWords(value, before, range);
   return (
     <div
       data-stat={id}
@@ -98,11 +97,7 @@ function TopNumber({
         </span>
         {moved ? (
           <span className="text-lv-text-2 text-app-small" data-change>
-            {moved === 'new'
-              ? `new since the ${RANGE_BEFORE[range]}`
-              : moved === 'same'
-                ? `same as the ${RANGE_BEFORE[range]}`
-                : `${moved} on the ${RANGE_BEFORE[range]}`}
+            {moved}
           </span>
         ) : null}
       </dd>

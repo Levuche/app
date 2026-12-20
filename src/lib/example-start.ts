@@ -2,16 +2,23 @@ import {
   GRID_SCREENS,
   blockGridSize,
   blockInfo,
+  EXAMPLE_THEMES,
   exampleBySlug,
   examplePicturesFrom,
   exampleTheme,
   fitLayout,
   type Example,
+  type ExampleTheme,
   type GridLayout,
   type GridScreen,
   type SiteTheme,
 } from '@levuche/ui';
-import { readDesign, withRows, type PageDesign } from './design.ts';
+import {
+  designColors,
+  readDesign,
+  withRows,
+  type PageDesign,
+} from './design.ts';
 import { DEFAULT_PAGE_FRAME, type PageFrame } from './page-layout.ts';
 import { PRODUCTION_WEBSITE_URL } from './site.ts';
 import {
@@ -115,6 +122,32 @@ export function exampleLook(
     ])
   );
   return readDesign({ ...exampleTheme(example), ...own });
+}
+
+/** The colours that tell one example theme from another. */
+const THEME_COLORS = ['bg', 'surface', 'text', 'accent', 'link'] as const;
+
+const sameColors = (one: PageDesign, other: PageDesign): boolean => {
+  const a = designColors(one);
+  const b = designColors(other);
+  return THEME_COLORS.every(
+    (key) => (a[key] ?? '').toLowerCase() === (b[key] ?? '').toLowerCase()
+  );
+};
+
+/**
+ * The example theme a page with no look has (#701): a page started from an
+ * example, or given an example's look, keeps that theme's colours and none
+ * of the six looks, so the Design tab names the theme in place of a picked
+ * look. Null once they pick a look or change the theme's main colours.
+ */
+export function exampleThemeOn(design: PageDesign): ExampleTheme | null {
+  if (design.look || !design.colors) return null;
+  return (
+    EXAMPLE_THEMES.find((theme) =>
+      sameColors(design, readDesign(exampleTheme({ theme: theme.id })))
+    ) ?? null
+  );
 }
 
 /**

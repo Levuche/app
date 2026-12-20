@@ -7,13 +7,17 @@ import { blockPanel } from './blocks.ts';
 import { type AnswerFilter, type AnswerSection, cleanOffset } from './forms.ts';
 import { type TableQuery, tableHref } from './table.ts';
 
-/** What a section is called once it's gone from the page. */
+/**
+ * What a section is called once it's gone from the page and the version
+ * its answers came from can't be read either.
+ */
 export const REMOVED_SECTION = 'Removed section';
 
 /**
  * Names for the sections answers came from, in creators' words: its kind
- * ("Form", "Contact form", "Newsletter sign-up"), then its own title. Two
- * sections that would read the same are numbered.
+ * ("Form", "Contact form", "Newsletter sign-up"), then its own title. A
+ * section taken off the page keeps that name and says "(removed)" (#703).
+ * Two sections that would read the same are numbered.
  */
 export function sectionNames(sections: readonly AnswerSection[]) {
   const names = new Map<string, string>();
@@ -25,6 +29,7 @@ export function sectionNames(sections: readonly AnswerSection[]) {
         ? `${kind}: ${one.title}`
         : kind
       : REMOVED_SECTION;
+    if (kind && one.removed) name = `${name} (removed)`;
     const n = (seen.get(name) ?? 0) + 1;
     seen.set(name, n);
     if (n > 1) name = `${name} (${n})`;
