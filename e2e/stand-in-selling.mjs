@@ -16,7 +16,9 @@
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
 //   back by its token, as { order, holdings, subscription }. A paid order
-//   holds one file grant, its release holding one made-up file.
+//   holds one file grant, its release holding one made-up file, or, for an
+//   item whose content is message (a tip's thank-you, #361), one message
+//   grant with no title.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
 //   link to this server's /api/v1/downloads/:orgId, which answers the
@@ -71,6 +73,7 @@
 //   draft-file (a release not yet published), link, message or none.
 //   pwyw { minimum, suggested?, maximum? } makes the price pay what you
 //   want instead (#357), and retires the old one as a new amount does.
+//   A tip (#361) is typeKey tip, content message and a pwyw price.
 //   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
@@ -89,9 +92,25 @@
 // - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
 //   workspaces.selling.list), oldest first, so a test can show a page of
 //   free sections asks Buildbase nothing about selling (#192).
+// - GET /e2e/receipts?workspaceId=: the receipt links Buildbase would mail
+//   for each paid or claimed order (#365), newest last, as { orderId, link }.
+//   Buildbase links the org's Order page setting; here it is the order's
+//   own return address, the page's /order, with `order` and `token` added.
+//
+// A free price (amount 0) is claimed at once (#365): the order completes
+// with no checkout page. A second claim of the same free variant by the
+// same email is refused, 422 CHECKOUT_REFUSED with the problem code
+// CLAIMED_AGAIN_PROBLEM [dev check #366: Buildbase's docs don't name it
+// yet]; only a hash of the email is kept for it.
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
+
+/**
+ * The problem code of a second free claim by one email, as the app reads
+ * it (CLAIMED_AGAIN_PROBLEMS in src/lib/selling/buy.ts). [dev check #366]
+ */
+export const CLAIMED_AGAIN_PROBLEM = 'per_buyer_limit';
 
 /** The made-up organization id in e2e/e2e.env. */
 export const STAND_IN_ORG = '000000000000000000000e2e';
@@ -264,6 +283,8 @@ export function createSelling({
   const limited = { all: false, workspaces: new Set() };
   /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
   const limitedAddresses = new Set();
+  /** Free claims made: item, variant and a hash of the email, never it. */
+  const claims = new Set();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
   const iso = () => now().toISOString();
@@ -307,6 +328,25 @@ export function createSelling({
       downloadsLeft: null,
     },
   });
+
+  /**
+   * A paid order's message grant (a tip's thank-you, #361): the item's
+   * made-up message, with no title of its own.
+   */
+  const messageHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'message',
+    state: 'available',
+    title: '',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: { text: 'Made-up thanks.' },
+  });
+
+  /** What a paid order holds: by its item's content. */
+  const holdingsOf = (kept) =>
+    items.get(kept.order.lines[0].itemId)?.content === 'message'
+      ? [messageHolding(kept)]
+      : [fileHolding(kept)];
 
   /** The workspace's seller account, null before it starts selling. */
   function sellerAccount(workspaceId) {
@@ -401,7 +441,8 @@ export function createSelling({
         currency,
         mode: 'pwyw',
         minimum: pwyw.minimum,
-        suggested: pwyw.suggested ?? null,
+        // Left out when none is given, as Buildbase's contract has it.
+        ...(pwyw.suggested === undefined ? {} : { suggested: pwyw.suggested }),
         maximum: pwyw.maximum ?? null,
       };
     return amount === 0
@@ -622,6 +663,21 @@ export function createSelling({
       ]);
     if (entry.state === 'sold_out' || variant.stock.available < quantity)
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
+    const claim =
+      chosen.mode === 'free'
+        ? `${id}:${variant.id}:${createHash('sha256')
+            .update(body.email.trim().toLowerCase())
+            .digest('hex')}`
+        : null;
+    if (claim && claims.has(claim))
+      return refusal(422, 'CHECKOUT_REFUSED', 'Already claimed', [
+        {
+          path: 'variantId',
+          code: CLAIMED_AGAIN_PROBLEM,
+          message: 'This buyer already claimed it',
+        },
+      ]);
+    if (claim) claims.add(claim);
 
     variant.stock.available -= quantity;
     const order = newOrder(
@@ -787,6 +843,19 @@ export function createSelling({
           : reads,
       };
     }
+    if (method === 'GET' && path === '/e2e/receipts') {
+      const workspaceId = params.get('workspaceId');
+      const receipts = [];
+      for (const [orderId, kept] of orders) {
+        if (workspaceId && kept.workspaceId !== workspaceId) continue;
+        if (kept.order.paymentStatus !== 'paid') continue;
+        const link = new URL(kept.successUrl);
+        link.searchParams.set('order', orderId);
+        link.searchParams.set('token', kept.token);
+        receipts.push({ orderId, link: link.href });
+      }
+      return { status: 200, body: receipts };
+    }
     if (method === 'GET' && path === '/e2e/calls') {
       const workspaceId = params.get('workspaceId');
       return {
@@ -863,7 +932,7 @@ export function createSelling({
         // The order, with its holdings beside it, as Buildbase answers.
         body: {
           order: kept.order,
-          holdings: paid ? [fileHolding(kept)] : [],
+          holdings: paid ? holdingsOf(kept) : [],
           subscription: null,
         },
       };

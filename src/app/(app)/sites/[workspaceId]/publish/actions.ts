@@ -240,16 +240,51 @@ export const publishSite = siteAction(
   }
 );
 
-/** Makes another version the live one; the draft stays as it is. */
+/**
+ * Makes another version the live one; the draft stays as it is. The version
+ * goes through the same checks a publish does first: a showcase never goes
+ * live, and a version with pack or selling sections only when the selling
+ * checks (#192) pass for it now, with no answer from Buildbase counting as
+ * a no.
+ */
 export const rollbackSite = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, paid, store } = await publishing(access, form);
+    const { workspaceId, site, paid, packs, members, store } = await publishing(
+      access,
+      form
+    );
+    if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
     if (!paid) done(workspaceId, 'needs-buying');
     const number = Number(form.get('number'));
-    const changed =
-      Number.isInteger(number) && (await store.rollback(site.id, number));
+    const version = Number.isInteger(number)
+      ? await store.versionSnapshot(site.id, number)
+      : null;
+    if (!version) done(workspaceId, 'not-changed', 'versions');
+    if (needsSellingCheck(version)) {
+      const db = await database();
+      const { check } = await loadSellingContext({
+        db,
+        workspaceId,
+        site,
+        draft: version,
+        legal: version.legal,
+        policies: await policyStore(db, { workspaceId }).list(site.id),
+        paid,
+        members,
+        env: process.env,
+        sources: sellingSources({
+          serverUrl: buildbase.serverUrl,
+          sessionId: await currentSessionId(),
+          packs,
+        }),
+      });
+      if (check.state === 'cant-check')
+        done(workspaceId, 'rollback-cant-check', 'versions');
+      if (sellingRefusal(check)) done(workspaceId, 'rollback-held', 'versions');
+    }
+    const changed = await store.rollback(site.id, number);
     done(workspaceId, changed ? `live-${number}` : 'not-changed', 'versions');
   }
 );

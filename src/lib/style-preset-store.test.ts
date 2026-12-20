@@ -4,7 +4,6 @@
 // deleting (sections keep their look) and another workspace's reach. Run
 // with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +11,7 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import '../test/load-ui.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const { siteStore } = await import('./db.ts');
 const { stylePresetStore } = await import('./style-preset-store.ts');
@@ -30,20 +30,7 @@ const TYPE = 'link-card';
 const [ONE, TWO] = presetKeys(TYPE);
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

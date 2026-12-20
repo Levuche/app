@@ -425,8 +425,8 @@ buyer's details are never kept or logged by levuche.page.
 
 After each deploy, `deploy.yml` reads `levuche.page/_health` (and
 `sites-dev.levuche.com/_health` on dev). It answers yes or no for
-`selling`, `checkoutHosts`, `buildbaseKey` and the kill switch, never a
-value. Selling on with a setting missing fails the deploy, since every buy
+`selling`, `checkoutHosts`, `buildbaseKey`, `claimLimiter` and the kill
+switch, never a value. Selling on with a setting missing fails the deploy, since every buy
 page would quietly say it isn't taking orders (#772); selling off is only
 said.
 
@@ -452,6 +452,38 @@ and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
 
+### Free claims (#365)
+
+A Free download section (`lead-magnet`) with a free product on sale links
+to the same `<page>/buy/<section id>`, drawn in claim mode: "Free" in place
+of a price, name and email, Get it free, no amount, no refund line and no
+marketing box. The press is the same guest checkout with no amount, and
+Buildbase completes a free order at once (no `url`) and mails its Order
+Receipt, which links the page's `/order`. Before Buildbase is asked:
+
+- A hidden field (`website`, `HONEYPOT_FIELD` in
+  `src/lib/selling/buy.ts`) that a person never sees: filled, the claim
+  goes to "Check your email" and nothing is sent.
+- `BUY_LIMITER` as for a buy, then `CLAIM_LIMITER` (2 a minute per page and
+  email): its key is the page and a sha256 of the email, never the email,
+  and the limiter keeps it only for its window. Hit, the page says the
+  email already claimed it.
+- Only then is the item read again, fresh (no cache), and checked as for a
+  buy. A free item limited to some countries is never claimed (Buildbase
+  refuses such a claim, #343 decision 7; the publish gate
+  `free-countries` asks the creator to take the list off).
+
+What a claimer sees next is `FREE_CLAIM_DELIVERY` in
+`src/lib/selling/decisions.ts` (#343 3.a, the owner's): `email` (default)
+answers 303 to `/buy/<section id>?claimed=1`, "Check your email", with no
+order link or token on screen; `right-away` sends them to the order page
+as after a payment. Buildbase's refusal of a second claim by one email
+reads as the same "already claimed" state (`CLAIMED_AGAIN_PROBLEMS`,
+[dev check #366]). A free claim takes no Levuche fee. Tests:
+`sites/src/claim.test.ts`; e2e `e2e/free-claims.spec.ts`
+(`TEST_CLAIM_DELIVERY`, read only on localhost, switches the delivery
+there).
+
 The Worker needs, per deploy:
 
 - `SELLING` set to `on`, and the kill switch and the page's own switch on
@@ -467,8 +499,9 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
-- The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
-  `sites/wrangler.jsonc`).
+- The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
+  bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
+  `claimLimiter` too.
 
 Set them in the Worker's dashboard (Settings > Variables and Secrets);
 `"keep_vars": true` in `sites/wrangler.jsonc` keeps them on each deploy
@@ -478,6 +511,38 @@ reads go to the org id before its colon.
 
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.
+
+### Tips
+
+A Tip jar (#361, ui's `tip-jar`) sells a `tip` item, which Buildbase prices
+pay what you want only (`SECTION_ITEM_TYPES`, `BUYER_CHOOSES_TYPES` in
+`src/lib/selling/products.ts`). On the live page each of its amounts that
+fits the confirmed price's least and most is a plain link to
+`<page>/buy/<section id>?amount=<minor units>`, and "Other amount" links to
+the buy page itself; an amount that doesn't fit is left off
+(`livePresets`). `?amount=` only fills the box in (`prefilledAmount`): the
+press posts what the box holds, the Worker reads the item again (a press
+never uses the kept read) and checks the amount against the confirmed
+least and most, and an amount out of range draws the form again with no
+call to Buildbase. A tip jar whose amounts don't all fit can't go on sale
+(`tip-amounts` on its sale card) or publish (the `tip-amounts` gate).
+
+The buy page for a tip asks for "Your tip" and offers an optional private
+message for the creator (`q.message`, up to 300 characters, as ui's
+BuySummary question). The message never goes to Buildbase: once the
+checkout started, the Worker keeps it in `tip_messages` by order id and
+page, with no name or email, and a message that can't be kept never stops
+the tip (logged by the error's kind only). The order page for a tip thanks
+the fan for their support and shows the creator's thank-you message, the
+tip product's message grant. Fans' messages show only in Selling > Orders,
+to the owner and admins (`seeSales`), beside an order that's paid now; a
+refunded, partly refunded or disputed order shows none. They never show on
+the live page or the order page, and no agent tool reads them.
+
+The minimum stays above 0: Buildbase's docs say a free claim completes at
+once only for a `free` price (and a coupon of 100%), not for pay what you
+want at 0, so `priceTerms` keeps refusing a minimum of 0 until that is
+checked on dev (#342 2.c).
 
 ## The order page
 
@@ -570,7 +635,12 @@ live page (`sites/src/forms.ts`):
 The creator reads the answers in the app (Answers, on the page's
 overview), and agents read them with `list_form_answers`. A page with a
 form section asks for a Privacy policy, as any section that collects
-details (`detailsKindOf` in `src/lib/legal.ts`).
+details (`detailsKindOf` in `src/lib/legal.ts`). Under each form, contact
+form and newsletter sign-up, visitors see the page's own Privacy policy;
+when the creator has none, a line says the answers go to the person who
+runs the page and links Levuche Privacy on the environment's website
+(`formPrivacyLink` in `src/lib/policy-pins.ts`, #662). Publishing is never
+stopped for it.
 
 ## Page states
 
@@ -1083,8 +1153,9 @@ buying, or the publish form, which posts to the publish screen's
 `publishSite`. Admins and editors change it; viewers see the same screen
 with nothing to change.
 
-- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
-  from @levuche/ui that draw the same on a live page (no script; checked by
+- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the sections
+  from @levuche/ui (46 on 18 Dec 2026; count the list rather than trust a
+  number here) that draw the same on a live page (no script; checked by
   `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
   with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),

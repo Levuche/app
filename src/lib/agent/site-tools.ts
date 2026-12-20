@@ -11,6 +11,7 @@ import { canFetchLink } from '../link-details.ts';
 import { linkReadsUsedUp } from '../limiters.ts';
 import { shortLinkStore } from '../short-link-store.ts';
 import { shortLinkAddress } from '../short-links.ts';
+import { KEPT_VERSIONS } from '../versions-kept.ts';
 import {
   agentActor,
   type AgentContext,
@@ -24,8 +25,7 @@ import {
 export const listVersions = defineMcpTool<never, AgentContext>({
   name: 'list_versions',
   title: 'List published versions',
-  description:
-    'Lists the versions a site was published as, newest first: each one’s number, when it was published, its note, the policy versions it shows, and which one is live now. Make one the live version with rollback_version.',
+  description: `Lists the versions a site was published as, newest first: each one’s number, when it was published, its note, the policy versions it shows, which one is live now, and whether it can go live again (can_go_back: only the last ${KEPT_VERSIONS} and the live one keep their pictures). Make one the live version with rollback_version.`,
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -46,6 +46,7 @@ export const listVersions = defineMcpTool<never, AgentContext>({
         published_at: version.publishedAt,
         note: version.note,
         live: version.number === site.liveVersion,
+        can_go_back: version.canGoBack,
         policies: version.policies,
       })),
     };

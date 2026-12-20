@@ -2,7 +2,6 @@
 // Publish screens use, and every save that now refuses a stale write,
 // against a local D1 with the real migrations applied. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +19,7 @@ import {
   teammatesNote,
 } from './draft-saves.ts';
 import { shortLinkStore } from './short-link-store.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const NOW = new Date('2026-12-07T12:00:00.000Z');
 const minutesAgo = (minutes: number) =>
@@ -118,20 +118,7 @@ let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

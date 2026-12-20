@@ -58,6 +58,8 @@ export interface OrderView {
   title: string;
   /** Buildbase's id of that item, which names the page that sold it. */
   itemId: string | null;
+  /** That item's type, as "download" or "tip" (#361); '' when not given. */
+  typeKey: string;
   /** What the buyer paid, in the order's currency's minor units. */
   total: { amount: number; currency: string };
   /** What was refunded so far, in the same currency. */
@@ -175,6 +177,7 @@ export function readOrderView(body: unknown): OrderView | null {
     standing,
     title: text(lines[0]?.itemTitle, 200),
     itemId: text(lines[0]?.itemId, 64) || null,
+    typeKey: text(lines[0]?.typeKey, 100),
     total: { amount: count(order.total), currency },
     refunded: { amount: count(order.refunded), currency },
     seller: text(seller.displayName, 200),

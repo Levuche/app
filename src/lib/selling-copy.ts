@@ -43,6 +43,19 @@
  *   (price.payWhatYouWant), the sale card's two lines above its splits
  *   (saleCard.atLeast, atSuggested) and the buyer's price field and its
  *   lines (BUYER_SELLING_WORDS.checkout.yourPrice to tooHigh).
+ * - Not on a board, added for free claims (#365): the Free download
+ *   section's name and hint (section.free), the sale card's free lines
+ *   (saleCard.free), the free-countries gate, the claim page's words
+ *   (BUYER_SELLING_WORDS.claim, buyNote.claimedAlready) and the products
+ *   table's claims count (productsTable.claimed). A claim is never
+ *   called a subscriber.
+ * - Not on a board, added for tips (#361): the Tip jar's name and hint
+ *   (section.tip), its Needs a fix line (needsAFix 'tip-amounts'), the sale
+ *   card's tip lines (saleCard.tipFacts, tipTermsHeading,
+ *   missing.tipAmounts), the fan's message (BUYER_SELLING_WORDS.checkout
+ *   .message), the tip order page (order.tip), the message in an order's
+ *   sheet (ordersTable.sheet.message) and New tip (productsTable.newTip).
+ *   Copy says tip and support, never the words banned in the test.
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -96,6 +109,8 @@ export const SELLING_GATES = [
   'price-changed',
   'product-gone',
   'product-empty',
+  'free-countries',
+  'tip-amounts',
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
@@ -127,6 +142,8 @@ interface FixLine {
 const PRICE = {
   /** A pay what you want price: "Pay what you want, from $5.00". */
   payWhatYouWant: (least: Money) => `Pay what you want, from ${least}`,
+  /** A free claim (#365), in place of a price. */
+  free: 'Free',
 };
 
 const SALE_SPLIT = {
@@ -188,6 +205,16 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its product has nothing for buyers to get yet. Add a file, link or message to it.`,
     fix: () => 'Open your products',
   },
+  'free-countries': {
+    line: (section) =>
+      `${section}: its free product is limited to some countries, and a free product can’t be. Take the country list off it.`,
+    fix: () => 'Open your products',
+  },
+  'tip-amounts': {
+    line: (section) =>
+      `${section}: its amounts must fit its product’s least and most price. Change them to fit.`,
+    fix: () => 'Open the section',
+  },
   'policies-missing': {
     line: () =>
       'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
@@ -215,6 +242,16 @@ export const CREATOR_SELLING_WORDS = {
     row: {
       name: 'Product in a list',
       hint: 'A product with its price and a Buy button, in a row',
+    },
+    /** A Free download, ui's LeadMagnet with a product (#365). Not on a board. */
+    free: {
+      name: 'Free download',
+      hint: 'Something free people get by email',
+    },
+    /** The Tip jar, ui's TipJar selling a tip product (#361). Not on a board. */
+    tip: {
+      name: 'Tip jar',
+      hint: 'Fans tip you an amount they choose',
     },
     /**
      * Before the sale card comes (#186): a selling section is listed but
@@ -540,6 +577,8 @@ export const CREATOR_SELLING_WORDS = {
     search: 'Search products',
     searchHint: 'Search by name, price or status',
     newProduct: 'New product',
+    /** Shown when the page's selling has a tip product type (#361). */
+    newTip: 'New tip',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -563,6 +602,9 @@ export const CREATOR_SELLING_WORDS = {
       `Showing your first ${n} products. Search to find the others.`,
     notOnPage: 'Not on your page',
     free: 'Free',
+    /** A free product's claims (#365): people who claimed, never subscribers. */
+    claimed: (count: number) =>
+      count === 1 ? '1 person claimed' : `${count} people claimed`,
     noPrice: 'No price yet',
     soldUnknown: '–',
     untitled: 'Untitled product',
@@ -578,6 +620,7 @@ export const CREATOR_SELLING_WORDS = {
     sheet: {
       close: 'Close',
       newTitle: 'New product',
+      newTipTitle: 'New tip',
       files: 'Files buyers download',
       filesLead:
         'Upload the files, then publish them. Buyers get them on their order page.',
@@ -588,7 +631,7 @@ export const CREATOR_SELLING_WORDS = {
       cantLoad: 'Can’t show this product right now. Try again in a moment.',
       onPage: 'On your page',
       notOnPage:
-        'Not on your page yet. Add a Featured product or Product list section in the editor and pick it there.',
+        'Not on your page yet. Add a Featured product, Product list or Free download section in the editor and pick it there.',
       openEditor: 'Open the editor',
       saved: 'Saved',
       deleted: 'Product deleted',
@@ -647,6 +690,10 @@ export const CREATOR_SELLING_WORDS = {
       refunded: 'Refunded',
       download:
         'Download: the buyer gets its published files on their order page',
+      /** A tip's private message (#361), only beside a paid order. */
+      message: 'Message from the buyer',
+      messageLead:
+        'Only you and your admins see it. It never shows on your page.',
       refundsMade: 'Refunds made',
       refund: 'Refund',
       refundAll: (amount: string) => `Refund ${amount}`,
@@ -683,6 +730,25 @@ export const CREATOR_SELLING_WORDS = {
     priceLocked: (price: Money) => `${price}, locked to the product`,
     downloadFacts: 'Selling a download: you’re the seller and handle refunds.',
     termsHeading: 'Seller terms: downloads',
+    /**
+     * A Free download (#365) in place of the three above. Not on a board.
+     * A claim isn't a sign-up to the creator's news (#343, decision 6).
+     */
+    free: {
+      facts:
+        'Giving away a download: people give their name and email to get it. You’re the one giving it, and a claim isn’t a sign-up to your news.',
+      termsHeading: 'Seller terms: free downloads',
+      smallPrint: {
+        before:
+          'By putting this on sale you confirm you may give it away and it follows the',
+        link: 'Creator rules',
+        after: '. Levuche takes no fee on a free product.',
+      },
+    },
+    /** A Tip jar (#361). Not on a board. */
+    tipFacts:
+      'Taking tips: fans choose what to pay, you’re the seller and handle refunds.',
+    tipTermsHeading: 'Seller terms: tips',
     /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
     smallPrint: (feePercent: string) => ({
       before:
@@ -726,6 +792,9 @@ export const CREATOR_SELLING_WORDS = {
       cantCheck: 'Can’t check your product right now.',
       noFees: 'Selling isn’t ready on this page yet.',
       noTerms: 'Selling isn’t ready on this page yet.',
+      /** A Tip jar whose amounts don't fit its product (#361). */
+      tipAmounts:
+        'Some amounts in this section are outside the product’s least and most price. Change them under Amounts.',
     },
     /**
      * The product picker in a selling section's settings (#188). Not on a
@@ -738,6 +807,9 @@ export const CREATOR_SELLING_WORDS = {
       tryAgain: 'Try again',
       ownersPick:
         'The page’s owner or an admin picks the product and puts it on sale.',
+      /** A free item with buyer countries can't be given away (#365). */
+      freeCountries:
+        'A free product can’t be limited to some countries. Take the country list off it, then pick it here.',
     },
     noProducts: {
       title: 'No products yet',
@@ -974,6 +1046,19 @@ export const BUYER_SELLING_WORDS = {
   buyNote: {
     'not-sold-here': 'Not sold where you are.',
     'own-product': 'You can’t buy your own product.',
+    /** A second claim by the same email (#365), or one too soon after. */
+    'claimed-already':
+      'You’ve already claimed this. Check your email for the link, or try again in a few minutes.',
+  },
+
+  /**
+   * A Free download's claim page (#365). ui's BuySummary words the rest
+   * ("Free", "Get it free", the email hint) and the check-your-email page.
+   * Not on a board.
+   */
+  claim: {
+    hosted: (creator: string) =>
+      `${creator} gives this away through Levuche, which hosts the page.`,
   },
   backToPage: 'Back to the page',
 
@@ -1008,6 +1093,22 @@ export const BUYER_SELLING_WORDS = {
     name: 'Your name',
     email: 'Email',
     emailHint: 'Your receipt and download link go here.',
+    /**
+     * A tip (#361). Not on a board. The amount box's label keeps ui's
+     * {currency} placeholder, which ui fills in.
+     */
+    tipAmount: 'Your tip ({currency})',
+    /**
+     * The fan's optional private message with a tip (#361). ui adds
+     * "(optional)" to the label and "Up to N characters." under it.
+     */
+    message: {
+      legend: (creator: string) => `A message for ${creator}`,
+      label: 'Message',
+      help: (creator: string) =>
+        `Only ${creator} sees it, never anyone visiting the page.`,
+      tooLong: (max: string) => `Keep your message to ${max} characters.`,
+    },
     button: 'Continue to payment',
     /** The seller's contact, above Levuche's small print. Not on a board yet. */
     contact: (creator: string) => ({
@@ -1046,6 +1147,15 @@ export const BUYER_SELLING_WORDS = {
       subject: (order: string) => `Order ${order}`,
       waiverGiven:
         'You asked to download now, so the 14-day right to cancel no longer applies.',
+    },
+    /**
+     * A paid tip (#361). Not on a board. The amount is the order's own, and
+     * the receipt line is paid.line's; the creator's thank-you message (the
+     * tip's message holding) is headed fromCreator when it has no title.
+     */
+    tip: {
+      title: 'Thanks for your support',
+      fromCreator: (creator: string) => `From ${creator}`,
     },
     /** Not on a board yet (#191, 5 Dec): said plainly, in place of thanks. */
     refunded: {

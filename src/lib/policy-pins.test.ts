@@ -2,7 +2,6 @@
 // newest version for the preview link, against a local D1 with the real
 // migrations. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,31 +11,20 @@ import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
 import {
   footerPolicyLinks,
+  formPrivacyLink,
   newestPolicies,
   privacyPolicyLink,
 } from './policy-pins.ts';
 import { policyStore } from './policy-store.ts';
 import { starterBlocks } from './starter.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-pins-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -115,6 +103,21 @@ test('a form links the written Privacy policy, else the linked one, else none', 
     { label: 'Privacy policy', href: 'https://a.com/p' }
   );
   assert.equal(privacyPolicyLink([], linked.slice(0, 1), ''), null);
+});
+
+test('a form with no Privacy policy of the creator’s links Levuche’s (#662)', () => {
+  const own = { label: 'Privacy policy', href: 'https://a.com/p' };
+  assert.deepEqual(formPrivacyLink(own, 'https://levuche.com'), own);
+  assert.deepEqual(formPrivacyLink(null, 'https://levuche.com'), {
+    label: 'Levuche Privacy',
+    href: 'https://levuche.com/privacy',
+    levuche: true,
+  });
+  // A website given with a slash at the end gets no second one.
+  assert.equal(
+    formPrivacyLink(null, 'https://dev.levuche.com/').href,
+    'https://dev.levuche.com/privacy'
+  );
 });
 
 test('the preview link shows each policy at its newest version, drafts included', async () => {

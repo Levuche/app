@@ -187,16 +187,38 @@ test('a guest whose email has an account signs in and keeps the page', async ({
   // cookie the page's scripts can't read. The stand-in's sign-in page would
   // send the browser straight back signed in as someone else, racing the
   // sign-in below, so it waits here as a person would.
-  await page.route(`${MOCK}/hosted**`, (route) => route.abort());
+  await page.route(`${MOCK}/hosted**`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>' })
+  );
   const signedOut = page.waitForResponse('**/api/auth/signout');
   await page
     .getByRole('button', { name: 'Sign in and keep this page' })
     .click();
   await signedOut;
+  await page.waitForURL(`${MOCK}/hosted**`);
   const ticket = (await context.cookies()).find(
     (one) => one.name === 'lv-move'
   );
   expect(ticket?.httpOnly).toBe(true);
+
+  // Signing in asks Buildbase to come back to /move: the SDK keeps that in
+  // the browser's storage and goes there once it sees the new session.
+  // Coming back from the hosted page uses it up; the test signs in another
+  // way, so it reads it and clears it here, or the SDK would go to /move a
+  // second time, with the ticket gone, while Publish is still loading.
+  // A page of the app's own origin with no SDK on it, so nothing uses it
+  // up first.
+  await page.goto('/robots.txt');
+  const intents = await page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith('saas-auth-intent'))
+      .map((key) => {
+        const { returnUrl } = JSON.parse(localStorage.getItem(key) ?? '{}');
+        localStorage.removeItem(key);
+        return new URL(returnUrl, location.href).pathname;
+      })
+  );
+  expect(intents).toEqual(['/move']);
 
   // Signed in as the account they already had, wherever Buildbase lands
   // them, the page comes along into a new page of theirs.

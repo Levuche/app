@@ -2,7 +2,6 @@
 // prove that one workspace can't read or change another's rows.
 // Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,26 +24,15 @@ import {
 import { inspiredSource } from './inspired.ts';
 import { keepCode, keptCode } from './affiliate-codes.ts';
 import { starterBlocks } from './starter.ts';
+import { UI_VERSION } from './ui-version.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-db-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -267,6 +255,61 @@ test('blocks are added, changed, moved and removed in order', async () => {
   );
 });
 
+test('a block goes in filled in and in its place, in one batch (#1184)', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-add-at' });
+  const site = await store.create('add-at', starterBlocks('Add at'));
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const order = async () =>
+    (await store.blocks(home.id)).map((b) => [b.type, b.position]);
+
+  const copy = await store.addBlock(home.id, 'text-block', { text: 'Copy' }, 1);
+  assert.ok(copy);
+  assert.deepEqual(copy.props, { text: 'Copy' });
+  assert.equal(copy.position, 1);
+  assert.deepEqual(await order(), [
+    ['creator-header', 0],
+    ['text-block', 1],
+    ['social-icons', 2],
+    ['link-list', 3],
+  ]);
+  // Past the end goes to the end; 0 goes first.
+  assert.ok(await store.addBlock(home.id, 'spacer', {}, 99));
+  assert.ok(await store.addBlock(home.id, 'quote-block', {}, 0));
+  assert.deepEqual(
+    (await order()).map(([type]) => type),
+    [
+      'quote-block',
+      'creator-header',
+      'text-block',
+      'social-icons',
+      'link-list',
+      'spacer',
+    ]
+  );
+
+  // Another workspace adds nothing and moves nothing.
+  const theirs = siteStore(db, { workspaceId: 'ws-add-at-theirs' });
+  const before = await order();
+  assert.equal(await theirs.addBlock(home.id, 'text-block', {}, 0), null);
+  assert.deepEqual(await order(), before);
+});
+
+test('a full page takes no block in its middle and keeps its order', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-full-at' });
+  const site = await store.create('full-at');
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  for (let i = 0; i < MAX_BLOCKS; i++)
+    assert.ok(await store.addBlock(home.id, 'text-block', { text: `${i}` }));
+  const before = (await store.blocks(home.id)).map((b) => [b.id, b.position]);
+  assert.equal(await store.addBlock(home.id, 'text-block', {}, 2), null);
+  assert.deepEqual(
+    (await store.blocks(home.id)).map((b) => [b.id, b.position]),
+    before
+  );
+});
+
 test("one workspace can't change another's blocks", async () => {
   const mine = siteStore(db, { workspaceId: 'ws-blocks-mine' });
   const theirs = siteStore(db, { workspaceId: 'ws-blocks-theirs' });
@@ -383,6 +426,15 @@ test('publishing makes numbered versions, and rolling back keeps the draft', asy
   assert.equal(hasDraftChanges(site), true);
 
   assert.equal(await store.publish(site.id, 'user-1', 'First'), 1);
+  // Each version keeps the ui it went out with (app#1177).
+  const drawnWith = await db
+    .prepare(
+      'SELECT ui_version AS ui FROM versions WHERE site_id = ?1 AND number = 1'
+    )
+    .bind(site.id)
+    .first<{ ui: string }>();
+  assert.equal(drawnWith?.ui, UI_VERSION);
+  assert.match(UI_VERSION, /^\d+\.\d+\.\d+/);
   let now = await store.get(site.id);
   assert.ok(now);
   assert.equal(now.status, 'live');
@@ -424,6 +476,10 @@ test('publishing makes numbered versions, and rolling back keeps the draft', asy
   assert.equal((await store.get(site.id))?.liveVersion, 1);
   assert.deepEqual((await store.blocks(home.id))[0].props, { name: 'Pub two' });
   assert.equal(await store.rollback(site.id, 9), false);
+  // Rollback checks what a version holds before it goes live again.
+  const back = await store.versionSnapshot(site.id, 1);
+  assert.equal(back?.pages[0].blocks[0].props.name, 'Pub');
+  assert.equal(await store.versionSnapshot(site.id, 9), null);
 });
 
 test('two publishes at once each get their own number', async () => {
@@ -465,6 +521,7 @@ test("one workspace can't publish, roll back or read another's versions", async 
 
   assert.equal(await theirs.publish(site.id, 'x', null), null);
   assert.equal(await theirs.rollback(site.id, 1), false);
+  assert.equal(await theirs.versionSnapshot(site.id, 1), null);
   assert.deepEqual(await theirs.versions(site.id), []);
   assert.equal(await theirs.draft(site.id), null);
   assert.equal(await theirs.previewToken(site.id), null);

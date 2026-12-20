@@ -3,7 +3,6 @@
 // sent, pictures only from the site, never another creator's sections, and
 // no overwriting a change the creator just made. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +13,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const {
   addSection,
@@ -52,20 +52,7 @@ const NOT_KEPT = '1f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 let othersSection = '';
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -229,6 +216,21 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             type: 'pack-row',
             name: 'Product in a list',
             shows: 'A product with its price and a Buy button, in a row',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
+          // #365.
+          {
+            type: 'lead-magnet',
+            name: 'Free download',
+            shows: 'Something free people get by email',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
+          {
+            type: 'tip-jar',
+            name: 'Tip jar',
+            shows: 'Fans tip you an amount they choose',
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
@@ -1253,6 +1255,7 @@ test('the catalog lists what the editor lists, for pages in and out of the pilot
 const SELLING_SECTIONS = [
   ['featured-pack', 'Featured product'],
   ['pack-row', 'Product in a list'],
+  ['tip-jar', 'Tip jar'],
 ] as const;
 
 test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {

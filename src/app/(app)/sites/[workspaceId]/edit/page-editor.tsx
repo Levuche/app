@@ -51,6 +51,7 @@ import {
   type PageProduct,
   pickedItem,
   pickedPrice,
+  PRODUCT_CURRENCY_SHOWN,
   PRODUCT_PRICE_SHOWN,
   productItem,
 } from '@/lib/selling/products';
@@ -980,22 +981,22 @@ export function PageEditor({
     props?: Record<string, unknown>,
     copy = false
   ): Promise<Block | null> => {
-    const block = await run(addBlock(workspaceId, pageId, type));
-    if (!block) return null;
-    send('block_added', { type });
-    seen(block);
-    if (after) added.current.set(block.id, { after, copy });
-    const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
+    // One save: added, filled in and in its place, or not at all (#1184).
+    const made = await run(
+      addBlock(workspaceId, pageId, type, props, at > 0 ? at : undefined)
+    );
+    if (!made) return null;
+    send('block_added', { type });
+    seen(made);
+    if (after) added.current.set(made.id, { after, copy });
     setBlocks((all) => {
       if (at <= 0) return [...all, made];
       const next = [...all];
       next.splice(at, 0, made);
       return next;
     });
-    setSelected(block.id);
-    if (props) await saveProps(block.id, type, props);
-    if (at > 0) await run(moveBlock(workspaceId, block.id, at));
+    setSelected(made.id);
     return made;
   };
 
@@ -1353,19 +1354,25 @@ export function PageEditor({
   /** Puts a removed section back where it was, with what it said. */
   const restore = async (gone: { block: Block; at: number }) => {
     setPasted(null);
-    const block = await run(addBlock(workspaceId, pageId, gone.block.type));
-    if (!block) return;
-    seen(block);
-    const made = { ...block, props: gone.block.props };
     const at = Math.min(gone.at, blocks.length);
+    // One save: back with what it said and where it was, or not at all (#1184).
+    const made = await run(
+      addBlock(
+        workspaceId,
+        pageId,
+        gone.block.type,
+        gone.block.props,
+        at < blocks.length ? at : undefined
+      )
+    );
+    if (!made) return;
+    seen(made);
     setBlocks((all) => {
       const next = [...all];
       next.splice(Math.min(at, next.length), 0, made);
       return next;
     });
-    setSelected(block.id);
-    await saveProps(block.id, made.type, made.props);
-    if (at < blocks.length) await run(moveBlock(workspaceId, block.id, at));
+    setSelected(made.id);
   };
 
   // A pasted block removed some other way has nothing left to undo.
@@ -1604,6 +1611,8 @@ export function PageEditor({
               price,
               CREATOR_SELLING_WORDS.price
             ),
+            // A Tip jar's amounts are minor units of this (#361).
+            [PRODUCT_CURRENCY_SHOWN]: price.currency.toUpperCase(),
           },
         }
       : block;
@@ -2024,6 +2033,7 @@ export function PageEditor({
                     onDesign={changeDesign}
                     onFrame={changeFrame}
                     onVersion={setVersion}
+                    folded
                     arranging={arranging}
                     onArrange={() => {
                       // On a phone the preview is its own view: go to it.
@@ -2411,10 +2421,12 @@ export function PageEditor({
                 </select>
               </div>
             ) : null}
+            {/* On every editor, phones and tablets too (#1188): a tablet or
+                computer page is drawn at its true width and zoomed to fit. */}
             <div
               role="group"
               aria-label="Screen"
-              className="bg-lv-surface-2 rounded-app-md hidden gap-0.5 p-0.5 lg:flex"
+              className="bg-lv-surface-2 rounded-app-md flex gap-0.5 p-0.5"
             >
               {(Object.keys(SCREENS) as Screen[]).map((key) => {
                 const Icon = SCREENS[key].icon;

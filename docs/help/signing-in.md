@@ -7,9 +7,15 @@ one and you're signed in on both.
 
 1. Open app.levuche.com, or choose **Get started** on levuche.com.
 2. Choose **Sign in**.
-3. Sign in, or create your account if you're new. You may be asked to confirm
-   your email.
+3. Enter your email and the one-time code we send to it. There's no
+   password to remember. If you're new, this creates your account.
 4. You come back to the page you opened.
+
+## Add Levuche to your phone's home screen
+
+Open app.levuche.com in your phone's browser, then choose **Add to Home
+Screen** from the browser's menu (in Safari, from the Share button). Levuche
+then opens from its own icon, like an app. You still need to be online.
 
 ## Your account and security
 
@@ -19,6 +25,9 @@ then:
 - **Account** to change your name, email or photo.
 - **Security and devices** to change your password and see the devices
   where you're signed in.
+
+At the foot of that menu, **Terms** and **Privacy** open Levuche's terms
+and privacy policy.
 
 ![The menu under your name at the foot of the side menu, open, with Account, Security and devices, Make another page, Service status and Sign out](pictures/account-menu.png)
 

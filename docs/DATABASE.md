@@ -109,7 +109,9 @@ also rebuilds `billing_events` to allow the outcome `freed` and keep
 AI agent's change to the site's own footer has a kind of its own,
 `footer`, and no longer counts as a policy link change (#1171), and
 `0055_selling_events.sql` for `selling_events`, Buildbase's order, payout
-and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
+and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)),
+and `0056_tip_messages.sql` for `tip_messages`, a fan's optional private
+message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`):
 
 | Table                | One row per                                                                                                                                                                                           |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,7 +128,7 @@ and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
 | `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                                                                  |
 | `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                                                                     |
 | `layouts`            | page and screen (phone, tablet, desktop): where each block sits on the grid                                                                                                                           |
-| `versions`           | publish: the whole site as published, with a note, who published it and when                                                                                                                          |
+| `versions`           | publish: the whole site as published, with a note, who published it and when, and the @levuche/ui it went out with (`ui_version`, 0057, #1177)                                                        |
 | `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                                                                       |
 | `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                                                                 |
 | `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                                                                       |
@@ -148,6 +150,7 @@ and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)):
 | `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash, the agent's request it came from (0043); insert-only                                    |
 | `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                                                                 |
 | `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                                                               |
+| `tip_messages`       | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                              |
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                 |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                          |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                               |
@@ -221,6 +224,18 @@ first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
 
+`tip_messages` (0056) is the one place selling keeps something a buyer
+wrote: the optional message a fan leaves with a tip on `/buy`, up to 300
+characters, by Buildbase order id. The buy page writes it only after
+Buildbase answered the checkout with an order; nothing else writes it. Only
+Selling > Orders reads it, for someone who may see the page's sales
+(`seeSales`), and shows it only beside an order Buildbase says is paid now,
+so a refund hides it. It is never on the live page, in a log, in analytics
+or in any AI agent's tool. It is not a record: purging a deleted site
+deletes its rows. A buyer's erasure request is handled by hand for now, by
+deleting their row by order id, because Buildbase's guest erasure doesn't
+say which orders it erased.
+
 `page_stats_daily` holds one row per site, UTC day, kind (`view`,
 `click`, `link`), dimension (`total`, or one of `DIMENSIONS` in
 `src/lib/page-stats.ts`) and value, with its count: the top 50 values a
@@ -272,6 +287,13 @@ another's rows, blocks and versions included (`addBlock`, `updateBlock`,
 `moveBlock` and `removeBlock` keep a page's block positions numbered 0, 1,
 2…).
 
+The database tests don't apply the migrations themselves: `npm test` first
+applies them once into a template local D1 (`src/test/d1.ts`, kept in the
+system temp dir and named by a hash of `migrations/`, `wrangler.jsonc` and
+the Wrangler version), and each test file copies it with
+`migratedD1(dir)` before `getPlatformProxy`. A new D1 test does the same.
+A changed migration makes a new template by itself.
+
 ## Changing the tables
 
 1. Add a migration, never edit one that has been applied:
@@ -315,6 +337,37 @@ levuche.com account (`npx wrangler login`):
 
 3. Keep the "previous bookmark" it prints. Restoring with
    `--bookmark=<that bookmark>` undoes the restore.
+
+### Nightly backups (#560)
+
+Every night at 21:30 UTC the **Database backup** workflow
+(`.github/workflows/backup.yml`, `scripts/backup-database.mjs`) exports
+production's and dev's database, checks the export (`backupProblems` in
+`src/lib/backup-check.ts`: the main tables are there, and no table lost
+more than half its rows since the night before) and puts it, gzipped, at
+`<production|dev>/<time>.sql.gz` in the private R2 bucket named by the
+`BACKUP_BUCKET` repository variable. `<production|dev>/latest.json` names
+the newest good copy and its row counts. A failed check fails the run and
+keeps the copy, but leaves `latest.json` on the last good one.
+
+Owner setup, once: create a private R2 bucket (no public access, no
+custom domain), add a lifecycle rule that deletes objects after the
+number of days to keep, give the `CLOUDFLARE_API_TOKEN` secret D1 read
+and R2 write on that bucket, and set `BACKUP_BUCKET` to its name. Until
+then the workflow says so and backs up nothing.
+
+To restore from a nightly copy, on dev first:
+
+```sh
+npx wrangler r2 object get <bucket>/production/<time>.sql.gz --remote --file=backup.sql.gz
+gunzip backup.sql.gz
+npx wrangler d1 execute levuche-app-dev --remote --file=backup.sql
+```
+
+`d1 execute` adds to what's there, so restore into an empty database:
+make one with `npx wrangler d1 create`, restore into it, compare its row
+counts with `latest.json`, then point the Worker's `database_id` at it or
+copy the rows you need. Delete the downloaded files when done.
 
 For a copy outside Cloudflare, export the database:
 

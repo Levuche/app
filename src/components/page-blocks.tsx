@@ -14,6 +14,8 @@ import {
   FaqList,
   FeaturedLink,
   FeaturedPack,
+  LeadMagnet,
+  PackRow,
   usePageWords,
   FormSection,
   filled,
@@ -51,6 +53,7 @@ import {
   MediaKit,
   StatsRow,
   Timeline,
+  TipJar,
   GoalTracker,
   ProgressList,
   ReelGrid,
@@ -84,9 +87,16 @@ import {
   readyBlocks,
   type ReadyBlock,
 } from '@/lib/page-overlays';
-import { PRODUCT_PRICE_SHOWN } from '@/lib/selling/products';
+import {
+  PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_PRICE_SHOWN,
+} from '@/lib/selling/products';
+import { livePresets, presetAmounts, TIP_JAR } from '@/lib/selling/tips';
+import type { PictureSize } from '@/lib/picture-sizes';
+import { sizedProps } from '@/lib/sized-pictures';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
+import { packRowProps } from '@/lib/selling/pack-row';
 
 /** Social icons with a name beside a globe grow from round icons to pills. */
 const NAMED_PILLS = '[&_[data-link-named]]:w-auto [&_[data-link-named]]:px-3';
@@ -319,14 +329,116 @@ const onSale = (
   />
 );
 
+/**
+ * A Tip jar in the editor (#361): its amounts in the picked product's
+ * currency, as ui's form draws them, or "Not on sale yet" in place of the
+ * amounts before a product is picked (no currency to write them in).
+ */
+const tipJarInEditor = ({
+  [PRODUCT_PRICE_SHOWN]: _shown,
+  [PRODUCT_CURRENCY_SHOWN]: currency,
+  ...props
+}: Record<string, unknown>) =>
+  typeof currency === 'string' ? (
+    <TipJar
+      {...(props as ComponentProps<typeof TipJar>)}
+      currencyCode={currency}
+    />
+  ) : (
+    <TipJar
+      {...(props as ComponentProps<typeof TipJar>)}
+      sellState="unavailable"
+      sellLabels={{
+        unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet,
+      }}
+    />
+  );
+
+/**
+ * A Tip jar on sale (#361): each preset that fits the confirmed price is a
+ * plain link to `/buy/<section>?amount=<minor>`, which only prefills the
+ * buy page's box; "Other amount" opens the buy page itself.
+ */
+const tipJarOnSale = (
+  {
+    [PRODUCT_PRICE_SHOWN]: _shown,
+    [PRODUCT_CURRENCY_SHOWN]: _currency,
+    ...props
+  }: Record<string, unknown>,
+  sale: SectionSale
+) => (
+  <TipJar
+    {...(props as ComponentProps<typeof TipJar>)}
+    amounts={livePresets(presetAmounts(props), {
+      amount: sale.amount,
+      priceMode: sale.priceMode ?? 'fixed',
+      minimum: sale.minimum ?? null,
+      maximum: sale.maximum ?? null,
+    })}
+    buyHref={sale.buyHref}
+    currencyCode={sale.currency.toUpperCase()}
+  />
+);
+
 /** A selling section's sale on a live page: its price and buy page. */
 export interface SectionSale {
   amount: number;
   currency: string;
   buyHref: string;
   /** Pay what you want (#1038): the card reads "Pay what you want, from …". */
-  priceMode?: 'fixed' | 'pwyw';
+  priceMode?: 'fixed' | 'pwyw' | 'free';
   minimum?: number | null;
+  /** Pay what you want's most (#361): a Tip jar links only amounts within it. */
+  maximum?: number | null;
+}
+
+/**
+ * What a Free download's LeadMagnet takes as its `sell` (#365): ui draws
+ * its "Get it free" link only for an item, but the page never carries the
+ * item's ids, so this stands in for it. The link goes to the claim page
+ * (`buyHref`), which reads the real item on the server.
+ */
+const FREE_DOWNLOAD_SELL = {
+  itemId: 'free-download',
+  variantId: 'free-download',
+  priceId: 'free-download',
+};
+
+/** A Free download's words and picture, without what only the app keeps. */
+const leadMagnetProps = (props: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(props).filter(
+      ([key]) => ![PRODUCT_PRICE_SHOWN, 'sell', 'placeholder'].includes(key)
+    )
+  ) as Omit<ComponentProps<typeof LeadMagnet>, 'sell'>;
+
+/**
+ * A Free download (#365): ui's LeadMagnet, "Free" above its title. On a
+ * live page, on sale: a plain link to its claim page. In the editor, or
+ * before Put on sale: the same section with "Not on sale yet" in place of
+ * the link, never an email form.
+ */
+function freeDownload(
+  props: Record<string, unknown>,
+  sale: SectionSale | null
+) {
+  const own =
+    typeof props.sellLabels === 'object' && props.sellLabels !== null
+      ? (props.sellLabels as Record<string, string>)
+      : {};
+  return (
+    <LeadMagnet
+      {...leadMagnetProps(props)}
+      sell={FREE_DOWNLOAD_SELL}
+      buyHref={sale?.buyHref}
+      sellLabels={
+        sale
+          ? own
+          : { ...own, unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet }
+      }
+      headingAs="p"
+    />
+  );
 }
 
 /** One ready block's section, as pageBlocks and the pop-ups draw it. */
@@ -346,6 +458,24 @@ function drawReady(
       forVisitors && sales && Object.hasOwn(sales, block.id)
         ? sales[block.id]
         : null;
+    if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
+    if (block.type === 'pack-row')
+      return (
+        <PackRow
+          {...(packRowProps(
+            block.props,
+            sale && {
+              price: priceWords(sale, BUYER_SELLING_WORDS.price),
+              buyHref: sale.buyHref,
+            },
+            CREATOR_SELLING_WORDS.saleCard.notOnSaleYet
+          ) as ComponentProps<typeof PackRow>)}
+        />
+      );
+    if (block.type === TIP_JAR)
+      return sale
+        ? tipJarOnSale(block.props, sale)
+        : tipJarInEditor(block.props);
     return sale ? onSale(block.props, sale) : notOnSale(block.props);
   }
   const posting = isPostingBlock(block.type);
@@ -372,8 +502,8 @@ function drawReady(
   );
 }
 
-/** The page's Privacy policy, as privacyPolicyLink answers it. */
-type PrivacyLink = { label: string; href: string };
+/** The page's Privacy policy, or Levuche's (formPrivacyLink). */
+type PrivacyLink = { label: string; href: string; levuche?: boolean };
 
 /**
  * A section's own custom style (C19), when it's drawn as written:
@@ -406,6 +536,18 @@ const inOverlayNote = (name: string, children: ReactNode, plays = false) => (
 );
 
 /**
+ * The block with its uploaded pictures sized (#1202), on a page the app
+ * draws itself; a live page's pictures are sized by the sites Worker.
+ */
+const sized = (
+  block: ReadyBlock,
+  pictures: ReadonlyMap<string, PictureSize> | undefined
+): ReadyBlock =>
+  pictures?.size
+    ? { ...block, props: sizedProps(block.type, block.props, pictures) }
+    : block;
+
+/**
  * A page's saved blocks as the grid draws them, in reading order. A block
  * that isn't filled in yet is left out, or, in the editor (`unfinished`),
  * drawn by that function instead, so the creator sees where it will go.
@@ -423,6 +565,7 @@ export function pageBlocks(
     states,
     sales,
     privacy,
+    pictures,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -430,9 +573,9 @@ export function pageBlocks(
      */
     forVisitors?: boolean;
     /**
-     * The page's Privacy policy (privacyPolicyLink), drawn under each form
-     * section, contact form and newsletter sign-up (#10). Left out, or null
-     * when the page has none, no line shows.
+     * The page's Privacy policy, or Levuche's when it has none
+     * (formPrivacyLink, #662), drawn under each form section, contact form
+     * and newsletter sign-up (#10). Left out, or null, no line shows.
      */
     privacy?: PrivacyLink | null;
     /**
@@ -454,6 +597,13 @@ export function pageBlocks(
      * published on sale with. Any other selling section isn't drawn.
      */
     sales?: Readonly<Record<string, SectionSale>>;
+    /**
+     * The sizes of the page's uploaded pictures (pagePictureSizes), on a
+     * page the app draws itself: a showcase or the private preview link
+     * (#1202). Each picture then gets its width, height and srcset, as on a
+     * live page. Left out, pictures draw as saved.
+     */
+    pictures?: ReadonlyMap<string, PictureSize>;
   } = {}
 ): PageBlock[] {
   return readyBlocks(
@@ -464,7 +614,7 @@ export function pageBlocks(
     if (block.overlay && !unfinished) return [];
     if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
     const drawn = drawReady(
-      block,
+      sized(block, pictures),
       unfinished,
       forVisitors,
       forms,
@@ -505,6 +655,7 @@ export function pageOverlaySheets(
     states,
     sales,
     privacy,
+    pictures,
   }: {
     forVisitors?: boolean;
     /** As for pageBlocks: the Privacy policy under each form (#10). */
@@ -515,6 +666,8 @@ export function pageOverlaySheets(
     states?: readonly string[];
     /** As for pageBlocks: the selling sections on sale (#190). */
     sales?: Readonly<Record<string, SectionSale>>;
+    /** As for pageBlocks: the page's picture sizes (#1202). */
+    pictures?: ReadonlyMap<string, PictureSize>;
   } = {}
 ): ReactNode[] {
   const ready = readyBlocks(blocks, false, saleIds(forVisitors, sales)).filter(
@@ -529,7 +682,14 @@ export function pageOverlaySheets(
           data-page-block={block.id}
           className="flex min-w-0 flex-col"
         >
-          {drawReady(block, undefined, forVisitors, forms, sales, privacy)}
+          {drawReady(
+            sized(block, pictures),
+            undefined,
+            forVisitors,
+            forms,
+            sales,
+            privacy
+          )}
         </div>
       ))}
     </SiteOverlay>

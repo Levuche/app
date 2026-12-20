@@ -26,8 +26,8 @@ To narrow the list, use the box beside it (above it on a phone):
   Type them and choose **Search**.
 - Under **Section and days**, choose a section to see the answers from one
   Form, Contact form or Newsletter sign-up, with how many each has. A
-  section you've removed from your page keeps its answers, under **Removed
-  section**.
+  section you've removed from your page keeps its answers and its name,
+  with **(removed)** after it.
 - **Sent between** shows the answers from those days, in your own time
   zone. Choose **Show these days**.
 

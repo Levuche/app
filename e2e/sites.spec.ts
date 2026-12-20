@@ -46,10 +46,21 @@ test('a new creator makes a site and lands on it', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Make a page' })
   ).toBeVisible();
+  // With no page to switch to, the page button keeps its room in the side
+  // menu and the phone's top bar and stays out of sight, so nothing shows
+  // for a moment and nothing moves when the list loads (#688).
+  await expect(
+    page.locator('[data-site-switcher][data-switcher-held]')
+  ).toHaveCount(2);
+  await expect(siteSwitcher(page)).toHaveCount(0);
   await expectNoA11yViolations(page);
 
   const handle = newHandle();
   const id = await makeSite(page, "Sam's studio", handle);
+  await expect(page.locator('[data-switcher-held]')).toHaveCount(0);
+  await expect(siteSwitcher(page).filter({ visible: true })).toContainText(
+    "Sam's studio"
+  );
   // The address shows on the link card and in the sharing picture preview.
   await expect(
     page.getByRole('paragraph').filter({ hasText: `${handle}.levuche.page` })

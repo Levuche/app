@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { designGroupsOpen } from './e2e/design-folds';
 
 /**
  * End-to-end tests (e2e/). Two ways to run them:
@@ -30,6 +31,17 @@ const BUY = /buy\.spec\.ts$/;
  * own projects, on a desktop and a phone, so a deploy can run just them.
  */
 const DEPLOYED = /(^|\/)deployed\/[^/]+\.spec\.ts$/;
+/**
+ * The app's own screens start with the Design tab's groups open, as a
+ * creator who opened them has them kept (#706); e2e/design-folds.ts says
+ * why. Only the projects that open the editor get it, never every browser:
+ * Playwright sets it by running a script on the app's address, so a Firefox
+ * context with JavaScript off (the buyer in buy.spec.ts) would wait on it
+ * for ever, and the deployed checks only read.
+ */
+const DESIGN_GROUPS_OPEN = designGroupsOpen(
+  new URL(baseURL ?? `http://localhost:${port}`).origin
+);
 
 export default defineConfig({
   testDir: './e2e',
@@ -53,13 +65,17 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], storageState: DESIGN_GROUPS_OPEN },
       testIgnore: [BUY, DEPLOYED],
     },
     {
       name: 'phone',
-      use: { ...devices['Pixel 7'] },
-      testIgnore: [BUY, DEPLOYED, /(^|\/)(sites-worker|selling)\.spec\.ts$/],
+      use: { ...devices['Pixel 7'], storageState: DESIGN_GROUPS_OPEN },
+      testIgnore: [
+        BUY,
+        DEPLOYED,
+        /(^|\/)(sites-worker|selling|tips)\.spec\.ts$/,
+      ],
     },
     {
       name: 'deployed',
@@ -76,7 +92,11 @@ export default defineConfig({
     // screens creators use most, so the run stays inside CI's time.
     {
       name: 'tablet',
-      use: { ...devices['iPad (gen 7)'], defaultBrowserType: 'chromium' },
+      use: {
+        ...devices['iPad (gen 7)'],
+        defaultBrowserType: 'chromium',
+        storageState: DESIGN_GROUPS_OPEN,
+      },
       testMatch: /(sites|editor|publish|policies)\.spec\.ts$/,
       testIgnore: DEPLOYED,
     },

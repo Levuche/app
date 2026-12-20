@@ -361,7 +361,8 @@ enough for the Computer one. The board says so when that is the case.
 
 - **Add**: choose **Add a section** under the list. A panel opens at the
   side with every section, in groups such as **Links**, **Offers** and
-  **Trust**, each with a line on what it's for. Choose a group, or type in
+  **Trust**, each with a small drawing of its shape and a line on what it's
+  for. Choose a group, or type in
   **Find a section** (try "questions" or "picture"), then pick one. It goes
   at the end of your page and opens. Some sections from the packs are free
   to add for now, such as **Countdown**, **Media kit**, **Timeline**,
@@ -463,8 +464,9 @@ before it uploads. Each page has room for 100 MB of pictures.
 
 ## See it on other screens
 
-On a computer, choose **Phone**, **Tablet** or **Computer** above the
-preview to see your page as visitors will on each one.
+Choose **Phone**, **Tablet** or **Computer** above the preview to see your
+page as visitors will on each one. On a phone or a tablet, a bigger screen
+is shrunk to fit, so you still see its whole layout.
 
 On a wide screen, **Every screen side by side** (the last button there)
 shows all three at once, scaled to fit, and each one changes as you edit.

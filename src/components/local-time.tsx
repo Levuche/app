@@ -26,6 +26,22 @@ export function timeWords(
 const noChanges = () => () => {};
 
 /**
+ * The words for a moment in the creator's own time zone, for a label that
+ * can't hold a `<time>` (an `aria-label`, #703). As `LocalTime`: UTC,
+ * marked so, on the server's drawing, then the browser's own zone.
+ */
+export function useLocalTimeWords(
+  iso: string,
+  style: keyof typeof STYLES = 'dateTime'
+) {
+  return useSyncExternalStore(
+    noChanges,
+    () => timeWords(iso, style),
+    () => timeWords(iso, style, 'UTC')
+  );
+}
+
+/**
  * A moment in the creator's own time zone (#520). The server doesn't know
  * it, so the first drawing (and a browser without script) says the time in
  * UTC, marked "UTC"; the browser then swaps in its own zone's time.
@@ -37,11 +53,7 @@ export function LocalTime({
   iso: string;
   style?: keyof typeof STYLES;
 }) {
-  const words = useSyncExternalStore(
-    noChanges,
-    () => timeWords(iso, style),
-    () => timeWords(iso, style, 'UTC')
-  );
+  const words = useLocalTimeWords(iso, style);
   return (
     <time dateTime={iso} data-local-time>
       {words}

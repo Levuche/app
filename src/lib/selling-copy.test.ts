@@ -44,6 +44,13 @@ const BANNED: [string, RegExp][] = [
   ['Stripe Connect', /stripe connect/i],
   ['merchant of record', /merchant of record/i],
   ['platform fee', /platform fee/i],
+  // A tip is support for the creator, never a gift to a cause (#361).
+  ['donation', /\bdonat/i],
+  ['charity', /\bcharit/i],
+  // A free claim gets the download, nothing more (#365): nobody becomes a
+  // subscriber or joins a list.
+  ['subscriber', /\bsubscri/i],
+  ['mailing list', /mailing list|newsletter|marketing/i],
 ];
 
 /** A creator sells a product; "pack" is only Levuche's section packs. */
@@ -176,4 +183,15 @@ test('pages with no selling behind them promise none', () => {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.doesNotMatch(source, promise, file);
   }
+});
+
+test('a free claim is counted as people who claimed (#365)', () => {
+  assert.equal(
+    CREATOR_SELLING_WORDS.productsTable.claimed(1),
+    '1 person claimed'
+  );
+  assert.equal(
+    CREATOR_SELLING_WORDS.productsTable.claimed(3),
+    '3 people claimed'
+  );
 });

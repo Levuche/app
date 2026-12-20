@@ -153,6 +153,12 @@ export function readItem(body: unknown): LiveItem | null {
     title: typeof body.title === 'string' ? body.title : '',
     typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    // A free item can't have them (#365, decision 7): free-countries.
+    buyerCountries: Array.isArray(body.buyerCountries)
+      ? body.buyerCountries.filter(
+          (code): code is string => typeof code === 'string'
+        )
+      : [],
     variants: variants.filter(isRecord).map((variant) => ({
       id: String(variant.id ?? ''),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])

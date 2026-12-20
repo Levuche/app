@@ -158,7 +158,12 @@ export const showcaseProfile = ({ platform, handle }: ShowcaseFor) =>
  * them in the draft; the share link leaves them out, and the staff screen
  * names them.
  */
-const SELLING = new Set(['featured-pack', 'pack-row']);
+const SELLING = new Set([
+  'featured-pack',
+  'pack-row',
+  'lead-magnet',
+  'tip-jar',
+]);
 const LEFT_OUT = new Set(['form-section', 'save-contact', 'message-card']);
 
 /**

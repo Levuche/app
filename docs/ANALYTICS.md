@@ -626,10 +626,9 @@ The owner asked to follow what comparable SaaS does. Checked:
   without third parties, merging or recognition need no consent; scripts
   reading device details and web bugs do; other requests a page triggers
   are judged case by case.
-- **Linktree** sets cookies and shows a consent tool to EU and UK visitors
-  (https://linktr.ee/s/privacy/privacy-policy-cookie-notice). **Beacons**
-  uses cookies and Google Analytics and ignores Do Not Track
-  (https://beacons.ai/i/privacy-policy).
+- **Two large link-in-bio tools** (their own privacy and cookie notices):
+  one sets cookies and shows a consent tool to EU and UK visitors; the
+  other uses cookies and Google Analytics and ignores Do Not Track.
 
 So the closest products ask for consent because they use cookies and
 scripts, and the privacy-first tools count without consent. Levuche's

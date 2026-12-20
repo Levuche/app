@@ -19,7 +19,9 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
 /**
  * Earlier versions of the page (#21), newest first, each with who published
- * it and when, and a way to go back to it. In Settings, under More: most
+ * it and when, and a way to go back to it. Only the last ten and the live
+ * one keep their pictures (KEPT_VERSIONS, #1201): older ones say they are
+ * too old to go back to. In Settings, under More: most
  * creators never need it, and it's there when they do.
  */
 export function EarlierVersions({
@@ -100,7 +102,18 @@ export function EarlierVersions({
                   {editable &&
                   !isLive &&
                   site.liveVersion !== null &&
-                  canPublish ? (
+                  canPublish &&
+                  !version.canGoBack ? (
+                    <span
+                      data-version-too-old
+                      className="text-lv-text-2 text-app-small"
+                    >
+                      Too old to go back to
+                    </span>
+                  ) : editable &&
+                    !isLive &&
+                    site.liveVersion !== null &&
+                    canPublish ? (
                     <form action={rollbackSite}>
                       <input
                         type="hidden"
@@ -118,7 +131,7 @@ export function EarlierVersions({
                           'outline',
                           'whitespace-nowrap'
                         )}
-                        aria-label={`Go back to version ${version.number}`}
+                        aria-label={`Go back to this one, version ${version.number}`}
                       >
                         Go back to this one
                       </button>

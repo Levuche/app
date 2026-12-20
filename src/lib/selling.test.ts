@@ -102,6 +102,9 @@ test('an item as the checks read it; removed reads as gone', async () => {
     title: 'Made-up guide',
     typeKey: 'download',
     seller: { type: 'workspace', id: workspaceId },
+    // The countries it sells to, so a free item limited to some can be
+    // refused (#365); none named here.
+    buyerCountries: [],
     variants: undefined,
   });
   assert.equal(item?.variants[0].prices[0].amount, MADE_UP_AMOUNT);

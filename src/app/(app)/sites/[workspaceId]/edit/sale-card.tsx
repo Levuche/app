@@ -10,6 +10,7 @@ import { priceWords } from '@/lib/selling/price-terms';
 import type { SaleCardView } from '@/lib/selling/sale-card';
 import type { SaleCardMissing } from '@/lib/selling/sale-card-load';
 import { site } from '@/lib/site';
+import { TIP_TYPE } from '@/lib/selling/tips';
 import { readSaleCard } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
@@ -24,6 +25,7 @@ const MISSING: Record<SaleCardMissing, string> = {
   'cant-check': WORDS.missing.cantCheck,
   'no-fees': WORDS.missing.noFees,
   'no-terms': WORDS.missing.noTerms,
+  'tip-amounts': WORDS.missing.tipAmounts,
 };
 
 type Read =
@@ -108,6 +110,10 @@ export function SaleCard({
   const { card } = read;
   const price = priceWords(card.shown.card, CREATOR_SELLING_WORDS.price);
   const pwyw = card.shown.card.priceMode === 'pwyw';
+  // A tip (#361): its own facts and Seller terms heading.
+  const tip = card.shown.card.typeKey === TIP_TYPE;
+  // A Free download (#365): "Free. No fee." in place of the four lines.
+  const free = card.shown.card.priceMode === 'free';
   const labels = {
     buyerPays: SPLIT.buyerPays,
     fee: SPLIT.levucheFee(card.feePercent),
@@ -117,10 +123,17 @@ export function SaleCard({
   };
   const stale = card.state === 'stale';
   const confirmed = card.state === 'confirmed';
-  const small = WORDS.smallPrint(card.feePercent);
+  const small = free
+    ? WORDS.free.smallPrint
+    : WORDS.smallPrint(card.feePercent);
   // The Creator rules are part of the Seller terms (plan section 7); the
-  // link opens the section for what this card sells (#189).
-  const termsHref = sellerTermsHref(site.websiteUrl, card.shown.card.typeKey);
+  // link opens the section for what this card sells (#189), `#free` for a
+  // free claim (#365).
+  const termsHref = sellerTermsHref(
+    site.websiteUrl,
+    card.shown.card.typeKey,
+    card.shown.card.priceMode
+  );
 
   const press = async () => {
     if (!ticked || pressing) return;
@@ -183,7 +196,7 @@ export function SaleCard({
           {WORDS.howItSplits}
         </summary>
         <div className="mt-2 flex flex-col gap-2">
-          <SaleSplit split={{ ...card.split, free: false }} labels={labels} />
+          <SaleSplit split={{ ...card.split, free }} labels={labels} />
           {pwyw && card.suggestedSplit && card.shown.card.suggested ? (
             <>
               <p className={hint} data-sale-card-split="suggested">
@@ -200,7 +213,7 @@ export function SaleCard({
               />
             </>
           ) : null}
-          <p className={hint}>{SPLIT.payout}</p>
+          {free ? null : <p className={hint}>{SPLIT.payout}</p>}
         </div>
       </details>
       <a
@@ -215,8 +228,20 @@ export function SaleCard({
         <p className={hint}>{WORDS.confirmAgain}</p>
       ) : (
         <>
-          <p className="m-0 font-semibold">{WORDS.termsHeading}</p>
-          <p className={hint}>{WORDS.downloadFacts}</p>
+          <p className="m-0 font-semibold">
+            {free
+              ? WORDS.free.termsHeading
+              : tip
+                ? WORDS.tipTermsHeading
+                : WORDS.termsHeading}
+          </p>
+          <p className={hint}>
+            {free
+              ? WORDS.free.facts
+              : tip
+                ? WORDS.tipFacts
+                : WORDS.downloadFacts}
+          </p>
           <p className={hint}>
             {small.before}{' '}
             <a href={termsHref} target="_blank" rel="noopener" className={link}>

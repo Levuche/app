@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 
-const { EXAMPLES, exampleIssues, exampleTheme } = await import('@levuche/ui');
+const { EXAMPLES, EXAMPLE_THEMES, exampleIssues, exampleTheme } =
+  await import('@levuche/ui');
 const {
   SAMPLE_PICTURES_ORIGIN,
   blockName,
@@ -15,10 +16,12 @@ const {
   exampleFrom,
   exampleLook,
   exampleStartFrom,
+  exampleThemeOn,
   isExampleApply,
   siteStart,
 } = await import('./example-start.ts');
 const { starterBlocks } = await import('./starter.ts');
+const { lookDesign, withLook } = await import('./design.ts');
 
 test('?example= names a category and a slug, and nothing else', () => {
   const [first] = EXAMPLES;
@@ -177,4 +180,31 @@ test('an example without a grid has no arrangement and keeps auto rows', () => {
   assert.equal(exampleArrangement(plain, []), undefined);
   assert.equal(exampleCopyTheme(plain).rows, undefined);
   assert.equal(siteStart('Sam', plain).frame, 'column');
+});
+
+test('a page with an example’s theme and no look names that theme (#701)', () => {
+  // Every theme is told from the others, as a look or as a copy.
+  for (const theme of EXAMPLE_THEMES) {
+    const example = { theme: theme.id };
+    assert.equal(exampleThemeOn(exampleLook(example))?.id, theme.id, theme.id);
+    assert.equal(
+      exampleThemeOn(exampleCopyTheme(example))?.id,
+      theme.id,
+      theme.id
+    );
+  }
+  // A page with one of the six looks, or no design yet, has no example theme.
+  assert.equal(exampleThemeOn({}), null);
+  assert.equal(exampleThemeOn(lookDesign('terminal')), null);
+  const [first] = EXAMPLE_THEMES;
+  const started = exampleLook({ theme: first.id });
+  assert.equal(exampleThemeOn(withLook(started, 'night')), null);
+  // Their own main colours over the theme's are no longer the theme.
+  assert.equal(
+    exampleThemeOn({
+      ...started,
+      colors: { ...started.colors, bg: '#123456', accent: '#654321' },
+    }),
+    null
+  );
 });

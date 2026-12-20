@@ -23,6 +23,14 @@ export const websiteUrl =
   appUrl === PRODUCTION_APP_URL ? PRODUCTION_WEBSITE_URL : DEV_WEBSITE_URL;
 
 /**
+ * Levuche's own Terms and Privacy policy on this environment's website,
+ * linked where an account is made: the sign-in screen and a guest's email
+ * step (#661).
+ */
+export const termsUrl = `${websiteUrl}/terms`;
+export const privacyUrl = `${websiteUrl}/privacy`;
+
+/**
  * The public status page (Better Stack): is the app, levuche.com or the
  * creator pages up right now. One page for every environment.
  */

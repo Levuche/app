@@ -25,6 +25,7 @@ import {
   SELLING_STATES,
   STAND_IN_ORG,
 } from '../../../e2e/stand-in-selling.mjs';
+import { CLAIMED_AGAIN_PROBLEMS, checkoutRefusal } from './buy.ts';
 import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
@@ -284,6 +285,110 @@ test('a guest checkout answers an order, a page on the stand-in and a token', as
   assert.equal(calls[0].kind, 'checkout');
   assert.equal(calls[0].status, 200);
   assert.doesNotMatch(JSON.stringify(calls), /buyer@example\.com|Test Buyer/);
+});
+
+test('a free claim completes at once; the same email claiming again is refused (#365)', async () => {
+  const { id, workspaceId } = await shop({ amount: 0 });
+  const first = await checkout(id, { email: 'Claimer@Example.com' });
+  fits('server.commerce.guest.items.checkout.create', first, 200);
+  const { order, url, token } = first.body as Checkout & {
+    order: { checkout: string; paymentStatus: string; total: number };
+  };
+  // No payment page: the order is claimed, and its token opens it.
+  assert.equal(url, null);
+  assert.equal(order.checkout, 'complete');
+  assert.equal(order.paymentStatus, 'paid');
+  assert.equal(order.total, 0);
+  assert.ok(token);
+  const read = await call(
+    'GET',
+    `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}`,
+    { headers: { 'x-order-token': token } }
+  );
+  fits('storefront.orders.get', read, 200);
+
+  // The same email, in other letters: refused with the per-buyer problem
+  // the app reads as claimed already.
+  const again = await checkout(id, { email: 'claimer@example.com' });
+  fits('server.commerce.guest.items.checkout.create', again, 422);
+  const refused = again.body as { code: string; problems: { code: string }[] };
+  assert.equal(refused.code, 'CHECKOUT_REFUSED');
+  assert.ok(CLAIMED_AGAIN_PROBLEMS.includes(refused.problems[0].code));
+  assert.equal(
+    checkoutRefusal(422, refused.code, refused.problems),
+    'claimed-already'
+  );
+  // Another email claims it.
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await checkout(id, { email: 'other@example.com' }),
+    200
+  );
+
+  // The receipt links the page's /order with the order and its token.
+  const receipts = (
+    await call('GET', '/e2e/receipts', { query: `workspaceId=${workspaceId}` })
+  ).body as { orderId: string; link: string }[];
+  assert.equal(receipts.length, 2);
+  const link = new URL(receipts[0].link);
+  assert.equal(link.searchParams.get('order'), order._id);
+  assert.equal(link.searchParams.get('token'), token);
+  // The call log never keeps the buyer's email.
+  const calls = (
+    await call('GET', '/e2e/calls', { query: `workspaceId=${workspaceId}` })
+  ).body;
+  assert.doesNotMatch(JSON.stringify(calls), /example\.com|claimer/i);
+});
+
+test('a tip (#361): pay what you want, amounts checked, a message grant once paid', async () => {
+  // Made up, like every amount here.
+  const least = 300;
+  const most = 5000;
+  const { id, workspaceId } = await shop({
+    typeKey: 'tip',
+    content: 'message',
+    pwyw: { minimum: least, maximum: most },
+  });
+  const read = await getItem(id);
+  fits('items.get', read, 200);
+  assert.equal((read.body as { typeKey: string }).typeKey, 'tip');
+
+  // Below the least or above the most: refused, no order.
+  for (const amount of [least - 1, most + 1]) {
+    const refused = await checkout(id, { amount });
+    fits('server.commerce.guest.items.checkout.create', refused, 422);
+    assert.equal((refused.body as { code: string }).code, 'CHECKOUT_REFUSED');
+  }
+
+  const answer = await checkout(id, { amount: least + 200 });
+  fits('server.commerce.guest.items.checkout.create', answer, 200);
+  const { order, token } = answer.body as Checkout;
+  selling.finishCheckout(order._id, true);
+  const paid = await call(
+    'GET',
+    `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}`,
+    { headers: { 'x-order-token': token } }
+  );
+  fits('storefront.orders.get', paid, 200);
+  const body = paid.body as {
+    order: { total: number; lines: { typeKey: string }[] };
+    holdings: { kind: string; title: string; content: { text?: string } }[];
+  };
+  assert.equal(body.order.total, least + 200);
+  assert.equal(body.order.lines[0].typeKey, 'tip');
+  assert.deepEqual(
+    body.holdings.map((one) => [one.kind, one.title]),
+    [['message', '']]
+  );
+  assert.equal(typeof body.holdings[0].content.text, 'string');
+
+  const calls = (
+    await call('GET', '/e2e/calls', { query: `workspaceId=${workspaceId}` })
+  ).body as { status: number }[];
+  assert.deepEqual(
+    calls.map((one) => one.status),
+    [422, 422, 200]
+  );
 });
 
 test('a cancelled checkout gives its stock back', async () => {

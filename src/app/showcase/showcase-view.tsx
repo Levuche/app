@@ -21,12 +21,14 @@ import { showcaseByToken } from '@/lib/showcase-store';
 import { undoable } from '@/lib/showcase-takedowns';
 import { site } from '@/lib/site';
 import { database } from '@/lib/sites';
+import { pagePictureSizes } from '@/lib/sized-pictures';
 import { getUser } from '@/lib/buildbase';
 import { isStaff } from '@/lib/staff';
 import { UNDO_MINUTES } from '@/lib/showcase';
 import { UNDO_COOKIE } from '@/lib/undo-cookie';
 import { cookies } from 'next/headers';
 import { quickCopyHref } from '@/lib/quick-copy';
+import { ShowcaseTags } from '@/components/showcase-tags';
 
 // A private link about someone who hasn't said yes: never indexed, archived
 // or cached, and the token isn't sent on as a referrer when a visitor
@@ -34,7 +36,8 @@ import { quickCopyHref } from '@/lib/quick-copy';
 // The title, line and picture name nobody, so a link preview in a chat says
 // nothing about the creator either: the card is Levuche's own (owner, 12 Dec
 // 2026). No og:url, so the card never repeats the link. No tags, cookie
-// banner or error tracking load here (src/lib/private-paths.ts).
+// banner or error tracking load here (src/lib/private-paths.ts), except an
+// example's (permanent) tags and banner (ShowcaseTags, 20 Dec 2026).
 export const showcaseMetadata: Metadata = {
   title: WORDS.title,
   description: WORDS.card.line,
@@ -210,12 +213,14 @@ export async function ShowcaseView({
   const blocks = home.blocks.filter(
     (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
   );
+  // Each uploaded picture's size and smaller copies, as on a live page (#1202).
+  const pictures = await pagePictureSizes(await database(), blocks);
 
   return (
     <>
       <CreatorPage
-        blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
-        overlays={pageOverlaySheets(blocks, { forVisitors: true })}
+        blocks={pageBlocks(blocks, undefined, { forVisitors: true, pictures })}
+        overlays={pageOverlaySheets(blocks, { forVisitors: true, pictures })}
         frame={home.frame}
         // Where each section sits on each screen, as on the live page.
         layouts={home.layouts as PageLayouts}
@@ -278,21 +283,38 @@ export async function ShowcaseView({
             </>
           )}
         </div>
-        <details>
-          <summary
-            aria-controls="showcase-details"
-            className="bg-lv-accent text-lv-on-accent ring-lv-on-accent/20 focus-visible:outline-lv-focus shadow-app-lg flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-semibold ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
-          >
-            <span
-              aria-hidden
-              className="border-lv-on-accent grid size-5 place-items-center rounded-full border text-xs leading-none"
+        {/* On an example, the way to make one's own is always in view,
+            beside the badge (owner, 20 Dec 2026): an ad's visitor shouldn't
+            have to find it at the end of the page or behind the badge. */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {found.permanent ? (
+            <a
+              href={quickCopyHref(token, query)}
+              data-showcase-make
+              className={`${buttonClasses('primary')} shadow-app-lg`}
             >
-              i
-            </span>
-            {words.badge}
-          </summary>
-        </details>
+              {WORDS.permanent.copy}
+            </a>
+          ) : null}
+          <details>
+            <summary
+              aria-controls="showcase-details"
+              className="bg-lv-accent text-lv-on-accent ring-lv-on-accent/20 focus-visible:outline-lv-focus shadow-app-lg flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-semibold ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+            >
+              <span
+                aria-hidden
+                className="border-lv-on-accent grid size-5 place-items-center rounded-full border text-xs leading-none"
+              >
+                i
+              </span>
+              {words.badge}
+            </summary>
+          </details>
+        </div>
       </div>
+      {/* An example's visitors are counted like the rest of the app's; a
+          showcase made for someone who hasn't said yes loads no tags. */}
+      {found.permanent ? <ShowcaseTags /> : null}
     </>
   );
 }

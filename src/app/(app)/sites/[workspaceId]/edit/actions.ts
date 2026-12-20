@@ -17,9 +17,14 @@ import {
   type PageProduct,
   pageProduct,
   pageProducts,
+  pickRefusal,
+  type PickRefusal,
   productSell,
   SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+  sectionTakes,
 } from '@/lib/selling/products';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingVisible } from '@/lib/selling/switches';
 import {
   loadSaleCard,
@@ -46,6 +51,7 @@ import { PART } from '@/lib/draft-saves';
 import { type PartSaved, savePart } from '@/lib/saved-part';
 import { fromFirst } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
+import { KEPT_VERSIONS } from '@/lib/versions-kept';
 
 /*
  * What the page editor (#20) saves. Each action checks, through Buildbase,
@@ -71,7 +77,12 @@ const editing = async (site: { id: string; workspaceId: string }) => ({
   store: siteStore(await database(), { workspaceId: site.workspaceId }),
 });
 
-/** Adds a block of `type` at the end of the page. */
+/**
+ * Adds a block of `type` at the end of the page, or at `at` in its reading
+ * order, with `props` when it's a copy, comes from a pasted link or is put
+ * back: one save, so the section is there filled in and in its place, or
+ * not at all (#1184).
+ */
 export const addBlock = siteAction(
   'edit',
   EDIT,
@@ -79,7 +90,9 @@ export const addBlock = siteAction(
     access,
     workspaceId: string,
     pageId: string,
-    type: string
+    type: string,
+    props?: unknown,
+    at?: number
   ): Promise<EditResult<Block>> => {
     const edit = await editing(access.site);
     // A selling section only on a page whose selling is visible (#188), as
@@ -88,9 +101,23 @@ export const addBlock = siteAction(
       isSellingBlock(type) && sellingVisible(access.site, process.env);
     if (!isEditorBlock(type) && !selling)
       return { error: 'That section isn’t offered yet.' };
+    if (at !== undefined && !Number.isInteger(at))
+      return { error: 'Pick a place on the page.' };
+    const fresh = newBlockProps(type);
+    let saved = fresh;
+    if (props !== undefined) {
+      const typed = savedProps(type, props);
+      if (!typed) return { error: saveProblem(type, props) };
+      // What the app owns (the product a selling section sells) starts as a
+      // new section's, as saveBlock keeps it (#188, rule 12).
+      saved = keepAppOwned(type, typed, fresh);
+      // Answers sent on to a webhook leave Levuche: owner and admins only.
+      if (formWebhookChanged(type, fresh, saved) && !access.can(ANSWERS_MANAGE))
+        return { error: WEBHOOK_NOT_ALLOWED };
+    }
     return answer(
       await savePart(access, PART.order(pageId), () =>
-        edit.store.addBlock(pageId, type, newBlockProps(type))
+        edit.store.addBlock(pageId, type, saved, at)
       ),
       `A page holds up to ${MAX_BLOCKS} sections.`
     );
@@ -232,7 +259,7 @@ const UPLOAD_ERRORS = {
   'wrong-type':
     'This picture’s type can’t be used. Use a JPEG, PNG or WebP picture.',
   'too-big': `This picture is too big. Use one under ${megabytes(MAX_PICTURE_BYTES)}.`,
-  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again. Pictures your last ${KEPT_VERSIONS} versions use stay until newer versions replace them.`,
 };
 
 /**
@@ -264,7 +291,7 @@ export const startPictureUpload = siteAction(
 const CLIP_UPLOAD_ERRORS = {
   'wrong-type': 'This clip’s type can’t be used. Use an MP4 or WebM video.',
   'too-big': `This clip is too big. Use one under ${megabytes(MAX_CLIP_BYTES)}.`,
-  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and clips is full. Take out ones you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and clips is full. Take out ones you don’t use and publish, then try again. Ones your last ${KEPT_VERSIONS} versions use stay until newer versions replace them.`,
 };
 
 /**
@@ -385,7 +412,8 @@ export const listProducts = siteAction(
         ok: pageProducts(
           items,
           access.site.workspaceId,
-          SECTION_ITEM_TYPES[type]
+          SECTION_ITEM_TYPES[type],
+          SECTION_PRICE_MODES[type]
         ),
       };
     } catch {
@@ -440,15 +468,19 @@ export const pickProduct = siteAction(
     let title: string | undefined;
     if (itemId !== null) {
       let product: PageProduct | null;
+      let refused: PickRefusal | null;
       try {
-        product = pageProduct(
-          await (await productSources()).item(itemId),
-          access.site.workspaceId,
-          SECTION_ITEM_TYPES[current.type]
-        );
+        const item = await (await productSources()).item(itemId);
+        const { types, modes } = sectionTakes(current.type);
+        product = pageProduct(item, access.site.workspaceId, types, modes);
+        refused = pickRefusal(item, modes);
       } catch {
         return { error: CANT_CHECK };
       }
+      // A free item with buyer countries: Buildbase refuses its claims
+      // (#365, decision 7).
+      if (refused)
+        return { error: CREATOR_SELLING_WORDS.saleCard.picker.freeCountries };
       if (!product)
         return { error: 'That product can’t be sold here. Pick another.' };
       sell = { ...productSell(product) };

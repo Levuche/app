@@ -4,7 +4,6 @@
 // selling section, and none of it goes on sale. Files come from a stand-in
 // fetch, never the web. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +17,7 @@ import {
   type SellerItemsApi,
   SellerApiError,
 } from '../selling/seller-items.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const { siteStore } = await import('../db.ts');
 const { setSellingAllowed } = await import('../selling/switches.ts');
@@ -198,20 +198,7 @@ async function fails(
 const was = process.env.SELLING;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -324,7 +311,7 @@ test('save_product makes a draft download and changes only drafts', async () => 
     { mode: 'fixed', currency: 'USD', amount: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 500, suggested: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 500, maximum: 100 },
-    { mode: 'free', currency: 'usd' },
+    { mode: 'free', currency: 'usd', amount: 100 },
     { mode: 'fixed', currency: 'usd', amount: 100, minimum: 5 },
   ])
     await fails(
@@ -686,6 +673,84 @@ test('pick_product shows a draft product in a draft selling section, not on sale
     pickProductTool,
     { site_id: EDITING, section_id: section.id, product_id: id },
     'forbidden'
+  );
+
+  // A Tip jar's tip product is the creator's to pick (#361): refused, and
+  // the section is left as it was.
+  const jar = await store.addBlock(home.id, 'tip-jar', {});
+  assert.ok(jar);
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: jar.id, product_id: id },
+    'invalid_arguments'
+  );
+  const [untouched] = (await store.blocks(home.id)).filter(
+    (one) => one.id === jar.id
+  );
+  assert.equal('sell' in untouched.props, false);
+});
+
+test('pick_product puts a free product in a Free download section, and only there (#365)', async () => {
+  seller = fakeSeller();
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const free = await store.addBlock(home.id, 'lead-magnet', {});
+  const featured = await store.addBlock(home.id, 'featured-pack', {});
+  assert.ok(free && featured);
+  const gift = (
+    await call<{ product: { product_id: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Free glaze chart',
+      price: { mode: 'free', currency: 'usd' },
+    })
+  ).product.product_id;
+  const paid = (
+    await call<{ product: { product_id: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Glaze pack',
+      price: FIXED,
+    })
+  ).product.product_id;
+
+  const picked = await call<Fields>(pickProductTool, {
+    site_id: MINE,
+    section_id: free.id,
+    product_id: gift,
+  });
+  assert.equal(picked.on_sale, false);
+  // A free product in a paid section, a paid one in the free section:
+  // refused, nothing written.
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: featured.id, product_id: gift },
+    'invalid_arguments'
+  );
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: free.id, product_id: paid },
+    'invalid_arguments'
+  );
+  // A free product limited to some countries can't be claimed: refused.
+  seller.items.get(gift)!.buyerCountries = ['US'];
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: free.id, product_id: gift },
+    'invalid_arguments'
+  );
+  const [saved] = (await store.blocks(home.id)).filter(
+    (one) => one.id === free.id
+  );
+  assert.equal((saved.props.sell as Fields).itemId, gift);
+  const [other] = (await store.blocks(home.id)).filter(
+    (one) => one.id === featured.id
+  );
+  assert.equal('sell' in other.props, false);
+  assert.deepEqual(
+    seller.sent.filter((one) => !['list', 'create'].includes(one.what)),
+    [],
+    'nothing was put on sale'
   );
 });
 
