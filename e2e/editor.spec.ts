@@ -491,7 +491,7 @@ test('the Add sidebar finds sections by group and by search', async ({
   // group (#705): two sections in Trust are drawn differently.
   await expect(
     sheet.locator('[data-section] [data-section-preview] svg')
-  ).toHaveCount(60);
+  ).toHaveCount(61);
   const drawn = (type: string) =>
     sheet
       .locator(`[data-section="${type}"] [data-section-drawing="${type}"]`)
