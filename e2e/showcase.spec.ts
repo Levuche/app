@@ -719,8 +719,32 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   expect(endsAt.startsWith('9999-')).toBe(true);
 
   // A visitor sees an example: no Claim, no Remove, and a way to copy it.
+  // An ad's visitor arrives with its tags and Meta's click id.
   const visitor = await (await browser.newContext(device())).newPage();
-  expect((await visitor.goto(url))?.status()).toBe(200);
+  const asked: string[] = [];
+  visitor.on('request', (one) => asked.push(one.url()));
+  expect(
+    (
+      await visitor.goto(`${url}?utm_campaign=xmas26&fbclid=IwAR0abc_1-2`)
+    )?.status()
+  ).toBe(200);
+  // The way to make one's own is in view at once, beside the badge, and
+  // keeps the ad's tags and click id (owner, 20 Dec 2026).
+  const make = visitor.locator('[data-showcase-make]');
+  await expect(make).toBeVisible();
+  await expect(make).toHaveText('Make a page like this');
+  const makeHref = new URL((await make.getAttribute('href')) ?? '', APP)
+    .searchParams;
+  expect(makeHref.get('quick')).toBe('1');
+  expect(makeHref.get('utm_campaign')).toBe('xmas26');
+  expect(makeHref.get('fbclid')).toBe('IwAR0abc_1-2');
+  // An example loads the app's tags (and their cookie banner), so an ad's
+  // visitor is counted; still no sign-in or referral.
+  await visitor.waitForLoadState('networkidle');
+  expect(
+    asked.some((one) => one.startsWith(MOCK) && one.includes('/tracking'))
+  ).toBe(true);
+  expect(asked.filter((one) => one.includes('/api/auth/'))).toEqual([]);
   const badge = visitor.locator('[data-showcase-banner]');
   await expect(badge.locator('summary')).toContainText('Example page');
   if (isMobile) await badge.locator('summary').tap();

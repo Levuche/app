@@ -175,7 +175,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
  * "Cookie settings" in the account menu opens it again. It asks only about
  * the kinds of tag really on the page.
  */
-function ConsentBanner() {
+export function ConsentBanner() {
   const categories = useConsentCategories();
   if (categories.length === 0) return null;
   return (

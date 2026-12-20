@@ -9,6 +9,9 @@ import { HANDLE, handleFrom, handleProblem } from './handle.ts';
 const SUFFIX = 'abcdefghijkmnpqrstuvwxyz23456789';
 const SUFFIX_LENGTH = 4;
 
+/** Meta's click id: letters, digits, `_` and `-`, longer than a utm tag. */
+const FBCLID = /^[A-Za-z0-9_-]{1,500}$/;
+
 /** Whether /new was asked for a quick copy (`quick=1`). */
 export const wantsQuick = (value: unknown) => value === '1';
 
@@ -41,8 +44,10 @@ export function quickHandles(base: string, count = 5): string[] {
 
 /**
  * Where /new sends a quick copy: Make a page's own address with the
- * showcase, `quick=1`, and the visit's `utm_*` tags and `ref` carried
- * through the sign-in hop (Buildbase reads `ref` when the app loads).
+ * showcase, `quick=1`, and the visit's `utm_*` tags, `ref` and Meta's ad
+ * click id `fbclid` carried through the sign-in hop (Buildbase reads `ref`
+ * when the app loads; the Meta pixel reads `fbclid`, so a sign-up or a
+ * purchase is matched to the ad that was clicked, 20 Dec 2026).
  */
 export function quickCopyHref(
   token: string,
@@ -52,8 +57,9 @@ export function quickCopyHref(
   for (const [key, value] of Object.entries(query))
     if (
       typeof value === 'string' &&
-      (key === 'ref' || /^utm_[a-z]{1,20}$/.test(key)) &&
-      value.length <= 100
+      (((key === 'ref' || /^utm_[a-z]{1,20}$/.test(key)) &&
+        value.length <= 100) ||
+        (key === 'fbclid' && FBCLID.test(value)))
     )
       url.set(key, value);
   return `/new?${url}`;
