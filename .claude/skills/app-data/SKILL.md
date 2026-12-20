@@ -549,6 +549,14 @@ levuche-app --timestamp=…`; keep the printed bookmark to undo. Exports
 contain creator content: keep private, delete after. Restores are the
 owner's call.
 
+Nightly copies beyond 30 days (#560): the Database backup workflow puts a
+checked, gzipped export of production and dev in the private bucket named
+by `BACKUP_BUCKET`; `backupProblems` (`src/lib/backup-check.ts`) refuses an
+export missing `sites`, `pages` or `blocks`, or one where a table of 10 or
+more rows lost over half since the night before. Restore into a new empty
+database, never over the live one (docs/DATABASE.md, Backups). Pictures in
+R2 have no copy yet.
+
 ## Tests
 
 `src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts`,

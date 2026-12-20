@@ -323,6 +323,37 @@ levuche.com account (`npx wrangler login`):
 3. Keep the "previous bookmark" it prints. Restoring with
    `--bookmark=<that bookmark>` undoes the restore.
 
+### Nightly backups (#560)
+
+Every night at 21:30 UTC the **Database backup** workflow
+(`.github/workflows/backup.yml`, `scripts/backup-database.mjs`) exports
+production's and dev's database, checks the export (`backupProblems` in
+`src/lib/backup-check.ts`: the main tables are there, and no table lost
+more than half its rows since the night before) and puts it, gzipped, at
+`<production|dev>/<time>.sql.gz` in the private R2 bucket named by the
+`BACKUP_BUCKET` repository variable. `<production|dev>/latest.json` names
+the newest good copy and its row counts. A failed check fails the run and
+keeps the copy, but leaves `latest.json` on the last good one.
+
+Owner setup, once: create a private R2 bucket (no public access, no
+custom domain), add a lifecycle rule that deletes objects after the
+number of days to keep, give the `CLOUDFLARE_API_TOKEN` secret D1 read
+and R2 write on that bucket, and set `BACKUP_BUCKET` to its name. Until
+then the workflow says so and backs up nothing.
+
+To restore from a nightly copy, on dev first:
+
+```sh
+npx wrangler r2 object get <bucket>/production/<time>.sql.gz --remote --file=backup.sql.gz
+gunzip backup.sql.gz
+npx wrangler d1 execute levuche-app-dev --remote --file=backup.sql
+```
+
+`d1 execute` adds to what's there, so restore into an empty database:
+make one with `npx wrangler d1 create`, restore into it, compare its row
+counts with `latest.json`, then point the Worker's `database_id` at it or
+copy the rows you need. Delete the downloaded files when done.
+
 For a copy outside Cloudflare, export the database:
 
 ```sh
