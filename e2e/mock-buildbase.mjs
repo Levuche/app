@@ -456,6 +456,45 @@ createServer(async (req, res) => {
       return send(res, 422, { success: false });
     }
   }
+  // Cloudflare's GraphQL Analytics API, for the staff running cost view
+  // (#549, src/lib/cloudflare-usage.ts): the same small month for every
+  // query, by the dataset the query names.
+  if (req.method === 'POST' && path === '/client/v4/graphql') {
+    if (req.headers.authorization !== `Bearer ${ANALYTICS_TOKEN}`)
+      return send(res, 401, { success: false });
+    const { query = '' } = await readJson(req);
+    const groups = {
+      workersInvocationsAdaptive: [
+        {
+          sum: { requests: 12_000_000 },
+          quantiles: { cpuTimeP50: 1000 },
+          dimensions: { scriptName: 'levuche-sites' },
+        },
+      ],
+      d1AnalyticsAdaptiveGroups: [{ sum: { rowsRead: 9000, rowsWritten: 90 } }],
+      d1StorageAdaptiveGroups: [
+        {
+          max: { databaseSizeBytes: 4_000_000 },
+          dimensions: { databaseId: 'e2e' },
+        },
+      ],
+      r2StorageAdaptiveGroups: [
+        {
+          max: { payloadSize: 2_000_000_000, metadataSize: 0 },
+          dimensions: { bucketName: 'levuche-files' },
+        },
+      ],
+      r2OperationsAdaptiveGroups: [
+        { sum: { requests: 40 }, dimensions: { actionType: 'GetObject' } },
+      ],
+    };
+    const dataset = Object.keys(groups).find((name) => query.includes(name));
+    if (!dataset)
+      return send(res, 200, { data: null, errors: [{ message: 'unknown' }] });
+    return send(res, 200, {
+      data: { viewer: { accounts: [{ [dataset]: groups[dataset] }] } },
+    });
+  }
   if (req.method === 'POST' && path === '/e2e/stats') {
     const { points = [], down = [], up = [] } = await readJson(req);
     statsPoints.push(...points);

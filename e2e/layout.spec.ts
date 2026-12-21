@@ -330,6 +330,7 @@ test.describe('layout', () => {
     await checkAll(page, testInfo, [
       `${APP}/staff`,
       `${APP}/staff/stats`,
+      `${APP}/staff/cost`,
       `${APP}/staff/showcases`,
     ]);
   });

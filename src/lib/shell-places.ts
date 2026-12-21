@@ -72,6 +72,7 @@ export const TEAM_PLACES = [
     also: ['/staff/reports'],
   },
   { key: 'growth', label: 'Growth', href: '/staff/stats' },
+  { key: 'cost', label: 'Running cost', href: '/staff/cost' },
 ] as const satisfies readonly (PlaceMatch & { key: string; label: string })[];
 
 /**

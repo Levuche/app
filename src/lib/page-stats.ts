@@ -164,13 +164,13 @@ export function dimensionSql(
   return `SELECT ${group.join(', ')}, SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = '${kind}'${self} GROUP BY ${keys.join(', ')} ORDER BY n DESC${bySite || byDay ? '' : ` LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`}`;
 }
 
-const apiBase = (config: ReaderConfig) =>
+export const apiBase = (config: ReaderConfig) =>
   (config.apiBase || 'https://api.cloudflare.com').replace(/\/+$/, '');
 
 const accounts = new Map<string, string>();
 
 /** The account the token belongs to, asked once per token. */
-async function accountOf(config: ReaderConfig): Promise<string | null> {
+export async function accountOf(config: ReaderConfig): Promise<string | null> {
   if (config.accountId) return config.accountId;
   const token = config.token!;
   const known = accounts.get(token);

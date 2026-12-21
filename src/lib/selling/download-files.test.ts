@@ -4,9 +4,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  crossedPrice,
+  DOWNLOAD_TYPE,
   downloadProducts,
+  FILE_TYPES,
+  fileTypeFor,
   FILES_BENEFIT_ID,
   filesSeriesOf,
+  formTypeOf,
+  FREE_DOWNLOAD_TYPE,
+  givesFiles,
+  newestFirst,
+  priceModesOf,
+  typeTakesMode,
   hasUnlistedFiles,
   nextFilesLook,
   seriesFor,
@@ -161,6 +171,143 @@ test('only downloads that are not archived take files', () => {
     ]),
     [{ id: ITEM, title: 'Pack', status: 'draft' }]
   );
+});
+
+test('a free download takes files like a download', () => {
+  assert.equal(DOWNLOAD_TYPE, 'download');
+  assert.equal(FREE_DOWNLOAD_TYPE, 'free-download');
+  assert.deepEqual([...FILE_TYPES], ['download', 'free-download']);
+  assert.equal(givesFiles('download'), true);
+  assert.equal(givesFiles('free-download'), true);
+  assert.equal(givesFiles('tip'), false);
+  assert.equal(givesFiles(undefined), false);
+  assert.deepEqual(
+    downloadProducts([
+      { _id: ITEM, typeKey: 'download', title: 'Pack', status: 'draft' },
+      {
+        _id: '000000000000000000000002',
+        typeKey: 'free-download',
+        title: ' Glaze chart ',
+        status: 'published',
+      },
+      {
+        _id: '000000000000000000000003',
+        typeKey: 'free-download',
+        title: 'Old chart',
+        status: 'archived',
+      },
+      {
+        _id: '000000000000000000000004',
+        typeKey: 'tip',
+        title: 'Tip',
+        status: 'published',
+      },
+    ]),
+    [
+      { id: ITEM, title: 'Pack', status: 'draft' },
+      {
+        id: '000000000000000000000002',
+        title: 'Glaze chart',
+        status: 'published',
+      },
+    ]
+  );
+});
+
+test('a free price makes a free download; a type keeps its own price modes', () => {
+  assert.equal(fileTypeFor('free'), 'free-download');
+  assert.equal(fileTypeFor('fixed'), 'download');
+  assert.equal(fileTypeFor('pwyw'), 'download');
+  assert.equal(typeTakesMode('download', 'fixed'), true);
+  assert.equal(typeTakesMode('download', 'pwyw'), true);
+  assert.equal(typeTakesMode('download', 'free'), false);
+  assert.equal(typeTakesMode('free-download', 'free'), true);
+  assert.equal(typeTakesMode('free-download', 'fixed'), false);
+  assert.equal(typeTakesMode('free-download', 'pwyw'), false);
+  // Other types are Buildbase's to judge.
+  assert.equal(typeTakesMode('tip', 'free'), true);
+});
+
+test('the product form offers only the price modes the type takes', () => {
+  const type = (key: string, modes: string[]) => ({
+    key,
+    name: key,
+    definition: { key, pricing: { modes, currencies: ['usd'] } },
+  });
+  const download = type('download', ['fixed', 'pwyw', 'free']);
+  assert.deepEqual(formTypeOf(download).definition.pricing.modes, [
+    'fixed',
+    'pwyw',
+  ]);
+  // Its other rules stay.
+  assert.deepEqual(formTypeOf(download).definition.pricing.currencies, ['usd']);
+  assert.equal(formTypeOf(download).name, 'download');
+  // A free price the item already has stays, so the form still shows it.
+  assert.deepEqual(formTypeOf(download, ['free']).definition.pricing.modes, [
+    'fixed',
+    'pwyw',
+    'free',
+  ]);
+  // Nothing to take off: the same type back.
+  const paid = type('download', ['fixed', 'pwyw']);
+  assert.equal(formTypeOf(paid), paid);
+  const free = type('free-download', ['free']);
+  assert.equal(formTypeOf(free), free);
+  assert.deepEqual(
+    formTypeOf(type('free-download', ['free', 'fixed'])).definition.pricing
+      .modes,
+    ['free']
+  );
+  // A type left with no mode, or one that isn't a file type, as it is.
+  const odd = type('download', ['free']);
+  assert.equal(formTypeOf(odd), odd);
+  const tip = type('tip', ['pwyw', 'fixed']);
+  assert.equal(formTypeOf(tip), tip);
+});
+
+test('a price its type can’t take is named, so the sheet can say so', () => {
+  const priced = (typeKey: string, ...modes: (string | [string, true])[]) => ({
+    typeKey,
+    variants: [
+      {
+        id: 'v',
+        prices: modes.map((one, at) =>
+          Array.isArray(one)
+            ? { id: `p${at}`, mode: one[0], retired: true }
+            : { id: `p${at}`, mode: one }
+        ),
+      },
+    ],
+  });
+  assert.equal(crossedPrice(priced('download', 'fixed')), null);
+  assert.equal(crossedPrice(priced('download', 'free')), 'free-download');
+  assert.equal(crossedPrice(priced('free-download', 'free')), null);
+  assert.equal(crossedPrice(priced('free-download', 'pwyw')), 'paid');
+  // A retired price no longer counts.
+  assert.equal(crossedPrice(priced('download', 'fixed', ['free', true])), null);
+  assert.equal(crossedPrice(priced('tip', 'free')), null);
+  assert.equal(crossedPrice(null), null);
+  assert.deepEqual(priceModesOf(priced('download', 'fixed', 'pwyw', 'fixed')), [
+    'fixed',
+    'pwyw',
+  ]);
+  assert.deepEqual(priceModesOf(priced('download', ['free', true])), []);
+  assert.deepEqual(priceModesOf({}), []);
+});
+
+test('two lists of products read as one, newest first', () => {
+  const a = { _id: 'a', createdAt: '2026-12-01T00:00:00.000Z' };
+  const b = { _id: 'b', createdAt: '2026-12-03T00:00:00.000Z' };
+  const c = { _id: 'c', createdAt: '2026-12-02T00:00:00.000Z' };
+  const d = { _id: 'd' };
+  assert.deepEqual(
+    newestFirst([
+      [a, d],
+      [b, c],
+    ]).map((one) => one._id),
+    ['b', 'c', 'a', 'd']
+  );
+  assert.deepEqual(newestFirst([]), []);
 });
 
 test('after a file is still being checked, looks again soon, then slower, then stops', () => {

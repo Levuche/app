@@ -14,7 +14,15 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
   },
-  "observability": { "enabled": true },
+  // Workers Logs keeps console output (errors included) but no invocation
+  // logs: one of those is stored for every request, pictures and fonts
+  // too, with its headers, and logs are billed by size (50 GB a month
+  // included on Workers Paid, then $0.25 a GB, since 1 Dec 2026). Error
+  // alerts don't need them (docs/DEPLOY.md, "Error alerts"); the sites
+  // Worker has kept them off from the start. env.dev inherits this. To
+  // look into one problem, turn them on for a while in the dashboard
+  // (Workers & Pages > levuche-app > Settings > Observability).
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // Signing in and out: 20 a minute per address, the same as Buildbase's own
   // sign-in limit (src/lib/rate-limit.ts). Namespace ids are per account, so
   // the app keeps its own counters apart from the website's (471xx, 472xx).
