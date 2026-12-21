@@ -197,7 +197,10 @@ const NEEDS_A_FIX: Readonly<
     fix: () => 'Confirm new price',
   },
   'product-gone': {
-    line: (section) => `${section}: its product isn’t on sale any more.`,
+    // True for a product taken off sale and for one never put on sale,
+    // such as a draft an agent picked (#1039).
+    line: (section) =>
+      `${section}: its product isn’t on sale. Publish it in Selling, under Products, or pick another.`,
     fix: () => 'Pick a product',
   },
   'product-empty': {
@@ -807,6 +810,13 @@ export const CREATOR_SELLING_WORDS = {
       tryAgain: 'Try again',
       ownersPick:
         'The page’s owner or an admin picks the product and puts it on sale.',
+      /**
+       * The picked product when the list can't offer it (#1039): by name,
+       * with why, or these plain words when its name can't be read.
+       */
+      unlisted: (title: string, draft: boolean) =>
+        draft ? `${title} · a draft, not on sale` : `${title} · not on sale`,
+      unlistedUnnamed: 'A product that isn’t on sale',
       /** A free item with buyer countries can't be given away (#365). */
       freeCountries:
         'A free product can’t be limited to some countries. Take the country list off it, then pick it here.',

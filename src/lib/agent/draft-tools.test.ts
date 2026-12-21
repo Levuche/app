@@ -1425,14 +1425,23 @@ test('settingsProblems refuses any sell an agent sends to either selling section
         );
       assert.equal(await homeNow(), was, type);
       const { section } = await call<{
-        section: Section & { on_sale: boolean };
+        section: Section & {
+          on_sale?: boolean;
+          product_picked?: boolean;
+          sale?: string;
+        };
       }>(updateSection, {
         site_id: MINE,
         section_id: block.id,
         settings: { title: 'New guide' },
       });
       assert.deepEqual(section.settings, { title: 'New guide', sell: SELL });
-      assert.equal(section.on_sale, true);
+      // A picked product isn't a sale (#1039): the answer never says
+      // on_sale: true, which only the selling checks can know. It says a
+      // product is picked and names the tool that reads where it stands.
+      assert.equal('on_sale' in section, false, type);
+      assert.equal(section.product_picked, true);
+      assert.match(section.sale ?? '', /get_selling_status/);
       await store.removeBlock(block.id);
     }
 

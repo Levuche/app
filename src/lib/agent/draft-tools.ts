@@ -294,6 +294,10 @@ async function styleWarningsOf(
   return warnings.length ? { style_warnings: warnings } : {};
 }
 
+/** What a section with a picked product is told about its sale (#1039). */
+const PICKED_NOT_CHECKED =
+  'A product is picked. Whether this section is on sale, or what it still needs, is in get_selling_status.';
+
 function sectionAnswer(block: Block) {
   return {
     section_id: block.id,
@@ -303,9 +307,14 @@ function sectionAnswer(block: Block) {
     // Required settings still empty: the section stays off the live page
     // until they're filled.
     still_needs: readyProps(block.type, block.props).missing,
-    // A selling section is never on sale through an agent (#193).
+    // A selling section is never put on sale by a draft tool (#193), and
+    // a picked product isn't a sale: only the selling checks know whether
+    // it sells, so with one picked the answer says so and names the tool
+    // that reads them, never `on_sale: true` (#1039).
     ...(isSellingBlock(block.type)
-      ? { on_sale: sellOf(block.props) !== undefined }
+      ? sellOf(block.props) === undefined
+        ? { on_sale: false }
+        : { product_picked: true, sale: PICKED_NOT_CHECKED }
       : {}),
   };
 }

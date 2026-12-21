@@ -1540,7 +1540,16 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   in `SECTION_PRICE_MODES`: Featured product and Product in a list a
   fixed price above 0 or pay what you want, Free download (`lead-magnet`,
   #365) only a free price, and never a free item limited to some
-  countries, `pickRefusal`). A Free download's card says "Free. No fee."
+  countries, `pickRefusal`). A picked product the list can't offer (a
+  draft an agent picked with `pick_product`, or one off sale) still shows
+  as a disabled option, by its name and why (`data-product-unlisted`,
+  `picker.unlisted`: "… · a draft, not on sale"): `listProducts` takes the
+  picked id and reads that one item as its seller (`buildbaseSellerItems`
+  `get`, `unlistedProduct`), and falls back to "A product that isn't on
+  sale" when the read fails. It used to show the bare word "Product"
+  (#1039). On Publish the same case is the `product-gone` line, worded to
+  be true for a product never put on sale too ("isn't on sale. Publish it
+  in Selling, under Products, or pick another"), not "any more". A Free download's card says "Free. No fee."
   (`SaleSplit` `split.free`), links the Seller terms at `#free` and has
   no payout line; the Products table counts its claims as "people
   claimed", never subscribers. Picking

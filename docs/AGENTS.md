@@ -453,7 +453,10 @@ What an agent may do:
   or `sellLabels` an agent sends, to any section, with nothing written.
   Every save keeps the creator's `sell` as it is (`APP_OWNED_SETTINGS` in
   `savedProps`), so an agent changing a section's words never takes it off
-  sale. The answer says `on_sale: false` and "Not on sale yet · added by
+  sale. A section that has a product picked answers `product_picked: true`
+  and a `sale` line that names `get_selling_status`, never `on_sale: true`
+  (#1039): picking a product isn't a sale, and only the selling checks know
+  whether it sells. The answer says `on_sale: false` and "Not on sale yet · added by
   your assistant", which the editor's list of sections and the Publish
   screen's list of agent changes show too (`saleNote`,
   `src/lib/selling/sale-note.ts`, from `agent_changes`). A selling section

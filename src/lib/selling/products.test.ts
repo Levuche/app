@@ -14,6 +14,7 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
   sectionTakes,
+  unlistedProduct,
 } from './products.ts';
 
 const WORKSPACE = 'ws-1';
@@ -185,4 +186,34 @@ test('a Free download takes only a free download, never one limited to countries
   assert.equal(pickRefusal(limited, FREE), 'free-countries');
   assert.equal(pickRefusal(limited, ['fixed', 'pwyw']), null);
   assert.equal(pageProduct(limited, WORKSPACE, TYPES, FREE), null);
+});
+
+test('a picked product the picker can’t list keeps its name (#1039)', () => {
+  // A draft, as an agent's pick_product leaves it: named, and marked a draft.
+  assert.deepEqual(
+    unlistedProduct({
+      _id: 'item-9',
+      title: '  Pilot wallpapers ',
+      status: 'draft',
+    }),
+    { title: 'Pilot wallpapers', draft: true }
+  );
+  // One taken off sale since: named, not a draft.
+  assert.deepEqual(
+    unlistedProduct({
+      _id: 'item-9',
+      title: 'Pilot wallpapers',
+      status: 'archived',
+    }),
+    { title: 'Pilot wallpapers', draft: false }
+  );
+  // Gone, unreadable or with no name: nothing to show but the plain words.
+  assert.equal(unlistedProduct(null), null);
+  assert.equal(unlistedProduct({ _id: 'item-9', status: 'draft' }), null);
+  assert.equal(unlistedProduct({ title: 7, status: 'draft' }), null);
+  // A name is cut to what a list row can show.
+  assert.equal(
+    unlistedProduct({ title: 'a'.repeat(500), status: 'draft' })?.title.length,
+    120
+  );
 });
