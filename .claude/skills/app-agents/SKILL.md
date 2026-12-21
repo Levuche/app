@@ -76,8 +76,11 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   `GROUP_OF` as `team_only`, on `sites:read` and `sites:edit` until a
   leads scope is set up in Buildbase. Every write is logged as `via:
 'agent'` with the client id; an agent is refused the statuses only a
-  person sets (`PERSON_ONLY` in `leads.ts`: messaged, replied, declined,
-  do_not_contact), so it can never mark a creator as messaged.
+  person sets (`PERSON_ONLY` in `leads.ts`: replied, declined,
+  do_not_contact). Since 21 Dec 2026 (owner's decision) an agent may set
+  messaged, from showcase_ready only, once the DM has gone out, and must
+  give a reason saying where it went (`AGENT_NEEDS_NOTE`); the note lands
+  in the lead's history and the move sets `last_contacted_at`.
   Phase 2 adds `link_lead_site`, `get_lead_page` and
   `record_showcase_test` (team only, in `leadTools`), and `lead_id` on
   `make_showcase` and `share_showcase_link`. `create_site` has no
