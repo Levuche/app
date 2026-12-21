@@ -182,11 +182,14 @@ test('a Tip jar is added, picks a tip and goes on sale from its card', async ({
   await settings.getByLabel('Product', { exact: true }).selectOption(tip!);
   await expect(page.locator('[data-save]')).toHaveText('Saved');
   // Its amounts are typed as fans read them, in the product's currency,
-  // and saved in cents (#1280).
-  await expect(settings.locator('[data-money-amount]').first()).toHaveValue(
-    '3'
-  );
+  // and saved in cents (#1280). A new jar saved none (ui draws its
+  // defaults), so one is added here: 7 is 700 cents, inside the price.
   await expect(settings).toContainText('like 3 or 2.50, in USD');
+  await settings.getByRole('button', { name: 'Add amount' }).click();
+  const amountBox = settings.locator('[data-money-amount]').first();
+  await amountBox.fill('7');
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await expect(amountBox).toHaveValue('7');
   const card = settings.locator('[data-sale-card]');
   await expect(card).toHaveAttribute('data-sale-card', 'ready');
   await expect(card).toContainText('Seller terms: tips');
