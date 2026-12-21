@@ -242,6 +242,12 @@ function sellerError(error: unknown): never {
       'The file didn’t reach storage. Upload it again.',
       'upstream_error',
     ],
+    // Buildbase reads a file's bytes before it takes it: an HTML page named
+    // .csv, or a .docx that isn't a Word file, stops here.
+    INVALID_UPLOAD: [
+      'Buildbase checked the file and it isn’t what its name says. Send the real file, with the extension that matches it.',
+      'invalid_file',
+    ],
     UPLOADS_UNAVAILABLE: [
       'Files can’t be uploaded right now. Try again later.',
       'not_available',
