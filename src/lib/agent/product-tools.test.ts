@@ -65,6 +65,7 @@ function fakeSeller() {
   let next = 0;
   const id = () => (++next).toString(16).padStart(24, 'e');
   let finalizing = 0;
+  let refuseNext = false;
   const api: SellerItemsApi = {
     async list(ws, query) {
       sent.push({ what: 'list', body: query });
@@ -126,6 +127,10 @@ function fakeSeller() {
     },
     async completeUpload(ws, uploadId) {
       sent.push({ what: 'complete', body: uploadId });
+      if (refuseNext) {
+        refuseNext = false;
+        throw new SellerApiError('a finished upload', 400, 'INVALID_UPLOAD');
+      }
       if (finalizing > 0) {
         finalizing -= 1;
         throw new SellerApiError('a finished upload', 409, 'UPLOAD_FINALIZING');
@@ -156,6 +161,9 @@ function fakeSeller() {
     sent,
     finalizeFor(times: number) {
       finalizing = times;
+    },
+    refuseNextUpload() {
+      refuseNext = true;
     },
   };
 }
@@ -454,6 +462,23 @@ test('upload_product_file copies public https files of a download’s kind', asy
     uploadProductFile,
     { site_id: MINE, file_name: 'setup.exe', content_base64: btoa('MZ') },
     'invalid_file'
+  );
+  // Buildbase reads the bytes and refuses: said as the file, not as an outage.
+  seller.refuseNextUpload();
+  await assert.rejects(
+    async () =>
+      uploadProductFile.execute(
+        {
+          site_id: MINE,
+          file_name: 'prices.csv',
+          content_base64: btoa('<html></html>'),
+        } as never,
+        ctx()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError &&
+      error.code === 'invalid_file' &&
+      /isn’t what its name says/.test(error.message)
   );
   await fails(
     uploadProductFile,
