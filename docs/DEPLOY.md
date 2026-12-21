@@ -107,6 +107,14 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Worker's deploy with error 10089 and the Worker keeps its last version.
    It is on in the Levuche account.
 
+## Bots and floods
+
+The free Cloudflare settings that keep bots and floods off `levuche.page`
+and `levuche.com` (AI crawler policies, one rate limiting rule a zone, why
+Bot Fight Mode stays off on `levuche.com`), the check to run after changing
+them, and what to do when one page is attacked are in [BOTS.md](BOTS.md).
+The owner sets them in the dashboard; no deploy does.
+
 ## Own domains (Cloudflare for SaaS)
 
 Creators' own domains (#31, #592) reach the sites Worker as Cloudflare for
