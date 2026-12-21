@@ -874,8 +874,9 @@ Billing > **Spend limits** can also cap Workers' request and CPU charges
 and email at chosen steps; leave its "Block usage" off, since a block
 takes every creator page down. Write the amounts chosen here:
 
-| Alert | Amount | Set on | By  |
-| ----- | ------ | ------ | --- |
+| Alert                                                                                                                                                                                                                                                  | Amount | Set on                        | By                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ----------------------------- | ----------------------------------------------- |
+| Budget alert for the month's usage-based spend, every product (Billing > Billable usage). It is the default alert Cloudflare made for the account; no second one was added, since it already matched. Spend limits: none set, so "Block usage" is off. | $10    | 21 Dec 2026, checked and kept | Cloudflare made it; the owner chose to keep $10 |
 
 **Logs.** Workers Logs are billed by size since 1 Dec 2026: 50 GB a month
 included on Workers Paid, then $0.25 a GB, plus storage past 10 GB-month
