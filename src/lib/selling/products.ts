@@ -6,7 +6,7 @@
  * only the item types it takes: Featured product and Product in a list
  * sell downloads at a fixed price or pay what you want (#188, #357), the
  * Tip jar sells tips, pay what you want only (#361), and a Free download
- * gives away a download with a free price (#365). The price shown is the
+ * gives away a free download, its own item type, priced free (#365). The price shown is the
  * item's, never typed (rule 2).
  *
  * Plain data and functions with only type imports (node's test runner
@@ -49,16 +49,19 @@ export const PRODUCT_CURRENCY_SHOWN = 'productCurrencyShown';
 
 /**
  * The item types each selling section takes, by its type. A Free download
- * (`lead-magnet`, #365) gives away a download with a free price; if the
- * owner publishes a separate free type in Buildbase instead (#366), its
- * key joins this list.
+ * (`lead-magnet`, #365) gives away a `free-download`: its own Buildbase
+ * type, priced free only and with no buyer-country list (the owner's call
+ * of Dec 21, since the `download` type keeps one and Buildbase refuses a
+ * free claim under it). `download` stays on the list so a download with a
+ * free price still works if its type ever takes one; the free-countries
+ * gate (pickRefusal) still guards it.
  */
 export const SECTION_ITEM_TYPES: Readonly<
   Record<SellingBlockType, readonly string[]>
 > = {
   'featured-pack': ['download'],
   'pack-row': ['download'],
-  'lead-magnet': ['download'],
+  'lead-magnet': ['free-download', 'download'],
   // A Tip jar sells a tip (#361), which is pay what you want only.
   'tip-jar': ['tip'],
 };

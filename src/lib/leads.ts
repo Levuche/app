@@ -85,15 +85,24 @@ export function isLeadStatus(value: unknown): value is LeadStatus {
 }
 
 /**
- * Only a person sets these, because only a person sends messages (plan,
- * section 3): an AI agent is refused them.
+ * Only a person sets these (plan, section 3): an AI agent is refused them.
+ * Replied and declined read the creator's answer, and do not contact is a
+ * promise to the creator, so they stay a team member's call. Messaged left
+ * this list on 21 Dec 2026 (owner's decision): an agent that sent the DM
+ * through Levuche's connector marks it, saying where it went.
  */
 export const PERSON_ONLY: readonly LeadStatus[] = [
-  'messaged',
   'replied',
   'declined',
   'do_not_contact',
 ];
+
+/**
+ * An agent's move to one of these needs a note: for messaged, where the DM
+ * went (the platform and the account it was sent from), so the lead's
+ * history shows it. A person may add one but needn't.
+ */
+export const AGENT_NEEDS_NOTE: readonly LeadStatus[] = ['messaged'];
 
 /** These come from the showcase record, never typed by hand or by an agent. */
 export const SYSTEM_ONLY: readonly LeadStatus[] = ['claimed', 'expired'];
@@ -184,7 +193,7 @@ export function moveProblem(
   if (SYSTEM_ONLY.includes(to))
     return `${STATUS_NAMES[to]} comes from the showcase itself and can't be set by hand.`;
   if (actor.via === 'agent' && PERSON_ONLY.includes(to))
-    return `Only a team member can set ${STATUS_NAMES[to]}, because only a person sends messages.`;
+    return `Only a team member can set ${STATUS_NAMES[to]}, by hand.`;
   if (from === 'do_not_contact' && !actor.admin)
     return 'Only an admin can take a lead off Do not contact.';
   if (from === to) return `This lead is already ${STATUS_NAMES[to]}.`;
@@ -195,6 +204,12 @@ export function moveProblem(
     return from === 'do_not_contact'
       ? 'Say why this lead can be contacted again.'
       : `Say why the lead is ${STATUS_NAMES[to]}.`;
+  if (
+    actor.via === 'agent' &&
+    AGENT_NEEDS_NOTE.includes(to) &&
+    (reason ?? '').trim().length < REASON_MIN
+  )
+    return 'Say where the message went: the platform and the account it was sent from.';
   return null;
 }
 

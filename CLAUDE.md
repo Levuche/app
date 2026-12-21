@@ -14,7 +14,7 @@ account ids, emails or anyone's personal data.
    runs no hook), run `npm run skills` and read
    `.claude/skills/<name>/SKILL.md`. The copies are replaced on every run:
    change a shared skill only in `Levuche/design`.
-2. Read README "Start here", then `docs/` (AGENTS, ANALYTICS, AUTH, BRANCHES, DATABASE, DEPLOY, ROLES, SELLING, SITES).
+2. Read README "Start here", then `docs/` (AGENTS, ANALYTICS, AUTH, BOTS, BRANCHES, DATABASE, DEPLOY, ROLES, SELLING, SITES).
 3. Load the skills for the job (each one's description says when).
 4. Before building any feature, load `app-roles` and plan its roles
    first (see "Roles first" below).
