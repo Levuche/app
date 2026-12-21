@@ -124,7 +124,13 @@ test('a pack counts the same sections in the panel, its note and Settings (#696)
   }
   // The Media pack's players come from a pasted link, free: not counted.
   const media = packSections('media');
-  for (const name of ['Spotify', 'SoundCloud', 'Apple Music', 'Deezer'])
+  for (const name of [
+    'Spotify',
+    'SoundCloud',
+    'Apple Music',
+    'Deezer',
+    'Amazon Music',
+  ])
     assert.ok(!media.some((one) => one.includes(name)), name);
   assert.ok(
     ui.blocksInPack('media').some((info) => KEPT_FREE.has(info.id)),

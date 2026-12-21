@@ -6,7 +6,7 @@ import type { SellingBlockType } from '@/lib/blocks';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingPaths } from '@/lib/selling/gates';
 import { priceWords } from '@/lib/selling/price-terms';
-import type { PageProduct } from '@/lib/selling/products';
+import type { PageProduct, UnlistedProduct } from '@/lib/selling/products';
 import { listProducts } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
@@ -15,14 +15,20 @@ const hint = 'text-lv-text-2 text-app-small m-0';
 type Listed =
   | { state: 'loading' }
   | { state: 'cant-check' }
-  | { state: 'listed'; products: PageProduct[] };
+  | {
+      state: 'listed';
+      products: PageProduct[];
+      /** The picked product, named, when the list can't offer it. */
+      unlisted: UnlistedProduct | null;
+    };
 
 /**
  * A selling section's product (#188), at the top of its settings: a list of
  * this page's own products the section can sell, read from Buildbase when
  * the section opens. Picking one writes the section's `sell` (pickProduct),
- * and its price comes with it, locked. With no product yet, it leads to
- * Start selling. Only for the page's owner and admins (`canSell`); an
+ * and its price comes with it, locked. A picked product the list can't
+ * offer (a draft, or one off sale) still shows, by name. With no product
+ * yet, it leads to Start selling. Only for the page's owner and admins (`canSell`); an
  * editor lays the section out and reads who picks.
  */
 export function ProductPicker({
@@ -53,10 +59,14 @@ export function ProductPicker({
   useEffect(() => {
     if (!canSell) return;
     let open = true;
-    listProducts(workspaceId, type)
+    listProducts(workspaceId, type, picked)
       .then((answer) =>
         'ok' in answer
-          ? ({ state: 'listed', products: answer.ok } as const)
+          ? ({
+              state: 'listed',
+              products: answer.ok,
+              unlisted: answer.unlisted ?? null,
+            } as const)
           : ({ state: 'cant-check' } as const)
       )
       .catch(() => ({ state: 'cant-check' }) as const)
@@ -66,7 +76,7 @@ export function ProductPicker({
     return () => {
       open = false;
     };
-  }, [canSell, workspaceId, type, asked]);
+  }, [canSell, workspaceId, type, picked, asked]);
 
   if (!canSell)
     return (
@@ -103,7 +113,7 @@ export function ProductPicker({
       </div>
     );
 
-  const { products } = listed;
+  const { products, unlisted } = listed;
   const current = products.find((one) => one.id === picked) ?? null;
   if (!products.length && !picked)
     return (
@@ -137,10 +147,14 @@ export function ProductPicker({
         }}
       >
         <option value="">{WORDS.picker.choose}</option>
-        {/* A product picked before that can't be listed now still shows. */}
+        {/* A product picked before that can't be listed now still shows,
+            by its name and why it isn't listed (#1039): a draft an agent
+            picked, or one that's off sale. */}
         {picked && !current ? (
-          <option value={picked} disabled>
-            {WORDS.product}
+          <option value={picked} disabled data-product-unlisted>
+            {unlisted
+              ? WORDS.picker.unlisted(unlisted.title, unlisted.draft)
+              : WORDS.picker.unlistedUnnamed}
           </option>
         ) : null}
         {products.map((one) => (

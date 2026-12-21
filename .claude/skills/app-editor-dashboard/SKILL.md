@@ -1553,7 +1553,16 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `free-download` (`FREE_DOWNLOAD_TYPE`, priced free only, no buyer-country
   list, since the `download` type keeps one and Buildbase refuses a free
   claim under it); a Free download takes `free-download` and still
-  `download`. A Free download's card says "Free. No fee."
+  `download`. A picked product the list can't offer (a
+  draft an agent picked with `pick_product`, or one off sale) still shows
+  as a disabled option, by its name and why (`data-product-unlisted`,
+  `picker.unlisted`: "… · a draft, not on sale"): `listProducts` takes the
+  picked id and reads that one item as its seller (`buildbaseSellerItems`
+  `get`, `unlistedProduct`), and falls back to "A product that isn't on
+  sale" when the read fails. It used to show the bare word "Product"
+  (#1039). On Publish the same case is the `product-gone` line, worded to
+  be true for a product never put on sale too ("isn't on sale. Publish it
+  in Selling, under Products, or pick another"), not "any more". A Free download's card says "Free. No fee."
   (`SaleSplit` `split.free`), links the Seller terms at `#free` and has
   no payout line; the Products table counts its claims as "people
   claimed", never subscribers. Picking
@@ -2896,6 +2905,42 @@ imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).
+
+## @levuche/ui 0.30.0: what changed for the app (#1223, #1245, #1189)
+
+- **Players play on the live page** (ui#495). Nothing to switch on: ui's
+  `PlayFrame` draws a `<details>` and an `<object>` wherever there is no
+  script. The app's part was its copy of the no-script check
+  (`src/test/no-script.ts` now lets an `<object type="text/html">` pass
+  when ui's `playsInPage` knows its address), `linkRowHref` (a player that
+  plays there keeps its own look with no cover too, it used to become a
+  link row), the words (help guide, `on_live_page` in the agents' section
+  catalog, comments) and `docs/ANALYTICS.md` (plays aren't counted).
+- **Amazon Music** (ui#498) is a `LINK_BLOCKS` player like Deezer: a pasted
+  album, song or playlist link from any of its twelve country sites adds
+  `amazon-music-embed`; an artist's page or a podcast stays a link
+  (`paste-link.test.ts`). A new player section touches, in order:
+  `LINK_BLOCKS`, `PLAYER_BLOCKS` and `LABELS` (`blocks.ts`), `PLAIN_BLOCKS`
+  (`page-blocks.tsx`), `PLAYERS` in `paste-link.ts`, `section-links.ts` and
+  `page-overlays.ts`, `GALLERY_PAGES` (`section-help.ts`, once levuche.com
+  has its page), the origins lists (see `app-sites`, Security), and the
+  samples in `no-script-sections.test.ts`, `section-links.test.ts`,
+  `retired-sections.test.ts`, `editor-players.test.ts` and
+  `e2e/section-settings.ts`. Left out of `LINK_BLOCKS`, a Media pack section
+  shows in Add a section as a locked row with its type as its name, and
+  `section-menu.test.ts` fails: a ui bump that adds a pack section can't
+  merge without deciding to offer it or name it in `LOCKED_LABELS`.
+- **One set of screen widths** (#1189): `GRID_BREAKPOINTS` is 48 and
+  64 rem, so the grid's tablet starts at 768 px and its desktop at 1024 px
+  (they were 672 and 896), and item counts switch at the same widths.
+  `DESKTOP_PAGE_WIDTH` follows by itself; `SCREEN_WIDTHS` in
+  `sites/src/pictures.ts` is a copy that `screen-widths.test.ts` holds to
+  ui's. A page narrower than 1024 px under Design, Page width now shows
+  its Tablet arrangement on a computer (the board and `set_design`'s
+  `width_note` say so, both from `DESKTOP_PAGE_WIDTH`).
+- `e2e/render-check` drawings change with every ui bump that moves markup:
+  run it with `UPDATE_DRAWINGS=1` (it needs no browser, only the local
+  stack) and commit the drawings with the bump.
 
 ## @levuche/ui item layouts (ui#279): what changed for the app
 

@@ -35,6 +35,11 @@ test('a link each section plays has no problem', () => {
     ],
     ['deezer-embed', 'url', 'https://www.deezer.com/track/3135556'],
     [
+      'amazon-music-embed',
+      'url',
+      'https://music.amazon.in/albums/B0ABCDEFGH?trackAsin=B0HGFEDCBA',
+    ],
+    [
       'tiktok-video',
       'url',
       'https://www.tiktok.com/@riya/video/7234567890123456789',
@@ -131,6 +136,15 @@ test('a player says when its link is a short Share link, another service or a pr
   assert.match(
     problem('apple-music-embed', 'url', 'https://example.com/song') ?? '',
     /That isn’t an Apple Music link that plays here\. Use a song, album or playlist link from music\.apple\.com\./
+  );
+  // Amazon Music (#1245): an artist's page has no player.
+  assert.match(
+    problem(
+      'amazon-music-embed',
+      'url',
+      'https://music.amazon.com/artists/B0ABCDEFGH/riya'
+    ) ?? '',
+    /That isn’t an Amazon Music link that plays here\. Use a song, album or playlist link from music\.amazon\.com or its site for your country\./
   );
 });
 

@@ -73,6 +73,7 @@ const EVER_SAVED = [
   'soundcloud-embed',
   'apple-music-embed',
   'deezer-embed',
+  'amazon-music-embed',
   'tiktok-video',
   'instagram-post',
   'link-embed',

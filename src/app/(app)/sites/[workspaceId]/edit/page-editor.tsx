@@ -238,7 +238,7 @@ const SIZE_NAMES = {
 /**
  * The screen the page's grid is drawn for at `width` px: the grid picks by
  * its own width (ui's GRID_BREAKPOINTS, in rem), not by the preview's
- * screen button, so a "Computer" preview squeezed under 896 px shows, and
+ * screen button, so a "Computer" preview squeezed under 1024 px shows, and
  * must arrange, the tablet's places.
  */
 function gridScreenAt(width: number): ArrangeScreen {

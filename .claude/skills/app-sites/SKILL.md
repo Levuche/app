@@ -102,11 +102,23 @@ JavaScript**, CSS inlined. `pageBlocks(blocks, undefined, { forVisitors:
 true })` (also the private preview link): a YouTube section shows the
 creator's cover, the copy kept at publish (#262, `video-covers.ts`) or
 none, never ui's default from `i.ytimg.com`, so nothing loads from Google
-before Play. A player with no cover, a calendar and an inline booking page
-are drawn for visitors as a `LinkCard` row (`look="text"`, keeps the
-section's look, `[data-link-row]`) instead of ui's tall empty box (#255):
-`linkRowHref` in `src/lib/link-rows.ts` says where it goes, `undefined`
-keeps the section, `null` leaves it out. A calendar links only
+before Play. A player plays on the live page itself (ui 0.30.0, #1223):
+ui's `PlayFrame` draws its cover as the `<summary>` of a
+`<details data-player="in-place">` and the player as an
+`<object type="text/html">` the browser loads only once a visitor opens
+it, with a cover or without one (a plain box with the play button, as the
+editor's preview shows it). The visitor may have to press play again in
+the player itself, since an `<object>` takes no allow list. A press on
+the cover is no longer a link, so plays aren't counted (`docs/ANALYTICS.md`
+§6). A calendar, an inline booking page and a player that can't play
+there with no cover (Twitch, whose player needs the page's host;
+`playsInOverlay` in `page-overlays.ts` is the one test for "plays on a
+live page") are drawn for visitors as a `LinkCard` row (`look="text"`,
+keeps the section's look, `[data-link-row]`) instead of ui's tall empty
+box (#255): `linkRowHref` in `src/lib/link-rows.ts` says where it goes,
+`undefined` keeps the section, `null` leaves it out. `e2e/every-section-live.spec.ts`
+holds each player's `<object>` address against the page's own
+`object-src` and `frame-src`. A calendar links only
 `calendarEmbed(src).src`, never the pasted address (a secret
 `…/private-…/basic.ics` gives null, so no row). Covers come from the paste
 (`player-details.ts`, below the editor skill's link card notes). Sheets
@@ -513,14 +525,20 @@ in the page's look, from its live version).
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
-media-src https:; object-src and frame-src <the twelve players>; base-uri 'none'; form-action 'self'; frame-ancestors
+media-src https:; object-src and frame-src <the players' own sites>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
 load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). `object-src` and `frame-src` name exactly
 `PLAYER_ORIGINS` (`visitor.ts`), ui's `IN_PAGE_PLAYER_ORIGINS` copied so
 the file stays free of React; `serve.test.ts` fails when the two lists
-differ. A player in a sheet or pop-up is an `<object>` that loads only
-when the sheet opens (ui#364, app#996); widen these only with ui's list. The
+differ. A player, on the page itself or in a sheet or pop-up, is an
+`<object>` that loads only when the visitor opens its cover or its sheet
+(ui#364, app#996, #1223); widen these only with ui's list. Amazon Music
+has one origin for each of its twelve country sites (ui#498, #1245), so
+the list is 24 long since ui 0.30.0. Three lists must move together at a
+ui bump that adds a player: this one, `EDITOR_PLAYER_ORIGINS`
+(`src/lib/editor-players.ts`, the app's own `frame-src`) and the sample
+link in `editor-players.test.ts`; each has a test that fails until it does. The
 policy ends with `upgrade-insecure-requests`, dropped only when the app is
 on this computer over http (localhost): Safari otherwise moves the page's
 own links and forms to https, which wrangler dev doesn't answer. One

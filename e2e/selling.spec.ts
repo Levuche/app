@@ -286,6 +286,24 @@ test('selling sections show unless staff turned selling off for the page', async
   );
   await expectNoA11yViolations(page);
 
+  // A picked product that goes off sale still shows in the picker by its
+  // name and why, not as the bare word "Product" (#1039).
+  await request.post(`${MOCK}/e2e/item`, {
+    data: { id: itemId, state: 'removed' },
+  });
+  await page.reload();
+  if ((await rowPanel.getAttribute('aria-expanded')) !== 'true')
+    await rowPanel.click();
+  const rowAgain = page.locator(
+    `#${await rowPanel.getAttribute('aria-controls')}`
+  );
+  await expect(rowAgain.locator('[data-product-unlisted]')).toHaveText(
+    'Pilot wallpapers · not on sale'
+  );
+  await request.post(`${MOCK}/e2e/item`, {
+    data: { id: itemId, state: 'on_sale' },
+  });
+
   // With selling turned off again, the page shows none.
   await signInAs(page, STAFF);
   await page.goto('/staff');

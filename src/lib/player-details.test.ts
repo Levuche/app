@@ -143,15 +143,36 @@ test('a pasted player is filled only where nothing is set yet', () => {
   assert.equal(fillPlayer({ url: TRACK }, {}), null);
 });
 
-test('a player without a cover goes out as a link row', () => {
-  assert.equal(linkRowHref('spotify-embed', { url: TRACK }), TRACK);
+test('a player that can’t play on the page goes out as a link row without a cover', () => {
+  // One that plays on the live page keeps its own look, cover or none
+  // (ui 0.30.0, #1223).
+  assert.equal(linkRowHref('spotify-embed', { url: TRACK }), undefined);
+  assert.equal(linkRowHref('tiktok-video', { url: TIKTOK }), undefined);
   assert.equal(
-    linkRowHref('tiktok-video', { url: TIKTOK, poster: '/files/a' }),
+    linkRowHref('amazon-music-embed', {
+      url: 'https://music.amazon.com/albums/B0ABCDEFGH',
+    }),
     undefined
   );
   assert.equal(
     linkRowHref('youtube-video', { video: 'dQw4w9WgXcQ' }),
-    'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    undefined
+  );
+  // Twitch's player needs the page's host, which only a script can give.
+  const twitch = 'https://www.twitch.tv/videos/1234567890';
+  assert.equal(linkRowHref('link-embed', { url: twitch }), twitch);
+  assert.equal(
+    linkRowHref('link-embed', { url: twitch, poster: '/files/a' }),
+    undefined
+  );
+  // A link the section can't play at all still goes out as a row.
+  assert.equal(
+    linkRowHref('spotify-embed', { url: 'https://example.com/song' }),
+    'https://example.com/song'
+  );
+  assert.equal(
+    linkRowHref('tiktok-video', { url: TIKTOK, poster: '/files/a' }),
+    undefined
   );
   assert.equal(linkRowHref('youtube-video', { video: 'nope' }), null);
   assert.equal(linkRowHref('link-card', { href: TRACK }), undefined);
