@@ -24,6 +24,7 @@ import {
   isEditorBlock,
   isSellingBlock,
   keepsEmpty,
+  isPlayerBlock,
   LINK_BLOCKS,
   newBlockProps,
   OFFERED_BLOCKS,
@@ -337,6 +338,31 @@ async function findSection(site: Site, sectionId: unknown) {
   return { pageId, block };
 }
 
+/**
+ * What a section a pasted link adds does on a live page, which runs no
+ * script (LINK_BLOCKS): a player plays on the page itself once a visitor
+ * presses its cover (ui 0.30.0, #1223); a calendar, tickets or a booking
+ * page can't show inside the page there.
+ */
+const ON_LIVE_PAGE = {
+  player:
+    'Plays on the page itself once a visitor presses its cover; nothing loads from its site until then.',
+  anyLink:
+    'A link from a player it knows plays on the page itself once a visitor presses its cover. A Twitch video opens on Twitch instead, and any other link shows as a link.',
+  amazonMusic:
+    'Plays on the page itself once a visitor presses its cover. Takes an album, song or playlist link; an artist’s page or a podcast has no player, so add those as a link.',
+  link: 'Shows as a link or button that opens it; it shows inside the page only in the editor for now.',
+} as const;
+
+const onLivePage = (type: string) =>
+  type === 'link-embed'
+    ? ON_LIVE_PAGE.anyLink
+    : type === 'amazon-music-embed'
+      ? ON_LIVE_PAGE.amazonMusic
+      : isPlayerBlock(type)
+        ? ON_LIVE_PAGE.player
+        : ON_LIVE_PAGE.link;
+
 /** One section type, as list_sections and get_section_catalog name it. */
 function sectionSummary(type: (typeof OFFERED_BLOCKS)[number]) {
   return {
@@ -344,10 +370,7 @@ function sectionSummary(type: (typeof OFFERED_BLOCKS)[number]) {
     name: blockPanel(type)?.label ?? type,
     shows: blockInfo(type)?.summary ?? '',
     ...((LINK_BLOCKS as readonly string[]).includes(type)
-      ? {
-          on_live_page:
-            'Shows its cover and opens the link; it plays only in the editor for now.',
-        }
+      ? { on_live_page: onLivePage(type) }
       : {}),
   };
 }

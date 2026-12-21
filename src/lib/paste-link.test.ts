@@ -144,6 +144,8 @@ test('music, posts and recordings go to the player that takes them', () => {
       'apple-music-embed',
     ],
     ['https://www.deezer.com/en/album/302127', 'deezer-embed'],
+    ['https://music.amazon.com/albums/B0ABCDEFGH', 'amazon-music-embed'],
+    ['https://music.amazon.co.uk/playlists/B0ABCDEFGH', 'amazon-music-embed'],
     ['https://www.tiktok.com/@riya/video/7234567890123456789', 'tiktok-video'],
     ['https://www.instagram.com/p/CxYz123AbC/', 'instagram-post'],
     ['https://vimeo.com/76979871', 'link-embed'],
@@ -154,6 +156,17 @@ test('music, posts and recordings go to the player that takes them', () => {
     assert.equal(choices[0].type, type, link);
     assert.deepEqual(choices[0].props, { url: link });
   }
+});
+
+test('an Amazon Music artist or podcast stays a link (#1245)', () => {
+  for (const link of [
+    'https://music.amazon.com/artists/B0ABCDEFGH/riya',
+    'https://music.amazon.com/podcasts/0123abcd-45ef-6789-abcd-ef0123456789/a-show',
+  ])
+    assert.ok(
+      !linkChoices(link).some((choice) => choice.type === 'amazon-music-embed'),
+      link
+    );
 });
 
 test('a public calendar and an event page become a calendar and tickets', () => {
@@ -376,6 +389,7 @@ test('every choice is a block the editor saves, with the link kept', () => {
     'https://soundcloud.com/riya/sets/mornings',
     'https://music.apple.com/us/album/morning/1440857781',
     'https://www.deezer.com/track/3135556',
+    'https://music.amazon.de/tracks/B0ABCDEFGH',
     'https://www.tiktok.com/@riya/video/7234567890123456789',
     'https://www.instagram.com/reel/CxYz123AbC/',
     'https://www.loom.com/share/0123456789abcdef0123456789abcdef',

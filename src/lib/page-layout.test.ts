@@ -75,7 +75,7 @@ test('profile on top: centred above the rest, which keeps the grid (#534)', () =
     assert.equal(staysInView('me', { [screen]: layout }), false, screen);
   }
   assert.equal(staysInView('me', besideLayouts(blocks)), true);
-  assert.equal(DESKTOP_PAGE_WIDTH, 896);
+  assert.equal(DESKTOP_PAGE_WIDTH, 1024);
 });
 
 test('a profile with sections under it scrolls with the page (#637)', () => {

@@ -123,16 +123,18 @@ const PLAYERS: Readonly<Record<string, string>> = {
   'soundcloud-embed': 'url',
   'apple-music-embed': 'url',
   'deezer-embed': 'url',
+  'amazon-music-embed': 'url',
   'tiktok-video': 'url',
   'instagram-post': 'url',
   'link-embed': 'url',
 };
 
 /**
- * Whether a section plays right in its sheet or pop-up on a live page
- * (ui#364, app#996): a player whose link is one of the players that may
- * load there (ui's IN_PAGE_PLAYER_ORIGINS). Anywhere else on a live page
- * it shows a cover that opens the player's own site.
+ * Whether a section plays right on a live page, on the page itself or in
+ * its sheet or pop-up (ui#364, app#996; in place since ui 0.30.0, #1223):
+ * a player whose link is one of the players that may load there (ui's
+ * IN_PAGE_PLAYER_ORIGINS). Any other player (Twitch, whose player needs
+ * the page's host) shows a cover that opens the player's own site.
  */
 export function playsInOverlay(
   type: string,
