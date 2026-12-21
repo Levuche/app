@@ -474,13 +474,19 @@ What an agent may do:
   Buildbase's seller routes in `src/lib/selling/seller-items.ts`, as the
   agent's own session). Owner and admins only (`sell`, as Products and the
   picker in Levuche), on a page whose selling is visible. `list_products`
-  and `get_product` read the workspace's downloads, drafts included.
-  `save_product` creates an item of type `download` as a draft
-  (`workspaces.items.create`: one variant, no stock limit, a fixed price or
-  a buyer-chosen one in cents, checked with `priceTerms` so a page can show
-  it) or changes one whose status is still `draft` (`items.update`, the
-  content read back without its view-only keys); anything already out is
-  refused (`forbidden`). `upload_product_file` takes a public https `url`,
+  and `get_product` read the workspace's downloads and free downloads
+  (`FILE_TYPES`, one list a type, newest first), drafts included, each
+  with its `kind` (`download` or `free_download`).
+  `save_product` creates an item as a draft (`workspaces.items.create`:
+  one variant, no stock limit, a fixed price, a buyer-chosen one in cents
+  or free, checked with `priceTerms` so a page can show it): of type
+  `free-download` for a free price and `download` for any other
+  (`fileTypeFor`). It changes one whose status is still `draft`
+  (`items.update`, the content read back without its view-only keys);
+  anything already out is refused (`forbidden`). An item's type can't
+  change in Buildbase, so a price of the other kind (a download made free,
+  a free download given a price) is refused (`invalid_arguments`,
+  `crossingProblem`) with words that say to make a new product. `upload_product_file` takes a public https `url`,
   fetched by the server with every redirect checked and https only
   (`fetchLinkFile`, `canFetchLink`, at most 25 MB, the agent's link-read
   limit), or `content_base64` up to 2 MB, checks the kind of file by name

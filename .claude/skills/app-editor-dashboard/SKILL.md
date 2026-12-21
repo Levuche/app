@@ -1524,7 +1524,16 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   editor the jar is drawn with `PRODUCT_CURRENCY_SHOWN` (injected by
   `page-editor.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
   its amount form with no Buy link. Products gets a "New tip" button only
-  where the page's sections take a tip. Selling > Orders shows a fan's
+  where the page's sections take a tip, and a "New free download"
+  (`data-products-new-free`) only where Buildbase has the `free-download`
+  type: an item's type never changes, so the product sheet hands
+  Buildbase's `ItemEditor` the type through `formTypeOf`
+  (`src/lib/selling/download-files.ts`), which offers a download only fixed
+  or pay what you want and a free download only free (a mode the item
+  already has stays, so its price still shows). A price its type can't
+  take (`crossedPrice`: a download made free before free downloads had
+  their own type) gets the sheet's `crossed` line; otherwise `kind` says
+  which kind it is. Selling > Orders shows a fan's
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
@@ -1540,7 +1549,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   in `SECTION_PRICE_MODES`: Featured product and Product in a list a
   fixed price above 0 or pay what you want, Free download (`lead-magnet`,
   #365) only a free price, and never a free item limited to some
-  countries, `pickRefusal`). A Free download's card says "Free. No fee."
+  countries, `pickRefusal`). A free product is its own Buildbase type,
+  `free-download` (`FREE_DOWNLOAD_TYPE`, priced free only, no buyer-country
+  list, since the `download` type keeps one and Buildbase refuses a free
+  claim under it); a Free download takes `free-download` and still
+  `download`. A Free download's card says "Free. No fee."
   (`SaleSplit` `split.free`), links the Seller terms at `#free` and has
   no payout line; the Products table counts its claims as "people
   claimed", never subscribers. Picking
@@ -2496,7 +2509,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `[data-ready]` once all five are done. The firstProduct step also holds
   `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >
   Selling does: Buildbase's product form ("What a buyer gets") has no
-  files, so each download (`typeKey` `download`) gets a closed
+  files, so each download or free download (`givesFiles`: `typeKey`
+  `download` or `free-download`, `FILE_TYPES`) gets a closed
   `<details data-download>` row; opening it reads the item, and one
   with no `file` benefit gets "Add files to this download", which saves
   the whole item (`itemDraftOf`) plus a `file` benefit on the series

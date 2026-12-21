@@ -8,6 +8,7 @@ import {
   buildbaseSellerItems,
   changedProductBody,
   draftCheck,
+  newProductBody,
   readProductPrice,
   SellerApiError,
   slugOf,
@@ -163,4 +164,28 @@ test('a changed price keeps its id, and view-only fields aren’t sent', () => {
 test('a slug comes from the title', () => {
   assert.equal(slugOf('Pottery Guide: Vol. 2!'), 'pottery-guide-vol-2');
   assert.equal(slugOf('Crème brûlée'), 'creme-brulee');
+});
+
+test('a new product with a free price is a free download, any other a download', () => {
+  const made = (price: Parameters<typeof newProductBody>[0]['price']) =>
+    newProductBody({ title: 'Glaze chart', price });
+  assert.equal(
+    made({ mode: 'free', currency: 'usd' }).typeKey,
+    'free-download'
+  );
+  assert.deepEqual(made({ mode: 'free', currency: 'usd' }).variants, [
+    {
+      id: 'standard',
+      prices: [{ id: 'price', currency: 'usd', mode: 'free' }],
+      stock: { mode: 'none' },
+    },
+  ]);
+  assert.equal(
+    made({ mode: 'fixed', currency: 'usd', amount: 1200 }).typeKey,
+    'download'
+  );
+  assert.equal(
+    made({ mode: 'pwyw', currency: 'usd', minimum: 500 }).typeKey,
+    'download'
+  );
 });

@@ -33,7 +33,14 @@ import {
 } from '@/components/data-table/table-controls';
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
-import { DOWNLOAD_TYPE } from '@/lib/selling/download-files';
+import {
+  crossedPrice,
+  DOWNLOAD_TYPE,
+  formTypeOf,
+  FREE_DOWNLOAD_TYPE,
+  givesFiles,
+  priceModesOf,
+} from '@/lib/selling/download-files';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import {
@@ -55,11 +62,17 @@ const PRICE = CREATOR_SELLING_WORDS.price;
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
-type Open = string | 'new' | 'new-tip' | null;
+type Open = string | 'new' | 'new-tip' | 'new-free' | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
 const NEW_TIP = 'new-tip';
+/**
+ * A new free download (#365), offered once the org has the free-download
+ * item type: a free product is its own type, priced free only, since an
+ * item's type can't change and the download type never takes free here.
+ */
+const NEW_FREE = 'new-free';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -199,6 +212,16 @@ export function ProductsTable({
         />
         {canManage ? (
           <div className="flex flex-wrap gap-2">
+            {itemTypes.some((one) => one.key === FREE_DOWNLOAD_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_FREE)}
+                className={buttonClasses('outline')}
+                data-products-new-free
+              >
+                {WORDS.newFree}
+              </button>
+            ) : null}
             {itemTypes.some((one) => one.key === TIP_TYPE) ? (
               <button
                 type="button"
@@ -389,8 +412,9 @@ function ProductSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
-  const isNew = open === NEW || open === NEW_TIP;
+  const isNew = open === NEW || open === NEW_TIP || open === NEW_FREE;
   const newTip = open === NEW_TIP;
+  const newFree = open === NEW_FREE;
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
   const { itemTypes, loading: typesLoading } = useItemTypes();
@@ -402,11 +426,34 @@ function ProductSheet({
     if (!open && el.open) el.close();
   }, [open]);
 
-  const typeKey = newTip ? TIP_TYPE : isNew ? DOWNLOAD_TYPE : item?.typeKey;
-  // A new tip takes only the tip type: never another in its place.
-  const type =
+  const typeKey = newTip
+    ? TIP_TYPE
+    : newFree
+      ? FREE_DOWNLOAD_TYPE
+      : isNew
+        ? DOWNLOAD_TYPE
+        : item?.typeKey;
+  // A new tip or free download takes only its own type: never another in
+  // its place.
+  const found =
     itemTypes.find((one) => one.key === typeKey) ??
-    (isNew && !newTip ? itemTypes[0] : undefined);
+    (open === NEW ? itemTypes[0] : undefined);
+  // The form offers only the price modes the type takes (a download never
+  // free, a free download only free), keeping one the item already has.
+  // Kept as one string, so the form's type changes only when they do.
+  const has = isNew ? '' : priceModesOf(item).join(' ');
+  const type = useMemo(
+    () => (found ? formTypeOf(found, has.split(' ')) : undefined),
+    [found, has]
+  );
+  const crossed = isNew ? null : crossedPrice(item);
+  const kindLead =
+    typeKey === FREE_DOWNLOAD_TYPE
+      ? WORDS.sheet.kind.free
+      : typeKey === DOWNLOAD_TYPE &&
+          itemTypes.some((one) => one.key === FREE_DOWNLOAD_TYPE)
+        ? WORDS.sheet.kind.download
+        : null;
 
   const changed = (next: ItemView | null) => {
     onChanged();
@@ -423,7 +470,9 @@ function ProductSheet({
   const title = isNew
     ? newTip
       ? WORDS.sheet.newTipTitle
-      : WORDS.sheet.newTitle
+      : newFree
+        ? WORDS.sheet.newFreeTitle
+        : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
@@ -450,9 +499,24 @@ function ProductSheet({
           className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]"
         >
           <div className={flatEditor}>
+            {crossed ? (
+              <p
+                role="alert"
+                className="m-0 mb-4"
+                data-product-crossed={crossed}
+              >
+                {WORDS.sheet.crossed[crossed]}
+              </p>
+            ) : kindLead ? (
+              <p className={`${hint} mb-4`} data-product-kind>
+                {kindLead}
+              </p>
+            ) : null}
             {type ? (
               <ItemEditor
-                key={isNew ? NEW : id}
+                // Its own key for each kind of new product, so the form
+                // starts again for its type.
+                key={isNew ? open : id}
                 subject={workspaceId}
                 type={type}
                 item={isNew ? null : item}
@@ -505,7 +569,7 @@ function ProductSheet({
                     </>
                   )}
                 </section>
-                {item && item.typeKey === DOWNLOAD_TYPE ? (
+                {item && givesFiles(item.typeKey) ? (
                   <section className="flex flex-col gap-3" data-product-files>
                     <h3 className="text-app-body m-0 font-semibold">
                       {WORDS.sheet.files}
