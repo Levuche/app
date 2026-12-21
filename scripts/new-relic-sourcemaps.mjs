@@ -10,6 +10,12 @@
 // by its content hash, so New Relic matches a map by its file's address
 // alone and needs no release name. Source: New Relic, "Upload source maps
 // via API" (read 2026-12-02).
+//
+// A chunk whose content didn't change keeps its name from one build to the
+// next, so New Relic already holds its map and answers 409. That map is
+// there, so it counts as sent: in fifteen dev deploys (19 to 21 Dec 2026)
+// every 409 was for a chunk an earlier deploy had sent, and no chunk new
+// in a build got one. Anything else that isn't a success is still refused.
 import { readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 
@@ -64,6 +70,7 @@ const region =
 const files = await chunksWithMaps(ROOTS[0], site);
 
 let failed = 0;
+let held = 0;
 if (key && appId && /^https:\/\//.test(site) && /^\d+$/.test(appId)) {
   const endpoint = `${HOSTS[region]}/v2/applications/${appId}/sourcemaps`;
   const queue = [...files];
@@ -81,7 +88,9 @@ if (key && appId && /^https:\/\//.test(site) && /^\d+$/.test(appId)) {
         headers: { 'Api-Key': key },
         body: form,
       }).catch(() => null);
-      if (!res?.ok) {
+      if (res?.status === 409) {
+        held++;
+      } else if (!res?.ok) {
         failed++;
         console.warn(
           `New Relic refused ${file.url}: ${res?.status ?? 'no answer'}`
@@ -93,6 +102,10 @@ if (key && appId && /^https:\/\//.test(site) && /^\d+$/.test(appId)) {
   console.log(
     `Source maps sent to New Relic: ${files.length - failed} of ${files.length}.`
   );
+  if (held)
+    console.log(
+      `New Relic already had ${held} of them from an earlier deploy.`
+    );
 } else {
   console.log('New Relic source maps: not set up, so none sent.');
 }
