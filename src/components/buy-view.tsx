@@ -199,7 +199,10 @@ export function BuyView({
                   ? { notOnSale: BUYER_SELLING_WORDS.buyNote[note] }
                   : {}),
                 ...(tip
-                  ? { amount: BUYER_SELLING_WORDS.checkout.tipAmount }
+                  ? {
+                      amount: BUYER_SELLING_WORDS.checkout.tipAmount,
+                      terms: BUYER_SELLING_WORDS.checkout.tipTerms,
+                    }
                   : {}),
               }}
             />

@@ -1519,7 +1519,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
   (`BUYER_CHOOSES_TYPES`: a tip has no fixed price). Its preset
   `amounts` (minor units, `src/lib/selling/tips.ts`) must fit the
-  product's least and most: the gate `tip-amounts` ("Needs a fix") and
+  product's least and most. Creators type them as fans read them (#1280):
+  the editor's `MoneyFields` context (`src/components/settings/money.tsx`,
+  given by `moneyFor` in `page-editor.tsx` with the picked product's
+  currency) makes `ListControl` draw each one as a `MoneyControl` that
+  shows `presetTyped` ("3", "2.50", "500" for jpy) and saves
+  `presetFromTyped` in minor units, with the app's help in place of ui's
+  "In cents" line; agents still send minor units: the gate `tip-amounts` ("Needs a fix") and
   the sale card's `missing: 'tip-amounts'` both use `presetsFit`. In the
   editor the jar is drawn with `PRODUCT_CURRENCY_SHOWN` (injected by
   `page-editor.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
@@ -1533,16 +1539,30 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   already has stays, so its price still shows). A price its type can't
   take (`crossedPrice`: a download made free before free downloads had
   their own type) gets the sheet's `crossed` line; otherwise `kind` says
-  which kind it is. Selling > Orders shows a fan's
+  which kind it is, a tip included (`productKind`, #1280), and "On your
+  page" names only the sections that take that kind (`notOnPage.download`,
+  `.free`, `.tip`). Buildbase's form leaves a free download's per-buyer
+  limit empty, so the sheet saves a free download with none once more
+  with `perBuyerLimit: 1` after each create or save (`withFreeLimit`,
+  `useSaveItem`; docs/SELLING.md, #1279); one made before gets it on its
+  next Save. The table shows only loading rows before its first answer:
+  `TablePagination loading` hides "No products" under them (#1280). Selling > Orders shows a fan's
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
-  old price, saving line, checkout elsewhere). At its top, `ProductPicker`
-  (`product-picker.tsx`, `data-product-picker`: owners-pick, loading,
+  old price, saving line, checkout elsewhere). At its top, `SellingPanel`
+  (`selling-panel.tsx`, #1280) reads the product list and the sale card in
+  one server action, `readSellingPanel`, side by side: two server actions
+  from one page run one after the other, so reading them apart showed
+  "Getting your products…" twice for about ten seconds and the sale card's
+  line stayed under the picker. One loading line (`data-product-picker=
+"loading"`) shows until both are in; after a new pick the card reads its
+  own (`readSaleCard`, "Checking this product…"). `ProductPicker`
+  (`product-picker.tsx`, `data-product-picker`: owners-pick,
   cant-check with Try again, none with Start selling, list) lists the
-  page's own products from Buildbase (`listProducts`, reading
+  page's own products from Buildbase (`listProducts`/`productsFor`, reading
   `workspaces.items.list` through `SellingSources.items`, filtered by
   `pageProducts` in `src/lib/selling/products.ts`: this workspace's,
   of a type in `SECTION_ITEM_TYPES`, with a price mode the section takes
@@ -1567,8 +1587,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   yet", "· added by your assistant" for ids in `addedByAgents`,
   `data-sale-note`) until a product is picked, and `pageBlocks` draws it
   only in the editor, with the picked product's price
-  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet": live pages, the
-  preview and preview links leave it out until #189 and #190.
+  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet", and on a live page
+  while on sale. `PagePreview` (Home, Publish, Brand) draws every selling
+  section too (`pageBlocks(…, { preview: true, sales })`, #1280): before,
+  a page of a profile and selling sections previewed as the profile alone.
+  Home and Publish pass the live version's pinned presses
+  (`previewSales`), so those read at their prices; the rest "Not on sale
+  yet". Preview links leave them out until on sale.
   Under the picker, `SaleCard` (`sale-card.tsx`, keyed by the picked item,
   `data-sale-card`: loading, missing, ready, confirmed, stale) is the sale
   card (#189, SaleCardFlow version B, the owner's pick): `readSaleCard`

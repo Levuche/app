@@ -254,6 +254,16 @@ export const CREATOR_SELLING_WORDS = {
     tip: {
       name: 'Tip jar',
       hint: 'Fans tip you an amount they choose',
+      /**
+       * The Amounts setting's help in the editor (#1280): typed as fans
+       * read them, kept in the currency's smallest unit behind the scenes.
+       */
+      amountsHelp: (currency: string | null) =>
+        currency
+          ? `Type each amount as fans read it, like 3 or 2.50, in ${currency}, the product’s currency.`
+          : 'Type each amount as fans read it, like 3 or 2.50. The currency comes from the product you pick.',
+      /** An amount box with something that isn't an amount of that currency. */
+      amountProblem: 'Type an amount, like 3 or 2.50.',
     },
     /**
      * Before the sale card comes (#186): a selling section is listed but
@@ -634,6 +644,8 @@ export const CREATOR_SELLING_WORDS = {
         download:
           'Sold for a price. To give a download away for a name and email, make a New free download instead: a product can’t switch between the two later.',
         free: 'Given away for a name and email, in a Free download section of your page. A free download stays free: to sell one, make a New product.',
+        /** A tip (#1280): what fans see, as New free download has its line. */
+        tip: 'Fans choose what to pay, with an optional private message, in a Tip jar section of your page.',
       },
       /** A price its kind of product can't take (#365), and what to do. */
       crossed: {
@@ -650,8 +662,16 @@ export const CREATOR_SELLING_WORDS = {
       loading: 'Loading…',
       cantLoad: 'Can’t show this product right now. Try again in a moment.',
       onPage: 'On your page',
-      notOnPage:
-        'Not on your page yet. Add a Featured product, Product list or Free download section in the editor and pick it there.',
+      /**
+       * Not in any section yet (#1280): the sections that take this kind of
+       * product, by their names in the editor.
+       */
+      notOnPage: {
+        download:
+          'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
+        free: 'Not on your page yet. Add a Free download section in the editor and pick it there.',
+        tip: 'Not on your page yet. Add a Tip jar section in the editor and pick it there.',
+      },
       openEditor: 'Open the editor',
       saved: 'Saved',
       deleted: 'Product deleted',
@@ -820,6 +840,8 @@ export const CREATOR_SELLING_WORDS = {
      * The product picker in a selling section's settings (#188). Not on a
      * board yet; says only what's true today.
      */
+    /** The sale card read again after a new pick (#1280). */
+    cardLoading: 'Checking this product…',
     picker: {
       choose: 'Pick a product',
       loading: 'Getting your products…',
@@ -1118,6 +1140,11 @@ export const BUYER_SELLING_WORDS = {
      * {currency} placeholder, which ui fills in.
      */
     tipAmount: 'Your tip ({currency})',
+    /**
+     * A tip's legal line above its button (#1280), in place of ui's "By
+     * buying, …". Keeps ui's {seller}, {terms} and {refund} placeholders.
+     */
+    tipTerms: 'By tipping, you agree to {seller}’s {terms} and {refund}.',
     /**
      * The fan's optional private message with a tip (#361). ui adds
      * "(optional)" to the label and "Up to N characters." under it.

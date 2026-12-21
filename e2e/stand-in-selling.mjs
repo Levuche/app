@@ -75,6 +75,8 @@
 //   want instead (#357), and retires the old one as a new amount does.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
 //   item with amount 0 is typeKey free-download unless given one (#365).
+//   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
+//   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
@@ -99,10 +101,12 @@
 //   own return address, the page's /order, with `order` and `token` added.
 //
 // A free price (amount 0) is claimed at once (#365): the order completes
-// with no checkout page. A second claim of the same free variant by the
-// same email is refused, 422 CHECKOUT_REFUSED with the problem code
+// with no checkout page. When the variant has a per-buyer limit
+// (`stock.perBuyerLimit`), a claim by an email that already holds that many
+// is refused, 422 CHECKOUT_REFUSED with the problem code
 // CLAIMED_AGAIN_PROBLEM [dev check #366: Buildbase's docs don't name it
-// yet]; only a hash of the email is kept for it.
+// yet]; only a hash of the email is kept for it. With no limit the same
+// email claims again and again, as Buildbase let it on dev (#1279).
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
@@ -284,8 +288,11 @@ export function createSelling({
   const limited = { all: false, workspaces: new Set() };
   /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
   const limitedAddresses = new Set();
-  /** Free claims made: item, variant and a hash of the email, never it. */
-  const claims = new Set();
+  /**
+   * Free claims made, counted by item, variant and a hash of the email,
+   * never the email.
+   */
+  const claims = new Map();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
   const iso = () => now().toISOString();
@@ -457,6 +464,9 @@ export function createSelling({
       : hex24(`item:${workspaceId}:${randomBytes(8).toString('hex')}`);
     const currency = given.currency ?? 'usd';
     const at = iso();
+    const typeKey =
+      given.typeKey ??
+      (given.amount === 0 && !given.pwyw ? 'free-download' : 'download');
     const item = {
       _id: id,
       title: given.title ?? 'Test product',
@@ -472,9 +482,7 @@ export function createSelling({
       data: {},
       // A free price is a free download, its own type (#365), unless a
       // test gives another.
-      typeKey:
-        given.typeKey ??
-        (given.amount === 0 && !given.pwyw ? 'free-download' : 'download'),
+      typeKey,
       typeVersion: 1,
       seller: sellerRef(workspaceId),
       status: 'published',
@@ -483,6 +491,9 @@ export function createSelling({
       benefits: [{ id: 'file', kind: 'file', title: 'Files' }],
       restricted: false,
     };
+    // One claim per buyer on a new free download, as the app makes them
+    // (#1279); changeItem sets or takes off another.
+    if (typeKey === 'free-download') item.variants[0].stock.perBuyerLimit = 1;
     items.set(id, { workspaceId, state: 'on_sale', content: 'file', item });
     return id;
   }
@@ -517,6 +528,9 @@ export function createSelling({
       );
     }
     if (given.stock !== undefined) variant.stock.available = given.stock;
+    if (given.perBuyerLimit === null) delete variant.stock.perBuyerLimit;
+    else if (Number.isInteger(given.perBuyerLimit) && given.perBuyerLimit > 0)
+      variant.stock.perBuyerLimit = given.perBuyerLimit;
     if (given.state !== undefined) {
       entry.state = given.state;
       if (given.state === 'sold_out') variant.stock.available = 0;
@@ -674,7 +688,8 @@ export function createSelling({
             .update(body.email.trim().toLowerCase())
             .digest('hex')}`
         : null;
-    if (claim && claims.has(claim))
+    const limit = variant.stock.perBuyerLimit;
+    if (claim && limit && (claims.get(claim) ?? 0) >= limit)
       return refusal(422, 'CHECKOUT_REFUSED', 'Already claimed', [
         {
           path: 'variantId',
@@ -682,7 +697,7 @@ export function createSelling({
           message: 'This buyer already claimed it',
         },
       ]);
-    if (claim) claims.add(claim);
+    if (claim) claims.set(claim, (claims.get(claim) ?? 0) + 1);
 
     variant.stock.available -= quantity;
     const order = newOrder(

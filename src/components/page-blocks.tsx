@@ -454,10 +454,9 @@ function drawReady(
   if (block.missing.length)
     return unfinished?.({ id: block.id, missing: block.missing });
   if (isSellingBlock(block.type)) {
+    // Only what pageBlocks passes: a live page's sales, or a preview's.
     const sale =
-      forVisitors && sales && Object.hasOwn(sales, block.id)
-        ? sales[block.id]
-        : null;
+      sales && Object.hasOwn(sales, block.id) ? sales[block.id] : null;
     if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
     if (block.type === 'pack-row')
       return (
@@ -566,6 +565,7 @@ export function pageBlocks(
     sales,
     privacy,
     pictures,
+    preview = false,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -604,12 +604,23 @@ export function pageBlocks(
      * live page. Left out, pictures draw as saved.
      */
     pictures?: ReadonlyMap<string, PictureSize>;
+    /**
+     * A small preview of the page (PagePreview, #1280): every selling
+     * section is drawn, on sale at its price when `sales` has it, else as
+     * "Not on sale yet", where a plain drawing would leave them all out.
+     */
+    preview?: boolean;
   } = {}
 ): PageBlock[] {
+  const shownSales = forVisitors || preview ? sales : undefined;
   return readyBlocks(
     blocks,
     Boolean(unfinished),
-    saleIds(forVisitors, sales)
+    preview
+      ? new Set(
+          blocks.filter((one) => isSellingBlock(one.type)).map((one) => one.id)
+        )
+      : saleIds(forVisitors, sales)
   ).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
     if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
@@ -618,7 +629,7 @@ export function pageBlocks(
       unfinished,
       forVisitors,
       forms,
-      sales,
+      shownSales,
       privacy
     );
     return [
@@ -687,7 +698,7 @@ export function pageOverlaySheets(
             undefined,
             forVisitors,
             forms,
-            sales,
+            forVisitors ? sales : undefined,
             privacy
           )}
         </div>

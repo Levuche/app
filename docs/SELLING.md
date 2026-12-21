@@ -115,3 +115,36 @@ Buildbase console; agents never change webhooks.
    `https://app.levuche.com/api/webhooks/buildbase`.
 
 Until the events are added, nothing is sent and nothing changes.
+
+## Free downloads: one claim per buyer (#1279)
+
+A free download's variant carries Buildbase's per-buyer limit,
+`stock.perBuyerLimit` (the `free-download` item type allows it). Without
+it, Buildbase lets one email claim the same free download again and
+again: on dev, one guest email made two complete free orders.
+
+- **Made by an agent** (`save_product`): `newProductBody` gives a free
+  download `stock: { mode: 'none', perBuyerLimit: 1 }`
+  (`FREE_PER_BUYER_LIMIT`, `stockFor` in `src/lib/selling/seller-items.ts`);
+  a paid download keeps `{ mode: 'none' }`. `changedProductBody` adds the
+  limit to every variant of a free download that has none
+  (`withFreeLimit`), so an agent's next change fixes an older one.
+- **Made in Products** (Buildbase's product form, `ItemEditor`): the form
+  leaves the limit empty, so after each create or save the Products sheet
+  saves a free download that has none once more with one claim per buyer
+  (`useSaveItem`, the same `withFreeLimit`). A limit the creator set stays.
+- **Free downloads made before this fix have no limit.** Nothing is
+  changed on its own: the creator (or an owner on their behalf) opens the
+  product in Selling > Products and presses Save, and the limit is added.
+  An agent's `save_product` change does the same.
+- **The claim page** answers a repeat claim with "You’ve already claimed
+  this. Check your email for the link…" and never a payment page.
+  `checkoutRefusal(status, code, problems, claim)` reads, on a claim,
+  any of `CLAIMED_AGAIN_PROBLEMS`, a limit-style code or problem
+  (`LIMIT_LIKE`: per buyer, buyer limit, limit reached, already claimed)
+  or a 409 no other code explains as `claimed-already`. Buildbase's exact
+  code isn't documented: it is to be recorded from the dev check in #366,
+  then added to `CLAIMED_AGAIN_PROBLEMS`.
+- The stand-in (`e2e/stand-in-selling.mjs`) refuses a claim only past the
+  variant's `perBuyerLimit`, as Buildbase does; a new free download made
+  there has 1, and `perBuyerLimit: null` on `/e2e/item` takes it off.

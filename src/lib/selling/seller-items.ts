@@ -12,7 +12,7 @@
  * Plain TypeScript with only type imports from the app, so node's test
  * runner loads it.
  */
-import { fileTypeFor } from './download-files.ts';
+import { FREE_DOWNLOAD_TYPE, fileTypeFor } from './download-files.ts';
 import type { LiveItem } from './gates.ts';
 import { priceTerms, readLivePrice } from './price-terms.ts';
 
@@ -208,17 +208,60 @@ export function slugOf(title: string): string {
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
+ * How many times one buyer (a signed-in person, or a guest's email) may
+ * claim a free download (#1279). Buildbase holds a variant to its
+ * `stock.perBuyerLimit`; with none, one email could claim again and again.
+ */
+export const FREE_PER_BUYER_LIMIT = 1;
+
+/**
+ * A variant's stock for an item of this type: a free download is held to
+ * one claim per buyer, anything else has no limit.
+ */
+export function stockFor(typeKey: string): Fields {
+  return typeKey === FREE_DOWNLOAD_TYPE
+    ? { mode: 'none', perBuyerLimit: FREE_PER_BUYER_LIMIT }
+    : { mode: 'none' };
+}
+
+/**
+ * The item's variants with the one-per-buyer limit on every variant of a
+ * free download that has none (#1279), or null when nothing changes. A
+ * limit the seller set stays as it is.
+ */
+export function withFreeLimit(item: Fields): Fields[] | null {
+  if (item.typeKey !== FREE_DOWNLOAD_TYPE) return null;
+  const variants = Array.isArray(item.variants)
+    ? item.variants.filter(isRecord)
+    : [];
+  let changed = false;
+  const next = variants.map((variant) => {
+    const stock = isRecord(variant.stock) ? variant.stock : { mode: 'none' };
+    if (typeof stock.perBuyerLimit === 'number' && stock.perBuyerLimit > 0)
+      return variant;
+    changed = true;
+    return {
+      ...variant,
+      stock: { ...stock, perBuyerLimit: FREE_PER_BUYER_LIMIT },
+    };
+  });
+  return changed ? next : null;
+}
+
+/**
  * A new download's content for workspaces.items.create: its words, one
  * variant with no stock limit and one price. A free price makes it a
  * `free-download`, any other a `download` (fileTypeFor): an item's type
- * can't change later. No benefit yet: its files come with
- * prepare_release (download-files.ts withFiles).
+ * can't change later. A free download's variant takes one claim per buyer
+ * (stockFor). No benefit yet: its files come with prepare_release
+ * (download-files.ts withFiles).
  */
 export function newProductBody(
   fields: ProductFields & { title: string; price: ProductPrice }
 ): Fields {
+  const typeKey = fileTypeFor(fields.price.mode);
   return {
-    typeKey: fileTypeFor(fields.price.mode),
+    typeKey,
     title: fields.title,
     slug: fields.slug ?? slugOf(fields.title),
     ...(fields.summary !== undefined ? { summary: fields.summary } : {}),
@@ -229,7 +272,7 @@ export function newProductBody(
       {
         id: VARIANT_ID,
         prices: [buildbasePrice(fields.price, PRICE_ID)],
-        stock: { mode: 'none' },
+        stock: stockFor(typeKey),
       },
     ],
   };
@@ -246,7 +289,10 @@ export function editableContent(item: Fields): Fields {
  * A draft item's content with the agent's changes, for
  * workspaces.items.update: the words it sent, and its price on the first
  * price of the first variant (kept under that price's id, so a section
- * that names it still does). Everything else stays as the seller left it.
+ * that names it still does). A free download's variants also get the
+ * one-per-buyer limit when they have none (withFreeLimit, #1279), so one
+ * made before the limit gets it on its next change. Everything else stays
+ * as the seller left it.
  */
 export function changedProductBody(
   item: Fields,
@@ -264,7 +310,7 @@ export function changedProductBody(
         {
           id: VARIANT_ID,
           prices: [buildbasePrice(fields.price, PRICE_ID)],
-          stock: { mode: 'none' },
+          stock: stockFor(typeof item.typeKey === 'string' ? item.typeKey : ''),
         },
       ];
     else {
@@ -285,6 +331,8 @@ export function changedProductBody(
       ];
     }
   }
+  const limited = withFreeLimit({ ...content, typeKey: item.typeKey });
+  if (limited) content.variants = limited;
   return content;
 }
 

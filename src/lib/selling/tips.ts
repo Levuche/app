@@ -22,8 +22,10 @@ import type { OrderStanding } from './order.ts';
 import {
   amountFits,
   amountTyped,
+  minorDigits,
   type PriceTerms,
   termsOf,
+  typedAmount,
 } from './price-terms.ts';
 
 /** Buildbase's item type for a tip (#362, made by the owner). */
@@ -56,6 +58,30 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function presetAmounts(props: unknown): readonly unknown[] {
   const amounts = isRecord(props) ? props.amounts : undefined;
   return Array.isArray(amounts) ? amounts : DEFAULT_TIP_AMOUNTS;
+}
+
+/**
+ * A preset amount as a creator types it in the editor (#1280), from the
+ * minor units it is saved in: 3 for 300 cents, 2.50 for 250, 500 for ¥500
+ * (the currency's own minor digits, minorDigits). Anything that isn't a
+ * whole number of minor units shows as it is, so it can be fixed.
+ */
+export function presetTyped(amount: unknown, currency: string): string {
+  if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0)
+    return amount === undefined || amount === null ? '' : String(amount);
+  const typed = amountTyped(amount, currency);
+  const digits = minorDigits(currency);
+  return digits && amount % 10 ** digits === 0
+    ? String(amount / 10 ** digits)
+    : typed;
+}
+
+/**
+ * What a creator typed for a preset, in the minor units it is saved in, or
+ * null when it isn't an amount of that currency ("2.505" for dollars).
+ */
+export function presetFromTyped(text: string, currency: string): number | null {
+  return typedAmount(text, currency);
 }
 
 /** A whole number of minor units above 0. */

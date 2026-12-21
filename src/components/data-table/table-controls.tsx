@@ -131,6 +131,7 @@ export function TablePagination<T>({
   shown,
   noun,
   href,
+  loading = false,
 }: {
   base?: string;
   query: TableQuery;
@@ -138,7 +139,13 @@ export function TablePagination<T>({
   shown: TablePage<T>;
   /** Plural, as in "of 45 showcases". */
   noun: string;
+  /**
+   * The rows are still loading: no count yet, so "No products" never shows
+   * under the loading rows (#1280).
+   */
+  loading?: boolean;
 }) {
+  if (loading) return null;
   const to = hrefOf(base, query, href);
   const step = (page: number, text: string, rel: 'prev' | 'next') =>
     page < 1 || page > shown.pages ? (

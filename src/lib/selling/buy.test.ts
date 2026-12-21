@@ -14,6 +14,7 @@ import {
   checkoutRefusal,
   claimEmailKey,
   CLAIMED_AGAIN_PROBLEMS,
+  previewSales,
   honeypotFilled,
   HONEYPOT_FIELD,
   isClaim,
@@ -357,4 +358,68 @@ test('the same email claiming again reads as claimed already (#365)', () => {
     checkoutRefusal(422, 'CHECKOUT_REFUSED', [{ path: 'email', code: 'x' }]),
     'email'
   );
+});
+
+test('on a claim, a limit-style refusal or an unexplained 409 reads as claimed already (#1279)', () => {
+  for (const [status, code, problems] of [
+    [409, 'PER_BUYER_LIMIT', []],
+    [409, 'BUYER_LIMIT_REACHED', []],
+    [422, 'LIMIT_REACHED', []],
+    [409, 'CONFLICT', []],
+    [409, null, []],
+    [422, 'CHECKOUT_REFUSED', [{ path: 'quantity', code: 'per_buyer_max' }]],
+    [422, 'CHECKOUT_REFUSED', [{ code: 'already_claimed' }]],
+  ] as const)
+    assert.equal(
+      checkoutRefusal(status, code, problems, true),
+      'claimed-already',
+      `${status} ${code}`
+    );
+  // The codes that say something else still do, on a claim too.
+  assert.equal(checkoutRefusal(409, 'OUT_OF_STOCK', [], true), 'sold-out');
+  assert.equal(
+    checkoutRefusal(409, 'SELLER_CANNOT_SELL', [], true),
+    'not-taking-orders'
+  );
+  assert.equal(checkoutRefusal(429, 'RATE_LIMITED', [], true), 'busy');
+  // A paid checkout's 409 is no claim: a busy-style answer, as before.
+  assert.equal(checkoutRefusal(409, 'CONFLICT'), 'failed');
+  assert.equal(checkoutRefusal(409, 'PER_BUYER_LIMIT'), 'failed');
+});
+
+test('a page preview draws each pinned sale at its confirmed price, linking nowhere (#1280)', () => {
+  const card = {
+    itemId: 'i',
+    variantId: 'v',
+    priceId: 'p',
+    currency: 'usd',
+    typeKey: 'download',
+  };
+  assert.deepEqual(
+    previewSales([
+      { ...card, blockId: 'a', amount: 900 },
+      {
+        ...card,
+        blockId: 'b',
+        typeKey: 'tip',
+        amount: 300,
+        priceMode: 'pwyw',
+        minimum: 300,
+        suggested: 500,
+        maximum: null,
+      },
+    ]),
+    {
+      a: { amount: 900, currency: 'usd', buyHref: '#' },
+      b: {
+        amount: 300,
+        currency: 'usd',
+        buyHref: '#',
+        priceMode: 'pwyw',
+        minimum: 300,
+        maximum: null,
+      },
+    }
+  );
+  assert.deepEqual(previewSales([]), {});
 });

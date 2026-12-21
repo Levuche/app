@@ -1,7 +1,7 @@
 'use client';
 
 import type { SettingField } from '@levuche/ui';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -12,6 +12,7 @@ import {
 import { buttonClasses } from '@/lib/button';
 import { listItemSummary, moveItem, openAfterMove } from '@/lib/list-summary';
 import { SettingControl, SettingsFields } from '../settings-fields';
+import { MoneyControl, MoneyFields } from './money';
 import { describedBy, partIds, type ControlProps } from './parts';
 import { Tip } from '@/components/app-ui/tooltip';
 
@@ -43,6 +44,13 @@ export function ListControl({
   const items = Array.isArray(value) ? (value as unknown[]) : [];
   const itemLabel = list.itemLabel ?? 'Item';
   const named = itemLabel.toLowerCase();
+  // Amounts of money, typed as people read them (#1280).
+  const moneyFields = useContext(MoneyFields);
+  const money =
+    moneyFields && !list.fields && moneyFields.paths.includes(path)
+      ? moneyFields
+      : null;
+  const help = money ? money.help : field.help;
   const full = list.max !== undefined && items.length >= list.max;
   const [open, setOpen] = useState<number | null>(null);
   const [said, setSaid] = useState('');
@@ -112,9 +120,9 @@ export function ListControl({
           <span className="text-lv-text-2 font-normal"> (needed)</span>
         ) : null}
       </legend>
-      {field.help ? (
+      {help ? (
         <p id={partIds(id).help} className="text-lv-text-2 text-app-small m-0">
-          {field.help}
+          {help}
         </p>
       ) : null}
       {items.length === 0 ? (
@@ -131,17 +139,29 @@ export function ListControl({
             return (
               <li key={i} className="flex items-end gap-1">
                 <div data-setting={`${path}.${i}`} className="min-w-0 flex-1">
-                  <SettingControl
-                    field={{
-                      name: String(i),
-                      label: `${itemLabel} ${i + 1}`,
-                      type: list.of ?? 'text',
-                    }}
-                    value={item}
-                    disabled={disabled}
-                    path={`${path}.${i}`}
-                    onChange={onItem}
-                  />
+                  {money ? (
+                    <MoneyControl
+                      key={money.currency ?? ''}
+                      label={`${itemLabel} ${i + 1}`}
+                      value={item}
+                      currency={money.currency}
+                      problem={money.problem}
+                      disabled={disabled}
+                      onChange={onItem}
+                    />
+                  ) : (
+                    <SettingControl
+                      field={{
+                        name: String(i),
+                        label: `${itemLabel} ${i + 1}`,
+                        type: list.of ?? 'text',
+                      }}
+                      value={item}
+                      disabled={disabled}
+                      path={`${path}.${i}`}
+                      onChange={onItem}
+                    />
+                  )}
                 </div>
                 <Tip label="Remove">
                   <button
