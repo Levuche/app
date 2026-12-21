@@ -54,9 +54,10 @@ function run(chunks: string[], answers: Record<string, number>) {
       cwd: dir,
       encoding: 'utf8',
       env: {
-        PATH: process.env.PATH,
+        ...process.env,
         NEW_RELIC_USER_API_KEY: 'made-up-key',
         NEXT_PUBLIC_NEW_RELIC_APP_ID: '123',
+        NEXT_PUBLIC_NEW_RELIC_REGION: '',
         NR_ANSWERS: JSON.stringify(answers),
       },
     }
