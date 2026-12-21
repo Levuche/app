@@ -107,6 +107,14 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Worker's deploy with error 10089 and the Worker keeps its last version.
    It is on in the Levuche account.
 
+## Bots and floods
+
+The free Cloudflare settings that keep bots and floods off `levuche.page`
+and `levuche.com` (AI crawler policies, one rate limiting rule a zone, why
+Bot Fight Mode stays off on `levuche.com`), the check to run after changing
+them, and what to do when one page is attacked are in [BOTS.md](BOTS.md).
+The owner sets them in the dashboard; no deploy does.
+
 ## Own domains (Cloudflare for SaaS)
 
 Creators' own domains (#31, #592) reach the sites Worker as Cloudflare for
@@ -840,3 +848,43 @@ limit Images refuses new copies (error 9422) without charging, and the route
 sends the original with `X-Picture-Copy: original` and an hour's browser
 cache, so pages still work and get small copies again next month. Moving to
 the paid Images plan is the owner's call.
+
+## Running cost (#549)
+
+**Where to read it.** `/staff/cost` (the Team menu's Running cost) shows
+this month so far and last month: each part Cloudflare bills, what's
+included in Workers Paid, the cost past that, the total, and the cost for
+each million people's visits. It reads Cloudflare's GraphQL Analytics API
+and Analytics Engine with the page stats token (`CF_ANALYTICS_TOKEN`,
+Account Analytics Read), and visits and own domains from D1. The numbers
+are the whole Cloudflare account, dev included. A part Cloudflare can't
+answer shows "Can't read", and the total then says "at least".
+
+The prices are in `src/lib/running-cost.ts` (`PRICES`), as read from
+Cloudflare's pricing pages on the date in `PRICES.checked`. When Cloudflare
+changes a price, change it there and the date with it. CPU time is an
+estimate (each Worker's typical request times its requests), since the API
+gives no CPU total; Cloudflare's Billing page has the exact figure.
+
+**Budget alert.** The owner sets it once: Manage Account > Billing >
+Billable Usage > **Create budget alert**, with a dollar amount for the
+month's usage-based spend across every product (Cloudflare, "Budget
+alerts"). It sends one email when spend passes it, and blocks nothing.
+Billing > **Spend limits** can also cap Workers' request and CPU charges
+and email at chosen steps; leave its "Block usage" off, since a block
+takes every creator page down. Write the amounts chosen here:
+
+| Alert | Amount | Set on | By  |
+| ----- | ------ | ------ | --- |
+
+**Logs.** Workers Logs are billed by size since 1 Dec 2026: 50 GB a month
+included on Workers Paid, then $0.25 a GB, plus storage past 10 GB-month
+(Cloudflare, "Observability pricing"). Both Workers keep console output
+but no invocation logs (`wrangler.jsonc`, `sites/wrangler.jsonc`), so
+pictures and fonts don't add a log line each. The staff view can't read log
+volume; Cloudflare's Billing page has it.
+
+**Emails and the contract.** Form answers each send an email through
+Buildbase; counting them per page is #539. The Cloudflare pages read for
+this name no traffic at which Cloudflare asks for an Enterprise contract;
+if it asks, the owner talks to them.

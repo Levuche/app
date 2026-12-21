@@ -48,7 +48,9 @@
  *   (saleCard.free), the free-countries gate, the claim page's words
  *   (BUYER_SELLING_WORDS.claim, buyNote.claimedAlready) and the products
  *   table's claims count (productsTable.claimed). A claim is never
- *   called a subscriber.
+ *   called a subscriber. Added with the free-download type (Dec 21): New
+ *   free download (productsTable.newFree, sheet.newFreeTitle) and the
+ *   sheet's kind and crossed-price lines (sheet.kind, sheet.crossed).
  * - Not on a board, added for tips (#361): the Tip jar's name and hint
  *   (section.tip), its Needs a fix line (needsAFix 'tip-amounts'), the sale
  *   card's tip lines (saleCard.tipFacts, tipTermsHeading,
@@ -582,6 +584,8 @@ export const CREATOR_SELLING_WORDS = {
     newProduct: 'New product',
     /** Shown when the page's selling has a tip product type (#361). */
     newTip: 'New tip',
+    /** Shown when the page's selling has a free download type (#365). */
+    newFree: 'New free download',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -624,6 +628,22 @@ export const CREATOR_SELLING_WORDS = {
       close: 'Close',
       newTitle: 'New product',
       newTipTitle: 'New tip',
+      newFreeTitle: 'New free download',
+      /**
+       * What kind of product the sheet holds (#365): a download and a free
+       * download are kinds of their own, and one never becomes the other.
+       */
+      kind: {
+        download:
+          'Sold for a price. To give a download away for a name and email, make a New free download instead: a product can’t switch between the two later.',
+        free: 'Given away for a name and email, in a Free download section of your page. A free download stays free: to sell one, make a New product.',
+      },
+      /** A price its kind of product can't take (#365), and what to do. */
+      crossed: {
+        'free-download':
+          'This download has a free price, but a download can’t be given away: people in some countries can’t get it. Make a New free download to give it away, and give this one a price or delete it.',
+        paid: 'A free download can’t have a price. To sell this, make a New product with a price.',
+      },
       files: 'Files buyers download',
       filesLead:
         'Upload the files, then publish them. Buyers get them on their order page.',

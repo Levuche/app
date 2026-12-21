@@ -3,9 +3,10 @@
 // with their accounts, move them along the work, and list them. Only
 // someone on the team (src/lib/staff.ts, checked again on every call from
 // their Buildbase profile) gets anything. Every change is in the lead's
-// history as made by an agent, with the client's id. An agent is refused
-// the statuses only a person sets (messaged, replied, declined, do not
-// contact), so it can never mark a creator as messaged.
+// history as made by an agent, with the client's id. An agent may mark a
+// lead messaged once its DM has gone out, saying where it went (owner's
+// decision, 21 Dec 2026); it is refused the statuses only a person sets
+// (replied, declined, do not contact).
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import type { McpToolContext } from '@buildbase/sdk/mcp';
 import {
@@ -410,7 +411,7 @@ export const addLeadAccountTool = defineMcpTool<never, AgentContext>({
 export const setLeadStatusTool = defineMcpTool<never, AgentContext>({
   name: 'set_lead_status',
   title: 'Move a lead to a new status (Levuche team only)',
-  description: `Levuche team only. Moves a lead along the work: researched, qualified, page_created, page_ready, showcase_ready, or to rejected, on_hold (with a reason, and look_again_on if you like) or not_reachable. Only the next steps from its status are allowed. An agent can never set ${PERSON_ONLY.join(', ')}: only a team member does, by hand, because only a person sends messages. claimed and expired come from the showcase itself.`,
+  description: `Levuche team only. Moves a lead along the work: researched, qualified, page_created, page_ready, showcase_ready, messaged, or to rejected, on_hold (with a reason, and look_again_on if you like) or not_reachable. Only the next steps from its status are allowed. Set messaged only after the DM to the creator has really gone out, never before or for a message you only drafted, with a reason saying where it went (the platform and the team account it was sent from); it records the time as the lead's last contact. An agent can never set ${PERSON_ONLY.join(', ')}: only a team member does, by hand. claimed and expired come from the showcase itself.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -421,7 +422,8 @@ export const setLeadStatusTool = defineMcpTool<never, AgentContext>({
       },
       reason: {
         type: 'string',
-        description: 'Why. Needed for rejected and on_hold.',
+        description:
+          'Why. Needed for rejected and on_hold; for messaged, where the DM went (platform and the account it was sent from).',
       },
       look_again_on: {
         type: 'string',

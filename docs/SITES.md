@@ -454,6 +454,16 @@ selling page can't publish without that email.
 
 ### Free claims (#365)
 
+A free product is its own Buildbase item type, `free-download` (the
+owner's call of Dec 21): priced free only, with no buyer-country list,
+delivering files and a thank-you message. The `download` type keeps its
+country list (left out VAT areas, #821), and Buildbase refuses a free
+claim under one, so a free price is never made on a download: Products'
+New free download and `save_product` with a free price make a
+`free-download` (`fileTypeFor` in `src/lib/selling/download-files.ts`).
+A Free download section takes `free-download` items first and still
+`download` (`SECTION_ITEM_TYPES`), guarded by the `free-countries` gate.
+
 A Free download section (`lead-magnet`) with a free product on sale links
 to the same `<page>/buy/<section id>`, drawn in claim mode: "Free" in place
 of a price, name and email, Get it free, no amount, no refund line and no

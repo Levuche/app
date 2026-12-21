@@ -1,7 +1,8 @@
 // The lead dashboard's agent tools against a local D1 with the real
 // migrations: only the Levuche team gets anything (G1), duplicates are
-// refused with the existing lead (A9), and an agent can never set the
-// statuses only a person sets (B5). Run with `npm test`. Made-up data only.
+// refused with the existing lead (A9), an agent marks a lead messaged only
+// with where the DM went, and never sets the statuses only a person sets
+// (B5). Run with `npm test`. Made-up data only.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -157,7 +158,7 @@ test('A9, A10: an agent researches a batch without saving anyone twice', async (
   );
 });
 
-test('B1, B5: an agent moves the work along but never marks a message', async () => {
+test('B1, B5: an agent moves the work along and marks the DM it sent', async () => {
   const [{ id }] = (await run(findLeadTool, { queries: ['tool creator'] }))
     .leads as { id: string }[];
   for (const status of [
@@ -170,7 +171,7 @@ test('B1, B5: an agent moves the work along but never marks a message', async ()
       (await run(setLeadStatusTool, { lead_id: id, status })).status,
       status
     );
-  for (const status of ['messaged', 'replied', 'declined', 'do_not_contact'])
+  for (const status of ['replied', 'declined', 'do_not_contact'])
     await refused(
       run(setLeadStatusTool, { lead_id: id, status, reason: 'any reason' }),
       'not_allowed',
@@ -180,11 +181,53 @@ test('B1, B5: an agent moves the work along but never marks a message', async ()
     run(setLeadStatusTool, { lead_id: id, status: 'claimed' }),
     'not_allowed'
   );
+  // Messaged without saying where the DM went: refused, nothing moves.
+  await refused(
+    run(setLeadStatusTool, { lead_id: id, status: 'messaged' }),
+    'not_allowed',
+    /Say where the message went/
+  );
   assert.equal((await getLead(db, id))?.lead.status, 'showcase_ready');
   const ready = await run(listLeadsTool, { view: 'ready-not-messaged' });
   assert.deepEqual(
     (ready.leads as { lead_id: string }[]).map((l) => l.lead_id),
     [id]
+  );
+  const sent = await run(setLeadStatusTool, {
+    lead_id: id,
+    status: 'messaged',
+    reason: 'Instagram DM from team_account',
+  });
+  assert.equal(sent.status, 'messaged');
+  assert.deepEqual(sent.next_allowed, ['on_hold']);
+  const detail = await getLead(db, id);
+  assert.equal(detail?.lead.status, 'messaged');
+  assert.ok(detail?.lead.lastContactedAt);
+  const [move] = detail!.events.filter((e) => e.type === 'status');
+  assert.equal(move.toValue, 'messaged');
+  assert.equal(move.via, 'agent');
+  assert.equal(move.clientId, 'client-9');
+  assert.equal(move.note, 'Instagram DM from team_account');
+  // Marked twice (a retry): refused, the first mark stands.
+  await refused(
+    run(setLeadStatusTool, {
+      lead_id: id,
+      status: 'messaged',
+      reason: 'Instagram DM from team_account',
+    }),
+    'not_allowed',
+    /already Messaged/
+  );
+  // What the creator answers stays a team member's to set.
+  await refused(
+    run(setLeadStatusTool, { lead_id: id, status: 'replied' }),
+    'not_allowed',
+    /Only a team member/
+  );
+  assert.equal(
+    ((await run(listLeadsTool, { view: 'ready-not-messaged' })).leads as [])
+      .length,
+    0
   );
 });
 

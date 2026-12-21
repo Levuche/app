@@ -27,6 +27,7 @@ import {
 import { DialogActions, Sheet } from '@/components/sheet';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
+import { givesFiles } from '@/lib/selling/download-files';
 import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
 import { orderNumber } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
@@ -357,7 +358,7 @@ function OrderDetail({
                   </span>
                   <span className="tabular-nums">{money(line.total, cur)}</span>
                 </span>
-                {line.typeKey === 'download' ? (
+                {givesFiles(line.typeKey) ? (
                   <span className={hint}>{WORDS.sheet.download}</span>
                 ) : null}
               </li>

@@ -71,7 +71,8 @@ function fakeSeller() {
       return [...items.values()].filter(
         (item) =>
           (item.seller as { subject: { id: string } }).subject.id === ws &&
-          (!query.status || item.status === query.status)
+          (!query.status || item.status === query.status) &&
+          (!query.typeKey || item.typeKey === query.typeKey)
       );
     },
     async get(ws, itemId) {
@@ -754,6 +755,124 @@ test('pick_product puts a free product in a Free download section, and only ther
   );
 });
 
+test('a free product is a free download, and a product’s kind never changes', async () => {
+  seller = fakeSeller();
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const free = await store.addBlock(home.id, 'lead-magnet', {});
+  assert.ok(free);
+
+  const gift = (
+    await call<{ product: { product_id: string; kind: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Free kiln log',
+      price: { mode: 'free', currency: 'usd' },
+    })
+  ).product;
+  assert.equal(gift.kind, 'free_download');
+  assert.equal(
+    (seller.sent.at(-1)?.body as Fields).typeKey,
+    'free-download',
+    'made as a free download'
+  );
+  const paid = (
+    await call<{ product: { product_id: string; kind: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Kiln pack',
+      price: FIXED,
+    })
+  ).product;
+  assert.equal(paid.kind, 'download');
+  assert.equal((seller.sent.at(-1)?.body as Fields).typeKey, 'download');
+
+  // Across kinds: refused in words that say what to do, nothing sent.
+  const before = seller.sent.length;
+  for (const [product_id, price, words] of [
+    [gift.product_id, FIXED, /free download.*stays free/],
+    [
+      gift.product_id,
+      { mode: 'pwyw', currency: 'usd', minimum: 500 },
+      /stays free/,
+    ],
+    [
+      paid.product_id,
+      { mode: 'free', currency: 'usd' },
+      /paid download.*can’t be made free/,
+    ],
+  ] as const)
+    await assert.rejects(
+      async () =>
+        saveProduct.execute(
+          { site_id: MINE, product_id, price } as never,
+          ctx()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'invalid_arguments' &&
+        words.test(error.message) &&
+        /save_product/.test(error.message)
+    );
+  assert.equal(seller.sent.length, before, 'Buildbase was asked nothing');
+
+  // Within its kind, a free download changes like any draft.
+  const renamed = await call<{ product: { title: string; price: Fields } }>(
+    saveProduct,
+    {
+      site_id: MINE,
+      product_id: gift.product_id,
+      title: 'Free kiln diary',
+      price: { mode: 'free', currency: 'usd' },
+    }
+  );
+  assert.equal(renamed.product.title, 'Free kiln diary');
+  assert.equal(renamed.product.price.mode, 'free');
+
+  // Listed, read and given files like a download.
+  const { products } = await call<{ products: Fields[] }>(listProducts, {
+    site_id: MINE,
+  });
+  assert.deepEqual(
+    products.map((one) => [one.product_id, one.kind]).sort(),
+    [
+      [gift.product_id, 'free_download'],
+      [paid.product_id, 'download'],
+    ].sort()
+  );
+  assert.deepEqual(
+    seller.sent
+      .filter((one) => one.what === 'list')
+      .map((one) => (one.body as Fields).typeKey)
+      .sort(),
+    ['download', 'free-download']
+  );
+  const read = await call<{ product: { kind: string; releases: unknown[] } }>(
+    getProduct,
+    { site_id: MINE, product_id: gift.product_id }
+  );
+  assert.equal(read.product.kind, 'free_download');
+  const release = await call<{ release: { status: string } }>(prepareRelease, {
+    site_id: MINE,
+    product_id: gift.product_id,
+    version: '1.0',
+    file_ids: ['f'.repeat(24)],
+  });
+  assert.equal(release.release.status, 'draft');
+  assert.equal(
+    (seller.items.get(gift.product_id)!.benefits as Fields[])[0].kind,
+    'file'
+  );
+
+  // And shown in a Free download section.
+  const picked = await call<Fields>(pickProductTool, {
+    site_id: MINE,
+    section_id: free.id,
+    product_id: gift.product_id,
+  });
+  assert.equal(picked.on_sale, false);
+});
+
 test('a file’s kind comes from its name and the type its server gave', () => {
   assert.equal(fileTypeOf('guide.pdf', ''), 'application/pdf');
   assert.equal(
@@ -764,4 +883,15 @@ test('a file’s kind comes from its name and the type its server gave', () => {
   assert.equal(fileTypeOf('guide.pdf', 'text/html'), null);
   assert.equal(fileTypeOf('setup.exe', ''), null);
   assert.equal(fileTypeOf('noextension', ''), null);
+  // Data and documents, which Buildbase takes from SDK 1.21.0.
+  assert.equal(fileTypeOf('prices.json', ''), 'application/json');
+  assert.equal(
+    fileTypeOf('budget.xlsx', 'application/octet-stream'),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  assert.equal(
+    fileTypeOf('letter.docx', ''),
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  );
+  assert.equal(fileTypeOf('deck.pptx', 'text/html'), null);
 });
