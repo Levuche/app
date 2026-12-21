@@ -1,8 +1,8 @@
 /*
  * A cover picture and a title for a player section (#255), read when its
- * link is added. Live pages run no script and frame no other site, so a
- * player shows its cover and a link out: with no cover, TikTok drew an
- * empty 9:16 box, Spotify an empty playlist-sized one.
+ * link is added. A live page runs no script and loads a player only once
+ * a visitor presses play (ui 0.30.0, #1223), so until then a player shows
+ * its cover: with none it's a plain box with a play button.
  *
  * The service's own oEmbed answer is asked first (a title and a picture,
  * made for this), then the link's page and its sharing tags. The picture
@@ -10,7 +10,8 @@
  * loads it from the other site. A YouTube video gets its title only: its
  * cover is copied when the page is published (video-covers.ts), and the
  * draft keeps what the creator chose. Anything that can't be read is left
- * out; the live page then draws the section as a link row (page-blocks.tsx).
+ * out; a player that can't play on the live page (link-rows.ts) is then
+ * drawn there as a link row (page-blocks.tsx).
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import { embedFor, type EmbedService, youtubeId } from '@levuche/ui';

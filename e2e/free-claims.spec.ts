@@ -168,6 +168,7 @@ test('a visitor claims a free download and gets it by email', async ({
   await expect(page).toHaveURL(`${pageUrl}/buy/${blockId}`);
   const main = page.locator('main');
   await expect(main).toContainText('Free glaze chart');
+  await expect(main).toContainText('Sold by Test seller');
   await expect(main).not.toContainText('$');
   // No marketing box: the claim gives the download and nothing more.
   await expect(main.getByRole('checkbox')).toHaveCount(0);
@@ -193,6 +194,8 @@ test('a visitor claims a free download and gets it by email', async ({
   ).toBeVisible();
   await expect(main).not.toContainText('token');
   await expect(page.locator('a[href*="token="]')).toHaveCount(0);
+  // Sold by the same name as the claim form (#1280), not the page's.
+  await expect(main).toContainText('Sold by Test seller');
   await expectNoA11yViolations(page);
 
   // The receipt Buildbase mails links the order page; it has the download.

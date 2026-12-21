@@ -3,8 +3,10 @@
 import {
   bestSellersOf,
   ItemEditor,
+  itemDraftOf,
   type ItemView,
   useItemTypes,
+  useSaveItem,
   useSellerItem,
   useSellerItems,
   useSellerStats,
@@ -48,11 +50,13 @@ import {
   PRODUCT_COLUMNS,
   PRODUCT_STATES,
   PRODUCTS_READ_MAX,
+  productKind,
   productRows,
   productsShown,
   soldByItem,
   soldSince,
 } from '@/lib/selling/product-rows';
+import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
@@ -252,6 +256,9 @@ export function ProductsTable({
     </div>
   );
 
+  // Before the first answer: loading rows only, no "No products" (#1280).
+  const firstLoad = loading && rows.length === 0;
+
   const footer = (
     <div className="flex flex-col gap-1">
       <TablePagination
@@ -259,6 +266,7 @@ export function ProductsTable({
         query={kept}
         shown={shown.page}
         noun={WORDS.noun}
+        loading={firstLoad}
       />
       {hasNextPage ? (
         <p className={hint} data-products-more>
@@ -289,7 +297,7 @@ export function ProductsTable({
               ))}
             </TableRow>
           </TableHeader>
-          {loading && rows.length === 0 ? (
+          {firstLoad ? (
             <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
           ) : (
             <TableBody>
@@ -418,6 +426,27 @@ function ProductSheet({
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
   const { itemTypes, loading: typesLoading } = useItemTypes();
+  const { save } = useSaveItem(workspaceId);
+
+  /**
+   * Buildbase's form leaves a free download's per-buyer limit empty, and
+   * with none one email claims it again and again (#1279). After each
+   * create or save, a free download whose variants have no limit is saved
+   * once more with one claim per buyer. One made before this gets it on its
+   * next save. A refused save leaves the item as it was; the next tries again.
+   */
+  const oneClaimEach = async (next: ItemView): Promise<ItemView> => {
+    const variants = withFreeLimit(next as unknown as Record<string, unknown>);
+    if (!variants || !canManage) return next;
+    const saved = await save(
+      {
+        ...itemDraftOf(next),
+        variants: variants as unknown as ItemView['variants'],
+      },
+      next._id
+    ).catch(() => null);
+    return saved ?? next;
+  };
 
   useEffect(() => {
     const el = dialog.current;
@@ -447,15 +476,20 @@ function ProductSheet({
     [found, has]
   );
   const crossed = isNew ? null : crossedPrice(item);
+  const kind = productKind(typeKey);
   const kindLead =
-    typeKey === FREE_DOWNLOAD_TYPE
-      ? WORDS.sheet.kind.free
+    kind !== 'download'
+      ? WORDS.sheet.kind[kind]
       : typeKey === DOWNLOAD_TYPE &&
           itemTypes.some((one) => one.key === FREE_DOWNLOAD_TYPE)
         ? WORDS.sheet.kind.download
         : null;
+  // The sections that take this kind of product, named where it isn't on
+  // the page yet (#1280).
+  const notOnPage = WORDS.sheet.notOnPage[kind];
 
-  const changed = (next: ItemView | null) => {
+  const changed = async (given: ItemView | null) => {
+    const next = given ? await oneClaimEach(given) : null;
     onChanged();
     if (!next) {
       toast.show(WORDS.sheet.deleted);
@@ -521,7 +555,7 @@ function ProductSheet({
                 type={type}
                 item={isNew ? null : item}
                 canManage={canManage}
-                onChanged={changed}
+                onChanged={(next) => void changed(next)}
                 onBack={onClose}
               />
             ) : (
@@ -559,7 +593,9 @@ function ProductSheet({
                     </ul>
                   ) : (
                     <>
-                      <p className={hint}>{WORDS.sheet.notOnPage}</p>
+                      <p className={hint} data-product-not-on-page>
+                        {notOnPage}
+                      </p>
                       <Link
                         href={`/sites/${workspaceId}/edit`}
                         className={buttonClasses('outline', 'self-start')}

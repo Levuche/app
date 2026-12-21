@@ -328,8 +328,12 @@ test('a claim answers "Check your email", never the token, and sends no amount',
     assert.doesNotMatch(text, /tok-made-up|ana@example\.com/);
     const view = JSON.parse(text.replace(/^buy \S+ /, '')) as {
       state: string;
+      seller: string;
     };
     assert.equal(view.state, 'check-email');
+    // Sold by the seller, as the claim form says (#1280), from the item
+    // the claim just read: no new read.
+    assert.equal(view.seller, 'Sam');
     assert.equal(bb.calls.length, before);
   } finally {
     bb.restore();

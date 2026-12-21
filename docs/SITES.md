@@ -487,9 +487,14 @@ What a claimer sees next is `FREE_CLAIM_DELIVERY` in
 `src/lib/selling/decisions.ts` (#343 3.a, the owner's): `email` (default)
 answers 303 to `/buy/<section id>?claimed=1`, "Check your email", with no
 order link or token on screen; `right-away` sends them to the order page
-as after a payment. Buildbase's refusal of a second claim by one email
-reads as the same "already claimed" state (`CLAIMED_AGAIN_PROBLEMS`,
-[dev check #366]). A free claim takes no Levuche fee. Tests:
+as after a payment. "Check your email" names the item's seller ("Sold
+by"), as the claim form does, from the cached item read; the page's name
+only when the item can't be read (#1280). Buildbase's refusal of a second
+claim by one email (the variant's `perBuyerLimit`, which every new free
+download gets, [SELLING.md](SELLING.md#free-downloads-one-claim-per-buyer-1279))
+reads as the same "already claimed" state (`CLAIMED_AGAIN_PROBLEMS`, a
+limit-style code or a 409 on a claim, [dev check #366]). A free claim
+takes no Levuche fee. Tests:
 `sites/src/claim.test.ts`; e2e `e2e/free-claims.spec.ts`
 (`TEST_CLAIM_DELIVERY`, read only on localhost, switches the delivery
 there).

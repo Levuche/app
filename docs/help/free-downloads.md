@@ -34,8 +34,10 @@ with the product, a name and an email. When they choose **Get it free**,
 they see **Check your email**, and the link to their download arrives by
 email.
 
-Asking again with the same email can say they've already claimed it, and
-to check their email.
+Each email can claim a free product once. Asking again with the same
+email says they've already claimed it, and to check their email. An
+older free product may not have this limit yet: open it in **Selling**,
+under **Products**, and choose **Save** to add it.
 
 Levuche doesn't keep their email or name, and doesn't add anyone to a
 list. Your **Products** table counts how many people claimed each free

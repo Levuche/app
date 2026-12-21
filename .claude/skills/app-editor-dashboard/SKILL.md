@@ -1519,7 +1519,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
   (`BUYER_CHOOSES_TYPES`: a tip has no fixed price). Its preset
   `amounts` (minor units, `src/lib/selling/tips.ts`) must fit the
-  product's least and most: the gate `tip-amounts` ("Needs a fix") and
+  product's least and most. Creators type them as fans read them (#1280):
+  the editor's `MoneyFields` context (`src/components/settings/money.tsx`,
+  given by `moneyFor` in `page-editor.tsx` with the picked product's
+  currency) makes `ListControl` draw each one as a `MoneyControl` that
+  shows `presetTyped` ("3", "2.50", "500" for jpy) and saves
+  `presetFromTyped` in minor units, with the app's help in place of ui's
+  "In cents" line; agents still send minor units: the gate `tip-amounts` ("Needs a fix") and
   the sale card's `missing: 'tip-amounts'` both use `presetsFit`. In the
   editor the jar is drawn with `PRODUCT_CURRENCY_SHOWN` (injected by
   `page-editor.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
@@ -1533,16 +1539,30 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   already has stays, so its price still shows). A price its type can't
   take (`crossedPrice`: a download made free before free downloads had
   their own type) gets the sheet's `crossed` line; otherwise `kind` says
-  which kind it is. Selling > Orders shows a fan's
+  which kind it is, a tip included (`productKind`, #1280), and "On your
+  page" names only the sections that take that kind (`notOnPage.download`,
+  `.free`, `.tip`). Buildbase's form leaves a free download's per-buyer
+  limit empty, so the sheet saves a free download with none once more
+  with `perBuyerLimit: 1` after each create or save (`withFreeLimit`,
+  `useSaveItem`; docs/SELLING.md, #1279); one made before gets it on its
+  next Save. The table shows only loading rows before its first answer:
+  `TablePagination loading` hides "No products" under them (#1280). Selling > Orders shows a fan's
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
-  old price, saving line, checkout elsewhere). At its top, `ProductPicker`
-  (`product-picker.tsx`, `data-product-picker`: owners-pick, loading,
+  old price, saving line, checkout elsewhere). At its top, `SellingPanel`
+  (`selling-panel.tsx`, #1280) reads the product list and the sale card in
+  one server action, `readSellingPanel`, side by side: two server actions
+  from one page run one after the other, so reading them apart showed
+  "Getting your products…" twice for about ten seconds and the sale card's
+  line stayed under the picker. One loading line (`data-product-picker=
+"loading"`) shows until both are in; after a new pick the card reads its
+  own (`readSaleCard`, "Checking this product…"). `ProductPicker`
+  (`product-picker.tsx`, `data-product-picker`: owners-pick,
   cant-check with Try again, none with Start selling, list) lists the
-  page's own products from Buildbase (`listProducts`, reading
+  page's own products from Buildbase (`listProducts`/`productsFor`, reading
   `workspaces.items.list` through `SellingSources.items`, filtered by
   `pageProducts` in `src/lib/selling/products.ts`: this workspace's,
   of a type in `SECTION_ITEM_TYPES`, with a price mode the section takes
@@ -1553,7 +1573,17 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `free-download` (`FREE_DOWNLOAD_TYPE`, priced free only, no buyer-country
   list, since the `download` type keeps one and Buildbase refuses a free
   claim under it); a Free download takes `free-download` and still
-  `download`. A Free download's card says "Free. No fee."
+  `download`. A picked product the list can't offer (a
+  draft an agent picked with `pick_product`, or one off sale) still shows
+  as a disabled option, by its name and why (`data-product-unlisted`,
+  `picker.unlisted`: "… · a draft, not on sale"): `productsFor` (in
+  `readSellingPanel`, and `listProducts`) takes the picked id and, only
+  when the list can't offer it, reads that one item as its seller (`buildbaseSellerItems`
+  `get`, `unlistedProduct`), and falls back to "A product that isn't on
+  sale" when the read fails. It used to show the bare word "Product"
+  (#1039). On Publish the same case is the `product-gone` line, worded to
+  be true for a product never put on sale too ("isn't on sale. Publish it
+  in Selling, under Products, or pick another"), not "any more". A Free download's card says "Free. No fee."
   (`SaleSplit` `split.free`), links the Seller terms at `#free` and has
   no payout line; the Products table counts its claims as "people
   claimed", never subscribers. Picking
@@ -1567,8 +1597,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   yet", "· added by your assistant" for ids in `addedByAgents`,
   `data-sale-note`) until a product is picked, and `pageBlocks` draws it
   only in the editor, with the picked product's price
-  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet": live pages, the
-  preview and preview links leave it out until #189 and #190.
+  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet", and on a live page
+  while on sale. `PagePreview` (Home, Publish, Brand) draws every selling
+  section too (`pageBlocks(…, { preview: true, sales })`, #1280): before,
+  a page of a profile and selling sections previewed as the profile alone.
+  Home and Publish pass the live version's pinned presses
+  (`previewSales`), so those read at their prices; the rest "Not on sale
+  yet". Preview links leave them out until on sale.
   Under the picker, `SaleCard` (`sale-card.tsx`, keyed by the picked item,
   `data-sale-card`: loading, missing, ready, confirmed, stale) is the sale
   card (#189, SaleCardFlow version B, the owner's pick): `readSaleCard`
@@ -2896,6 +2931,42 @@ imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).
+
+## @levuche/ui 0.30.0: what changed for the app (#1223, #1245, #1189)
+
+- **Players play on the live page** (ui#495). Nothing to switch on: ui's
+  `PlayFrame` draws a `<details>` and an `<object>` wherever there is no
+  script. The app's part was its copy of the no-script check
+  (`src/test/no-script.ts` now lets an `<object type="text/html">` pass
+  when ui's `playsInPage` knows its address), `linkRowHref` (a player that
+  plays there keeps its own look with no cover too, it used to become a
+  link row), the words (help guide, `on_live_page` in the agents' section
+  catalog, comments) and `docs/ANALYTICS.md` (plays aren't counted).
+- **Amazon Music** (ui#498) is a `LINK_BLOCKS` player like Deezer: a pasted
+  album, song or playlist link from any of its twelve country sites adds
+  `amazon-music-embed`; an artist's page or a podcast stays a link
+  (`paste-link.test.ts`). A new player section touches, in order:
+  `LINK_BLOCKS`, `PLAYER_BLOCKS` and `LABELS` (`blocks.ts`), `PLAIN_BLOCKS`
+  (`page-blocks.tsx`), `PLAYERS` in `paste-link.ts`, `section-links.ts` and
+  `page-overlays.ts`, `GALLERY_PAGES` (`section-help.ts`, once levuche.com
+  has its page), the origins lists (see `app-sites`, Security), and the
+  samples in `no-script-sections.test.ts`, `section-links.test.ts`,
+  `retired-sections.test.ts`, `editor-players.test.ts` and
+  `e2e/section-settings.ts`. Left out of `LINK_BLOCKS`, a Media pack section
+  shows in Add a section as a locked row with its type as its name, and
+  `section-menu.test.ts` fails: a ui bump that adds a pack section can't
+  merge without deciding to offer it or name it in `LOCKED_LABELS`.
+- **One set of screen widths** (#1189): `GRID_BREAKPOINTS` is 48 and
+  64 rem, so the grid's tablet starts at 768 px and its desktop at 1024 px
+  (they were 672 and 896), and item counts switch at the same widths.
+  `DESKTOP_PAGE_WIDTH` follows by itself; `SCREEN_WIDTHS` in
+  `sites/src/pictures.ts` is a copy that `screen-widths.test.ts` holds to
+  ui's. A page narrower than 1024 px under Design, Page width now shows
+  its Tablet arrangement on a computer (the board and `set_design`'s
+  `width_note` say so, both from `DESKTOP_PAGE_WIDTH`).
+- `e2e/render-check` drawings change with every ui bump that moves markup:
+  run it with `UPDATE_DRAWINGS=1` (it needs no browser, only the local
+  stack) and commit the drawings with the bump.
 
 ## @levuche/ui item layouts (ui#279): what changed for the app
 

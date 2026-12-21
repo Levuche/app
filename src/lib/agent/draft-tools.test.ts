@@ -162,7 +162,25 @@ test('list_sections offers every section the editor saves, by name', async () =>
     [...OFFERED_BLOCKS]
   );
   assert.ok(sections.every((s) => s.name));
-  assert.ok(sections.find((s) => s.type === 'youtube-video')?.on_live_page);
+  // A player plays on the live page itself (#1223); what can't show there
+  // says so, and nothing still says a player only opens its link.
+  const live = (type: string) =>
+    sections.find((s) => s.type === type)?.on_live_page ?? '';
+  for (const type of ['youtube-video', 'spotify-embed', 'tiktok-video'])
+    assert.match(live(type), /^Plays on the page itself/, type);
+  assert.match(live('amazon-music-embed'), /^Plays on the page itself/);
+  assert.match(live('amazon-music-embed'), /artist’s page or a podcast/);
+  assert.match(live('link-embed'), /Twitch video opens on Twitch/);
+  for (const type of ['calendar-embed', 'ticket-embed', 'booking-embed'])
+    assert.match(live(type), /^Shows as a link or button/, type);
+  assert.equal(live('link-card'), '');
+  assert.ok(sections.find((s) => s.type === 'amazon-music-embed')?.name);
+  for (const section of sections)
+    assert.doesNotMatch(
+      section.on_live_page ?? '',
+      /plays only in the editor/,
+      section.type
+    );
 });
 
 test('with a site_id, list_sections and the catalog add the selling sections of a page that may sell', async () => {
@@ -1425,14 +1443,23 @@ test('settingsProblems refuses any sell an agent sends to either selling section
         );
       assert.equal(await homeNow(), was, type);
       const { section } = await call<{
-        section: Section & { on_sale: boolean };
+        section: Section & {
+          on_sale?: boolean;
+          product_picked?: boolean;
+          sale?: string;
+        };
       }>(updateSection, {
         site_id: MINE,
         section_id: block.id,
         settings: { title: 'New guide' },
       });
       assert.deepEqual(section.settings, { title: 'New guide', sell: SELL });
-      assert.equal(section.on_sale, true);
+      // A picked product isn't a sale (#1039): the answer never says
+      // on_sale: true, which only the selling checks can know. It says a
+      // product is picked and names the tool that reads where it stands.
+      assert.equal('on_sale' in section, false, type);
+      assert.equal(section.product_picked, true);
+      assert.match(section.sale ?? '', /get_selling_status/);
       await store.removeBlock(block.id);
     }
 

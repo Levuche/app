@@ -448,9 +448,17 @@ export async function serveBuy({
 
   // After a free claim (#365): "Check your email", drawn from nothing the
   // claim answered, so the order's token is never on the page. Anyone may
-  // open it: it says only that the link went to the email given.
-  if (!post && isClaim(sale) && url.searchParams.get('claimed') === '1')
-    return page('check-email', null);
+  // open it: it says only that the link went to the email given. It names
+  // the seller as the claim form did (#1280): the item's seller, from the
+  // cached read, or the page's name when that can't be read.
+  if (!post && isClaim(sale) && url.searchParams.get('claimed') === '1') {
+    const claimKey = orgKey(env);
+    const known =
+      claimKey && sale
+        ? await readItem(env, claimKey, sale, false).catch(() => null)
+        : null;
+    return page('check-email', known);
+  }
 
   const open = sellingOpen(
     { sellingAllowed: allowed },
@@ -669,7 +677,8 @@ export async function serveBuy({
     const refusal = checkoutRefusal(
       answer.status,
       typeof body?.code === 'string' ? body.code : null,
-      problems
+      problems,
+      claim
     );
     // Never the buyer's details: the status and Buildbase's code only.
     console.error(

@@ -116,9 +116,9 @@ export const EDITOR_BLOCKS = [
 /**
  * The blocks only a pasted link adds (#12): players, calendars, tickets and
  * booking pages. They aren't in the "Add a section" panel, because each one
- * starts from a link (see paste-link.ts) and plays only in the editor for
- * now (live pages show their cover), but once on a page they're edited,
- * saved and drawn like any other block. A pasted link can add some of the
+ * starts from a link (see paste-link.ts). Once on a page they're edited,
+ * saved and drawn like any other block; a player plays on the live page
+ * itself once a visitor presses its cover (ui 0.30.0, #1223). A pasted link can add some of the
  * panel's blocks too (a link card, a social card, a map, a QR code).
  */
 export const LINK_BLOCKS = [
@@ -127,6 +127,7 @@ export const LINK_BLOCKS = [
   'soundcloud-embed',
   'apple-music-embed',
   'deezer-embed',
+  'amazon-music-embed',
   'tiktok-video',
   'instagram-post',
   'link-embed',
@@ -137,8 +138,8 @@ export const LINK_BLOCKS = [
 
 /**
  * The players a pasted link adds (paste-link.ts): each plays one service's
- * link, and gets its title and cover read when the link is added (#255),
- * since a live page shows the cover and a link out, not the player.
+ * link, and gets its title and cover read when the link is added (#255):
+ * a live page shows the cover until a visitor presses play.
  */
 export const PLAYER_BLOCKS = [
   'youtube-video',
@@ -146,6 +147,7 @@ export const PLAYER_BLOCKS = [
   'soundcloud-embed',
   'apple-music-embed',
   'deezer-embed',
+  'amazon-music-embed',
   'tiktok-video',
   'instagram-post',
   'link-embed',
@@ -490,6 +492,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'soundcloud-embed': 'SoundCloud',
   'apple-music-embed': 'Apple Music',
   'deezer-embed': 'Deezer',
+  'amazon-music-embed': 'Amazon Music',
   'tiktok-video': 'TikTok video',
   'instagram-post': 'Instagram post',
   'link-embed': 'Player',

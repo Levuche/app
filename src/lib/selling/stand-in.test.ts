@@ -340,6 +340,30 @@ test('a free claim completes at once; the same email claiming again is refused (
   assert.doesNotMatch(JSON.stringify(calls), /example\.com|claimer/i);
 });
 
+test('a free item with no per-buyer limit takes the same email again, as Buildbase did on dev (#1279)', async () => {
+  const { id } = await shop({ amount: 0, perBuyerLimit: null });
+  const item = (await getItem(id)).body as {
+    variants: { stock: Record<string, unknown> }[];
+  };
+  assert.equal('perBuyerLimit' in item.variants[0].stock, false);
+  for (let claim = 0; claim < 2; claim += 1)
+    fits(
+      'server.commerce.guest.items.checkout.create',
+      await checkout(id, { email: 'twice@example.com' }),
+      200
+    );
+  // A limit of 2 takes a second claim and refuses a third.
+  const two = await shop({ amount: 0, perBuyerLimit: 2 });
+  for (let claim = 0; claim < 2; claim += 1)
+    fits(
+      'server.commerce.guest.items.checkout.create',
+      await checkout(two.id, { email: 'twice@example.com' }),
+      200
+    );
+  const third = await checkout(two.id, { email: 'twice@example.com' });
+  fits('server.commerce.guest.items.checkout.create', third, 422);
+});
+
 test('a tip (#361): pay what you want, amounts checked, a message grant once paid', async () => {
   // Made up, like every amount here.
   const least = 300;
