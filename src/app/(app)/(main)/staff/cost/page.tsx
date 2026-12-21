@@ -93,7 +93,13 @@ function Month({
           </div>
         ))}
       </dl>
-      <div className="overflow-x-auto">
+      {/* On a phone the table scrolls sideways, so the keyboard can reach it. */}
+      <div
+        className="overflow-x-auto"
+        role="region"
+        aria-label={`${monthName(month)} cost by part`}
+        tabIndex={0}
+      >
         <table className="w-full border-collapse text-left">
           <thead className="text-lv-text-2 text-app-small">
             <tr>
