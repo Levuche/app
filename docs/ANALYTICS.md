@@ -254,6 +254,19 @@ every section's clicks. Three kinds:
 | Footer links (creator's policies, Made with Levuche, Report)            | `ping`, key `footer.<slot>`                   | as above                  |
 | `mailto:`, `tel:`, `sms:`, WhatsApp/`intent:` and calendar downloads    | `ping` where the browser sends it             | as above                  |
 | In-page jumps (`#faq`), `<details>` toggles (FAQ, Add to calendar menu) | not counted (no request is made)              | —                         |
+| Play on a player's cover (YouTube, Spotify, Amazon Music and the rest)  | not counted since ui 0.30.0 (see below)       | —                         |
+
+**Plays aren't counted (app#1223, 21 Dec 2026).** Until ui 0.30.0 a
+player's cover on a live page was a link to the player's own site, so a
+press on it was counted by its `ping`. Now the cover is the `<summary>` of
+a `<details>` and the player loads on the page itself, straight from the
+player's site: no request reaches the Worker, so nothing is counted, and a
+page's "what they press" list shows fewer presses for its players from
+that release on. The link kept inside the player for a browser that can't
+load it still pings, as does a Twitch video's cover, which stays a link.
+Counting plays would need a request to the page's own host when the
+`<details>` opens (for one, a lazy picture inside it), which is a ui
+change and a privacy question of its own; not planned.
 
 **How `ping` works.** `<a href="https://shop.example/hat" ping="/_c/7/b_7Kq2.1">`.
 When the visitor follows the link, the browser sends a `POST` (body
@@ -540,7 +553,8 @@ Sources (read 6 Dec 2026):
   label and target in the top list; `target="_blank"` still pings; a
   visitor with an older version open counts against that version's table;
   `SiteGrid` draws each block once, so a section hidden on a phone has its
-  links once; `<details>` toggles and `#` jumps aren't requests.
+  links once; `<details>` toggles, a player's play and `#` jumps aren't
+  requests.
 - **Reading.** Sampled data reads as estimates above about 100 a day; a
   reader failure is "unavailable", never an error page; days are UTC.
 - **Staff and cross-page views.** A value seen fewer than 5 times in the

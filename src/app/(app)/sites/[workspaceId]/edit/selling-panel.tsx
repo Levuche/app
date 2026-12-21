@@ -22,7 +22,11 @@ export function panelRead(
   return {
     listed:
       'ok' in answer.products
-        ? { state: 'listed', products: answer.products.ok }
+        ? {
+            state: 'listed',
+            products: answer.products.ok,
+            unlisted: answer.products.unlisted ?? null,
+          }
         : { state: 'cant-check' },
     card: answer.card,
   };
@@ -53,7 +57,8 @@ export function SellingPanel({
   onPutOnSale?: () => void;
 }) {
   // The product picked when the section opened: the card read with the
-  // list is that product's.
+  // list is that product's, and so is the name of a pick the list can't
+  // offer (#1039). A new pick comes from the list, so it needs no name.
   const [openedWith] = useState(picked);
   const [read, setRead] = useState<Read | null>(null);
   // Once the pick changes, the card read at open is old: every card after
@@ -66,7 +71,7 @@ export function SellingPanel({
   useEffect(() => {
     if (!canSell) return;
     let open = true;
-    readSellingPanel(workspaceId, type, blockId, Boolean(openedWith))
+    readSellingPanel(workspaceId, type, blockId, openedWith)
       .then(panelRead)
       .catch(() => panelRead(null))
       .then((next) => {

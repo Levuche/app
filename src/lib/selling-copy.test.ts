@@ -146,6 +146,20 @@ test('every /buy state has a title and a way back', () => {
   assert.equal(BUYER_SELLING_WORDS.backToPage, 'Back to the page');
 });
 
+test('a section whose product is not on sale is told so without "any more" (#1039)', () => {
+  // The product may never have been on sale: a draft picked by an agent, or
+  // one the creator hasn't published yet. The line is true either way and
+  // says both ways out.
+  const { line, fix } = CREATOR_SELLING_WORDS.publish.needsAFix['product-gone'];
+  const words = line('Featured product', '');
+  assert.equal(
+    words,
+    'Featured product: its product isn’t on sale. Publish it in Selling, under Products, or pick another.'
+  );
+  assert.doesNotMatch(words, /any more/);
+  assert.equal(fix?.(''), 'Pick a product');
+});
+
 test('every selling gate has a Needs a fix line and a fix button', () => {
   const { needsAFix } = CREATOR_SELLING_WORDS.publish;
   for (const gate of SELLING_GATES) {

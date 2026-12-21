@@ -223,14 +223,15 @@ in a pop-up. Open the video or song section, choose **More** and type a
 name in **Show in a pop-up**, such as `video`. Then point a link on your
 page to `#video`. On your live page the link opens the pop-up and the
 player plays right there: YouTube, Vimeo, Loom, TikTok, Instagram,
-Spotify, SoundCloud, Apple Music, Deezer and Apple Podcasts, and a post
-from X or Threads shows there. A Twitch video opens on Twitch instead,
-since its player needs your page's address. Nothing loads from those
-sites until a visitor opens the pop-up. Closing it doesn't stop the sound,
-so a visitor opens it again to pause. The editor marks the section
+Spotify, SoundCloud, Apple Music, Deezer, Amazon Music and Apple Podcasts,
+and a post from X or Threads shows there. A Twitch video opens on Twitch
+instead, since its player needs your page's address. Nothing loads from
+those sites until a visitor opens the pop-up. Closing it doesn't stop the
+sound, so a visitor opens it again to pause. The editor marks the section
 **Shows only in the pop-up a link to #video opens, and plays there on your
-live page**. Outside a pop-up, a player on your live page shows its cover
-with a link to play it on its own site.
+live page**. Outside a pop-up, a player plays on your live page too: it
+shows its cover with a play button, and plays right there once a visitor
+presses it.
 
 ## Give a card's title and detail line their own style
 
@@ -353,7 +354,7 @@ Choose **Done** to see your page again. Your arrangement saves by itself,
 and visitors see it once you publish. Screen readers and the Tab key
 always go through your sections in the order of your Sections list.
 
-If you made your page narrow under **Design**, **Page width** (under 896
+If you made your page narrow under **Design**, **Page width** (under 1024
 px), a computer shows your **Tablet** arrangement: the page never gets wide
 enough for the Computer one. The board says so when that is the case.
 
@@ -401,9 +402,15 @@ enough for the Computer one. The board says so when that is the case.
   left it. These changes are in your draft, so your live page changes when
   you next publish. A pasted song, video or post
   fills in its title and cover picture the same way. On your live page it
-  shows that cover with a link to play it on its own site; one with no
-  cover, a calendar and a booking page shown in the page appear there as a
-  link instead. A link to your GitHub profile (`github.com/name`) offers
+  shows that cover with a play button, and plays right on your page once
+  a visitor presses it: nothing loads from its site until then, and the
+  visitor may need to press play once more in the player itself. With no
+  cover it shows a plain box with the play button. A Twitch video opens on
+  Twitch instead; with no cover it appears as a link, as do a calendar and
+  a booking page shown in the page. An Amazon Music album, song or
+  playlist link (from `music.amazon.com` or its site for your country)
+  adds an **Amazon Music** player; an artist's page or a podcast there
+  stays a link. A link to your GitHub profile (`github.com/name`) offers
   a **GitHub profile** first: your name, picture, bio, followers, repos
   and stars, read from GitHub's public profile. It doesn't change by
   itself: choose **Read the profile again** in its settings when they

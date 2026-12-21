@@ -60,8 +60,8 @@ export function pictureIds(html: string, app: string): string[] {
  *   and a span for the phone, tablet and desktop (SCREEN_WIDTHS below, as
  *   ui's GRID_BREAKPOINTS), written on each block as --grid-p-col and so on.
  * - A list of items ([data-items]): the screen shows --items-phone side by
- *   side below 640 px, --items-tablet from 640 px and --items-computer from
- *   1024 px.
+ *   side below 768 px, --items-tablet from 768 px and --items-computer from
+ *   1024 px (one set of widths with the grid's since ui 0.30.0, #1189).
  *
  * The space around the page and between items isn't counted, so a width is
  * a little over, never under: the browser then picks the next copy up, not
@@ -117,9 +117,9 @@ const GRID_GAP = 16;
  * that moves them fails until they move here too.
  */
 export const SCREEN_WIDTHS = {
-  gridTablet: 672,
-  gridDesktop: 896,
-  itemsTablet: 640,
+  gridTablet: 768,
+  gridDesktop: 1024,
+  itemsTablet: 768,
   itemsComputer: 1024,
 } as const;
 const {

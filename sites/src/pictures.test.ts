@@ -118,13 +118,14 @@ test('a picture takes its block’s share of the page grid, and of its list', ()
   ].map((m) => m[1]);
   assert.deepEqual(shown, [
     // Six of ten columns from a tablet up, the whole screen on a phone.
-    '(min-width: 1152px) 685px, (min-width: 672px) calc(60vw - 6px), 100vw',
+    '(min-width: 1152px) 685px, (min-width: 768px) calc(60vw - 6px), 100vw',
     // The same block width, three pictures to a row.
-    '(min-width: 1152px) 228px, (min-width: 672px) calc(20vw - 2px), 33.33vw',
-    // A swipe row of 4 on a computer, 2 below, in a block of 5 then 10 columns.
-    '(min-width: 1152px) 142px, (min-width: 1024px) calc(12.5vw - 2px), (min-width: 896px) calc(25vw - 4px), 50vw',
+    '(min-width: 1152px) 228px, (min-width: 768px) calc(20vw - 2px), 33.33vw',
+    // A swipe row of 4 on a computer, 2 below, in a block of 5 then 10 columns:
+    // the grid and the row switch at the same width since ui 0.30.0 (#1189).
+    '(min-width: 1152px) 142px, (min-width: 1024px) calc(12.5vw - 2px), 50vw',
     // Past the list, back to the block's own width.
-    '(min-width: 1152px) 568px, (min-width: 896px) calc(50vw - 8px), 100vw',
+    '(min-width: 1152px) 568px, (min-width: 1024px) calc(50vw - 8px), 100vw',
     // Outside the page's grid.
     '(min-width: 1152px) 1152px, 100vw',
   ]);

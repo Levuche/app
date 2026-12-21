@@ -96,6 +96,10 @@ export const SETTINGS = (
     url: 'https://www.deezer.com/en/album/302127',
     title: 'Album',
   },
+  'amazon-music-embed': {
+    url: 'https://music.amazon.com/albums/B0ABCDEFGH',
+    title: 'Album',
+  },
   'tiktok-video': {
     url: 'https://www.tiktok.com/@scout2015/video/6718335390845095173',
     title: 'Clip',

@@ -23,6 +23,8 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
   sectionTakes,
+  type UnlistedProduct,
+  unlistedProduct,
 } from '@/lib/selling/products';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingVisible } from '@/lib/selling/switches';
@@ -376,8 +378,15 @@ export const savePageFrame = siteAction(
 
 /** The picker's answer: the products a selling section can sell. */
 export type ProductsResult =
-  { ok: PageProduct[] } | { error: string; cantCheck?: true };
+  | {
+      ok: PageProduct[];
+      /** The picked product, when the list can't offer it (#1039). */
+      unlisted?: UnlistedProduct | null;
+    }
+  | { error: string; cantCheck?: true };
 
+/** An item id as Buildbase writes one: never a path or a query. */
+const ITEM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const GONE = 'This section is gone. Reload to see the latest.';
 const CANT_CHECK = 'Can’t check your products right now. Try again.';
 
@@ -391,25 +400,46 @@ const productSources = async () =>
 /** What a selling section's own checks are given: the signed-in access. */
 type SellAccess = Parameters<Parameters<typeof siteAction>[2]>[0];
 
-/** The products of the types a section takes, as the picker lists them. */
+/**
+ * The products of the types a section takes, as the picker lists them,
+ * and the picked product when the list can't offer it (#1039).
+ */
 async function productsFor(
   access: SellAccess,
-  type: string
+  type: string,
+  picked?: string | null
 ): Promise<ProductsResult> {
   if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
     return { error: 'That section isn’t offered yet.' };
+  let ok: PageProduct[];
   try {
     const items = await (await productSources()).items(access.site.workspaceId);
-    return {
-      ok: pageProducts(
-        items,
-        access.site.workspaceId,
-        SECTION_ITEM_TYPES[type],
-        SECTION_PRICE_MODES[type]
-      ),
-    };
+    ok = pageProducts(
+      items,
+      access.site.workspaceId,
+      SECTION_ITEM_TYPES[type],
+      SECTION_PRICE_MODES[type]
+    );
   } catch {
     return { error: CANT_CHECK, cantCheck: true };
+  }
+  // The picked product isn't one the list offers: a draft, or one off
+  // sale. Read as its seller, so the picker can name it (#1039). Its
+  // name is all this adds; a read that fails leaves the plain words.
+  if (
+    typeof picked !== 'string' ||
+    !ITEM_ID.test(picked) ||
+    ok.some((one) => one.id === picked)
+  )
+    return { ok };
+  try {
+    const item = await buildbaseSellerItems({
+      serverUrl: buildbase.serverUrl,
+      sessionId: await currentSessionId(),
+    }).get(access.site.workspaceId, picked);
+    return { ok, unlisted: unlistedProduct(item) };
+  } catch {
+    return { ok, unlisted: null };
   }
 }
 
@@ -422,8 +452,12 @@ async function productsFor(
 export const listProducts = siteAction(
   'sell',
   EDIT,
-  async (access, workspaceId: string, type: string): Promise<ProductsResult> =>
-    productsFor(access, type)
+  async (
+    access,
+    workspaceId: string,
+    type: string,
+    picked?: string | null
+  ): Promise<ProductsResult> => productsFor(access, type, picked)
 );
 
 /**
@@ -572,10 +606,10 @@ export const readSellingPanel = siteAction(
     workspaceId: string,
     type: string,
     blockId: string,
-    picked: boolean
+    picked: string | null
   ): Promise<SellingPanelRead | { error: string }> => {
     const [products, card] = await Promise.all([
-      productsFor(access, type),
+      productsFor(access, type, picked),
       picked ? saleCardFor(access, blockId) : Promise.resolve(null),
     ]);
     return { products, card };

@@ -115,23 +115,28 @@ const sectionsIn = (html: string) =>
     .filter((type) => type !== 'creator-footer');
 
 /**
- * A player or post a live page can't show in place (no poster could be
- * read, as in this run, which reaches no other site; or one that needs a
- * script) is drawn as a link card to it instead: still there, never gone.
+ * The players a live page plays on the page itself (ui 0.30.0, #1223):
+ * each draws its cover as the summary of a <details> and its player as an
+ * <object> the browser loads only once a visitor opens it, with or without
+ * a cover (none could be read in this run, which reaches no other site).
  */
-const PLAYERS = new Set([
+const PLAYS_IN_PLACE = [
   'youtube-video',
   'spotify-embed',
   'soundcloud-embed',
   'apple-music-embed',
   'deezer-embed',
+  'amazon-music-embed',
   'tiktok-video',
   'instagram-post',
   'link-embed',
-  'calendar-embed',
-  'ticket-embed',
-  'booking-embed',
-]);
+];
+/**
+ * A calendar, tickets or a booking page a live page can't show in place
+ * (each needs a script or a frame) is drawn as a link card to it instead:
+ * still there, never gone.
+ */
+const PLAYERS = new Set(['calendar-embed', 'ticket-embed', 'booking-embed']);
 /** Sections the app reads from their own site before they show (#1014). */
 const READ_FROM_SOURCE = new Set(['github-profile']);
 
@@ -205,6 +210,32 @@ test('a page with every section publishes, and each shows on the live page and i
   expect(shownLive).toEqual(drawnAs(types, shownLive));
   // Nothing on the live page asks the creator to finish a section.
   expect(html).not.toMatch(/to show this section/);
+
+  // Each player plays on the page itself: a <details> a press opens, with
+  // the player as an <object> from an address the page's own policy lets
+  // load, in object-src and frame-src, and still no script (#1223).
+  const policy = live.headers()['content-security-policy'] ?? '';
+  const allowed = (name: string) =>
+    policy
+      .split('; ')
+      .find((one) => one.startsWith(`${name} `))
+      ?.split(' ')
+      .slice(1) ?? [];
+  expect(policy).not.toMatch(/script-src/);
+  for (const type of PLAYS_IN_PLACE) {
+    const from = html.indexOf(`data-block="${type}"`);
+    expect(from, type).toBeGreaterThan(-1);
+    // Up to the next section: sections don't nest here.
+    const next = html.indexOf('data-block="', from + 1);
+    const section = html.slice(from, next < 0 ? undefined : next);
+    expect(section, type).toMatch(/<details[^>]* data-player="in-place"/);
+    expect(section, type).toMatch(/<summary[^>]* aria-label="[^"]+"/);
+    const data = /<object[^>]* data="([^"]+)"/.exec(section)?.[1];
+    expect(data, `${type} draws its player`).toBeTruthy();
+    const origin = new URL(data!.replaceAll('&amp;', '&')).origin;
+    expect(allowed('object-src'), `${type}: ${origin}`).toContain(origin);
+    expect(allowed('frame-src'), `${type}: ${origin}`).toContain(origin);
+  }
 
   // Social icons carry each platform's own mark, not a shared camera,
   // play button or globe: TikTok must not look like YouTube.

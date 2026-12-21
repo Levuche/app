@@ -185,6 +185,24 @@ export function pageProducts(
     .filter((one): one is PageProduct => one !== null);
 }
 
+/**
+ * A picked product the picker can't list (#1039): a draft, as an agent's
+ * pick leaves it, or one no longer on sale. Its name and whether it's a
+ * draft, from the item as its seller reads it, so the picker names it
+ * instead of the bare word "Product". Null when there is no name to show.
+ */
+export interface UnlistedProduct {
+  title: string;
+  draft: boolean;
+}
+export function unlistedProduct(
+  item: Readonly<Record<string, unknown>> | null
+): UnlistedProduct | null {
+  if (!item || typeof item.title !== 'string') return null;
+  const title = item.title.trim().slice(0, 120);
+  return title ? { title, draft: item.status === 'draft' } : null;
+}
+
 /** The `sell` ref a pick writes: the item, its variant and its price. */
 export const productSell = (product: PageProduct): ItemSell => ({
   itemId: product.id,

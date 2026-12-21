@@ -12,6 +12,7 @@
  * server and in tests, and a link ui learns to play passes here too.
  */
 import {
+  amazonMusicEmbed,
   appleMusicEmbed,
   calendarEmbed,
   isPrivateCalendarAddress,
@@ -138,6 +139,12 @@ const PLAYERS: Record<
     service: 'deezer',
     plays: deezerEmbed,
     use: 'Use a track, album or playlist link from deezer.com.',
+  },
+  // An artist's page and a podcast have no player, so they stay a link.
+  'amazon-music-embed': {
+    service: 'amazonmusic',
+    plays: amazonMusicEmbed,
+    use: 'Use a song, album or playlist link from music.amazon.com or its site for your country.',
   },
   'tiktok-video': {
     service: 'tiktok',

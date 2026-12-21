@@ -20,6 +20,7 @@ const SAMPLES: Record<(typeof EMBED_SERVICES)[number], string> = {
   loom: 'https://www.loom.com/share/0281766fa2d04bb788eaf19e65135184',
   applemusic: 'https://music.apple.com/us/album/1440857781',
   deezer: 'https://www.deezer.com/track/3135556',
+  amazonmusic: 'https://music.amazon.co.uk/albums/B0ABCDEFGH',
   applepodcasts: 'https://podcasts.apple.com/us/podcast/the-show/id1200361736',
   twitch: 'https://www.twitch.tv/videos/1234567890',
   x: 'https://x.com/levuche/status/1700000000000000000',

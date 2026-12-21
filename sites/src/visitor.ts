@@ -31,10 +31,12 @@ export function androidOpenUrl(pageUrl: string) {
 }
 
 /**
- * Where a player in a sheet or pop-up plays from (ui#364, app#996): on a
- * live page it's an <object> that loads only when the sheet opens, so the
- * page lets these sites, and only these, load in it. The same list as
- * ui's IN_PAGE_PLAYER_ORIGINS (a test checks they match), kept here so
+ * Where a player plays from, on the page itself or in a sheet or pop-up
+ * (ui#364, app#996; in place since ui 0.30.0, #1223): on a live page it's
+ * an <object> that loads only when the visitor opens its cover or its
+ * sheet, so the page lets these sites, and only these, load in it. Amazon
+ * Music plays from the country site its link is on (#1245). The same list
+ * as ui's IN_PAGE_PLAYER_ORIGINS (a test checks they match), kept here so
  * this file stays free of React.
  */
 export const PLAYER_ORIGINS = [
@@ -50,12 +52,24 @@ export const PLAYER_ORIGINS = [
   'https://embed.podcasts.apple.com',
   'https://platform.twitter.com',
   'https://www.threads.com',
+  'https://music.amazon.com',
+  'https://music.amazon.co.uk',
+  'https://music.amazon.de',
+  'https://music.amazon.fr',
+  'https://music.amazon.it',
+  'https://music.amazon.es',
+  'https://music.amazon.co.jp',
+  'https://music.amazon.in',
+  'https://music.amazon.ca',
+  'https://music.amazon.com.au',
+  'https://music.amazon.com.br',
+  'https://music.amazon.com.mx',
 ] as const;
 
 /**
  * Headers for every answer from a creator site. The page runs no scripts
  * and loads nothing but its pictures and videos from https addresses, a
- * player in an open sheet from the players' own sites (PLAYER_ORIGINS), and
+ * player the visitor opened from the players' own sites (PLAYER_ORIGINS), and
  * fonts the creator uploaded from the app (securityHeaders), so a
  * creator's words can never become code. Nothing from the Levuche app
  * reaches it: levuche.page is a site of its own, so the app's session

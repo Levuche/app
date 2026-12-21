@@ -1,6 +1,7 @@
 import {
   BuyLink,
   cn,
+  AmazonMusicEmbed,
   AppBadges,
   AppleMusicEmbed,
   blockShows,
@@ -137,6 +138,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'soundcloud-embed': SoundCloudEmbed,
   'apple-music-embed': AppleMusicEmbed,
   'deezer-embed': DeezerEmbed,
+  'amazon-music-embed': AmazonMusicEmbed,
   'tiktok-video': TikTokVideo,
   'instagram-post': InstagramPost,
   'link-embed': LinkEmbed,
@@ -164,10 +166,11 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
 };
 
 /**
- * A player, calendar or inline booking page as a link row, for visitors
- * when it has no cover (#255). A live page frames no other site, so these
- * show a cover and a link out; with nothing to show they drew a tall empty
- * box (a 9:16 TikTok, a 36rem calendar) over a small link.
+ * A calendar, an inline booking page, or a player that can't play on a
+ * live page and has no cover, as a link row for visitors (#255,
+ * link-rows.ts): with nothing to show they drew a tall empty box (a 36rem
+ * calendar) over a small link. A player that plays on the page itself
+ * keeps its own look (ui 0.30.0, #1223).
  */
 const LOOK_KEYS = [
   'tone',
