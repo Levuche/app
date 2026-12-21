@@ -1,5 +1,6 @@
 import {
   BotIcon,
+  CardIcon,
   FlagIcon,
   FunnelIcon,
   GiftIcon,
@@ -27,6 +28,7 @@ const TEAM_ICONS: Record<(typeof TEAM_PLACES)[number]['key'], React.ReactNode> =
     showcases: <StarIcon />,
     reports: <FlagIcon />,
     growth: <TrendIcon />,
+    cost: <CardIcon />,
   };
 
 /**
