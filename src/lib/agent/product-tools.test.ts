@@ -883,4 +883,15 @@ test('a file’s kind comes from its name and the type its server gave', () => {
   assert.equal(fileTypeOf('guide.pdf', 'text/html'), null);
   assert.equal(fileTypeOf('setup.exe', ''), null);
   assert.equal(fileTypeOf('noextension', ''), null);
+  // Data and documents, which Buildbase takes from SDK 1.21.0.
+  assert.equal(fileTypeOf('prices.json', ''), 'application/json');
+  assert.equal(
+    fileTypeOf('budget.xlsx', 'application/octet-stream'),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  assert.equal(
+    fileTypeOf('letter.docx', ''),
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  );
+  assert.equal(fileTypeOf('deck.pptx', 'text/html'), null);
 });

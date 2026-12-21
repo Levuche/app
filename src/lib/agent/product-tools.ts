@@ -103,6 +103,15 @@ export const FILE_KINDS: Readonly<Record<string, readonly string[]>> = {
   txt: ['text/plain'],
   csv: ['text/csv', 'text/plain'],
   md: ['text/markdown', 'text/plain'],
+  // Buildbase takes these from SDK 1.21.0 (Levuche/app#283).
+  json: ['application/json', 'text/plain'],
+  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  docx: [
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ],
+  pptx: [
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ],
 };
 const GENERIC = new Set([
   '',
