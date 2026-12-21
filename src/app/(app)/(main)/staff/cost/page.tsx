@@ -118,25 +118,21 @@ function Month({
                 data-cost-line={line.id}
                 className="border-lv-line border-t align-top"
               >
-                <th scope="row" className="py-1 pr-3 font-normal">
+                <th scope="row" className="min-w-36 py-1 pr-3 font-normal">
                   {line.label}
-                  {line.note ? (
-                    <span className="text-lv-text-2 text-app-small block">
-                      {line.note}
-                    </span>
-                  ) : null}
+                  {line.note ? <sup aria-hidden="true">*</sup> : null}
                 </th>
-                <td className="py-1 pr-3 text-right tabular-nums">
+                <td className="py-1 pr-3 text-right whitespace-nowrap tabular-nums">
                   {line.id === 'base'
                     ? ''
                     : line.used === null
                       ? 'Can’t read'
                       : amountOf(line.used, line.unit)}
                 </td>
-                <td className="py-1 pr-3 text-right tabular-nums">
+                <td className="py-1 pr-3 text-right whitespace-nowrap tabular-nums">
                   {line.included ? amountOf(line.included, line.unit) : ''}
                 </td>
-                <td className="py-1 text-right tabular-nums">
+                <td className="py-1 text-right whitespace-nowrap tabular-nums">
                   {line.amount === null ? '' : dollars(line.amount)}
                 </td>
               </tr>
@@ -144,6 +140,18 @@ function Month({
           </tbody>
         </table>
       </div>
+      <ul
+        className="text-lv-text-2 text-app-small m-0 flex list-none flex-col gap-1 p-0"
+        data-cost-notes
+      >
+        {lines
+          .filter((line) => line.note)
+          .map((line) => (
+            <li key={line.id}>
+              * {line.label}: {line.note}
+            </li>
+          ))}
+      </ul>
       {usage.workers?.length ? (
         <p className="text-lv-text-2 text-app-small m-0" data-cost-workers>
           Requests by Worker:{' '}
