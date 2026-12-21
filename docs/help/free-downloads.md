@@ -13,10 +13,11 @@ section**, selling isn't open for your page yet.
 
 ## Make the free product
 
-1. Open **Selling**, then **Products**, and make a download with the price
-   **Free**. Add its file.
-2. Don't limit it to some countries: a free product has to be open to
-   everyone, or it can't be shown in a Free download.
+1. Open **Selling**, then **Products**, and choose **New free download**.
+   Give it a name and save it, then add its file.
+2. A free download is always free and open to everyone. A download you
+   sell can't be made free later, and a free download can't take a
+   price: to sell the same file, make a **New product**.
 
 ## Add it to your page
 
@@ -42,8 +43,11 @@ product.
 
 ## If something goes wrong
 
-- **The product isn't in the list.** Check that its price is **Free** and
-  that it isn't limited to some countries.
+- **The product isn't in the list.** Check that you made it with **New
+  free download**. A download made with **New product** has a price and
+  shows only in Featured product and Product in a list.
+- **There's no New free download button.** Free downloads aren't open
+  yet. Look again later.
 - **Publish asks for a fix about countries.** Take the country list off
   the free product under **Selling**, **Products**, then publish again.
 - **A visitor says no email came.** Ask them to look in their spam folder,

@@ -12,7 +12,7 @@
  * Plain TypeScript with only type imports from the app, so node's test
  * runner loads it.
  */
-import { DOWNLOAD_TYPE } from './download-files.ts';
+import { fileTypeFor } from './download-files.ts';
 import type { LiveItem } from './gates.ts';
 import { priceTerms, readLivePrice } from './price-terms.ts';
 
@@ -209,14 +209,16 @@ export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
  * A new download's content for workspaces.items.create: its words, one
- * variant with no stock limit and one price. No benefit yet: its files
- * come with prepare_release (download-files.ts withFiles).
+ * variant with no stock limit and one price. A free price makes it a
+ * `free-download`, any other a `download` (fileTypeFor): an item's type
+ * can't change later. No benefit yet: its files come with
+ * prepare_release (download-files.ts withFiles).
  */
 export function newProductBody(
   fields: ProductFields & { title: string; price: ProductPrice }
 ): Fields {
   return {
-    typeKey: DOWNLOAD_TYPE,
+    typeKey: fileTypeFor(fields.price.mode),
     title: fields.title,
     slug: fields.slug ?? slugOf(fields.title),
     ...(fields.summary !== undefined ? { summary: fields.summary } : {}),

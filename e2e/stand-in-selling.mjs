@@ -73,7 +73,8 @@
 //   draft-file (a release not yet published), link, message or none.
 //   pwyw { minimum, suggested?, maximum? } makes the price pay what you
 //   want instead (#357), and retires the old one as a new amount does.
-//   A tip (#361) is typeKey tip, content message and a pwyw price.
+//   A tip (#361) is typeKey tip, content message and a pwyw price. A new
+//   item with amount 0 is typeKey free-download unless given one (#365).
 //   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
@@ -469,7 +470,11 @@ export function createSelling({
         },
       ],
       data: {},
-      typeKey: given.typeKey ?? 'download',
+      // A free price is a free download, its own type (#365), unless a
+      // test gives another.
+      typeKey:
+        given.typeKey ??
+        (given.amount === 0 && !given.pwyw ? 'free-download' : 'download'),
       typeVersion: 1,
       seller: sellerRef(workspaceId),
       status: 'published',
