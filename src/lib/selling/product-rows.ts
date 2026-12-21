@@ -20,6 +20,19 @@ import {
   type TableSort,
 } from '../table.ts';
 
+/**
+ * The kind of product an item type is, for the words of its sheet (#1280):
+ * a free download, a tip or (any other) a download. Each kind has its own
+ * sections on the page.
+ */
+export type ProductKind = 'download' | 'free' | 'tip';
+
+export function productKind(typeKey: string | undefined): ProductKind {
+  if (typeKey === 'free-download') return 'free';
+  if (typeKey === 'tip') return 'tip';
+  return 'download';
+}
+
 /** How many products a page of the table holds. */
 export const PRODUCTS_PER_PAGE = 25;
 /** Products the table reads at once, to search, filter and sort them all. */

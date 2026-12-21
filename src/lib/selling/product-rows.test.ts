@@ -2,8 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../../test/load-ui.ts';
 
-const { productRows, productsShown, sectionsByItem, soldByItem, soldSince } =
-  await import('./product-rows.ts');
+const {
+  productKind,
+  productRows,
+  productsShown,
+  sectionsByItem,
+  soldByItem,
+  soldSince,
+} = await import('./product-rows.ts');
+const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
 
 const words = {
   payWhatYouWant: (least: string) => `Pay what you want, from ${least}`,
@@ -208,4 +215,22 @@ test('products are searched by any column, counted, filtered and sorted (#1065)'
     'Presets',
     'Wallpapers',
   ]);
+});
+
+test('a product’s sheet names the sections that take its kind (#1280)', () => {
+  const { sheet } = CREATOR_SELLING_WORDS.productsTable;
+  assert.equal(productKind('free-download'), 'free');
+  assert.equal(productKind('tip'), 'tip');
+  assert.equal(productKind('download'), 'download');
+  assert.equal(productKind(undefined), 'download');
+  assert.match(sheet.notOnPage[productKind('tip')], /Tip jar/);
+  assert.doesNotMatch(sheet.notOnPage.tip, /Featured product|Free download/);
+  assert.match(sheet.notOnPage[productKind('free-download')], /Free download/);
+  assert.doesNotMatch(sheet.notOnPage.free, /Featured product|Tip jar/);
+  assert.match(
+    sheet.notOnPage[productKind('download')],
+    /Featured product or Product in a list/
+  );
+  // A new tip says what it is, as a new free download does.
+  assert.match(sheet.kind.tip, /Tip jar/);
 });

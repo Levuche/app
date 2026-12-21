@@ -18,6 +18,8 @@ import {
   cleanTipMessage,
   DEFAULT_TIP_AMOUNTS,
   livePresets,
+  presetFromTyped,
+  presetTyped,
   prefilledAmount,
   presetAmounts,
   presetsFit,
@@ -289,4 +291,25 @@ test('the store keeps one message an order, by page, and reads its own', async (
     'order_id',
     'site_id',
   ]);
+});
+
+test('a creator types a tip jar’s amounts as fans read them (#1280)', () => {
+  // Saved in minor units, typed in the currency's own.
+  assert.equal(presetTyped(300, 'usd'), '3');
+  assert.equal(presetTyped(250, 'usd'), '2.50');
+  assert.equal(presetTyped(500, 'jpy'), '500');
+  assert.equal(presetTyped(undefined, 'usd'), '');
+  assert.equal(presetTyped('', 'usd'), '');
+  assert.equal(presetFromTyped('3', 'usd'), 300);
+  assert.equal(presetFromTyped('2.50', 'usd'), 250);
+  assert.equal(presetFromTyped('2.5', 'usd'), 250);
+  assert.equal(presetFromTyped('$3', 'usd'), 300);
+  assert.equal(presetFromTyped('500', 'jpy'), 500);
+  // Not an amount of that currency.
+  assert.equal(presetFromTyped('2.505', 'usd'), null);
+  assert.equal(presetFromTyped('5.5', 'jpy'), null);
+  assert.equal(presetFromTyped('three', 'usd'), null);
+  // Typed back the way it shows.
+  for (const amount of DEFAULT_TIP_AMOUNTS)
+    assert.equal(presetFromTyped(presetTyped(amount, 'usd'), 'usd'), amount);
 });

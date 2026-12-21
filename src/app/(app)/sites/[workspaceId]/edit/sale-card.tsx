@@ -8,7 +8,10 @@ import { sellerTermsHref } from '@/lib/selling/decisions';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
 import type { SaleCardView } from '@/lib/selling/sale-card';
-import type { SaleCardMissing } from '@/lib/selling/sale-card-load';
+import type {
+  SaleCardLoaded,
+  SaleCardMissing,
+} from '@/lib/selling/sale-card-load';
 import { site } from '@/lib/site';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { readSaleCard } from './actions';
@@ -33,6 +36,16 @@ type Read =
   | { state: 'missing'; message: string }
   | { state: 'card'; card: SaleCardView };
 
+/** readSaleCard's answer, as the card shows it. */
+export type SaleCardAnswer = SaleCardLoaded | { error: string };
+
+function cardRead(answer: SaleCardAnswer): Read {
+  if ('ok' in answer) return { state: 'card', card: answer.ok };
+  if ('missing' in answer)
+    return { state: 'missing', message: MISSING[answer.missing] };
+  return { state: 'missing', message: answer.error };
+}
+
 /**
  * A selling section's sale card (#189, SaleCardFlow version B), under its
  * product: the price, what a sale splits into, the download facts and the
@@ -47,10 +60,16 @@ export function SaleCard({
   blockId,
   picked,
   canSell,
+  initial,
   onPutOnSale,
 }: {
   workspaceId: string;
   blockId: string;
+  /**
+   * The card as SellingPanel read it with the product list, for the
+   * product picked then (#1280): shown at once, with no read of its own.
+   */
+  initial?: SaleCardAnswer;
   /**
    * The item the section sells. The editor keys the card by it, so a new
    * pick starts a fresh card: read again, box unticked.
@@ -64,21 +83,20 @@ export function SaleCard({
   onPutOnSale?: () => void;
 }) {
   const id = useId();
-  const [read, setRead] = useState<Read>({ state: 'loading' });
+  const [read, setRead] = useState<Read>(() =>
+    initial ? cardRead(initial) : { state: 'loading' }
+  );
+  // Read here only when the panel didn't: after a new pick.
+  const [readOwn] = useState(!initial);
   const [ticked, setTicked] = useState(false);
   const [pressing, setPressing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!canSell || !picked) return;
+    if (!canSell || !picked || !readOwn) return;
     let open = true;
     readSaleCard(workspaceId, blockId)
-      .then((answer): Read => {
-        if ('ok' in answer) return { state: 'card', card: answer.ok };
-        if ('missing' in answer)
-          return { state: 'missing', message: MISSING[answer.missing] };
-        return { state: 'missing', message: answer.error };
-      })
+      .then(cardRead)
       .catch((): Read => ({
         state: 'missing',
         message: WORDS.missing.cantCheck,
@@ -89,14 +107,14 @@ export function SaleCard({
     return () => {
       open = false;
     };
-  }, [canSell, picked, workspaceId, blockId]);
+  }, [canSell, picked, workspaceId, blockId, readOwn]);
 
   if (!canSell || !picked) return null;
 
   if (read.state === 'loading')
     return (
       <p className={hint} role="status" data-sale-card="loading">
-        {WORDS.picker.loading}
+        {WORDS.cardLoading}
       </p>
     );
 

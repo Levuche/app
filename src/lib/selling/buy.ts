@@ -40,6 +40,44 @@ export function buyBlockId(path: string): string | null {
 export const buyPath = (base: string, blockId: string) =>
   `${new URL(base).pathname.replace(/\/+$/, '')}/buy/${blockId}`;
 
+/**
+ * A version's pinned Put on sale presses as a page preview draws them
+ * (#1280): each section's confirmed price, as the live page shows it
+ * (the sites Worker's forSale), with a link that goes nowhere, since a
+ * preview is only a picture. By section id.
+ */
+export function previewSales(
+  pinned: readonly (SaleCard & { blockId: string })[]
+): Record<
+  string,
+  {
+    amount: number;
+    currency: string;
+    buyHref: string;
+    priceMode?: 'pwyw';
+    minimum?: number | null;
+    maximum?: number | null;
+  }
+> {
+  return Object.fromEntries(
+    pinned.map((sale) => [
+      sale.blockId,
+      {
+        amount: sale.amount,
+        currency: sale.currency,
+        buyHref: '#',
+        ...(sale.priceMode === 'pwyw'
+          ? {
+              priceMode: 'pwyw' as const,
+              minimum: sale.minimum ?? null,
+              maximum: sale.maximum ?? null,
+            }
+          : {}),
+      },
+    ])
+  );
+}
+
 /** A section of a published page, as the version's snapshot keeps it. */
 export interface PublishedBlock {
   id: string;
@@ -202,6 +240,14 @@ export const CLAIMED_AGAIN_PROBLEMS: readonly string[] = [
   'per_buyer_limit_reached',
 ];
 
+/**
+ * A refusal code that reads as a per-buyer limit on a claim (#1279), for
+ * when Buildbase's own code isn't one of CLAIMED_AGAIN_PROBLEMS: none of
+ * its documented codes names the limit yet. [dev check #366]
+ */
+const LIMIT_LIKE =
+  /per[_-]?buyer|buyer[_-]?limit|limit[_-]?reached|already[_-]?(claimed|owned|bought|holds?)/i;
+
 /** What a checkout refusal from Buildbase means for the buyer. */
 export type CheckoutRefusal =
   | BuyStateCode
@@ -228,18 +274,29 @@ const NOT_TAKING = new Set([
 
 /**
  * Buildbase's guest checkout refusals ({ code, problems }), as the buyer's
- * state. Never names Stripe, a review or a reason (#190).
+ * state. Never names Stripe, a review or a reason (#190). On a free claim
+ * (`claim`), a limit-style code or problem, or a conflict (409) no other
+ * code explains, reads as claimed already (#1279): the buyer is told to
+ * check their email, never sent to pay.
  */
 export function checkoutRefusal(
   status: number,
   code: string | null,
-  problems: readonly CheckoutProblem[] = []
+  problems: readonly CheckoutProblem[] = [],
+  claim = false
 ): CheckoutRefusal {
   if (code === 'OUT_OF_STOCK') return 'sold-out';
   if (code === 'BUY_OWN_ITEM') return 'own-product';
   if (code === 'ITEM_NOT_FOUND') return 'not-on-sale';
   if (code && NOT_TAKING.has(code)) return 'not-taking-orders';
   if (status === 429) return 'busy';
+  if (
+    claim &&
+    (LIMIT_LIKE.test(code ?? '') ||
+      problems.some((one) => LIMIT_LIKE.test(one.code ?? '')) ||
+      status === 409)
+  )
+    return 'claimed-already';
   if (code === 'CHECKOUT_REFUSED' || status === 400) {
     const named = (want: string) => problems.some((one) => one.code === want);
     if (named('buyer_country_outside') || named('buyer_country_unknown'))

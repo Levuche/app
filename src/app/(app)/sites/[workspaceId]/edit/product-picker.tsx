@@ -1,94 +1,62 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 import { control } from '@/components/settings/parts';
-import type { SellingBlockType } from '@/lib/blocks';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingPaths } from '@/lib/selling/gates';
 import { priceWords } from '@/lib/selling/price-terms';
 import type { PageProduct, UnlistedProduct } from '@/lib/selling/products';
-import { listProducts } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
 const hint = 'text-lv-text-2 text-app-small m-0';
 
-type Listed =
-  | { state: 'loading' }
+/** The products a selling section can sell, once read (SellingPanel). */
+export type Listed =
   | { state: 'cant-check' }
   | {
       state: 'listed';
       products: PageProduct[];
-      /** The picked product, named, when the list can't offer it. */
+      /** The picked product, named, when the list can't offer it (#1039). */
       unlisted: UnlistedProduct | null;
     };
 
 /**
  * A selling section's product (#188), at the top of its settings: a list of
- * this page's own products the section can sell, read from Buildbase when
- * the section opens. Picking one writes the section's `sell` (pickProduct),
- * and its price comes with it, locked. A picked product the list can't
- * offer (a draft, or one off sale) still shows, by name. With no product
- * yet, it leads to Start selling. Only for the page's owner and admins (`canSell`); an
- * editor lays the section out and reads who picks.
+ * this page's own products the section can sell, read from Buildbase by
+ * SellingPanel when the section opens. Picking one writes the section's
+ * `sell` (pickProduct), and its price comes with it, locked. A picked
+ * product the list can't offer (a draft, or one off sale) still shows, by
+ * name. With no product yet, it leads to Start selling. Only for the page's
+ * owner and admins (`canSell`); an editor lays the section out and reads
+ * who picks.
  */
 export function ProductPicker({
   workspaceId,
-  type,
+  listed,
   picked,
   canSell,
   disabled,
   onPick,
+  onRetry,
 }: {
   workspaceId: string;
-  type: SellingBlockType;
+  /** The list as read; null for someone who can't sell. */
+  listed: Listed | null;
   /** The item the section sells now, if any. */
   picked: string | null;
   canSell: boolean;
   disabled?: boolean;
   /** Picks the product, or takes it off with null. */
   onPick: (product: PageProduct | null) => void;
+  /** Reads the list again (Try again). */
+  onRetry: () => void;
 }) {
   const id = useId();
-  const [listed, setListed] = useState<Listed>({ state: 'loading' });
 
-  // Asked again by Try again.
-  const [asked, setAsked] = useState(0);
-
-  // Read when the section opens (and on Try again); the list is set only
-  // once Buildbase answers.
-  useEffect(() => {
-    if (!canSell) return;
-    let open = true;
-    listProducts(workspaceId, type, picked)
-      .then((answer) =>
-        'ok' in answer
-          ? ({
-              state: 'listed',
-              products: answer.ok,
-              unlisted: answer.unlisted ?? null,
-            } as const)
-          : ({ state: 'cant-check' } as const)
-      )
-      .catch(() => ({ state: 'cant-check' }) as const)
-      .then((next) => {
-        if (open) setListed(next);
-      });
-    return () => {
-      open = false;
-    };
-  }, [canSell, workspaceId, type, picked, asked]);
-
-  if (!canSell)
+  if (!canSell || !listed)
     return (
       <p className={hint} data-product-picker="owners-pick">
         {WORDS.picker.ownersPick}
-      </p>
-    );
-
-  if (listed.state === 'loading')
-    return (
-      <p className={hint} role="status" data-product-picker="loading">
-        {WORDS.picker.loading}
       </p>
     );
 
@@ -103,10 +71,7 @@ export function ProductPicker({
         <button
           type="button"
           className="text-lv-link text-app-small cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold"
-          onClick={() => {
-            setListed({ state: 'loading' });
-            setAsked((n) => n + 1);
-          }}
+          onClick={onRetry}
         >
           {WORDS.picker.tryAgain}
         </button>

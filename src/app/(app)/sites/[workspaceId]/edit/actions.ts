@@ -397,6 +397,52 @@ const productSources = async () =>
     sessionId: await currentSessionId(),
   });
 
+/** What a selling section's own checks are given: the signed-in access. */
+type SellAccess = Parameters<Parameters<typeof siteAction>[2]>[0];
+
+/**
+ * The products of the types a section takes, as the picker lists them,
+ * and the picked product when the list can't offer it (#1039).
+ */
+async function productsFor(
+  access: SellAccess,
+  type: string,
+  picked?: string | null
+): Promise<ProductsResult> {
+  if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
+    return { error: 'That section isn’t offered yet.' };
+  let ok: PageProduct[];
+  try {
+    const items = await (await productSources()).items(access.site.workspaceId);
+    ok = pageProducts(
+      items,
+      access.site.workspaceId,
+      SECTION_ITEM_TYPES[type],
+      SECTION_PRICE_MODES[type]
+    );
+  } catch {
+    return { error: CANT_CHECK, cantCheck: true };
+  }
+  // The picked product isn't one the list offers: a draft, or one off
+  // sale. Read as its seller, so the picker can name it (#1039). Its
+  // name is all this adds; a read that fails leaves the plain words.
+  if (
+    typeof picked !== 'string' ||
+    !ITEM_ID.test(picked) ||
+    ok.some((one) => one.id === picked)
+  )
+    return { ok };
+  try {
+    const item = await buildbaseSellerItems({
+      serverUrl: buildbase.serverUrl,
+      sessionId: await currentSessionId(),
+    }).get(access.site.workspaceId, picked);
+    return { ok, unlisted: unlistedProduct(item) };
+  } catch {
+    return { ok, unlisted: null };
+  }
+}
+
 /**
  * The products a selling section of this page can sell (#188): the
  * workspace's own published items of the types the section takes. Only
@@ -411,42 +457,7 @@ export const listProducts = siteAction(
     workspaceId: string,
     type: string,
     picked?: string | null
-  ): Promise<ProductsResult> => {
-    if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
-      return { error: 'That section isn’t offered yet.' };
-    let ok: PageProduct[];
-    try {
-      const items = await (
-        await productSources()
-      ).items(access.site.workspaceId);
-      ok = pageProducts(
-        items,
-        access.site.workspaceId,
-        SECTION_ITEM_TYPES[type],
-        SECTION_PRICE_MODES[type]
-      );
-    } catch {
-      return { error: CANT_CHECK, cantCheck: true };
-    }
-    // The picked product isn't one the list offers: a draft, or one off
-    // sale. Read as its seller, so the picker can name it (#1039). Its
-    // name is all this adds; a read that fails leaves the plain words.
-    if (
-      typeof picked !== 'string' ||
-      !ITEM_ID.test(picked) ||
-      ok.some((one) => one.id === picked)
-    )
-      return { ok };
-    try {
-      const item = await buildbaseSellerItems({
-        serverUrl: buildbase.serverUrl,
-        sessionId: await currentSessionId(),
-      }).get(access.site.workspaceId, picked);
-      return { ok, unlisted: unlistedProduct(item) };
-    } catch {
-      return { ok, unlisted: null };
-    }
-  }
+  ): Promise<ProductsResult> => productsFor(access, type, picked)
 );
 
 /**
@@ -528,10 +539,40 @@ export const pickProduct = siteAction(
   }
 );
 
+/** A section's sale card, read as readSaleCard reads it. */
+async function saleCardFor(
+  access: SellAccess,
+  blockId: string
+): Promise<SaleCardLoaded | { error: string }> {
+  if (!sellingVisible(access.site, process.env))
+    return { error: 'That section isn’t offered yet.' };
+  const edit = await editing(access.site);
+  const page = await edit.store.blockPage(blockId);
+  const block = page
+    ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
+    : undefined;
+  if (!block || !isSellingBlock(block.type)) return { error: GONE };
+  return loadSaleCard({
+    db: await database(),
+    workspaceId: access.site.workspaceId,
+    siteId: access.site.id,
+    block,
+    sources: await productSources(),
+    isDraft: draftCheck(
+      buildbaseSellerItems({
+        serverUrl: buildbase.serverUrl,
+        sessionId: await currentSessionId(),
+      }),
+      access.site.workspaceId
+    ),
+    env: process.env,
+  });
+}
+
 /**
  * A selling section's sale card (#189): its product and price now, the fee
  * lines, the Seller terms version in effect and whether its Put on sale
- * press still holds. Read when the section opens; the press itself goes
+ * press still holds. Read again after a new pick; the press itself goes
  * to POST /api/sites/[workspaceId]/sale-card, which works all of this out
  * again. Owner and admins only (`sell`), as Put on sale is theirs.
  */
@@ -542,29 +583,35 @@ export const readSaleCard = siteAction(
     access,
     workspaceId: string,
     blockId: string
-  ): Promise<SaleCardLoaded | { error: string }> => {
-    if (!sellingVisible(access.site, process.env))
-      return { error: 'That section isn’t offered yet.' };
-    const edit = await editing(access.site);
-    const page = await edit.store.blockPage(blockId);
-    const block = page
-      ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
-      : undefined;
-    if (!block || !isSellingBlock(block.type)) return { error: GONE };
-    return loadSaleCard({
-      db: await database(),
-      workspaceId: access.site.workspaceId,
-      siteId: access.site.id,
-      block,
-      sources: await productSources(),
-      isDraft: draftCheck(
-        buildbaseSellerItems({
-          serverUrl: buildbase.serverUrl,
-          sessionId: await currentSessionId(),
-        }),
-        access.site.workspaceId
-      ),
-      env: process.env,
-    });
+  ): Promise<SaleCardLoaded | { error: string }> => saleCardFor(access, blockId)
+);
+
+/** A selling section's panel as readSellingPanel reads it. */
+export type SellingPanelRead = {
+  products: ProductsResult;
+  card: SaleCardLoaded | { error: string } | null;
+};
+
+/**
+ * A selling section's panel when it opens (#1280): its product list and,
+ * when it has a product, its sale card, read side by side in one call.
+ * Two server actions from one page run one after the other, so the panel
+ * waited for both in turn and showed its loading line twice.
+ */
+export const readSellingPanel = siteAction(
+  'sell',
+  EDIT,
+  async (
+    access,
+    workspaceId: string,
+    type: string,
+    blockId: string,
+    picked: string | null
+  ): Promise<SellingPanelRead | { error: string }> => {
+    const [products, card] = await Promise.all([
+      productsFor(access, type, picked),
+      picked ? saleCardFor(access, blockId) : Promise.resolve(null),
+    ]);
+    return { products, card };
   }
 );

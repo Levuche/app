@@ -181,6 +181,15 @@ test('a Tip jar is added, picks a tip and goes on sale from its card', async ({
   expect(tip).toBeTruthy();
   await settings.getByLabel('Product', { exact: true }).selectOption(tip!);
   await expect(page.locator('[data-save]')).toHaveText('Saved');
+  // Its amounts are typed as fans read them, in the product's currency,
+  // and saved in cents (#1280). A new jar saved none (ui draws its
+  // defaults), so one is added here: 7 is 700 cents, inside the price.
+  await expect(settings).toContainText('like 3 or 2.50, in USD');
+  await settings.getByRole('button', { name: 'Add amount' }).click();
+  const amountBox = settings.locator('[data-money-amount]').first();
+  await amountBox.fill('7');
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await expect(amountBox).toHaveValue('7');
   const card = settings.locator('[data-sale-card]');
   await expect(card).toHaveAttribute('data-sale-card', 'ready');
   await expect(card).toContainText('Seller terms: tips');
@@ -226,6 +235,9 @@ test('a fan tips from a preset, with a message only the owner sees', async ({
   const amount = page.getByLabel('Your tip (USD)');
   await expect(amount).toHaveValue('5.00');
   await expect(main).toContainText('A message for Test seller');
+  // A tip's legal line says tipping, not buying (#1280).
+  await expect(main).toContainText('By tipping, you agree to');
+  await expect(main).not.toContainText('By buying');
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoA11yViolations(page);

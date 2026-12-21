@@ -53,6 +53,9 @@ import {
   publishProblems,
 } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
+import { isSellingBlock } from '@/lib/blocks';
+import { previewSales } from '@/lib/selling/buy';
+import { sellingRecords } from '@/lib/selling/records';
 import {
   needsSellingCheck,
   salesSeen,
@@ -187,6 +190,19 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const front =
     draft?.pages.find((page) => page.path === '') ?? draft?.pages[0];
   const look = front?.blocks.length ? front : null;
+  // Its selling sections at the prices the live version sells them for
+  // (#1280); any other reads "Not on sale yet". Read only for a page whose
+  // preview has one.
+  const lookSales =
+    look &&
+    site.liveVersion !== null &&
+    look.blocks.some((block) => isSellingBlock(block.type))
+      ? previewSales(
+          await sellingRecords(db, site.workspaceId)
+            .pinnedSales(site.id, site.liveVersion)
+            .catch(() => [])
+        )
+      : undefined;
   // Made-up links and sample pictures an example left (#583): a warning
   // for everyone on the team, never a fix that stops publishing.
   const leftovers = draft ? exampleLeftovers(draft) : [];
@@ -683,6 +699,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 blocks={look.blocks}
                 frame={look.frame}
                 theme={designTheme(readDesign(draft?.theme ?? {}))}
+                sales={lookSales}
               />
               <p className="text-lv-text-2 text-app-small m-0 text-center">
                 {changed || site.liveVersion === null

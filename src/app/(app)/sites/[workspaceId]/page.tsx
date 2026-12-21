@@ -30,6 +30,8 @@ import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { sellingRecords } from '@/lib/selling/records';
+import { previewSales } from '@/lib/selling/buy';
+import { isSellingBlock } from '@/lib/blocks';
 import { sellingNotices } from '@/lib/selling-events';
 import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
@@ -170,6 +172,16 @@ export default async function SitePage({ params, searchParams }: Props) {
     // page is live: about the person, so any role sees their own.
     site.status === 'live' ? myAffiliate() : null,
   ]);
+  // The preview's selling sections at the live version's prices (#1280).
+  const previewSold =
+    site.liveVersion !== null &&
+    blocks.some((block) => isSellingBlock(block.type))
+      ? previewSales(
+          await sellingRecords(db, workspaceId)
+            .pinnedSales(site.id, site.liveVersion)
+            .catch(() => [])
+        )
+      : undefined;
   const editor = can(SITE_EDIT);
   // A new Seller terms or fee version to agree to (#198), for a page that
   // agreed to the Seller terms before; any other page reads nothing more.
@@ -460,6 +472,7 @@ export default async function SitePage({ params, searchParams }: Props) {
             <PagePreview
               blocks={blocks}
               frame={home?.frame ?? 'column'}
+              sales={previewSold}
               theme={designTheme(readDesign(theme))}
             />
             <p className="text-lv-text-2 text-app-small m-0 text-center">
