@@ -361,8 +361,10 @@ doesn't exist. Creator pages never use these: they keep `@levuche/ui`.
 Font picker (ui#464): `FontPicker` (`src/components/font-picker.tsx`) is a
 button that shows the current font in its own letters and opens a side
 sheet. The Fonts tab searches (accents and case ignored), filters by kind
-(sans, serif, display, handwriting, mono) and by letters (Latin or
-Devanagari), previews the creator's own words, and lists the page's own
+(sans, serif, display, handwriting, mono) and by letters (Latin,
+Devanagari, Gujarati, Bengali, Tamil, Arabic or Japanese, app#1153),
+previews the creator's own words (or that script's sample when their words
+are in another script, `previewWords`), and lists the page's own
 fonts, then the free catalogue, then device fonts, as native radios. A
 catalogue choice is stored as `g:<id>`; at 20 catalogue families on the
 page the others can't be picked. The Pairs tab (only with `onPair`) sets

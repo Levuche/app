@@ -34,6 +34,12 @@ const SCRIPT_LETTERS = {
   latin: [0x41, 0x61],
   'latin-ext': [0x100, 0x141],
   devanagari: [0x915, 0x928],
+  gujarati: [0xa95, 0xaa8],
+  bengali: [0x995, 0x9a8],
+  tamil: [0xb95, 0xba8],
+  arabic: [0x628, 0x645],
+  // Hiragana a and the kanji for "day", which every Japanese font has.
+  japanese: [0x3042, 0x65e5],
 } as const;
 export type FontScript = keyof typeof SCRIPT_LETTERS;
 

@@ -1,71 +1,242 @@
 {
   "source": "https://github.com/google/fonts",
   "ref": "731277002495d04cd9790f1ae3eddd88ec55a887",
-  "subsets": ["latin", "latin-ext", "devanagari"],
+  "subsets": [
+    "latin",
+    "latin-ext",
+    "devanagari",
+    "gujarati",
+    "bengali",
+    "tamil",
+    "arabic",
+    "japanese"
+  ],
   "families": [
-    { "family": "Playfair Display" },
-    { "family": "Montserrat" },
-    { "family": "Lato" },
-    { "family": "Bodoni Moda" },
-    { "family": "Poppins" },
-    { "family": "Pacifico" },
-    { "family": "Lora" },
-    { "family": "Open Sans" },
-    { "family": "Josefin Sans" },
-    { "family": "Source Sans 3" },
-    { "family": "Abril Fatface" },
-    { "family": "Raleway" },
-    { "family": "Rajdhani" },
-    { "family": "Roboto" },
-    { "family": "Quicksand" },
-    { "family": "Nunito" },
-    { "family": "Cormorant Garamond" },
-    { "family": "Anton" },
-    { "family": "Mulish" },
-    { "family": "Fraunces" },
-    { "family": "Inter" },
-
-    { "family": "Mukta" },
-    { "family": "Hind" },
-    { "family": "Noto Sans Devanagari" },
-    { "family": "Noto Serif Devanagari" },
-    { "family": "Tiro Devanagari Hindi" },
-    { "family": "Baloo 2" },
-    { "family": "Yatra One" },
-
-    { "family": "DM Sans" },
-    { "family": "DM Serif Display" },
-    { "family": "Work Sans" },
-    { "family": "Manrope" },
-    { "family": "Plus Jakarta Sans" },
-    { "family": "Outfit" },
-    { "family": "Space Grotesk" },
-    { "family": "Sora" },
-    { "family": "Rubik" },
-    { "family": "Karla" },
-    { "family": "Archivo" },
-    { "family": "Barlow" },
-    { "family": "IBM Plex Sans" },
-    { "family": "Libre Franklin" },
-    { "family": "Syne" },
-    { "family": "Libre Baskerville" },
-    { "family": "Merriweather" },
-    { "family": "EB Garamond" },
-    { "family": "Crimson Pro" },
-    { "family": "Spectral" },
-    { "family": "PT Serif" },
-    { "family": "IBM Plex Serif" },
-    { "family": "Instrument Serif" },
-    { "family": "Bebas Neue" },
-    { "family": "Oswald" },
-    { "family": "Comfortaa" },
-    { "family": "Lobster" },
-    { "family": "Caveat" },
-    { "family": "Dancing Script" },
-    { "family": "Great Vibes" },
-    { "family": "Permanent Marker" },
-    { "family": "JetBrains Mono" },
-    { "family": "Space Mono" }
+    {
+      "family": "Playfair Display"
+    },
+    {
+      "family": "Montserrat"
+    },
+    {
+      "family": "Lato"
+    },
+    {
+      "family": "Bodoni Moda"
+    },
+    {
+      "family": "Poppins"
+    },
+    {
+      "family": "Pacifico"
+    },
+    {
+      "family": "Lora"
+    },
+    {
+      "family": "Open Sans"
+    },
+    {
+      "family": "Josefin Sans"
+    },
+    {
+      "family": "Source Sans 3"
+    },
+    {
+      "family": "Abril Fatface"
+    },
+    {
+      "family": "Raleway"
+    },
+    {
+      "family": "Rajdhani"
+    },
+    {
+      "family": "Roboto"
+    },
+    {
+      "family": "Quicksand"
+    },
+    {
+      "family": "Nunito"
+    },
+    {
+      "family": "Cormorant Garamond"
+    },
+    {
+      "family": "Anton"
+    },
+    {
+      "family": "Mulish"
+    },
+    {
+      "family": "Fraunces"
+    },
+    {
+      "family": "Inter"
+    },
+    {
+      "family": "Mukta"
+    },
+    {
+      "family": "Hind"
+    },
+    {
+      "family": "Noto Sans Devanagari"
+    },
+    {
+      "family": "Noto Serif Devanagari"
+    },
+    {
+      "family": "Tiro Devanagari Hindi"
+    },
+    {
+      "family": "Baloo 2"
+    },
+    {
+      "family": "Yatra One"
+    },
+    {
+      "family": "DM Sans"
+    },
+    {
+      "family": "DM Serif Display"
+    },
+    {
+      "family": "Work Sans"
+    },
+    {
+      "family": "Manrope"
+    },
+    {
+      "family": "Plus Jakarta Sans"
+    },
+    {
+      "family": "Outfit"
+    },
+    {
+      "family": "Space Grotesk"
+    },
+    {
+      "family": "Sora"
+    },
+    {
+      "family": "Rubik"
+    },
+    {
+      "family": "Karla"
+    },
+    {
+      "family": "Archivo"
+    },
+    {
+      "family": "Barlow"
+    },
+    {
+      "family": "IBM Plex Sans"
+    },
+    {
+      "family": "Libre Franklin"
+    },
+    {
+      "family": "Syne"
+    },
+    {
+      "family": "Libre Baskerville"
+    },
+    {
+      "family": "Merriweather"
+    },
+    {
+      "family": "EB Garamond"
+    },
+    {
+      "family": "Crimson Pro"
+    },
+    {
+      "family": "Spectral"
+    },
+    {
+      "family": "PT Serif"
+    },
+    {
+      "family": "IBM Plex Serif"
+    },
+    {
+      "family": "Instrument Serif"
+    },
+    {
+      "family": "Bebas Neue"
+    },
+    {
+      "family": "Oswald"
+    },
+    {
+      "family": "Comfortaa"
+    },
+    {
+      "family": "Lobster"
+    },
+    {
+      "family": "Caveat"
+    },
+    {
+      "family": "Dancing Script"
+    },
+    {
+      "family": "Great Vibes"
+    },
+    {
+      "family": "Permanent Marker"
+    },
+    {
+      "family": "JetBrains Mono"
+    },
+    {
+      "family": "Space Mono"
+    },
+    {
+      "family": "Noto Sans Gujarati"
+    },
+    {
+      "family": "Hind Vadodara"
+    },
+    {
+      "family": "Mukta Vaani"
+    },
+    {
+      "family": "Noto Sans Bengali"
+    },
+    {
+      "family": "Hind Siliguri"
+    },
+    {
+      "family": "Noto Sans Tamil"
+    },
+    {
+      "family": "Mukta Malar"
+    },
+    {
+      "family": "Noto Sans Arabic"
+    },
+    {
+      "family": "Noto Naskh Arabic"
+    },
+    {
+      "family": "Cairo"
+    },
+    {
+      "family": "Tajawal"
+    },
+    {
+      "family": "Amiri"
+    },
+    {
+      "family": "Noto Sans JP"
+    },
+    {
+      "family": "Noto Serif JP"
+    }
   ],
   "pairs": [
     {
@@ -160,6 +331,62 @@
       "heading": "Baloo 2",
       "text": "Mukta",
       "script": "devanagari"
+    },
+    {
+      "id": "gujarati-modern",
+      "name": "Gujarati: modern",
+      "heading": "Hind Vadodara",
+      "text": "Noto Sans Gujarati",
+      "script": "gujarati"
+    },
+    {
+      "id": "gujarati-friendly",
+      "name": "Gujarati: friendly",
+      "heading": "Mukta Vaani",
+      "text": "Hind Vadodara",
+      "script": "gujarati"
+    },
+    {
+      "id": "bengali-modern",
+      "name": "Bengali: modern",
+      "heading": "Hind Siliguri",
+      "text": "Noto Sans Bengali",
+      "script": "bengali"
+    },
+    {
+      "id": "tamil-modern",
+      "name": "Tamil: modern",
+      "heading": "Mukta Malar",
+      "text": "Noto Sans Tamil",
+      "script": "tamil"
+    },
+    {
+      "id": "arabic-modern",
+      "name": "Arabic: modern",
+      "heading": "Cairo",
+      "text": "Tajawal",
+      "script": "arabic"
+    },
+    {
+      "id": "arabic-classic",
+      "name": "Arabic: classic",
+      "heading": "Amiri",
+      "text": "Noto Naskh Arabic",
+      "script": "arabic"
+    },
+    {
+      "id": "arabic-clean",
+      "name": "Arabic: clean",
+      "heading": "Noto Sans Arabic",
+      "text": "Noto Naskh Arabic",
+      "script": "arabic"
+    },
+    {
+      "id": "japanese-classic",
+      "name": "Japanese: classic",
+      "heading": "Noto Serif JP",
+      "text": "Noto Sans JP",
+      "script": "japanese"
     }
   ]
 }

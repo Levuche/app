@@ -115,6 +115,13 @@ The fonts under **On every device** are ones your visitors' phones and
 computers already have, so your page loads fast. A section can have its own
 heading font too, under **Style**.
 
+The font picker also has free fonts that Levuche loads for you, and
+ready-made pairs under **Pairs**. Under **Letters** you can show only fonts
+for one language: English and European languages, Hindi and Marathi,
+Gujarati, Bengali, Tamil, Arabic and Urdu, or Japanese. Visitors download
+only the letters your page uses, so a Japanese page stays quick to open. A
+page can use 20 free font families.
+
 To use your own font, choose WOFF2, WOFF, TTF or OTF files under **Your
 own fonts**, tick that you may use the font on a web
 page and press **Add the font**. Its name, weight and style are read from

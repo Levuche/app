@@ -63,6 +63,19 @@ test('a variable font gives its axes, and its weights from wght', () => {
   }
 });
 
+test('every catalogue script is found in an uploaded font (#1153)', () => {
+  const read = readFontInfo(font('scripts.ttf'));
+  assert.ok('info' in read && !('error' in read));
+  assert.deepEqual(read.info.scripts, [
+    'latin',
+    'gujarati',
+    'bengali',
+    'tamil',
+    'arabic',
+    'japanese',
+  ]);
+});
+
 test('a font whose maker doesn’t let it be embedded is refused; preview is fine', () => {
   const locked = readFontInfo(font('restricted.ttf'));
   assert.ok('error' in locked);

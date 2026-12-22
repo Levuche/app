@@ -148,7 +148,8 @@ test('a block is named in plain words', () => {
 
 test('a page of tiles is copied with its arrangement and even rows (#536)', () => {
   const tiles = EXAMPLES.filter((example) => example.grid);
-  assert.equal(tiles.length, 20);
+  // 20 tiled examples, and ui#510's five pages in columns.
+  assert.equal(tiles.length, 25);
   for (const example of tiles) {
     const start = siteStart('Sam Rivera', example);
     assert.equal((start.theme as { rows?: string }).rows, 'even', example.slug);

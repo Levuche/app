@@ -369,7 +369,9 @@ unittest discover fonts-checker/container`. Doc: `docs/DEPLOY.md`,
 Free catalogue fonts (#1134, #1136) are a separate thing: not uploads, no D1
 rows, not counted toward storage. `scripts/fonts/build.py` cuts the families
 in `scripts/fonts/families.json` (Google Fonts at a pinned commit, all OFL)
-into WOFF2 files per script (Latin, Latin-ext, Devanagari), named by their
+into WOFF2 files per script (Latin, Latin-ext, Devanagari, Gujarati,
+Bengali, Tamil, Arabic; Japanese in about 120 slices from
+`scripts/fonts/cjk-slices.json`, app#1153), named by their
 content hash, and writes `src/lib/font-catalogue.json`. The by-hand
 "Fonts" workflow checks the committed catalogue matches and uploads
 `dist/fonts` to the `levuche-fonts` R2 bucket for `fonts.levuche.page`

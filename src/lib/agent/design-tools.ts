@@ -563,7 +563,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
 export const listFontsTool = defineMcpTool<never, AgentContext>({
   name: 'list_fonts',
   title: 'List the fonts a page can use',
-  description: `Lists every font a site's pages can use, for set_design's fonts and type_scale and a section's font, headingFont and textStyles: fonts every device has (from: device), free fonts Levuche loads (from: free, sent as "g:<id>", with their letters, weights and the ready-made pairs they sit in) and the site's own uploaded fonts (from: own, sent by name). Filter by script (letters, as "devanagari" for Hindi), category (sans, serif, display, handwriting, mono), from, or words in the name. A page loads at most ${FREE_FONT_LIMIT} free font families.`,
+  description: `Lists every font a site's pages can use, for set_design's fonts and type_scale and a section's font, headingFont and textStyles: fonts every device has (from: device), free fonts Levuche loads (from: free, sent as "g:<id>", with their letters, weights and the ready-made pairs they sit in) and the site's own uploaded fonts (from: own, sent by name). Filter by script (letters: "devanagari" for Hindi or Marathi, "gujarati", "bengali", "tamil", "arabic" for Arabic or Urdu, "japanese"), category (sans, serif, display, handwriting, mono), from, or words in the name. A page loads at most ${FREE_FONT_LIMIT} free font families.`,
   inputSchema: {
     type: 'object',
     properties: {
