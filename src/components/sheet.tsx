@@ -54,6 +54,7 @@ export function Sheet({
   id,
   title,
   under,
+  foot,
   side,
   wide,
   detail,
@@ -65,6 +66,9 @@ export function Sheet({
   id: string;
   title: string;
   under?: ReactNode;
+  /** With side: a bar under the scrolling part, as a Done button, so it
+   * stays in view and never lies over what scrolls. */
+  foot?: ReactNode;
   side?: boolean;
   wide?: boolean;
   detail?: boolean;
@@ -123,6 +127,11 @@ export function Sheet({
         >
           {children}
         </div>
+        {foot ? (
+          <div className="border-lv-line shrink-0 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {foot}
+          </div>
+        ) : null}
       </dialog>
     );
   return (

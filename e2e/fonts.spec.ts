@@ -276,6 +276,8 @@ test('an Arabic page: language, fonts, pairs, warnings, text styles and rich tex
   await styles.evaluate((element) =>
     element.scrollIntoView({ block: 'start' })
   );
+  // Each text style is a fold; open Title.
+  await styles.locator('summary').first().click();
   await picture(page, '08-text-styles');
   await styles
     .getByRole('button', { name: /^Font: .*\. Change font$/ })
