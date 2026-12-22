@@ -84,6 +84,9 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   request,
   isMobile,
 }) => {
+  // Many screens and share links in one go: 19 to 25 s on CI, and past the
+  // 30 s default when the runner is slow.
+  test.setTimeout(60_000);
   await signInAs(page, STAFF);
   const handle = newHandle();
   // The staff session makes many pages: each name is its own.
