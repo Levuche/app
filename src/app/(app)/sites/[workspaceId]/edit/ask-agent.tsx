@@ -30,7 +30,7 @@ export type AskAgentPage = {
   address: string;
   /** Levuche's MCP server: the app's address plus /mcp. */
   mcpUrl: string;
-  /** The private preview link, while it's on. */
+  /** The preview link, while one is working. */
   previewUrl: string | null;
 };
 
@@ -366,9 +366,9 @@ function StepBody({
         {page.previewUrl ? (
           <>
             <p className="m-0">
-              Or open the page’s private preview link, which always shows the
-              latest draft. You can paste it in your AI chat too, so you both
-              look at the same page:
+              Or open the page’s preview link, which shows the latest draft
+              until the link ends. You can paste it in your AI chat too, so you
+              both look at the same page:
             </p>
             <p data-ask-agent-preview className={codeBox}>
               {page.previewUrl}
@@ -377,15 +377,15 @@ function StepBody({
           </>
         ) : (
           <p className={quietLine}>
-            To see the draft outside the editor, turn on a private preview link
-            in{' '}
+            To see the draft outside the editor, press Preview, or make a
+            preview link in{' '}
             <Link
               href={`/sites/${page.workspaceId}/settings`}
               className="text-lv-link font-semibold"
             >
               Settings
             </Link>
-            , under More. Your agent can ask to turn it on as well.
+            , under More. Your agent can ask to make one as well.
           </p>
         )}
       </div>

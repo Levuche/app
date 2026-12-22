@@ -307,6 +307,23 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(product).toBeVisible();
   await expect(product).toContainText('Not on your page');
   await expectNoA11yViolations(page, '[data-products-table]');
+  // Help with this screen's words (#1040): the Selling guide opens beside
+  // the screen, at its part about Products, and the address stays put.
+  const help = page.locator(
+    '[data-selling-screen="products"] [data-guide-link="selling"]'
+  );
+  await expect(help).toHaveAttribute('href', '/help/selling#products');
+  await help.click();
+  const helpPanel = page.locator('[data-help-panel]');
+  await expect(
+    helpPanel.getByRole('heading', { level: 2, name: 'Selling from your page' })
+  ).toBeVisible();
+  await expect(
+    helpPanel.getByRole('heading', { name: 'Products', exact: true })
+  ).toBeInViewport();
+  await expect(page).toHaveURL(/\/selling\/products$/);
+  await helpPanel.getByRole('button', { name: 'Close help' }).click();
+  await expect(helpPanel).toBeHidden();
   await product.locator('[data-product-open]').click();
   await expect(page).toHaveURL(/[?&]product=/);
   const sheet = page.locator('[data-sheet="product-sheet"]');

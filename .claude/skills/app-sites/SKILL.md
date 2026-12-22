@@ -1018,6 +1018,30 @@ things watch for that:
 - The drawings are in `.prettierignore`: they are the Worker's HTML as
   drawn, one tag to a line.
 
+## Preview links
+
+- `<sites>/preview/<handle>/<code>` (`sites/src/preview.ts`,
+  `drawPreview` in `serve.ts`) answers only on levuche.page itself and
+  the dev host (`SITES_PATH_HOST`), before the intro and every site
+  lookup, whatever state the page is in. The app builds the address with
+  `previewAddress` (`src/lib/preview-link.ts`) from the same settings,
+  plus `NEXT_PUBLIC_SITES_ORIGIN` for the browser tests' local Worker.
+- It draws the draft with the live renderer, `preview` set: a note at the
+  top and the "Preview only" badge, outside `CreatorPage` and after it,
+  `!important` styles, the top layer. A creator's custom style is scoped
+  to the page's own element and can't reach them; keep them outside it.
+- No `sales`, no sharing picture, no `addPings`, no stats point, never
+  cached. `previewHeaders` adds `form-action 'none'` and a `sandbox`
+  without `allow-forms` or `allow-same-origin`. It keeps `allow-scripts`:
+  the policy has no `script-src`, so nothing runs, and without it
+  Playwright can't read the page (its locators and the accessibility
+  check hang).
+- Footer and policy links under a preview are full addresses, so
+  `SiteLink` opens them in a new tab, as on a live page: a test that
+  follows one waits for the new page.
+- Ended (or paused, deleted, showcase, another workspace now): 410 "This
+  preview has ended", nothing of the page. Unknown code: 404 `none`.
+
 ## Pitfalls
 
 - A visitor's page lookup reads a D1 read replica (`findSiteNearby`,
@@ -1063,10 +1087,17 @@ things watch for that:
   route's `generateMetadata`), words in `SHOWCASE_WORDS.made`, the card in
   `src/lib/showcase-card.ts`, and its picture drawn with `next/og` at
   `/showcase/<code>/card.png` (`[token]/card.png/route.tsx`, a static
-  segment beside `[code]`, which a 12-letter code never meets). It reads
-  only the showcase's own account and draft, never its lead. Its photo is
-  read from R2 for an upload (not fetched from the app itself) and made a
-  JPEG with the IMAGES binding when it's a WebP: resvg draws no WebP.
+  segment beside `[code]`, which a 12-letter code never meets): the page's
+  own sharing picture (C17) where set, else `ShowcaseCardPicture`, a phone
+  showing the page. It reads only the showcase's own account and draft,
+  never its lead, and `shownOnLink` (showcase-view.tsx) decides which
+  sections both the page and the card show: pass it to `showcasePreview`
+  in both places or the picture's hash in the page won't match the route's.
+  Pictures are read from R2 for an upload (not fetched from the app itself)
+  and made JPEGs with the IMAGES binding when they're WebP: resvg draws no
+  WebP. Locally, `next start` has a working IMAGES binding; a photo must be
+  on https for `profile()`, so a local check serves pictures from a
+  self-signed https server with `NODE_EXTRA_CA_CERTS` and `NO_PROXY`.
   An example (permanent), a bad link and the notices keep Levuche's card
   (`SHOWCASE_WORDS.card`, `showcaseMetadata`). No `og:url` either way. If
   a sent link shows another site's card, look at the message first: a chat

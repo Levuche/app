@@ -240,7 +240,7 @@ export function agentToolCatalog(mcpUrl: string) {
       [GROUP_SCOPES.live]:
         'Publish, go back to another version, take a page offline or hide it from search, make or change short links, and publish policies or put them on the live page. The creator chooses in Levuche whether each one waits for them to confirm (the default) or happens at once.',
       [GROUP_SCOPES.manage]:
-        'Make a new page, change a page’s address, turn its private preview link on or off, and ask the Levuche team to look again at a paused page. Ask or Allow, as above.',
+        'Make a new page, change a page’s address, make or end its preview link, and ask the Levuche team to look again at a paused page. Ask or Allow, as above.',
       [GROUP_SCOPES.delete]:
         'Delete a page, which can be brought back for 30 days, and bring a deleted page back. Ask or Allow, as above.',
       [GROUP_SCOPES.team]:

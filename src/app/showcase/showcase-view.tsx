@@ -79,6 +79,10 @@ export const showcaseMetadata: Metadata = {
   referrer: 'no-referrer',
 };
 
+/** Whether a showcase's link shows a section: never one that collects, speaks or sells for the creator. */
+export const shownOnLink = (type: string) =>
+  !leftOutOfShowcase(type) && !isSellingBlock(type);
+
 /** The showcase at a link, read once for the card and the page. */
 const showcaseAt = cache(async (token: string) =>
   showcaseByToken(await database(), token)
@@ -87,9 +91,10 @@ const showcaseAt = cache(async (token: string) =>
 /**
  * What a showcase link tells a chat app (22 Dec 2026, in place of the
  * 12 Dec rule that its card name nobody): "A page made for @handle", the
- * name on the creator's page, and a picture drawn from their photo and name
- * (showcase-card.ts, card.png/route.tsx), so a direct message reads as made
- * for them, not as an ad. It stays out of search like the rest. An
+ * name on the creator's page, and a picture: the page's own sharing picture
+ * (C17) where it has one, else a phone showing their page (showcase-card.ts,
+ * card.png/route.tsx), so a direct message reads as made for them, not as
+ * an ad. It stays out of search like the rest. An
  * example (a permanent showcase), a link that doesn't work and the notices
  * keep Levuche's card.
  */
@@ -97,7 +102,7 @@ export async function showcaseLinkMetadata(token: string): Promise<Metadata> {
   if (!isShowcaseLinkToken(token)) return showcaseMetadata;
   const found = await showcaseAt(token).catch(() => null);
   if (!found || found.permanent) return showcaseMetadata;
-  const preview = await showcasePreview(found, token);
+  const preview = await showcasePreview(found, token, shownOnLink);
   if (!preview) return showcaseMetadata;
   const { title, line, pictureAlt } = preview.words;
   return {
@@ -114,7 +119,8 @@ export async function showcaseLinkMetadata(token: string): Promise<Metadata> {
           url: preview.picturePath,
           width: SHARE_PICTURE.width,
           height: SHARE_PICTURE.height,
-          type: 'image/png',
+          // The page's own picture is sent as a photo; the drawn one is a PNG.
+          ...(preview.own ? {} : { type: 'image/png' }),
           alt: pictureAlt,
         },
       ],
@@ -278,9 +284,7 @@ export async function ShowcaseView({
   // A permanent showcase is an example linked from levuche.com: it says so,
   // and offers no claim or removal (owner, 9 Dec 2026).
   const words = found.permanent ? WORDS.permanent : WORDS;
-  const blocks = home.blocks.filter(
-    (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
-  );
+  const blocks = home.blocks.filter((block) => shownOnLink(block.type));
   // The page itself is drawn in a sandboxed frame (SHOWCASE_FRAME), at
   // this same address with ?frame=1, which sends the page alone. This
   // view keeps the badge, Claim, Remove and an example's tags, on the app's

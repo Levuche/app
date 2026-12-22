@@ -53,7 +53,7 @@ choice allows, and so undercount: read them as trends.
 | `published`            | a version went live                                                                                                     | `first`: true for version 1                                 |
 | `rolled_back`          | an earlier version was made live                                                                                        | none                                                        |
 | `went_offline`         | Take your page down was pressed                                                                                         | none                                                        |
-| `preview_link_shared`  | the private preview link was turned on                                                                                  | none                                                        |
+| `preview_link_shared`  | a preview link was made in Settings                                                                                     | none                                                        |
 | `short_link_created`   | a short link was made                                                                                                   | none                                                        |
 
 No prop holds page text, a link, a name or an email. In Google Analytics,

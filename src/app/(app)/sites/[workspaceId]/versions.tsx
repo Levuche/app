@@ -13,6 +13,7 @@ import {
 import { buttonClasses } from '@/lib/button';
 import { pageOf } from '@/lib/table';
 import type { Site, VersionInfo } from '@/lib/db';
+import type { PreviewDays } from '@/lib/preview-link';
 import { rollbackSite, setPreviewLink } from './publish/actions';
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
@@ -161,50 +162,102 @@ export function EarlierVersions({
 const VERSIONS_PER_PAGE = 10;
 
 /**
- * The private link to the draft (#21): anyone with it sees the page before
- * it's published, and turning it off stops it working.
+ * The preview link (src/lib/preview-link.ts): anyone with it sees the
+ * draft as visitors would, until it ends, with a "Preview only" badge. A
+ * day, or a week for showing a client; a new link ends the one before.
+ * While an old private link at the app's /draft address still works, a
+ * note says when it stops.
  */
-export function PrivateLink({
+export function PreviewLinkSetting({
   workspaceId,
-  previewUrl,
+  preview,
+  oldLink,
   editable,
 }: {
   workspaceId: string;
-  previewUrl: string | null;
+  /** The link working now, with its full address. */
+  preview: { address: string; endsAt: string } | null;
+  /** An old /draft link still working, until endsAt. */
+  oldLink: { address: string; endsAt: string } | null;
   editable: boolean;
 }) {
+  const make = (days: PreviewDays, label: string) => (
+    <form action={setPreviewLink}>
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="do" value="make" />
+      <input type="hidden" name="days" value={days} />
+      <button
+        type="submit"
+        data-make-preview={days}
+        className={buttonClasses(preview ? 'outline' : 'primary')}
+      >
+        {label}
+      </button>
+    </form>
+  );
   return (
     <div data-preview-link className="flex flex-col gap-3">
       <p className="m-0">
-        Show your page to someone before it&apos;s live. Anyone with this link
-        sees your latest changes; search engines never show it. Turning it off
-        stops the link working.
+        Show your page to someone before it&apos;s live. Anyone with the link
+        sees your latest changes, marked as a preview, until the link ends.
+        Forms don&apos;t send and nothing can be bought there. Search engines
+        never show it.
       </p>
-      {previewUrl ? (
+      {oldLink ? (
+        <p
+          data-old-preview-link
+          className="bg-lv-surface-2 rounded-app-md m-0 px-3 py-2"
+        >
+          Your old private link, {oldLink.address}, stops working on{' '}
+          <LocalTime iso={oldLink.endsAt} />. Send a new preview link to anyone
+          who still uses it.
+        </p>
+      ) : null}
+      {preview ? (
         <>
           <p className="m-0 break-all">
             <a
-              href={previewUrl}
+              href={preview.address}
               target="_blank"
               rel="noopener"
               className={link}
             >
-              {previewUrl}
+              {preview.address}
             </a>
           </p>
-          <CopyAddress address={previewUrl} url={previewUrl} />
+          <p data-preview-ends className="text-lv-text-2 m-0">
+            Ends <LocalTime iso={preview.endsAt} />.
+          </p>
+          <CopyAddress address={preview.address} url={preview.address} />
         </>
-      ) : null}
+      ) : (
+        <p className="text-lv-text-2 m-0">No preview link is working now.</p>
+      )}
       {editable ? (
-        <form action={setPreviewLink}>
-          <input type="hidden" name="workspaceId" value={workspaceId} />
-          <input type="hidden" name="on" value={String(!previewUrl)} />
-          <button type="submit" className={buttonClasses('outline')}>
-            {previewUrl
-              ? 'Turn off the private link'
-              : 'Turn on a private link'}
-          </button>
-        </form>
+        <>
+          {preview ? (
+            <p className="m-0">
+              A new link ends this one, and anyone you sent it to can&apos;t
+              open it any more.
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {make(1, preview ? 'New link for a day' : 'Make a link for a day')}
+            {make(
+              7,
+              preview ? 'New link for a week' : 'Make a link for a week'
+            )}
+            {preview || oldLink ? (
+              <form action={setPreviewLink}>
+                <input type="hidden" name="workspaceId" value={workspaceId} />
+                <input type="hidden" name="do" value="end" />
+                <button type="submit" className={buttonClasses('quiet')}>
+                  End the link now
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </>
       ) : null}
     </div>
   );

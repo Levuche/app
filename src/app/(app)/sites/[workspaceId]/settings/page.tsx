@@ -83,7 +83,8 @@ import {
 import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
 import { BioLinks } from '../bio-links';
-import { EarlierVersions, PrivateLink } from '../versions';
+import { EarlierVersions, PreviewLinkSetting } from '../versions';
+import { previewAddress } from '@/lib/preview-link';
 import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
 
 type Props = {
@@ -275,7 +276,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     legal,
     draft,
     versions,
-    token,
+    [preview, oldLink],
     written,
     shortLinks,
     held,
@@ -289,7 +290,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     store.legal(site.id),
     store.draft(site.id),
     store.versions(site.id),
-    store.previewToken(site.id),
+    Promise.all([store.previewLink(site.id), store.oldPreviewLink(site.id)]),
     policyStore(await database(), { workspaceId }).list(site.id),
     shortLinkStore(await database(), { workspaceId }).list(site.id),
     store.heldHandles(site.id),
@@ -608,7 +609,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 <p className="m-0">
                   {paid
                     ? 'Your page is bought. Your receipts are kept with your payment details.'
-                    : 'Building your page and the private link are free. You buy your page when you first publish it.'}
+                    : 'Building your page and previewing it are free. You buy your page when you first publish it.'}
                 </p>
                 <Allowed access={access} action="receipts">
                   <SiteSettingButton tab="subscription">
@@ -662,7 +663,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               <SettingRow
                 id="more"
                 title={TITLES['more']}
-                value="Earlier versions, private link, search, taking your page down and deleting it"
+                value="Earlier versions, preview link, search, taking your page down and deleting it"
                 open={open('more')}
               >
                 <Part id="versions" title="Earlier versions">
@@ -678,10 +679,25 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   />
                 </Part>
 
-                <Part id="private" title="Private link to show someone">
-                  <PrivateLink
+                <Part id="private" title="Preview link to show someone">
+                  <PreviewLinkSetting
                     workspaceId={workspaceId}
-                    previewUrl={token ? `${appUrl}/draft/${token}` : null}
+                    preview={
+                      preview
+                        ? {
+                            address: previewAddress(site.handle, preview.code),
+                            endsAt: preview.endsAt,
+                          }
+                        : null
+                    }
+                    oldLink={
+                      oldLink
+                        ? {
+                            address: `${appUrl}/draft/${oldLink.token}`,
+                            endsAt: oldLink.endsAt,
+                          }
+                        : null
+                    }
                     editable={can(SITE_PUBLISH)}
                   />
                 </Part>

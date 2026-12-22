@@ -41,9 +41,9 @@ export function outcome(
   if (done === 'moved')
     return 'Your page is in your account now. Buy it here when you’re ready.';
   if (done === 'showcase')
-    return 'This page is a showcase: it stays unpublished, with no private link, until the creator claims it. The Levuche team shares it from Showcase pages.';
-  if (done === 'preview-on') return 'Your private link is on.';
-  if (done === 'preview-off') return 'Your private link is off.';
+    return 'This page is a showcase: it stays unpublished, with no preview link, until the creator claims it. The Levuche team shares it from Showcase pages.';
+  if (done === 'preview-on') return 'Your preview link is ready to send.';
+  if (done === 'preview-off') return 'Your preview link has ended.';
   if (done === 'agent-changed')
     return 'An AI agent changed your draft after you opened this page, so nothing was published. Look over its changes below, then publish.';
   // The selling checks (#192) held the publish back.

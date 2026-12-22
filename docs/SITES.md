@@ -251,7 +251,7 @@ Access bypass for this one path on app-dev.
   who hold `workspace:billing:manage`) opens Buildbase's checkout and
   comes back to the publish page with `?done=paid` or `?done=not-paid`;
   editors are asked to get an admin to buy it. Building, editing and the
-  private preview link stay free. Receipts are under "Payment and
+  preview links stay free. Receipts are under "Payment and
   receipts" in Settings, Buildbase's own subscription screen. The
   levuche.page Worker checks the same feature before serving a live site
   (#23).
@@ -304,11 +304,48 @@ Access bypass for this one path on app-dev.
   still differs, so `draft_changed_at` moves forward, never back to the
   publish time. An AI agent's line leaves the Publish list only when its
   own part was discarded.
-- **Private preview link:** `/draft/<token>` on the app shows the draft's
-  home page to anyone with the link, signed in or not, as it would go live.
-  It's sent with `noindex`, `no-store` and `no-referrer`. Turning it off
-  stops the link working, and turning it on again makes a new one. It
-  doesn't work for a paused site.
+- **Preview links** (`src/lib/preview-link.ts`, migration 0061): the
+  sites Worker draws the draft at `<sites>/preview/<handle>/<code>` for
+  anyone with the link, signed in or not (`sites/src/preview.ts`,
+  `drawPreview` in `serve.ts`). `<sites>` comes from the environment, the
+  same code on each: `levuche.page` on production, the dev Worker's host
+  (`SITES_PATH_HOST`, `NEXT_PUBLIC_SITES_PATH_HOST` in the app,
+  `sites-dev.levuche.com`) on dev, and `NEXT_PUBLIC_SITES_ORIGIN` (with a
+  scheme) over both, which the browser tests set to their local Worker. A
+  page's own address or domain never answers `/preview/`.
+  - A link works for a day (`openPreview`, the Preview button, makes one
+    when none is working) or a week (Settings, or the agent tool with
+    `days: 7`). Each new link has a new code and ends the one before;
+    "End the link now" ends it early. One table, `preview_links`, keeps the
+    code (so Settings can show it again), the workspace that made it and
+    `ends_at`; its `version` column is for a link to a published version
+    later, NULL for the draft.
+  - An ended link, or one for a page that's paused, deleted, a showcase or
+    in another workspace now, answers 410 "This preview has ended" and
+    shows nothing of the page. A code never made for that handle answers
+    404 as an address with no page.
+  - The page is the draft's, drawn by the live renderer: layouts, pictures
+    with their sizes, each written policy at its newest version (a draft
+    marked) at `<link>/<slug>`, the footer's links under the link. Nothing
+    is for sale (no sales are passed), no sharing picture, no pings and no
+    visit counted, and it's never cached.
+  - Headers (`previewHeaders`): `no-store`, `noindex, nofollow, noarchive`,
+    `no-referrer`, and the page's own policy with `form-action 'none'` and
+    a `sandbox` that allows only links, so no form is sent and the page has
+    an origin of its own.
+  - A note at the top ("A preview of … before it's published") and the
+    "Preview only" badge with the time left are drawn outside the
+    creator's page, after it, with `!important` styles and the top layer:
+    a custom style, scoped to the page's own element, can't reach or cover
+    them (`e2e/preview.spec.ts` tries).
+  - Paid and unpaid pages work the same. Showcases (`/showcase/…`) don't
+    get preview links and their share links are unchanged.
+- **The old private link:** `/draft/<token>` on the app. No new one is made
+  since preview links. A link already shared works until
+  `preview_token_ends_at`, which migration 0061 set to 7 days after it ran
+  on that database (so 7 days after the release on each of dev and
+  production); a token with no end works no more. Settings shows a notice
+  with the date until then, and "End the link now" ends it too.
 - A publish or a rollback shows on the live site at once: the live site's
   cache is kept by version ([Serving sites](#serving-sites)).
 
@@ -958,27 +995,37 @@ screen at `/staff/showcases`.
   made for the creator it was sent to, since Levuche's own card read as an
   ad in a direct message: the title "A page made for @name", the line "A
   page for <the name on their page>, made by Levuche as a preview. Only
-  people with this link can see it." and a picture drawn like a live
-  page's sharing picture (`SharePicture`, #7): their photo (or initials),
-  the name and tagline on their page, in its colours, with "A page made
-  for @name" where a live page shows its address. The picture is at
-  `/showcase/<code>/card.png?v=<hash>` (`src/app/showcase/[token]/card.png/route.tsx`,
-  `src/lib/showcase-card.ts`): it opens with the link's code alone, stops
-  with the link, carries the same `noindex` and `no-store` headers, and the
-  hash changes when what it shows does. A WebP photo is made a JPEG with
-  the Images binding first (the drawer leaves WebP blank); where it can't
-  be, the card shows initials, and where the picture can't be drawn at
-  all, the address sends on to the photo or Levuche's card. Only the
-  showcase's own account and draft are read, never its lead. Still no
-  `og:url`. An example (a permanent showcase), a link that doesn't work and
-  the notices keep Levuche's own card: "Page preview | Levuche", "A
-  creator page made with Levuche." and `public/share/levuche.png` (a copy
-  of `brand/social/levuche-og-1200x630.png` in Levuche/design). Until 22
-  Dec 2026 every showcase link showed that card (owner, 12 Dec 2026).
+  people with this link can see it." and a picture at
+  `/showcase/<code>/card.png?v=<hash>`
+  (`src/app/showcase/[token]/card.png/route.tsx`, `src/lib/showcase-card.ts`):
+  - the page's own sharing picture (C17, Settings or an agent's
+    `set_sharing`), cut to 1200 × 630, where it has one, so the team can
+    make one for each showcase;
+  - else a drawn card (`ShowcaseCardPicture`, owner, 22 Dec 2026: a plain
+    template wasn't personal enough): a phone showing their page, with their
+    photo (or initials), name, tagline and the first four pictures on it
+    (their posts, collection items) or its first buttons, beside "Made for
+    @name", the name and "We made you a page. Take a look.", in the page's
+    colours.
+
+  It opens with the link's code alone, stops with the link, carries the
+  same `noindex` and `no-store` headers, and the hash changes when what it
+  shows does (each data centre keeps a drawn card a day under it). WebP
+  pictures are made JPEGs with the Images binding first (the drawer leaves
+  WebP blank); a picture that can't be read is left out, and where the card
+  can't be drawn at all, the address sends on to the photo or Levuche's
+  card. Only the showcase's own account and draft are read (sections the
+  link leaves out are skipped), never its lead. Still no `og:url`. An
+  example (a permanent showcase), a link that doesn't work and the notices
+  keep Levuche's own card: "Page preview | Levuche", "A creator page made
+  with Levuche." and `public/share/levuche.png` (a copy of
+  `brand/social/levuche-og-1200x630.png` in Levuche/design). Until 22 Dec
+  2026 every showcase link showed that card (owner, 12 Dec 2026).
   A chat app makes one card per message, most likely from the first web
   address in it (iMessage showed a creator's own site, named before the
   link, in Dec 2026), so outreach puts the showcase link before any other
   address, or on its own line at the end.
+
 - **Permanent showcases (owner, 9 Dec 2026, migration
   `0036_showcase_permanent`).** A showcase kept as an example on
   levuche.com/showcases. The team presses **Make permanent** on its row (or
