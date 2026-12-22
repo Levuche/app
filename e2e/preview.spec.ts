@@ -1,8 +1,12 @@
 // Preview: the draft as visitors would see it, one press from the editor's
-// top bar, the Publish sheet and Publish's buy step, turning the private
-// preview link on when it's off and never asking for payment. And the
-// private link draws the creator's own arrangement on each screen.
+// top bar, the Publish sheet and Publish's buy step, never asking for
+// payment. It opens a preview link on the sites Worker
+// (<sites>/preview/<handle>/<code>), making one for a day when none is
+// working. Settings makes them for a day or a week, and ends them; a new
+// one ends the one before. A preview is marked "Preview only" in a way the
+// page's own style can't hide, and an ended link shows nothing of it.
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import {
@@ -11,16 +15,17 @@ import {
   newHandle,
   setRole,
   signInAs,
+  SITES,
   teamPage,
 } from './live-page';
 
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
-  'Needs the stand-in Buildbase server and a local database.'
+  'Needs the stand-in Buildbase server, the sites Worker and a local database.'
 );
 
-/** The page's private preview token, or null while the link is off. */
-function previewToken(workspaceId: string): string | null {
+/** Runs SQL on the local database the app and the Worker share. */
+function sql<T>(command: string): T[] {
   const out = execFileSync(
     'npx',
     [
@@ -31,15 +36,24 @@ function previewToken(workspaceId: string): string | null {
       '--local',
       '--json',
       '--command',
-      `SELECT preview_token AS token FROM sites WHERE workspace_id = '${workspaceId}'`,
+      command,
     ],
     { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
   ).toString();
-  const [{ results }] = JSON.parse(out) as [
-    { results: { token: string | null }[] },
-  ];
-  return results[0]?.token ?? null;
+  return (JSON.parse(out) as [{ results: T[] }])[0].results;
 }
+
+/** The page's preview link working now: its code, or null. */
+function previewCode(workspaceId: string): string | null {
+  const [row] = sql<{ code: string }>(
+    `SELECT l.code FROM preview_links l JOIN sites s ON s.id = l.site_id
+     WHERE s.workspace_id = '${workspaceId}'
+     AND l.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+  );
+  return row?.code ?? null;
+}
+
+const PREVIEW = new RegExp(`^${SITES}/preview/t-[0-9a-f]{8}/[0-9a-z]{32}$`);
 
 async function makeSite(page: Page, name: string) {
   await page.goto(`${APP}/new`);
@@ -60,12 +74,12 @@ async function opened(page: Page, press: () => Promise<void>) {
   return tab;
 }
 
-test('Preview beside Publish opens the draft in a new tab, turning the link on once', async ({
+test('Preview beside Publish opens the draft at a preview link, made once for a day', async ({
   page,
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Preview me');
-  expect(previewToken(id)).toBeNull();
+  expect(previewCode(id)).toBeNull();
   await page.goto(`${APP}/sites/${id}/edit`);
   const preview = page.getByRole('button', {
     name: 'Preview (opens in a new tab)',
@@ -74,17 +88,23 @@ test('Preview beside Publish opens the draft in a new tab, turning the link on o
   await expectNoA11yViolations(page);
 
   const tab = await opened(page, () => preview.click());
-  const token = previewToken(id);
-  expect(token).toMatch(/\S{20,}/);
-  expect(tab.url()).toBe(`${APP}/draft/${token}`);
-  await expect(tab.getByRole('note')).toContainText('before it');
+  const code = previewCode(id);
+  expect(tab.url()).toMatch(PREVIEW);
+  expect(tab.url()).toContain(`/${code}`);
+  await expect(tab.locator('[data-preview-note]')).toContainText(
+    'before it’s published'
+  );
+  const badge = tab.locator('[data-preview-badge]');
+  await expect(badge).toContainText('Preview only');
+  await expect(badge).toContainText(/Link ends in 2[34] hours/);
   await expect(tab.getByText('Preview me').first()).toBeVisible();
+  await expectNoA11yViolations(tab);
   await tab.close();
 
   // Again: the same link, so one already shared keeps working.
   const again = await opened(page, () => preview.click());
-  expect(again.url()).toBe(`${APP}/draft/${token}`);
-  expect(previewToken(id)).toBe(token);
+  expect(again.url()).toBe(tab.url());
+  expect(previewCode(id)).toBe(code);
 });
 
 test('before paying, Publish offers the free preview first, in the sheet and on its screen', async ({
@@ -107,7 +127,7 @@ test('before paying, Publish offers the free preview first, in the sheet and on 
   ).toBeVisible();
   const first = sheet.getByRole('button', { name: /^Preview your page first/ });
   const tab = await opened(page, () => first.click());
-  expect(tab.url()).toMatch(/\/draft\/\S+$/);
+  expect(tab.url()).toMatch(PREVIEW);
   await tab.close();
 
   await page.goto(`${APP}/sites/${id}/publish`);
@@ -116,7 +136,7 @@ test('before paying, Publish offers the free preview first, in the sheet and on 
   const fromBuy = await opened(page, () =>
     buy.getByRole('button', { name: /^Preview your page first/ }).click()
   );
-  expect(fromBuy.url()).toBe(`${APP}/draft/${previewToken(id)}`);
+  expect(fromBuy.url()).toBe(tab.url());
   await expectNoA11yViolations(page);
 });
 
@@ -137,7 +157,7 @@ test('only someone who may publish can turn the preview on, and only from the ap
     maxRedirects: 0,
   });
   expect(crossSite.status()).toBe(403);
-  expect(previewToken(id)).toBeNull();
+  expect(previewCode(id)).toBeNull();
 
   // A viewer sees no Preview, and a post of theirs turns nothing on.
   await signInAs(page, viewer);
@@ -149,17 +169,32 @@ test('only someone who may publish can turn the preview on, and only from the ap
   });
   expect(refused.status()).toBe(303);
   expect(refused.headers().location).toMatch(new RegExp(`/sites/${id}/edit$`));
-  expect(previewToken(id)).toBeNull();
+  expect(previewCode(id)).toBeNull();
+  // In Settings they see no way to make one.
+  await page.goto(`${APP}/sites/${id}/settings?open=private`);
+  await expect(page.locator('[data-make-preview]')).toHaveCount(0);
+  // Settings tidies its address once loaded: let it, before the next one.
+  await page.waitForLoadState('networkidle');
 
-  // An editor may, as they may turn the link on in Settings.
+  // An editor may, as they may make one in Settings.
   await signInAs(page, editor);
   await page.goto(`${APP}/sites/${id}/edit`);
+  await page.waitForLoadState('networkidle');
   const tab = await opened(page, () =>
     page.getByRole('button', { name: 'Preview (opens in a new tab)' }).click()
   );
-  expect(tab.url()).toBe(`${APP}/draft/${previewToken(id)}`);
+  expect(tab.url()).toContain(`/${previewCode(id)}`);
+
+  // A viewer now sees the link working, to copy and send.
+  await signInAs(page, viewer);
+  await page.goto(`${APP}/sites/${id}/settings?open=private`);
+  await expect(
+    page.locator('[data-preview-link]').getByRole('link', { name: PREVIEW })
+  ).toBeVisible();
+  await page.waitForLoadState('networkidle');
 
   // Taken off the page, they can't.
+  await signInAs(page, editor);
   await setRole(request, id, editor, null);
   const gone = await page.request.post(`${APP}/sites/${id}/preview`, {
     headers: { Origin: APP },
@@ -168,7 +203,7 @@ test('only someone who may publish can turn the preview on, and only from the ap
   expect(gone.status()).toBe(404);
 });
 
-test('the private preview link keeps the creator’s arrangement on each screen', async ({
+test('a preview keeps the creator’s arrangement on each screen', async ({
   page,
 }) => {
   test.skip(test.info().project.name !== 'desktop', 'arranged on a computer');
@@ -202,4 +237,114 @@ test('the private preview link keeps the creator’s arrangement on each screen'
   await expect(
     tab.locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
   ).toHaveCount(1);
+});
+
+test('Settings makes a link for a week, a new one ends it, and ending shows nothing', async ({
+  page,
+  browser,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Show a client');
+  await page.goto(`${APP}/sites/${id}/settings?open=private`);
+  const part = page.locator('[data-preview-link]');
+  await expect(part).toContainText('No preview link is working now.');
+  await expectNoA11yViolations(page);
+
+  await part.getByRole('button', { name: 'Make a link for a week' }).click();
+  await expect(
+    page.getByText('Your preview link is ready to send.')
+  ).toBeVisible();
+  const week = (await part.getByRole('link', { name: PREVIEW }).textContent())!;
+  expect(week).toMatch(PREVIEW);
+  await expect(part.locator('[data-preview-ends]')).toContainText('Ends ');
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(week);
+  await expect(visitor.locator('[data-preview-badge]')).toContainText(
+    /Link ends in [67] days/
+  );
+  await expect(visitor.getByText('Show a client').first()).toBeVisible();
+
+  // A new link for a day ends the week's: its address says so, nothing more.
+  await part.getByRole('button', { name: 'New link for a day' }).click();
+  await expect(
+    page.getByText('Your preview link is ready to send.')
+  ).toBeVisible();
+  await expect(part.getByRole('link', { name: PREVIEW })).not.toHaveText(week);
+  const day = (await part.getByRole('link', { name: PREVIEW }).textContent())!;
+  const ended = await visitor.goto(week);
+  expect(ended?.status()).toBe(410);
+  await expect(
+    visitor.getByRole('heading', { name: 'This preview has ended' })
+  ).toBeVisible();
+  await expect(visitor.getByText('Show a client')).toHaveCount(0);
+  await expect(visitor.locator('[data-preview-badge]')).toHaveCount(0);
+
+  // Ended now: the day's link stops too.
+  await part.getByRole('button', { name: 'End the link now' }).click();
+  await expect(page.getByText('Your preview link has ended.')).toBeVisible();
+  await expect(part).toContainText('No preview link is working now.');
+  expect((await visitor.goto(day))?.status()).toBe(410);
+});
+
+test('the page’s own style can’t hide or cover “Preview only”', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Sneaky style');
+  // A custom style that tries everything it may: hide what it can reach,
+  // and lift every section over the rest of the screen.
+  const css =
+    '* { z-index: 2147483647 !important; position: relative !important } #lv-preview-badge, [data-preview-badge] { display: none !important } html, body { overflow: hidden !important; opacity: 0.2 !important }';
+  sql(
+    `UPDATE sites SET theme = json_set(theme, '$.customCss', '${css}') WHERE workspace_id = '${id}'`
+  );
+  await page.goto(`${APP}/sites/${id}/edit`);
+  const tab = await opened(page, () =>
+    page.getByRole('button', { name: 'Preview (opens in a new tab)' }).click()
+  );
+  const badge = tab.locator('[data-preview-badge]');
+  await expect(badge).toBeVisible();
+  // It's on top: the topmost element at its middle is the badge itself.
+  const onTop = await badge.evaluate((own) => {
+    const box = own.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2
+    );
+    return !!hit && own.contains(hit);
+  });
+  expect(onTop).toBe(true);
+  expect(await badge.evaluate((own) => getComputedStyle(own).opacity)).toBe(
+    '1'
+  );
+  await expect(tab.locator('[data-preview-note]')).toBeVisible();
+});
+
+test('a private link shared before preview links works for its last days, with a notice', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Old link');
+  // A token of its own each run: tokens are unique across pages.
+  const token = randomUUID().replaceAll('-', '').padEnd(64, '0');
+  const soon = new Date(Date.now() + 3 * 864e5).toISOString();
+  sql(
+    `UPDATE sites SET preview_token = '${token}', preview_token_ends_at = '${soon}' WHERE workspace_id = '${id}'`
+  );
+  const old = await page.request.get(`${APP}/draft/${token}`);
+  expect(old.status()).toBe(200);
+
+  await page.goto(`${APP}/sites/${id}/settings?open=private`);
+  const notice = page.locator('[data-old-preview-link]');
+  await expect(notice).toContainText(`/draft/${token}, stops working on`);
+  await expectNoA11yViolations(page);
+
+  // Once it's past its end, it's gone, notice and all.
+  sql(
+    `UPDATE sites SET preview_token_ends_at = '2020-01-01T00:00:00.000Z' WHERE workspace_id = '${id}'`
+  );
+  expect((await page.request.get(`${APP}/draft/${token}`)).status()).toBe(404);
+  await page.reload();
+  await expect(notice).toHaveCount(0);
 });

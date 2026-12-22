@@ -20,6 +20,7 @@ import {
 } from '../../src/lib/domains.ts';
 import {
   movedPolicy,
+  newestPolicies,
   pinnedPolicies,
   type ShownPolicy,
 } from '../../src/lib/policy-pins.ts';
@@ -57,6 +58,7 @@ import {
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
 import { addPings, pingTarget, type LinkTable } from './pings.ts';
+import { previewAt, previewHeaders, type PreviewAt } from './preview.ts';
 import { carriedAdTags, carryAdTags, levucheHosts } from './ad-tags.ts';
 import { withPictureSizes } from './pictures.ts';
 import {
@@ -174,6 +176,8 @@ export type Missing =
   | 'removed'
   /** The site is live, but has no page at this path. */
   | 'no-page'
+  /** A preview link that ended (sites/src/preview.ts). */
+  | 'preview-ended'
   /** Something broke while answering. */
   | 'error';
 
@@ -195,6 +199,15 @@ export type IconName = keyof typeof ICONS;
 const isIcon = (name: string): name is IconName =>
   Object.prototype.hasOwnProperty.call(ICONS, name);
 
+/** What a preview's badge says: when its link ends, and the address. */
+export interface PreviewBadge {
+  endsAt: string;
+  /** Now, for how long is left. */
+  now: Date;
+  /** The page's address once it's published, for the note at the top. */
+  address: string;
+}
+
 export interface Renderer {
   page(input: {
     site: Located;
@@ -207,8 +220,8 @@ export interface Renderer {
     website: string;
     /** Ask search engines not to list the page (#7). */
     noindex: boolean;
-    /** The site's sharing picture, as a full address (#7). */
-    sharePicture: string;
+    /** The site's sharing picture, as a full address (#7); none on a preview. */
+    sharePicture: string | null;
     /** The written policies this page version shows, for the footer (#10). */
     policies: ShownPolicy[];
     /** A form section just sent from this page, and how it went (C7). */
@@ -237,6 +250,8 @@ export interface Renderer {
      * `ref=` by the badge and "Made with Levuche"; none when left out.
      */
     affiliate?: string | null;
+    /** A preview link's page (preview.ts): its "Preview only" badge. */
+    preview?: PreviewBadge;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -248,13 +263,15 @@ export interface Renderer {
     /** The environment's website (WEBSITE_URL), no slash at the end. */
     website: string;
     noindex: boolean;
-    sharePicture: string;
+    sharePicture: string | null;
     policies: ShownPolicy[];
     look?: PageLook;
     /** Draw the floating "Get your own page" badge (#8). Off when left out. */
     badge?: boolean;
     /** The page owner's affiliate code, as for `page`. */
     affiliate?: string | null;
+    /** A preview link's page, as for `page`. */
+    preview?: PreviewBadge;
   }): string | Promise<string>;
   /**
    * The checkout summary at `/buy/<section id>` (#190): drawn for one
@@ -546,6 +563,7 @@ const MISSING_STATUS: Record<Missing, number> = {
   paused: 404,
   removed: 410,
   'no-page': 404,
+  'preview-ended': 410,
   error: 500,
 };
 
@@ -813,6 +831,29 @@ export async function serve(
         'X-Robots-Tag': 'noindex',
       })
     );
+
+  // A preview link (preview.ts): levuche.page/preview/<handle>/<code>, or
+  // the dev host's, whatever state the page is in.
+  const preview = previewAt(url, env);
+  if (preview) {
+    if (request.method !== 'GET' && !head)
+      return new Response(null, {
+        status: 405,
+        headers: previewHeaders(
+          headers(env, 'text/plain', { Allow: 'GET, HEAD' })
+        ),
+      });
+    const drawn = await drawPreview(env, render, preview, {
+      inApp,
+      app,
+      website,
+    });
+    return answer(
+      drawn.html,
+      drawn.status,
+      previewHeaders(headers(env, 'text/html; charset=utf-8'))
+    );
+  }
 
   // levuche.page/order (#191), the receipt's link for every page: on to
   // the /order of the page that sold the order.
@@ -1712,6 +1753,76 @@ async function draw(
     pings: how.pings,
   });
   return { html, unlisted, page: Boolean(page), links };
+}
+
+/**
+ * A preview link's page (preview.ts): the draft's page or written policy
+ * at that path, each policy at its newest version, a draft marked as one,
+ * with the "Preview only" badge and nothing sold, sent, counted or pinged.
+ * An ended link, or one for a page that's paused, deleted or another
+ * team's now, says the preview has ended and shows nothing of the page.
+ */
+async function drawPreview(
+  env: SitesEnv,
+  render: Renderer,
+  at: PreviewAt,
+  how: { inApp: InApp; app: string; website: string }
+): Promise<{ html: string; status: number }> {
+  const site: Located = { handle: at.handle, path: at.path, base: at.base };
+  const url = at.path ? `${at.base}/${at.path}` : at.base;
+  const missing = async (why: Missing) => ({
+    html: await render.missing({
+      why,
+      site,
+      inApp: how.inApp,
+      url,
+      app: how.app,
+      website: how.website,
+      price: null,
+    }),
+    status: MISSING_STATUS[why],
+  });
+  const now = new Date();
+  const { previewByCode } = await import('../../src/lib/db.ts');
+  const found = await previewByCode(env.DB, at.handle, at.code, now);
+  if (!found) return missing('none');
+  if (found.kind === 'ended') return missing('preview-ended');
+  const snapshot = found.draft;
+  const policies = await newestPolicies(env.DB, found.siteId);
+  const page = snapshot.pages.find((one) => one.path === at.path);
+  const policy = page
+    ? undefined
+    : policies.find((one) => at.path && one.slug === at.path);
+  if (!page && !policy) return missing('no-page');
+  const domain = (env.SITES_DOMAIN || 'levuche.page').toLowerCase();
+  const pathHost = env.SITES_PATH_HOST?.toLowerCase();
+  const preview: PreviewBadge = {
+    endsAt: found.endsAt,
+    now,
+    address: pathHost ? `${pathHost}/${at.handle}` : `${at.handle}.${domain}`,
+  };
+  const common = {
+    site,
+    snapshot,
+    inApp: how.inApp,
+    app: how.app,
+    website: how.website,
+    noindex: true,
+    // Nothing for a chat app to unfurl: the page isn't out yet.
+    sharePicture: null,
+    policies,
+    look: await pageLook(snapshot, site),
+    badge: false,
+    preview,
+  };
+  const html = page
+    ? await withPictureSizes(
+        await render.page({ ...common, page, url, sales: {} }),
+        how.app,
+        env.DB
+      )
+    : await render.policy({ ...common, policy: policy! });
+  return { html, status: 200 };
 }
 
 /**

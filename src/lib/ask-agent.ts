@@ -43,7 +43,7 @@ export function agentPrompt({
     asked
       ? `Then: ${asked}`
       : 'Then ask me what I’d like changed before you change anything.',
-    'Keep every change in the draft. When you’re done, tell me what you changed, and give me the page’s private preview link if it has one.',
+    'Keep every change in the draft. When you’re done, tell me what you changed, and give me the page’s preview link if one is working.',
   ].join('\n\n');
 }
 

@@ -1,5 +1,6 @@
 'use server';
 
+import { isPreviewDays, type PreviewDays } from '@/lib/preview-link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
@@ -305,16 +306,26 @@ export const rollbackSite = siteAction(
   }
 );
 
-/** Turns the private preview link on, with a new address, or off. */
+/**
+ * Makes a new preview link for a day or a week (the one before ends), or
+ * ends the link now, an old /draft link with it.
+ */
 export const setPreviewLink = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, store } = await publishing(access, form);
-    const on = form.get('on') === 'true';
+    const { workspaceId, site, store, user } = await publishing(access, form);
+    if (form.get('do') === 'end') {
+      await store.endPreviewLink(site.id);
+      done(workspaceId, 'preview-off', 'versions');
+    }
     // A showcase (#565) is seen only at its share links, with its banner.
-    if (on && site.showcaseFor) done(workspaceId, 'showcase', 'versions');
-    await store.setPreview(site.id, on);
-    done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
+    if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
+    const days = form.get('days');
+    await store.makePreviewLink(site.id, {
+      days: isPreviewDays(days) ? (Number(days) as PreviewDays) : 1,
+      by: user.id,
+    });
+    done(workspaceId, 'preview-on', 'versions');
   }
 );
