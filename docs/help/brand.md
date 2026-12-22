@@ -115,10 +115,66 @@ The fonts under **On every device** are ones your visitors' phones and
 computers already have, so your page loads fast. A section can have its own
 heading font too, under **Style**.
 
-To use your own font, choose a WOFF2, WOFF, TTF or OTF file under 2 MB
-under **Your own fonts**, give it a name, pick its weight and press **Add
-the font**. Add a file for each weight and style, or one variable font for
-every weight. Only upload a font you're allowed to use on the web.
+The font picker also has free fonts that Levuche loads for you, and
+ready-made pairs under **Pairs**. Under **Letters** you can show only fonts
+for one language: English and European languages, Hindi and Marathi,
+Gujarati, Bengali, Tamil, Arabic and Urdu, or Japanese. Visitors download
+only the letters your page uses, so a Japanese page stays quick to open. A
+page can use 20 free font families.
+
+Choose the language your words are in under **Page language**, at the top of
+the Fonts group. Screen readers then read the page in that language, and the
+font picker and warnings know which letters you need.
+
+If a free font you picked doesn't have the letters of your page's language,
+a line under it says so, and those words show in another font.
+
+A page in Arabic, Urdu, Persian or Hebrew reads right to left once its
+language is set to one of them. A paragraph in one of these languages reads
+right to left on any page, and you can type it right to left in the editor.
+
+To use your own font, choose WOFF2, WOFF, TTF or OTF files under **Your
+own fonts**, tick that you may use the font on a web
+page and press **Add the font**. Its name, weight and style are read from
+each file, so a family's regular, bold and italic files can go in
+together. Type a name, or pick a weight or style, only to change what the
+file says. Choose a file for each weight and style, or one variable font
+for every weight.
+
+Some fonts' makers don't let them be used on web pages. Those fonts can't
+be added: ask the maker for a web licence, or pick another font.
+
+Fonts belong to the page you upload them to. A page can keep 20 font
+families, each in as many weights and styles as you need, and upload 30
+font files an hour. A file can be up to 10 MB as you send it; for now it
+has to be under 2 MB once kept, so a WOFF2 file works best. If you need
+more fonts, [contact us](https://levuche.com/contact).
+
+## Text styles
+
+Under **Text styles** you set how every section's words of one kind look:
+**Title**, **Subtitle**, **Body**, **Small** and **Button**. For each, pick a
+font (the page's heading or words font, which can be your own font, or
+another from the font picker), a size, a weight, letter spacing, line
+height, capitals, italic and a colour. **Start from the look's styles** fills
+them in from your look, and **Back to the look's own** clears them. They
+stay when you change looks.
+
+A style with a free font that can do more shows more settings for it: a
+**Width** for narrower or wider letters, **Numbers** all one width (so prices
+and times line up) or in old style, **Small capitals**, and **Ligatures**,
+the letters a font joins, like fi.
+
+A section can have its own on its **Style** tab under **Own text styles**,
+for each kind of words it shows (its title, the line under it, its
+paragraphs, labels, prices and so on): pick one of the page's styles to
+start from, then change any field. A card's own title or detail style still
+wins over both.
+
+A line under a style warns you when the words would be hard to read: too
+faint on their background, too small, too thin for their size, or in a free
+font that doesn't have your page language's letters. It's saved all the
+same.
 
 ## Movement
 

@@ -9,13 +9,35 @@
  * with nothing from @levuche/ui but its types (font-faces.ts has the rest).
  */
 import type { FontFormat } from '@levuche/ui';
+import { CATALOGUE_FONT_ORIGIN } from './font-origin.ts';
 import { appUrl } from './site.ts';
 
 /** The most one font file can be: enough for a variable font of a script. */
 export const MAX_FONT_BYTES = 2 * 1024 * 1024;
 
-/** The most font files a site keeps, used or waiting to be removed. */
-export const MAX_SITE_FONTS = 16;
+/**
+ * The most font families a page keeps (app#1147), as @levuche/ui's
+ * MAX_FONT_FAMILIES. The 21st is refused with a way to contact us.
+ */
+export const MAX_SITE_FONT_FAMILIES = 20;
+
+/**
+ * The most font files a site keeps, used or waiting to be removed: four
+ * styles of each family, as @levuche/ui's MAX_FONT_FACES.
+ */
+export const MAX_SITE_FONTS = MAX_SITE_FONT_FAMILIES * 4;
+
+/**
+ * The most a font file can be when it's sent (app#1144), before it's made
+ * smaller: a desktop TTF or OTF is often several megabytes.
+ */
+export const MAX_FONT_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+/** The most fonts a page can upload in an hour (app#1147), against abuse. */
+export const FONT_UPLOADS_PER_HOUR = 30;
+
+/** Where a creator who needs more fonts can ask for them. */
+export const CONTACT_URL = 'https://levuche.com/contact';
 
 /** Each kind of font file: its ending and the type it's served as. */
 export const FONT_FILES: Record<FontFormat, { ending: string; type: string }> =
@@ -102,9 +124,34 @@ export function readFontFile(
   return format ? { id: match[1], format } : null;
 }
 
-/** Whether `value` is the address of a font uploaded to this app. */
+/**
+ * Where an uploaded font is kept for fonts.levuche.page (app#1148): the
+ * levuche-fonts bucket that serves the free catalogue, under `u/`, so a page
+ * loads it without starting the app. Catalogue files are under their
+ * family's id, which is never `u`.
+ */
+export const publicFontKey = (id: string, format: FontFormat) =>
+  `u/${fontFile(id, format)}`;
+
+/** Every key a font with this id can have under `u/`, whatever its kind. */
+export const publicFontKeys = (id: string) =>
+  (Object.keys(FONT_FILES) as FontFormat[]).map((one) =>
+    publicFontKey(id, one)
+  );
+
+/** The address an uploaded font is served at on fonts.levuche.page. */
+export const publicFontUrl = (id: string, format: FontFormat) =>
+  `${CATALOGUE_FONT_ORIGIN}/${publicFontKey(id, format)}`;
+
+/**
+ * Whether `value` is the address of a font uploaded to this app: under the
+ * app's own `/fonts/`, as every font kept before app#1148 is, or under
+ * fonts.levuche.page's `u/`.
+ */
 export function isFontAddress(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const start = `${appUrl}/fonts/`;
-  return value.startsWith(start) && !!readFontFile(value.slice(start.length));
+  for (const start of [`${appUrl}/fonts/`, `${CATALOGUE_FONT_ORIGIN}/u/`])
+    if (value.startsWith(start) && readFontFile(value.slice(start.length)))
+      return true;
+  return false;
 }

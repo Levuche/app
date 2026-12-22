@@ -1,23 +1,30 @@
 'use client';
 
 import {
+  MAX_CATALOGUE_FONTS,
   SITE_TEXT_SIZES,
+  type FontPair,
   type SiteFontFace,
   type SiteTextSize,
 } from '@levuche/ui';
 import { useId, useRef, useState } from 'react';
+import { FontPicker } from '@/components/font-picker';
 import { control } from '@/components/settings/parts';
 import { buttonClasses } from '@/lib/button';
 import {
   designBodyFont,
-  designFontChoices,
+  designCatalogueFonts,
   designHeadingFont,
   designHighlightFont,
   designTextSize,
   fontRoom,
   ownFontNames,
+  PAGE_LANGUAGE_CHOICES,
+  pageLanguage,
+  withLanguage,
   type PageDesign,
   withBodyFont,
+  withFontPair,
   withHeadingFont,
   withHighlightFont,
   withOwnFont,
@@ -31,14 +38,38 @@ import {
   MAX_FONT_BYTES,
 } from '@/lib/fonts';
 import { megabytes } from '@/lib/pictures';
+import { pageFontWarnings } from '@/lib/style-checks';
 
-/** Sends one font file; answers the face to add, or why it wasn't kept. */
+/**
+ * Sends one font file, once the creator ticked that they may use it on the
+ * web; answers the face to add, or why it wasn't kept. The name, weight and
+ * style come from the file (app#1146) unless given here.
+ */
 export type UploadFont = (
   file: File,
-  font: { name: string; weight: FontWeightId; italic: boolean }
+  font: { name?: string; weight?: FontWeightId; italic?: boolean }
 ) => Promise<{ ok: SiteFontFace } | { error: string }>;
 
 const legend = 'text-app-body mb-1 p-0 font-semibold';
+
+/**
+ * The line under a font that lacks the page language's letters (ui#471),
+ * written as the editor's other warnings (settings-fields.tsx FieldNote).
+ */
+function ScriptWarning({ id, text }: { id: string; text?: string }) {
+  if (!text) return null;
+  return (
+    <p
+      id={id}
+      data-setting-note="warning"
+      data-font-script-warning=""
+      className="text-app-small text-lv-text m-0"
+    >
+      <strong>Check: </strong>
+      {text}
+    </p>
+  );
+}
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 const SIZES: Record<SiteTextSize, { label: string; hint: string }> = {
@@ -51,16 +82,19 @@ const SIZES: Record<SiteTextSize, { label: string; hint: string }> = {
 };
 
 const weightName = (face: SiteFontFace) =>
-  face.weight === 100 && face.weightTo === 900
-    ? 'Every weight'
+  face.weightTo !== undefined && face.weightTo !== face.weight
+    ? face.weight === 100 && face.weightTo === 900
+      ? 'Every weight'
+      : `Weights ${face.weight} to ${face.weightTo}`
     : (FONT_WEIGHTS.find((one) => Number(one.id) === face.weight)?.label ??
       String(face.weight));
 
 /**
  * The Design tab's type (C11): a font for headings, one for words set apart
- * in them and one for words, from
- * the fonts devices already have or ones the creator uploads, and the size
- * of the words. Each change shows in the preview at once.
+ * in them and one for words, each from the font picker (app#1138): the
+ * fonts devices already have, the free catalogue or ones the creator
+ * uploads, with ready-made pairs for headings and words. Then the size of
+ * the words. Each change shows in the preview at once.
  */
 export function FontFields({
   design,
@@ -77,37 +111,17 @@ export function FontFields({
   named?: boolean;
 }) {
   const id = useId();
-  const choices = designFontChoices(design);
-  const listed = choices.filter((one) => !one.own);
-  const own = choices.filter((one) => one.own);
+  const own = ownFontNames(design);
+  const used = designCatalogueFonts(design);
   const body = designBodyFont(design);
   const heading = designHeadingFont(design);
   const highlight = designHighlightFont(design);
   const size = designTextSize(design);
-  const options = (
-    <>
-      <optgroup label="On every device">
-        {listed.map((one) => (
-          <option key={one.id} value={one.id} style={{ fontFamily: one.stack }}>
-            {one.label}
-          </option>
-        ))}
-      </optgroup>
-      {own.length ? (
-        <optgroup label="Your fonts">
-          {own.map((one) => (
-            <option
-              key={one.id}
-              value={one.id}
-              style={{ fontFamily: one.stack }}
-            >
-              {one.label}
-            </option>
-          ))}
-        </optgroup>
-      ) : null}
-    </>
-  );
+  const pair = (one: FontPair) => onDesign(withFontPair(design, one));
+  const scripts = pageFontWarnings(design);
+  const warned = (field: keyof typeof scripts, ...ids: string[]) =>
+    [...ids, ...(scripts[field] ? [`${id}-${field}-script`] : [])].join(' ') ||
+    undefined;
 
   return (
     <fieldset
@@ -118,64 +132,92 @@ export function FontFields({
       <legend className={named ? 'sr-only' : `${legend} mb-3`}>
         Fonts and text size
       </legend>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-heading`} className="font-semibold">
-          Headings
+      <div className="flex flex-col gap-1" data-page-language>
+        <label htmlFor={`${id}-language`} className="font-semibold">
+          Page language
         </label>
         <select
-          id={`${id}-heading`}
+          id={`${id}-language`}
           className={control}
-          value={heading ?? ''}
-          data-font-field="heading"
+          value={pageLanguage(design)}
+          aria-describedby={`${id}-language-hint`}
           onChange={(event) =>
-            onDesign(withHeadingFont(design, event.target.value || null))
+            onDesign(withLanguage(design, event.target.value))
           }
         >
-          <option value="">Same as words</option>
-          {options}
+          {PAGE_LANGUAGE_CHOICES.some(
+            (one) => one.tag === pageLanguage(design)
+          ) ? null : (
+            <option value={pageLanguage(design)}>{pageLanguage(design)}</option>
+          )}
+          {PAGE_LANGUAGE_CHOICES.map((one) => (
+            <option key={one.tag} value={one.tag}>
+              {one.label}
+            </option>
+          ))}
         </select>
+        <p id={`${id}-language-hint`} className={hint}>
+          The language your words are in. Screen readers read them in it, and a
+          page in Arabic or Urdu reads right to left.
+        </p>
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-highlight`} className="font-semibold">
+      <div className="flex flex-col gap-1" data-font-field="heading">
+        <span className="font-semibold" aria-hidden>
+          Headings
+        </span>
+        <FontPicker
+          label="Headings"
+          value={heading}
+          own={own}
+          used={used}
+          emptyLabel="Same as words"
+          disabled={readOnly}
+          describedBy={warned('heading')}
+          onChange={(choice) => onDesign(withHeadingFont(design, choice))}
+          onPair={pair}
+        />
+        <ScriptWarning id={`${id}-heading-script`} text={scripts.heading} />
+      </div>
+      <div className="flex flex-col gap-1" data-font-field="highlight">
+        <span className="font-semibold" aria-hidden>
           Words set apart
-        </label>
-        <select
-          id={`${id}-highlight`}
-          className={control}
-          value={highlight ?? ''}
-          data-font-field="highlight"
-          aria-describedby={`${id}-highlight-hint`}
-          onChange={(event) =>
-            onDesign(withHighlightFont(design, event.target.value || null))
-          }
-        >
-          <option value="">Same as headings</option>
-          {options}
-        </select>
+        </span>
+        <FontPicker
+          label="Words set apart"
+          value={highlight}
+          own={own}
+          used={used}
+          emptyLabel="Same as headings"
+          disabled={readOnly}
+          describedBy={warned('highlight', `${id}-highlight-hint`)}
+          onChange={(choice) => onDesign(withHighlightFont(design, choice))}
+        />
         <p id={`${id}-highlight-hint`} className={hint}>
           The words you set apart in a heading or title.
         </p>
+        <ScriptWarning id={`${id}-highlight-script`} text={scripts.highlight} />
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-body`} className="font-semibold">
+      <div className="flex flex-col gap-1" data-font-field="body">
+        <span className="font-semibold" aria-hidden>
           Words
-        </label>
-        <select
-          id={`${id}-body`}
-          className={control}
-          value={body ?? ''}
-          data-font-field="body"
-          onChange={(event) =>
-            event.target.value &&
-            onDesign(withBodyFont(design, event.target.value))
+        </span>
+        <FontPicker
+          label="Words"
+          value={body}
+          own={own}
+          used={used}
+          disabled={readOnly}
+          describedBy={warned('body', `${id}-body-hint`)}
+          onChange={(choice) =>
+            choice && onDesign(withBodyFont(design, choice))
           }
-        >
-          {body ? null : <option value="">Levuche’s own</option>}
-          {options}
-        </select>
-        <p className={hint}>
-          Fonts on every device show at once and load nothing.
+          onPair={pair}
+        />
+        <p id={`${id}-body-hint`} className={hint}>
+          Fonts on every device show at once and load nothing. Free fonts load
+          from Levuche, up to {MAX_CATALOGUE_FONTS} on a page.
         </p>
+        <ScriptWarning id={`${id}-body-script`} text={scripts.body} />
       </div>
       <fieldset className="m-0 border-0 p-0">
         <legend className="mb-2 p-0 font-semibold">Text size</legend>
@@ -223,45 +265,73 @@ function OwnFonts({
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
-  const [weight, setWeight] = useState<FontWeightId>('400');
-  const [italic, setItalic] = useState(false);
+  const [weight, setWeight] = useState<FontWeightId | 'file'>('file');
+  const [style, setStyle] = useState<'file' | 'normal' | 'italic'>('file');
+  const [licence, setLicence] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string }>();
   const names = ownFontNames(design);
   const room = fontRoom(design);
 
   const send = async () => {
-    const chosen = file.current?.files?.[0];
-    if (!upload || !chosen) {
+    const chosen = [...(file.current?.files ?? [])];
+    if (!upload || !chosen.length) {
       setMessage({ error: true, text: 'Choose a font file first.' });
       return;
     }
-    if (!name.trim()) {
-      setMessage({ error: true, text: 'Give the font a name.' });
-      return;
-    }
-    if (chosen.size > MAX_FONT_BYTES) {
+    if (!licence) {
       setMessage({
         error: true,
-        text: `This font is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
+        text: 'Tick that you may use this font on a web page first.',
+      });
+      return;
+    }
+    if (chosen.length > room) {
+      setMessage({
+        error: true,
+        text: `Your page has room for ${room} more font file${room === 1 ? '' : 's'}. Choose fewer.`,
+      });
+      return;
+    }
+    const big = chosen.find((one) => one.size > MAX_FONT_BYTES);
+    if (big) {
+      setMessage({
+        error: true,
+        text: `${big.name} is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
       });
       return;
     }
     setBusy(true);
     setMessage(undefined);
-    const result = await upload(chosen, { name, weight, italic }).catch(() => ({
-      error: 'The font couldn’t be sent. Try again.',
-    }));
-    setBusy(false);
-    if ('error' in result) {
-      setMessage({ error: true, text: result.error });
-      return;
+    // Several files are one family's weights and styles, so each keeps what
+    // it says about itself; only the name, if typed, is the same for all.
+    const one = chosen.length === 1;
+    let next = design;
+    const added: string[] = [];
+    for (const each of chosen) {
+      const result = await upload(each, {
+        name,
+        ...(one && weight !== 'file' ? { weight } : {}),
+        ...(one && style !== 'file' ? { italic: style === 'italic' } : {}),
+      }).catch(() => ({ error: 'The font couldn’t be sent. Try again.' }));
+      if ('error' in result) {
+        setBusy(false);
+        if (added.length) onDesign(next);
+        setMessage({
+          error: true,
+          text: one ? result.error : `${each.name}: ${result.error}`,
+        });
+        return;
+      }
+      next = withOwnFont(next, result.ok);
+      added.push(`${result.ok.family} ${weightName(result.ok)}`);
     }
-    onDesign(withOwnFont(design, result.ok));
+    setBusy(false);
+    onDesign(next);
     if (file.current) file.current.value = '';
     setMessage({
       error: false,
-      text: `${result.ok.family} is added. Pick it for headings or words above.`,
+      text: `${added.join(', ')} ${added.length === 1 ? 'is' : 'are'} added. Pick ${added.length === 1 ? 'it' : 'them'} for headings or words above.`,
     });
   };
 
@@ -270,8 +340,9 @@ function OwnFonts({
       <div>
         <h3 className="text-app-body m-0 font-semibold">Your own fonts</h3>
         <p className={hint}>
-          Upload a font you may use on the web: WOFF2 is smallest. Add a file
-          for each weight and style, or one variable font for every weight.
+          Upload a font you may use on the web: WOFF2 is smallest. Choose a file
+          for each weight and style, or one variable font for every weight. Its
+          name, weight and style are read from the file.
         </p>
       </div>
       {names.length ? (
@@ -307,12 +378,13 @@ function OwnFonts({
       {upload && room > 0 ? (
         <div className="flex flex-col gap-2">
           <label htmlFor={`${id}-file`} className="font-semibold">
-            Font file
+            Font files
           </label>
           <input
             ref={file}
             id={`${id}-file`}
             type="file"
+            multiple
             accept={FONT_ACCEPT}
             disabled={readOnly || busy}
             className="text-app-small"
@@ -327,10 +399,14 @@ function OwnFonts({
             value={name}
             maxLength={40}
             autoComplete="off"
-            placeholder="Inter Tight"
+            placeholder="The name in the file"
+            aria-describedby={`${id}-name-hint`}
             disabled={readOnly || busy}
             onChange={(event) => setName(event.target.value)}
           />
+          <p id={`${id}-name-hint`} className={hint}>
+            Leave it empty to use the name the font gives itself.
+          </p>
           <label htmlFor={`${id}-weight`} className="font-semibold">
             Weight
           </label>
@@ -339,23 +415,49 @@ function OwnFonts({
             className={control}
             value={weight}
             disabled={readOnly || busy}
-            onChange={(event) => setWeight(event.target.value as FontWeightId)}
+            onChange={(event) =>
+              setWeight(event.target.value as FontWeightId | 'file')
+            }
           >
+            <option value="file">As the file says</option>
             {FONT_WEIGHTS.map((one) => (
               <option key={one.id} value={one.id}>
                 {one.label}
               </option>
             ))}
           </select>
-          <label className="flex cursor-pointer items-center gap-3">
+          <label htmlFor={`${id}-style`} className="font-semibold">
+            Style
+          </label>
+          <select
+            id={`${id}-style`}
+            className={control}
+            value={style}
+            disabled={readOnly || busy}
+            onChange={(event) =>
+              setStyle(event.target.value as 'file' | 'normal' | 'italic')
+            }
+          >
+            <option value="file">As the file says</option>
+            <option value="normal">Upright</option>
+            <option value="italic">Italic</option>
+          </select>
+          <p className={hint}>
+            With several files, each keeps the weight and style it says.
+          </p>
+          <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              checked={italic}
+              checked={licence}
               disabled={readOnly || busy}
-              onChange={(event) => setItalic(event.target.checked)}
-              className="size-5 shrink-0"
+              onChange={(event) => setLicence(event.target.checked)}
+              className="mt-0.5 size-5 shrink-0"
+              data-font-licence
             />
-            <span>Italic</span>
+            <span>
+              I may use this font on a web page. Its licence allows it, or I
+              made it.
+            </span>
           </label>
           <button
             type="button"
@@ -363,7 +465,7 @@ function OwnFonts({
             disabled={readOnly || busy}
             onClick={send}
           >
-            {busy ? 'Adding the font…' : 'Add the font'}
+            {busy ? 'Adding…' : 'Add the font'}
           </button>
         </div>
       ) : upload ? (

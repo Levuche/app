@@ -38,7 +38,8 @@ import { changeLines } from '@/lib/change-lines';
 import { changesInWords } from '@/lib/draft-changes';
 import { exampleLeftovers } from '@/lib/example-leftovers';
 import { ago } from '@/lib/draft-saves';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
@@ -67,6 +68,7 @@ import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { BuyForm } from '../buy-form';
 import { GuestSave } from '../guest-save';
+import { PreviewButton } from '@/components/preview-button';
 import { PagePreview } from '../page-preview';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
@@ -301,6 +303,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
           {siteAddress(site.handle)} for everyone to see takes buying it
           {price ? `: ${price}` : ''}.
         </p>
+      )}
+      {/* The free preview, one press away before anything is paid. */}
+      {step === 'confirming' || !editable ? null : (
+        <PreviewButton workspaceId={workspaceId} look="link" />
       )}
       {step === 'confirming' ? null : step === 'cant-check' ? (
         <p className="m-0">
@@ -627,6 +633,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
                       </PressOnce>
                     </form>
                   ) : null}
+                  {/* Beside the publish form, never in it. */}
+                  {!mustBuy &&
+                  editable &&
+                  canPublish &&
+                  (site.liveVersion === null || changed) ? (
+                    <PreviewButton workspaceId={workspaceId} look="link" />
+                  ) : null}
                 </>
               )}
             </section>
@@ -707,7 +720,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
               <PagePreview
                 blocks={look.blocks}
                 frame={look.frame}
-                theme={designTheme(readDesign(draft?.theme ?? {}))}
+                theme={pageTheme(readDesign(draft?.theme ?? {}), look.blocks)}
                 sales={lookSales}
               />
               <p className="text-lv-text-2 text-app-small m-0 text-center">

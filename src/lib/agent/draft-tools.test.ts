@@ -459,6 +459,70 @@ test('when a section appears and how its items appear reach get_section_schema a
   );
 });
 
+test('a section takes free fonts, up to the page’s limit (app#1138)', async () => {
+  const { FONT_CATALOGUE, SITE_FONTS } = await import('@levuche/ui');
+  const added = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Fonts', font: 'g:inter', headingFont: 'g:lora' },
+  });
+  assert.equal(added.section.settings.font, 'g:inter');
+  assert.equal(added.section.settings.headingFont, 'g:lora');
+  // A device font stays a font list, as before.
+  const device = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { font: SITE_FONTS[1].stack },
+  });
+  assert.equal(device.section.settings.font, SITE_FONTS[1].stack);
+  // A family that doesn't exist, or a typed font list, is refused.
+  for (const font of ['g:no-such-font', "'Comic Sans', cursive"])
+    await fails(
+      updateSection,
+      {
+        site_id: MINE,
+        section_id: added.section.section_id,
+        settings: { font },
+      },
+      'invalid_settings'
+    );
+
+  // Up to 20 families on a page: 19 more, then one too many.
+  const ids = FONT_CATALOGUE.map((family) => family.id).filter(
+    (id) => id !== 'lora'
+  );
+  const more: string[] = [];
+  for (let at = 0; at < 19; at += 2) {
+    const one = await call<{ section: Section }>(addSection, {
+      site_id: MINE,
+      type: 'section-heading',
+      settings: {
+        title: `Fonts ${at}`,
+        font: `g:${ids[at]}`,
+        ...(at + 1 < 19 ? { headingFont: `g:${ids[at + 1]}` } : {}),
+      },
+    });
+    more.push(one.section.section_id);
+  }
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { font: `g:${ids[19]}` },
+    },
+    'invalid_arguments'
+  );
+  // A family the page already uses is fine.
+  await call(updateSection, {
+    site_id: MINE,
+    section_id: added.section.section_id,
+    settings: { font: `g:${ids[0]}` },
+  });
+  for (const id of [added.section.section_id, ...more])
+    await call(removeSection, { site_id: MINE, section_id: id });
+});
+
 test('the schema gives each setting its most characters, and a longer one is refused (#261)', async () => {
   type Property = {
     maxLength?: number;
@@ -483,7 +547,13 @@ test('the schema gives each setting its most characters, and a longer one is ref
   const faq = (
     await call<{ settings: Property }>(getSectionSchema, { type: 'faq-list' })
   ).settings.properties?.items?.items?.properties;
-  assert.equal(faq?.answer?.maxLength, 2000);
+  // An answer is rich text (app#1151): room for a document's JSON, and its
+  // words held to 2,000.
+  assert.equal(faq?.answer?.maxLength, 60_000);
+  assert.match(
+    faq?.answer?.description ?? '',
+    /At most 2000 characters of words/
+  );
 
   const count = (await homeIds()).length;
   await assert.rejects(
@@ -1593,4 +1663,117 @@ test('a profile’s photo, tick and name details reach get_section_schema and up
     'invalid_settings'
   );
   await call(removeSection, { site_id: MINE, section_id: section.section_id });
+});
+
+test('update_section takes rich text as a document or markdown, where the field draws it (app#1151)', async () => {
+  const doc = {
+    v: 1,
+    blocks: [
+      {
+        type: 'paragraph',
+        style: 'title',
+        lines: [
+          [
+            { type: 'text', text: 'Hello ' },
+            {
+              type: 'font',
+              font: 'g:lora',
+              children: [
+                {
+                  type: 'color',
+                  color: '#c2410c',
+                  children: [{ type: 'text', text: 'there' }],
+                },
+              ],
+            },
+          ],
+        ],
+      },
+    ],
+  };
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: { text: doc },
+  });
+  // Sent as an object, kept as its JSON text.
+  assert.equal(section.settings.text, JSON.stringify(doc));
+  // Markdown still works.
+  const markdown = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { text: 'Plain **bold**' },
+  });
+  assert.equal(markdown.section.settings.text, 'Plain **bold**');
+  // As JSON text too, and many marks over few words still fit.
+  const long = {
+    v: 1,
+    blocks: [
+      {
+        type: 'paragraph',
+        lines: Array.from({ length: 80 }, () => [
+          {
+            type: 'color',
+            color: '#c2410c',
+            children: [{ type: 'text', text: 'word' }],
+          },
+        ]),
+      },
+    ],
+  };
+  assert.ok(JSON.stringify(long).length > 2000);
+  await call(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { text: JSON.stringify(long) },
+  });
+  // Five fonts, or a document in a field that draws plain words, is refused.
+  const fonts = {
+    v: 1,
+    blocks: [
+      {
+        type: 'paragraph',
+        lines: [
+          ['g:inter', 'g:lora', 'g:roboto', 'heading', 'g:poppins'].map(
+            (font) => ({
+              type: 'font',
+              font,
+              children: [{ type: 'text', text: font }],
+            })
+          ),
+        ],
+      },
+    ],
+  };
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: section.section_id,
+      settings: { text: fonts },
+    },
+    'invalid_settings'
+  );
+  const heading = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'A title' },
+  });
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: heading.section.section_id,
+      settings: { title: JSON.stringify(doc) },
+    },
+    'invalid_settings'
+  );
+  // The schema tells agents, with room for the JSON.
+  const { settings } = await call<{
+    settings: {
+      properties: Record<string, { maxLength?: number; description?: string }>;
+    };
+  }>(getSectionSchema, { type: 'text-block' });
+  assert.ok((settings.properties.text.maxLength ?? 0) > 2000);
+  assert.match(settings.properties.text.description ?? '', /"v":1/);
 });

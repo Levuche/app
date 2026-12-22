@@ -8,6 +8,7 @@ import {
   type BackgroundLayer,
   PAGE_CUSTOM_STYLE_SETTING,
   PAGE_SECTION_DEFAULT_SETTINGS,
+  lookTypeScale,
 } from '@levuche/ui';
 import { useState, type ReactNode } from 'react';
 import {
@@ -25,7 +26,12 @@ import {
 import { SettingNote } from '@/components/settings/setting-note';
 import { buttonClasses } from '@/lib/button';
 import { exampleThemeOn } from '@/lib/example-start';
-import { pageStyleWarnings } from '@/lib/style-checks';
+import {
+  pageFontWarnings,
+  pageStyleWarnings,
+  typeScaleWarnings,
+} from '@/lib/style-checks';
+import { TYPE_SCALE_SETTINGS } from '@/lib/type-scale';
 import {
   ACCENT_PRESETS,
   accentMoved,
@@ -82,6 +88,7 @@ import {
   withBackground,
   withCustomCss,
   withPageSectionDefaults,
+  withTypeScale,
   withEntrance,
   withGlowCorner,
   withGradientAngle,
@@ -202,6 +209,11 @@ export function DesignPanel({
   // on it, each under its group as on a section's Style tab.
   const everySection = designSectionDefaults(design);
   const everySectionWarnings = pageStyleWarnings(design);
+  // The page's own text styles (app#1142), their warnings, and the look's
+  // starting set, offered while the page has none.
+  const typeScale = design.typeScale ?? {};
+  const typeScaleNotes = typeScaleWarnings(design);
+  const lookScale = design.look ? lookTypeScale(design.look) : undefined;
   const entrance = designEntrance(design);
   const hover = designHover(design);
   const rows = designRows(design);
@@ -821,7 +833,13 @@ export function DesignPanel({
         </fieldset>
       </DesignGroup>
 
-      <DesignGroup {...group('fonts')}>
+      <DesignGroup
+        {...group(
+          'fonts',
+          typeScaleNotes.length > 0 ||
+            Object.keys(pageFontWarnings(design)).length > 0
+        )}
+      >
         <FontFields
           design={design}
           readOnly={readOnly}
@@ -829,6 +847,67 @@ export function DesignPanel({
           onDesign={onDesign}
           named={folded}
         />
+
+        {/* The page's own text styles (ui#465, app#1142): one each for
+            titles, subtitles, body, small print and buttons. A group, not a
+            fieldset, as Every section below; inside the Fonts group (#706),
+            which a warning on one of them opens. */}
+        <div
+          role="group"
+          aria-labelledby="design-text-styles"
+          className="flex flex-col"
+          data-design-text-styles
+        >
+          <p id="design-text-styles" className={legend}>
+            Text styles
+          </p>
+          <p className={`${hint} mb-3`}>
+            How every section’s titles, subtitles, words, small print and
+            buttons look. A section can pick another or change it on its Style
+            tab.
+          </p>
+          <SettingNote.Provider
+            value={(path) => {
+              const warning = typeScaleNotes.find(
+                (one) => one.setting === path
+              );
+              return warning
+                ? { tone: 'warning', text: warning.message }
+                : null;
+            }}
+          >
+            <SettingsFields
+              fields={TYPE_SCALE_SETTINGS}
+              values={typeScale}
+              disabled={readOnly}
+              path="typeScale."
+              onChange={(values) =>
+                onDesign(withTypeScale(withTypeScale(design, null), values))
+              }
+            />
+          </SettingNote.Provider>
+          {Object.keys(typeScale).length ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+              onClick={() => onDesign(withTypeScale(design, null))}
+              disabled={readOnly}
+              data-design-text-styles-reset
+            >
+              Back to the look’s own
+            </button>
+          ) : lookScale ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+              onClick={() => onDesign(withTypeScale(design, lookScale))}
+              disabled={readOnly}
+              data-design-text-styles-start
+            >
+              Start from the look’s styles
+            </button>
+          ) : null}
+        </div>
       </DesignGroup>
 
       <DesignGroup {...group('movement')}>

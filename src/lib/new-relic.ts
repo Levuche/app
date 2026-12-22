@@ -37,11 +37,16 @@ export const NEW_RELIC_CONNECT_ORIGINS = Object.values(NEW_RELIC_BEACONS).map(
 
 /**
  * Parts of the app's own addresses that are secrets: a draft's share token
- * and an upload's token. They're replaced before anything leaves the page.
+ * and an upload's token (a picture's, or a font's, app#1144). They're
+ * replaced before anything leaves the page.
  */
 const OBFUSCATE = [
   { regex: '/draft/[^/?#\\s"\']+', replacement: '/draft/*' },
   { regex: '/api/uploads/[^/?#\\s"\']+', replacement: '/api/uploads/*' },
+  {
+    regex: '/api/font-uploads/[^/?#\\s"\']+',
+    replacement: '/api/font-uploads/*',
+  },
 ];
 
 const clean = (value: string | undefined) => value?.trim() || undefined;

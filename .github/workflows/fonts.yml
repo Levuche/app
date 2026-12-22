@@ -1,0 +1,93 @@
+name: Fonts
+
+# Builds the free font catalogue (#1136) with scripts/fonts/build.py and,
+# when asked, uploads the files to R2 for fonts.levuche.page (#1137). Run it
+# by hand from the Actions tab after a change to scripts/fonts/families.json.
+# The build also checks that src/lib/font-catalogue.json in the branch matches
+# what it made, so the catalogue and the files never drift apart.
+# See docs/FONTS.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload the files to R2 (otherwise build and check only)
+        type: boolean
+        default: false
+      bucket:
+        description: R2 bucket for catalogue fonts
+        type: string
+        default: levuche-fonts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fonts
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the font catalogue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install fontTools
+        run: python3 -m pip install --user -r scripts/fonts/requirements.txt
+      - name: Build
+        run: python3 scripts/fonts/build.py
+      - name: Check the committed catalogue matches the build
+        run: |
+          if ! git diff --exit-code -- src/lib/font-catalogue.json; then
+            echo "::error::src/lib/font-catalogue.json is out of date. Run python3 scripts/fonts/build.py and commit it."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fonts
+          path: dist/fonts
+          retention-days: 7
+
+  upload:
+    name: Upload to R2
+    needs: build
+    if: inputs.upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      BUCKET: ${{ inputs.bucket }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fonts
+          path: dist/fonts
+      # Fonts load across sites (creator pages on levuche.page and their own
+      # domains), so the bucket answers any origin, for reading only, like
+      # uploaded fonts at /fonts today. Setting it again changes nothing.
+      - name: Let any page read the fonts (CORS)
+        run: npx wrangler r2 bucket cors set "$BUCKET" --file scripts/fonts/r2-cors.json --force
+      # File names carry their content hash, so a file never changes once
+      # uploaded and can be cached for a year. Licence files keep their name
+      # and a short cache.
+      - name: Upload
+        run: |
+          cd dist/fonts
+          find . -type f | sort | while read -r file; do
+            key="${file#./}"
+            case "$key" in
+              *.woff2) type=font/woff2; cache="public, max-age=31536000, immutable" ;;
+              *) type="text/plain; charset=utf-8"; cache="public, max-age=86400" ;;
+            esac
+            npx wrangler r2 object put "$BUCKET/$key" --remote --file "$file" \
+              --content-type "$type" --cache-control "$cache" > /dev/null
+            echo "$key"
+          done

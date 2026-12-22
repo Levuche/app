@@ -11,7 +11,8 @@ import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { SiteFooter } from '@/components/site-footer';
 import { isSellingBlock } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import {
   isShowcaseLinkToken,
   leftOutOfShowcase,
@@ -298,7 +299,7 @@ export async function ShowcaseView({
         frame={home.frame}
         // Where each section sits on each screen, as on the live page.
         layouts={home.layouts as PageLayouts}
-        theme={designTheme(readDesign(found.draft.theme))}
+        theme={pageTheme(readDesign(found.draft.theme), blocks)}
         footer={
           <>
             <SiteFooter legal={found.draft.legal} />

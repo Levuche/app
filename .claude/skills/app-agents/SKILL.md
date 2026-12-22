@@ -421,7 +421,16 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   path, section_id and the tool and setting that fix them, `ready` when no
   high or medium is left. It reuses ui's `wordRingShape` and
   `contrastRatio` and design.ts's `headingColorProblem`, never a copy, so
-  it judges a ring or a colour as the page draws it. A new finding goes in
+  it judges a ring or a colour as the page draws it; `font-script` (ui#471)
+  uses ui's `textScripts`, `languageScript` and `missingScripts`, and points
+  `han` at the Japanese fonts. `suggest_font_pairs` (font-pair-tool.ts,
+  `sites:read`, app#1154) ranks pairs with `suggestFontPairs`
+  (`src/lib/font-pairing.ts`: the page's letters from `pairScript`, the
+  creator's moods from `moodsIn`, the look's moods; a script with few ready
+  pairs gets pairs made from its fonts, applied as `<heading>+<text>`), and
+  `set_design`'s `font_pair` takes either kind through `fontPairOf`;
+  `withFontPair` also points text styles that picked a font at the pair.
+  A new finding goes in
   design-check.ts with a test in design-check.test.ts; the prompt and
   instructions name it through `DESIGN_GUIDANCE` (prompts.ts), and
   `prompts.test.ts` checks that every tool it names is served.
@@ -469,11 +478,42 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   into empty fields and never refusing; without it, agent-made showcases
   had players with no cover (Hamza's reels, Dec 2026). Tests leave `files`
   out of the context, so no add_section test reaches the web.
-  Fonts come in through `upload_font` (C11): base64 `data`, a `name`, a
-  `weight` and `italic`, kept with `keepFont` and added to the design with
-  `withOwnFont`; `set_design` then picks it by name as `body_font`,
+  Fonts come in through `upload_font` (C11, app#1149): `licence_confirmed`
+  and base64 `data` or an https `url`, `name`/`weight`/`italic` optional,
+  through the editor's upload flow (`startFontUpload`, `receiveFontUpload`,
+  `finishFontUpload` with `ctx.custom.fontQueue`; `status: checking` then
+  `upload_id` alone), added to the design with `withOwnFont` once done; `set_design` then picks it by name as `body_font`,
   `heading_font` or `highlight_font` (with `text_size`; `font` can't be
-  sent with the first two). `highlight_colour` is refused when it wouldn't
+  sent with the first two). Free fonts (app#1138): get_design lists
+  `catalogue_fonts` (`g:<id>`, name, kind, letters) and `font_pairs`;
+  those three take a `g:` reference, saved as it is, and `font_pair` sets
+  heading and body at once (`withFontPair`; not with `font`, `body_font`
+  or `heading_font`). A section's `font` and `headingFont` take a device
+  font list or a `g:` reference; `add_section` and `update_section` refuse
+  one that would give the page more than 20 free font families
+  (`checkFontLimit`, `fontLimitProblem` in `src/lib/page-fonts.ts`).
+  Rich text (app#1151): a `rich` field takes markdown or a rich document
+  (JSON text, or the object, saved as JSON by `richDocsAsText` in
+  `checked`); `settingsProblems` refuses one in another field and passes on
+  `richTextProblems` (4 fonts at most); `lengthProblems` counts its words
+  (`textLength`); `limitedSetting` keeps ui's larger `maxLength` for it.
+  Page language (ui#471): `set_design`'s `language` takes a language tag
+  (`isLanguageTag`, at most 35 characters) or null for English, applied
+  with `withLanguage`; `get_design` returns it as `language`
+  (`pageLanguage`, 'en' when unset). It drives `<html lang>`, right to
+  left and the font script warnings.
+  Text styles (app#1142): `list_fonts` lists every font a page can use
+  (device, free, own; `listFonts` in `src/lib/type-scale.ts`), filtered
+  by script, category, source or name. `set_design`'s `type_scale` sets
+  the page's own text styles by role (title, subtitle, body, small,
+  button; `TYPE_SCALE_SETTINGS`, checked by `typeScaleProblems`, merged
+  by `withTypeScale`: a role sent replaces it, null takes it off), counts
+  its free fonts toward the 20 on every page, and answers
+  `style_warnings` from `typeScaleWarnings`. A section's `textStyles`
+  look setting (only the kinds of words it draws, `blockTextParts`) goes
+  through `update_section` like any look setting; its free fonts count
+  toward the limit (`sectionCatalogueFonts`) and the `textStyles` style
+  check warns about hard-to-read words. `highlight_colour` is refused when it wouldn't
   read (`highlightColorProblem`); a change of page colour that makes the
   saved one unreadable drops it and the answer's `note` says so.
   `heading_colour` and `subheading_colour` (#3) work the same way

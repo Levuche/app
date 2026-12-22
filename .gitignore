@@ -26,8 +26,14 @@ npm-debug.log*
 /playwright-report/
 /sites/generated/
 
+# Font catalogue build output (scripts/fonts/build.py), uploaded to R2
+/dist/
+
 # Shared skills copied from Levuche/design by .claude/shared-skills.mjs
 # (design#100). This repo's own skills start with "app-" and are kept.
 /.claude/skills/*
 !/.claude/skills/app-*/
 /.claude/.design-cache/
+
+# Python bytecode (the font checker, scripts/fonts)
+__pycache__/
