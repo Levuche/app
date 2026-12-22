@@ -676,7 +676,18 @@ export const CREATOR_SELLING_WORDS = {
         tip: 'Not on your page yet. Add a Tip jar section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
-      saved: 'Saved',
+      /**
+       * The toast after a change in the sheet (#1040): what changed, in
+       * the status column's own words (`productChange`).
+       */
+      changed: {
+        saved: 'Saved',
+        onSale: 'On sale',
+        linkOnly: 'Link only',
+        offSale: 'Taken off sale',
+        archived: 'Archived',
+        review: 'Waiting for review',
+      },
       deleted: 'Product deleted',
     },
   },
@@ -747,6 +758,8 @@ export const CREATOR_SELLING_WORDS = {
       refunding: 'Refunding…',
       refunded_toast: 'Refund sent',
       cantRefund: 'Couldn’t refund this order.',
+      /** After cantRefund when no reason came back (#1040). */
+      tryAgain: 'Try again in a moment.',
       nothingLeft: 'This order is fully refunded.',
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
