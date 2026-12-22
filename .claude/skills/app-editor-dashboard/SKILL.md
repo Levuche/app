@@ -455,8 +455,9 @@ and work without a script.
   `TableHeader`, `TableBody`, `TableRow`, `TableHead` (`scope="col"`),
   `TableCell`, `TableEmpty` (the "nothing matches" row).
 - A row that opens something (a product, an order) is `OpenRow`
-  (`open-row.tsx`, a client part, so only in a client table) in place of
-  `TableRow`, with `onOpen` (app#1065): a press anywhere in the row opens
+  (`open-row.tsx`, a client part, so only in a client table, and imported
+  from its own file: the folder's `index.ts` stays server-only parts) in
+  place of `TableRow`, with `onOpen` (app#1065): a press anywhere in the row opens
   it, but for the row's own controls (links, buttons, inputs, anything
   marked `data-row-own`) and the end of a text selection, so an email or
   an order number can still be copied. The rule is `clickOpensRow` in
