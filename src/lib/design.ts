@@ -3,6 +3,7 @@ import {
   catalogueFontPreloads,
   catalogueFontKind,
   FONT_CATALOGUE,
+  FONT_PAIRS,
   cleanFontFaces,
   cleanPageBackground,
   cleanSizing,
@@ -926,7 +927,40 @@ export function withFontPair(
   const heading = `g:${pair.heading}`;
   const text = `g:${pair.text}`;
   if (!catalogueFontOf(heading) || !catalogueFontOf(text)) return design;
-  return withHeadingFont(withBodyFont(design, text), heading);
+  const next = withHeadingFont(withBodyFont(design, text), heading);
+  // The page's text styles follow the pair too (app#1154): a style that
+  // picked a font of its own takes the pair's heading font for titles and
+  // subtitles, and its words font for the rest, so the pair shows
+  // everywhere. Styles without a font already follow the page's fonts.
+  if (!next.typeScale) return next;
+  const scale = { ...next.typeScale };
+  for (const [role, style] of Object.entries(scale) as [
+    TypeRole,
+    TextStyle | undefined,
+  ][])
+    if (style?.family)
+      scale[role] = {
+        ...style,
+        family: role === 'title' || role === 'subtitle' ? 'heading' : 'text',
+      };
+  return { ...next, typeScale: scale };
+}
+
+/**
+ * The two catalogue families a pair names: a ready-made pair's id, or
+ * "<heading id>+<words id>" for two free fonts of the agent's choosing
+ * (suggest_font_pairs, app#1154); undefined for anything else.
+ */
+export function fontPairOf(
+  value: unknown
+): { heading: string; text: string } | undefined {
+  if (typeof value !== 'string') return undefined;
+  const ready = FONT_PAIRS.find((pair) => pair.id === value);
+  if (ready) return ready;
+  const [heading, text, ...rest] = value.split('+');
+  if (rest.length || !catalogueFamily(heading) || !catalogueFamily(text))
+    return undefined;
+  return { heading: heading!, text: text! };
 }
 
 /** The catalogue families the design's own fonts name, each once. */

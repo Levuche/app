@@ -60,6 +60,7 @@ import {
   designFont,
   designLayers,
   designFontChoices,
+  fontPairOf,
   withFontPair,
   designHeadingFont,
   designHeadingColor,
@@ -669,9 +670,9 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       },
       font_pair: {
         type: 'string',
-        enum: FONT_PAIRS.map((pair) => pair.id),
+        maxLength: 80,
         description:
-          'A ready-made pair of free fonts from get_design’s font_pairs: its heading font for headings and its body font for words.',
+          'A pair of free fonts: a ready-made pair’s id from get_design’s font_pairs, or a pair suggest_font_pairs made, as "<heading font id>+<body font id>" (without g:). Its heading font goes on headings and its body font on words, and any of the page’s text styles that picked a font of its own follows them (titles and subtitles the heading font, the rest the body font).',
       },
       heading_font: {
         type: ['string', 'null'],
@@ -919,9 +920,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'Send font, or body_font and heading_font, not both.'
     );
     check(
-      !has('font_pair') ||
-        FONT_PAIRS.some((pair) => pair.id === sent.font_pair),
-      'font_pair is one of get_design’s font_pairs.'
+      !has('font_pair') || fontPairOf(sent.font_pair) !== undefined,
+      'font_pair is one of get_design’s font_pairs, or two free font ids joined by + as suggest_font_pairs gives them.'
     );
     check(
       !(
@@ -1066,7 +1066,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         fontChoice(sent.heading_font),
       'heading_font is a font from get_design’s font_list or catalogue_fonts, the name of one of own_fonts, or null.'
     );
-    const pair = FONT_PAIRS.find((one) => one.id === sent.font_pair);
+    const pair = fontPairOf(sent.font_pair);
     if (has('font_pair') && pair) design = withFontPair(design, pair);
     if (has('body_font') && fontChoice(sent.body_font))
       design = withBodyFont(design, sent.body_font as string);

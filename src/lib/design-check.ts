@@ -269,6 +269,12 @@ function* objectsIn(
   }
 }
 
+/** All the words a site's pages show, as one text (app#1154 reads it too). */
+export const pageWords = (pages: readonly CheckedPage[]): string =>
+  pages
+    .flatMap((page) => page.blocks.flatMap((block) => wordsOf(block.props)))
+    .join(' ');
+
 /** All the words a section shows, for the language check. */
 function wordsOf(value: unknown, into: string[] = []): string[] {
   if (typeof value === 'string') {

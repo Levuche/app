@@ -423,7 +423,14 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `contrastRatio` and design.ts's `headingColorProblem`, never a copy, so
   it judges a ring or a colour as the page draws it; `font-script` (ui#471)
   uses ui's `textScripts`, `languageScript` and `missingScripts`, and points
-  `han` at the Japanese fonts. A new finding goes in
+  `han` at the Japanese fonts. `suggest_font_pairs` (font-pair-tool.ts,
+  `sites:read`, app#1154) ranks pairs with `suggestFontPairs`
+  (`src/lib/font-pairing.ts`: the page's letters from `pairScript`, the
+  creator's moods from `moodsIn`, the look's moods; a script with few ready
+  pairs gets pairs made from its fonts, applied as `<heading>+<text>`), and
+  `set_design`'s `font_pair` takes either kind through `fontPairOf`;
+  `withFontPair` also points text styles that picked a font at the pair.
+  A new finding goes in
   design-check.ts with a test in design-check.test.ts; the prompt and
   instructions name it through `DESIGN_GUIDANCE` (prompts.ts), and
   `prompts.test.ts` checks that every tool it names is served.

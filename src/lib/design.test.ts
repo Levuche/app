@@ -81,6 +81,8 @@ const {
   PICTURE_FADES,
   PICTURE_BLURS,
   pageDirection,
+  fontPairOf,
+  withTypeScale,
 } = await import('./design.ts');
 const { appUrl } = await import('./site.ts');
 const { designProblems, publishProblems } = await import('./publish.ts');
@@ -1283,4 +1285,42 @@ test('a right-to-left page language makes the live page read right to left (ui#4
   assert.equal(pageDirection(readDesign({ language: 'ur-PK' })), 'rtl');
   assert.equal(pageDirection(readDesign({ language: 'hi' })), undefined);
   assert.equal(pageDirection(readDesign({})), undefined);
+});
+
+test('a pair also points the page’s text styles at its fonts (app#1154)', () => {
+  const styled = withTypeScale(readDesign({}), {
+    title: { family: 'g:lora', size: 40 },
+    body: { family: 'g:inter' },
+    small: { size: 13 },
+  });
+  const paired = withFontPair(styled, { heading: 'cairo', text: 'tajawal' });
+  assert.equal(designHeadingFont(paired), 'g:cairo');
+  assert.equal(designBodyFont(paired), 'g:tajawal');
+  assert.deepEqual(paired.typeScale, {
+    title: { family: 'heading', size: 40 },
+    body: { family: 'text' },
+    small: { size: 13 },
+  });
+  // A page without text styles gets none.
+  assert.equal(
+    withFontPair(readDesign({}), { heading: 'cairo', text: 'tajawal' })
+      .typeScale,
+    undefined
+  );
+});
+
+test('a pair is a ready-made one or two free fonts joined by + (app#1154)', () => {
+  assert.deepEqual(fontPairOf('hindi-classic'), {
+    id: 'hindi-classic',
+    name: 'Hindi: classic',
+    heading: 'tiro-devanagari-hindi',
+    text: 'mukta',
+    script: 'devanagari',
+  });
+  assert.deepEqual(fontPairOf('amiri+tajawal'), {
+    heading: 'amiri',
+    text: 'tajawal',
+  });
+  for (const bad of ['amiri+nope', 'amiri+tajawal+cairo', 'nope', '', 7])
+    assert.equal(fontPairOf(bad), undefined, String(bad));
 });
