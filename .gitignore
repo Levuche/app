@@ -34,3 +34,6 @@ npm-debug.log*
 /.claude/skills/*
 !/.claude/skills/app-*/
 /.claude/.design-cache/
+
+# Python bytecode (the font checker, scripts/fonts)
+__pycache__/

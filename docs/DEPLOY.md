@@ -917,3 +917,33 @@ Until all four secrets are set, uploads use the app's own one-time address
 (`/api/font-uploads/<token>`), which works the same with no setup. Fonts
 are checked right away in the Worker until the `FONT_QUEUE` queue is bound
 (app#1145).
+
+## Checking uploaded fonts
+
+Uploaded fonts are checked by a second Worker, `levuche-font-checker`
+(`fonts-checker/`, app#1145). It takes each upload off a queue, runs it
+through OTS (the font sanitiser Chrome and Firefox use) and fontTools in a
+container with no internet, and keeps the WOFF2 it makes. Until this is
+set up, the app checks fonts itself as before, so nothing breaks.
+
+Once per environment:
+
+```sh
+npx wrangler queues create levuche-font-checks
+npx wrangler queues create levuche-font-checks-dev
+cd fonts-checker
+npx wrangler deploy                # builds the container image; needs Docker
+npx wrangler deploy --env dev
+```
+
+Then bind the queue as a producer on the app, in `wrangler.jsonc` (and the
+same under `env.dev` with `levuche-font-checks-dev`), and deploy the app:
+
+```jsonc
+"queues": { "producers": [{ "binding": "FONT_QUEUE", "queue": "levuche-font-checks" }] }
+```
+
+The binding isn't in `wrangler.jsonc` yet on purpose: a deploy fails if the
+queue doesn't exist. Add it in the same change that follows the steps
+above. The checker is deployed by hand for now; the deploy workflow doesn't
+build its image.
