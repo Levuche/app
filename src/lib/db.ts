@@ -16,12 +16,7 @@ import {
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { KEPT_VERSION_SQL } from './versions-kept.ts';
-import {
-  keptSources,
-  type KeptPictures,
-  unkeptPictures,
-  withKeptPictures,
-} from './kept-pictures.ts';
+import { keptSources, unkeptPictures } from './kept-copies.ts';
 import { UI_VERSION } from './ui-version.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
@@ -1232,11 +1227,11 @@ export function siteStore(
        */
       covers: VideoCovers = {},
       /**
-       * Copies of the pictures on other sites (kept-pictures.ts): the
-       * version shows them, and leaves out one with no copy. Left as given
-       * when not passed.
+       * The pictures from other sites swapped for their copies
+       * (kept-pictures.ts, withKeptPictures): the version shows them, and
+       * leaves out one with no copy. Left as given when not passed.
        */
-      pictures?: KeptPictures
+      pictures?: (snapshot: SiteSnapshot) => SiteSnapshot
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
@@ -1247,9 +1242,7 @@ export function siteStore(
         const draft = await readDraft(db, siteId);
         if (!draft) return null;
         const covered = withCovers(draft, covers);
-        const snapshot = pictures
-          ? withKeptPictures(covered, pictures)
-          : covered;
+        const snapshot = pictures ? pictures(covered) : covered;
         const row = await db
           .prepare(
             'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'

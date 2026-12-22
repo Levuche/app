@@ -17,7 +17,7 @@ import {
 import { chosenPolicies } from '../policies/policy-pins';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
 import { database, fileBucket, siteAction, type SiteAccess } from '@/lib/sites';
-import { keepOutsidePictures } from '@/lib/kept-pictures';
+import { keepOutsidePictures, withKeptPictures } from '@/lib/kept-pictures';
 import { videoCovers } from '@/lib/video-covers';
 
 /*
@@ -241,7 +241,7 @@ export const publishSite = siteAction(
         ? check.sales.map((sale) => sale.confirmationId)
         : [],
       covers,
-      pictures.kept
+      (snapshot) => withKeptPictures(snapshot, pictures.kept)
     );
     // Pictures the new version and the draft no longer use can go (#24).
     if (number) await sweepFiles(await database(), await fileBucket(), site.id);

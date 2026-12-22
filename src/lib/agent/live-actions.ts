@@ -14,7 +14,7 @@ import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { needsSellingCheck } from '../selling/gates.ts';
 import { sellingRecords } from '../selling/records.ts';
 import { appUrl } from '../site.ts';
-import { keepOutsidePictures } from '../kept-pictures.ts';
+import { keepOutsidePictures, withKeptPictures } from '../kept-pictures.ts';
 import { videoCovers } from '../video-covers.ts';
 import type { Actor } from '../ops/access.ts';
 import {
@@ -192,7 +192,7 @@ export const publishDraft: HeldAction = {
       undefined,
       [],
       covers,
-      pictures?.kept
+      pictures && ((snapshot) => withKeptPictures(snapshot, pictures.kept))
     );
     if (!number)
       throw new McpToolError('The page couldn’t be published. Try again.', {

@@ -20,6 +20,13 @@ import { type FileBucket, fileUrl, keepPicture } from './files.ts';
 import { fetchLinkPicture, type FetchOptions } from './link-details.ts';
 import { MAX_PICTURE_BYTES } from './pictures.ts';
 import { appUrl } from './site.ts';
+import {
+  type KeptPictures,
+  keptSources,
+  unkeptPictures,
+} from './kept-copies.ts';
+
+export { type KeptPictures, keptSources, unkeptPictures };
 import { walk } from './sized-pictures.ts';
 
 /** How long publishing waits for one picture. */
@@ -28,9 +35,6 @@ const PICTURE_MS = 5000;
 const AT_ONCE = 4;
 /** The most new copies one publish makes; the rest are left out. */
 export const MAX_NEW_COPIES = 40;
-
-/** Each address given, and the address of its copy. */
-export type KeptPictures = Readonly<Record<string, string>>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -150,33 +154,6 @@ export function withKeptPictures(
   return swapPictures(snapshot, (src) =>
     isOutsidePicture(src, app) ? (kept[src] ?? null) : src
   );
-}
-
-/**
- * A live version's snapshot as the draft held it: each copy back to the
- * address the creator gave. `copies` is each copy's address and its source.
- */
-export function unkeptPictures(
-  snapshot: SiteSnapshot,
-  copies: ReadonlyMap<string, string>
-): SiteSnapshot {
-  if (copies.size === 0) return snapshot;
-  return swapPictures(snapshot, (src) => copies.get(src) ?? src);
-}
-
-/** Each copy this site keeps, by its address: the address it came from. */
-export async function keptSources(
-  db: D1Database,
-  siteId: string,
-  app: string = appUrl
-): Promise<Map<string, string>> {
-  const { results } = await db
-    .prepare(
-      'SELECT source, file_id AS file FROM kept_pictures WHERE site_id = ?1'
-    )
-    .bind(siteId)
-    .all<{ source: string; file: string }>();
-  return new Map(results.map((row) => [fileUrl(app, row.file), row.source]));
 }
 
 /** Runs `work` over `items`, `limit` at a time. */

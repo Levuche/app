@@ -222,7 +222,7 @@ test('publishing shows a copy in the version, keeps the draft, and reuses the co
     undefined,
     [],
     {},
-    first.kept
+    (snapshot) => withKeptPictures(snapshot, first.kept)
   );
   assert.ok(number);
   const live = await versionSnapshot(site.id, number);
@@ -275,7 +275,7 @@ test('a picture that can’t be fetched is left out of the live page, and counte
     undefined,
     [],
     {},
-    got.kept
+    (snapshot) => withKeptPictures(snapshot, got.kept)
   );
   const live = await versionSnapshot(site.id, number!);
   assert.equal(live.pages[0].blocks[0].props.avatar, '');
