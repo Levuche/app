@@ -137,6 +137,7 @@ export function FontPicker({
         >
           {current}
         </span>
+        {/* A space, so what the button shows reads as words its name holds. */}{' '}
         <span aria-hidden className="text-lv-text-3 text-app-small ms-2">
           Change
         </span>

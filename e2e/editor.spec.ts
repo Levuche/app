@@ -409,12 +409,16 @@ test('blocks are added, moved and removed', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'Text', exact: true })
   ).toHaveAttribute('aria-expanded', 'true');
-  await page
-    .getByRole('textbox', { name: /^Text/ })
-    .fill('Fresh bread every **Saturday**.');
+  // Typed, as a person would: the editor turns **words** into bold as the
+  // second ** goes in (app#1144), which pasting or filling doesn't.
+  await page.getByRole('textbox', { name: /^Text/ }).click();
+  await page.keyboard.type('Fresh bread every **Saturday**.');
   await expect(
     page.locator('[data-preview-screen] [data-block="text-block"]')
   ).toContainText('Fresh bread every Saturday.');
+  await expect(
+    page.locator('[data-preview-screen] [data-block="text-block"] strong')
+  ).toHaveText('Saturday');
   await saved(page);
 
   await page.getByRole('button', { name: 'Move Text up' }).click();
