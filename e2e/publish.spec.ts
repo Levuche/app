@@ -329,7 +329,7 @@ test('publishing makes a version live, and an older one can go live again', asyn
   );
 });
 
-test('the private preview link shows the draft until it is turned off', async ({
+test('a preview link shows the draft until it ends, in a sandbox of its own', async ({
   page,
   browser,
 }) => {
@@ -337,49 +337,43 @@ test('the private preview link shows the draft until it is turned off', async ({
   const handle = newHandle();
   const id = await makeSite(page, 'Sneak peek', handle);
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
-  const link = page.getByRole('link', { name: /\/draft\// });
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
+  const link = page.getByRole('link', { name: /\/preview\// });
   const url = (await link.getAttribute('href')) ?? '';
-  expect(url).toMatch(/\/draft\/[0-9a-z]{64}$/);
+  expect(url).toMatch(new RegExp(`^${SITES}/preview/${handle}/[0-9a-z]{32}$`));
 
   // Anyone with the link, signed in or not, sees the draft.
   const visitor = await (await browser.newContext()).newPage();
   const response = await visitor.goto(url);
   expect(response?.status()).toBe(200);
   expect((await response?.allHeaders())?.['x-robots-tag']).toContain('noindex');
-  await expect(
-    visitor.getByText(`A preview of ${handle}.levuche.page`)
-  ).toBeVisible();
+  await expect(visitor.locator('[data-preview-note]')).toContainText(
+    `A preview of localhost/${handle}`
+  );
   await expect(visitor.locator('[data-block="creator-header"]')).toContainText(
     'Sneak peek'
   );
   await expectNoA11yViolations(visitor);
+  expect(await visitor.evaluate(() => window.origin)).toBe('null');
   // Every page under the link is as private: no cache, no referrer.
   for (const address of [url, `${url}/no-such-page`]) {
     const headers = (await visitor.request.get(address)).headers();
     expect(headers['cache-control']).toContain('no-store');
     expect(headers['referrer-policy']).toBe('no-referrer');
     expect(headers['x-robots-tag']).toContain('noindex');
-    // Drawn in a sandbox, with an origin of its own.
+    // Drawn in a sandbox, with an origin of its own; no form is sent.
     expect(headers['content-security-policy']).toMatch(/sandbox /);
-    expect(headers['content-security-policy']).not.toMatch(/allow-same-origin/);
+    expect(headers['content-security-policy']).toMatch(/form-action 'none'/);
+    expect(headers['content-security-policy']).not.toMatch(
+      /allow-same-origin|allow-forms|script-src/
+    );
   }
-  expect(await visitor.evaluate(() => window.origin)).toBe('null');
-  expect(
-    await visitor.evaluate(() => {
-      try {
-        return document.cookie;
-      } catch {
-        return 'refused';
-      }
-    })
-  ).toBe('refused');
 
-  await page.getByRole('button', { name: 'Turn off the private link' }).click();
+  await page.getByRole('button', { name: 'End the link now' }).click();
   await expect(page.getByRole('status').first()).toHaveText(
-    'Your private link is off.'
+    'Your preview link has ended.'
   );
-  expect((await visitor.goto(url))?.status()).toBe(404);
+  expect((await visitor.goto(url))?.status()).toBe(410);
 });
 
 test('two people who publish at once each get their own version', async ({

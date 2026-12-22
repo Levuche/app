@@ -9,7 +9,7 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { keepCode } from './affiliate-codes.ts';
-import { siteStore } from './db.ts';
+import { previewByCode, siteStore } from './db.ts';
 import {
   claimOf,
   claimsPaying,
@@ -75,7 +75,8 @@ async function page(workspaceId: string, handle: string) {
 
 test('a showcase opens only at its share link, which doesn’t end', async () => {
   const { store, site } = await page('ws-show', 'maya');
-  await store.setPreview(site.id, true);
+  const before = await store.makePreviewLink(site.id, { days: 1, by: 'u' });
+  assert.ok(before);
   const now = new Date();
   assert.equal(
     await makeShowcase(db, {
@@ -86,10 +87,16 @@ test('a showcase opens only at its share link, which doesn’t end', async () =>
     }),
     'made'
   );
-  // Its private preview link went off, and can't come back.
-  assert.equal(await store.previewToken(site.id), null);
-  assert.equal(await store.setPreview(site.id, true), null);
-  assert.equal(await store.openPreview(site.id), null);
+  // Its preview link ended, and no new one can be made.
+  assert.equal(await store.previewLink(site.id), null);
+  assert.deepEqual(await previewByCode(db, 'maya', before.code), {
+    kind: 'ended',
+  });
+  assert.equal(
+    await store.makePreviewLink(site.id, { days: 1, by: 'u' }),
+    null
+  );
+  assert.equal(await store.openPreview(site.id, 'u'), null);
 
   const first = await shareShowcase(db, site.id, 'staff1', now);
   assert.ok(first);

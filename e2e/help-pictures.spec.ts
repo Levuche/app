@@ -216,8 +216,8 @@ test('a picture of each main screen, for the guides', async ({
   await picture(page, 'versions-list');
 
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
-  await expect(page.getByRole('link', { name: /\/draft\// })).toBeVisible();
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
+  await expect(page.getByRole('link', { name: /\/preview\// })).toBeVisible();
   await toTop(page, '#private');
   await picture(page, 'preview-link-on');
 

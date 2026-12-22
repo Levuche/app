@@ -46,7 +46,8 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   page's address as `confirm_address`; leave out any tool that removes for
   good (like removing a published policy or a short link) or make it
   always ask.
-  `set_preview_link` answers with the Publish screen, never the link.
+  `set_preview_link` makes a link for `days` 1 or 7 (or ends it) and
+  answers with when it ends and Settings, never the link.
   `restore_showcase` (also team only) hands back a new link too, but only
   for a removal a signed-in team member made; anyone else's is refused
   with `forbidden`, and there is deliberately no agent tool for the

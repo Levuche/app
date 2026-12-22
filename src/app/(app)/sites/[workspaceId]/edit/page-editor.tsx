@@ -2803,7 +2803,7 @@ export function PageEditor({
             ) : !paid ? (
               <>
                 <p className="m-0">
-                  Building your page and the private link are free. To put it at
+                  Building your page and previewing it are free. To put it at
                   your link for everyone to see, buy your page first.
                 </p>
                 {canPublish ? (

@@ -10,6 +10,7 @@ import { currentSessionId } from '@/lib/buildbase';
 import { agentsOn, buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
+import { previewAddress } from '@/lib/preview-link';
 import { siteAddress } from '@/lib/handle';
 import { appUrl } from '@/lib/site';
 import { keptFiles } from '@/lib/files';
@@ -79,7 +80,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     offers,
     teammates,
     presets,
-    previewToken,
+    preview,
   ] = await Promise.all([
     store.blocks(home.id),
     store.layouts(home.id),
@@ -91,7 +92,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     teammatesAtWork(access),
     stylePresetStore(db, { workspaceId }).list(site.id),
     // For Ask an AI agent's third step, only where it shows.
-    agentsOn && can(SITE_EDIT) ? store.previewToken(site.id) : null,
+    agentsOn && can(SITE_EDIT) ? store.previewLink(site.id) : null,
   ]);
   const blocks = withSavedLayouts(saved);
   // Agents' requests on this page that wait on them, or that their own
@@ -174,8 +175,8 @@ export default async function EditPage({ params, searchParams }: Props) {
                     name: site.name,
                     address: siteAddress(site.handle),
                     mcpUrl: `${appUrl}/mcp`,
-                    previewUrl: previewToken
-                      ? `${appUrl}/draft/${previewToken}`
+                    previewUrl: preview
+                      ? previewAddress(site.handle, preview.code)
                       : null,
                   }
                 : undefined

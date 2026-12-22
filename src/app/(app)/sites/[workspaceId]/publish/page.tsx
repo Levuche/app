@@ -97,7 +97,7 @@ const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
  * Publishing a site (#21): the checks its draft has to pass, buying the
  * page before it first goes live (#19), then the Publish button with a
  * note, and once it's out the live link to copy or share. Earlier versions
- * and the private link are in Settings, under More.
+ * and the preview link are in Settings, under More.
  */
 export default async function PublishPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;

@@ -72,7 +72,7 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
   // A showcase (#565) is never public before it's claimed.
   if (site.showcaseFor)
     throw new McpToolError(
-      'This page is a showcase the Levuche team made for a creator: it stays unpublished, with no private link, until the creator claims it.',
+      'This page is a showcase the Levuche team made for a creator: it stays unpublished, with no preview link, until the creator claims it.',
       { code: 'not_now' }
     );
   if (!access.paid) throw needsBuying();

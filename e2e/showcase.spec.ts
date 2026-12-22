@@ -249,7 +249,7 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   const live = await request.get(`${SITES}/${handle}`);
   expect(await live.text()).not.toContain('Maya makes');
 
-  // It can't be published or get a private preview link, and the team is
+  // It can't be published or get a preview link, and the team is
   // never asked to pay for it: the Publish screen says why instead.
   await page.goto(`${APP}/sites/${id}/publish`);
   await expect(page.locator('[data-showcase-publish]')).toContainText(
@@ -259,6 +259,8 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   await expectNoA11yViolations(page);
   // The editor's Publish sheet says the same, with no Buy your page.
   await page.goto(`${APP}/sites/${id}/edit`);
+  // No Preview either: a showcase is seen only at its share links.
+  await expect(page.locator('[data-open-preview]')).toHaveCount(0);
   await page.locator('[data-open-publish]').click();
   const sheet = page.locator('#publish-page');
   await expect(sheet.locator('[data-showcase-publish]')).toContainText(

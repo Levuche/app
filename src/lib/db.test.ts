@@ -11,6 +11,7 @@ import { getPlatformProxy } from 'wrangler';
 import {
   canRestore,
   draftByPreviewToken,
+  previewByCode,
   hasDraftChanges,
   HOLD_DAYS,
   MAX_BLOCKS,
@@ -524,59 +525,167 @@ test("one workspace can't publish, roll back or read another's versions", async 
   assert.equal(await theirs.versionSnapshot(site.id, 1), null);
   assert.deepEqual(await theirs.versions(site.id), []);
   assert.equal(await theirs.draft(site.id), null);
-  assert.equal(await theirs.previewToken(site.id), null);
-  await theirs.setPreview(site.id, true);
-  assert.equal(await mine.previewToken(site.id), null);
+  assert.equal(await theirs.previewLink(site.id), null);
+  assert.equal(
+    await theirs.makePreviewLink(site.id, { days: 1, by: 'x' }),
+    null
+  );
+  assert.equal(await theirs.endPreviewLink(site.id), false);
+  assert.equal(await mine.previewLink(site.id), null);
 });
 
-test('the preview link opens the draft until it is turned off', async () => {
+test('a preview link shows the draft until it ends, and a new one ends it', async () => {
   const store = siteStore(db, { workspaceId: 'ws-preview' });
   const site = await store.create('preview-me', starterBlocks('Peek'));
   assert.ok(site);
+  const t0 = new Date('2027-01-10T12:00:00.000Z');
+  const later = (hours: number) => new Date(t0.getTime() + hours * 36e5);
 
-  const token = await store.setPreview(site.id, true);
-  assert.ok(token);
-  assert.match(token, /^[0-9a-z]{64}$/);
-  assert.equal(await store.previewToken(site.id), token);
-  const found = await draftByPreviewToken(db, token);
-  assert.equal(found?.handle, 'preview-me');
-  assert.equal(found?.draft.pages[0].blocks[0].props.name, 'Peek');
+  const day = await store.makePreviewLink(site.id, {
+    days: 1,
+    by: 'u1',
+    now: t0,
+  });
+  assert.ok(day);
+  assert.match(day.code, /^[0-9a-z]{32}$/);
+  assert.equal(day.endsAt, '2027-01-11T12:00:00.000Z');
+  assert.deepEqual(await store.previewLink(site.id, t0), day);
+  const found = await previewByCode(db, 'preview-me', day.code, later(23));
+  assert.equal(found?.kind, 'open');
+  assert.equal(
+    found?.kind === 'open' && found.draft.pages[0].blocks[0].props.name,
+    'Peek'
+  );
+  // Only at its own page's address, and never once it's ended.
+  assert.equal(await previewByCode(db, 'someone-else', day.code, t0), null);
+  assert.equal(await previewByCode(db, 'preview-me', 'x'.repeat(32), t0), null);
+  assert.deepEqual(await previewByCode(db, 'preview-me', day.code, later(24)), {
+    kind: 'ended',
+  });
+  assert.equal(await store.previewLink(site.id, later(24)), null);
 
-  // Turning it on again makes a new link; the old one stops working.
-  const again = await store.setPreview(site.id, true);
-  assert.notEqual(again, token);
-  assert.equal(await draftByPreviewToken(db, token), null);
+  // A week, made while the day's link works: a new code, and the day's ends.
+  const week = await store.makePreviewLink(site.id, {
+    days: 7,
+    by: 'u1',
+    now: later(1),
+  });
+  assert.ok(week);
+  assert.notEqual(week.code, day.code);
+  assert.equal(week.endsAt, '2027-01-17T13:00:00.000Z');
+  assert.deepEqual(await previewByCode(db, 'preview-me', day.code, later(2)), {
+    kind: 'ended',
+  });
+  assert.equal(
+    (await previewByCode(db, 'preview-me', week.code, later(167)))?.kind,
+    'open'
+  );
 
-  assert.equal(await store.setPreview(site.id, false), null);
-  assert.equal(await draftByPreviewToken(db, again ?? ''), null);
-  assert.equal(await draftByPreviewToken(db, 'not-a-token'), null);
+  // Ended early: its address says so.
+  assert.equal(await store.endPreviewLink(site.id, later(3)), true);
+  assert.equal(await store.previewLink(site.id, later(3)), null);
+  assert.deepEqual(await previewByCode(db, 'preview-me', week.code, later(3)), {
+    kind: 'ended',
+  });
 });
 
-test('Preview turns the link on when off and keeps a link already on', async () => {
+test('a paused page, or one in another workspace now, shows no preview', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-preview-moves' });
+  const site = await store.create('preview-moves', starterBlocks('Moves'));
+  assert.ok(site);
+  const link = await store.makePreviewLink(site.id, { days: 7, by: 'u' });
+  assert.ok(link);
+  await db
+    .prepare("UPDATE sites SET workspace_id = 'ws-new-owner' WHERE id = ?1")
+    .bind(site.id)
+    .run();
+  assert.deepEqual(await previewByCode(db, 'preview-moves', link.code), {
+    kind: 'ended',
+  });
+  await db
+    .prepare(
+      "UPDATE sites SET workspace_id = 'ws-preview-moves', status = 'paused' WHERE id = ?1"
+    )
+    .bind(site.id)
+    .run();
+  assert.deepEqual(await previewByCode(db, 'preview-moves', link.code), {
+    kind: 'ended',
+  });
+});
+
+test('Preview keeps a link already working, and makes one for a day when none is', async () => {
   const store = siteStore(db, { workspaceId: 'ws-open-preview' });
   const theirs = siteStore(db, { workspaceId: 'ws-open-preview-other' });
   const site = await store.create('open-preview', starterBlocks('Open'));
   assert.ok(site);
+  const t0 = new Date('2027-02-01T09:00:00.000Z');
 
-  // Another workspace can't turn it on.
-  assert.equal(await theirs.openPreview(site.id), null);
-  assert.equal(await store.previewToken(site.id), null);
+  // Another workspace can't make one.
+  assert.equal(await theirs.openPreview(site.id, 'x', t0), null);
+  assert.equal(await store.previewLink(site.id, t0), null);
 
-  const token = await store.openPreview(site.id);
-  assert.ok(token);
-  assert.match(token, /^[0-9a-z]{64}$/);
-  assert.equal(await store.previewToken(site.id), token);
-  assert.equal((await draftByPreviewToken(db, token))?.handle, 'open-preview');
-
+  const first = await store.openPreview(site.id, 'u', t0);
+  assert.ok(first);
+  assert.equal(first.endsAt, '2027-02-02T09:00:00.000Z');
   // Pressed again, the same link: one already shared keeps working.
-  assert.equal(await store.openPreview(site.id), token);
-
-  // Off, then Preview again: a new link, and the old one stays dead.
-  await store.setPreview(site.id, false);
-  const next = await store.openPreview(site.id);
+  assert.deepEqual(
+    await store.openPreview(site.id, 'u', new Date('2027-02-01T20:00:00Z')),
+    first
+  );
+  // Once it's ended, a new one.
+  const next = await store.openPreview(
+    site.id,
+    'u',
+    new Date('2027-02-02T10:00:00Z')
+  );
   assert.ok(next);
-  assert.notEqual(next, token);
+  assert.notEqual(next.code, first.code);
+});
+
+test('an old private link at /draft works until its end, then stops', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-old-link' });
+  const site = await store.create('old-link', starterBlocks('Old'));
+  assert.ok(site);
+  const token = 'a'.repeat(64);
+  // As migration 0059 leaves a link that was on: 7 days to go.
+  await db
+    .prepare(
+      `UPDATE sites SET preview_token = ?2,
+       preview_token_ends_at = '2027-03-08T00:00:00.000Z' WHERE id = ?1`
+    )
+    .bind(site.id, token)
+    .run();
+  const before = new Date('2027-03-07T23:00:00Z');
+  const after = new Date('2027-03-08T00:00:01Z');
+  assert.equal(
+    (await draftByPreviewToken(db, token, before))?.handle,
+    'old-link'
+  );
+  assert.deepEqual(await store.oldPreviewLink(site.id, before), {
+    token,
+    endsAt: '2027-03-08T00:00:00.000Z',
+  });
+  assert.equal(await draftByPreviewToken(db, token, after), null);
+  assert.equal(await store.oldPreviewLink(site.id, after), null);
+
+  // A link with no end (made by an older app after the migration) is off.
+  await db
+    .prepare('UPDATE sites SET preview_token_ends_at = NULL WHERE id = ?1')
+    .bind(site.id)
+    .run();
+  assert.equal(await draftByPreviewToken(db, token, before), null);
+
+  // Ending the preview link ends the old one too.
+  await db
+    .prepare(
+      `UPDATE sites SET preview_token_ends_at = '2999-01-01T00:00:00.000Z'
+       WHERE id = ?1`
+    )
+    .bind(site.id)
+    .run();
+  assert.equal(await store.endPreviewLink(site.id), true);
   assert.equal(await draftByPreviewToken(db, token), null);
+  assert.equal(await draftByPreviewToken(db, 'not-a-token'), null);
 });
 
 test('policy links are part of the draft and go live with a publish', async () => {
@@ -846,7 +955,7 @@ test('a deleted site keeps its address and comes back as it was', async () => {
   const site = await store.create('delete-me', starterBlocks('Gone'));
   assert.ok(site);
   await store.publish(site.id, 'u', null);
-  await store.previewToken(site.id);
+  await store.makePreviewLink(site.id, { days: 1, by: 'u' });
 
   assert.equal(
     await siteStore(db, { workspaceId: 'ws-not-theirs' }).deleteSite(site.id),
