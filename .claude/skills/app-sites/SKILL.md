@@ -545,7 +545,8 @@ CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
 media-src https:; object-src and frame-src <the players' own sites>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin> https://fonts.levuche.page` after
-`style-src`, so uploaded fonts load from the app's `/fonts/` and free
+`style-src`, so uploaded fonts load from the app's `/fonts/` (or, with
+`PUBLIC_FONTS` bound, app#1148, from `fonts.levuche.page/u/`) and free
 catalogue fonts from `CATALOGUE_FONT_ORIGIN` (`src/lib/font-origin.ts`,
 #1137: the `levuche-fonts` R2 bucket on its own domain, CORS open for
 reads), and from nowhere else (`serve.test.ts`). The app's own CSP

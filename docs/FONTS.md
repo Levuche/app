@@ -80,3 +80,8 @@ upload. Each upload also sets the bucket's CORS rule from
 `scripts/fonts/r2-cors.json` (any site may read, nothing may write), because
 browsers only use a font from another site when it allows them. Serving the
 bucket at `fonts.levuche.page` is #1137.
+
+Fonts creators upload are kept in the same bucket under `u/` (app#1148,
+`docs/DEPLOY.md`, "Uploaded fonts on fonts.levuche.page"). The workflow
+only adds files, so it never touches them, and no catalogue family has the
+id `u`.

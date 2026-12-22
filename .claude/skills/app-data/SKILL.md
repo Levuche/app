@@ -347,7 +347,14 @@ hands back a WOFF2, else the app checks it at once → `processFontUpload` →
 (`readFontFormat`: WOFF2, WOFF, TrueType, OpenType), ≤2 MB kept, ≤20
 families (80 files) a site, room left → `fonts/<id>` + `site_fonts` row →
 served at `/fonts/<id>.<ending>` (immutable, `Access-Control-Allow-Origin: *`,
-CORP cross-origin, `CSP: sandbox`, nosniff). The editor polls `GET
+CORP cross-origin, `CSP: sandbox`, nosniff). With the `PUBLIC_FONTS` binding
+(app#1148, the `levuche-fonts` bucket), `fileBucket()` is
+`withPublicFonts(FILES, PUBLIC_FONTS)`: every `fonts/<id>` put or delete
+also puts or deletes `u/<id>.<ending>` there, the bucket says
+`publicFonts`, and new faces get `https://fonts.levuche.page/u/<file>`
+(`fontFace({ public })`, `isFontAddress` takes both). The old address then
+copies a font kept before into it on first ask (`copyFontToPublic`) and
+answers 301. The editor polls `GET
 .../uploads/<id>` for `done` or `refused` (words in `font-upload-words.ts`).
 The old raw-bytes `POST /api/sites/<ws>/fonts` still works. The name is
 checked by ui's `isSafeFontFamily`; the face goes into `sites.theme.fonts`.

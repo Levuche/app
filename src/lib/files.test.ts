@@ -9,6 +9,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
 import {
+  copyFontToPublic,
   type FileBucket,
   fileKey,
   finishUpload,
@@ -22,11 +23,13 @@ import {
   storedFile,
   storedFont,
   sweepFiles,
+  withPublicFonts,
 } from './files.ts';
 import {
   MAX_FONT_BYTES,
   MAX_SITE_FONT_FAMILIES,
   MAX_SITE_FONTS,
+  publicFontKey,
 } from './fonts.ts';
 import { KEPT_VERSIONS } from './versions-kept.ts';
 import { holds, mp4, MP4_PLACE, webm } from '../test/clips.ts';
@@ -789,4 +792,63 @@ test('fonts the theme and versions don’t use are removed, once an hour old', a
   assert.equal(objects.has(fontKey(unused.font.id)), false);
   for (const kept of [used, published])
     assert.ok(await storedFont(db, kept.font.id));
+});
+
+test('fonts are kept on fonts.levuche.page too, and taken away with them (app#1148)', async () => {
+  const site = await newSite('fonts-public');
+  const { bucket: files, objects } = memoryBucket();
+  const types = new Map<string, string | undefined>();
+  const { bucket: fonts, objects: published } = memoryBucket();
+  const recording: FileBucket = {
+    ...fonts,
+    async put(key, value, options) {
+      types.set(key, options?.httpMetadata?.cacheControl);
+      return fonts.put(key, value, options);
+    },
+  };
+  const bucket = withPublicFonts(files, recording);
+  assert.equal(bucket.publicFonts, true);
+  assert.equal(files.publicFonts, undefined);
+
+  const kept = await keepFont(db, bucket, {
+    siteId: site.id,
+    by: 'creator-1',
+    bytes: woff2(),
+  });
+  assert.ok('font' in kept);
+  const key = publicFontKey(kept.font.id, 'woff2');
+  assert.equal(key, `u/${kept.font.id}.woff2`);
+  assert.ok(objects.has(fontKey(kept.font.id)));
+  assert.deepEqual(published.get(key), woff2());
+  assert.match(types.get(key) ?? '', /immutable/);
+  // A picture stays in the files bucket only.
+  const picture = await keepPicture(db, bucket, {
+    siteId: site.id,
+    by: 'creator-1',
+    bytes: png(),
+  });
+  assert.ok('file' in picture && picture.file);
+  assert.deepEqual([...published.keys()], [key]);
+  // Taking the font away takes it from both.
+  await bucket.delete([fontKey(kept.font.id), fileKey(picture.file.id)]);
+  assert.equal(objects.has(fontKey(kept.font.id)), false);
+  assert.equal(published.size, 0);
+
+  // A font kept before: put there the first time it's asked for, once.
+  const before = await keepFont(db, files, {
+    siteId: site.id,
+    by: 'creator-1',
+    bytes: testFont('serif.otf'),
+  });
+  assert.ok('font' in before);
+  const font = { id: before.font.id, format: before.font.format };
+  assert.equal(await copyFontToPublic(files, recording, font), true);
+  assert.ok(published.has(publicFontKey(font.id, 'opentype')));
+  types.clear();
+  assert.equal(await copyFontToPublic(files, recording, font), true);
+  assert.equal(types.size, 0);
+  // One whose file is gone isn't.
+  await files.delete(fontKey(font.id));
+  published.clear();
+  assert.equal(await copyFontToPublic(files, recording, font), false);
 });

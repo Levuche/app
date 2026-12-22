@@ -9,6 +9,7 @@
  * with nothing from @levuche/ui but its types (font-faces.ts has the rest).
  */
 import type { FontFormat } from '@levuche/ui';
+import { CATALOGUE_FONT_ORIGIN } from './font-origin.ts';
 import { appUrl } from './site.ts';
 
 /** The most one font file can be: enough for a variable font of a script. */
@@ -123,9 +124,34 @@ export function readFontFile(
   return format ? { id: match[1], format } : null;
 }
 
-/** Whether `value` is the address of a font uploaded to this app. */
+/**
+ * Where an uploaded font is kept for fonts.levuche.page (app#1148): the
+ * levuche-fonts bucket that serves the free catalogue, under `u/`, so a page
+ * loads it without starting the app. Catalogue files are under their
+ * family's id, which is never `u`.
+ */
+export const publicFontKey = (id: string, format: FontFormat) =>
+  `u/${fontFile(id, format)}`;
+
+/** Every key a font with this id can have under `u/`, whatever its kind. */
+export const publicFontKeys = (id: string) =>
+  (Object.keys(FONT_FILES) as FontFormat[]).map((one) =>
+    publicFontKey(id, one)
+  );
+
+/** The address an uploaded font is served at on fonts.levuche.page. */
+export const publicFontUrl = (id: string, format: FontFormat) =>
+  `${CATALOGUE_FONT_ORIGIN}/${publicFontKey(id, format)}`;
+
+/**
+ * Whether `value` is the address of a font uploaded to this app: under the
+ * app's own `/fonts/`, as every font kept before app#1148 is, or under
+ * fonts.levuche.page's `u/`.
+ */
 export function isFontAddress(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const start = `${appUrl}/fonts/`;
-  return value.startsWith(start) && !!readFontFile(value.slice(start.length));
+  for (const start of [`${appUrl}/fonts/`, `${CATALOGUE_FONT_ORIGIN}/u/`])
+    if (value.startsWith(start) && readFontFile(value.slice(start.length)))
+      return true;
+  return false;
 }

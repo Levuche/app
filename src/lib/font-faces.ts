@@ -8,7 +8,12 @@ import {
   type FontFormat,
   type SiteFontFace,
 } from '@levuche/ui';
-import { FONT_WEIGHTS, type FontWeightId, fontUrl } from './fonts.ts';
+import {
+  FONT_WEIGHTS,
+  type FontWeightId,
+  fontUrl,
+  publicFontUrl,
+} from './fonts.ts';
 import { appUrl } from './site.ts';
 
 /** The font's name as a creator typed it, tidied, or null if it can't be one. */
@@ -20,7 +25,8 @@ export function cleanFontName(name: unknown): string | null {
 
 /**
  * The face a design keeps for a kept font file: for one weight from the
- * Design tab's list, or for the weights the file itself gives (app#1146).
+ * Design tab's list, or for the weights the file itself gives (app#1146),
+ * at fonts.levuche.page when the file is there too.
  */
 export function fontFace(font: {
   id: string;
@@ -28,6 +34,11 @@ export function fontFace(font: {
   family: string;
   weight: FontWeightId | { from: number; to: number };
   italic?: boolean;
+  /**
+   * Whether the file is also on fonts.levuche.page (app#1148): its bucket
+   * says so (`FileBucket.publicFonts`). Otherwise it's served by the app.
+   */
+  public?: boolean;
 }): SiteFontFace {
   const weight =
     typeof font.weight === 'object'
@@ -35,7 +46,9 @@ export function fontFace(font: {
       : (FONT_WEIGHTS.find((one) => one.id === font.weight) ?? FONT_WEIGHTS[4]);
   return {
     family: font.family,
-    src: fontUrl(appUrl, font.id, font.format),
+    src: font.public
+      ? publicFontUrl(font.id, font.format)
+      : fontUrl(appUrl, font.id, font.format),
     format: font.format,
     weight: weight.from,
     weightTo: weight.to,

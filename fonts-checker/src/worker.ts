@@ -16,7 +16,7 @@ import type {
   MessageBatch,
 } from '@cloudflare/workers-types';
 import type { FileBucket } from '../../src/lib/files.ts';
-import { fontUploadKey } from '../../src/lib/files.ts';
+import { fontUploadKey, withPublicFonts } from '../../src/lib/files.ts';
 import {
   type FontUploadReason,
   processFontUpload,
@@ -26,8 +26,14 @@ import {
 export interface Env {
   DB: D1Database;
   FILES: FileBucket;
+  /** The fonts.levuche.page bucket, as on the app (app#1148), if bound. */
+  PUBLIC_FONTS?: FileBucket;
   FONT_CHECKER: DurableObjectNamespace;
 }
+
+/** The files bucket, keeping fonts on fonts.levuche.page too where bound. */
+const filesOf = (env: Env) =>
+  env.PUBLIC_FONTS ? withPublicFonts(env.FILES, env.PUBLIC_FONTS) : env.FILES;
 
 /** How many tries a font gets before it's kept as it was sent. */
 export const CHECK_TRIES = 3;
@@ -119,13 +125,13 @@ export async function checkUpload(
 ): Promise<'done' | 'retry'> {
   const file = await env.FILES.get(fontUploadKey(id));
   if (!file) {
-    await processFontUpload(env.DB, env.FILES, id);
+    await processFontUpload(env.DB, filesOf(env), id);
     return 'done';
   }
   const sent = new Uint8Array(await new Response(file.body).arrayBuffer());
   const checked = await askChecker(checker, sent);
   if ('bytes' in checked) {
-    await processFontUpload(env.DB, env.FILES, id, {
+    await processFontUpload(env.DB, filesOf(env), id, {
       bytes: checked.bytes,
       format: 'woff2',
     });
@@ -137,7 +143,7 @@ export async function checkUpload(
     return 'done';
   }
   if (attempt < CHECK_TRIES) return 'retry';
-  await processFontUpload(env.DB, env.FILES, id);
+  await processFontUpload(env.DB, filesOf(env), id);
   return 'done';
 }
 

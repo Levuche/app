@@ -24,9 +24,12 @@ import {
 } from './clips.ts';
 import { readFontInfo, type FontInfo } from './font-meta.ts';
 import {
+  FONT_FILES,
   MAX_FONT_BYTES,
   MAX_SITE_FONT_FAMILIES,
   MAX_SITE_FONTS,
+  publicFontKey,
+  publicFontKeys,
 } from './fonts.ts';
 import { KEPT_VERSION_SQL } from './versions-kept.ts';
 import {
@@ -44,7 +47,7 @@ export interface FileBucket {
   put(
     key: string,
     value: Uint8Array,
-    options?: { httpMetadata?: { contentType?: string } }
+    options?: { httpMetadata?: { contentType?: string; cacheControl?: string } }
   ): Promise<unknown>;
   /**
    * The object's bytes, or only `range` of them (a clip played from the
@@ -58,6 +61,94 @@ export interface FileBucket {
     size: number;
   } | null>;
   delete(keys: string | string[]): Promise<void>;
+  /**
+   * Whether every font kept in this bucket is also kept on
+   * fonts.levuche.page (app#1148, `withPublicFonts`), so a design can name
+   * it there.
+   */
+  readonly publicFonts?: boolean;
+}
+
+/** How long a font on fonts.levuche.page is cached: it never changes. */
+const PUBLIC_FONT_CACHE = 'public, max-age=31536000, immutable';
+
+/** The kind of font a stored object's content type names, if any. */
+function fontFormatOf(contentType: string | undefined): FontFormat | null {
+  for (const format of Object.keys(FONT_FILES) as FontFormat[])
+    if (
+      contentType === FONT_FILES[format].type ||
+      contentType === `font/${format}`
+    )
+      return format;
+  return null;
+}
+
+/**
+ * The files bucket, with every uploaded font also kept in the bucket that
+ * serves fonts.levuche.page (app#1148): a font put under `fonts/<id>` is
+ * put there under `u/<id>.<ending>` too, and taken away with it. So a font
+ * on a page loads without starting the app, and nothing that keeps or
+ * clears fonts needs to know. Pictures and everything else are untouched.
+ */
+export function withPublicFonts(
+  files: FileBucket,
+  fonts: Pick<FileBucket, 'put' | 'delete'>
+): FileBucket {
+  const prefix = fontKey('');
+  return {
+    publicFonts: true,
+    get: (key, options) => files.get(key, options),
+    async put(key, value, options) {
+      const done = await files.put(key, value, options);
+      const format = fontFormatOf(options?.httpMetadata?.contentType);
+      if (key.startsWith(prefix) && format)
+        await fonts.put(
+          publicFontKey(key.slice(prefix.length), format),
+          value,
+          {
+            httpMetadata: {
+              contentType: FONT_FILES[format].type,
+              cacheControl: PUBLIC_FONT_CACHE,
+            },
+          }
+        );
+      return done;
+    },
+    async delete(keys) {
+      await files.delete(keys);
+      const gone = (Array.isArray(keys) ? keys : [keys])
+        .filter((key) => key.startsWith(prefix))
+        .flatMap((key) => publicFontKeys(key.slice(prefix.length)));
+      if (gone.length) await fonts.delete(gone);
+    },
+  };
+}
+
+/**
+ * Puts a font kept before app#1148 on fonts.levuche.page, once: the first
+ * time its old address is asked for. False when its file is gone.
+ */
+export async function copyFontToPublic(
+  files: FileBucket,
+  fonts: FileBucket,
+  font: { id: string; format: FontFormat }
+): Promise<boolean> {
+  const key = publicFontKey(font.id, font.format);
+  const there = await fonts.get(key, { range: { offset: 0, length: 1 } });
+  if (there) {
+    await there.body.cancel();
+    return true;
+  }
+  const object = await files.get(fontKey(font.id));
+  if (!object) return false;
+  const bytes = new Uint8Array(await new Response(object.body).arrayBuffer());
+  await fonts.put(key, bytes, {
+    httpMetadata: {
+      contentType: FONT_FILES[font.format].type,
+      cacheControl: PUBLIC_FONT_CACHE,
+    },
+  });
+  return true;
 }
 
 /** How long an upload address works. */
@@ -447,7 +538,7 @@ export async function keepFont(
     return { error: 'full' };
   const id = crypto.randomUUID();
   await bucket.put(fontKey(id), sent, {
-    httpMetadata: { contentType: `font/${info.format}` },
+    httpMetadata: { contentType: FONT_FILES[info.format].type },
   });
   await db
     .prepare(
