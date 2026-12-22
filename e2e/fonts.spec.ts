@@ -279,6 +279,12 @@ test('an Arabic page: language, fonts, pairs, warnings, text styles and rich tex
   // Each text style is a fold; open Title.
   await styles.locator('summary').first().click();
   await picture(page, '08-text-styles');
+  // A free font is "Another", which shows the picker.
+  await styles
+    .locator('details')
+    .first()
+    .getByText('Another', { exact: true })
+    .click();
   await styles
     .getByRole('button', { name: /^Font: .*\. Change font$/ })
     .first()
