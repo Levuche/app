@@ -24,6 +24,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -93,8 +94,9 @@ import {
   type Place,
 } from '@/lib/arrange';
 import {
+  designColors,
   designRows,
-  designTheme,
+  ownFontNames,
   withCustomCss,
   type DesignVersion,
   type PageDesign,
@@ -185,6 +187,8 @@ import {
 import { DesignPanel } from './design-panel';
 import { fontUploader } from './font-uploader';
 import { clipUploader } from './clip-uploader';
+import { PageFonts } from '@/components/settings/font';
+import { pageCatalogueFonts, pageTheme } from '@/lib/page-fonts';
 import { pictureUploader } from './picture-uploader';
 import { READ_PROFILE_AGAIN, ReadAgain, type Rereading } from './read-again';
 import { SetupStrip } from './setup-strip';
@@ -489,6 +493,17 @@ export function PageEditor({
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
   const [design, setDesign] = useState(initialDesign);
+  // The free fonts the page uses, for the section font picker's limit
+  // (app#1138).
+  const pageFonts = useMemo(
+    () => ({
+      used: pageCatalogueFonts(design, blocks),
+      // For rich text (app#1151): the page's own fonts and its cards' colour.
+      own: ownFontNames(design),
+      fill: designColors(design).surface ?? designColors(design).bg,
+    }),
+    [design, blocks]
+  );
   const storeDesign = useDesignSave(workspaceId, initialDesign);
   /**
    * For a page that follows the visitor's device: which version of its
@@ -963,10 +978,11 @@ export function PageEditor({
   };
 
   const theme = schemeTheme(
-    designTheme(
+    pageTheme(
       stylePreviews.site === undefined
         ? design
-        : withCustomCss(design, stylePreviews.site)
+        : withCustomCss(design, stylePreviews.site),
+      blocks
     ),
     version
   );
@@ -2052,24 +2068,26 @@ export function PageEditor({
                   Design
                 </h2>
                 <StylePreview.Provider value={previewStyle('site')}>
-                  <DesignPanel
-                    design={design}
-                    frame={frame}
-                    readOnly={readOnly}
-                    version={version}
-                    upload={uploadPicture}
-                    uploadFont={uploadFont}
-                    onDesign={changeDesign}
-                    onFrame={changeFrame}
-                    onVersion={setVersion}
-                    folded
-                    arranging={arranging}
-                    onArrange={() => {
-                      // On a phone the preview is its own view: go to it.
-                      if (!arranging) setView('preview');
-                      setArranging((was) => !was);
-                    }}
-                  />
+                  <PageFonts.Provider value={pageFonts}>
+                    <DesignPanel
+                      design={design}
+                      frame={frame}
+                      readOnly={readOnly}
+                      version={version}
+                      upload={uploadPicture}
+                      uploadFont={uploadFont}
+                      onDesign={changeDesign}
+                      onFrame={changeFrame}
+                      onVersion={setVersion}
+                      folded
+                      arranging={arranging}
+                      onArrange={() => {
+                        // On a phone the preview is its own view: go to it.
+                        if (!arranging) setView('preview');
+                        setArranging((was) => !was);
+                      }}
+                    />
+                  </PageFonts.Provider>
                 </StylePreview.Provider>
               </section>
             ) : (
@@ -2239,91 +2257,94 @@ export function PageEditor({
                             <MoneyFields.Provider value={moneyFor(block)}>
                               <PictureUploads.Provider value={uploadPicture}>
                                 <ClipUploads.Provider value={uploadClip}>
-                                  <SwatchThemeProvider value={theme}>
-                                    <StylePreview.Provider
-                                      value={previewStyle(block.id)}
-                                    >
-                                      <SectionSettings
-                                        id={`section-${block.id}`}
-                                        settings={info.settings}
-                                        look={info.look}
-                                        values={block.props}
-                                        disabled={readOnly}
-                                        panel={panels[block.id]}
-                                        onPanel={(panel) =>
-                                          setPanels((was) => ({
-                                            ...was,
-                                            [block.id]: panel,
-                                          }))
-                                        }
-                                        onChange={(props) =>
-                                          change(block, props)
-                                        }
-                                        fieldProblem={(path, value) =>
-                                          sectionFieldProblem(
-                                            block.type,
-                                            block.props,
-                                            path,
-                                            value
-                                          )
-                                        }
-                                        settingNote={(() => {
-                                          // One look at the section's style
-                                          // groups, for every line under them.
-                                          const warnings = styleWarnings(
-                                            block.props,
-                                            design
-                                          );
-                                          return (path: string) =>
-                                            sectionSettingNote(path, {
-                                              frame,
-                                              warnings,
-                                              sectionDefaults:
-                                                design.sectionDefaults,
-                                              values: block.props,
-                                              attentionMoved:
-                                                attentionMoved?.id === block.id
-                                                  ? attentionMoved.text
-                                                  : undefined,
-                                            });
-                                        })()}
-                                        styleTop={
-                                          takesPresets(block.type) ? (
-                                            <StylePresetBar
-                                              presets={presets.filter(
-                                                (preset) =>
-                                                  preset.type === block.type
-                                              )}
-                                              following={presetOf(block.id)}
-                                              overridden={(() => {
-                                                const following = presetOf(
+                                  <PageFonts.Provider value={pageFonts}>
+                                    <SwatchThemeProvider value={theme}>
+                                      <StylePreview.Provider
+                                        value={previewStyle(block.id)}
+                                      >
+                                        <SectionSettings
+                                          id={`section-${block.id}`}
+                                          settings={info.settings}
+                                          look={info.look}
+                                          values={block.props}
+                                          disabled={readOnly}
+                                          panel={panels[block.id]}
+                                          onPanel={(panel) =>
+                                            setPanels((was) => ({
+                                              ...was,
+                                              [block.id]: panel,
+                                            }))
+                                          }
+                                          onChange={(props) =>
+                                            change(block, props)
+                                          }
+                                          fieldProblem={(path, value) =>
+                                            sectionFieldProblem(
+                                              block.type,
+                                              block.props,
+                                              path,
+                                              value
+                                            )
+                                          }
+                                          settingNote={(() => {
+                                            // One look at the section's style
+                                            // groups, for every line under them.
+                                            const warnings = styleWarnings(
+                                              block.props,
+                                              design
+                                            );
+                                            return (path: string) =>
+                                              sectionSettingNote(path, {
+                                                frame,
+                                                warnings,
+                                                sectionDefaults:
+                                                  design.sectionDefaults,
+                                                values: block.props,
+                                                attentionMoved:
+                                                  attentionMoved?.id ===
                                                   block.id
-                                                );
-                                                if (!following) return [];
-                                                const fields = [
-                                                  ...info.settings,
-                                                  ...info.look,
-                                                ];
-                                                return overrides(
-                                                  block.type,
-                                                  block.props,
-                                                  following.props
-                                                ).map((name) => ({
-                                                  name,
-                                                  label:
-                                                    fields.find(
-                                                      (f) => f.name === name
-                                                    )?.label ?? name,
-                                                }));
-                                              })()}
-                                              readOnly={readOnly}
-                                              {...presetActions(block)}
-                                            />
-                                          ) : null
-                                        }
-                                      />
-                                    </StylePreview.Provider>
-                                  </SwatchThemeProvider>
+                                                    ? attentionMoved.text
+                                                    : undefined,
+                                              });
+                                          })()}
+                                          styleTop={
+                                            takesPresets(block.type) ? (
+                                              <StylePresetBar
+                                                presets={presets.filter(
+                                                  (preset) =>
+                                                    preset.type === block.type
+                                                )}
+                                                following={presetOf(block.id)}
+                                                overridden={(() => {
+                                                  const following = presetOf(
+                                                    block.id
+                                                  );
+                                                  if (!following) return [];
+                                                  const fields = [
+                                                    ...info.settings,
+                                                    ...info.look,
+                                                  ];
+                                                  return overrides(
+                                                    block.type,
+                                                    block.props,
+                                                    following.props
+                                                  ).map((name) => ({
+                                                    name,
+                                                    label:
+                                                      fields.find(
+                                                        (f) => f.name === name
+                                                      )?.label ?? name,
+                                                  }));
+                                                })()}
+                                                readOnly={readOnly}
+                                                {...presetActions(block)}
+                                              />
+                                            ) : null
+                                          }
+                                        />
+                                      </StylePreview.Provider>
+                                    </SwatchThemeProvider>
+                                  </PageFonts.Provider>
                                 </ClipUploads.Provider>
                               </PictureUploads.Provider>
                             </MoneyFields.Provider>

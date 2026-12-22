@@ -1,4 +1,10 @@
-import { cleanEmail, cleanPhone, type SettingField } from '@levuche/ui';
+import {
+  cleanEmail,
+  cleanPhone,
+  isRichDocText,
+  richTextWords,
+  type SettingField,
+} from '@levuche/ui';
 
 /*
  * How much a typed-in setting holds, and the settings that hold an email
@@ -28,6 +34,13 @@ export const textLimit = (
   typeof field.maxLength === 'number'
     ? field.maxLength
     : TEXT_LIMITS[field.type];
+
+/**
+ * How long typed words are against their limit: a rich document (app#1151)
+ * by its words, as ui's `textProblem` counts it, never its JSON.
+ */
+export const textLength = (value: string) =>
+  isRichDocText(value) ? Array.from(richTextWords(value)).length : value.length;
 
 /** "3,000", the way the app writes a count. */
 export const countWords = (count: number) => count.toLocaleString('en-US');

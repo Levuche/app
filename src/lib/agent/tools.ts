@@ -14,6 +14,7 @@ import {
 } from '@buildbase/sdk/mcp';
 import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
+import type { FontQueue } from '../font-uploads.ts';
 import { siteAddress } from '../handle.ts';
 import { domainStore } from '../domain-store.ts';
 import { domainState } from '../domains.ts';
@@ -28,6 +29,11 @@ export interface AgentContext {
   db: D1Database;
   /** The pictures' bucket (R2 `FILES`), for upload_picture. */
   files?: FileBucket;
+  /**
+   * The queue that checks uploaded fonts (app#1145), for upload_font; left
+   * out or null, fonts are checked right away.
+   */
+  fontQueue?: FontQueue | null;
   /**
    * Stand-ins for the selling checks' sources (src/lib/selling.ts), for
    * tests only: left out, publish_site asks Buildbase.

@@ -21,6 +21,7 @@ import {
   partIds,
   type ControlProps,
 } from './parts';
+import { RichTextControl } from './rich-text';
 import { useStylePreview } from './style-preview';
 
 /** How long typing pauses before custom style is checked again (#729). */
@@ -35,11 +36,11 @@ export const STYLE_CHECK_PAUSE = 400;
  */
 export function LongTextControl(props: ControlProps) {
   const scope = cssScope(props.field);
-  return scope ? (
-    <CustomStyleControl {...props} scope={scope} />
-  ) : (
-    <PlainLongText {...props} />
-  );
+  if (scope) return <CustomStyleControl {...props} scope={scope} />;
+  // A field drawn as rich text gets the rich text editor (app#1151).
+  if (props.field.type === 'longText' && props.field.rich)
+    return <RichTextControl {...props} />;
+  return <PlainLongText {...props} />;
 }
 
 function PlainLongText({ field, value, onChange, disabled }: ControlProps) {
@@ -59,6 +60,8 @@ function PlainLongText({ field, value, onChange, disabled }: ControlProps) {
         id={id}
         rows={2}
         className={`${control} field-sizing-content max-h-64 min-h-20 py-2`}
+        // Each paragraph of Arabic or Hebrew reads right to left (ui#471).
+        dir="auto"
         value={typed}
         disabled={disabled}
         aria-describedby={describedByAll(

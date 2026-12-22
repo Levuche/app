@@ -8,7 +8,8 @@ import { formatPrice } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { policyStore } from '@/lib/policy-store';
 import { readItemForBuyers, sellingSources } from '@/lib/selling';
@@ -111,7 +112,7 @@ export default async function BuyersPage({ params }: Props) {
           <div className="max-w-180">
             <BuyerPreview
               block={{ id: block.id, type: block.type, props }}
-              theme={designTheme(readDesign(draft.theme))}
+              theme={pageTheme(readDesign(draft.theme), [{ props }])}
               product={card.ok.title}
               price={formatPrice(card.ok.shown.card)}
               amount={{

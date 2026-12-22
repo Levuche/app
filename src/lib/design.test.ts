@@ -50,7 +50,10 @@ const {
   withGradientMove,
   withStarsTwinkle,
   designBodyFont,
+  designCatalogueFonts,
   designFontChoices,
+  isDesignFontValue,
+  withFontPair,
   designHeadingFont,
   designTextSize,
   fontRoom,
@@ -77,6 +80,12 @@ const {
   PICTURE_COVERS,
   PICTURE_FADES,
   PICTURE_BLURS,
+  pageDirection,
+  fontPairOf,
+  withTypeScale,
+  withLanguage,
+  isLanguageTag,
+  PAGE_LANGUAGE_CHOICES,
 } = await import('./design.ts');
 const { appUrl } = await import('./site.ts');
 const { designProblems, publishProblems } = await import('./publish.ts');
@@ -86,6 +95,8 @@ const {
   pageBackgroundIssues,
   pageBackgroundProps,
   schemeTheme,
+  FONT_CATALOGUE,
+  MAX_FONT_FACES,
   SITE_FONTS,
   SITE_LOOK_NAMES,
   SITE_LOOKS,
@@ -921,7 +932,88 @@ test('headings and words take fonts of their own', () => {
   // An unknown font changes nothing.
   assert.equal(withBodyFont(design, 'comic'), design);
   assert.equal(withHeadingFont(design, 'comic'), design);
-  assert.equal(designFontChoices({}).length, SITE_FONTS.length);
+  // Device fonts, then every family of the free catalogue (app#1138).
+  assert.equal(
+    designFontChoices({}).length,
+    SITE_FONTS.length + FONT_CATALOGUE.length
+  );
+});
+
+test('a page starts its free fonts with its first answer (app#1139)', () => {
+  const free = withFontPair({}, { heading: 'playfair-display', text: 'inter' });
+  const preloads = pageFontPreloads(readDesign(free));
+  assert.equal(preloads.length, 2);
+  assert.match(
+    preloads[0]!.href,
+    /^https:\/\/fonts\.levuche\.page\/inter\/inter-normal-[\d-]+-latin\.[0-9a-f]+\.woff2$/
+  );
+  assert.match(
+    preloads[1]!.href,
+    /\/playfair-display\/playfair-display-normal-/
+  );
+  // An uploaded font comes first, and two files is the most.
+  const mixed = withHeadingFont(
+    withBodyFont(withOwnFont(free, INTER), 'Inter'),
+    'g:playfair-display'
+  );
+  const both = pageFontPreloads(readDesign(mixed));
+  assert.deepEqual(both[0], { href: INTER.src, type: 'font/woff2' });
+  assert.match(both[1]!.href, /\/playfair-display\//);
+  assert.equal(both.length, 2);
+});
+
+test('a design takes free fonts as references (app#1138)', () => {
+  // A catalogue family is saved as its reference, and read back as the
+  // same choice.
+  let design = withBodyFont(lookDesign('clean'), 'g:inter');
+  assert.equal(design.font, 'g:inter');
+  assert.equal(designBodyFont(design), 'g:inter');
+  design = withHeadingFont(design, 'g:playfair-display');
+  assert.equal(design.headingFont, 'g:playfair-display');
+  assert.equal(design.displayFont, 'g:playfair-display');
+  assert.equal(designHeadingFont(design), 'g:playfair-display');
+  design = withHighlightFont(design, 'g:caveat');
+  assert.equal(designHighlightFont(design), 'g:caveat');
+  assert.deepEqual(designCatalogueFonts(design), [
+    'inter',
+    'playfair-display',
+    'caveat',
+  ]);
+  // A family that doesn't exist changes nothing.
+  assert.equal(withBodyFont(design, 'g:no-such-font'), design);
+  // The page draws the family by name, with fallbacks of its kind.
+  const style = siteThemeStyle(design) as Record<string, string>;
+  assert.match(style['--site-font'] ?? '', /^'Inter', /);
+  assert.match(
+    style['--site-heading-font'] ?? '',
+    /^'Playfair Display', .*serif/
+  );
+  // Saved and read again, the references stay; unknown ones are dropped.
+  const read = readDesign({
+    ...design,
+    font: 'g:inter',
+    highlightFont: 'g:no-such-font',
+  });
+  assert.equal(read.font, 'g:inter');
+  assert.equal(read.headingFont, 'g:playfair-display');
+  assert.equal(read.highlightFont, undefined);
+  // Font lists saved before references read as before.
+  assert.equal(isDesignFontValue("'Sora', sans-serif"), true);
+  assert.equal(isDesignFontValue('u:brand'), false);
+  assert.equal(isDesignFontValue('x:inter'), false);
+  assert.equal(isDesignFontValue('<b>'), false);
+});
+
+test('a ready-made pair sets headings and words at once (app#1138)', () => {
+  const design = withFontPair(lookDesign('clean'), {
+    heading: 'playfair-display',
+    text: 'montserrat',
+  });
+  assert.equal(designHeadingFont(design), 'g:playfair-display');
+  assert.equal(designBodyFont(design), 'g:montserrat');
+  // A pair with a family that doesn't exist changes nothing.
+  const same = lookDesign('clean');
+  assert.equal(withFontPair(same, { heading: 'nope', text: 'inter' }), same);
 });
 
 test('words set apart take a font and a colour of their own', () => {
@@ -1149,16 +1241,19 @@ test('uploaded fonts are kept only from this app, and picked by name', () => {
     src: fontAt('33333333-3333-4333-8333-333333333333'),
   };
   assert.deepEqual(withOwnFont(design, newer).fonts, [INTER_ITALIC, newer]);
-  // At most eight files.
+  // At most MAX_FONT_FACES files (80: 20 families in four styles, ui#481).
   let full = {};
-  for (let n = 0; n < 10; n++)
+  for (let n = 0; n < MAX_FONT_FACES + 2; n++)
     full = withOwnFont(full, {
       ...INTER,
       weight: 100 + n * 10,
       weightTo: 100 + n * 10,
-      src: fontAt(`4444444${n}-4444-4444-8444-444444444444`),
+      src: fontAt(
+        `444${String(n).padStart(5, '0')}-4444-4444-8444-444444444444`
+      ),
     });
   assert.equal(fontRoom(full), 0);
+  assert.equal((full as { fonts?: unknown[] }).fonts?.length, MAX_FONT_FACES);
 });
 
 test('removing an uploaded font puts what used it back', () => {
@@ -1185,4 +1280,65 @@ test('even rows are kept, stay across looks and reach the page', () => {
   assert.equal(withLook(even, 'night').rows, 'even');
   assert.equal(designTheme(even).rows, 'even');
   assert.equal(withRows(even, 'auto').rows, undefined);
+});
+
+test('a right-to-left page language makes the live page read right to left (ui#471)', () => {
+  assert.equal(pageDirection(readDesign({ language: 'ar' })), 'rtl');
+  assert.equal(pageDirection(readDesign({ language: 'he' })), 'rtl');
+  assert.equal(pageDirection(readDesign({ language: 'ur-PK' })), 'rtl');
+  assert.equal(pageDirection(readDesign({ language: 'hi' })), undefined);
+  assert.equal(pageDirection(readDesign({})), undefined);
+});
+
+test('a pair also points the page’s text styles at its fonts (app#1154)', () => {
+  const styled = withTypeScale(readDesign({}), {
+    title: { family: 'g:lora', size: 40 },
+    body: { family: 'g:inter' },
+    small: { size: 13 },
+  });
+  const paired = withFontPair(styled, { heading: 'cairo', text: 'tajawal' });
+  assert.equal(designHeadingFont(paired), 'g:cairo');
+  assert.equal(designBodyFont(paired), 'g:tajawal');
+  assert.deepEqual(paired.typeScale, {
+    title: { family: 'heading', size: 40 },
+    body: { family: 'text' },
+    small: { size: 13 },
+  });
+  // A page without text styles gets none.
+  assert.equal(
+    withFontPair(readDesign({}), { heading: 'cairo', text: 'tajawal' })
+      .typeScale,
+    undefined
+  );
+});
+
+test('a pair is a ready-made one or two free fonts joined by + (app#1154)', () => {
+  assert.deepEqual(fontPairOf('hindi-classic'), {
+    id: 'hindi-classic',
+    name: 'Hindi: classic',
+    heading: 'tiro-devanagari-hindi',
+    text: 'mukta',
+    script: 'devanagari',
+  });
+  assert.deepEqual(fontPairOf('amiri+tajawal'), {
+    heading: 'amiri',
+    text: 'tajawal',
+  });
+  for (const bad of ['amiri+nope', 'amiri+tajawal+cairo', 'nope', '', 7])
+    assert.equal(fontPairOf(bad), undefined, String(bad));
+});
+
+test('a page can be set to another language, and back to English (ui#471)', () => {
+  const arabic = withLanguage(readDesign({}), 'ar');
+  assert.equal(arabic.language, 'ar');
+  assert.equal(pageDirection(arabic), 'rtl');
+  assert.equal(withLanguage(arabic, 'pt-BR').language, 'pt-BR');
+  // English, nothing or a broken tag takes it off, as every page starts.
+  for (const tag of ['en', null, '', 'not a tag', 'ar"><b>'])
+    assert.equal(withLanguage(arabic, tag).language, undefined, String(tag));
+  assert.ok(isLanguageTag('zh-Hant-TW'));
+  assert.ok(!isLanguageTag('x'.repeat(40)));
+  // Every choice the Design tab offers is a tag a page keeps.
+  for (const { tag } of PAGE_LANGUAGE_CHOICES)
+    assert.equal(readDesign({ language: tag }).language, tag);
 });

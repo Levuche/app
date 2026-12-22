@@ -38,7 +38,8 @@ import { changeLines } from '@/lib/change-lines';
 import { changesInWords } from '@/lib/draft-changes';
 import { exampleLeftovers } from '@/lib/example-leftovers';
 import { ago } from '@/lib/draft-saves';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
@@ -719,7 +720,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
               <PagePreview
                 blocks={look.blocks}
                 frame={look.frame}
-                theme={designTheme(readDesign(draft?.theme ?? {}))}
+                theme={pageTheme(readDesign(draft?.theme ?? {}), look.blocks)}
                 sales={lookSales}
               />
               <p className="text-lv-text-2 text-app-small m-0 text-center">

@@ -74,7 +74,13 @@
   ],
   // Pictures creators upload (#24): the bytes, under files/<id>. Rows in
   // the database say whose they are (migrations/0005_files.sql).
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "levuche-files" }],
+  // PUBLIC_FONTS: the levuche-fonts bucket behind fonts.levuche.page, the
+  // same for production and dev (font ids never repeat). Uploaded fonts are
+  // put there under u/ (app#1148, docs/DEPLOY.md).
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "levuche-files" },
+    { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
+  ],
   // Smaller copies of those pictures for phones (src/lib/picture-sizes.ts),
   // made by the picture route. Cloudflare Images' free plan: 5,000 unique
   // copies a month across the account; past that a copy isn't made and the
@@ -138,6 +144,7 @@
       ],
       "r2_buckets": [
         { "binding": "FILES", "bucket_name": "levuche-files-dev" },
+        { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
       ],
       "images": { "binding": "IMAGES" },
     },

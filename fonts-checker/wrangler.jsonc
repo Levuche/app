@@ -1,0 +1,87 @@
+// The fonts checker (app#1145): takes font uploads off a queue, checks and
+// converts them in a container, and keeps them (src/worker.ts). Deployed by
+// hand until it's in the deploy workflow (docs/DEPLOY.md, "Checking
+// uploaded fonts"): `npx wrangler deploy -c fonts-checker/wrangler.jsonc`
+// and `--env dev`.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "levuche-font-checker",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "vars": {
+    // For the addresses of kept fonts (src/lib/site.ts).
+    "NEXT_PUBLIC_APP_URL": "https://app.levuche.com",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "levuche-app",
+      "database_id": "1b7f401f-6ef9-4dda-83e7-a7f45f7aaa75",
+    },
+  ],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "levuche-files" },
+    { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
+  ],
+  // One font at a time; a failed try comes back after 10 seconds.
+  "queues": {
+    "consumers": [
+      {
+        "queue": "levuche-font-checks",
+        "max_batch_size": 1,
+        "max_retries": 3,
+      },
+    ],
+  },
+  "containers": [
+    {
+      "class_name": "FontChecker",
+      "image": "./container/Dockerfile",
+      "max_instances": 3,
+      "instance_type": "basic",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "FONT_CHECKER", "class_name": "FontChecker" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FontChecker"] }],
+  "env": {
+    "dev": {
+      "name": "levuche-font-checker-dev",
+      "vars": { "NEXT_PUBLIC_APP_URL": "https://app-dev.levuche.com" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "levuche-app-dev",
+          "database_id": "4ee5a7b5-da54-41f2-920f-fff0a7f0bbea",
+        },
+      ],
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "levuche-files-dev" },
+        { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
+      ],
+      "queues": {
+        "consumers": [
+          {
+            "queue": "levuche-font-checks-dev",
+            "max_batch_size": 1,
+            "max_retries": 3,
+          },
+        ],
+      },
+      "containers": [
+        {
+          "class_name": "FontChecker",
+          "image": "./container/Dockerfile",
+          "max_instances": 3,
+          "instance_type": "basic",
+        },
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "FONT_CHECKER", "class_name": "FontChecker" }],
+      },
+    },
+  },
+}

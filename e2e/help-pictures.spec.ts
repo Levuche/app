@@ -639,15 +639,26 @@ test('pictures of the guest flow, for its guide', async ({
   await other.getByLabel('Email').fill('taken@example.com');
   await other.getByRole('button', { name: 'Send code' }).click();
   // The stand-in's sign-in page waits, as a person would (see guest.spec).
-  await other.route(`${MOCK}/hosted**`, (route) => route.abort());
+  await other.route(`${MOCK}/hosted**`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>' })
+  );
   const signedOut = other.waitForResponse('**/api/auth/signout');
   await other
     .getByRole('button', { name: 'Sign in and keep this page' })
     .click();
   await signedOut;
+  await other.waitForURL(`${MOCK}/hosted**`);
   const ticket = (await other.context().cookies()).find(
     (one) => one.name === 'lv-move'
   );
+  // The SDK keeps "come back to /move" in the browser's storage and would go
+  // there a second time once the ticket is used, landing on ?moved=missing
+  // (see guest.spec). Signing in another way here, clear it first.
+  await other.goto(`${APP}/robots.txt`);
+  await other.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('saas-auth-intent')) localStorage.removeItem(key);
+  });
   await signInAs(other, newCreator());
   await other.context().addCookies([ticket!]);
   await other.goto(`${APP}/`);

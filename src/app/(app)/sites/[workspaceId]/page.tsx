@@ -15,7 +15,8 @@ import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import { firstSteps } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { domainStore } from '@/lib/domain-store';
@@ -473,7 +474,7 @@ export default async function SitePage({ params, searchParams }: Props) {
               blocks={blocks}
               frame={home?.frame ?? 'column'}
               sales={previewSold}
-              theme={designTheme(readDesign(theme))}
+              theme={pageTheme(readDesign(theme), blocks)}
             />
             <p className="text-lv-text-2 text-app-small m-0 text-center">
               Your page with your latest changes, as it looks on a phone.

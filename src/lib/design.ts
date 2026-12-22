@@ -1,4 +1,9 @@
 import {
+  catalogueFamily,
+  catalogueFontPreloads,
+  catalogueFontKind,
+  FONT_CATALOGUE,
+  FONT_PAIRS,
   cleanFontFaces,
   cleanPageBackground,
   cleanSizing,
@@ -6,6 +11,7 @@ import {
   contrastRatio,
   firstFontFamily,
   fixContrast,
+  languageDirection,
   fontPreloads,
   headingColorIssue,
   highlightColorIssue,
@@ -14,6 +20,7 @@ import {
   isSafeColor,
   isSafeFont,
   lookTheme,
+  parseFontRef,
   MAX_FONT_FACES,
   MAX_SITE_CSS,
   DEFAULT_FADE_STRENGTH,
@@ -52,6 +59,10 @@ import {
   type SiteTheme,
   type NumberSetting,
   type SectionDefaults,
+  cleanTypeScale,
+  typeScaleCatalogueFonts,
+  type TextStyle,
+  type TypeRole,
 } from '@levuche/ui';
 import { fitsStyle } from './custom-style.ts';
 import { isFontAddress } from './fonts.ts';
@@ -454,7 +465,7 @@ export function readDesign(raw: unknown): PageDesign {
     'highlightFont',
   ] as const) {
     const value = raw[key];
-    if (typeof value === 'string' && isSafeFont(value)) design[key] = value;
+    if (isDesignFontValue(value)) design[key] = value;
   }
   // A colour for words set apart (the reference page rebuild), as a plain
   // colour code.
@@ -491,12 +502,7 @@ export function readDesign(raw: unknown): PageDesign {
     const background = cleanPageBackground(keptLayers(raw.background));
     if (background) design.background = background;
   }
-  if (
-    typeof raw.language === 'string' &&
-    /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(raw.language)
-  ) {
-    design.language = raw.language;
-  }
+  if (isLanguageTag(raw.language)) design.language = raw.language;
   const picked = readPicked(raw.picked, scheme === 'auto');
   if (picked) design.picked = picked;
   // The creator's own CSS for the site (C19), kept as typed so the Design
@@ -511,7 +517,34 @@ export function readDesign(raw: unknown): PageDesign {
   // way a section's own are.
   const sectionDefaults = readSectionDefaults(raw.sectionDefaults);
   if (sectionDefaults) design.sectionDefaults = sectionDefaults;
+  // The page's own text styles (ui#465, app#1142): a title, subtitle,
+  // body, small and button style, each field in range, as ui reads them.
+  const typeScale = cleanTypeScale(raw.typeScale);
+  if (typeScale) design.typeScale = typeScale;
   return design;
+}
+
+/**
+ * The design with its text styles changed (app#1142): each role given
+ * replaces that role's style, a role given as null goes back to the
+ * page's own, and null for the whole scale clears every role.
+ */
+export function withTypeScale(
+  design: PageDesign,
+  scale: Partial<Record<TypeRole, TextStyle | null>> | null
+): PageDesign {
+  const next: PageDesign = { ...design };
+  const merged: Record<string, unknown> =
+    scale === null ? {} : { ...(design.typeScale ?? {}) };
+  if (scale !== null)
+    for (const [role, style] of Object.entries(scale)) {
+      if (style === null) delete merged[role];
+      else merged[role] = style;
+    }
+  const clean = cleanTypeScale(merged);
+  if (clean) next.typeScale = clean;
+  else delete next.typeScale;
+  return next;
 }
 
 /**
@@ -603,6 +636,9 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
   // stay, as neither is part of a look (C11).
   if (design.fonts) next.fonts = design.fonts;
   if (design.textSize) next.textSize = design.textSize;
+  // The page's own text styles are the creator's, like custom style, so
+  // they stay too (app#1142); the Design tab offers the look's as a start.
+  if (design.typeScale) next.typeScale = design.typeScale;
   // How sections appear isn't part of a look, so it stays (C12). A font and
   // a colour for words set apart go: the look brings its own fonts and
   // colours, which they were picked to sit with.
@@ -731,14 +767,40 @@ export function withFont(design: PageDesign, id: DesignFontId): PageDesign {
  * headings follow the page's font, at the size every page had.
  */
 
-/** A font a design can use: one from the list, or one the creator uploaded. */
+/**
+ * A font a design can use: one from the list of device fonts, a family
+ * from the free catalogue (app#1138) or one the creator uploaded.
+ */
 export type DesignFontChoice = {
-  /** A SITE_FONTS id, or an uploaded font's name. */
+  /** A SITE_FONTS id, `g:<id>` for a catalogue family, or an uploaded font's name. */
   id: string;
   label: string;
   stack: string;
   own: boolean;
+  /** Set for a family from the free catalogue. */
+  catalogue?: true;
 };
+
+/**
+ * The catalogue family a font value names, when it's a `g:` reference to
+ * one that exists.
+ */
+export function catalogueFontOf(value: unknown) {
+  const ref = parseFontRef(value);
+  return ref?.kind === 'catalogue' ? catalogueFamily(ref.id) : undefined;
+}
+
+/**
+ * Whether a saved font value can stay: a safe font list, as every design
+ * saved before references has, or a `g:` reference to a catalogue family
+ * that exists. A reference to one that doesn't is dropped, so the words
+ * take the font around them.
+ */
+export function isDesignFontValue(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (/^[a-z]:/.test(value)) return Boolean(catalogueFontOf(value));
+  return isSafeFont(value);
+}
 
 /** The families of the fonts the creator uploaded, in the order added. */
 export function ownFontNames(design: PageDesign): string[] {
@@ -760,24 +822,37 @@ export function designFontChoices(design: PageDesign): DesignFontChoice[] {
       stack: siteFontStack(name),
       own: true,
     })),
+    ...FONT_CATALOGUE.map((family) => ({
+      id: `g:${family.id}`,
+      label: family.family,
+      stack: siteFontStack(family.family, catalogueFontKind(family)),
+      own: false,
+      catalogue: true as const,
+    })),
   ];
 }
 
-/** The font list for a choice: a SITE_FONTS id or an uploaded font's name. */
+/**
+ * What a design saves for a choice: a SITE_FONTS id or an uploaded font's
+ * name as its font list, as before; a catalogue family as its `g:`
+ * reference, which ui draws and loads (ui#463).
+ */
 export function fontStackFor(
   design: PageDesign,
   choice: string
 ): string | undefined {
   const listed = siteFont(choice);
   if (listed) return listed.stack;
+  if (catalogueFontOf(choice)) return choice;
   return ownFontNames(design).includes(choice)
     ? siteFontStack(choice)
     : undefined;
 }
 
-/** Which choice a font list is, if it's one of the design's choices. */
+/** Which choice a saved font is, if it's one of the design's choices. */
 function choiceOf(design: PageDesign, stack: string | undefined) {
   if (!stack) return undefined;
+  if (catalogueFontOf(stack)) return stack;
   const listed = SITE_FONTS.find((one) => one.stack === stack);
   if (listed) return listed.id;
   const family = firstFontFamily(stack);
@@ -835,7 +910,117 @@ export function withHeadingFont(
   return { ...next, headingFont: stack, displayFont: stack };
 }
 
+/**
+ * The design with a ready-made pair from the catalogue (app#1138): the
+ * pair's heading family for headings and its other family for words.
+ * Unchanged when either family doesn't exist.
+ */
+export function withFontPair(
+  design: PageDesign,
+  pair: { heading: string; text: string }
+): PageDesign {
+  const heading = `g:${pair.heading}`;
+  const text = `g:${pair.text}`;
+  if (!catalogueFontOf(heading) || !catalogueFontOf(text)) return design;
+  const next = withHeadingFont(withBodyFont(design, text), heading);
+  // The page's text styles follow the pair too (app#1154): a style that
+  // picked a font of its own takes the pair's heading font for titles and
+  // subtitles, and its words font for the rest, so the pair shows
+  // everywhere. Styles without a font already follow the page's fonts.
+  if (!next.typeScale) return next;
+  const scale = { ...next.typeScale };
+  for (const [role, style] of Object.entries(scale) as [
+    TypeRole,
+    TextStyle | undefined,
+  ][])
+    if (style?.family)
+      scale[role] = {
+        ...style,
+        family: role === 'title' || role === 'subtitle' ? 'heading' : 'text',
+      };
+  return { ...next, typeScale: scale };
+}
+
+/**
+ * The two catalogue families a pair names: a ready-made pair's id, or
+ * "<heading id>+<words id>" for two free fonts of the agent's choosing
+ * (suggest_font_pairs, app#1154); undefined for anything else.
+ */
+export function fontPairOf(
+  value: unknown
+): { heading: string; text: string } | undefined {
+  if (typeof value !== 'string') return undefined;
+  const ready = FONT_PAIRS.find((pair) => pair.id === value);
+  if (ready) return ready;
+  const [heading, text, ...rest] = value.split('+');
+  if (rest.length || !catalogueFamily(heading) || !catalogueFamily(text))
+    return undefined;
+  return { heading: heading!, text: text! };
+}
+
+/** The catalogue families the design's own fonts name, each once. */
+export function designCatalogueFonts(design: PageDesign): string[] {
+  const found: string[] = [];
+  for (const value of [
+    design.font,
+    design.displayFont,
+    design.headingFont,
+    design.highlightFont,
+  ]) {
+    const family = catalogueFontOf(value);
+    if (family && !found.includes(family.id)) found.push(family.id);
+  }
+  // And the free fonts its text styles pick (app#1142).
+  for (const id of typeScaleCatalogueFonts(design.typeScale))
+    if (!found.includes(id)) found.push(id);
+  return found;
+}
+
 /** The design at another text size; normal is every page's own. */
+/** A language tag a page can be in, as "hi" or "pt-BR" (#252). */
+export const isLanguageTag = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= 35 &&
+  /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value);
+
+/**
+ * The languages the Design tab offers for a page's words (ui#471): those
+ * with free fonts first after English, then other common ones. Any other
+ * tag an agent sets is kept and shown as its own choice.
+ */
+export const PAGE_LANGUAGE_CHOICES: readonly { tag: string; label: string }[] =
+  [
+    { tag: 'en', label: 'English' },
+    { tag: 'hi', label: 'Hindi (हिन्दी)' },
+    { tag: 'mr', label: 'Marathi (मराठी)' },
+    { tag: 'gu', label: 'Gujarati (ગુજરાતી)' },
+    { tag: 'bn', label: 'Bengali (বাংলা)' },
+    { tag: 'ta', label: 'Tamil (தமிழ்)' },
+    { tag: 'ar', label: 'Arabic (العربية)' },
+    { tag: 'ur', label: 'Urdu (اردو)' },
+    { tag: 'ja', label: 'Japanese (日本語)' },
+    { tag: 'es', label: 'Spanish (Español)' },
+    { tag: 'fr', label: 'French (Français)' },
+    { tag: 'de', label: 'German (Deutsch)' },
+    { tag: 'pt', label: 'Portuguese (Português)' },
+  ];
+
+/**
+ * The design with its words in this language (#252, ui#471): it sets the
+ * live page's lang, which way it reads (right to left for Arabic, Urdu,
+ * Hebrew and others) and the letters its fonts are checked for. English, or
+ * null, takes it off, as every page starts.
+ */
+export function withLanguage(
+  design: PageDesign,
+  tag: string | null
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (!tag || tag === 'en' || !isLanguageTag(tag)) delete next.language;
+  else next.language = tag;
+  return next;
+}
+
 export function withTextSize(
   design: PageDesign,
   size: SiteTextSize
@@ -1094,6 +1279,14 @@ export function readableOn(background: string): string {
   const dark = contrastRatio('#111111', background) ?? 0;
   return light >= dark ? '#ffffff' : '#111111';
 }
+
+/**
+ * "rtl" for a page in Arabic, Hebrew or another language written right to
+ * left (ui#471), for the live page's <html dir>; undefined for the others,
+ * whose markup stays as it was.
+ */
+export const pageDirection = (design: PageDesign): 'rtl' | undefined =>
+  languageDirection(design.language) === 'rtl' ? 'rtl' : undefined;
 
 /** The live page's `lang` (#252): its language, or English when unset. */
 export const pageLanguage = (design: PageDesign): string =>
@@ -2049,14 +2242,19 @@ export function sizingFields(
 }
 
 /**
- * The uploaded font files a page starts loading with its first answer
- * (C11): at most one for its words and one for its headings, the upright
- * file nearest regular weight. Fonts from the device's own list load
- * nothing, so a page without uploaded fonts preloads nothing.
+ * The font files a page starts loading with its first answer (C11,
+ * app#1139): for its words and its headings, the upright file nearest
+ * regular weight of an uploaded font, then of a free font, at most two.
+ * Fonts from the device's own list load nothing, so a page with neither
+ * preloads nothing.
  */
 export function pageFontPreloads(design: PageDesign) {
   const theme = designTheme(design);
-  return fontPreloads(theme.fonts ?? [], [theme.font, theme.headingFont]);
+  const roles = [theme.font, theme.headingFont];
+  return [
+    ...fontPreloads(theme.fonts ?? [], roles),
+    ...catalogueFontPreloads(roles),
+  ].slice(0, 2);
 }
 
 /*
