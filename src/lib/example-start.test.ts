@@ -5,8 +5,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 
-const { EXAMPLES, EXAMPLE_THEMES, exampleIssues, exampleTheme } =
-  await import('@levuche/ui');
+const {
+  COLUMN_EXAMPLES,
+  EXAMPLES,
+  EXAMPLE_THEMES,
+  exampleIssues,
+  exampleTheme,
+} = await import('@levuche/ui');
 const {
   SAMPLE_PICTURES_ORIGIN,
   blockName,
@@ -148,7 +153,7 @@ test('a block is named in plain words', () => {
 
 test('a page of tiles is copied with its arrangement and even rows (#536)', () => {
   const tiles = EXAMPLES.filter((example) => example.grid);
-  // 20 tiled examples, and ui#510's five pages in columns.
+  // 20 pages of tiles, and ui's five pages in columns (Levuche/ui#510).
   assert.equal(tiles.length, 25);
   for (const example of tiles) {
     const start = siteStart('Sam Rivera', example);
@@ -173,6 +178,25 @@ test('a page of tiles is copied with its arrangement and even rows (#536)', () =
     }
     // Sections that aren't the example's, one for one, get no arrangement.
     assert.equal(exampleArrangement(example, blocks.slice(1)), undefined);
+  }
+});
+
+test('a page in columns starts from levuche.com with its own columns on each screen (Levuche/ui#510)', () => {
+  const pages = Object.values(COLUMN_EXAMPLES).flat();
+  assert.equal(pages.length, 5);
+  for (const page of pages) {
+    const example = exampleFrom(`${page.category}/${page.slug}`);
+    assert.ok(example, page.slug);
+    assert.equal(example.slug, page.slug);
+    const start = siteStart('Sam Rivera', example);
+    const blocks = start.blocks.map((block, at) => ({
+      id: `b${at}`,
+      ...block,
+    }));
+    const arranged = exampleArrangement(example, blocks);
+    assert.ok(arranged, page.slug);
+    // A different arrangement on a computer than on a phone.
+    assert.notDeepEqual(arranged.desktop, arranged.phone, page.slug);
   }
 });
 
