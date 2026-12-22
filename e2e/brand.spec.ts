@@ -49,11 +49,17 @@ test('a creator sets their logo, look and background on the Brand tab (#3)', asy
     page.getByRole('heading', { name: 'Brand', level: 1 })
   ).toBeVisible();
 
-  // No logo yet: the page shows its first letter, and the site's settings
-  // change it.
+  // No logo yet: the page shows the first letters of its name, as the
+  // bubble here does (#702), and the site's settings change it. The button
+  // is never switched off while Buildbase loads.
   const logo = page.getByRole('region', { name: 'Logo' });
-  await expect(logo.getByText('No logo yet.')).toBeVisible();
-  await expect(logo.getByRole('button', { name: 'Add a logo' })).toBeVisible();
+  await expect(
+    logo.getByText(
+      'No logo yet. Your page shows the first letters of its name.'
+    )
+  ).toBeVisible();
+  await expect(logo.getByText('BN', { exact: true })).toBeVisible();
+  await expect(logo.getByRole('button', { name: 'Add a logo' })).toBeEnabled();
 
   // The editor's own controls, with the small look at the page beside them.
   await page.locator('[data-look="night"]').click();

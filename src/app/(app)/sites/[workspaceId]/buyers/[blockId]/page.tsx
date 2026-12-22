@@ -36,6 +36,7 @@ const MISSING: Record<SaleCardMissing, string> = {
   'cant-check': CARD.cantCheck,
   'no-fees': CARD.noFees,
   'no-terms': CARD.noTerms,
+  'tip-amounts': CARD.tipAmounts,
 };
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 
@@ -119,6 +120,7 @@ export default async function BuyersPage({ params }: Props) {
                 currency: card.ok.shown.card.currency,
               }}
               buyAmount={buyAmount(card.ok.shown.card)}
+              claim={card.ok.shown.card.priceMode === 'free'}
               seller={previewSeller(item?.sellerName ?? null, pageName)}
               contact={readSellerContact(draft.legal)}
               refundText={item?.refundPolicy ?? ''}

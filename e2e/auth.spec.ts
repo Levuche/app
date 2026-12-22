@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { accountButton, openMore } from './shell';
+import { WEBSITE } from './website';
 
 // Sign-in against the stand-in Buildbase server (e2e/mock-buildbase.mjs),
 // which only runs with a local build: skipped on a deployed preview.
@@ -20,10 +21,39 @@ test('a signed-out visitor sees only the sign-in screen', async ({ page }) => {
     page.getByRole('heading', { name: 'Sign in to Levuche' })
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  // It says how signing in works before the press (#690), and the logo is
+  // a link to levuche.com (#693).
+  await expect(page.locator('[data-sign-in-how]')).toContainText(
+    'a one-time code we send to your email'
+  );
+  await expect(page.locator('a[data-levuche-logo]')).toHaveAttribute(
+    'href',
+    /^https?:\/\//
+  );
   await expect(page.getByRole('heading', { name: 'Make a page' })).toHaveCount(
     0
   );
   await expectNoA11yViolations(page);
+});
+
+// Signing in creates the account, and the Terms say creating one means
+// agreeing to them, so the line and both links show beside the button (#661).
+test('the sign-in screen links to the Terms and Privacy policy', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const note = page.locator('[data-legal-note="account"]');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText(
+    "By continuing, you confirm you're 18 or over and agree to"
+  );
+  await expect(note.getByRole('link', { name: 'Terms' })).toHaveAttribute(
+    'href',
+    /^https:\/\/(dev\.)?levuche\.com\/terms$/
+  );
+  await expect(
+    note.getByRole('link', { name: 'Privacy policy' })
+  ).toHaveAttribute('href', /^https:\/\/(dev\.)?levuche\.com\/privacy$/);
 });
 
 // The test creator has no sites, so the app sends them on to make one
@@ -57,6 +87,15 @@ test('a session shows the app and account menu', async ({ page, context }) => {
     '/agents'
   );
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  // Levuche's own Terms and Privacy policy are a tap away in the app (#699).
+  for (const [name, path] of [
+    ['Terms', '/terms'],
+    ['Privacy', '/privacy'],
+  ]) {
+    await expect(
+      page.getByRole('link', { name, exact: true }).filter({ visible: true })
+    ).toHaveAttribute('href', `${WEBSITE}${path}`);
+  }
   await expectNoA11yViolations(page);
 
   await page.keyboard.press('Escape');

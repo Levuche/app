@@ -2,7 +2,7 @@
 
 import { schemeTheme } from '@levuche/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SiteSettingButton } from '@/components/site-switcher';
+import { initials, SiteSettingButton } from '@/components/site-switcher';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import type { Block } from '@/lib/db';
 import { designTheme, type DesignVersion, type PageDesign } from '@/lib/design';
@@ -178,13 +178,13 @@ export function BrandScreen({
                 aria-hidden
                 className="bg-lv-surface-2 border-lv-line rounded-app-md text-app-heading flex size-12 items-center justify-center border font-semibold"
               >
-                {name.trim().charAt(0).toUpperCase() || '?'}
+                {initials(name)}
               </span>
             )}
             <p className="text-lv-text-2 text-app-small m-0 min-w-0 flex-1 basis-48">
               {logo
                 ? 'Your page’s picture, shown in its header and when it’s shared.'
-                : 'No logo yet. Your page shows the first letter of its name.'}
+                : 'No logo yet. Your page shows the first letters of its name.'}
             </p>
             {!readOnly ? (
               <SiteSettingButton tab="general">

@@ -8,6 +8,11 @@
 // - GET .../profile answers the creator behind x-session-id. Any session
 //   that starts "e2e-" is a creator of its own, so each test can start with
 //   no sites; any other session gets 401, as Buildbase does for an ended one.
+//   One that starts "e2e-guest-" is a guest (isAnonymous, #1109).
+// - POST .../guest/upgrade { email } and .../guest/upgrade/confirm { code }
+//   make a guest an account (#1111): code 123456 is taken, 000000 has
+//   expired, taken@example.com already has an account and an address at
+//   throwaway.example is disposable.
 // - POST .../logout ends the session behind x-session-id: from then on it
 //   gets 401, as an ended session does on Buildbase and so on levuche.com.
 //   The SDK calls it from the browser and /api/auth/signout from the server.
@@ -94,12 +99,42 @@ function unlist(held, userId) {
 /** Sessions signed out through .../logout, which Buildbase no longer knows. */
 const ended = new Set();
 
+/**
+ * A guest's email upgrade (#1111): the address a code went to, by session,
+ * and the guests who became accounts with it (same id, that address).
+ */
+const upgradeSent = new Map();
+const upgraded = new Map();
+/** The one code the stand-in accepts; GUEST_CODE_EXPIRED answers expired. */
+const GUEST_CODE = '123456';
+const GUEST_CODE_EXPIRED = '000000';
+
 /** The creator behind a session, or undefined for an ended one. */
 function creator(session) {
   if (ended.has(session)) return undefined;
   if (session === SESSION) return CREATOR;
   if (!session?.startsWith('e2e-')) return undefined;
   const id = createHash('sha256').update(session).digest('hex').slice(0, 24);
+  // `e2e-guest-…`: a guest (#1109), as Continue as guest makes one: named
+  // Guest, with a placeholder address that is never shown.
+  if (session.startsWith('e2e-guest-') && upgraded.has(session))
+    return {
+      ...CREATOR,
+      id,
+      name: '',
+      email: upgraded.get(session),
+      emailVerified: true,
+      isAnonymous: false,
+    };
+  if (session.startsWith('e2e-guest-'))
+    return {
+      ...CREATOR,
+      id,
+      name: 'Guest',
+      email: `${id}@anonymous.invalid`,
+      emailVerified: false,
+      isAnonymous: true,
+    };
   // `e2e-domain-ok-…` and `e2e-domain-no-…`: an address at the team's test
   // domain (STAFF_EMAIL_DOMAINS in e2e/e2e.env), verified or not.
   if (session.startsWith('e2e-domain-'))
@@ -421,6 +456,45 @@ createServer(async (req, res) => {
       return send(res, 422, { success: false });
     }
   }
+  // Cloudflare's GraphQL Analytics API, for the staff running cost view
+  // (#549, src/lib/cloudflare-usage.ts): the same small month for every
+  // query, by the dataset the query names.
+  if (req.method === 'POST' && path === '/client/v4/graphql') {
+    if (req.headers.authorization !== `Bearer ${ANALYTICS_TOKEN}`)
+      return send(res, 401, { success: false });
+    const { query = '' } = await readJson(req);
+    const groups = {
+      workersInvocationsAdaptive: [
+        {
+          sum: { requests: 12_000_000 },
+          quantiles: { cpuTimeP50: 1000 },
+          dimensions: { scriptName: 'levuche-sites' },
+        },
+      ],
+      d1AnalyticsAdaptiveGroups: [{ sum: { rowsRead: 9000, rowsWritten: 90 } }],
+      d1StorageAdaptiveGroups: [
+        {
+          max: { databaseSizeBytes: 4_000_000 },
+          dimensions: { databaseId: 'e2e' },
+        },
+      ],
+      r2StorageAdaptiveGroups: [
+        {
+          max: { payloadSize: 2_000_000_000, metadataSize: 0 },
+          dimensions: { bucketName: 'levuche-files' },
+        },
+      ],
+      r2OperationsAdaptiveGroups: [
+        { sum: { requests: 40 }, dimensions: { actionType: 'GetObject' } },
+      ],
+    };
+    const dataset = Object.keys(groups).find((name) => query.includes(name));
+    if (!dataset)
+      return send(res, 200, { data: null, errors: [{ message: 'unknown' }] });
+    return send(res, 200, {
+      data: { viewer: { accounts: [{ [dataset]: groups[dataset] }] } },
+    });
+  }
   if (req.method === 'POST' && path === '/e2e/stats') {
     const { points = [], down = [], up = [] } = await readJson(req);
     statsPoints.push(...points);
@@ -609,6 +683,40 @@ createServer(async (req, res) => {
     /^\/api\/v1\/public\/(?!workspaces\/)[\w-]+\/settings$/.test(path)
   ) {
     return send(res, 200, SETTINGS);
+  }
+  // A guest adds an email (#1111). taken@example.com has an account
+  // already; an address at throwaway.example is disposable. Any other
+  // address gets GUEST_CODE, which makes the guest an account.
+  if (req.method === 'POST' && path.endsWith('/guest/upgrade')) {
+    const session = req.headers['x-session-id'];
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    if (!user.isAnonymous)
+      return send(res, 409, { code: 'not_a_guest', message: 'Not a guest' });
+    const { email = '' } = await readJson(req);
+    if (email === 'taken@example.com')
+      return send(res, 409, {
+        code: 'email_unavailable',
+        message: 'That email belongs to an account',
+      });
+    if (email.endsWith('@throwaway.example'))
+      return send(res, 400, {
+        code: 'disposable_email',
+        message: 'Disposable address',
+      });
+    upgradeSent.set(session, email);
+    return send(res, 200, { retryAfter: 30 });
+  }
+  if (req.method === 'POST' && path.endsWith('/guest/upgrade/confirm')) {
+    const session = req.headers['x-session-id'];
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    const { code } = await readJson(req);
+    if (!upgradeSent.has(session) || code === GUEST_CODE_EXPIRED)
+      return send(res, 410, { code: 'code_expired', message: 'Expired' });
+    if (code !== GUEST_CODE)
+      return send(res, 400, { code: 'invalid_code', message: 'Wrong code' });
+    upgraded.set(session, upgradeSent.get(session));
+    upgradeSent.delete(session);
+    return send(res, 200, creator(session));
   }
   if (req.method === 'GET' && path.endsWith('/profile')) {
     return user

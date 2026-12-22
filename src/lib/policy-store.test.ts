@@ -2,7 +2,6 @@
 // publishing, frozen versions, removing, and that one workspace can't read
 // or change another's policies. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,26 +11,14 @@ import { getPlatformProxy } from 'wrangler';
 import { hasDraftChanges, siteStore } from './db.ts';
 import { MAX_POLICIES, STARTING_TEXT, type PolicyFields } from './policies.ts';
 import { policyStore } from './policy-store.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-policies-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -394,6 +381,57 @@ test('a page version pins the ticked policies at their newest version', async ()
     Terms: 1,
     'Refund policy': undefined,
   });
+});
+
+test('putting a policy on the live page keeps every sale the page had (#192)', async () => {
+  const { site, pages, store, ids } = await siteWithPolicies(
+    'ws-pol-sales',
+    'polsales'
+  );
+  const confirmation = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id)
+       VALUES (?1, ?2, 'block-1', 'item-1', 'default', 'p1', 1200, 'usd',
+       'download', ?3, 't1', 'user-1')`
+    )
+    .bind(confirmation, site.id, 'a'.repeat(64))
+    .run();
+  assert.equal(
+    await pages.publish(site.id, 'user-1', null, undefined, [confirmation]),
+    1
+  );
+  const pinned = async (version: number) =>
+    (
+      await db
+        .prepare(
+          'SELECT confirmation_id AS id FROM version_sales WHERE site_id = ?1 AND version = ?2'
+        )
+        .bind(site.id, version)
+        .all<{ id: string }>()
+    ).results.map((one) => one.id);
+  assert.deepEqual(await pinned(1), [confirmation]);
+
+  // Putting the refund policy on, then taking Terms off: still on sale.
+  await store.publish(site.id, ids.refund, { note: null, by: 'user-1' });
+  assert.equal(
+    await pages.republish(site.id, 'user-1', null, {
+      policyId: ids.refund,
+      keep: true,
+    }),
+    2
+  );
+  assert.deepEqual(await pinned(2), [confirmation]);
+  assert.equal(
+    await pages.republish(site.id, 'user-1', null, {
+      policyId: ids.terms,
+      keep: false,
+    }),
+    3
+  );
+  assert.deepEqual(await pinned(3), [confirmation]);
 });
 
 test('"Put it on my live page now" changes only that policy', async () => {

@@ -375,17 +375,37 @@ export async function allFormAnswers(
 /** A section that has taken answers, with what to call it. */
 export interface AnswerSection {
   blockId: string;
-  /** The section's kind ('form-section', …), or null once it's removed. */
+  /**
+   * The section's kind ('form-section', …). Null only for a removed section
+   * whose published version can't be read any more.
+   */
   type: string | null;
   /** Its own title, when the creator gave it one. */
   title: string;
   count: number;
+  /** No longer on the page: named from the version its answers came from. */
+  removed?: boolean;
+}
+
+/** A section's own title out of its saved settings, or none. */
+function titleOf(props: unknown): string {
+  try {
+    const read = (
+      typeof props === 'string' ? JSON.parse(props || '{}') : (props ?? {})
+    ) as { title?: unknown };
+    return typeof read.title === 'string' ? read.title.trim() : '';
+  } catch {
+    // A section's props are always JSON; a bad row just has no title.
+    return '';
+  }
 }
 
 /**
  * The sections a site's answers came from, the busiest first, each named
- * from the page as it is now: a section since removed keeps its answers
- * and has no type.
+ * from the page as it is now. A section since removed keeps its answers
+ * and its name (#703): its kind and title are read from the newest
+ * published version an answer to it came from. Only when that version
+ * can't be read does it have no type.
  */
 export async function answerSections(
   db: D1Database,
@@ -394,6 +414,7 @@ export async function answerSections(
   const { results } = await db
     .prepare(
       `SELECT a.block_id AS blockId, COUNT(*) AS count,
+         MAX(a.version) AS version,
          (SELECT b.type FROM blocks b JOIN pages p ON p.id = b.page_id
           WHERE p.site_id = ?1 AND b.id = a.block_id) AS type,
          (SELECT b.props FROM blocks b JOIN pages p ON p.id = b.page_id
@@ -405,18 +426,45 @@ export async function answerSections(
     .all<{
       blockId: string;
       count: number;
+      version: number;
       type: string | null;
       props: string | null;
     }>();
+  const gone = results.filter((one) => one.type === null);
+  const before = new Map<string, { type: string; title: string }>();
+  if (gone.length) {
+    // What each removed section was, in the version its answers came from.
+    const found = await db.batch<{ type: string | null; props: string | null }>(
+      gone.map((one) =>
+        db
+          .prepare(
+            `SELECT json_extract(b.value, '$.type') AS type,
+               json_extract(b.value, '$.props') AS props
+             FROM versions v, json_each(v.snapshot, '$.pages') p,
+               json_each(p.value, '$.blocks') b
+             WHERE v.site_id = ?1 AND v.number = ?2
+               AND json_extract(b.value, '$.id') = ?3
+             LIMIT 1`
+          )
+          .bind(siteId, one.version, one.blockId)
+      )
+    );
+    gone.forEach((one, n) => {
+      const row = found[n]?.results[0];
+      if (row?.type)
+        before.set(one.blockId, { type: row.type, title: titleOf(row.props) });
+    });
+  }
   return results.map(({ blockId, count, type, props }) => {
-    let title = '';
-    try {
-      const read = JSON.parse(props ?? '{}') as { title?: unknown };
-      if (typeof read.title === 'string') title = read.title.trim();
-    } catch {
-      // A section's props are always JSON; a bad row just has no title.
-    }
-    return { blockId, count, type, title };
+    if (type !== null) return { blockId, count, type, title: titleOf(props) };
+    const was = before.get(blockId);
+    return {
+      blockId,
+      count,
+      type: was?.type ?? null,
+      title: was?.title ?? '',
+      removed: true,
+    };
   });
 }
 

@@ -155,7 +155,10 @@ clears the reason.
 `POST /api/webhooks/buildbase` (#282) takes Buildbase's signed events, the
 one endpoint for every Buildbase event the app handles (the buyer receipt,
 #199, joins it). The logic is `handleBuildbaseWebhook` in
-`src/lib/billing-events.ts`.
+`src/lib/billing-events.ts`. Selling events (`order.*`, `payout.*`,
+`seller.status_changed`, #351) pass the same checks and then go to
+`src/lib/selling-events.ts` and their own log, `selling_events`:
+[SELLING.md](SELLING.md).
 
 - **Checks, in order.** No `BUILDBASE_WEBHOOK_SECRET` set: 503 and nothing
   read. Then the signature over the raw body with the SDK's
@@ -187,6 +190,17 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
 - **`payment.refunded`** is logged only: it names a charge, which may be a
   pack's, and a refund that takes an add-on back also sends
   `addon.revoked` (reason `refunded`), which does the work.
+- **Idle guests (#1113).** Buildbase removes a guest who never gave an
+  email after 30 days idle and sends `user.deleted` (`by: guest_expired`)
+  and `workspace.deleted`. The guest's pages that never went live are
+  marked deleted long enough ago that the usual purge removes them at once,
+  after the answer: sections, pictures, files and the address
+  (`src/lib/guest-cleanup.ts`, outcome `freed`). A page is a guest's while
+  `sites.guest_owner` names its maker: cleared when it moves into an
+  account (#1112) or its maker signs in with an email. An account deleted
+  by its owner or an admin, a real account's page, a page that ever went
+  live and one moving into an account right now are left alone (`logged`
+  or `no-site`).
 - **Any other event** answers 200 and is logged as `ignored`.
 - **Telling the creator.** Home shows "Your page was taken offline" with
   the reason (`BillingHoldNotice`), a Buy link for those who manage billing,
@@ -409,6 +423,13 @@ starts no checkout. Pressing Continue to payment sends the buyer's name and
 email to Buildbase's guest checkout and on to its payment page; the
 buyer's details are never kept or logged by levuche.page.
 
+After each deploy, `deploy.yml` reads `levuche.page/_health` (and
+`sites-dev.levuche.com/_health` on dev). It answers yes or no for
+`selling`, `checkoutHosts`, `buildbaseKey`, `claimLimiter` and the kill
+switch, never a value. Selling on with a setting missing fails the deploy, since every buy
+page would quietly say it isn't taking orders (#772); selling off is only
+said.
+
 Buildbase limits guest checkouts per buyer address (10 a minute, 20 an
 hour) and per app (5,000 a day). Started from the Worker, every buyer
 would reach Buildbase from Cloudflare's address and share one allowance,
@@ -431,6 +452,53 @@ and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
 
+### Free claims (#365)
+
+A free product is its own Buildbase item type, `free-download` (the
+owner's call of Dec 21): priced free only, with no buyer-country list,
+delivering files and a thank-you message. The `download` type keeps its
+country list (left out VAT areas, #821), and Buildbase refuses a free
+claim under one, so a free price is never made on a download: Products'
+New free download and `save_product` with a free price make a
+`free-download` (`fileTypeFor` in `src/lib/selling/download-files.ts`).
+A Free download section takes `free-download` items first and still
+`download` (`SECTION_ITEM_TYPES`), guarded by the `free-countries` gate.
+
+A Free download section (`lead-magnet`) with a free product on sale links
+to the same `<page>/buy/<section id>`, drawn in claim mode: "Free" in place
+of a price, name and email, Get it free, no amount, no refund line and no
+marketing box. The press is the same guest checkout with no amount, and
+Buildbase completes a free order at once (no `url`) and mails its Order
+Receipt, which links the page's `/order`. Before Buildbase is asked:
+
+- A hidden field (`website`, `HONEYPOT_FIELD` in
+  `src/lib/selling/buy.ts`) that a person never sees: filled, the claim
+  goes to "Check your email" and nothing is sent.
+- `BUY_LIMITER` as for a buy, then `CLAIM_LIMITER` (2 a minute per page and
+  email): its key is the page and a sha256 of the email, never the email,
+  and the limiter keeps it only for its window. Hit, the page says the
+  email already claimed it.
+- Only then is the item read again, fresh (no cache), and checked as for a
+  buy. A free item limited to some countries is never claimed (Buildbase
+  refuses such a claim, #343 decision 7; the publish gate
+  `free-countries` asks the creator to take the list off).
+
+What a claimer sees next is `FREE_CLAIM_DELIVERY` in
+`src/lib/selling/decisions.ts` (#343 3.a, the owner's): `email` (default)
+answers 303 to `/buy/<section id>?claimed=1`, "Check your email", with no
+order link or token on screen; `right-away` sends them to the order page
+as after a payment. "Check your email" names the item's seller ("Sold
+by"), as the claim form does, from the cached item read; the page's name
+only when the item can't be read (#1280). Buildbase's refusal of a second
+claim by one email (the variant's `perBuyerLimit`, which every new free
+download gets, [SELLING.md](SELLING.md#free-downloads-one-claim-per-buyer-1279))
+reads as the same "already claimed" state (`CLAIMED_AGAIN_PROBLEMS`, a
+limit-style code or a 409 on a claim, [dev check #366]). A free claim
+takes no Levuche fee. Tests:
+`sites/src/claim.test.ts`; e2e `e2e/free-claims.spec.ts`
+(`TEST_CLAIM_DELIVERY`, read only on localhost, switches the delivery
+there).
+
 The Worker needs, per deploy:
 
 - `SELLING` set to `on`, and the kill switch and the page's own switch on
@@ -446,8 +514,9 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
-- The `BUY_LIMITER` and `DOWNLOAD_LIMITER` rate limit bindings (in
-  `sites/wrangler.jsonc`).
+- The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
+  bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
+  `claimLimiter` too.
 
 Set them in the Worker's dashboard (Settings > Variables and Secrets);
 `"keep_vars": true` in `sites/wrangler.jsonc` keeps them on each deploy
@@ -457,6 +526,38 @@ reads go to the org id before its colon.
 
 Until `SELLING`, the token and `CHECKOUT_HOSTS` are set, every buy page says
 it isn't taking orders and Buildbase is never asked.
+
+### Tips
+
+A Tip jar (#361, ui's `tip-jar`) sells a `tip` item, which Buildbase prices
+pay what you want only (`SECTION_ITEM_TYPES`, `BUYER_CHOOSES_TYPES` in
+`src/lib/selling/products.ts`). On the live page each of its amounts that
+fits the confirmed price's least and most is a plain link to
+`<page>/buy/<section id>?amount=<minor units>`, and "Other amount" links to
+the buy page itself; an amount that doesn't fit is left off
+(`livePresets`). `?amount=` only fills the box in (`prefilledAmount`): the
+press posts what the box holds, the Worker reads the item again (a press
+never uses the kept read) and checks the amount against the confirmed
+least and most, and an amount out of range draws the form again with no
+call to Buildbase. A tip jar whose amounts don't all fit can't go on sale
+(`tip-amounts` on its sale card) or publish (the `tip-amounts` gate).
+
+The buy page for a tip asks for "Your tip" and offers an optional private
+message for the creator (`q.message`, up to 300 characters, as ui's
+BuySummary question). The message never goes to Buildbase: once the
+checkout started, the Worker keeps it in `tip_messages` by order id and
+page, with no name or email, and a message that can't be kept never stops
+the tip (logged by the error's kind only). The order page for a tip thanks
+the fan for their support and shows the creator's thank-you message, the
+tip product's message grant. Fans' messages show only in Selling > Orders,
+to the owner and admins (`seeSales`), beside an order that's paid now; a
+refunded, partly refunded or disputed order shows none. They never show on
+the live page or the order page, and no agent tool reads them.
+
+The minimum stays above 0: Buildbase's docs say a free claim completes at
+once only for a `free` price (and a coupon of 100%), not for pay what you
+want at 0, so `priceTerms` keeps refusing a minimum of 0 until that is
+checked on dev (#342 2.c).
 
 ## The order page
 
@@ -549,7 +650,12 @@ live page (`sites/src/forms.ts`):
 The creator reads the answers in the app (Answers, on the page's
 overview), and agents read them with `list_form_answers`. A page with a
 form section asks for a Privacy policy, as any section that collects
-details (`detailsKindOf` in `src/lib/legal.ts`).
+details (`detailsKindOf` in `src/lib/legal.ts`). Under each form, contact
+form and newsletter sign-up, visitors see the page's own Privacy policy;
+when the creator has none, a line says the answers go to the person who
+runs the page and links Levuche Privacy on the environment's website
+(`formPrivacyLink` in `src/lib/policy-pins.ts`, #662). Publishing is never
+stopped for it.
 
 ## Page states
 
@@ -864,10 +970,17 @@ screen at `/staff/showcases`.
   `setShowcasePermanent`). Its share link may be shown in public, on
   levuche.com/showcases. Its badge says "Example page", its details say "Made by
   Levuche as an example for @name…", and instead of Claim and Remove it
-  offers **Make a page like this** (`/new?showcase=<token>`): an exact copy
-  of its home page, sections, words, look, frame and arrangement, with its
-  pictures and fonts copied into the new page (`src/lib/showcase-copy.ts`),
-  left-out sections still out. Nobody can claim or remove a permanent one
+  offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
+  exact copy of its home page, sections, words, look, frame and
+  arrangement, with its pictures and fonts copied into the new page
+  (`src/lib/showcase-copy.ts`), left-out sections still out. With `quick=1`
+  (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
+  is made at once, signed in or as a guest, named after the example and at
+  a generated free address (`<handle>-k3f9`), and opens in the editor
+  (`?made=1`, counted as `site_created`); a second visit opens the copy
+  that person already made (`sites.copied_from`, `copied_by`, `ownCopyOf`).
+  The link keeps the visit's `utm_*` tags and `ref`. Without `quick`, the
+  usual Make a page form shows. Nobody can claim or remove a permanent one
   (`claimableShowcase`, `startClaim`, `finishClaim` and `removeShowcase`
   all refuse; a claim post goes back to the page); the owner chose that,
   since the link is public. **Stop being permanent** turns its links off at
@@ -879,7 +992,7 @@ screen at `/staff/showcases`.
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
   never cached, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
-  opens `/new?showcase=<handle>` (`exampleHref`; `copyableShowcase` takes a
+  opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
   handle as well as a token). Only the home path; other paths 404. A
   showcase that isn't permanent, or a removed one, still 404s there. The
   share picture and site icon of a page that isn't live may not serve
@@ -1055,8 +1168,9 @@ buying, or the publish form, which posts to the publish screen's
 `publishSite`. Admins and editors change it; viewers see the same screen
 with nothing to change.
 
-- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, 23 core blocks
-  from @levuche/ui that draw the same on a live page (no script; checked by
+- **Which blocks:** `EDITOR_BLOCKS` in `src/lib/blocks.ts`, the sections
+  from @levuche/ui (46 on 18 Dec 2026; count the list rather than trust a
+  number here) that draw the same on a live page (no script; checked by
   `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
   with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),

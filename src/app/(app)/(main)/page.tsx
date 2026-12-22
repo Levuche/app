@@ -40,6 +40,9 @@ import { roleName } from '@/lib/permissions';
 import { requireUser } from '@/lib/buildbase';
 import { finishPaidClaims } from '@/lib/claims';
 import { pendingClaim } from '@/lib/pending-claim';
+import { isGuest } from '@/lib/guest';
+import { MOVE_COOKIE, movedNote } from '@/lib/move-ticket';
+import { cookies } from 'next/headers';
 import { hasInvitationsWaiting, listSites } from '@/lib/sites';
 import { WaitingCount } from '@/components/waiting-requests';
 import { countsByPage, waitingRequests } from '@/lib/waiting-requests';
@@ -70,9 +73,16 @@ export default async function Home({
   const params = await searchParams;
   const bb = params.bb;
   const joining = [bb].flat().some((one) => one?.includes('invite'));
+  const user = await requireUser();
+  // Why a guest page didn't come along (#1112), from /move.
+  const moved = movedNote([params.moved].flat()[0]);
+  // A guest page waiting to come into this account (#1112) goes first:
+  // Buildbase can bring them back here rather than to /move.
+  if (!moved && !isGuest(user) && (await cookies()).get(MOVE_COOKIE)?.value)
+    redirect('/move');
   // A showcase they paid for and left before it opened (#566) becomes
   // theirs now.
-  const claimed = await finishPaidClaims((await requireUser()).id);
+  const claimed = await finishPaidClaims(user.id);
   if (claimed) redirect(`/sites/${claimed}/publish?done=claimed`);
   // A showcase they pressed Claim on before signing in or signing up comes
   // before anything else, even making a first page: Buildbase can bring
@@ -83,14 +93,14 @@ export default async function Home({
     // Decided here, not in the browser, which would know only after its
     // own ask of Buildbase came back.
     const waiting = await hasInvitationsWaiting();
-    if (!waiting && !joining) redirect('/new');
+    if (!waiting && !joining && !moved) redirect('/new');
     return (
       <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6">
-        <NoPagesYet waiting={waiting} />
+        <NoPagesYet waiting={waiting} note={moved} />
       </main>
     );
   }
-  if (sites.length === 1 && !joining)
+  if (sites.length === 1 && !joining && !moved)
     redirect(`/sites/${sites[0].workspaceId}`);
   // Agents' requests that wait on them, counted on each page's card (#786).
   const waiting = countsByPage(
@@ -107,6 +117,8 @@ export default async function Home({
   const query = readTableQuery(params);
   // An invitation link's ?bb= has done its work once; links don't repeat it.
   delete query.rest?.bb;
+  // So is /move's note: a search or a filter doesn't say it again.
+  delete query.rest?.moved;
   const view = readView(query, VIEWS);
   const counts = new Map<string, number>();
   for (const site of sites)
@@ -144,6 +156,11 @@ export default async function Home({
           </>
         }
       />
+      {moved ? (
+        <p role="status" className="m-0" data-moved-note>
+          {moved}
+        </p>
+      ) : null}
       <InvitationsWaiting />
       <section aria-label="Your pages" className="flex flex-col gap-4">
         <ListControls

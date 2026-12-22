@@ -2,6 +2,7 @@
 
 import { after } from 'next/server';
 import { bb, requireUser } from '@/lib/buildbase';
+import { shownEmail, shownName } from '@/lib/guest';
 import { appUrl } from '@/lib/site';
 import { tellOwnerLeft } from '@/lib/team-email';
 import { emailConfig } from '@/lib/transactional-email';
@@ -31,7 +32,12 @@ export async function leavePage(workspaceId: string): Promise<LeaveAnswer> {
     const { code } = (error ?? {}) as { code?: unknown };
     return { left: false, code: typeof code === 'string' ? code : null };
   }
-  const leaver = { id: user.id, name: user.name, email: user.email };
+  // A guest's placeholder address (#1109) never reaches the owner's email.
+  const leaver = {
+    id: user.id,
+    name: shownName(user),
+    email: shownEmail(user) || null,
+  };
   after(() =>
     tellOwnerLeft(
       { workspaceId, pageName, leaver, appUrl, at: Date.now() },

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/buildbase';
 import { refuseCrossSiteFormPost } from '@/lib/same-origin';
-import { isShareToken } from '@/lib/showcase';
+import { isShowcaseLinkToken, showcaseLinkPath } from '@/lib/showcase';
 import { removeShowcase } from '@/lib/showcase-store';
 import { database } from '@/lib/sites';
 import { isStaff } from '@/lib/staff';
@@ -22,10 +22,14 @@ export async function POST(request: Request) {
   const url = new URL(request.url);
   const form = await request.formData();
   const token = String(form.get('token') ?? '');
+  // The page's name in the link, to come back to the same address.
+  const name = String(form.get('name') ?? '');
   if (form.get('confirm') !== 'yes')
     return NextResponse.redirect(
       new URL(
-        isShareToken(token) ? `/showcase/${token}?remove=1` : '/showcase/gone',
+        isShowcaseLinkToken(token)
+          ? `${showcaseLinkPath(token, name)}?remove=1`
+          : '/showcase/gone',
         url
       ),
       303

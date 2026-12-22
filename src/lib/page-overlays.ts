@@ -9,10 +9,13 @@ import {
   type LinkOverlay,
 } from '@levuche/ui';
 import { blockPanel, isSellingBlock, readyProps } from './blocks.ts';
-import { PRODUCT_PRICE_SHOWN } from './selling/products.ts';
+import {
+  PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_PRICE_SHOWN,
+} from './selling/products.ts';
 
 /*
- * Sheets and pop-ups over a page (C6 of the Gui Paulino clone test): any
+ * Sheets and pop-ups over a page (C6 of the reference page rebuild test): any
  * link can open, over the page, the sections set to show in the pop-up of
  * the name it links to (`#guides`). ui draws the link as a button and the
  * pop-up as the browser's own dialog, with no script; the page's part is
@@ -57,13 +60,22 @@ export function readyBlocks(
     if (missing.length && !inEditor) return [];
     // The picked product's price the editor drew in (#188) isn't a panel
     // field, so readyProps leaves it out: a selling section keeps it.
-    const shownPrice =
+    // So is a Tip jar's currency (#361).
+    const saved =
       block.props && typeof block.props === 'object'
-        ? (block.props as Record<string, unknown>)[PRODUCT_PRICE_SHOWN]
-        : undefined;
+        ? (block.props as Record<string, unknown>)
+        : {};
+    const shownPrice = saved[PRODUCT_PRICE_SHOWN];
+    const shownCurrency = saved[PRODUCT_CURRENCY_SHOWN];
     const props =
       isSellingBlock(block.type) && typeof shownPrice === 'string'
-        ? { ...ready.props, [PRODUCT_PRICE_SHOWN]: shownPrice }
+        ? {
+            ...ready.props,
+            [PRODUCT_PRICE_SHOWN]: shownPrice,
+            ...(typeof shownCurrency === 'string'
+              ? { [PRODUCT_CURRENCY_SHOWN]: shownCurrency }
+              : {}),
+          }
         : ready.props;
     return [
       {
@@ -111,16 +123,18 @@ const PLAYERS: Readonly<Record<string, string>> = {
   'soundcloud-embed': 'url',
   'apple-music-embed': 'url',
   'deezer-embed': 'url',
+  'amazon-music-embed': 'url',
   'tiktok-video': 'url',
   'instagram-post': 'url',
   'link-embed': 'url',
 };
 
 /**
- * Whether a section plays right in its sheet or pop-up on a live page
- * (ui#364, app#996): a player whose link is one of the players that may
- * load there (ui's IN_PAGE_PLAYER_ORIGINS). Anywhere else on a live page
- * it shows a cover that opens the player's own site.
+ * Whether a section plays right on a live page, on the page itself or in
+ * its sheet or pop-up (ui#364, app#996; in place since ui 0.30.0, #1223):
+ * a player whose link is one of the players that may load there (ui's
+ * IN_PAGE_PLAYER_ORIGINS). Any other player (Twitch, whose player needs
+ * the page's host) shows a cover that opens the player's own site.
  */
 export function playsInOverlay(
   type: string,

@@ -21,7 +21,8 @@ import {
 import { ORDER_WORDS } from '@/lib/selling/order-words';
 import type { SaleDetail } from '@/lib/selling/sales';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
-import { getSite } from '@/lib/sites';
+import { tipMessageStore, tipMessagesShown } from '@/lib/selling/tips';
+import { database, getSite } from '@/lib/sites';
 import { readTableQuery, tableHref } from '@/lib/table';
 import { ORDER_PARAM, OrdersTable } from '../orders-table';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
@@ -56,7 +57,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * sales takes no search, so the screen reads them whole (up to
  * ORDERS_READ_MAX). Buyers' names and emails are for the owner and admins
  * (`seeSales`, checked by sellingScreen); refunds need `sell`, and
- * Buildbase checks both again.
+ * Buildbase checks both again. So are fans' messages with tips (#361),
+ * read from tip_messages for the orders shown, and only beside an order
+ * that's paid now: a refunded or disputed order shows none.
  */
 export default async function SellingOrders({ params, searchParams }: Props) {
   const { workspaceId } = await params;
@@ -111,6 +114,11 @@ export default async function SellingOrders({ params, searchParams }: Props) {
     );
 
   const shown = ordersShown(read.orders, query, ORDER_WORDS);
+  const opened = read.orders.find((order) => order.id === openId) ?? null;
+  const messages = await fansMessages(workspaceId, [
+    ...shown.page.rows,
+    ...(opened ? [opened] : []),
+  ]);
   const filters: TableFilter[] = [
     { key: '', label: WORDS.filters.all, count: shown.counts[''] },
     ...ORDER_STATES.filter(
@@ -214,7 +222,8 @@ export default async function SellingOrders({ params, searchParams }: Props) {
         workspaceId={workspaceId}
         canRefund={access.allows('sell')}
         rows={shown.page.rows}
-        opened={read.orders.find((order) => order.id === openId) ?? null}
+        opened={opened}
+        messages={messages}
         head={head}
         toolbar={toolbar}
         footer={footer}
@@ -222,4 +231,30 @@ export default async function SellingOrders({ params, searchParams }: Props) {
       />
     </SellingFrame>
   );
+}
+
+/**
+ * The fans' messages for these orders (#361), paid ones only. A read that
+ * fails shows none: the orders still show.
+ */
+async function fansMessages(
+  workspaceId: string,
+  orders: readonly Pick<SaleDetail, 'id' | 'standing'>[]
+): Promise<Record<string, string>> {
+  const paid = orders.filter((order) => order.standing === 'paid');
+  if (!paid.length) return {};
+  try {
+    const { site } = await getSite(workspaceId);
+    const kept = await tipMessageStore(await database()).read(
+      site.id,
+      paid.map((order) => order.id)
+    );
+    return tipMessagesShown(paid, kept);
+  } catch (error) {
+    console.error(
+      'selling orders: tip messages',
+      error instanceof Error ? error.name : 'unknown'
+    );
+    return {};
+  }
 }

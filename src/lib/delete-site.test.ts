@@ -1,8 +1,8 @@
 // Removing deleted sites for good (#26), against a local D1 with the real
 // migrations and an R2 bucket in memory. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -14,26 +14,15 @@ import { policyStore } from './policy-store.ts';
 import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
+import { migratedD1 } from '../test/d1.ts';
+import { tipMessageStore } from './selling/tips.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-delete-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -125,6 +114,14 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     )
     .bind(fontId, site.id)
     .run();
+  // A fan's message with a tip (#361): personal data, so it goes too.
+  assert.ok(
+    await tipMessageStore(db).save(
+      site.id,
+      createHash('sha256').update(workspaceId).digest('hex').slice(0, 24),
+      'Thanks for the show'
+    )
+  );
   // A discarded draft, kept so it could be put back (app#1061).
   const [home] = await store.pages(site.id);
   await new Promise((resolve) => setTimeout(resolve, 5));
@@ -172,6 +169,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'short_links',
     'page_stats_daily',
     'discarded_drafts',
+    'tip_messages',
   ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);
@@ -187,6 +185,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('short_links', recent.site.id), 1);
   assert.equal(await count('page_stats_daily', recent.site.id), 1);
   assert.equal(await count('discarded_drafts', recent.site.id), 1);
+  assert.equal(await count('tip_messages', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.

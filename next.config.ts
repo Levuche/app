@@ -8,6 +8,8 @@ import {
 } from './src/lib/agent-discovery.ts';
 import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
 import { CATALOGUE_FONT_ORIGIN } from './src/lib/font-origin.ts';
+import { EDITOR_PLAYER_ORIGINS } from './src/lib/editor-players.ts';
+import { privatePageHeaderRules } from './src/lib/private-paths.ts';
 import {
   NEW_RELIC_CONNECT_ORIGINS,
   NEW_RELIC_SCRIPT_ORIGIN,
@@ -107,8 +109,9 @@ const fileUploads = {
  * next-themes put small scripts and styles inline, and Buildbase's screens
  * style themselves inline, so those stay allowed. Creators' pictures and
  * profile pictures can be any https image, and a background clip any https
- * video. A YouTube block plays from
- * youtube-nocookie.com once a visitor presses play. Sign-in and Buildbase's
+ * video. A player in the editor's preview (YouTube, Spotify, Vimeo and the
+ * rest) loads from the player's own site once the creator presses play
+ * (EDITOR_PLAYER_ORIGINS, #1191). Sign-in and Buildbase's
  * checkout are full-page redirects and need no entry.
  */
 const contentSecurityPolicy = [
@@ -122,7 +125,7 @@ const contentSecurityPolicy = [
   // Free catalogue fonts (#1137) for the editor's previews and font picker.
   `font-src 'self' data: ${crisp.script} ${CATALOGUE_FONT_ORIGIN}`,
   `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
-  `frame-src 'self' https://www.youtube-nocookie.com ${stripe.frame}`,
+  `frame-src 'self' ${EDITOR_PLAYER_ORIGINS.join(' ')} ${stripe.frame}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -257,28 +260,9 @@ const nextConfig: NextConfig = {
         source: '/',
         headers: [{ key: 'Link', value: DISCOVERY_LINK_HEADER }],
       },
-      // Showcase share links (#565): as the draft preview, and no archive
-      // or snippet anywhere a crawler sees one anyway.
-      {
-        source: '/showcase/:token',
-        headers: [
-          {
-            key: 'X-Robots-Tag',
-            value: 'noindex, nofollow, noarchive, nosnippet, noimageindex',
-          },
-          { key: 'Cache-Control', value: 'private, no-store' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-        ],
-      },
-      // Private draft previews (#21): never indexed or kept by a cache.
-      {
-        source: '/draft/:token',
-        headers: [
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-          { key: 'Cache-Control', value: 'private, no-store' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-        ],
-      },
+      // The private preview and showcase links (#21, #565), every page
+      // under them: src/lib/private-paths.ts.
+      ...privatePageHeaderRules(),
     ];
   },
 };

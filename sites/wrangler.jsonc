@@ -60,6 +60,11 @@
     // Empty: on everywhere. Change it here (config only, no code): a
     // deploy sets it from this file over any dashboard value.
     "STATS_PING_OFF": "",
+    // Levuche's own sites (handles, comma-separated) whose pages pass an
+    // ad's utm_ tags and click id on to their links to levuche.com and the
+    // app (sites/src/ad-tags.ts, app#269). Empty: nothing is passed on.
+    // Set it only after the ads legal check (docs/DEPLOY.md, Christmas ads).
+    "AD_TAGS_SITES": "",
     // The PAGE_STATS dataset's name, for the nightly job to read it (#460).
     "PAGE_STATS_DATASET": "levuche_page_stats",
     // Buying on /buy (#190) stays off until these are set for the deploy
@@ -115,6 +120,14 @@
       "namespace_id": "47108",
       "simple": { "limit": 20, "period": 60 },
     },
+    // Free claims on /buy (#365): 2 a minute from one email to one page,
+    // keyed by a hash of the email (never the email), counted after the
+    // per-IP limit and before Buildbase is asked.
+    {
+      "name": "CLAIM_LIMITER",
+      "namespace_id": "47109",
+      "simple": { "limit": 2, "period": 60 },
+    },
   ],
   "env": {
     // The dev Worker: one levuche.com address, with the handle as the first
@@ -132,6 +145,7 @@
         // Dev pages link to the dev website's policies, not production's.
         "WEBSITE_URL": "https://dev.levuche.com",
         "STATS_PING_OFF": "",
+        "AD_TAGS_SITES": "",
         "PAGE_STATS_DATASET": "levuche_page_stats_dev",
       },
       "triggers": { "crons": ["0 3 * * *", "30 3 * * *"] },
@@ -163,6 +177,11 @@
           "name": "DOWNLOAD_LIMITER",
           "namespace_id": "47208",
           "simple": { "limit": 20, "period": 60 },
+        },
+        {
+          "name": "CLAIM_LIMITER",
+          "namespace_id": "47209",
+          "simple": { "limit": 2, "period": 60 },
         },
       ],
     },

@@ -2,11 +2,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../../test/load-ui.ts';
 
-const { productRows, productsShown, sectionsByItem, soldByItem, soldSince } =
-  await import('./product-rows.ts');
+const {
+  productKind,
+  productRows,
+  productsShown,
+  sectionsByItem,
+  soldByItem,
+  soldSince,
+} = await import('./product-rows.ts');
+const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
 
 const words = {
   payWhatYouWant: (least: string) => `Pay what you want, from ${least}`,
+  free: 'Free',
 };
 
 const item = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -58,6 +66,19 @@ test('pay what you want reads as its least; no price reads as nothing', () => {
   const rows = productRows([pwyw, none], { onPage: {}, sold: null, words });
   assert.equal(rows[0].price, 'Pay what you want, from $1');
   assert.equal(rows[1].price, '');
+});
+
+test('a free product reads as Free and counts people who claimed (#365)', () => {
+  const free = item('f', {
+    variants: [
+      { id: 'v', prices: [{ id: 'p', mode: 'free', currency: 'usd' }] },
+    ],
+  });
+  const [row] = productRows([free], { onPage: {}, sold: { f: 3 }, words });
+  assert.equal(row.price, 'Free');
+  assert.equal(row.amount, 0);
+  assert.equal(row.free, true);
+  assert.equal(row.sold, 3);
 });
 
 test('sold is null for every row when the figures did not load', () => {
@@ -194,4 +215,22 @@ test('products are searched by any column, counted, filtered and sorted (#1065)'
     'Presets',
     'Wallpapers',
   ]);
+});
+
+test('a product’s sheet names the sections that take its kind (#1280)', () => {
+  const { sheet } = CREATOR_SELLING_WORDS.productsTable;
+  assert.equal(productKind('free-download'), 'free');
+  assert.equal(productKind('tip'), 'tip');
+  assert.equal(productKind('download'), 'download');
+  assert.equal(productKind(undefined), 'download');
+  assert.match(sheet.notOnPage[productKind('tip')], /Tip jar/);
+  assert.doesNotMatch(sheet.notOnPage.tip, /Featured product|Free download/);
+  assert.match(sheet.notOnPage[productKind('free-download')], /Free download/);
+  assert.doesNotMatch(sheet.notOnPage.free, /Featured product|Tip jar/);
+  assert.match(
+    sheet.notOnPage[productKind('download')],
+    /Featured product or Product in a list/
+  );
+  // A new tip says what it is, as a new free download does.
+  assert.match(sheet.kind.tip, /Tip jar/);
 });

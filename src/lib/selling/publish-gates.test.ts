@@ -7,7 +7,6 @@
 // Buildbase is stubbed through the loader's sources; every amount, id and
 // version here is made up. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +20,7 @@ import { siteStore } from '../db.ts';
 import type { SellingSources } from '../selling.ts';
 import type { LiveItem } from './gates.ts';
 import type { SellerTermsVersion } from './decisions.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const { loadSellingContext, NO_PACKS_SOLD } = await import('../selling.ts');
 const {
@@ -209,20 +209,7 @@ async function serverCheck(workspaceId = SELLS) {
 const store = () => siteStore(db, { workspaceId: SELLS });
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -371,6 +358,59 @@ const TURN_ON: Record<
   'product-empty': async () => {
     // A download whose file is still a draft: nothing for buyers yet.
     world.contents.item1 = { v1: false };
+  },
+  'free-countries': async () => {
+    // A Free download (#365) whose free item is limited to some countries.
+    world.items.item3 = {
+      ...liveItem('item3'),
+      buyerCountries: ['US'],
+      variants: [
+        {
+          id: 'v1',
+          prices: [{ id: 'p1', currency: 'usd', amount: null, mode: 'free' }],
+        },
+      ],
+    };
+    world.contents.item3 = { v1: true };
+    const block = await store().addBlock(homeId, 'lead-magnet', {
+      title: 'Made-up freebie',
+      sell: { ...SELL, itemId: 'item3' },
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
+  'tip-amounts': async () => {
+    // A Tip jar (#361) whose amount is below its tip's least: a section of
+    // its own, so the press on the first one stays clear.
+    world.items.tip1 = {
+      id: 'tip1',
+      title: 'Made-up tip',
+      typeKey: 'tip',
+      seller: { type: 'workspace', id: SELLS },
+      variants: [
+        {
+          id: 'v1',
+          prices: [
+            {
+              id: 'p1',
+              currency: 'usd',
+              amount: null,
+              mode: 'pwyw',
+              minimum: MADE_UP_AMOUNT,
+              suggested: null,
+              maximum: null,
+            },
+          ],
+        },
+      ],
+    };
+    world.contents.tip1 = { v1: true };
+    const block = await store().addBlock(homeId, 'tip-jar', {
+      sell: { itemId: 'tip1', variantId: 'v1', priceId: 'p1' },
+      amounts: [MADE_UP_AMOUNT - 1],
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
   },
   'policies-missing': async () => {
     await store().setLegal(siteId, {

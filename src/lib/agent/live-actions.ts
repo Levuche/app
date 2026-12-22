@@ -24,6 +24,7 @@ import {
   heldTool,
 } from './held.ts';
 import { siteIdInput } from './tools.ts';
+import { KEPT_VERSIONS } from '../versions-kept.ts';
 
 const NOTE_LENGTH = 200;
 
@@ -220,10 +221,18 @@ async function rollbackable(
     throw new McpToolError(`Version ${number} is already the live one.`, {
       code: 'nothing_to_change',
     });
-  if (!(await store.versions(site.id)).some((v) => v.number === number))
+  const version = (await store.versions(site.id)).find(
+    (v) => v.number === number
+  );
+  if (!version)
     throw new McpToolError(
       'No version with that number. Call list_versions for them.',
       { code: 'not_found' }
+    );
+  if (!version.canGoBack)
+    throw new McpToolError(
+      `Version ${number} is too old to go back to: only the last ${KEPT_VERSIONS} versions and the live one keep their pictures. Call list_versions for the ones with can_go_back.`,
+      { code: 'not_now' }
     );
   await refuseSellingVersions(env, site, [site.liveVersion, number]);
   return { access, number };
@@ -233,8 +242,7 @@ export const rollbackVersion: HeldAction = {
   tool: 'rollback_version',
   group: 'live',
   title: 'Make another version the live one',
-  description:
-    'Makes an earlier (or later) published version the one visitors see. The draft stays as it is. Find the numbers with list_versions.',
+  description: `Makes an earlier (or later) published version the one visitors see. The draft stays as it is. Only the last ${KEPT_VERSIONS} versions and the live one can go live again: find them with list_versions (can_go_back).`,
   properties: {
     site_id: siteIdInput,
     number: {

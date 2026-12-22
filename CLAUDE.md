@@ -6,15 +6,15 @@ account ids, emails or anyone's personal data.
 ## Start here
 
 1. Read the shared skills `levuche-skills`, then `levuche-map`. They live
-   only in `Levuche/design`: read
-   `../design/.claude/skills/<name>/SKILL.md` when design is cloned beside
-   this repo (`git -C ../design pull` if it may be old). If it isn't, clone
-   it there (`git clone https://github.com/Levuche/design ../design`) or
-   read one file with
-   `gh api repos/Levuche/design/contents/.claude/skills/<name>/SKILL.md -H "Accept: application/vnd.github.raw"`.
-   This repo's own skills are in `.claude/skills/`; if your Skill tool
-   doesn't list them, read the files.
-2. Read README "Start here", then `docs/` (AGENTS, ANALYTICS, AUTH, BRANCHES, DATABASE, DEPLOY, ROLES, SITES).
+   only in `Levuche/design`, and `.claude/shared-skills.mjs` copies them
+   into this repo's `.claude/skills/` (git-ignored) at the start of every
+   session, from `../design` when it's beside this repo or from a clone in
+   `.claude/.design-cache` (design#100). So your Skill tool lists them
+   with this repo's own. If it doesn't (a session started above the repos
+   runs no hook), run `npm run skills` and read
+   `.claude/skills/<name>/SKILL.md`. The copies are replaced on every run:
+   change a shared skill only in `Levuche/design`.
+2. Read README "Start here", then `docs/` (AGENTS, ANALYTICS, AUTH, BOTS, BRANCHES, DATABASE, DEPLOY, ROLES, SELLING, SITES).
 3. Load the skills for the job (each one's description says when).
 4. Before building any feature, load `app-roles` and plan its roles
    first (see "Roles first" below).
@@ -59,6 +59,21 @@ side menu, words that hide on phones) gets a tooltip from `Tip`
 its own. The end-to-end accessibility check and ESLint fail without it.
 Details: `app-editor-dashboard`.
 
+## Tests with every change
+
+Every pull request that changes code adds or changes a test for it, in the
+same pull request: a unit test beside the code (`*.test.ts`), an end-to-end
+spec in `e2e/` for a screen or a flow (desktop and phone, with the
+accessibility and layout checks), and a read-only spec in `e2e/deployed/`
+for anything that must still work after each deploy. A fix starts with a
+test that fails before it. Money, sign-in, roles and deletes are tested for
+success, bad input, a refused role, a dependency down and a duplicate
+request. Never skip, loosen or delete a test to get green. Fill the "Tests"
+part of the pull request with each check as PASS, FAIL or NOT RUN (with the
+reason); CI refuses a code change with no test unless "No test needed:" is
+ticked with a reason. Details: the shared skill `testing`, and for selling
+`levuche-selling`.
+
 ## This repo's own skills
 
 | Skill                  | Use it for                                                                        |
@@ -72,7 +87,7 @@ Details: `app-editor-dashboard`.
 Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
 `levuche-brand`, `levuche-design-system`, `levuche-release`,
 `levuche-new-section`,
-`levuche-live-check`, `levuche-ui-review`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
+`levuche-live-check`, `levuche-ui-review`, `levuche-design-sense`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
 `github`, `stripe-checkout`, `google-analytics`, `nextjs`, `testing`.
 
 ## Before you push

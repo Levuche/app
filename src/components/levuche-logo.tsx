@@ -87,3 +87,17 @@ export function LevucheLogo() {
     </p>
   );
 }
+
+/**
+ * The logo as a link out of the app, for the sign-in screen (#693): a
+ * signed-out visitor goes to levuche.com from it, as from the site's header.
+ */
+export function LevucheLogoLink({ href }: { href: string }) {
+  return (
+    <p className="m-0">
+      <a href={href} className={logoClasses()} data-levuche-logo="">
+        <LevucheLogoMark />
+      </a>
+    </p>
+  );
+}

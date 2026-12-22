@@ -92,7 +92,26 @@ agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
 `0049_affiliate_badge.sql` for `affiliate_codes`, each person's own Levuche
 affiliate code as Buildbase last gave it, and `sites.badge_ref`, the owner's
-code the live badge carries:
+code the live badge carries, and `0051_copied_from.sql` for
+`sites.copied_from` and `copied_by`, the permanent showcase a page is a
+quick copy of and who made it, so a second "Make a page like this" opens
+the same copy (#1110, `setCopiedFrom`, `ownCopyOf`), and
+`0052_move_tickets.sql` for `move_tickets`, a guest's one-time ticket to
+move their page into the account they already have: the SHA-256 of the
+secret the cookie holds, the guest's and page's ids, 30 minutes to use it,
+and who used it and where the page went (#1112, `src/lib/move-ticket.ts`),
+and `0053_guest_cleanup.sql` for `sites.guest_owner`, the Buildbase id of
+the guest who made a page, so the pages an idle guest leaves behind are
+freed when Buildbase removes them (#1113, `src/lib/guest-cleanup.ts`); it
+also rebuilds `billing_events` to allow the outcome `freed` and keep
+`user_id`, the account an account event names, and
+`0054_agent_footer_changes.sql`, which makes `agent_changes` again so an
+AI agent's change to the site's own footer has a kind of its own,
+`footer`, and no longer counts as a policy link change (#1171), and
+`0055_selling_events.sql` for `selling_events`, Buildbase's order, payout
+and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)),
+and `0056_tip_messages.sql` for `tip_messages`, a fan's optional private
+message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`):
 
 | Table                | One row per                                                                                                                                                                                                                                                                                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,6 +119,7 @@ code the live badge carries:
 | `sites`              | creator site (one per Buildbase workspace): status, live version, its policy links                                                                                                                                                                                                                                                       |
 | `showcase_links`     | share link of a showcase page (#565): token SHA-256, the token (0039, shown again to the team), who made it, when it ends (never since 0041; one per showcase)                                                                                                                                                                           |
 | `showcase_claims`    | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                                                                                                                                                                                                  |
+| `move_tickets`       | guest's ticket to move their page into the account they already have (#1112): the secret's SHA-256, the guest, the page, its workspace, 30 minutes, used once                                                                                                                                                                            |
 | `leads`              | creator the Levuche team researches (0040): name, niche, status and why, priority, research batch, last contacted, its page (`site_id`, one lead per page) and the showcase check (0042)                                                                                                                                                 |
 | `lead_accounts`      | social account of a lead: platform + normalized handle (unique), profile link, followers and where from                                                                                                                                                                                                                                  |
 | `lead_events`        | change to a lead: what, from, to, who, person or agent or system (0042: claimed and expired from the showcase; pages, showcases and share links, never a token); append-only, goes only with its lead                                                                                                                                    |
@@ -108,7 +128,7 @@ code the live badge carries:
 | `pages`              | page of a site's draft: address, title, order, home, hidden, removed at next publish                                                                                                                                                                                                                                                     |
 | `blocks`             | block on a page: its @levuche/ui type, settings and reading order                                                                                                                                                                                                                                                                        |
 | `layouts`            | page and screen (phone, tablet, desktop): where each block sits on the grid                                                                                                                                                                                                                                                              |
-| `versions`           | publish: the whole site as published, with a note, who published it and when                                                                                                                                                                                                                                                             |
+| `versions`           | publish: the whole site as published, with a note, who published it and when, and the @levuche/ui it went out with (`ui_version`, 0057, #1177)                                                                                                                                                                                           |
 | `reports`            | visitor's report: reason, details and a copy of the live version at that moment                                                                                                                                                                                                                                                          |
 | `moderation_log`     | pause, unpause, closed reports or creator's appeal: who, when and why                                                                                                                                                                                                                                                                    |
 | `files`              | uploaded picture: its site, type, size in bytes and pixels; the bytes are in R2                                                                                                                                                                                                                                                          |
@@ -121,7 +141,7 @@ code the live badge carries:
 | `short_links`        | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                                                                                                                                                                                                                              |
 | `report_alerts`      | reported site and UTC day the team was emailed about; cleared after a week                                                                                                                                                                                                                                                               |
 | `agent_revocations`  | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                                                                                                                                                                                                          |
-| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015)                                                                                                                                                                                                             |
+| `agent_changes`      | a section an AI agent added, changed or removed, a page it reordered or laid out, the design, sharing or policy links (0015), or the site's own footer (0054)                                                                                                                                                                            |
 | `draft_saves`        | site and part of its draft (a section, the design, the footer, a short link…): who last saved it, by hand, through an AI agent or by the link-card refresh, and when                                                                                                                                                                     |
 | `discarded_drafts`   | site: the draft as it was when all or one part of its changes was last discarded (#1061, #1062); put back only while `draft_changed_at` is what the discard left and `live_version` is still live                                                                                                                                        |
 | `agent_uploads`      | site and request key: the picture an agent's upload_picture kept                                                                                                                                                                                                                                                                         |
@@ -131,13 +151,15 @@ code the live badge carries:
 | `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash, the agent's request it came from (0043); insert-only                                                                                                                                                                       |
 | `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                                                                                                                                                                                                  |
+| `tip_messages`       | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                                                                                                                                                    |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                                                                                                                                                             |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                                                                                                                                                                  |
 | `link_card_reads`    | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                                                                                                                                                    |
 | `affiliate_codes`    | signed-in person (Buildbase user id): their active Levuche affiliate code, or none, as read from Buildbase with their own session, and when                                                                                                                                                                                              |
 | `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                                                                                                                                                    |
-| `billing_events`     | Buildbase billing event, by its id: name, workspace, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282)                                                                                                                                                                                       |
+| `billing_events`     | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                                                                                                                                                             |
+| `selling_events`     | Buildbase selling event by its id: name, time, site, order, payout or seller id, one word of state, whether a page matched; never the buyer; replays change nothing; insert-only (#351)                                                                                                                                                  |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
 the creator, or by Levuche when Buildbase took its payment back:
@@ -203,6 +225,18 @@ first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
 
+`tip_messages` (0056) is the one place selling keeps something a buyer
+wrote: the optional message a fan leaves with a tip on `/buy`, up to 300
+characters, by Buildbase order id. The buy page writes it only after
+Buildbase answered the checkout with an order; nothing else writes it. Only
+Selling > Orders reads it, for someone who may see the page's sales
+(`seeSales`), and shows it only beside an order Buildbase says is paid now,
+so a refund hides it. It is never on the live page, in a log, in analytics
+or in any AI agent's tool. It is not a record: purging a deleted site
+deletes its rows. A buyer's erasure request is handled by hand for now, by
+deleting their row by order id, because Buildbase's guest erasure doesn't
+say which orders it erased.
+
 `page_stats_daily` holds one row per site, UTC day, kind (`view`,
 `click`, `link`), dimension (`total`, or one of `DIMENSIONS` in
 `src/lib/page-stats.ts`) and value, with its count: the top 50 values a
@@ -254,6 +288,13 @@ another's rows, blocks and versions included (`addBlock`, `updateBlock`,
 `moveBlock` and `removeBlock` keep a page's block positions numbered 0, 1,
 2…).
 
+The database tests don't apply the migrations themselves: `npm test` first
+applies them once into a template local D1 (`src/test/d1.ts`, kept in the
+system temp dir and named by a hash of `migrations/`, `wrangler.jsonc` and
+the Wrangler version), and each test file copies it with
+`migratedD1(dir)` before `getPlatformProxy`. A new D1 test does the same.
+A changed migration makes a new template by itself.
+
 ## Changing the tables
 
 1. Add a migration, never edit one that has been applied:
@@ -297,6 +338,37 @@ levuche.com account (`npx wrangler login`):
 
 3. Keep the "previous bookmark" it prints. Restoring with
    `--bookmark=<that bookmark>` undoes the restore.
+
+### Nightly backups (#560)
+
+Every night at 21:30 UTC the **Database backup** workflow
+(`.github/workflows/backup.yml`, `scripts/backup-database.mjs`) exports
+production's and dev's database, checks the export (`backupProblems` in
+`src/lib/backup-check.ts`: the main tables are there, and no table lost
+more than half its rows since the night before) and puts it, gzipped, at
+`<production|dev>/<time>.sql.gz` in the private R2 bucket named by the
+`BACKUP_BUCKET` repository variable. `<production|dev>/latest.json` names
+the newest good copy and its row counts. A failed check fails the run and
+keeps the copy, but leaves `latest.json` on the last good one.
+
+Owner setup, once: create a private R2 bucket (no public access, no
+custom domain), add a lifecycle rule that deletes objects after the
+number of days to keep, give the `CLOUDFLARE_API_TOKEN` secret D1 read
+and R2 write on that bucket, and set `BACKUP_BUCKET` to its name. Until
+then the workflow says so and backs up nothing.
+
+To restore from a nightly copy, on dev first:
+
+```sh
+npx wrangler r2 object get <bucket>/production/<time>.sql.gz --remote --file=backup.sql.gz
+gunzip backup.sql.gz
+npx wrangler d1 execute levuche-app-dev --remote --file=backup.sql
+```
+
+`d1 execute` adds to what's there, so restore into an empty database:
+make one with `npx wrangler d1 create`, restore into it, compare its row
+counts with `latest.json`, then point the Worker's `database_id` at it or
+copy the rows you need. Delete the downloaded files when done.
 
 For a copy outside Cloudflare, export the database:
 

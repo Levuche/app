@@ -9,6 +9,7 @@
 import type { ScopedActions } from '@buildbase/sdk';
 import { defineMcpTool, McpToolError } from '@buildbase/sdk/mcp';
 import { buildbase } from '../buildbase-config.ts';
+import { shownEmail } from '../guest.ts';
 import { siteAddress } from '../handle.ts';
 import type { Actor } from '../ops/access.ts';
 import {
@@ -120,7 +121,8 @@ async function teammates(
     return {
       user_id: id,
       name: user?.name || null,
-      email: user?.email || null,
+      // A guest's address is a placeholder (#1109), never shown.
+      email: shownEmail(user) || null,
       role: row.role,
       is_owner: id === ownerId,
       is_you: id === actor.userId,

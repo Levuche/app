@@ -159,6 +159,13 @@ const PLAYERS: Record<
     label: 'Deezer player',
     hint: 'Plays in your page',
   },
+  // ui 0.30.0 (#1245): an album, a song or a playlist. An artist's page
+  // and a podcast have no player, so they stay a plain link.
+  amazonmusic: {
+    type: 'amazon-music-embed',
+    label: 'Amazon Music player',
+    hint: 'Plays in your page',
+  },
   tiktok: {
     type: 'tiktok-video',
     label: 'TikTok video',

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cn } from '@levuche/kit';
 import { billingEventLog, OUTCOME_WORDS } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import {
@@ -43,6 +44,14 @@ import { requireStaff } from '@/lib/staff-session';
 import { allowSelling, close, pause, setSelling, unpause } from './actions';
 
 export const metadata: Metadata = { title: 'Reports and pauses' };
+
+/**
+ * A button whose words carry a page's address, which can run to 30
+ * letters: it wraps inside the card instead of running wider than a phone
+ * (a 390 px screen then scrolled sideways and covered the tab bar).
+ */
+const namedButton =
+  'h-auto min-h-app-control max-w-full py-1.5 text-start whitespace-normal [overflow-wrap:anywhere]';
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -172,6 +181,9 @@ export default async function StaffPage({ searchParams }: Props) {
           <Link href="/staff/stats" className={link}>
             Growth
           </Link>
+          <Link href="/staff/cost" className={link}>
+            Running cost
+          </Link>
         </div>
       </div>
       <p role="status" className="m-0 font-semibold empty:hidden">
@@ -273,7 +285,10 @@ export default async function StaffPage({ searchParams }: Props) {
                 </div>
                 <button
                   type="submit"
-                  className={buttonClasses('primary', 'self-start')}
+                  className={buttonClasses(
+                    'primary',
+                    cn('self-start', namedButton)
+                  )}
                 >
                   Pause {site.handle}
                 </button>
@@ -360,7 +375,10 @@ export default async function StaffPage({ searchParams }: Props) {
                 </div>
                 <button
                   type="submit"
-                  className={buttonClasses('outline', 'self-start')}
+                  className={buttonClasses(
+                    'outline',
+                    cn('self-start', namedButton)
+                  )}
                 >
                   Unpause {site.handle}
                 </button>
@@ -421,7 +439,10 @@ export default async function StaffPage({ searchParams }: Props) {
                     </span>
                     <input type="hidden" name="siteId" value={site.id} />
                     <input type="hidden" name="allowed" value="1" />
-                    <button type="submit" className={buttonClasses('outline')}>
+                    <button
+                      type="submit"
+                      className={buttonClasses('outline', namedButton)}
+                    >
                       {SELLING.off.turnOn(site.handle)}
                     </button>
                   </form>

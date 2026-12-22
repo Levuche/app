@@ -12,13 +12,21 @@ it (see [Working as a team](team.md)).
    don't see yet, **Review and publish** on **Home** opens it too.
 2. If anything needs a fix, it's listed with a **Fix** button that opens
    that section. Fix it, then choose **Publish** again.
-3. The first time, [buy your page](#buy-your-page).
-4. Add a note about what changed if you like. It shows in your
+3. If your page began as a copy of an example, **Still from an example**
+   lists the sections that still hold the example's made-up links (they go
+   to example.com) or sample pictures. Visitors would see them as yours, so
+   choose **Change** beside a section to open it and put in your own. It's
+   a reminder: you can publish anyway if you mean to keep something.
+4. The first time, [buy your page](#buy-your-page).
+5. Add a note about what changed if you like. It shows in your
    [versions](versions.md).
 
 ![The Publish screen, with Your draft, the note My first page and the Publish button](pictures/publishing-publish.png)
 
-5. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
+On a wide screen, **Your page** beside it shows your draft as it looks on a
+phone, so you see what you're about to put live.
+
+6. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
    new version, with your link to copy or share.
 
 Each time you publish, the page your visitors see is replaced with your

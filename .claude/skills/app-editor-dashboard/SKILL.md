@@ -159,20 +159,45 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   alone, so creator previews inherit what they did. Screens keep their
   own `<main>` and `h1` until their own redesign step.
 - Simple pages (sign in, errors, 404): `PageShell`, centred `max-w-form`.
-- The sign-in screen's button (`sign-in.tsx`) is off while the browser asks
-  Buildbase about a session, and reads "Signing in…" only once signing in
-  has started. Both words sit in one grid cell (the longer one invisible),
-  so the button keeps one width. Anything that waits on sign-in or loaded
+- The app has a web app manifest (#695), so a phone can add it to its
+  home screen: `public/site.webmanifest` and the four `icon-*.png` beside
+  it are copies of `Levuche/design` `brand/favicon/` (copy again when the
+  brand's change, never redraw), linked by `metadata.manifest` in
+  `src/app/layout.tsx`. `web-manifest.test.ts` checks every listed icon is
+  there at its size; `e2e/app.spec.ts` reads it signed out. No service
+  worker: the app doesn't work offline and says nothing that suggests it.
+- The sign-in screen's button (`sign-in.tsx`) is **never off** while the
+  browser asks Buildbase about a session (#690: it sat dead for seconds):
+  a press then is kept (`pending` ref) and signing in starts once the
+  answer is "no session"; it is off and reads "Signing in…" only once
+  signing in has started or a press is kept. Both words sit in one grid
+  cell (the longer one invisible), so the button keeps one width. The
+  screen says how sign-in works (`[data-sign-in-how]`: a one-time code by
+  email, no password, as levuche.com/security says), and its logo is a
+  link to levuche.com (`PageShell logoHref`, `LevucheLogoLink`, #693); the
+  other simple pages keep the logo with no link. Anything that waits on sign-in or loaded
   data holds its final size meanwhile (`levuche-design-system`, Components).
   The header is a fixed `h-14`, so the switcher's label settling never
   moves the rest.
+- Guests (#1108, docs/AUTH.md Guests): a session may be a guest that came
+  through Buildbase's Continue as guest. The shell shows the guest banner
+  and Save my page in place of Sign out (`guest-banner.tsx`,
+  `account-menu.tsx`); a new screen that names the person uses
+  `shownName`/`shownEmail`, and a new way to buy keeps the email step
+  first. The creator guide is docs/help/guest.md.
 - On a phone (below `sm`) the account button is a person mark (`UserIcon`)
   with the name kept for screen readers (`max-sm:sr-only`), and the
   header's right side is `shrink-0`: a name beside the switcher overlapped
   it (#516). `e2e/sites.spec.ts` "the top bar fits" checks no two header
   controls overlap, on every project.
-- The page switcher (`site-switcher.tsx`) draws nothing once the list loads
-  for someone with no pages. Tests run in parallel and in any order, so a
+- The page switcher (`site-switcher.tsx`) draws its own slot
+  (`[data-site-switcher]`, the classes the shell used to put round it) and
+  **keeps its room but stays out of sight** (`[data-switcher-held]`,
+  `[&>*]:invisible`, so it can't be pressed, tabbed to or read out) until
+  there is a page to switch to: before the list loads only an open page
+  says so, after it the list does. It used to show "Your pages" for a
+  moment and then go, and the side menu moved up (#688). Don't return
+  null there again. Tests run in parallel and in any order, so a
   test that needs the switcher makes its own creator and page
   (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
   from another test (the side-menu fold test failed this way in Dec 2026).
@@ -477,6 +502,11 @@ button per screen.
   every place shows whole at 360 px with nothing scrolling sideways, and
   `e2e/buy.spec.ts` Sales on a page that sells. Add a place only when a
   screen is used weekly; rarer things go in Settings. No "Back to" links.
+- Levuche's own **Terms** and **Privacy** links live at the foot of the
+  account menu (`[data-account-legal]`, #699), on this environment's
+  website (`websiteUrl`) in a new tab. The app has no footer, so don't
+  add one for them; Help, Chat with us and Service status are already in
+  the menus. A page's paid status on Home is a separate, open question.
 - "Make another page" is in the account menu (`AccountMenu`), not on a
   page's screens. **AI agents** (the app's `/agents` screen, which opens
   Buildbase's Connected agents screen for disconnecting, only when
@@ -502,7 +532,10 @@ viewers included; the CSV too. Server-drawn, no client script.
   rest read Analytics Engine, falling back to D1 with `answer.history`.
 - `stats-view.tsx`: range links (`[data-stats-range]`, `data-range`,
   `aria-current`), top numbers (`[data-stats-top] [data-stat=views|clicks|rate]`
-  with `[data-value]`, `[data-change]` "+25% on the 30 days before"),
+  with `[data-value]`, `[data-change]` from `changeWords` in
+  `stats-words.ts`: "up 25% from the 30 days before", "down 10% from…",
+  "same as…", "none in the 30 days before" when the range before had
+  nothing, #708),
   `ViewsChart`, ranked lists (`[data-stats-list=<id>] [data-row=<value>]`,
   ten then "Show all"), the links table (`[data-link-row=<key>]`, short
   links as `go/<name>` with a badge and their channels), own visits
@@ -547,7 +580,16 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   address (`readAnswerQuery`, `section=` still read from older links),
   builds the shared query (`tableQueryOf`) and links (`answerQuery`, which
   is `tableHref`), and names sections (`sectionNames`: block label, then
-  its title; numbered when two read the same; `Removed section` once gone).
+  its title; numbered when two read the same). A section taken off the
+  page keeps its name with "(removed)" (#703): `answerSections` in
+  `forms.ts` reads its kind and title from the newest published version an
+  answer to it came from (`form_answers.version`, `versions.snapshot`), so
+  no column was added; `Removed section` only when that version has no
+  such section. The tick box's `aria-label` says when it was sent with
+  `useLocalTimeWords` (`local-time.tsx`), the creator's own time as the
+  card shows, never `toUTCString()`. The contact form's own questions are
+  stored as "Name", "Email", "Message" by the Worker; a Form section's
+  questions keep the words the creator gave them.
   20 a page (`ANSWERS_PER_PAGE`, the shared default); past the last page
   redirects to it. Answers stay cards, not table rows: every form asks
   different questions.
@@ -716,6 +758,15 @@ so Home still draws when stats can't be read.
 - A Link that opens a slow screen (the shell's places, first steps) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
+- Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,
+  owner and admins only (`allows('seeSales')`; money notices, docs/ROLES.md):
+  `section[data-selling-notice="dispute"]` "A buyer disputed an order"
+  (link "See your orders", `/selling/orders`) and
+  `section[data-selling-notice="payout-failed"]` "Stripe couldn’t pay you
+  out" (link "See your payouts", `/selling/payouts`), words in
+  `CREATOR_SELLING_WORDS.homeNotices`. Read by `sellingNotices`
+  (`src/lib/selling-events.ts`) from Buildbase's events; a failed read
+  draws Home without them. e2e: `selling-events.spec.ts`.
 - Seller terms change card (#198, `terms-change.tsx`), editors only, first
   in the left column: `section[data-terms-change=<version>]` "Seller terms
   change on [date]" (after the date "Seller terms changed on [date]"), a
@@ -846,8 +897,10 @@ so Home still draws when stats can't be read.
   `settings?open=<row>#<row>` first (roles.spec's leave test waited 30 s
   for "Leave this page" in the closed Team row and broke `dev` after #493).
 - `SiteSettingButton` (`site-switcher.tsx`) is an outline button that opens
-  a Buildbase settings tab ('general', 'users', 'subscription'), disabled
-  until Buildbase's current workspace is this site. Don't redesign those
+  a Buildbase settings tab ('general', 'users', 'subscription'). It is
+  never disabled (#702, it read as switched off while Buildbase loaded): a
+  press before Buildbase's current workspace is this site is kept
+  (`aria-busy`) and opens the tab once it is. Don't redesign those
   screens.
 - Settings actions revalidate with `revalidatePath(path, 'layout')`, and a
   row's `<details>` stays open across the re-render because `open` doesn't
@@ -856,7 +909,10 @@ so Home still draws when stats can't be read.
 ## Own domain (`/sites/[workspaceId]/domain`, #591)
 
 A screen of its own under the Settings tab (owner's ask, 8 Dec 2026),
-opened from Settings' "Your own domain" row and Home's lapsed notice.
+opened from Settings' "Your own domain" row and Home's lapsed notice. That
+row says the yearly price too ("…for $X a year", `[data-domain-price]`,
+`priceWords(domainOffer(offers))`, #704) where own domains are open and
+Buildbase lists the offer, and "as a yearly extra" where it doesn't.
 States (`data-domain-state`): `not-bought`, `no-domain`, `checking`,
 `pointing`, `live`, `lapsed`. Buy and Renew use `BuyForm` with `feature="domain"`
 (`buy`), which returns to `?done=paid|not-paid|...`; Add, Check again and
@@ -927,6 +983,21 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   one pages read. Keep such state on `globalThis` under a `Symbol.for` key,
   as `src/lib/session-memo.ts` does; e2e caught it in auth.spec ("signing
   out ends the session on levuche.com too").
+- **A remembered guest** (Dec 2026, #1111): the profile memo kept a guest's
+  answer for 30 seconds after they gave an email, so the checkout still saw
+  a guest and sent them back to Save my page. `getUser` never remembers a
+  guest (`sessionMemo`'s `keep`); anything that changes who someone is
+  must not be read from the memo. e2e caught it in guest.spec.
+- **The stand-in's sign-in races the test** (Dec 2026, #1114): in e2e the
+  mock Buildbase's `/hosted` page sends the browser straight back signed in
+  as `e2e-session`. A step that ends in the app's own sign-in (Save my
+  page, Sign in and keep this page) then races the test's `signInAs`, and
+  `/move` runs twice (`/?moved=missing`). Block it first, as a person
+  would wait at sign-in: `page.route(`${MOCK}/hosted**`, (r) => r.abort())`.
+- **Long showcase tests** (Dec 2026): the quick copy added wrangler d1 reads
+  to showcase.spec's permanent test, which went past 30 s on CI. Give such a
+  test `test.setTimeout(60_000)`, and after a staff confirm wait for its
+  status text before checking the row or leaving the page.
 - **Saving too fast** (scale check, Dec 2026): `siteAction` asks
   `SAVE_LIMITER` (120 saves a minute per person, in `wrangler.jsonc`;
   `savesUsedUp` in `src/lib/limiters.ts`, which lets the save through if
@@ -965,7 +1036,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   A section's Edit on the page and a setting picked there (`showSettings`,
   `picked`) switch back to Sections, or nothing shows from Design. The
   switch swaps the section list for `edit/design-panel.tsx` (h2 "Design"; the h2 "Sections" only shows on its
-  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`), two
+  tab). It picks a look (`[data-look]` tiles over `SITE_LOOK_NAMES`; a
+  page with an example's theme has **no** look, the 22 example themes
+  being none of the six, so under the hint `[data-design-no-look]` says
+  "None of these is picked: your page has the <name> theme from an
+  example" from `exampleThemeOn(design)` in `example-start.ts`, which
+  matches on the theme's main colours, or "colours of its own" when none
+  matches; never tick a look the page doesn't have, #701), two
   colours ("Buttons and links", "Page background"), a page background
   (`[data-page-backgrounds]`, `PAGE_BACKGROUNDS`: Plain, Glow, Fade, Two
   colours, Dots, Grid, Stars, and "Where the glow starts" for a glow, "Which way
@@ -1036,8 +1113,8 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
   `withFont` still maps an old preset onto the pair (a pair sets
-  `headingFont`, a single font removes it). Words set apart (the Gui
-  Paulino rebuild) take their own font (`highlightFont`, the "Words set
+  `headingFont`, a single font removes it). Words set apart (the reference
+  page rebuild) take their own font (`highlightFont`, the "Words set
   apart" select, `withHighlightFont`, null: they follow the headings) and
   colour (`highlightColor`, `HighlightColorField` under the page colours,
   `withHighlightColor`). A colour that fails `highlightColorProblem` (ui's
@@ -1217,7 +1294,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 
 - Brand (`brand/page.tsx`, `brand/brand-screen.tsx`): the logo (the
   site's Buildbase picture, `site.image`, changed through
-  `SiteSettingButton tab="general"`), then the editor's own `DesignPanel`
+  `SiteSettingButton tab="general"`; with none, the bubble shows
+  `initials(name)` and the words say "the first letters of its name", as
+  the page does, #702), then the editor's own `DesignPanel`
   beside the overview's `PagePreview`, saving through `saveDesign` (after
   700 ms, as the editor) and `savePageFrame`; its status line is
   `[data-brand-saving]`. Both screens share the draft theme, so a change on
@@ -1287,8 +1366,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     props at its place, open. Profile is open on load and a restored or
     added section opens, so a test that clicks its button **closes** it:
     check `aria-expanded` instead. Then one dashed "Add a section" button.
-  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (lg only: a phone
-    shows the phone preview), preview at phone 390, tablet 820, desktop
+  - Right (`flex-1 lg:sticky lg:top-4`): screen switch (on every
+    editor width since #1188: on a phone or tablet the bigger screens zoom
+    to fit, like on a computer), preview at phone 390, tablet 820, desktop
     1200, scrolls inside `lg:max-h-[calc(100dvh-7rem)]`. A tablet or
     computer page (`[data-preview-page]`) is laid out at that true width
     and CSS-`zoom`ed down to fit the room (`fit`, kept by a
@@ -1329,8 +1409,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     search and the "Groups" buttons (`aria-pressed`, `[data-section-group]`)
     in a sticky top, a `role="status"` count ("55 sections", "8 sections in
     Trust", "No sections match …"), then rows (`[data-section=<type>]`):
-    a picture slot (`[data-section-preview]`, a group icon until real
-    previews come), the name and a line on what it's for. With All and no
+    a small drawing of the section (`[data-section-preview]` holding
+    `SectionDrawing`, `[data-section-drawing=<type>]`, #705), the name and
+    a line on what it's for. The drawings are data in
+    `src/lib/section-drawings.ts`: a few marks (bar, box, dot, ring, line,
+    shape; `ink` for what the section is about, `soft` for the rest) on a
+    32 by 24 board, drawn in `currentColor` so they follow light and dark.
+    **A new section needs its drawing there**: `section-drawings.test.ts`
+    fails when a listed section (paid packs and selling included) has
+    none, when two are alike or when a mark leaves the board, so a ui bump
+    that adds a section fails until it's drawn. Look at a new one before
+    committing: render the marks to a PNG with `sharp` (it's in
+    `node_modules`) at 1.5 times, on a light and a dark tile. With All and no
     search the list is headed by group (h3). A button's name is its name and
     line ("Text Paragraphs and lists, …"), so e2e clicks
     `[data-section=…]`. A pick adds at the end and opens it. The frame's
@@ -1410,8 +1500,18 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `GALLERY`; `section-help.test.ts` fails for an offered section with no
   page, so add the website page first. Its `aria-label` starts with the
   visible words, or axe's label-content-name-mismatch fails the editor e2e.
-- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (28, in panel
-  order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
+- Taking a section out of Add a section (#1178): offered and drawn are
+  separate. Move the type from `EDITOR_BLOCKS` or `LINK_BLOCKS` into
+  `RETIRED_BLOCKS` with its label, never just delete it. `blockPanel` (and
+  so `readyProps`, the live page and the editor's panel) goes by
+  `isSavedBlock`, offered or retired, while adding (Add a section, Paste,
+  `add_section`) still goes by `isEditorBlock`. A type with neither is left
+  off every live page that has it, without a word.
+  `retired-sections.test.ts` keeps `EVER_SAVED`, every type ever saved, and
+  fails when one loses its panel; add a new type there when it's first
+  offered. ui must keep drawing a retired type too.
+- Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (46 on 18 Dec
+  2026, #1193; count the list, not this number; in panel order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
   `group`, named in `SECTION_GROUPS`: Profile, Links, Offers, Pictures and
   video, Text, Trust, Contact, Places and codes), and `findSections` (word
@@ -1450,15 +1550,79 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   name, line ("One product with a Buy button", PackLockFlow) and group
   label come from `src/lib/selling-copy.ts` (below). The kill switch never
   hides them; it only stops orders.
+  Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
+  third selling section. Its picker takes only items of type `tip`
+  (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
+  (`BUYER_CHOOSES_TYPES`: a tip has no fixed price). Its preset
+  `amounts` (minor units, `src/lib/selling/tips.ts`) must fit the
+  product's least and most. Creators type them as fans read them (#1280):
+  the editor's `MoneyFields` context (`src/components/settings/money.tsx`,
+  given by `moneyFor` in `page-editor.tsx` with the picked product's
+  currency) makes `ListControl` draw each one as a `MoneyControl` that
+  shows `presetTyped` ("3", "2.50", "500" for jpy) and saves
+  `presetFromTyped` in minor units, with the app's help in place of ui's
+  "In cents" line; agents still send minor units: the gate `tip-amounts` ("Needs a fix") and
+  the sale card's `missing: 'tip-amounts'` both use `presetsFit`. In the
+  editor the jar is drawn with `PRODUCT_CURRENCY_SHOWN` (injected by
+  `page-editor.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
+  its amount form with no Buy link. Products gets a "New tip" button only
+  where the page's sections take a tip, and a "New free download"
+  (`data-products-new-free`) only where Buildbase has the `free-download`
+  type: an item's type never changes, so the product sheet hands
+  Buildbase's `ItemEditor` the type through `formTypeOf`
+  (`src/lib/selling/download-files.ts`), which offers a download only fixed
+  or pay what you want and a free download only free (a mode the item
+  already has stays, so its price still shows). A price its type can't
+  take (`crossedPrice`: a download made free before free downloads had
+  their own type) gets the sheet's `crossed` line; otherwise `kind` says
+  which kind it is, a tip included (`productKind`, #1280), and "On your
+  page" names only the sections that take that kind (`notOnPage.download`,
+  `.free`, `.tip`). Buildbase's form leaves a free download's per-buyer
+  limit empty, so the sheet saves a free download with none once more
+  with `perBuyerLimit: 1` after each create or save (`withFreeLimit`,
+  `useSaveItem`; docs/SELLING.md, #1279); one made before gets it on its
+  next Save. The table shows only loading rows before its first answer:
+  `TablePagination loading` hides "No products" under them (#1280). Selling > Orders shows a fan's
+  private tip message (`tip_messages`, `tipMessageStore`) in the order
+  sheet (`data-order-message`) only while the order is `paid`
+  (`tipMessagesShown`); refunded and disputed orders hide it.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
-  old price, saving line, checkout elsewhere). At its top, `ProductPicker`
-  (`product-picker.tsx`, `data-product-picker`: owners-pick, loading,
+  old price, saving line, checkout elsewhere). At its top, `SellingPanel`
+  (`selling-panel.tsx`, #1280) reads the product list and the sale card in
+  one server action, `readSellingPanel`, side by side: two server actions
+  from one page run one after the other, so reading them apart showed
+  "Getting your products…" twice for about ten seconds and the sale card's
+  line stayed under the picker. One loading line (`data-product-picker=
+"loading"`) shows until both are in; after a new pick the card reads its
+  own (`readSaleCard`, "Checking this product…"). `ProductPicker`
+  (`product-picker.tsx`, `data-product-picker`: owners-pick,
   cant-check with Try again, none with Start selling, list) lists the
-  page's own products from Buildbase (`listProducts`, reading
+  page's own products from Buildbase (`listProducts`/`productsFor`, reading
   `workspaces.items.list` through `SellingSources.items`, filtered by
   `pageProducts` in `src/lib/selling/products.ts`: this workspace's,
-  of a type in `SECTION_ITEM_TYPES`, with a fixed price above 0). Picking
+  of a type in `SECTION_ITEM_TYPES`, with a price mode the section takes
+  in `SECTION_PRICE_MODES`: Featured product and Product in a list a
+  fixed price above 0 or pay what you want, Free download (`lead-magnet`,
+  #365) only a free price, and never a free item limited to some
+  countries, `pickRefusal`). A free product is its own Buildbase type,
+  `free-download` (`FREE_DOWNLOAD_TYPE`, priced free only, no buyer-country
+  list, since the `download` type keeps one and Buildbase refuses a free
+  claim under it); a Free download takes `free-download` and still
+  `download`. A picked product the list can't offer (a
+  draft an agent picked with `pick_product`, or one off sale) still shows
+  as a disabled option, by its name and why (`data-product-unlisted`,
+  `picker.unlisted`: "… · a draft, not on sale"): `productsFor` (in
+  `readSellingPanel`, and `listProducts`) takes the picked id and, only
+  when the list can't offer it, reads that one item as its seller (`buildbaseSellerItems`
+  `get`, `unlistedProduct`), and falls back to "A product that isn't on
+  sale" when the read fails. It used to show the bare word "Product"
+  (#1039). On Publish the same case is the `product-gone` line, worded to
+  be true for a product never put on sale too ("isn't on sale. Publish it
+  in Selling, under Products, or pick another"), not "any more". A Free download's card says "Free. No fee."
+  (`SaleSplit` `split.free`), links the Seller terms at `#free` and has
+  no payout line; the Products table counts its claims as "people
+  claimed", never subscribers. Picking
   one runs `pickProduct` in the block's save queue: owner and admins only
   (`siteAction('sell')` plus `SITE_EDIT`; the page passes `canSell`, an
   editor reads who picks), the item read again from Buildbase, `sell`
@@ -1469,8 +1633,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   yet", "· added by your assistant" for ids in `addedByAgents`,
   `data-sale-note`) until a product is picked, and `pageBlocks` draws it
   only in the editor, with the picked product's price
-  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet": live pages, the
-  preview and preview links leave it out until #189 and #190.
+  (`PRODUCT_PRICE_SHOWN`, locked) or "Not on sale yet", and on a live page
+  while on sale. `PagePreview` (Home, Publish, Brand) draws every selling
+  section too (`pageBlocks(…, { preview: true, sales })`, #1280): before,
+  a page of a profile and selling sections previewed as the profile alone.
+  Home and Publish pass the live version's pinned presses
+  (`previewSales`), so those read at their prices; the rest "Not on sale
+  yet". Preview links leave them out until on sale.
   Under the picker, `SaleCard` (`sale-card.tsx`, keyed by the picked item,
   `data-sale-card`: loading, missing, ready, confirmed, stale) is the sale
   card (#189, SaleCardFlow version B, the owner's pick): `readSaleCard`
@@ -1802,7 +1971,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   agent's change, checked against the section as it will be
   (`sectionRuledSettings`: changing a Message card's channel alone checks
   the number already there). A new section whose link ui parses needs a
-  `PLAYERS` entry or a rule in `sectionFieldProblem`. `PLAYERS` in
+  `PLAYERS` entry or a rule in `sectionFieldProblem`, and a player whose
+  frame loads from a new site needs that site in `EDITOR_PLAYER_ORIGINS`
+  (`src/lib/editor-players.ts`), the app CSP's `frame-src`, or play is
+  blocked in the editor on app.levuche.com (#1191);
+  `editor-players.test.ts` fails until it's there. `PLAYERS` in
   `paste-link.ts` is a `Record<EmbedService, …>`, so each service ui adds
   to `EMBED_SERVICES` fails the type check until it has an entry (ui
   0.25.0 added Apple Podcasts, Twitch, X and Threads, all to `link-embed`).
@@ -1920,7 +2093,12 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   by their label and described by their hint, first item focused, arrows,
   Home/End, Escape, Cancel or a click outside close it and focus goes back.
 - Where: right after the selected block (the profile when the editor
-  opens), at the end when none is. `addAt` returns the new block. The grid
+  opens), at the end when none is. `addAt` returns the new block. Adding,
+  a paste, Duplicate and putting a removed section back are one
+  `addBlock` call with its settings and place (#1184): the store inserts
+  and renumbers the page in one D1 batch, so a section is never left empty
+  or at the end when a later save fails. Never add a section and then
+  `saveBlock` or `moveBlock` it as separate calls. The grid
   places it on every screen (`besideLayouts`; a saved arrangement goes
   through ui's `fitLayout`, which adds new blocks at the bottom). A block
   added with `after` (Add below, a paste with a section selected,
@@ -1932,12 +2110,41 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   through `changeLayout`. Screens the grid arranges need nothing. Don't
   save an arrangement just because the editor opened: that would mark the
   draft changed.
+- **The Design tab folds into groups (#706).** In the editor (`folded` on
+  `DesignPanel`), each of the eight groups in `DESIGN_FOLDS`
+  (`src/lib/design-folds.ts`: look, colours, background, fonts, movement,
+  layout, every-section, custom-style) is a `DesignGroup`
+  (`edit/design-fold.tsx`): a native `<details data-design-fold=<name>>`
+  whose summary row says the group's name and a line on what's in it. Only
+  Look starts open; Every section also starts open while one of its
+  settings has a warning, so a fold never hides one. What a creator opened
+  or closed is kept on the device (`localStorage` `levuche.designFolds`,
+  read through `useSyncExternalStore`, so the server draws the default and
+  the kept groups open after hydration; with storage off it's held until
+  the editor closes). A folded group's own legend is `sr-only` (the row
+  says it); Look holds Light or dark too, and Layout holds the frame, the
+  rows, Arrange and Size and spacing with their own legends. The Brand
+  screen leaves `folded` off: `DesignGroup` then draws its children as they
+  are, so the cards and `[data-design-panel] > *` styles there don't
+  change. A new group goes in `DESIGN_FOLDS` and in `e2e/design-folds.ts`
+  (a unit test fails if the two differ). **Browser tests start with every
+  group open**: `playwright.config.ts` hands the desktop, phone and tablet
+  projects that kept state (`storageState: DESIGN_GROUPS_OPEN`), because
+  the settings' tests aren't about the fold. Never put it in the shared
+  `use`: Playwright sets `localStorage` by running a script on the app's
+  address, so a Firefox context with JavaScript off (the buyer in
+  `buy.spec.ts`) waits on it until the test times out. The
+  fold as a creator first finds it is tested in `editor.spec.ts` inside a
+  `describe` that starts with an empty `storageState`. A test that reads
+  a folded group's control straight after `goto('...?tab=design')` without
+  a waiting assertion can run before the kept groups open.
 - **Layout is one place (owner's pick on #551: combined, not a tab of its
   own).** In the Design tab, the parts that decide where things sit are
   kept together and in this order: the frame (`[data-design-frame]`),
   Rows of the page (`[data-design-rows]`), **Arrange sections**
   (`[data-design-arrange]`, button `[data-design-arrange-toggle]`) and Size
-  and spacing (`[data-design-sizing]`). The button is the same switch as
+  and spacing (`[data-design-sizing]`), all four inside the folded
+  **Layout** group in the editor (#706). The button is the same switch as
   the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
   phone it also moves to the preview view), is off with a reason under One
   column, and only shows where `onArrange` is given, so the Brand tab's
@@ -2146,11 +2353,20 @@ as `written` (`privacyReminder`, `draftPrivacyReminder`), and pass the
 blocks with their props, not only their types: a block that can sell counts
 as selling only once it's linked to a real product (`sellsProduct` in
 `src/lib/blocks.ts`, B4). A booking or membership card with a typed price
-and no product brings no reminder. It never hides Publish.
+and no product brings no reminder. It never hides Publish. Visitors are
+never left with no notice: with no Privacy policy of the creator's, the
+line under a form links Levuche Privacy instead (`formPrivacyLink`, #662).
 
 ## Publish (`/sites/[workspaceId]/publish`)
 
-Under the Page tab; h1 always "Publish". `publishProblems(draft, kept)`
+Under the Page tab; h1 always "Publish". From `xl` the screen is two
+columns like Home (`xl:grid-cols-[minmax(0,1fr)_340px]`, `main` widened to
+`max-w-app-content`): the aside `[data-publish-preview]` "Your page" draws
+the draft's home page with Home's `PagePreview` (#686), whenever it has a
+section. Below `xl` it's hidden and the screen keeps its one `max-w-180`
+column. The preview is inert and hidden from screen readers, but its words
+are in the page, so scope an e2e text locator to its section, not `page`.
+`publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
 `edit?block=<id>`; Publish shows only when none. `blockProblems` names
 numbers out of range, fractions where a field steps in whole numbers
@@ -2354,12 +2570,18 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   everyone else sees `[data-ask-owner]` and no steps). It redirects with
   `?done=<outcome>#sellerTerms`. The payments step holds Buildbase's
   SellerHome (Stripe onboarding is the owner's, in Buildbase's screen;
-  agents never do it). `[data-not-open]` outside the pilot,
+  agents never do it). The policies step lists Terms, Refund policy and
+  Privacy policy as Written (linked, or written with a published
+  version), "Draft, not published yet" (written in Levuche but never
+  published: `sellingPolicyDrafts`, `StartFacts.policyDrafts`) or Not
+  written yet. A draft never ticks the step: creators read "Not written
+  yet" over a waiting draft as a bug. `[data-not-open]` outside the pilot,
   `[data-cant-check]` when Buildbase or the terms didn't answer, and
   `[data-ready]` once all five are done. The firstProduct step also holds
   `DownloadFiles` (`selling/download-files.tsx`, #779), as Settings >
   Selling does: Buildbase's product form ("What a buyer gets") has no
-  files, so each download (`typeKey` `download`) gets a closed
+  files, so each download or free download (`givesFiles`: `typeKey`
+  `download` or `free-download`, `FILE_TYPES`) gets a closed
   `<details data-download>` row; opening it reads the item, and one
   with no `file` benefit gets "Add files to this download", which saves
   the whole item (`itemDraftOf`) plus a `file` benefit on the series
@@ -2722,7 +2944,7 @@ app-dev after merge: phone and desktop, light and dark, signed in
 `data-link-menu`, `data-pasted-notice`, `data-site-places`, `data-place`, `data-tab-bar`, `data-more-sheet`,
 `data-first-steps`, `data-step`, `data-next`, `data-editor-bar`, `data-open-publish`,
 `data-open`, `data-sheet`, `data-next-step`, `data-section`,
-`data-section-picker`, `data-section-group`, `data-section-preview`,
+`data-section-picker`, `data-section-group`, `data-section-preview`, `data-section-drawing`,
 `data-add-after`,
 `data-settings`, `data-setting-row`, `data-more`, `data-live-link`,
 `data-share`, `data-tag-links`, `data-share-own-picture`, `data-site-icon`,
@@ -2745,6 +2967,42 @@ imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).
+
+## @levuche/ui 0.30.0: what changed for the app (#1223, #1245, #1189)
+
+- **Players play on the live page** (ui#495). Nothing to switch on: ui's
+  `PlayFrame` draws a `<details>` and an `<object>` wherever there is no
+  script. The app's part was its copy of the no-script check
+  (`src/test/no-script.ts` now lets an `<object type="text/html">` pass
+  when ui's `playsInPage` knows its address), `linkRowHref` (a player that
+  plays there keeps its own look with no cover too, it used to become a
+  link row), the words (help guide, `on_live_page` in the agents' section
+  catalog, comments) and `docs/ANALYTICS.md` (plays aren't counted).
+- **Amazon Music** (ui#498) is a `LINK_BLOCKS` player like Deezer: a pasted
+  album, song or playlist link from any of its twelve country sites adds
+  `amazon-music-embed`; an artist's page or a podcast stays a link
+  (`paste-link.test.ts`). A new player section touches, in order:
+  `LINK_BLOCKS`, `PLAYER_BLOCKS` and `LABELS` (`blocks.ts`), `PLAIN_BLOCKS`
+  (`page-blocks.tsx`), `PLAYERS` in `paste-link.ts`, `section-links.ts` and
+  `page-overlays.ts`, `GALLERY_PAGES` (`section-help.ts`, once levuche.com
+  has its page), the origins lists (see `app-sites`, Security), and the
+  samples in `no-script-sections.test.ts`, `section-links.test.ts`,
+  `retired-sections.test.ts`, `editor-players.test.ts` and
+  `e2e/section-settings.ts`. Left out of `LINK_BLOCKS`, a Media pack section
+  shows in Add a section as a locked row with its type as its name, and
+  `section-menu.test.ts` fails: a ui bump that adds a pack section can't
+  merge without deciding to offer it or name it in `LOCKED_LABELS`.
+- **One set of screen widths** (#1189): `GRID_BREAKPOINTS` is 48 and
+  64 rem, so the grid's tablet starts at 768 px and its desktop at 1024 px
+  (they were 672 and 896), and item counts switch at the same widths.
+  `DESKTOP_PAGE_WIDTH` follows by itself; `SCREEN_WIDTHS` in
+  `sites/src/pictures.ts` is a copy that `screen-widths.test.ts` holds to
+  ui's. A page narrower than 1024 px under Design, Page width now shows
+  its Tablet arrangement on a computer (the board and `set_design`'s
+  `width_note` say so, both from `DESKTOP_PAGE_WIDTH`).
+- `e2e/render-check` drawings change with every ui bump that moves markup:
+  run it with `UPDATE_DRAWINGS=1` (it needs no browser, only the local
+  stack) and commit the drawings with the bump.
 
 ## @levuche/ui item layouts (ui#279): what changed for the app
 

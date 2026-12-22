@@ -28,3 +28,9 @@ npm-debug.log*
 
 # Font catalogue build output (scripts/fonts/build.py), uploaded to R2
 /dist/
+
+# Shared skills copied from Levuche/design by .claude/shared-skills.mjs
+# (design#100). This repo's own skills start with "app-" and are kept.
+/.claude/skills/*
+!/.claude/skills/app-*/
+/.claude/.design-cache/

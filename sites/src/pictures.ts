@@ -11,12 +11,14 @@
 // left alone.
 import type { D1Database } from '@cloudflare/workers-types';
 import { isFileId } from '../../src/lib/files.ts';
-import { pictureSrcSet } from '../../src/lib/picture-sizes.ts';
+import {
+  pictureSizes,
+  pictureSrcSet,
+  type PictureSize,
+} from '../../src/lib/picture-sizes.ts';
 
-export interface PictureSize {
-  width: number;
-  height: number;
-}
+// Read in one place for live pages and the pages the app draws (#1202).
+export { pictureSizes, type PictureSize };
 
 const IMG = /<img\b[^>]*>/g;
 
@@ -55,11 +57,11 @@ export function pictureIds(html: string, app: string): string[] {
  *   the theme's --site-page-width. A column page is 420 px on a phone and
  *   576 px from a 768 px screen, or the theme's width.
  * - The block's place on a page beside: 10 columns with 16 px between them,
- *   and a span for the phone, tablet (page from 672 px) and desktop (page
- *   from 896 px), written on each block as --grid-p-col and so on.
+ *   and a span for the phone, tablet and desktop (SCREEN_WIDTHS below, as
+ *   ui's GRID_BREAKPOINTS), written on each block as --grid-p-col and so on.
  * - A list of items ([data-items]): the screen shows --items-phone side by
- *   side below 640 px, --items-tablet from 640 px and --items-computer from
- *   1024 px.
+ *   side below 768 px, --items-tablet from 768 px and --items-computer from
+ *   1024 px (one set of widths with the grid's since ui 0.30.0, #1189).
  *
  * The space around the page and between items isn't counted, so a width is
  * a little over, never under: the browser then picks the next copy up, not
@@ -107,6 +109,25 @@ export interface Counts {
 
 const GRID_COLUMNS = 10;
 const GRID_GAP = 16;
+/*
+ * Where the page switches screens, in px of the page's own width: the grid's
+ * tablet and desktop, and a list's tablet and computer counts. Kept here, not
+ * imported, so the Worker's tests can load this file without ui; they check
+ * these match ui's GRID_BREAKPOINTS and ITEM_SCREENS (#1189), so a ui bump
+ * that moves them fails until they move here too.
+ */
+export const SCREEN_WIDTHS = {
+  gridTablet: 768,
+  gridDesktop: 1024,
+  itemsTablet: 768,
+  itemsComputer: 1024,
+} as const;
+const {
+  gridTablet: GRID_TABLET,
+  gridDesktop: GRID_DESKTOP,
+  itemsTablet: ITEMS_TABLET,
+  itemsComputer: ITEMS_COMPUTER,
+} = SCREEN_WIDTHS;
 const span = (style: string, screen: string) => {
   const n = Number(
     new RegExp(`--grid-${screen}-col:\\s*[^;]*span\\s*(\\d+)`).exec(style)?.[1]
@@ -148,8 +169,9 @@ export function sizesFor(
   const steps = new Set([0, width]);
   if (frame.column && frame.phone)
     [frame.phone, 768].forEach((s) => steps.add(s));
-  if (!frame.column && place) [672, 896].forEach((s) => steps.add(s));
-  if (counts) [640, 1024].forEach((s) => steps.add(s));
+  if (!frame.column && place)
+    [GRID_TABLET, GRID_DESKTOP].forEach((s) => steps.add(s));
+  if (counts) [ITEMS_TABLET, ITEMS_COMPUTER].forEach((s) => steps.add(s));
   const from = [...steps].sort((a, b) => b - a);
 
   // The picture's width on a screen `screen` px wide, as px when the page
@@ -157,9 +179,9 @@ export function sizesFor(
   const at = (screen: number) => {
     const n = !counts
       ? 1
-      : screen >= 1024
+      : screen >= ITEMS_COMPUTER
         ? counts.computer
-        : screen >= 640
+        : screen >= ITEMS_TABLET
           ? counts.tablet
           : counts.phone;
     let most = width;
@@ -170,7 +192,11 @@ export function sizesFor(
     }
     const page = Math.min(screen, width);
     const s =
-      page >= 896 ? place.desktop : page >= 672 ? place.tablet : place.phone;
+      page >= GRID_DESKTOP
+        ? place.desktop
+        : page >= GRID_TABLET
+          ? place.tablet
+          : place.phone;
     // A block spanning s of 10 columns on a page p px wide:
     // (p - 9 gaps) * s / 10 + (s - 1) gaps.
     const gaps = GRID_COLUMNS - 1;
@@ -298,42 +324,6 @@ export function sizePictures(
     const end = out.endsWith('/>') ? out.length - 2 : out.length - 1;
     return `${out.slice(0, end).trimEnd()} ${added.join(' ')}${out.slice(end)}`;
   });
-}
-
-/**
- * The width and height of each of `ids`, read in one query, from the
- * nearest read replica where there is one. Empty when the database can't
- * say: the page is then drawn without them, as before.
- */
-export async function pictureSizes(
-  db: D1Database,
-  ids: readonly string[]
-): Promise<Map<string, PictureSize>> {
-  const sizes = new Map<string, PictureSize>();
-  if (ids.length === 0) return sizes;
-  try {
-    const reader =
-      (
-        db as D1Database & {
-          withSession?: (constraint: string) => Pick<D1Database, 'prepare'>;
-        }
-      ).withSession?.('first-unconstrained') ?? db;
-    // D1 takes up to 100 values in one statement.
-    for (let at = 0; at < ids.length; at += 100) {
-      const some = ids.slice(at, at + 100);
-      const { results } = await reader
-        .prepare(
-          `SELECT id, width, height FROM files WHERE id IN (${some.map((_, n) => `?${n + 1}`).join(', ')})`
-        )
-        .bind(...some)
-        .all<{ id: string; width: number; height: number }>();
-      for (const row of results)
-        sizes.set(row.id, { width: row.width, height: row.height });
-    }
-  } catch (error) {
-    console.error('Picture sizes were not read', error);
-  }
-  return sizes;
 }
 
 /** `html` with its uploaded pictures sized (sizePictures), read from `db`. */

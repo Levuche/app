@@ -243,9 +243,9 @@ test.describe('layout', () => {
     test.setTimeout(300_000);
     // #904: the page switcher fills the side menu's width, and the menu
     // folds to a rail of icons from 1024 px, remembered on this device.
-    // A creator of its own with one page: with none, the switcher draws
-    // nothing once the list loads, and STAFF's pages depend on which test
-    // ran first.
+    // A creator of its own with one page: with none, the switcher stays
+    // out of sight (#688), and STAFF's pages depend on which test ran
+    // first.
     await signInAs(page, newCreator());
     await page.goto(`${APP}/new`);
     await page.getByLabel('Page name').fill('Side menu check');
@@ -330,6 +330,7 @@ test.describe('layout', () => {
     await checkAll(page, testInfo, [
       `${APP}/staff`,
       `${APP}/staff/stats`,
+      `${APP}/staff/cost`,
       `${APP}/staff/showcases`,
     ]);
   });
@@ -403,8 +404,10 @@ async function sharedShowcase(page: Page) {
     handle
   );
   const field = row.locator('[data-share-link]');
-  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
-  return { handle, token: (await field.inputValue()).split('/showcase/')[1] };
+  await expect(field).toHaveValue(
+    /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/
+  );
+  return { handle, token: (await field.inputValue()).split('/').pop() ?? '' };
 }
 
 /** A permanent showcase made on the staff screen; its share link's token. */
@@ -445,7 +448,7 @@ async function permanentShowcase(page: Page) {
     handle
   );
   const url = await row.locator('[data-share-link]').inputValue();
-  return url.split('/showcase/')[1];
+  return url.split('/').pop() ?? '';
 }
 
 /**

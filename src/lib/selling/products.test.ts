@@ -8,9 +8,13 @@ import {
   pageProducts,
   pickedItem,
   pickedPrice,
+  pickRefusal,
   productItem,
   productSell,
   SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+  sectionTakes,
+  unlistedProduct,
 } from './products.ts';
 
 const WORKSPACE = 'ws-1';
@@ -154,5 +158,103 @@ test('a pick writes the item, its variant and its price, and the editor reads th
       })
     ),
     null
+  );
+});
+
+test('a Free download takes only a free download, never one limited to countries (#365)', () => {
+  const FREE = SECTION_PRICE_MODES['lead-magnet'];
+  assert.deepEqual(FREE, ['free']);
+  assert.deepEqual(SECTION_ITEM_TYPES['lead-magnet'], [
+    'free-download',
+    'download',
+  ]);
+  assert.deepEqual(sectionTakes('lead-magnet'), {
+    types: ['free-download', 'download'],
+    modes: ['free'],
+  });
+  const gift = item({
+    variants: [
+      {
+        id: 'default',
+        prices: [{ id: 'gift', currency: 'usd', amount: null, mode: 'free' }],
+      },
+    ],
+  });
+  assert.equal(pageProduct(gift, WORKSPACE, TYPES, FREE)?.priceMode, 'free');
+  assert.equal(pageProduct(gift, WORKSPACE, TYPES, FREE)?.amount, 0);
+  // A paid section never lists it; the Free download never lists a paid one.
+  assert.equal(pageProduct(gift, WORKSPACE, TYPES), null);
+  assert.equal(pageProduct(item(), WORKSPACE, TYPES, FREE), null);
+  const limited = { ...gift, buyerCountries: ['US'] };
+  assert.equal(pickRefusal(limited, FREE), 'free-countries');
+  assert.equal(pickRefusal(limited, ['fixed', 'pwyw']), null);
+  assert.equal(pageProduct(limited, WORKSPACE, TYPES, FREE), null);
+});
+
+test('the picker lists a free download in a Free download, and only there', () => {
+  const { types, modes } = sectionTakes('lead-magnet');
+  const gift = item({
+    id: 'gift-1',
+    typeKey: 'free-download',
+    variants: [
+      {
+        id: 'standard',
+        prices: [{ id: 'price', currency: 'usd', amount: null, mode: 'free' }],
+      },
+    ],
+  });
+  const listed = pageProducts([gift, item()], WORKSPACE, types, modes);
+  assert.deepEqual(
+    listed.map((one) => [one.id, one.typeKey, one.priceMode, one.amount]),
+    [['gift-1', 'free-download', 'free', 0]]
+  );
+  assert.deepEqual(productSell(listed[0]), {
+    itemId: 'gift-1',
+    variantId: 'standard',
+    priceId: 'price',
+  });
+  // A paid section never lists a free download.
+  for (const section of ['featured-pack', 'pack-row'] as const) {
+    const takes = sectionTakes(section);
+    assert.deepEqual(
+      pageProducts([gift], WORKSPACE, takes.types, takes.modes),
+      []
+    );
+  }
+  // A free download has no buyer countries; were one given, it's refused.
+  assert.equal(pickRefusal(gift, modes), null);
+  assert.equal(
+    pageProduct({ ...gift, buyerCountries: ['US'] }, WORKSPACE, types, modes),
+    null
+  );
+});
+
+test('a picked product the picker can’t list keeps its name (#1039)', () => {
+  // A draft, as an agent's pick_product leaves it: named, and marked a draft.
+  assert.deepEqual(
+    unlistedProduct({
+      _id: 'item-9',
+      title: '  Pilot wallpapers ',
+      status: 'draft',
+    }),
+    { title: 'Pilot wallpapers', draft: true }
+  );
+  // One taken off sale since: named, not a draft.
+  assert.deepEqual(
+    unlistedProduct({
+      _id: 'item-9',
+      title: 'Pilot wallpapers',
+      status: 'archived',
+    }),
+    { title: 'Pilot wallpapers', draft: false }
+  );
+  // Gone, unreadable or with no name: nothing to show but the plain words.
+  assert.equal(unlistedProduct(null), null);
+  assert.equal(unlistedProduct({ _id: 'item-9', status: 'draft' }), null);
+  assert.equal(unlistedProduct({ title: 7, status: 'draft' }), null);
+  // A name is cut to what a list row can show.
+  assert.equal(
+    unlistedProduct({ title: 'a'.repeat(500), status: 'draft' })?.title.length,
+    120
   );
 });

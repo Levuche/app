@@ -450,6 +450,24 @@ test('the token route refuses a revoke call and a grant with no agent', async ({
   }
 });
 
+test('a guest is told to save their page before connecting an agent', async ({
+  request,
+}) => {
+  for (const more of [
+    { isAnonymous: true },
+    { email: 'g-12ab@anonymous.invalid' },
+  ]) {
+    const answer = await request.post('/api/agent/token', {
+      headers: fromBuildbase(grant('e2e-guest-agent', more)),
+      data: {},
+    });
+    expect(answer.status()).toBe(403);
+    const body = await answer.json();
+    expect(body.token).toBe('');
+    expect(body.message).toBe('Save your page first, then connect an agent.');
+  }
+});
+
 test('a revoke call that names no agent is refused', async ({ request }) => {
   const answer = await request.post('/api/agent/token/revoke', {
     headers: fromBuildbase({ userId: creatorOf('e2e-agent-x'), reason: 'x' }),
@@ -1029,6 +1047,11 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     kind: 'terms',
     href: 'https://shop.example/terms',
   });
+  // The footer is its own line, not the policy links' (app#1171).
+  await tool(request, token, 'set_footer', {
+    ...site,
+    credits: 'Photos by Ana',
+  });
   const read = await tool(request, token, 'get_page', site);
   expect(read.sections.map((one: { id: string }) => one.id)).toEqual(order);
 
@@ -1041,6 +1064,7 @@ test('an agent builds a whole page, and the creator publishes it', async ({
     'Design: changed.',
     'Search and sharing, and link tagging: changed.',
     'Policy links: changed.',
+    'Footer: changed.',
     'layout on bigger screens changed.',
     'Goes to https://shop.example/maya',
   ])
@@ -1074,6 +1098,8 @@ test('an agent adds Featured product, never on sale, and can’t put it on sale'
   expect(selling_sections).toEqual([
     expect.objectContaining({ type: 'featured-pack', can_add: true }),
     expect.objectContaining({ type: 'pack-row', can_add: true }),
+    expect.objectContaining({ type: 'lead-magnet', can_add: true }),
+    expect.objectContaining({ type: 'tip-jar', can_add: true }),
   ]);
   const refused = await call(
     request,

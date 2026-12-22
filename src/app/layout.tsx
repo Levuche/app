@@ -40,6 +40,9 @@ export const metadata: Metadata = {
     ],
     apple: '/apple-touch-icon.png',
   },
+  // So the app can be added to a phone's home screen (#695). The file and
+  // its icons are the brand's (Levuche/design brand/favicon), never redrawn.
+  manifest: '/site.webmanifest',
   // A signed-in app: never in search results.
   robots: { index: false, follow: false },
 };

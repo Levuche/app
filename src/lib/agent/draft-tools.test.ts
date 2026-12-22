@@ -3,7 +3,6 @@
 // sent, pictures only from the site, never another creator's sections, and
 // no overwriting a change the creator just made. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +13,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const {
   addSection,
@@ -52,20 +52,7 @@ const NOT_KEPT = '1f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
 let othersSection = '';
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -175,7 +162,25 @@ test('list_sections offers every section the editor saves, by name', async () =>
     [...OFFERED_BLOCKS]
   );
   assert.ok(sections.every((s) => s.name));
-  assert.ok(sections.find((s) => s.type === 'youtube-video')?.on_live_page);
+  // A player plays on the live page itself (#1223); what can't show there
+  // says so, and nothing still says a player only opens its link.
+  const live = (type: string) =>
+    sections.find((s) => s.type === type)?.on_live_page ?? '';
+  for (const type of ['youtube-video', 'spotify-embed', 'tiktok-video'])
+    assert.match(live(type), /^Plays on the page itself/, type);
+  assert.match(live('amazon-music-embed'), /^Plays on the page itself/);
+  assert.match(live('amazon-music-embed'), /artist’s page or a podcast/);
+  assert.match(live('link-embed'), /Twitch video opens on Twitch/);
+  for (const type of ['calendar-embed', 'ticket-embed', 'booking-embed'])
+    assert.match(live(type), /^Shows as a link or button/, type);
+  assert.equal(live('link-card'), '');
+  assert.ok(sections.find((s) => s.type === 'amazon-music-embed')?.name);
+  for (const section of sections)
+    assert.doesNotMatch(
+      section.on_live_page ?? '',
+      /plays only in the editor/,
+      section.type
+    );
 });
 
 test('with a site_id, list_sections and the catalog add the selling sections of a page that may sell', async () => {
@@ -229,6 +234,21 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             type: 'pack-row',
             name: 'Product in a list',
             shows: 'A product with its price and a Buy button, in a row',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
+          // #365.
+          {
+            type: 'lead-magnet',
+            name: 'Free download',
+            shows: 'Something free people get by email',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
+          {
+            type: 'tip-jar',
+            name: 'Tip jar',
+            shows: 'Fans tip you an amount they choose',
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
@@ -1317,6 +1337,7 @@ test('the catalog lists what the editor lists, for pages in and out of the pilot
 const SELLING_SECTIONS = [
   ['featured-pack', 'Featured product'],
   ['pack-row', 'Product in a list'],
+  ['tip-jar', 'Tip jar'],
 ] as const;
 
 test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {
@@ -1486,14 +1507,23 @@ test('settingsProblems refuses any sell an agent sends to either selling section
         );
       assert.equal(await homeNow(), was, type);
       const { section } = await call<{
-        section: Section & { on_sale: boolean };
+        section: Section & {
+          on_sale?: boolean;
+          product_picked?: boolean;
+          sale?: string;
+        };
       }>(updateSection, {
         site_id: MINE,
         section_id: block.id,
         settings: { title: 'New guide' },
       });
       assert.deepEqual(section.settings, { title: 'New guide', sell: SELL });
-      assert.equal(section.on_sale, true);
+      // A picked product isn't a sale (#1039): the answer never says
+      // on_sale: true, which only the selling checks can know. It says a
+      // product is picked and names the tool that reads where it stands.
+      assert.equal('on_sale' in section, false, type);
+      assert.equal(section.product_picked, true);
+      assert.match(section.sale ?? '', /get_selling_status/);
       await store.removeBlock(block.id);
     }
 

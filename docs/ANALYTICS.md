@@ -254,6 +254,19 @@ every section's clicks. Three kinds:
 | Footer links (creator's policies, Made with Levuche, Report)            | `ping`, key `footer.<slot>`                   | as above                  |
 | `mailto:`, `tel:`, `sms:`, WhatsApp/`intent:` and calendar downloads    | `ping` where the browser sends it             | as above                  |
 | In-page jumps (`#faq`), `<details>` toggles (FAQ, Add to calendar menu) | not counted (no request is made)              | —                         |
+| Play on a player's cover (YouTube, Spotify, Amazon Music and the rest)  | not counted since ui 0.30.0 (see below)       | —                         |
+
+**Plays aren't counted (app#1223, 21 Dec 2026).** Until ui 0.30.0 a
+player's cover on a live page was a link to the player's own site, so a
+press on it was counted by its `ping`. Now the cover is the `<summary>` of
+a `<details>` and the player loads on the page itself, straight from the
+player's site: no request reaches the Worker, so nothing is counted, and a
+page's "what they press" list shows fewer presses for its players from
+that release on. The link kept inside the player for a browser that can't
+load it still pings, as does a Twitch video's cover, which stays a link.
+Counting plays would need a request to the page's own host when the
+`<details>` opens (for one, a lazy picture inside it), which is a ui
+change and a privacy question of its own; not planned.
 
 **How `ping` works.** `<a href="https://shop.example/hat" ping="/_c/7/b_7Kq2.1">`.
 When the visitor follows the link, the browser sends a `POST` (body
@@ -460,6 +473,15 @@ section 17.
    consent, in California it's "sharing" with a "Do Not Sell or Share"
    link, and it contradicts the privacy page ("no ads"). It stays in
    app#269, on hold with selling, and needs its own legal review.
+   For Levuche's **own** ads (Christmas 2026), sign-ups and purchases go
+   to Meta and Google from the app through Buildbase's Tracking & tags,
+   after the visitor's yes to marketing cookies (docs/DEPLOY.md, "Meta
+   ads" and "Christmas ads"). The only part on levuche.page is
+   `AD_TAGS_SITES` (`sites/src/ad-tags.ts`): on Levuche's own listed
+   pages, an ad's utm\_ tags and click id are passed on to the page's
+   links to levuche.com and the app, nothing stored. It ships empty, and
+   is set only after the same legal review, because the privacy page
+   says Levuche doesn't use data for ads.
 6. **Levuche is the only controller of the counting:** Levuche decides
    what's counted and how; creators get anonymous totals. So creators
    don't need their own notice for Levuche's counting, and app#10's
@@ -531,7 +553,8 @@ Sources (read 6 Dec 2026):
   label and target in the top list; `target="_blank"` still pings; a
   visitor with an older version open counts against that version's table;
   `SiteGrid` draws each block once, so a section hidden on a phone has its
-  links once; `<details>` toggles and `#` jumps aren't requests.
+  links once; `<details>` toggles, a player's play and `#` jumps aren't
+  requests.
 - **Reading.** Sampled data reads as estimates above about 100 a day; a
   reader failure is "unavailable", never an error page; days are UTC.
 - **Staff and cross-page views.** A value seen fewer than 5 times in the
@@ -617,10 +640,9 @@ The owner asked to follow what comparable SaaS does. Checked:
   without third parties, merging or recognition need no consent; scripts
   reading device details and web bugs do; other requests a page triggers
   are judged case by case.
-- **Linktree** sets cookies and shows a consent tool to EU and UK visitors
-  (https://linktr.ee/s/privacy/privacy-policy-cookie-notice). **Beacons**
-  uses cookies and Google Analytics and ignores Do Not Track
-  (https://beacons.ai/i/privacy-policy).
+- **Two large link-in-bio tools** (their own privacy and cookie notices):
+  one sets cookies and shows a consent tool to EU and UK visitors; the
+  other uses cookies and Google Analytics and ignores Do Not Track.
 
 So the closest products ask for consent because they use cookies and
 scripts, and the privacy-first tools count without consent. Levuche's

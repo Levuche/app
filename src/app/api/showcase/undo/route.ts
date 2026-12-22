@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/buildbase';
 import { refuseCrossSiteFormPost } from '@/lib/same-origin';
+import { showcaseLinkPath } from '@/lib/showcase';
 import { undoTakedown } from '@/lib/showcase-takedowns';
 import { database } from '@/lib/sites';
 import { isStaff } from '@/lib/staff';
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   });
   if (done.result !== 'restored') return back(done.result);
   const response = NextResponse.redirect(
-    new URL(`/showcase/${done.token}`, url),
+    new URL(showcaseLinkPath(done.token, done.handle), url),
     303
   );
   response.cookies.set(UNDO_COOKIE, '', undoCookieOptions(url, 0));

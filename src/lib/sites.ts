@@ -18,8 +18,10 @@ import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, isPaid } from '@/lib/billing';
 import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
+import { isGuest } from '@/lib/guest';
 import { type Site, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
+import { keepGuestPages } from '@/lib/guest-cleanup';
 import {
   type Action,
   allowed,
@@ -101,8 +103,11 @@ export async function hasInvitationsWaiting() {
 }
 
 export const listSites = cache(async () => {
-  await requireUser();
+  const user = await requireUser();
   const [workspaces, db] = await Promise.all([bb.workspace.list(), database()]);
+  // A guest who gave an email (#1111) keeps every page they made as a
+  // guest: none of them is freed with idle guests any more (#1113).
+  if (!isGuest(user)) await keepGuestPages(db, user.id);
   const sites = await Promise.all(
     workspaces.map(async (workspace) => {
       const store = siteStore(db, { workspaceId: workspace._id });
@@ -207,6 +212,11 @@ const loadSite = cache(async (workspaceId: string) => {
     role: me.role,
     /** The signed-in person's Buildbase user id, for who saved what. */
     userId: user.id,
+    /**
+     * Whether they are a guest (#1109), from Buildbase's profile: a guest
+     * gives an email before buying (#1111).
+     */
+    guest: isGuest(user),
     /** Whether the signed-in person made the page (Buildbase's isOwner). */
     isOwner: me.isOwner === true,
     /**

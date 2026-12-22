@@ -2,7 +2,7 @@
 
 import { PreviewMode, type SiteTheme } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
-import { pageBlocks } from '@/components/page-blocks';
+import { pageBlocks, type SectionSale } from '@/components/page-blocks';
 import type { Block } from '@/lib/db';
 import type { PageFrame } from '@/lib/page-layout';
 
@@ -25,11 +25,18 @@ export function PagePreview({
   blocks,
   frame,
   theme,
+  sales,
 }: {
   blocks: Pick<Block, 'id' | 'type' | 'props'>[];
   frame: PageFrame;
   /** The page's design (#3), as designTheme gives it. */
   theme?: SiteTheme;
+  /**
+   * The live version's sections on sale, at their confirmed prices
+   * (previewSales). Selling sections are drawn either way (#1280): those
+   * not in here read "Not on sale yet", as in the editor.
+   */
+  sales?: Readonly<Record<string, SectionSale>>;
 }) {
   return (
     <div
@@ -48,7 +55,7 @@ export function PagePreview({
       >
         <PreviewMode>
           <CreatorPage
-            blocks={pageBlocks(blocks)}
+            blocks={pageBlocks(blocks, undefined, { preview: true, sales })}
             frame={frame}
             theme={theme}
             preview

@@ -7,7 +7,17 @@
 // starts. The buyer's name and email go to Buildbase and nowhere else:
 // never kept here, never logged. The checkout starts on Buildbase's server
 // route with the org key and the buyer's own address (#350), so its guest
-// limits count each buyer, not this Worker.
+// limits count each buyer, not this Worker. A tip (#361) may carry the
+// fan's optional private message: kept in tip_messages by order id only
+// once Buildbase started the checkout, never with their name or email.
+//
+// A Free download's section (#365) makes the same page a claim page: no
+// price, "Get it free", a hidden field bots fill (a claim with it filled
+// gets the check-your-email page and never reaches Buildbase), our per-IP
+// limit and a short per-email limit keyed by a hash of the email, then a
+// fresh read of the item, then Buildbase's free claim. After a claim the
+// owner's FREE_CLAIM_DELIVERY decides: "Check your email" (the token is
+// never on screen) or straight to the order page.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import { hasCheckoutPolicies } from '../../src/lib/legal.ts';
@@ -25,10 +35,18 @@ import {
   checkoutHosts,
   type CheckoutProblem,
   checkoutRefusal,
+  claimEmailKey,
+  HONEYPOT_FIELD,
+  honeypotFilled,
+  isClaim,
   publishedSellingBlock,
   readBuyItem,
   soldHere,
 } from '../../src/lib/selling/buy.ts';
+import {
+  FREE_CLAIM_DELIVERY,
+  type FreeClaimDelivery,
+} from '../../src/lib/selling/decisions.ts';
 import {
   buyerAllowed,
   buyerCountryOf,
@@ -40,6 +58,13 @@ import {
   termsOf,
 } from '../../src/lib/selling/price-terms.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
+import {
+  cleanTipMessage,
+  prefilledAmount,
+  TIP_MESSAGE_FIELD,
+  TIP_TYPE,
+  tipMessageStore,
+} from '../../src/lib/selling/tips.ts';
 import {
   BUYER_SELLING_WORDS,
   type BuyStateCode,
@@ -70,6 +95,17 @@ export interface BuyEnv {
   /** Checkout starts from one visitor: missing in local dev and tests. */
   BUY_LIMITER?: RateLimit;
   /**
+   * Free claims from one email to one page (#365), keyed by a hash of the
+   * email, never the email: missing in local dev and tests.
+   */
+  CLAIM_LIMITER?: RateLimit;
+  /**
+   * What a claim answers on a local Worker, "email" or "right-away", so
+   * the tests and the e2e run try both. Read only on localhost; a deployed
+   * Worker always follows FREE_CLAIM_DELIVERY.
+   */
+  TEST_CLAIM_DELIVERY?: string;
+  /**
    * The buyer's country on a local Worker, for the e2e run, whose
    * `cf.country` is wherever the machine is. Read only on localhost;
    * never set on a deployed Worker.
@@ -82,8 +118,16 @@ const TIMEOUT_MS = 8000;
 
 /** The buyer's view of /buy, for render.buy. */
 export interface BuyView {
-  /** 'open', a state every buy page has, or why this buyer can't buy. */
-  state: 'open' | BuyStateCode | BuyNote;
+  /**
+   * 'open', a state every buy page has, or why this buyer can't buy;
+   * 'check-email' after a free claim (#365).
+   */
+  state: 'open' | BuyStateCode | BuyNote | 'check-email';
+  /**
+   * A Free download's claim page (#365): no price, "Get it free", and the
+   * hidden field (`honeypot`, its name) a person never fills.
+   */
+  claim?: { honeypot: string };
   title: string;
   image: string | null;
   detail: string | null;
@@ -102,7 +146,7 @@ export interface BuyView {
   refundText: string;
   /** The form's address, a path on this site. */
   action: string;
-  values?: { name?: string; email?: string; amount?: string };
+  values?: { name?: string; email?: string; amount?: string; message?: string };
   /**
    * Pay what you want: ui's amount box, from the price and what the buyer
    * typed (buyAmount); none for a fixed price or when not open.
@@ -113,7 +157,11 @@ export interface BuyView {
     email?: boolean;
     /** Pay what you want: why the typed amount can't be charged. */
     amount?: 'not-an-amount' | 'too-low' | 'too-high';
+    /** A tip's message past TIP_MESSAGE_MAX characters (#361). */
+    message?: boolean;
   };
+  /** The section sells a tip (#361): "Your tip" and the message box. */
+  tip?: boolean;
 }
 
 /** What serve.ts answers with. */
@@ -228,12 +276,14 @@ export function forgetBuyReads() {
 async function readItem(
   env: BuyEnv,
   key: NonNullable<ReturnType<typeof orgKey>>,
-  sale: SaleCard
+  sale: SaleCard,
+  /** A press reads the item afresh (#361, #365), once its form and limits pass. */
+  fresh = false
 ) {
   const seconds = Number(env.BUY_ITEM_CACHE_SECONDS ?? 60);
   const keep = Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 60000;
   const kept = items.get(sale.itemId);
-  if (keep && kept && kept.until > Date.now()) return kept.read;
+  if (!fresh && keep && kept && kept.until > Date.now()) return kept.read;
   const get = async (retry: boolean): Promise<Response> => {
     const answer = await fetch(
       `${key.server}/api/v1/public/items/${encodeURIComponent(sale.itemId)}`,
@@ -296,7 +346,9 @@ async function readForm(request: Request): Promise<FormData | null> {
   const type = request.headers.get('Content-Type')?.split(';')[0].trim();
   if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
   const length = Number(request.headers.get('Content-Length') ?? 0);
-  if (length > 4096) return null;
+  // A tip's message (#361) takes up to 300 characters, each up to 4 bytes
+  // and more once form-encoded: room for it beside the name and email.
+  if (length > 8192) return null;
   try {
     return await request.formData();
   } catch {
@@ -372,6 +424,8 @@ export async function serveBuy({
       seller: read?.buy.sellerName || pageName,
       refundText: read?.buy.refundPolicy ?? '',
       action,
+      ...(sale?.typeKey === TIP_TYPE ? { tip: true } : {}),
+      ...(isClaim(sale) ? { claim: { honeypot: HONEYPOT_FIELD } } : {}),
       ...extra,
     };
     const priced = {
@@ -392,6 +446,20 @@ export async function serveBuy({
     view: view(state, read, extra),
   });
 
+  // After a free claim (#365): "Check your email", drawn from nothing the
+  // claim answered, so the order's token is never on the page. Anyone may
+  // open it: it says only that the link went to the email given. It names
+  // the seller as the claim form did (#1280): the item's seller, from the
+  // cached read, or the page's name when that can't be read.
+  if (!post && isClaim(sale) && url.searchParams.get('claimed') === '1') {
+    const claimKey = orgKey(env);
+    const known =
+      claimKey && sale
+        ? await readItem(env, claimKey, sale, false).catch(() => null)
+        : null;
+    return page('check-email', known);
+  }
+
   const open = sellingOpen(
     { sellingAllowed: allowed },
     { env: { SELLING: env.SELLING }, killSwitchOn }
@@ -402,7 +470,10 @@ export async function serveBuy({
 
   let read: { live: LiveItem; buy: BuyItem } | null;
   try {
-    read = await readItem(env, key, sale);
+    // The cached read first, also on a press: the fresh read waits until
+    // the form and the rate limit have passed, so a stream of empty
+    // presses can't each cost a Buildbase read.
+    read = await readItem(env, key, sale, false);
   } catch (error) {
     console.error(
       'The buy page could not read its item',
@@ -436,11 +507,32 @@ export async function serveBuy({
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
-  if (!post) return page('open', read);
+  // A preset's link (`?amount=`, #361) only fills the box in: the press
+  // posts what the box holds, and that is checked again below.
+  if (!post) {
+    const prefill =
+      sale.priceMode === 'pwyw'
+        ? prefilledAmount(url.searchParams.get('amount'), {
+            ...termsOf(sale),
+            currency: sale.currency,
+          })
+        : undefined;
+    return page(
+      'open',
+      read,
+      200,
+      prefill ? { values: { amount: prefill } } : {}
+    );
+  }
 
   // The press: the buyer's name and email, and nothing else from the form.
   const form = await readForm(request);
   if (!form) return { kind: 'refused', status: 400 };
+  const claim = isClaim(sale);
+  const claimed = `${url.origin}${action}?claimed=1`;
+  // A bot filled the field no person sees (#343 decision 8): it reads as
+  // done, and nothing is counted, kept or sent to Buildbase.
+  if (claim && honeypotFilled(form)) return { kind: 'pay', location: claimed };
   const buyer = buyerOf(form);
   // Pay what you want: the buyer's own amount, checked against the card's
   // least and most, which buyState found current against Buildbase.
@@ -450,14 +542,30 @@ export async function serveBuy({
     sale.priceMode === 'pwyw' && typeof typed === 'string'
       ? { amount: typed.slice(0, 20) }
       : {};
-  if (buyer.invalid.name || buyer.invalid.email || 'invalid' in amount)
+  // A tip's optional message (#361): only for a tip, checked here and
+  // kept only once the checkout started.
+  const tip = sale.typeKey === TIP_TYPE;
+  const typedMessage = tip ? form.get(TIP_MESSAGE_FIELD) : null;
+  const message = tip ? cleanTipMessage(typedMessage) : { message: null };
+  const messageBack =
+    tip && typeof typedMessage === 'string' && typedMessage.trim()
+      ? { message: typedMessage.slice(0, 2000) }
+      : {};
+  if (
+    buyer.invalid.name ||
+    buyer.invalid.email ||
+    'invalid' in amount ||
+    'invalid' in message
+  )
     return page('open', read, 422, {
-      values: { ...buyer.values, ...amountBack },
+      values: { ...buyer.values, ...amountBack, ...messageBack },
       invalid: {
         ...buyer.invalid,
         ...('invalid' in amount ? { amount: amount.invalid } : {}),
+        ...('invalid' in message ? { message: true } : {}),
       },
     });
+  const kept = 'message' in message ? message.message : null;
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   if (
@@ -471,6 +579,53 @@ export async function serveBuy({
   if (!ip) {
     console.error('A checkout had no buyer address');
     return page('busy', read, 503);
+  }
+  if (claim) {
+    // A short limit per email and section (#343 decision 8), keyed by the
+    // email's hash: the email itself is never kept (rule 5). Per section,
+    // so two Free downloads on one page don't count against each other.
+    if (
+      env.CLAIM_LIMITER &&
+      !(
+        await env.CLAIM_LIMITER.limit({
+          key: await claimEmailKey(`${siteId}:${blockId}`, buyer.values.email),
+        })
+      ).success
+    )
+      return page('claimed-already', read, 429);
+    // Only now the fresh read: a claim is checked against the item as it
+    // is, not as this isolate last read it.
+    try {
+      read = await readItem(env, key, sale, true);
+    } catch (error) {
+      console.error(
+        'The claim page could not read its item',
+        withoutQueries(String(error))
+      );
+      return page('busy', null, 503);
+    }
+    const now = buyState({ open, sale, section, item: read?.live ?? null });
+    if (now !== 'open') return page(now, read);
+    if (read!.buy.soldOut) return page('sold-out', read);
+    if (!soldHere(read!.buy.buyerCountries, buyerCountry))
+      return page('not-sold-here', read);
+  }
+
+  // A press to pay: the fresh read now (#361), so what the buyer pays is
+  // checked against the item as Buildbase has it this moment, not a minute
+  // ago. A claim had its own above.
+  if (!claim) {
+    try {
+      read = await readItem(env, key, sale, true);
+    } catch (error) {
+      console.error(
+        'The buy page could not read its item',
+        withoutQueries(String(error))
+      );
+      return page('busy', null, 503);
+    }
+    const fresh = buyState({ open, sale, section, item: read?.live ?? null });
+    if (fresh !== 'open') return page(fresh, read);
   }
 
   let answer: Response;
@@ -490,8 +645,8 @@ export async function serveBuy({
           priceId: sale.priceId,
           quantity: 1,
           // In minor units: the price, or the buyer's own for pay what
-          // you want.
-          amount: amount.amount,
+          // you want. A free claim sends none: its price is free.
+          ...(claim ? {} : { amount: amount.amount }),
           successUrl: `${url.origin}${orderPath}`,
           cancelUrl: `${url.origin}${action}`,
           name: buyer.values.name,
@@ -522,7 +677,8 @@ export async function serveBuy({
     const refusal = checkoutRefusal(
       answer.status,
       typeof body?.code === 'string' ? body.code : null,
-      problems
+      problems,
+      claim
     );
     // Never the buyer's details: the status and Buildbase's code only.
     console.error(
@@ -530,7 +686,7 @@ export async function serveBuy({
     );
     if (refusal === 'email')
       return page('open', read, 422, {
-        values: { ...buyer.values, ...amountBack },
+        values: { ...buyer.values, ...amountBack, ...messageBack },
         invalid: { email: true },
       });
     if (refusal === 'failed') return page('busy', read, 502);
@@ -542,15 +698,40 @@ export async function serveBuy({
     order?: { _id?: unknown };
     token?: unknown;
   };
+  // The fan's message, kept only once the order exists and the buyer is
+  // on their way to pay or to their order (#361). A message that can't be
+  // kept never stops the tip: it's logged without its words.
+  const keep = async () => {
+    if (!kept || typeof done.order?._id !== 'string') return;
+    await tipMessageStore(env.DB)
+      .save(siteId, done.order._id, kept)
+      .catch((error: unknown) =>
+        // The error's kind only: its text could carry what was bound.
+        console.error(
+          `A tip message was not kept (${error instanceof Error ? error.name : 'unknown'})`
+        )
+      );
+  };
   if (
     done.url === null &&
     typeof done.order?._id === 'string' &&
     typeof done.token === 'string'
   ) {
+    // The owner's choice (#343, OPEN 3.a): by email only, the receipt's
+    // link is the one way to the order, and the token stays off screen.
+    if (claim && claimDelivery(env, url) === 'email')
+      return { kind: 'pay', location: claimed };
     const order = new URL(`${url.origin}${orderPath}`);
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
+    await keep();
     return { kind: 'pay', location: order.href };
+  }
+  // A claim that Buildbase answers with a payment page: the price became
+  // paid since the read. "Get it free" never leads to paying.
+  if (claim) {
+    console.error('A free claim answered a checkout address');
+    return page('not-on-sale', read, 409);
   }
   const location = allowedCheckout(
     body?.url,
@@ -560,7 +741,48 @@ export async function serveBuy({
     console.error('A checkout answered an address it may not send buyers to');
     return page('not-taking-orders', read, 502);
   }
+  await keep();
   return { kind: 'pay', location };
+}
+
+/** How a claim is delivered here: the owner's setting, or a local test's. */
+function claimDelivery(env: BuyEnv, url: URL): FreeClaimDelivery {
+  const test = env.TEST_CLAIM_DELIVERY;
+  return url.hostname === 'localhost' &&
+    (test === 'email' || test === 'right-away')
+    ? test
+    : FREE_CLAIM_DELIVERY;
+}
+
+/**
+ * Whether this Worker is set up to take orders, for the check after each
+ * deploy: only yes or no for each setting, never a value. A missing
+ * setting makes every buy page say it isn't taking orders (#772), which
+ * no visitor would report.
+ */
+export async function sellingHealth(env: BuyEnv) {
+  const selling = env.SELLING === 'on';
+  const checkoutHostsSet = checkoutHosts(env.CHECKOUT_HOSTS).length > 0;
+  const buildbaseKey = orgOf(env) !== null;
+  // The per-email limit a free claim counts first (#365): a binding in
+  // wrangler.jsonc, so only a deploy without it reports false.
+  const claimLimiter = Boolean(env.CLAIM_LIMITER);
+  let killSwitch: boolean | null = null;
+  try {
+    killSwitch = await readKillSwitch(env.DB);
+  } catch {
+    killSwitch = null;
+  }
+  return {
+    selling,
+    checkoutHosts: checkoutHostsSet,
+    buildbaseKey,
+    claimLimiter,
+    /** On or off on purpose; null when the database couldn't say. */
+    killSwitch,
+    /** Built in and every setting it needs is there. */
+    ready: selling && checkoutHostsSet && buildbaseKey,
+  };
 }
 
 /**

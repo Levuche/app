@@ -10,12 +10,65 @@
  * adds one itself, with a series named after the item, and shows
  * Buildbase's files screen (SellerFiles) for that series.
  *
+ * A free download (#365) is its own item type, `free-download`, and gives
+ * files the same way: everything here treats the two alike (FILE_TYPES).
+ *
  * Plain data and functions with no imports, so node's test runner and the
  * client screen share them.
  */
 
 /** The item type a download is in Buildbase (SECTION_ITEM_TYPES). */
 export const DOWNLOAD_TYPE = 'download';
+
+/**
+ * The item type a free download is in Buildbase (#365, the owner's call of
+ * Dec 21): priced free only, with no buyer-country list, so a claim is
+ * never refused for one. The `download` type keeps its country list (left
+ * out VAT areas, #821), and Buildbase refuses a free claim under one.
+ */
+export const FREE_DOWNLOAD_TYPE = 'free-download';
+
+/**
+ * The item types that give buyers files: a download and a free download.
+ * Files, releases, the product lists and the order page treat both alike.
+ */
+export const FILE_TYPES: ReadonlySet<string> = new Set([
+  DOWNLOAD_TYPE,
+  FREE_DOWNLOAD_TYPE,
+]);
+
+/** Whether items of this type give buyers files. */
+export const givesFiles = (typeKey: unknown): boolean =>
+  typeof typeKey === 'string' && FILE_TYPES.has(typeKey);
+
+/** A price's mode, as price-terms.ts names them. */
+type Mode = 'fixed' | 'pwyw' | 'free';
+
+/**
+ * The price modes each file type takes. An item's type can't change in
+ * Buildbase, so a download stays paid (a fixed price or pay what you
+ * want) and a free download stays free.
+ */
+export const FILE_TYPE_MODES: Readonly<Record<string, readonly Mode[]>> = {
+  [DOWNLOAD_TYPE]: ['fixed', 'pwyw'],
+  [FREE_DOWNLOAD_TYPE]: ['free'],
+};
+
+/** The type a new product with a price of this mode is made as. */
+export const fileTypeFor = (mode: Mode): string =>
+  mode === 'free' ? FREE_DOWNLOAD_TYPE : DOWNLOAD_TYPE;
+
+/**
+ * Whether an item of `typeKey` can take a price of `mode`: false only for
+ * a file type that doesn't take it (a download made free, or a free
+ * download given a price). Other types are left to Buildbase.
+ */
+export function typeTakesMode(typeKey: string, mode: Mode): boolean {
+  const modes = Object.hasOwn(FILE_TYPE_MODES, typeKey)
+    ? FILE_TYPE_MODES[typeKey]
+    : null;
+  return modes === null || modes.includes(mode);
+}
 
 /** The id the app gives the file benefit it adds. */
 export const FILES_BENEFIT_ID = 'files';
@@ -38,6 +91,93 @@ export function seriesFor(itemId: string): string | null {
 type Fields = Record<string, unknown>;
 const isRecord = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * An item type as Buildbase's product form (ItemEditor) takes it (a
+ * published type, its rules in `definition`), with the price modes a file
+ * type takes (FILE_TYPE_MODES) and no others: a
+ * download's form never offers free, so a free product is always made as
+ * a free download. A mode the item already has stays, so the form still
+ * shows its price, and the sheet says why it can't stay (crossedPrice). Other types, or a type with none of its modes left,
+ * come back as they are.
+ */
+export function formTypeOf<
+  T extends {
+    key: string;
+    definition: { pricing: { modes: readonly string[] } };
+  },
+>(type: T, has: readonly string[] = []): T {
+  if (!Object.hasOwn(FILE_TYPE_MODES, type.key)) return type;
+  const takes: readonly string[] = FILE_TYPE_MODES[type.key];
+  const { pricing } = type.definition;
+  const modes = pricing.modes.filter(
+    (mode) => takes.includes(mode) || has.includes(mode)
+  );
+  return modes.length && modes.length !== pricing.modes.length
+    ? ({
+        ...type,
+        definition: { ...type.definition, pricing: { ...pricing, modes } },
+      } as T)
+    : type;
+}
+
+/**
+ * How an item's price crosses its type (typeTakesMode), or null when it
+ * doesn't: `free-download` for a download with a free price (made before
+ * free downloads had their own type), `paid` for a free download with a
+ * price. The product sheet says why it can't stay so.
+ */
+export type CrossedPrice = 'free-download' | 'paid';
+export function crossedPrice(item: unknown): CrossedPrice | null {
+  if (!isRecord(item) || typeof item.typeKey !== 'string') return null;
+  const typeKey = item.typeKey;
+  for (const variant of Array.isArray(item.variants) ? item.variants : []) {
+    const prices =
+      isRecord(variant) && Array.isArray(variant.prices) ? variant.prices : [];
+    for (const price of prices)
+      if (
+        isRecord(price) &&
+        price.retired !== true &&
+        (price.mode === 'fixed' ||
+          price.mode === 'pwyw' ||
+          price.mode === 'free') &&
+        !typeTakesMode(typeKey, price.mode)
+      )
+        return price.mode === 'free' ? 'free-download' : 'paid';
+  }
+  return null;
+}
+
+/** The modes of an item's prices that aren't retired, each once. */
+export function priceModesOf(item: unknown): string[] {
+  const modes = new Set<string>();
+  if (isRecord(item) && Array.isArray(item.variants))
+    for (const variant of item.variants)
+      if (isRecord(variant) && Array.isArray(variant.prices))
+        for (const price of variant.prices)
+          if (
+            isRecord(price) &&
+            price.retired !== true &&
+            typeof price.mode === 'string'
+          )
+            modes.add(price.mode);
+  return [...modes];
+}
+
+/**
+ * Items of the file types, read one list a type, as one list newest
+ * first by createdAt (items without one last, in the order given).
+ */
+export function newestFirst<T>(lists: readonly (readonly T[])[]): T[] {
+  const at = (item: T) =>
+    isRecord(item) && typeof item.createdAt === 'string' ? item.createdAt : '';
+  // Newest first; one without a date after the dated ones.
+  return lists
+    .flat()
+    .map((item, index) => ({ item, index, at: at(item) }))
+    .sort((a, b) => (a.at === b.at ? a.index - b.index : a.at < b.at ? 1 : -1))
+    .map(({ item }) => item);
+}
 
 /** A benefit list as Buildbase gives it, only its objects. */
 const benefitsOf = (item: unknown): Fields[] =>
@@ -123,12 +263,12 @@ export interface DownloadProduct {
 
 /**
  * The workspace's downloads that can take files, from Buildbase's list of
- * its own items: every download that isn't archived, newest first as
- * Buildbase lists them.
+ * its own items: every download or free download that isn't archived,
+ * newest first as Buildbase lists them.
  */
 export function downloadProducts(items: readonly unknown[]): DownloadProduct[] {
   return items.flatMap((item) => {
-    if (!isRecord(item) || item.typeKey !== DOWNLOAD_TYPE) return [];
+    if (!isRecord(item) || !givesFiles(item.typeKey)) return [];
     const id = typeof item._id === 'string' ? item._id : '';
     const status = typeof item.status === 'string' ? item.status : '';
     if (!seriesFor(id) || status === 'archived') return [];

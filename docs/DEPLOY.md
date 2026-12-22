@@ -11,7 +11,13 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
 
 - `.github/workflows/ci.yml` checks, builds and tests every pull request and
   every push to `dev`, `main` and `docs/` branches (once per change, not
-  twice). It needs no secrets.
+  twice). It needs no secrets. The checks, the build and six parts of the
+  end-to-end tests run side by side (about 12 minutes in all). A push to
+  `dev` or `main` whose code is exactly what its pull request's run already
+  passed on (the same git tree, so the base didn't move before the merge)
+  isn't tested again: its run passes in about a minute ("Already tested"),
+  and the deploy below starts at once. Any other merged commit is tested in
+  full.
 - `.github/workflows/deploy.yml` deploys `dev` and `main` after each merge,
   then checks `/api/health`.
 - `.github/workflows/preview.yml` uploads each pull request into `dev` as a
@@ -101,6 +107,14 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Worker's deploy with error 10089 and the Worker keeps its last version.
    It is on in the Levuche account.
 
+## Bots and floods
+
+The free Cloudflare settings that keep bots and floods off `levuche.page`
+and `levuche.com` (AI crawler policies, one rate limiting rule a zone, why
+Bot Fight Mode stays off on `levuche.com`), the check to run after changing
+them, and what to do when one page is attacked are in [BOTS.md](BOTS.md).
+The owner sets them in the dashboard; no deploy does.
+
 ## Own domains (Cloudflare for SaaS)
 
 Creators' own domains (#31, #592) reach the sites Worker as Cloudflare for
@@ -148,7 +162,10 @@ three checks turn Done, then the domain show the page.
 
 `next.config.ts` sends a Content-Security-Policy with every response,
 allowing only the app's own origin, the Buildbase API, Stripe's card fields
-(Buildbase's billing screens), YouTube's privacy-mode player, Cloudflare
+(Buildbase's billing screens), the players a creator can press play on in
+the editor (`EDITOR_PLAYER_ORIGINS` in `src/lib/editor-players.ts`: YouTube's
+privacy-mode player, Spotify, Vimeo, Twitch and the rest; the app still
+allows no `<object>`), Cloudflare
 Web Analytics (the beacon Cloudflare adds to the page) and the hosts of the
 tags attached in Buildbase's Tracking & tags (GA4, Tag Manager, Google Ads
 and the other providers the SDK supports). It is
@@ -358,7 +375,12 @@ owner (the agent connector never changes webhooks):
 
 1. In the Buildbase console, in the **development** environment, add a
    webhook endpoint at `https://app-dev.levuche.com/api/webhooks/buildbase`
-   subscribed to `addon.revoked`, `addon.expired` and `payment.refunded`,
+   subscribed to `addon.revoked`, `addon.expired`, `payment.refunded`,
+   `user.deleted` and `workspace.deleted` (the last two free the pages an
+   idle guest leaves behind, #1113), and the selling events `order.paid`,
+   `order.refunded`, `order.disputed`, `order.fulfilled`, `payout.failed`,
+   `payout.paid` and `seller.status_changed` (#351,
+   [SELLING.md](SELLING.md#setup-owner)),
    and copy its signing secret (shown once).
 2. Set it on the dev Worker, never in the repo:
 
@@ -476,6 +498,61 @@ Without a secret the job only lists the docs; without `write` it runs
 `--dry-run`. To see it locally: `node scripts/sync-help-docs.mjs --dry-run`
 (add `BUILDBASE_API_TOKEN` to compare with what's there).
 
+## Checks after each deploy, and every night
+
+Each deploy, after its health check, checks what it just put live in a real
+browser (Chromium, desktop and phone sizes). The checks are in
+`e2e/deployed/` and only read: they never sign in, save, publish or pay.
+
+- The app: the sign-in page loads with no script or security-header (CSP)
+  error, passes the accessibility check and keeps its layout; a page that
+  needs signing in answers 401, and an unknown page 404.
+- The sites Worker: `/_health` says whether selling is set up (yes or no for
+  each setting, never a value), and if selling is on, every setting it needs
+  is there; the intro page and a free address's page load.
+- A live test page, when one is set: it loads with no error, and if it sells,
+  its buy page opens with a price and an enabled **Continue to payment**,
+  which the check never presses.
+
+A failed check fails the deploy job, but what was deployed stays live: look
+at the run's report (artifact `after-deploy-dev` or
+`after-deploy-production`, with screenshots, video and a trace) and fix
+forward or roll back.
+
+The same checks run every night at 02:30 UTC against dev and production
+(**Actions** > **Nightly checks**, or **Run workflow** to run them now). A
+failure opens an issue labelled `nightly check`, or adds a comment to the one
+already open, with a link to the run.
+
+A scheduled run always starts from the default branch, `dev`, and the
+`production` environment only allows `main`. So the run from `dev` checks
+dev and then starts **Nightly checks** again on `main`, which checks
+production; the two runs show side by side in **Actions**. **Run workflow**
+from `dev` does both, and from `main` checks production only. Any other
+workflow that needs the `production` environment on a schedule must do the
+same.
+
+**Settings for the owner,** in **Settings** > **Secrets and variables** >
+**Actions** > **Variables** (repository variables, not secret):
+
+- `E2E_LIVE_PAGE_DEV`: the address of a published test page on dev, such as
+  `https://sites-dev.levuche.com/<handle>`.
+- `E2E_LIVE_PAGE_PRODUCTION`: a published page on levuche.page that should
+  always work, best one that sells.
+
+With neither set, the live-page check is skipped and the rest still runs.
+The dev checks use the `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`
+secrets of the `development` environment to pass the team sign-in.
+
+The same specs also run in each pull request's CI against the local build,
+so a change that breaks them fails before it merges. To run them against a
+deployed host yourself:
+
+```sh
+E2E_BASE_URL=https://app.levuche.com E2E_SITES_URL=https://levuche.page \
+E2E_TARGET=production npx playwright test --project=deployed --project=deployed-phone
+```
+
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
@@ -564,6 +641,62 @@ Meta's script host comes from the SDK's list (`TAG_SCRIPT_ORIGINS`);
 `www.facebook.com` is under `img-src https:` and in `connect-src`. A
 creator's buyers never reach Levuche's pixel: their sales are on
 levuche.page, which loads no pixel.
+
+## Christmas ads: what to switch on, and in what order
+
+Levuche's own ads (Christmas 2026, app#269) send people from Facebook,
+Instagram and YouTube to Levuche's own pages on levuche.page; the page's
+"Make yours" link goes on to the app, where the sign-up and the purchase
+happen. Nothing here is on until the owner switches it on, and none of it
+is switched on before the legal check below.
+
+**What is counted, and where.**
+
+| Event    | Sent by                                 | Meta                 | Google Ads (YouTube)    | Google Analytics |
+| -------- | --------------------------------------- | -------------------- | ----------------------- | ---------------- |
+| Sign-up  | Buildbase SDK, browser and its server   | CompleteRegistration | the sign-up conversion  | `sign_up`        |
+| Purchase | `CheckoutReturn` and Buildbase's server | Purchase             | the purchase conversion | `purchase`       |
+| Login    | Buildbase SDK, browser                  | not sent             | not sent                | `login`          |
+
+The SDK sends no login to ad networks on purpose: a returning customer's
+login isn't a conversion, and counting it would credit ads with people
+who were already customers. Every event goes after the visitor's yes to
+marketing cookies, as the "Meta ads" section above says.
+
+**Per page.** levuche.page and the app are different sites, so an ad's
+click id and tags would stop at the page. For the handles in the sites
+Worker var `AD_TAGS_SITES`, the Worker passes the visit's `utm_*` and
+click id (`fbclid`, `gclid`, …) on to the page's links to levuche.com and
+the app, and adds `utm_content=<page>` when the ad doesn't name one
+(`sites/src/ad-tags.ts`). In Google Analytics, session campaign and
+content then say which ad and which page brought each sign-up and sale;
+Meta and Google Ads report per ad, and each ad points at one page.
+
+**Owner steps, after the legal check, dev first:**
+
+1. Meta: the Meta Pixel row and Server-side conversions, as in "Meta
+   ads" above, attached to the app's and levuche.com's sign-in clients.
+   Check with the Test event code, then clear it.
+2. Google Ads (YouTube): a Google Ads row (`AW-…`) in Tracking & tags,
+   with the conversion id for the sign-up and the one for the purchase,
+   attached to the same clients. Don't also import the same GA4 events
+   into Google Ads, or each counts twice. Turn on auto-tagging in Google
+   Ads, so ads carry `gclid`.
+3. levuche.page: set `AD_TAGS_SITES` in `sites/wrangler.jsonc` to the
+   Christmas pages' handle and deploy the sites Worker.
+4. Each ad's address: the page, with
+   `utm_source=facebook&utm_medium=paid_social&utm_campaign=christmas26&utm_content=<ad name>`
+   (YouTube: `utm_source=youtube&utm_medium=paid_video`). Meta adds
+   `fbclid` itself.
+
+**The legal check covers** (docs/ANALYTICS.md 10.3 point 5): the privacy
+page, which says Levuche doesn't use data for ads; the cookies page
+(Meta's `_fbp` and `_fbc`, Google Ads' `_gcl_au`, Buildbase's `bb_attr`);
+California's "Do Not Sell or Share" link and honouring Global Privacy
+Control for ads; the consent banner's marketing choice for the EU, UK
+and Switzerland; and Meta's Business Tools Terms and Google Ads' data
+terms, which the owner accepts in those tools. Passing a click id on from
+levuche.page is named on the privacy page too.
 
 ## Errors (New Relic)
 
@@ -715,6 +848,47 @@ limit Images refuses new copies (error 9422) without charging, and the route
 sends the original with `X-Picture-Copy: original` and an hour's browser
 cache, so pages still work and get small copies again next month. Moving to
 the paid Images plan is the owner's call.
+
+## Running cost (#549)
+
+**Where to read it.** `/staff/cost` (the Team menu's Running cost) shows
+this month so far and last month: each part Cloudflare bills, what's
+included in Workers Paid, the cost past that, the total, and the cost for
+each million people's visits. It reads Cloudflare's GraphQL Analytics API
+and Analytics Engine with the page stats token (`CF_ANALYTICS_TOKEN`,
+Account Analytics Read), and visits and own domains from D1. The numbers
+are the whole Cloudflare account, dev included. A part Cloudflare can't
+answer shows "Can't read", and the total then says "at least".
+
+The prices are in `src/lib/running-cost.ts` (`PRICES`), as read from
+Cloudflare's pricing pages on the date in `PRICES.checked`. When Cloudflare
+changes a price, change it there and the date with it. CPU time is an
+estimate (each Worker's typical request times its requests), since the API
+gives no CPU total; Cloudflare's Billing page has the exact figure.
+
+**Budget alert.** The owner sets it once: Manage Account > Billing >
+Billable Usage > **Create budget alert**, with a dollar amount for the
+month's usage-based spend across every product (Cloudflare, "Budget
+alerts"). It sends one email when spend passes it, and blocks nothing.
+Billing > **Spend limits** can also cap Workers' request and CPU charges
+and email at chosen steps; leave its "Block usage" off, since a block
+takes every creator page down. Write the amounts chosen here:
+
+| Alert                                                                                                                                                                                                                                                  | Amount | Set on                        | By                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ----------------------------- | ----------------------------------------------- |
+| Budget alert for the month's usage-based spend, every product (Billing > Billable usage). It is the default alert Cloudflare made for the account; no second one was added, since it already matched. Spend limits: none set, so "Block usage" is off. | $10    | 21 Dec 2026, checked and kept | Cloudflare made it; the owner chose to keep $10 |
+
+**Logs.** Workers Logs are billed by size since 1 Dec 2026: 50 GB a month
+included on Workers Paid, then $0.25 a GB, plus storage past 10 GB-month
+(Cloudflare, "Observability pricing"). Both Workers keep console output
+but no invocation logs (`wrangler.jsonc`, `sites/wrangler.jsonc`), so
+pictures and fonts don't add a log line each. The staff view can't read log
+volume; Cloudflare's Billing page has it.
+
+**Emails and the contract.** Form answers each send an email through
+Buildbase; counting them per page is #539. The Cloudflare pages read for
+this name no traffic at which Cloudflare asks for an Enterprise contract;
+if it asks, the owner talks to them.
 
 ## Font uploads straight to R2
 

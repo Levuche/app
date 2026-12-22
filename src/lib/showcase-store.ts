@@ -12,8 +12,9 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { readDraft, type SiteSnapshot } from './db.ts';
 import {
   hashShareToken,
-  isShareToken,
+  isShowcaseLinkToken,
   leftOutNames,
+  newShareCode,
   newShareToken,
   parseShowcaseKey,
   CLAIM_HOLD_MINUTES,
@@ -131,8 +132,13 @@ export async function shareShowcase(
   siteId: string,
   by: string,
   now = new Date()
-): Promise<{ token: string; endsAt: string; permanent: boolean } | null> {
-  const token = newShareToken();
+): Promise<{
+  token: string;
+  endsAt: string;
+  permanent: boolean;
+  handle: string | null;
+} | null> {
+  const token = newShareCode();
   const at = now.toISOString();
   const [, inserted, site] = await db.batch<Record<string, unknown>>([
     db
@@ -152,13 +158,21 @@ export async function shareShowcase(
       .bind(await hashShareToken(token), siteId, by, at, FOREVER, token),
     db
       .prepare(
-        'SELECT showcase_permanent AS permanent FROM sites WHERE id = ?1'
+        `SELECT s.showcase_permanent AS permanent, h.handle FROM sites s
+         LEFT JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+         WHERE s.id = ?1`
       )
       .bind(siteId),
   ]);
   const endsAt = inserted.results[0]?.endsAt;
+  const handle = site.results[0]?.handle;
   return typeof endsAt === 'string'
-    ? { token, endsAt, permanent: Number(site.results[0]?.permanent) === 1 }
+    ? {
+        token,
+        endsAt,
+        permanent: Number(site.results[0]?.permanent) === 1,
+        handle: typeof handle === 'string' ? handle : null,
+      }
     : null;
 }
 
@@ -187,6 +201,8 @@ export interface CurrentLink {
   token: string;
   endsAt: string;
   permanent: boolean;
+  /** The page's name on levuche.page, the first part of its link. */
+  handle: string | null;
 }
 
 /**
@@ -202,8 +218,9 @@ export async function currentShowcaseLink(
   const row = await db
     .prepare(
       `SELECT l.token, l.ends_at AS endsAt,
-       s.showcase_permanent AS permanent FROM showcase_links l
+       s.showcase_permanent AS permanent, h.handle FROM showcase_links l
        JOIN sites s ON s.id = l.site_id
+       LEFT JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
        WHERE l.site_id = ?1 AND l.token IS NOT NULL AND l.ends_at > ?2
        AND s.showcase_for IS NOT NULL AND s.showcase_removed_at IS NULL
        AND s.status NOT IN ('paused', 'deleted')
@@ -211,9 +228,19 @@ export async function currentShowcaseLink(
        ORDER BY l.made_at DESC LIMIT 1`
     )
     .bind(siteId, now.toISOString())
-    .first<{ token: string; endsAt: string; permanent: number }>();
+    .first<{
+      token: string;
+      endsAt: string;
+      permanent: number;
+      handle: string | null;
+    }>();
   return row
-    ? { token: row.token, endsAt: row.endsAt, permanent: row.permanent === 1 }
+    ? {
+        token: row.token,
+        endsAt: row.endsAt,
+        permanent: row.permanent === 1,
+        handle: row.handle,
+      }
     : null;
 }
 
@@ -302,16 +329,17 @@ export interface SharedShowcase {
 }
 
 /**
- * The showcase behind a share link, for /showcase/<token>, which anyone
- * with the link can open. Null for an unknown or ended link, and for a
- * page that's no longer a showcase, has ended, or is paused or deleted.
+ * The showcase behind a share link, for /showcase/<name>/<code> (or an
+ * older /showcase/<token>), which anyone with the link can open. Null for
+ * an unknown or ended link, and for a page that's no longer a showcase,
+ * has ended, or is paused or deleted.
  */
 export async function showcaseByToken(
   db: D1Database,
   token: string,
   now = new Date()
 ): Promise<SharedShowcase | null> {
-  if (!isShareToken(token)) return null;
+  if (!isShowcaseLinkToken(token)) return null;
   const at = now.toISOString();
   const row = await db
     .prepare(

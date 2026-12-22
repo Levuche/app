@@ -4,7 +4,6 @@
 // selling section, and none of it goes on sale. Files come from a stand-in
 // fetch, never the web. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +17,7 @@ import {
   type SellerItemsApi,
   SellerApiError,
 } from '../selling/seller-items.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const { siteStore } = await import('../db.ts');
 const { setSellingAllowed } = await import('../selling/switches.ts');
@@ -65,13 +65,15 @@ function fakeSeller() {
   let next = 0;
   const id = () => (++next).toString(16).padStart(24, 'e');
   let finalizing = 0;
+  let refuseNext = false;
   const api: SellerItemsApi = {
     async list(ws, query) {
       sent.push({ what: 'list', body: query });
       return [...items.values()].filter(
         (item) =>
           (item.seller as { subject: { id: string } }).subject.id === ws &&
-          (!query.status || item.status === query.status)
+          (!query.status || item.status === query.status) &&
+          (!query.typeKey || item.typeKey === query.typeKey)
       );
     },
     async get(ws, itemId) {
@@ -125,6 +127,10 @@ function fakeSeller() {
     },
     async completeUpload(ws, uploadId) {
       sent.push({ what: 'complete', body: uploadId });
+      if (refuseNext) {
+        refuseNext = false;
+        throw new SellerApiError('a finished upload', 400, 'INVALID_UPLOAD');
+      }
       if (finalizing > 0) {
         finalizing -= 1;
         throw new SellerApiError('a finished upload', 409, 'UPLOAD_FINALIZING');
@@ -155,6 +161,9 @@ function fakeSeller() {
     sent,
     finalizeFor(times: number) {
       finalizing = times;
+    },
+    refuseNextUpload() {
+      refuseNext = true;
     },
   };
 }
@@ -198,20 +207,7 @@ async function fails(
 const was = process.env.SELLING;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -324,7 +320,7 @@ test('save_product makes a draft download and changes only drafts', async () => 
     { mode: 'fixed', currency: 'USD', amount: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 500, suggested: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 500, maximum: 100 },
-    { mode: 'free', currency: 'usd' },
+    { mode: 'free', currency: 'usd', amount: 100 },
     { mode: 'fixed', currency: 'usd', amount: 100, minimum: 5 },
   ])
     await fails(
@@ -466,6 +462,23 @@ test('upload_product_file copies public https files of a download’s kind', asy
     uploadProductFile,
     { site_id: MINE, file_name: 'setup.exe', content_base64: btoa('MZ') },
     'invalid_file'
+  );
+  // Buildbase reads the bytes and refuses: said as the file, not as an outage.
+  seller.refuseNextUpload();
+  await assert.rejects(
+    async () =>
+      uploadProductFile.execute(
+        {
+          site_id: MINE,
+          file_name: 'prices.csv',
+          content_base64: btoa('<html></html>'),
+        } as never,
+        ctx()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError &&
+      error.code === 'invalid_file' &&
+      /isn’t what its name says/.test(error.message)
   );
   await fails(
     uploadProductFile,
@@ -687,6 +700,202 @@ test('pick_product shows a draft product in a draft selling section, not on sale
     { site_id: EDITING, section_id: section.id, product_id: id },
     'forbidden'
   );
+
+  // A Tip jar's tip product is the creator's to pick (#361): refused, and
+  // the section is left as it was.
+  const jar = await store.addBlock(home.id, 'tip-jar', {});
+  assert.ok(jar);
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: jar.id, product_id: id },
+    'invalid_arguments'
+  );
+  const [untouched] = (await store.blocks(home.id)).filter(
+    (one) => one.id === jar.id
+  );
+  assert.equal('sell' in untouched.props, false);
+});
+
+test('pick_product puts a free product in a Free download section, and only there (#365)', async () => {
+  seller = fakeSeller();
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const free = await store.addBlock(home.id, 'lead-magnet', {});
+  const featured = await store.addBlock(home.id, 'featured-pack', {});
+  assert.ok(free && featured);
+  const gift = (
+    await call<{ product: { product_id: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Free glaze chart',
+      price: { mode: 'free', currency: 'usd' },
+    })
+  ).product.product_id;
+  const paid = (
+    await call<{ product: { product_id: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Glaze pack',
+      price: FIXED,
+    })
+  ).product.product_id;
+
+  const picked = await call<Fields>(pickProductTool, {
+    site_id: MINE,
+    section_id: free.id,
+    product_id: gift,
+  });
+  assert.equal(picked.on_sale, false);
+  // A free product in a paid section, a paid one in the free section:
+  // refused, nothing written.
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: featured.id, product_id: gift },
+    'invalid_arguments'
+  );
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: free.id, product_id: paid },
+    'invalid_arguments'
+  );
+  // A free product limited to some countries can't be claimed: refused.
+  seller.items.get(gift)!.buyerCountries = ['US'];
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: free.id, product_id: gift },
+    'invalid_arguments'
+  );
+  const [saved] = (await store.blocks(home.id)).filter(
+    (one) => one.id === free.id
+  );
+  assert.equal((saved.props.sell as Fields).itemId, gift);
+  const [other] = (await store.blocks(home.id)).filter(
+    (one) => one.id === featured.id
+  );
+  assert.equal('sell' in other.props, false);
+  assert.deepEqual(
+    seller.sent.filter((one) => !['list', 'create'].includes(one.what)),
+    [],
+    'nothing was put on sale'
+  );
+});
+
+test('a free product is a free download, and a product’s kind never changes', async () => {
+  seller = fakeSeller();
+  const store = siteStore(db, { workspaceId: MINE });
+  const site = await store.current();
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const free = await store.addBlock(home.id, 'lead-magnet', {});
+  assert.ok(free);
+
+  const gift = (
+    await call<{ product: { product_id: string; kind: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Free kiln log',
+      price: { mode: 'free', currency: 'usd' },
+    })
+  ).product;
+  assert.equal(gift.kind, 'free_download');
+  assert.equal(
+    (seller.sent.at(-1)?.body as Fields).typeKey,
+    'free-download',
+    'made as a free download'
+  );
+  const paid = (
+    await call<{ product: { product_id: string; kind: string } }>(saveProduct, {
+      site_id: MINE,
+      title: 'Kiln pack',
+      price: FIXED,
+    })
+  ).product;
+  assert.equal(paid.kind, 'download');
+  assert.equal((seller.sent.at(-1)?.body as Fields).typeKey, 'download');
+
+  // Across kinds: refused in words that say what to do, nothing sent.
+  const before = seller.sent.length;
+  for (const [product_id, price, words] of [
+    [gift.product_id, FIXED, /free download.*stays free/],
+    [
+      gift.product_id,
+      { mode: 'pwyw', currency: 'usd', minimum: 500 },
+      /stays free/,
+    ],
+    [
+      paid.product_id,
+      { mode: 'free', currency: 'usd' },
+      /paid download.*can’t be made free/,
+    ],
+  ] as const)
+    await assert.rejects(
+      async () =>
+        saveProduct.execute(
+          { site_id: MINE, product_id, price } as never,
+          ctx()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'invalid_arguments' &&
+        words.test(error.message) &&
+        /save_product/.test(error.message)
+    );
+  assert.equal(seller.sent.length, before, 'Buildbase was asked nothing');
+
+  // Within its kind, a free download changes like any draft.
+  const renamed = await call<{ product: { title: string; price: Fields } }>(
+    saveProduct,
+    {
+      site_id: MINE,
+      product_id: gift.product_id,
+      title: 'Free kiln diary',
+      price: { mode: 'free', currency: 'usd' },
+    }
+  );
+  assert.equal(renamed.product.title, 'Free kiln diary');
+  assert.equal(renamed.product.price.mode, 'free');
+
+  // Listed, read and given files like a download.
+  const { products } = await call<{ products: Fields[] }>(listProducts, {
+    site_id: MINE,
+  });
+  assert.deepEqual(
+    products.map((one) => [one.product_id, one.kind]).sort(),
+    [
+      [gift.product_id, 'free_download'],
+      [paid.product_id, 'download'],
+    ].sort()
+  );
+  assert.deepEqual(
+    seller.sent
+      .filter((one) => one.what === 'list')
+      .map((one) => (one.body as Fields).typeKey)
+      .sort(),
+    ['download', 'free-download']
+  );
+  const read = await call<{ product: { kind: string; releases: unknown[] } }>(
+    getProduct,
+    { site_id: MINE, product_id: gift.product_id }
+  );
+  assert.equal(read.product.kind, 'free_download');
+  const release = await call<{ release: { status: string } }>(prepareRelease, {
+    site_id: MINE,
+    product_id: gift.product_id,
+    version: '1.0',
+    file_ids: ['f'.repeat(24)],
+  });
+  assert.equal(release.release.status, 'draft');
+  assert.equal(
+    (seller.items.get(gift.product_id)!.benefits as Fields[])[0].kind,
+    'file'
+  );
+
+  // And shown in a Free download section.
+  const picked = await call<Fields>(pickProductTool, {
+    site_id: MINE,
+    section_id: free.id,
+    product_id: gift.product_id,
+  });
+  assert.equal(picked.on_sale, false);
 });
 
 test('a file’s kind comes from its name and the type its server gave', () => {
@@ -699,4 +908,15 @@ test('a file’s kind comes from its name and the type its server gave', () => {
   assert.equal(fileTypeOf('guide.pdf', 'text/html'), null);
   assert.equal(fileTypeOf('setup.exe', ''), null);
   assert.equal(fileTypeOf('noextension', ''), null);
+  // Data and documents, which Buildbase takes from SDK 1.21.0.
+  assert.equal(fileTypeOf('prices.json', ''), 'application/json');
+  assert.equal(
+    fileTypeOf('budget.xlsx', 'application/octet-stream'),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  assert.equal(
+    fileTypeOf('letter.docx', ''),
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  );
+  assert.equal(fileTypeOf('deck.pptx', 'text/html'), null);
 });

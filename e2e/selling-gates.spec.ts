@@ -299,3 +299,101 @@ test('when Buildbase can’t answer, nothing publishes', async ({
   await expect(page.locator('[data-selling-cant-check]')).toHaveCount(0);
   await expect(page.locator('[data-selling-gate]').first()).toBeVisible();
 });
+
+/**
+ * A free page published as version 1, then two versions written straight
+ * into D1: version 2 the same free page, version 3 the same plus a section
+ * that sells, as a page that once sold would hold. Version 1 stays live.
+ */
+async function sellingVersion(
+  page: Page,
+  request: APIRequestContext
+): Promise<{ id: string }> {
+  const { id, handle } = await readyPage(page, request);
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 1 is live.'
+  );
+  const made = await request.post(`${MOCK}/e2e/item`, {
+    data: { workspaceId: id, title: 'Made-up guide', amount: MADE_UP_AMOUNT },
+  });
+  expect(made.ok()).toBe(true);
+  const { item } = (await made.json()) as {
+    item: { _id: string; variants: { id: string; prices: { id: string }[] }[] };
+  };
+  const block = JSON.stringify({
+    id: randomUUID(),
+    type: 'booking-card',
+    props: {
+      title: 'Made-up guide',
+      duration: '30 min',
+      price: 'Made-up price',
+      sell: {
+        itemId: item._id,
+        variantId: item.variants[0].id,
+        priceId: item.variants[0].prices[0].id,
+      },
+    },
+  });
+  for (const [number, snapshot] of [
+    [2, 'v.snapshot'],
+    [3, `json_insert(v.snapshot, '$.pages[0].blocks[#]', json('${block}'))`],
+  ] as const)
+    d1(
+      `INSERT INTO versions (site_id, number, snapshot, note, published_by, ui_version)
+       SELECT v.site_id, ${number}, ${snapshot}, NULL, v.published_by, v.ui_version
+       FROM versions v JOIN handles h ON h.site_id = v.site_id
+       WHERE h.handle = '${handle}' AND v.number = 1`
+    );
+  return { id };
+}
+
+test('rollback runs the publish checks: a version that sells needs them to pass', async ({
+  page,
+  request,
+}) => {
+  const { id } = await sellingVersion(page, request);
+  await page.goto(`${APP}/sites/${id}/settings?open=versions`);
+  await page
+    .getByRole('button', { name: 'Go back to this one, version 3' })
+    .click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'That version didn’t go live: it has sections that need a fix first. Publish your draft instead.'
+  );
+  await expect(page.locator('[data-version="1"]')).toContainText('Live');
+  await expect(page.locator('[data-version="3"]')).not.toContainText('Live');
+  await expectNoA11yViolations(page);
+
+  // A free version still goes live as before.
+  await page
+    .getByRole('button', { name: 'Go back to this one, version 2' })
+    .click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 2 is live again.'
+  );
+});
+
+test('rollback to a version that sells waits when Buildbase can’t answer', async ({
+  page,
+  request,
+}) => {
+  const { id } = await sellingVersion(page, request);
+  const off = (on: boolean) =>
+    request.post(`${MOCK}/e2e/selling-off`, {
+      data: { off: on, workspaceId: id },
+    });
+  expect((await off(true)).ok()).toBe(true);
+  try {
+    await page.goto(`${APP}/sites/${id}/settings?open=versions`);
+    await page
+      .getByRole('button', { name: 'Go back to this one, version 3' })
+      .click();
+    await expect(page.getByRole('status').first()).toHaveText(
+      'We couldn’t check that version just now, so it didn’t go live. Try again in a moment.'
+    );
+    await expect(page.locator('[data-version="1"]')).toContainText('Live');
+  } finally {
+    await off(false);
+  }
+});

@@ -4,15 +4,20 @@ import { test } from 'node:test';
 import {
   showcaseState,
   hashShareToken,
+  isShareCode,
   isShareToken,
+  isShowcaseLinkToken,
   leftOutNames,
   leftOutOfShowcase,
+  newShareCode,
   newShareToken,
   parseShowcaseKey,
   readShowcaseFor,
   showcaseKey,
+  showcaseLinkPath,
   showcaseName,
   showcaseProfile,
+  SHARE_CODE_LENGTH,
 } from './showcase.ts';
 import { isPrivatePath } from './private-paths.ts';
 
@@ -98,6 +103,7 @@ test('forms, contact cards, message buttons and selling are left out', () => {
     'message-card',
     'featured-pack',
     'pack-row',
+    'tip-jar',
   ])
     assert.ok(leftOutOfShowcase(type), type);
   for (const type of [
@@ -116,6 +122,49 @@ test('forms, contact cards, message buttons and selling are left out', () => {
     ]),
     ['Form', 'Selling']
   );
+});
+
+test('a showcase link’s code is 12 letters that read back without mix-ups', () => {
+  const codes = new Set<string>();
+  for (let i = 0; i < 500; i++) {
+    const code = newShareCode();
+    assert.equal(code.length, SHARE_CODE_LENGTH);
+    assert.match(code, /^[2-9a-hjkmnp-z]{12}$/);
+    assert.ok(isShareCode(code) && isShowcaseLinkToken(code));
+    codes.add(code);
+  }
+  // Random enough that 500 never meet.
+  assert.equal(codes.size, 500);
+  // Every letter turns up, none of 0, 1, i, l or o.
+  const seen = new Set([...codes].join(''));
+  assert.equal(seen.size, 31);
+  for (const unclear of '01ilo') assert.ok(!seen.has(unclear), unclear);
+  for (const bad of [
+    '',
+    'short',
+    'k7p2qx9m4tab3',
+    'K7P2QX9M4TAB',
+    'k7p2qx9m4ta0',
+  ])
+    assert.ok(!isShareCode(bad), bad);
+  // A link made before 18 Dec 2026 still opens its showcase.
+  assert.ok(isShowcaseLinkToken(newShareToken()));
+  assert.ok(!isShowcaseLinkToken('../etc/passwd'));
+});
+
+test('a showcase link starts with the page’s name, then its code', () => {
+  assert.equal(
+    showcaseLinkPath('k7p2qx9m4tab', 'maya-makes'),
+    '/showcase/maya-makes/k7p2qx9m4tab'
+  );
+  // No name, or one that isn't a page name: the bare code, which works.
+  for (const name of [null, undefined, '', 'Maya', '../x', '-maya', 'a/b'])
+    assert.equal(
+      showcaseLinkPath('k7p2qx9m4tab', name),
+      '/showcase/k7p2qx9m4tab',
+      String(name)
+    );
+  assert.ok(isPrivatePath(showcaseLinkPath('k7p2qx9m4tab', 'maya')));
 });
 
 test('a share token is 64 letters and digits, and only its hash is kept', async () => {

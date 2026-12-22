@@ -18,6 +18,7 @@ import {
   MAX_SITE_FONTS,
 } from '@/lib/fonts';
 import { megabytes, SITE_STORAGE_BYTES } from '@/lib/pictures';
+import { readBodyUpTo } from '@/lib/read-body';
 import { database, fileBucket, getSite, SITE_EDIT } from '@/lib/sites';
 
 export const dynamic = 'force-dynamic';
@@ -79,9 +80,9 @@ export async function POST(
   const weight = FONT_WEIGHTS.find((one) => one.id === wanted);
   if (wanted && wanted !== 'file' && !weight)
     return answer({ error: 'Pick the font’s weight.' }, 422);
-  const length = Number(request.headers.get('content-length') ?? 0);
-  if (length > MAX_FONT_BYTES) return answer({ error: ERRORS['too-big'] }, 413);
-  const bytes = new Uint8Array(await request.arrayBuffer());
+  // Read only up to the limit, with or without a Content-Length.
+  const bytes = await readBodyUpTo(request, MAX_FONT_BYTES);
+  if (!bytes) return answer({ error: ERRORS['too-big'] }, 413);
   const user = await requireUser();
   const db = await database();
   const bucket = await fileBucket();

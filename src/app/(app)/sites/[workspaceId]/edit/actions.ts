@@ -17,9 +17,16 @@ import {
   type PageProduct,
   pageProduct,
   pageProducts,
+  pickRefusal,
+  type PickRefusal,
   productSell,
   SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+  sectionTakes,
+  type UnlistedProduct,
+  unlistedProduct,
 } from '@/lib/selling/products';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingVisible } from '@/lib/selling/switches';
 import {
   loadSaleCard,
@@ -46,6 +53,7 @@ import { PART } from '@/lib/draft-saves';
 import { type PartSaved, savePart } from '@/lib/saved-part';
 import { fromFirst } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
+import { KEPT_VERSIONS } from '@/lib/versions-kept';
 
 /*
  * What the page editor (#20) saves. Each action checks, through Buildbase,
@@ -71,7 +79,12 @@ const editing = async (site: { id: string; workspaceId: string }) => ({
   store: siteStore(await database(), { workspaceId: site.workspaceId }),
 });
 
-/** Adds a block of `type` at the end of the page. */
+/**
+ * Adds a block of `type` at the end of the page, or at `at` in its reading
+ * order, with `props` when it's a copy, comes from a pasted link or is put
+ * back: one save, so the section is there filled in and in its place, or
+ * not at all (#1184).
+ */
 export const addBlock = siteAction(
   'edit',
   EDIT,
@@ -79,7 +92,9 @@ export const addBlock = siteAction(
     access,
     workspaceId: string,
     pageId: string,
-    type: string
+    type: string,
+    props?: unknown,
+    at?: number
   ): Promise<EditResult<Block>> => {
     const edit = await editing(access.site);
     // A selling section only on a page whose selling is visible (#188), as
@@ -88,9 +103,23 @@ export const addBlock = siteAction(
       isSellingBlock(type) && sellingVisible(access.site, process.env);
     if (!isEditorBlock(type) && !selling)
       return { error: 'That section isn’t offered yet.' };
+    if (at !== undefined && !Number.isInteger(at))
+      return { error: 'Pick a place on the page.' };
+    const fresh = newBlockProps(type);
+    let saved = fresh;
+    if (props !== undefined) {
+      const typed = savedProps(type, props);
+      if (!typed) return { error: saveProblem(type, props) };
+      // What the app owns (the product a selling section sells) starts as a
+      // new section's, as saveBlock keeps it (#188, rule 12).
+      saved = keepAppOwned(type, typed, fresh);
+      // Answers sent on to a webhook leave Levuche: owner and admins only.
+      if (formWebhookChanged(type, fresh, saved) && !access.can(ANSWERS_MANAGE))
+        return { error: WEBHOOK_NOT_ALLOWED };
+    }
     return answer(
       await savePart(access, PART.order(pageId), () =>
-        edit.store.addBlock(pageId, type, newBlockProps(type))
+        edit.store.addBlock(pageId, type, saved, at)
       ),
       `A page holds up to ${MAX_BLOCKS} sections.`
     );
@@ -232,7 +261,7 @@ const UPLOAD_ERRORS = {
   'wrong-type':
     'This picture’s type can’t be used. Use a JPEG, PNG or WebP picture.',
   'too-big': `This picture is too big. Use one under ${megabytes(MAX_PICTURE_BYTES)}.`,
-  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures is full. Take out pictures you don’t use and publish, then try again. Pictures your last ${KEPT_VERSIONS} versions use stay until newer versions replace them.`,
 };
 
 /**
@@ -264,7 +293,7 @@ export const startPictureUpload = siteAction(
 const CLIP_UPLOAD_ERRORS = {
   'wrong-type': 'This clip’s type can’t be used. Use an MP4 or WebM video.',
   'too-big': `This clip is too big. Use one under ${megabytes(MAX_CLIP_BYTES)}.`,
-  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and clips is full. Take out ones you don’t use and publish, then try again.`,
+  full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and clips is full. Take out ones you don’t use and publish, then try again. Ones your last ${KEPT_VERSIONS} versions use stay until newer versions replace them.`,
 };
 
 /**
@@ -349,8 +378,15 @@ export const savePageFrame = siteAction(
 
 /** The picker's answer: the products a selling section can sell. */
 export type ProductsResult =
-  { ok: PageProduct[] } | { error: string; cantCheck?: true };
+  | {
+      ok: PageProduct[];
+      /** The picked product, when the list can't offer it (#1039). */
+      unlisted?: UnlistedProduct | null;
+    }
+  | { error: string; cantCheck?: true };
 
+/** An item id as Buildbase writes one: never a path or a query. */
+const ITEM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const GONE = 'This section is gone. Reload to see the latest.';
 const CANT_CHECK = 'Can’t check your products right now. Try again.';
 
@@ -360,6 +396,52 @@ const productSources = async () =>
     serverUrl: buildbase.serverUrl,
     sessionId: await currentSessionId(),
   });
+
+/** What a selling section's own checks are given: the signed-in access. */
+type SellAccess = Parameters<Parameters<typeof siteAction>[2]>[0];
+
+/**
+ * The products of the types a section takes, as the picker lists them,
+ * and the picked product when the list can't offer it (#1039).
+ */
+async function productsFor(
+  access: SellAccess,
+  type: string,
+  picked?: string | null
+): Promise<ProductsResult> {
+  if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
+    return { error: 'That section isn’t offered yet.' };
+  let ok: PageProduct[];
+  try {
+    const items = await (await productSources()).items(access.site.workspaceId);
+    ok = pageProducts(
+      items,
+      access.site.workspaceId,
+      SECTION_ITEM_TYPES[type],
+      SECTION_PRICE_MODES[type]
+    );
+  } catch {
+    return { error: CANT_CHECK, cantCheck: true };
+  }
+  // The picked product isn't one the list offers: a draft, or one off
+  // sale. Read as its seller, so the picker can name it (#1039). Its
+  // name is all this adds; a read that fails leaves the plain words.
+  if (
+    typeof picked !== 'string' ||
+    !ITEM_ID.test(picked) ||
+    ok.some((one) => one.id === picked)
+  )
+    return { ok };
+  try {
+    const item = await buildbaseSellerItems({
+      serverUrl: buildbase.serverUrl,
+      sessionId: await currentSessionId(),
+    }).get(access.site.workspaceId, picked);
+    return { ok, unlisted: unlistedProduct(item) };
+  } catch {
+    return { ok, unlisted: null };
+  }
+}
 
 /**
  * The products a selling section of this page can sell (#188): the
@@ -373,25 +455,9 @@ export const listProducts = siteAction(
   async (
     access,
     workspaceId: string,
-    type: string
-  ): Promise<ProductsResult> => {
-    if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
-      return { error: 'That section isn’t offered yet.' };
-    try {
-      const items = await (
-        await productSources()
-      ).items(access.site.workspaceId);
-      return {
-        ok: pageProducts(
-          items,
-          access.site.workspaceId,
-          SECTION_ITEM_TYPES[type]
-        ),
-      };
-    } catch {
-      return { error: CANT_CHECK, cantCheck: true };
-    }
-  }
+    type: string,
+    picked?: string | null
+  ): Promise<ProductsResult> => productsFor(access, type, picked)
 );
 
 /**
@@ -440,15 +506,19 @@ export const pickProduct = siteAction(
     let title: string | undefined;
     if (itemId !== null) {
       let product: PageProduct | null;
+      let refused: PickRefusal | null;
       try {
-        product = pageProduct(
-          await (await productSources()).item(itemId),
-          access.site.workspaceId,
-          SECTION_ITEM_TYPES[current.type]
-        );
+        const item = await (await productSources()).item(itemId);
+        const { types, modes } = sectionTakes(current.type);
+        product = pageProduct(item, access.site.workspaceId, types, modes);
+        refused = pickRefusal(item, modes);
       } catch {
         return { error: CANT_CHECK };
       }
+      // A free item with buyer countries: Buildbase refuses its claims
+      // (#365, decision 7).
+      if (refused)
+        return { error: CREATOR_SELLING_WORDS.saleCard.picker.freeCountries };
       if (!product)
         return { error: 'That product can’t be sold here. Pick another.' };
       sell = { ...productSell(product) };
@@ -469,10 +539,40 @@ export const pickProduct = siteAction(
   }
 );
 
+/** A section's sale card, read as readSaleCard reads it. */
+async function saleCardFor(
+  access: SellAccess,
+  blockId: string
+): Promise<SaleCardLoaded | { error: string }> {
+  if (!sellingVisible(access.site, process.env))
+    return { error: 'That section isn’t offered yet.' };
+  const edit = await editing(access.site);
+  const page = await edit.store.blockPage(blockId);
+  const block = page
+    ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
+    : undefined;
+  if (!block || !isSellingBlock(block.type)) return { error: GONE };
+  return loadSaleCard({
+    db: await database(),
+    workspaceId: access.site.workspaceId,
+    siteId: access.site.id,
+    block,
+    sources: await productSources(),
+    isDraft: draftCheck(
+      buildbaseSellerItems({
+        serverUrl: buildbase.serverUrl,
+        sessionId: await currentSessionId(),
+      }),
+      access.site.workspaceId
+    ),
+    env: process.env,
+  });
+}
+
 /**
  * A selling section's sale card (#189): its product and price now, the fee
  * lines, the Seller terms version in effect and whether its Put on sale
- * press still holds. Read when the section opens; the press itself goes
+ * press still holds. Read again after a new pick; the press itself goes
  * to POST /api/sites/[workspaceId]/sale-card, which works all of this out
  * again. Owner and admins only (`sell`), as Put on sale is theirs.
  */
@@ -483,29 +583,35 @@ export const readSaleCard = siteAction(
     access,
     workspaceId: string,
     blockId: string
-  ): Promise<SaleCardLoaded | { error: string }> => {
-    if (!sellingVisible(access.site, process.env))
-      return { error: 'That section isn’t offered yet.' };
-    const edit = await editing(access.site);
-    const page = await edit.store.blockPage(blockId);
-    const block = page
-      ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
-      : undefined;
-    if (!block || !isSellingBlock(block.type)) return { error: GONE };
-    return loadSaleCard({
-      db: await database(),
-      workspaceId: access.site.workspaceId,
-      siteId: access.site.id,
-      block,
-      sources: await productSources(),
-      isDraft: draftCheck(
-        buildbaseSellerItems({
-          serverUrl: buildbase.serverUrl,
-          sessionId: await currentSessionId(),
-        }),
-        access.site.workspaceId
-      ),
-      env: process.env,
-    });
+  ): Promise<SaleCardLoaded | { error: string }> => saleCardFor(access, blockId)
+);
+
+/** A selling section's panel as readSellingPanel reads it. */
+export type SellingPanelRead = {
+  products: ProductsResult;
+  card: SaleCardLoaded | { error: string } | null;
+};
+
+/**
+ * A selling section's panel when it opens (#1280): its product list and,
+ * when it has a product, its sale card, read side by side in one call.
+ * Two server actions from one page run one after the other, so the panel
+ * waited for both in turn and showed its loading line twice.
+ */
+export const readSellingPanel = siteAction(
+  'sell',
+  EDIT,
+  async (
+    access,
+    workspaceId: string,
+    type: string,
+    blockId: string,
+    picked: string | null
+  ): Promise<SellingPanelRead | { error: string }> => {
+    const [products, card] = await Promise.all([
+      productsFor(access, type, picked),
+      picked ? saleCardFor(access, blockId) : Promise.resolve(null),
+    ]);
+    return { products, card };
   }
 );

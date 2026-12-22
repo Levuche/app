@@ -3,7 +3,7 @@
  * whole, for RESTORE_DAYS so it can be brought back (siteStore.deleteSite
  * and restoreSite in src/lib/db.ts). After that, purgeDeletedSites removes
  * its pages, blocks, layouts, versions, pictures and fonts (rows and R2
- * bytes),
+ * bytes), fans' messages with tips,
  * upload addresses and reports, and frees its address. The site row stays,
  * emptied, so the moderation log keeps its history; the Buildbase workspace
  * is deleted the next time one of its admins signs in (listSites), since
@@ -69,6 +69,8 @@ export async function purgeDeletedSites(
       // The sale pins too; the confirmations and consents they point at
       // are records and stay (migrations/0017_selling.sql).
       db.prepare('DELETE FROM version_sales WHERE site_id = ?1').bind(id),
+      // Fans' messages with tips (#361) aren't records: they go too.
+      db.prepare('DELETE FROM tip_messages WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),

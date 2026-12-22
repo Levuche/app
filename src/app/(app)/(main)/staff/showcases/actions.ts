@@ -13,7 +13,11 @@ import {
   makeLeadShowcase,
   tooManyLinks,
 } from '@/lib/lead-pages';
-import { parseShowcaseKey, readShowcaseFor } from '@/lib/showcase';
+import {
+  parseShowcaseKey,
+  readShowcaseFor,
+  showcaseLinkPath,
+} from '@/lib/showcase';
 import { bb } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import {
@@ -243,7 +247,7 @@ export async function share(_previous: Shared | null, form: FormData) {
         'No link made: this page is no longer a showcase, was removed or is paused. Reload to see.',
     } satisfies Shared;
   return {
-    link: `${appUrl}/showcase/${made.token}`,
+    link: `${appUrl}${showcaseLinkPath(made.token, made.handle)}`,
     endsAt: made.endsAt,
     permanent: made.permanent,
   } satisfies Shared;
@@ -328,5 +332,8 @@ async function restoreOrOverride(
     };
   // No refresh here: the row would change and drop the link before it's
   // copied. The screen says to reload.
-  return { link: `${appUrl}/showcase/${done.token}`, endsAt: done.endsAt };
+  return {
+    link: `${appUrl}${showcaseLinkPath(done.token, done.handle)}`,
+    endsAt: done.endsAt,
+  };
 }

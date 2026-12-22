@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { AccountMenu } from '@/components/account-menu';
 import { OfflineBanner } from '@/components/app-ui/offline';
+import { GuestBanner } from '@/components/guest-banner';
 import {
   CloseIcon,
   DotsIcon,
@@ -54,6 +55,17 @@ export type ShellPage = SwitcherPage & {
   roleChip: ReactNode;
 };
 
+/** Who is signed in, for the account menu at the foot of the menu. */
+export type ShellAccount = {
+  name: string;
+  /** Empty for a guest, whose Buildbase address is a placeholder. */
+  email: string;
+  /** A guest (#1109): no email yet, so no Sign out and a banner. */
+  guest: boolean;
+  /** Where a guest keeps their page: the email step (src/lib/guest.ts). */
+  saveHref: string;
+};
+
 type Props = {
   /** The side menu folded to icons on this device (#904). */
   folded: boolean;
@@ -62,7 +74,7 @@ type Props = {
   team: ShellItem[] | null;
   /** Your pages, AI agents, Affiliate program and Help. */
   app: ShellItem[];
-  account: { name: string; email: string };
+  account: ShellAccount;
   children: ReactNode;
 };
 
@@ -155,12 +167,7 @@ export function ShellFrame({
           data-top-bar
           className="font-app bg-lv-surface border-lv-line md:h-app-topbar flex h-12 shrink-0 items-center gap-2 border-b px-4 md:px-6"
         >
-          <div
-            className="flex min-w-0 flex-1 md:hidden [&>*]:min-w-0"
-            data-site-switcher
-          >
-            <SiteSwitcher page={page} variant="bar" />
-          </div>
+          <SiteSwitcher page={page} variant="bar" />
           {/* A screen's main action on a phone, Publish in the editor (#910). */}
           <div
             data-topbar-phone
@@ -212,6 +219,7 @@ export function ShellFrame({
         </header>
         <div className="flex flex-1 flex-col pb-[var(--shell-tabbar-h)]">
           <OfflineBanner />
+          {account.guest ? <GuestBanner saveHref={account.saveHref} /> : null}
           {children}
         </div>
       </div>
@@ -232,7 +240,7 @@ type MenuProps = {
   sitePlaces: ShellItem[];
   team: ShellItem[] | null;
   app: ShellItem[];
-  account: { name: string; email: string };
+  account: ShellAccount;
   pathname: string;
 };
 
@@ -385,12 +393,7 @@ function SideMenu({
               </button>
             </Tip>
           </div>
-          <div
-            className="rail:mb-0 rail:justify-center rail:[&>*]:flex-none mb-2 flex min-w-0 [&>*]:min-w-0 [&>*]:flex-1"
-            data-site-switcher
-          >
-            <SiteSwitcher page={page} variant="side" />
-          </div>
+          <SiteSwitcher page={page} variant="side" />
           {page ? (
             <nav aria-label="Your page" data-site-places className={railGroup}>
               <PlaceList items={sitePlaces} pathname={pathname} look="side" />

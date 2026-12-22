@@ -35,6 +35,9 @@ const BLOCK_SAMPLES: Record<string, Record<string, unknown>> = {
     url: 'https://music.apple.com/us/album/chai-at-dawn/1440857781',
   },
   'deezer-embed': { url: 'https://www.deezer.com/en/track/3135556' },
+  'amazon-music-embed': {
+    url: 'https://music.amazon.com/albums/B0ABCDEFGH',
+  },
   'tiktok-video': {
     url: 'https://www.tiktok.com/@chef/video/7212345678901234567',
   },
@@ -216,6 +219,10 @@ test('the no-script check finds presses without a link and controls that need a 
     // The browser's own player.
     '<video controls="" src="https://example.com/a.mp4"></video>',
     '<audio controls="" preload="none" src="https://example.com/a.mp3"></audio>',
+    // A player from ui's own list, which the browser loads with no script
+    // once its <details> is opened (ui 0.30.0, #1223).
+    '<details data-player="in-place"><summary>Play</summary><object type="text/html" data="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&amp;rel=0"></object></details>',
+    '<object type="text/html" data="https://music.amazon.co.uk/embed/B0ABCDEFGH/"></object>',
     // A form that posts to its own page sends with no script (C7).
     '<form method="post" action="?form=b1"><input name="q0" required=""/><textarea name="q1"></textarea><input type="radio" name="q2" value="A"/><button type="submit">Send</button></form>',
   ];
@@ -250,6 +257,19 @@ test('the no-script check finds presses without a link and controls that need a 
       'a <input>',
     ],
     ['<iframe src="https://x.example"></iframe>', 'a <iframe>'],
+    // An <object> passes only as one of ui's players, at its own address.
+    [
+      '<object type="text/html" data="https://x.example/embed"></object>',
+      'a <object>',
+    ],
+    [
+      '<object type="application/pdf" data="https://www.youtube-nocookie.com/embed/a"></object>',
+      'a <object>',
+    ],
+    [
+      '<object data="https://open.spotify.com/embed/track/1"></object>',
+      'a <object>',
+    ],
     ['<script>1</script>', 'a <script>'],
     ['<textarea name="message"></textarea>', 'a <textarea>'],
     ['<input type="text"/>', 'a <input>'],
@@ -296,6 +316,42 @@ test('every section the editor can add works on a live page, which runs no scrip
       else assert.deepEqual(problems, [], `${type} (${name})`);
     }
   }
+});
+
+test('a player plays on the live page itself, from its own site (#1223)', () => {
+  // A player with its own site's cover draws that cover as the <summary> of
+  // a <details>, and the player as an <object> the browser loads only once
+  // the visitor opens it. Twitch needs the page's host, so it keeps a link.
+  const players = [
+    'youtube-video',
+    'spotify-embed',
+    'soundcloud-embed',
+    'apple-music-embed',
+    'deezer-embed',
+    'amazon-music-embed',
+    'tiktok-video',
+    'instagram-post',
+    'link-embed',
+  ];
+  for (const type of players) {
+    const [{ props }] = cases(type);
+    const html = liveHtml(type, props);
+    assert.match(html, /<details[^>]* data-player="in-place"/, type);
+    const data = /<object[^>]* data="([^"]+)"/.exec(html)?.[1];
+    assert.ok(data, `${type} draws no player`);
+    assert.match(html, /<object[^>]* type="text\/html"/, type);
+    assert.ok(
+      ui.playsInPage(data.replaceAll('&amp;', '&')),
+      `${type}: ${data} isn’t one of the players a live page lets load`
+    );
+    assert.deepEqual(noScriptProblems(html), [], type);
+  }
+  const twitch = liveHtml('link-embed', {
+    ...cases('link-embed')[0].props,
+    url: 'https://www.twitch.tv/videos/1234567890',
+  });
+  assert.doesNotMatch(twitch, /<object/);
+  assert.deepEqual(noScriptProblems(twitch), []);
 });
 
 test('each section ui still draws with a script is listed until ui fixes it', () => {

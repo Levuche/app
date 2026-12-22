@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0043, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0057, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -61,9 +61,13 @@ payment details.
 | `0047_link_card_refresh`      | #5. `link_card_reads` (block PK, site, href, `state` JSON per field: what the page last gave and what the card held from it, `read_at`, `misses`; both FKs cascade, `purgeDeletedSites` deletes it first) for the sites Worker's weekly-a-card link-card refresh (`src/lib/link-card-refresh.ts`, draft only); and `draft_saves` made again so `via` takes 'refresh' (user 'levuche'). SQLite can't change a CHECK: copy into `_new`, drop, rename, index again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `0048_discarded_by_agent`     | app#1083. `discarded_drafts.agent_client` (NULL for a person's discard): the client id of the AI agent that discarded for `discarded_by`. `discardDraft`'s fifth argument writes it, `discarded()` answers it as `agent`, and Publish then says an AI agent discarded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `0049_affiliate_badge`        | `affiliate_codes` (Buildbase user id PK, `code` or NULL, `read_at`): the person's own active Levuche affiliate code, read on the server with their session (`src/lib/my-affiliate.ts`, `keepCode`/`keptCode` in `src/lib/affiliate-codes.ts`), never from the browser. `sites.badge_ref`: the workspace owner's code for the live badge and Made with Levuche (`setBadgeRef` on their own workspaces, `takeBadgeRef` on a new page, `finishClaim` on a claim; never a showcase). Both CHECK 3–32 of `A-Z0-9_-`. The sites Worker reads `badge_ref` with the site and puts it in the ETag and cache key.                                                                                                                                                                                                                                                                                                                                                             |
-| `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `0051_font_details`           | app#1146. `site_fonts` gains `family`, `weight_from`, `weight_to`, `italic`, `axes` and `scripts` (JSON), read from the file by `src/lib/font-meta.ts` in `keepFont`, and `licence_by`/`licence_at`: who ticked "I may use this font on a web page" (empty for a showcase copy). Older rows have none. `keepFont` refuses a font whose `fsType` forbids embedding (`restricted`) or whose tables can't be read (`broken`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `0052_font_uploads`           | app#1144, app#1147. `font_uploads`: one row per font upload, with the hash of the app's own one-time address (`token_hash`, empty once used), `status` (`waiting`, `checking`, `done`, `refused`), `bytes` (at most 10 MB), the creator's `name`/`weight`/`italic`, `licence_by`, and once done `font_id`, `face` and `found` (JSON), or `reason`. `startFontUpload` counts a site's rows in the last hour against `FONT_UPLOADS_PER_HOUR`; `storageUsed` counts waiting and checking ones; `sweepFiles` clears rows over a day old and their `font-uploads/<id>` files. `keepFont` also refuses a 21st family (`too-many-families`).                                                                                                                                                                                                                                                                                                                               |
+| `0054_agent_footer_changes`   | app#1171. `agent_changes` made again (as in 0015, keeping `discarded_at` from 0045) with one more kind, `footer`: the site's own footer, from `set_footer` (`page_id` is home's). It was noted as `policy`, so Publish called it Policy links and a discard of the Footer part left the line standing. `agentPart` maps it to `PART.footer()`, and `agentChangesOf` sets it aside when the footer is discarded. Rows noted as `policy` before stay as they are.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them. A free press (#365, Free download) is kept as `fixed` with `amount` 0, since the CHECK takes fixed or pwyw and the table is insert-only (no migration): `storedMode` writes it, `modeOf` (`src/lib/selling/current.ts`) reads fixed at 0 back as free, and nothing else is ever sold at 0.                                                                                                                                                                                                                                      |
+| `0055_selling_events`         | #351. `selling_events` (Buildbase `evt_` id as key, `event` CHECKed to `SELLING_EVENTS` in `src/lib/selling-events.ts`, `event_at` Buildbase's time, `site_id` no FK, `order_id`, `payout_id`, `seller_id`, `state` one lower-case word, `outcome` `recorded`/`no-site`; insert-only by trigger). Never the buyer. Purge keeps it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `0056_tip_messages`           | #361. `tip_messages` (order id PK, 24 hex; site → `sites`; message 1–300 characters; `created_at`; index by site): a fan's private message with a tip, written by `/buy` only after Buildbase answers the checkout. No email, name or IP. Shown only beside paid orders. Deleted with the site (`delete-site.ts`). No agent reads it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `0057_version_ui`             | app#1177. `versions.ui_version`: the @levuche/ui a version went out with (`UI_VERSION`, `src/lib/ui-version.ts`), written by `publish` and `republish`; NULL before. See the app-sites skill, Sample page drawings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `0058_font_details`           | app#1146. `site_fonts` gains `family`, `weight_from`, `weight_to`, `italic`, `axes` and `scripts` (JSON), read from the file by `src/lib/font-meta.ts` in `keepFont`, and `licence_by`/`licence_at`: who ticked "I may use this font on a web page" (empty for a showcase copy). Older rows have none. `keepFont` refuses a font whose `fsType` forbids embedding (`restricted`) or whose tables can't be read (`broken`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `0059_font_uploads`           | app#1144, app#1147. `font_uploads`: one row per font upload, with the hash of the app's own one-time address (`token_hash`, empty once used), `status` (`waiting`, `checking`, `done`, `refused`), `bytes` (at most 10 MB), the creator's `name`/`weight`/`italic`, `licence_by`, and once done `font_id`, `face` and `found` (JSON), or `reason`. `startFontUpload` counts a site's rows in the last hour against `FONT_UPLOADS_PER_HOUR`; `storageUsed` counts waiting and checking ones; `sweepFiles` clears rows over a day old and their `font-uploads/<id>` files. `keepFont` also refuses a 21st family (`too-many-families`).                                                                                                                                                                                                                                                                                                                               |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -84,6 +88,10 @@ Conventions: TEXT ids, ISO timestamps
 - Publish copies the whole draft (pages, blocks, layouts, theme) into the
   next `versions` row and points `live_version` at it in one batch;
   rollback only moves `live_version`; offline only switches live ↔ offline.
+  `rollbackSite` first reads the version with `versionSnapshot` and runs
+  the publish checks over it (a showcase never; pack and selling sections
+  through `loadSellingContext`, no answer counting as a no), so a version
+  only goes live again when it could be published now.
   Two publishes at once both land: the loser of the version number retries
   (up to 3 times) and takes the next one, so the newer is live. Covered by
   db.test "two publishes at once…" and e2e publish.spec "two people who
@@ -238,7 +246,8 @@ draft changed' END)`. When someone saved meanwhile, `json()` raises
   (`draftChanges(kept, draft)`), for the words on Publish. Agents' rows
   get `discarded_at` only for the parts picked (`agentChangesOf`): a
   section's rows by block id, the order line, `layout`, `design`,
-  `policy`, and `sharing` only once no sharing part is left changed.
+  `policy` (the policy links part), `footer` (the footer part, #1171), and
+  `sharing` only once no sharing part is left changed.
 - A discard an AI agent made (app#1083): `discardDraft(siteId, by, seen,
 keys, agent)` takes the agent's client id as its fifth argument and keeps
   it in `discarded_drafts.agent_client` (migration 0048); a person's
@@ -280,7 +289,10 @@ table. `heldHandles(siteId)` lists the ones still forwarding.
 
 Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 `startPictureUpload` (JPEG/PNG/WebP, ≤5 MB, ≤100 MB a site) → one-time
-`/api/uploads/<token>` (10 min, only a hash stored) → server re-reads,
+`/api/uploads/<token>` (10 min, only a hash stored; the body is read with
+`readBodyUpTo` in `src/lib/read-body.ts`, which stops at the limit with
+or without a Content-Length, as the font upload does: never
+`request.arrayBuffer()` on a body a visitor sends) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
 served at `/files/<id>` (immutable, `CSP: sandbox`; each data centre keeps a
 copy in the Cache API for a day, keyed by the address without its query, and
@@ -296,8 +308,14 @@ address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, t
 checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
 metadata out, room left). `sweepFiles` removes
 unused pictures after uploads and publishes (keeps anything a draft,
-version, theme or discarded draft that can still be put back names
-(app#1061), and anything under an hour old). `keptFiles(db,
+kept version, theme, report's copy or discarded draft that can still be
+put back names (app#1061), and anything under an hour old). Only the
+last `KEPT_VERSIONS` (10) versions and the live one are kept
+(`src/lib/versions-kept.ts`, #1201): `KEPT_VERSION_SQL` is the one rule,
+used by `sweepFiles`, `versions()` (`canGoBack`) and `rollback`, which
+refuses an older one. Version rows are never deleted (`version_policies`,
+`version_sales` and reports point at them), so an old version stays in
+the list as "Too old to go back to". `keptFiles(db,
 siteId, ids)` says which pictures are this site's (publish checks: one
 uploaded for another page, or gone, needs a fix). Buckets must exist
 before a deploy; turning R2 on needs the owner's card.
@@ -401,6 +419,18 @@ people in one browser clears localStorage too (`signInAs` in
   charge can be a pack's, and Buildbase sends `addon.revoked` (reason
   `refunded`) when a refund takes an add-on back. Unknown events: 200,
   logged as `ignored`.
+- Moving a guest's page (#1112, `moveGuestSite`): the guest's `draft_saves`
+  rows become the real account's in the same move, or the editor and Publish
+  say "A former teammate changed this draft" about the person's own edits
+  (the guest account is gone from the team). Anything else keyed by the
+  guest's user id on a moved page needs the same.
+- Idle guests (#1113): `user.deleted` with `by: guest_expired`, and
+  `workspace.deleted`, free pages whose `sites.guest_owner` is set and that
+  never went live (`src/lib/guest-cleanup.ts`, outcome `freed`): they are
+  marked deleted RESTORE_DAYS ago in the event's batch, and the route's
+  `onFreed` runs `purgeDeletedSites` after the answer. `makeSite` marks a
+  guest's page; `moveGuestSite` and `listSites` (a signed-in real account)
+  clear the mark. Any other `by` only logs.
 - The creator reads the hold with `billingHold(db, workspaceId, siteId)`
   (scoped like `pauseNotice`); staff read `billingEventLog`.
 - Creator email: `handleBuildbaseWebhook` calls `onTakenOffline` only for
@@ -419,6 +449,35 @@ people in one browser clears localStorage too (`signInAs` in
   `BUILDBASE_WEBHOOK_SECRET` in `e2e/e2e.env`; the stand-in answers the
   public catalog and `POST /e2e/unpaid`.
 
+## Selling events (#351)
+
+- Same endpoint and checks as the billing events: `handleBuildbaseWebhook`
+  checks the secret, signature and body, then hands an event in
+  `SELLING_EVENTS` (`order.paid`, `order.refunded`, `order.disputed`,
+  `order.fulfilled`, `payout.failed`, `payout.paid`,
+  `seller.status_changed`) to `takeSellingEvent`
+  (`src/lib/selling-events.ts`, tested in `selling-events.test.ts` through
+  the handler). Never write a selling event before that hand-off.
+- Replays: a SELECT on `selling_events` answers the common retry; the
+  INSERT's primary key settles two at once (the second answers
+  `duplicate`). One statement, no batch: the event changes nothing else.
+- Never read `order.buyer`: a guest's Buildbase id there is their email.
+  Keep ids and one word of state only (dispute `open`/`won`/`lost`, refund
+  `full`/`partial`, payout `failed`/`paid`, the seller's new status); no
+  amounts or Stripe failure message, in the row or the log.
+- The page: seller subject `workspace` → `sites.workspace_id`, else
+  `sites.seller_ref`, else `sale_confirmations.item_id`. No page →
+  `no-site`, 200, logged. A broken `data` reads as nulls, never a throw.
+- `order.disputed` comes at open (`dispute.outcome` null) and at close.
+  `sellingNotices` treats a dispute as open until a `won`/`lost` row for the
+  same order exists, whichever arrived first; a failed payout stands until
+  a `payout.paid` with a later `event_at` (same second: later
+  `received_at`). Both reads join `sites` on the workspace.
+- No sales counts table exists: `sellingCounts` counts distinct orders
+  from the events. Add a counts table only with a reason; derive first.
+- Home shows the notices only with `allows('seeSales')`, and draws without
+  them when the read fails.
+
 ## Selling records and switches (#186)
 
 - The four record tables are insert-only by trigger. Never add an UPDATE,
@@ -436,6 +495,14 @@ id AND workspace_id AND status != 'deleted'`, so another workspace's
   INSERT OR IGNORE: the first answer for an order stands.
 - Never store an IP address or a buyer's email, name or address. The
   country on a consent is two capital letters or NULL.
+- `tip_messages` (#361) is the one place a buyer's own words are kept:
+  `tipMessageStore(db).save` is INSERT OR IGNORE by Buildbase order id
+  (24 hex, else nothing is written), after the checkout answers, so a
+  refused checkout leaves nothing. Read it only through
+  `tipMessageStore(db).read` for Selling > Orders (`seeSales`), and draw
+  it only for `paid` orders. `purgeDeletedSites` deletes its rows before
+  the site row. Buildbase's guest erasure doesn't tell the app which
+  orders it erased, so erasure by order is still to do.
 - Purging a deleted site keeps the records; only `version_sales` goes (with
   `versions`, and by an explicit delete in `purgeDeletedSites`).
 - Whether a press or acceptance still holds is computed (`current.ts`:
@@ -510,11 +577,24 @@ levuche-app --timestamp=…`; keep the printed bookmark to undo. Exports
 contain creator content: keep private, delete after. Restores are the
 owner's call.
 
+Nightly copies beyond 30 days (#560): the Database backup workflow puts a
+checked, gzipped export of production and dev in the private bucket named
+by `BACKUP_BUCKET`; `backupProblems` (`src/lib/backup-check.ts`) refuses an
+export missing `sites`, `pages` or `blocks`, or one where a table of 10 or
+more rows lost over half since the night before. Restore into a new empty
+database, never over the live one (docs/DATABASE.md, Backups). Pictures in
+R2 have no copy yet.
+
 ## Tests
 
 `src/lib/db.test.ts`, `files.test.ts`, `moderation.test.ts`,
-`delete-site.test.ts`, `discard-draft.test.ts`, `selling/records.test.ts` run migrations
-into a temp dir and use `getPlatformProxy`. Files they import must run in
+`delete-site.test.ts`, `discard-draft.test.ts`, `selling/records.test.ts` and the
+other D1 tests (48 files in December 2026) copy a migrated local D1 into a
+temp dir with `migratedD1(dir)` from `src/test/d1.ts`, then use
+`getPlatformProxy`. Never run `wrangler d1 migrations apply` in a test
+file: it takes most of a minute, and 48 files doing it made `npm test`
+take 9 to 14 minutes in CI. `npm test` makes the template once (named by
+a hash of `migrations/`, so a new migration makes a new one). Files they import must run in
 plain Node (relative `.ts` imports, no Next). Plain Node can't load
 @levuche/ui on `dev` (its loader comes with app#87), so a pure helper that
 needs ui's link check takes it as a parameter: `src/lib/legal.ts` takes

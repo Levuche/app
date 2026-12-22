@@ -28,6 +28,7 @@ import {
   MAX_SITE_FONT_FAMILIES,
   MAX_SITE_FONTS,
 } from './fonts.ts';
+import { KEPT_VERSION_SQL } from './versions-kept.ts';
 import {
   isPictureType,
   MAX_PICTURE_BYTES,
@@ -527,8 +528,9 @@ export async function keptFiles(
 
 /**
  * Removes a site's pictures that nothing uses: not its draft (on any page,
- * removed ones too, so a page brought back keeps its pictures), not any
- * published version, not its theme or its sharing picture and icon (C17),
+ * removed ones too, so a page brought back keeps its pictures), not one of
+ * its last ten published versions or the live one (KEPT_VERSIONS, #1201),
+ * not a report's copy of the page, not its theme or its sharing picture and icon (C17),
  * not a discarded draft that can still be put back (app#1061).
  * Pictures newer than an hour stay, as
  * one may be between upload and save. Also clears its spent upload
@@ -562,7 +564,11 @@ export async function sweepFiles(
            WHERE p.site_id = ?1 AND instr(b.props, f.id) > 0)
          AND NOT EXISTS (
            SELECT 1 FROM versions v
-           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0)
+           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0
+             AND ${KEPT_VERSION_SQL})
+         AND NOT EXISTS (
+           SELECT 1 FROM reports r
+           WHERE r.site_id = ?1 AND instr(r.snapshot, f.id) > 0)
          AND NOT EXISTS (
            SELECT 1 FROM discarded_drafts d
            WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)
@@ -577,15 +583,19 @@ export async function sweepFiles(
     .prepare('DELETE FROM uploads WHERE site_id = ?1 AND expires_at <= ?2')
     .bind(siteId, now)
     .run();
-  // Fonts (C11) live only in the theme, the versions published with it and
-  // a discarded draft's theme.
+  // Fonts (C11) live only in the theme, the kept versions published with
+  // it, a report's copy and a discarded draft's theme.
   const fonts = await db
     .prepare(
       `SELECT f.id FROM site_fonts f
        WHERE f.site_id = ?1 AND f.created_at < ?2
          AND NOT EXISTS (
            SELECT 1 FROM versions v
-           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0)
+           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0
+             AND ${KEPT_VERSION_SQL})
+         AND NOT EXISTS (
+           SELECT 1 FROM reports r
+           WHERE r.site_id = ?1 AND instr(r.snapshot, f.id) > 0)
          AND NOT EXISTS (
            SELECT 1 FROM discarded_drafts d
            WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)

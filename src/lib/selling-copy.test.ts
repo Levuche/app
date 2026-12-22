@@ -44,6 +44,13 @@ const BANNED: [string, RegExp][] = [
   ['Stripe Connect', /stripe connect/i],
   ['merchant of record', /merchant of record/i],
   ['platform fee', /platform fee/i],
+  // A tip is support for the creator, never a gift to a cause (#361).
+  ['donation', /\bdonat/i],
+  ['charity', /\bcharit/i],
+  // A free claim gets the download, nothing more (#365): nobody becomes a
+  // subscriber or joins a list.
+  ['subscriber', /\bsubscri/i],
+  ['mailing list', /mailing list|newsletter|marketing/i],
 ];
 
 /** A creator sells a product; "pack" is only Levuche's section packs. */
@@ -139,6 +146,20 @@ test('every /buy state has a title and a way back', () => {
   assert.equal(BUYER_SELLING_WORDS.backToPage, 'Back to the page');
 });
 
+test('a section whose product is not on sale is told so without "any more" (#1039)', () => {
+  // The product may never have been on sale: a draft picked by an agent, or
+  // one the creator hasn't published yet. The line is true either way and
+  // says both ways out.
+  const { line, fix } = CREATOR_SELLING_WORDS.publish.needsAFix['product-gone'];
+  const words = line('Featured product', '');
+  assert.equal(
+    words,
+    'Featured product: its product isn’t on sale. Publish it in Selling, under Products, or pick another.'
+  );
+  assert.doesNotMatch(words, /any more/);
+  assert.equal(fix?.(''), 'Pick a product');
+});
+
 test('every selling gate has a Needs a fix line and a fix button', () => {
   const { needsAFix } = CREATOR_SELLING_WORDS.publish;
   for (const gate of SELLING_GATES) {
@@ -176,4 +197,15 @@ test('pages with no selling behind them promise none', () => {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.doesNotMatch(source, promise, file);
   }
+});
+
+test('a free claim is counted as people who claimed (#365)', () => {
+  assert.equal(
+    CREATOR_SELLING_WORDS.productsTable.claimed(1),
+    '1 person claimed'
+  );
+  assert.equal(
+    CREATOR_SELLING_WORDS.productsTable.claimed(3),
+    '3 people claimed'
+  );
 });

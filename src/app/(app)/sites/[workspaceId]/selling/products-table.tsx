@@ -3,8 +3,10 @@
 import {
   bestSellersOf,
   ItemEditor,
+  itemDraftOf,
   type ItemView,
   useItemTypes,
+  useSaveItem,
   useSellerItem,
   useSellerItems,
   useSellerStats,
@@ -33,18 +35,28 @@ import {
 } from '@/components/data-table/table-controls';
 import { Sheet } from '@/components/sheet';
 import { buttonClasses } from '@/lib/button';
-import { DOWNLOAD_TYPE } from '@/lib/selling/download-files';
+import {
+  crossedPrice,
+  DOWNLOAD_TYPE,
+  formTypeOf,
+  FREE_DOWNLOAD_TYPE,
+  givesFiles,
+  priceModesOf,
+} from '@/lib/selling/download-files';
+import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import {
   type PageSection,
   PRODUCT_COLUMNS,
   PRODUCT_STATES,
   PRODUCTS_READ_MAX,
+  productKind,
   productRows,
   productsShown,
   soldByItem,
   soldSince,
 } from '@/lib/selling/product-rows';
+import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
@@ -54,9 +66,17 @@ const PRICE = CREATOR_SELLING_WORDS.price;
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
-type Open = string | 'new' | null;
+type Open = string | 'new' | 'new-tip' | 'new-free' | null;
 
 const NEW = 'new';
+/** A new tip (#361), offered once the org has the tip item type (#362). */
+const NEW_TIP = 'new-tip';
+/**
+ * A new free download (#365), offered once the org has the free-download
+ * item type: a free product is its own type, priced free only, since an
+ * item's type can't change and the download type never takes free here.
+ */
+const NEW_FREE = 'new-free';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -195,14 +215,36 @@ export function ProductsTable({
           placeholder={WORDS.searchHint}
         />
         {canManage ? (
-          <button
-            type="button"
-            onClick={() => show(NEW)}
-            className={buttonClasses('primary')}
-            data-products-new
-          >
-            {WORDS.newProduct}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {itemTypes.some((one) => one.key === FREE_DOWNLOAD_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_FREE)}
+                className={buttonClasses('outline')}
+                data-products-new-free
+              >
+                {WORDS.newFree}
+              </button>
+            ) : null}
+            {itemTypes.some((one) => one.key === TIP_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_TIP)}
+                className={buttonClasses('outline')}
+                data-products-new-tip
+              >
+                {WORDS.newTip}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => show(NEW)}
+              className={buttonClasses('primary')}
+              data-products-new
+            >
+              {WORDS.newProduct}
+            </button>
+          </div>
         ) : null}
       </div>
       <TableFilters
@@ -214,6 +256,9 @@ export function ProductsTable({
     </div>
   );
 
+  // Before the first answer: loading rows only, no "No products" (#1280).
+  const firstLoad = loading && rows.length === 0;
+
   const footer = (
     <div className="flex flex-col gap-1">
       <TablePagination
@@ -221,6 +266,7 @@ export function ProductsTable({
         query={kept}
         shown={shown.page}
         noun={WORDS.noun}
+        loading={firstLoad}
       />
       {hasNextPage ? (
         <p className={hint} data-products-more>
@@ -251,7 +297,7 @@ export function ProductsTable({
               ))}
             </TableRow>
           </TableHeader>
-          {loading && rows.length === 0 ? (
+          {firstLoad ? (
             <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
           ) : (
             <TableBody>
@@ -323,7 +369,11 @@ export function ProductsTable({
                         )}
                       </TableCell>
                       <TableCell label={WORDS.columns.sold} numeric>
-                        {row.sold === null ? WORDS.soldUnknown : row.sold}
+                        {row.sold === null
+                          ? WORDS.soldUnknown
+                          : row.free
+                            ? WORDS.claimed(row.sold)
+                            : row.sold}
                       </TableCell>
                     </TableRow>
                   );
@@ -370,10 +420,33 @@ function ProductSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
-  const isNew = open === NEW;
+  const isNew = open === NEW || open === NEW_TIP || open === NEW_FREE;
+  const newTip = open === NEW_TIP;
+  const newFree = open === NEW_FREE;
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
   const { itemTypes, loading: typesLoading } = useItemTypes();
+  const { save } = useSaveItem(workspaceId);
+
+  /**
+   * Buildbase's form leaves a free download's per-buyer limit empty, and
+   * with none one email claims it again and again (#1279). After each
+   * create or save, a free download whose variants have no limit is saved
+   * once more with one claim per buyer. One made before this gets it on its
+   * next save. A refused save leaves the item as it was; the next tries again.
+   */
+  const oneClaimEach = async (next: ItemView): Promise<ItemView> => {
+    const variants = withFreeLimit(next as unknown as Record<string, unknown>);
+    if (!variants || !canManage) return next;
+    const saved = await save(
+      {
+        ...itemDraftOf(next),
+        variants: variants as unknown as ItemView['variants'],
+      },
+      next._id
+    ).catch(() => null);
+    return saved ?? next;
+  };
 
   useEffect(() => {
     const el = dialog.current;
@@ -382,12 +455,41 @@ function ProductSheet({
     if (!open && el.open) el.close();
   }, [open]);
 
-  const typeKey = isNew ? DOWNLOAD_TYPE : item?.typeKey;
-  const type =
+  const typeKey = newTip
+    ? TIP_TYPE
+    : newFree
+      ? FREE_DOWNLOAD_TYPE
+      : isNew
+        ? DOWNLOAD_TYPE
+        : item?.typeKey;
+  // A new tip or free download takes only its own type: never another in
+  // its place.
+  const found =
     itemTypes.find((one) => one.key === typeKey) ??
-    (isNew ? itemTypes[0] : undefined);
+    (open === NEW ? itemTypes[0] : undefined);
+  // The form offers only the price modes the type takes (a download never
+  // free, a free download only free), keeping one the item already has.
+  // Kept as one string, so the form's type changes only when they do.
+  const has = isNew ? '' : priceModesOf(item).join(' ');
+  const type = useMemo(
+    () => (found ? formTypeOf(found, has.split(' ')) : undefined),
+    [found, has]
+  );
+  const crossed = isNew ? null : crossedPrice(item);
+  const kind = productKind(typeKey);
+  const kindLead =
+    kind !== 'download'
+      ? WORDS.sheet.kind[kind]
+      : typeKey === DOWNLOAD_TYPE &&
+          itemTypes.some((one) => one.key === FREE_DOWNLOAD_TYPE)
+        ? WORDS.sheet.kind.download
+        : null;
+  // The sections that take this kind of product, named where it isn't on
+  // the page yet (#1280).
+  const notOnPage = WORDS.sheet.notOnPage[kind];
 
-  const changed = (next: ItemView | null) => {
+  const changed = async (given: ItemView | null) => {
+    const next = given ? await oneClaimEach(given) : null;
     onChanged();
     if (!next) {
       toast.show(WORDS.sheet.deleted);
@@ -400,7 +502,11 @@ function ProductSheet({
   };
 
   const title = isNew
-    ? WORDS.sheet.newTitle
+    ? newTip
+      ? WORDS.sheet.newTipTitle
+      : newFree
+        ? WORDS.sheet.newFreeTitle
+        : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
@@ -427,14 +533,29 @@ function ProductSheet({
           className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]"
         >
           <div className={flatEditor}>
+            {crossed ? (
+              <p
+                role="alert"
+                className="m-0 mb-4"
+                data-product-crossed={crossed}
+              >
+                {WORDS.sheet.crossed[crossed]}
+              </p>
+            ) : kindLead ? (
+              <p className={`${hint} mb-4`} data-product-kind>
+                {kindLead}
+              </p>
+            ) : null}
             {type ? (
               <ItemEditor
-                key={isNew ? NEW : id}
+                // Its own key for each kind of new product, so the form
+                // starts again for its type.
+                key={isNew ? open : id}
                 subject={workspaceId}
                 type={type}
                 item={isNew ? null : item}
                 canManage={canManage}
-                onChanged={changed}
+                onChanged={(next) => void changed(next)}
                 onBack={onClose}
               />
             ) : (
@@ -472,7 +593,9 @@ function ProductSheet({
                     </ul>
                   ) : (
                     <>
-                      <p className={hint}>{WORDS.sheet.notOnPage}</p>
+                      <p className={hint} data-product-not-on-page>
+                        {notOnPage}
+                      </p>
                       <Link
                         href={`/sites/${workspaceId}/edit`}
                         className={buttonClasses('outline', 'self-start')}
@@ -482,7 +605,7 @@ function ProductSheet({
                     </>
                   )}
                 </section>
-                {item && item.typeKey === DOWNLOAD_TYPE ? (
+                {item && givesFiles(item.typeKey) ? (
                   <section className="flex flex-col gap-3" data-product-files>
                     <h3 className="text-app-body m-0 font-semibold">
                       {WORDS.sheet.files}

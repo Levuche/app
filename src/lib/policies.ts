@@ -83,6 +83,7 @@ export const STARTING_TEXT: Record<PolicyKind, string> = {
     '',
     '## What I collect',
     'List what visitors share with you, such as their email address when they sign up or buy.',
+    'If you take tips, say that a fan may add a short private message with a tip, which only you and your admins see.',
     '',
     '## Why I use it',
     'Say what you do with each, such as sending orders or a newsletter.',

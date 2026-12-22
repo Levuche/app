@@ -19,6 +19,7 @@ import {
   orderInvoicePath,
 } from '@/lib/selling/order';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { TIP_TYPE } from '@/lib/selling/tips';
 
 const WORDS = BUYER_SELLING_WORDS.order;
 
@@ -90,7 +91,9 @@ function Said({
  * with a download for each file the order gives now. No script: while
  * the payment is confirming, the Worker's Refresh header reloads it.
  * Refunds and disputes are said in place of thanks. Under the order, a
- * way to write to the seller, when the page has their contact. With no order (a
+ * way to write to the seller, when the page has their contact. A tip
+ * (#361) thanks the fan for their support and shows the creator's
+ * thank-you message from the order. With no order (a
  * wrong link), or one never paid, it says so plainly.
  */
 export function OrderView({
@@ -140,6 +143,14 @@ export function OrderView({
   else {
     const said = standingWords(order);
     const paid = order.standing !== 'confirming';
+    const tip = order.typeKey === TIP_TYPE;
+    // A tip's thank-you is headed with who it's from, unless the message
+    // has a title of its own: the item's name, which a message with no
+    // title of its own carries, is already the order's heading above it.
+    const tipThanks = (note: Order['notes'][number]) =>
+      tip &&
+      note.kind === 'message' &&
+      (!note.title || note.title === order.title);
     body = (
       <div className="flex flex-col gap-5">
         {fileNote ? (
@@ -149,7 +160,12 @@ export function OrderView({
         ) : null}
         <OrderSummary
           title={order.title || order.seller}
-          price={formatPrice(order.total)}
+          price={
+            // A free claim (#365) reads "Free", never "$0.00".
+            order.total.amount === 0
+              ? BUYER_SELLING_WORDS.price.free
+              : formatPrice(order.total)
+          }
           seller={order.seller}
           state={order.standing === 'confirming' ? 'confirming' : 'paid'}
           downloads={order.files.map((file) => ({
@@ -161,7 +177,7 @@ export function OrderView({
           labels={{
             confirming: WORDS.confirming.title,
             confirmingHint: WORDS.confirming.body,
-            thanks: said.title ?? WORDS.paid.title,
+            thanks: said.title ?? (tip ? WORDS.tip.title : WORDS.paid.title),
             download: `${WORDS.paid.download} {name}`,
             receipt: said.line ?? '',
             back: BUYER_SELLING_WORDS.backToPage,
@@ -175,8 +191,12 @@ export function OrderView({
           >
             {order.notes.map((note, i) => (
               <li key={i} className="flex flex-col gap-1">
-                {note.title ? (
-                  <p className="m-0 font-semibold">{note.title}</p>
+                {note.title || (tip && note.kind === 'message') ? (
+                  <p className="m-0 font-semibold">
+                    {tipThanks(note)
+                      ? WORDS.tip.fromCreator(order.seller)
+                      : note.title}
+                  </p>
                 ) : null}
                 {note.kind === 'link' ? (
                   isSafeHref(note.text) ? (

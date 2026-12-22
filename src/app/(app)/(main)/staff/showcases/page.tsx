@@ -27,6 +27,7 @@ import {
   showcaseProfile,
   showcaseState,
   type ShowcaseState,
+  showcaseLinkPath,
 } from '@/lib/showcase';
 import {
   matchesSearch,
@@ -863,7 +864,9 @@ function ShowcaseRowView({
               permanent={row.permanent}
               current={
                 row.link
-                  ? { link: `${appUrl}/showcase/${row.link.token}` }
+                  ? {
+                      link: `${appUrl}${showcaseLinkPath(row.link.token, row.handle)}`,
+                    }
                   : null
               }
               older={!row.link && row.openLinks > 0}
