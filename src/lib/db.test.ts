@@ -552,6 +552,33 @@ test('the preview link opens the draft until it is turned off', async () => {
   assert.equal(await draftByPreviewToken(db, 'not-a-token'), null);
 });
 
+test('Preview turns the link on when off and keeps a link already on', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-open-preview' });
+  const theirs = siteStore(db, { workspaceId: 'ws-open-preview-other' });
+  const site = await store.create('open-preview', starterBlocks('Open'));
+  assert.ok(site);
+
+  // Another workspace can't turn it on.
+  assert.equal(await theirs.openPreview(site.id), null);
+  assert.equal(await store.previewToken(site.id), null);
+
+  const token = await store.openPreview(site.id);
+  assert.ok(token);
+  assert.match(token, /^[0-9a-z]{64}$/);
+  assert.equal(await store.previewToken(site.id), token);
+  assert.equal((await draftByPreviewToken(db, token))?.handle, 'open-preview');
+
+  // Pressed again, the same link: one already shared keeps working.
+  assert.equal(await store.openPreview(site.id), token);
+
+  // Off, then Preview again: a new link, and the old one stays dead.
+  await store.setPreview(site.id, false);
+  const next = await store.openPreview(site.id);
+  assert.ok(next);
+  assert.notEqual(next, token);
+  assert.equal(await draftByPreviewToken(db, token), null);
+});
+
 test('policy links are part of the draft and go live with a publish', async () => {
   const store = siteStore(db, { workspaceId: 'ws-legal' });
   const site = await store.create('legal-me', starterBlocks('Legal'));
