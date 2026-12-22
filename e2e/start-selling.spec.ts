@@ -316,6 +316,14 @@ test('the owner works through Start selling, one step at a time', async ({
   await page.goBack();
   await expect(sheet).toBeHidden();
   await expect(page).not.toHaveURL(/[?&]product=/);
+  // The whole row opens it too (#1065): a press on a plain cell, here the
+  // one that says where the product shows. The first cell's button stays
+  // the keyboard's way in, so the row itself takes no focus.
+  await product.locator('td', { hasText: 'Not on your page' }).click();
+  await expect(page).toHaveURL(/[?&]product=/);
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
 });
 
 test('a page not bought yet starts with buying it', async ({

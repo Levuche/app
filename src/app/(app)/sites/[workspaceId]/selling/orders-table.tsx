@@ -16,6 +16,7 @@ import {
 import { LocalTime } from '@/components/local-time';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
+import { OpenRow } from '@/components/data-table/open-row';
 import {
   Table,
   TableBody,
@@ -127,7 +128,11 @@ export function OrdersTable({
                 : rows.map((row) => {
                     const title = row.title || WORDS.untitled;
                     return (
-                      <TableRow key={row.id} data-sale={row.id}>
+                      <OpenRow
+                        key={row.id}
+                        data-sale={row.id}
+                        onOpen={() => show(row.id)}
+                      >
                         <TableCell
                           label={WORDS.columns.date}
                           className="whitespace-nowrap"
@@ -197,7 +202,7 @@ export function OrdersTable({
                             </span>
                           ) : null}
                         </TableCell>
-                      </TableRow>
+                      </OpenRow>
                     );
                   })}
             </TableBody>
@@ -475,8 +480,10 @@ function OrderDetail({
               </label>
               {failed ? (
                 <p role="alert" className="m-0">
-                  {WORDS.sheet.cantRefund}
-                  {error ? ` ${error}` : ''}
+                  {WORDS.sheet.cantRefund}{' '}
+                  {/* Always a next step (#1040): the reason when there is
+                      one, else what to do. */}
+                  {error || WORDS.sheet.tryAgain}
                 </p>
               ) : null}
               <DialogActions>

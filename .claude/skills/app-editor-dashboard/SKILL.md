@@ -389,6 +389,16 @@ in globals.css while a tab bar is there). Rules in `src/lib/toasts.ts`.
 Opening is 240 ms on `ease-app-drawer`, closing 180 ms; reduced motion
 keeps the fade and drops the movement.
 
+A toast says what happened, not only "Saved" (app#1040): the product
+sheet reads the change from the product's status before and after
+(`productChange` in `src/lib/selling/product-toast.ts`, in the status
+column's own words), and adds the one step left as `detail` ("On sale"
+with no section showing it says where to pick it). Put on sale in the
+editor toasts "Goes on sale when you publish". A failure line always ends
+in a next step: the reason that came back, else what to do (a refund's
+"Try again in a moment."). What Buildbase's own form parts draw (file
+uploads, releases, invoice details) has no hook for an app toast yet.
+
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
 leads everywhere; `error.tsx` under `(main)` and `sites/[workspaceId]` is
@@ -444,6 +454,17 @@ and work without a script.
   sideways on a phone, not the page), `TableCaption` (screen readers),
   `TableHeader`, `TableBody`, `TableRow`, `TableHead` (`scope="col"`),
   `TableCell`, `TableEmpty` (the "nothing matches" row).
+- A row that opens something (a product, an order) is `OpenRow`
+  (`open-row.tsx`, a client part, so only in a client table, and imported
+  from its own file: the folder's `index.ts` stays server-only parts) in
+  place of `TableRow`, with `onOpen` (app#1065): a press anywhere in the row opens
+  it, but for the row's own controls (links, buttons, inputs, anything
+  marked `data-row-own`) and the end of a text selection, so an email or
+  an order number can still be copied. The rule is `clickOpensRow` in
+  `src/lib/row-open.ts`, with its unit test. Keep the first cell a real
+  button that opens it too: that is the keyboard's and a screen reader's
+  way in, so the row takes no `tabindex` and no role. Rows carry
+  `data-row-opens`.
 - Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
   (links with counts, the chosen one `aria-current`, `data-filter`),
   `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
