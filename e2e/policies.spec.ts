@@ -7,7 +7,6 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
-import { WEBSITE } from './website';
 
 // A creator's own policies (#10): linked or written, in Settings, against the stand-in Buildbase server
 // and a local D1 database: skipped on a deployed preview.
@@ -200,10 +199,10 @@ test('another page of the creator’s own is linked or written, right in Setting
   // The preview's foot carries the linked page, after the four kinds.
   await linkPolicy(page, id, 'Terms', 'https://other.example/terms');
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
   const url =
     (await page
-      .getByRole('link', { name: /\/draft\// })
+      .getByRole('link', { name: /\/preview\// })
       .getAttribute('href')) ?? '';
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
@@ -217,7 +216,8 @@ test('another page of the creator’s own is linked or written, right in Setting
   ]);
   await expect(
     own.getByRole('link', { name: 'Shipping and returns' })
-  ).toHaveAttribute('href', 'https://other.example/shipping');
+    // As on the live page, which tags links out (#7).
+  ).toHaveAttribute('href', /^https:\/\/other\.example\/shipping(\?|$)/);
 
   // Removing the link takes its card away.
   await page.goto(`/sites/${id}/settings?open=policies#policies`);
@@ -238,10 +238,10 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
   await linkPolicy(page, id, 'Refund policy', 'https://foot.example/refunds');
 
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
   const url =
     (await page
-      .getByRole('link', { name: /\/draft\// })
+      .getByRole('link', { name: /\/preview\// })
       .getAttribute('href')) ?? '';
 
   const visitor = await (await browser.newContext()).newPage();
@@ -258,18 +258,25 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
   ]);
   await expect(
     own.getByRole('link', { name: 'Privacy policy' })
-  ).toHaveAttribute('href', 'https://foot.example/privacy');
+  ).toHaveAttribute('href', /^https:\/\/foot\.example\/privacy(\?|$)/);
 
-  // Then Levuche's, in small print beside the credit line.
-  for (const [name, href] of [
-    ['Made with Levuche', WEBSITE],
-    ['Levuche Terms', `${WEBSITE}/terms`],
-    ['Levuche Privacy', `${WEBSITE}/privacy`],
-    ['Cookie policy', `${WEBSITE}/cookies`],
+  // Then Levuche's, in small print beside the credit line: on the
+  // Worker's website (WEBSITE_URL, levuche.com for the local Worker), as
+  // on the live page.
+  for (const [name, path] of [
+    ['Made with Levuche', '/'],
+    ['Levuche Terms', '/terms'],
+    ['Levuche Privacy', '/privacy'],
+    ['Cookie policy', '/cookies'],
   ])
     await expect(
       footer.getByRole('link', { name, exact: true })
-    ).toHaveAttribute('href', href);
+    ).toHaveAttribute(
+      'href',
+      new RegExp(
+        `^https://(dev\\.)?levuche\\.com${path === '/' ? '/?' : path}(\\?|$)`
+      )
+    );
   const names = await footer.getByRole('link').allTextContents();
   expect(names.indexOf('Legal notice')).toBeLessThan(
     names.indexOf('Levuche Terms')
@@ -314,10 +321,10 @@ test('a form and a newsletter sign-up link the creator’s Privacy policy, else 
   );
 
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
   const url =
     (await page
-      .getByRole('link', { name: /\/draft\// })
+      .getByRole('link', { name: /\/preview\// })
       .getAttribute('href')) ?? '';
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
@@ -378,20 +385,20 @@ test('a creator’s own footer shows small links, a copyright line and credits o
   await form.getByLabel('Address').fill('/guides');
 
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
   const url =
     (await page
-      .getByRole('link', { name: /\/draft\// })
+      .getByRole('link', { name: /\/preview\// })
       .getAttribute('href')) ?? '';
 
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
   const footer = visitor.locator('[data-block="creator-footer"]');
   const menu = footer.getByRole('navigation', { name: 'Site links' });
-  // A page of the site's own starts where the private link's pages do.
+  // A page of the site's own starts where the preview link's pages do.
   await expect(menu.getByRole('link', { name: 'All guides' })).toHaveAttribute(
     'href',
-    `${new URL(url).pathname.replace(/\/$/, '')}/guides`
+    `${url.replace(/\/$/, '')}/guides`
   );
   await expect(
     footer.getByText(`© ${new Date().getUTCFullYear()} Own Foot`)
@@ -415,10 +422,10 @@ test('a page with no policies of its own still carries Levuche’s', async ({
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Bare foot');
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
   const url =
     (await page
-      .getByRole('link', { name: /\/draft\// })
+      .getByRole('link', { name: /\/preview\// })
       .getAttribute('href')) ?? '';
 
   const visitor = await (await browser.newContext()).newPage();
@@ -768,7 +775,7 @@ test('a page publish takes the ticked policies, and one can go on the live page 
   ).toBeChecked();
 });
 
-test('the private link shows each written policy on its own page, drafts marked', async ({
+test('a preview link shows each written policy on its own page, drafts marked', async ({
   page,
   browser,
 }) => {
@@ -784,10 +791,10 @@ test('the private link shows each written policy on its own page, drafts marked'
   await expect(page).toHaveURL(/\?done=created$/);
 
   await page.goto(`/sites/${id}/settings?open=private`);
-  await page.getByRole('button', { name: 'Turn on a private link' }).click();
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
   const url =
     (await page
-      .getByRole('link', { name: /\/draft\// })
+      .getByRole('link', { name: /\/preview\// })
       .getAttribute('href')) ?? '';
 
   // The written Privacy policy takes the linked one's place in the foot.
@@ -800,23 +807,28 @@ test('the private link shows each written policy on its own page, drafts marked'
   const draftPath = new URL(url).pathname;
   await expect(
     own.getByRole('link', { name: 'Privacy policy' })
-  ).toHaveAttribute('href', `${draftPath}/privacy`);
+  ).toHaveAttribute('href', `${url}/privacy`);
 
-  // Its page: the draft note, the title, and the way back.
-  await own.getByRole('link', { name: 'Privacy policy' }).click();
-  await expect(visitor).toHaveURL(new RegExp(`${draftPath}/privacy$`));
-  await expect(visitor.locator('[data-policy-draft-note]')).toBeVisible();
+  // Its page, at its full address under the link, which opens in a tab of
+  // its own as on the live page: the draft note, the title, and the way
+  // back.
+  const [policyPage] = await Promise.all([
+    visitor.context().waitForEvent('page'),
+    own.getByRole('link', { name: 'Privacy policy' }).click(),
+  ]);
+  await expect(policyPage).toHaveURL(new RegExp(`${draftPath}/privacy$`));
+  await expect(policyPage.locator('[data-policy-draft-note]')).toBeVisible();
   await expect(
-    visitor.getByRole('heading', { name: 'Privacy policy', level: 1 })
+    policyPage.getByRole('heading', { name: 'Privacy policy', level: 1 })
   ).toBeVisible();
   await expect(
-    visitor.getByRole('heading', { name: 'Who runs this page', level: 2 })
+    policyPage.getByRole('heading', { name: 'Who runs this page', level: 2 })
   ).toBeVisible();
-  await expectNoA11yViolations(visitor);
-  await visitor
-    .getByRole('link', { name: 'Back to Rules of the house' })
-    .click();
-  await expect(visitor).toHaveURL(new RegExp(`${draftPath}$`));
+  await expect(policyPage.locator('[data-preview-badge]')).toBeVisible();
+  await expectNoA11yViolations(policyPage);
+  await expect(
+    policyPage.getByRole('link', { name: 'Back to Rules of the house' })
+  ).toHaveAttribute('href', `${url}/`);
 
   // An address no policy has is not found.
   const missing = await visitor.goto(`${url}/no-such-policy`);

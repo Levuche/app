@@ -9,7 +9,7 @@
  * is the key, as for the private preview link.
  */
 import type { D1Database } from '@cloudflare/workers-types';
-import { readDraft, type SiteSnapshot } from './db.ts';
+import { endPreviewLinks, readDraft, type SiteSnapshot } from './db.ts';
 import {
   hashShareToken,
   isShowcaseLinkToken,
@@ -84,7 +84,10 @@ export async function makeShowcase(
       (input.now ?? new Date()).toISOString()
     )
     .run();
-  return meta.changes > 0 ? 'made' : 'published';
+  if (meta.changes === 0) return 'published';
+  // A showcase is seen only at its share links: its preview links end.
+  await endPreviewLinks(db, input.siteId, input.now ?? new Date());
+  return 'made';
 }
 
 /**

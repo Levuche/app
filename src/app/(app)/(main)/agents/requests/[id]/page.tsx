@@ -64,8 +64,8 @@ function outcomeWords(request: AgentRequest) {
   if (outcome.restored === true) return `It’s back${at ? ` at ${at}` : ''}.`;
   if (typeof outcome.preview_on === 'boolean')
     return outcome.preview_on
-      ? 'The private preview link is on. Find it on the Publish screen.'
-      : 'The private preview link is off.';
+      ? 'A new preview link is ready. Find it in Settings, under More.'
+      : 'The preview link has ended.';
   if (request.tool === 'create_site' && at) return `Your new page is at ${at}.`;
   if (request.tool === 'change_address' && at)
     return `Your page is now at ${at}.`;
