@@ -641,6 +641,24 @@ CSP, and keep it true in the same pull request.
   sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
   with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
   private route goes under one of those prefixes or into `PRIVATE_PATHS`.
+- A creator's page on those links runs sandboxed (`PRIVATE_PAGE_SANDBOX`,
+  no `allow-same-origin`): an origin of its own (`window.origin` is
+  `"null"`), apart from the app's. A draft's pages are sandboxed whole. A
+  showcase's link draws its badge, Claim, Remove and an example's tags on
+  the app's origin, since a form posted from a sandbox comes from origin
+  `null` and `refuseCrossSiteFormPost` refuses it; the page itself is an
+  `<iframe sandbox>` (`SHOWCASE_FRAME` in showcase-view.tsx) of the same
+  address with `?frame=1`, which sends the page alone, sandboxed, with
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
+  `privatePageHeaderRules({ policy, enforced })` writes them: Next.js keeps
+  only the last header of a name, so where the app's CSP is enforced the
+  sandbox is added to it, never sent beside it. Build files send
+  `Access-Control-Allow-Origin: *` (next.config.ts for `next start`,
+  `public/_headers` on Cloudflare), because the sandboxed origin loads
+  fonts in CORS mode. An app form, or anything that needs the person to be
+  signed in, goes outside the frame and never on a draft page. The editor's
+  own preview is drawn in place, in the app's document; giving it a frame
+  of its own needs its own address, a later step.
 - The app's own draft preview (`/draft/[token]`) and showcase
   (`/showcase/[token]`) pages draw blocks in React, not through the Worker,
   so they size pictures before drawing (#1202): `pagePictureSizes(db,
