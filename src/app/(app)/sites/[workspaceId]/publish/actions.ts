@@ -1,6 +1,7 @@
 'use server';
 
 import { isPreviewDays, type PreviewDays } from '@/lib/preview-link';
+import { viewPath } from '@/lib/page-view';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
@@ -59,13 +60,16 @@ const PUBLISH = { workspace: fromForm, refused: refusedByThrowing };
 function done(
   workspaceId: string,
   outcome: string,
-  from: 'publish' | 'versions' = 'publish'
+  from: 'publish' | 'versions' | { view: number } = 'publish'
 ): never {
   revalidatePath(`/sites/${workspaceId}`, 'layout');
   redirect(
     from === 'publish'
       ? `/sites/${workspaceId}/publish?done=${outcome}`
-      : `/sites/${workspaceId}/settings?open=versions&done=${outcome}#versions`
+      : from === 'versions'
+        ? `/sites/${workspaceId}/settings?open=versions&done=${outcome}#versions`
+        : // Back on the Preview screen, at the version it was pressed on.
+          `${viewPath(workspaceId, from.view)}&done=${outcome}`
   );
 }
 
@@ -275,10 +279,15 @@ export const rollbackSite = siteAction(
     if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
     if (!paid) done(workspaceId, 'needs-buying');
     const number = Number(form.get('number'));
+    // Pressed on the Preview screen (page-view.ts), the answer shows there.
+    const from =
+      form.get('from') === 'view' && Number.isInteger(number) && number > 0
+        ? { view: number }
+        : 'versions';
     const version = Number.isInteger(number)
       ? await store.versionSnapshot(site.id, number)
       : null;
-    if (!version) done(workspaceId, 'not-changed', 'versions');
+    if (!version) done(workspaceId, 'not-changed', from);
     if (needsSellingCheck(version)) {
       const db = await database();
       const { check } = await loadSellingContext({
@@ -298,11 +307,11 @@ export const rollbackSite = siteAction(
         }),
       });
       if (check.state === 'cant-check')
-        done(workspaceId, 'rollback-cant-check', 'versions');
-      if (sellingRefusal(check)) done(workspaceId, 'rollback-held', 'versions');
+        done(workspaceId, 'rollback-cant-check', from);
+      if (sellingRefusal(check)) done(workspaceId, 'rollback-held', from);
     }
     const changed = await store.rollback(site.id, number);
-    done(workspaceId, changed ? `live-${number}` : 'not-changed', 'versions');
+    done(workspaceId, changed ? `live-${number}` : 'not-changed', from);
   }
 );
 

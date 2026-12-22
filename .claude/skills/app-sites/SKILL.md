@@ -677,7 +677,8 @@ CSP, and keep it true in the same pull request.
   their addresses, so a rollback to one published before copying shows
   them from where they were, and blocked with the switch on until the
   next publish.
-- Every page under `/draft/` and `/showcase/` (a preview's subpages too)
+- Every page under `/draft/`, `/showcase/` and `/view/` (the signed-in
+  Preview screen's frame, app-editor-dashboard; a preview's subpages too)
   sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
   with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
   private route goes under one of those prefixes or into `PRIVATE_PATHS`.
