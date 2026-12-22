@@ -16,6 +16,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
+import { OpenRow } from '@/components/data-table/open-row';
 import {
   Table,
   TableBody,
@@ -332,7 +333,11 @@ export function ProductsTable({
                 shown.page.rows.map((row) => {
                   const title = row.title || WORDS.untitled;
                   return (
-                    <TableRow key={row.id} data-product-row={row.id}>
+                    <OpenRow
+                      key={row.id}
+                      data-product-row={row.id}
+                      onOpen={() => show(row.id)}
+                    >
                       <TableCell>
                         <button
                           type="button"
@@ -375,7 +380,7 @@ export function ProductsTable({
                             ? WORDS.claimed(row.sold)
                             : row.sold}
                       </TableCell>
-                    </TableRow>
+                    </OpenRow>
                   );
                 })
               )}

@@ -444,6 +444,16 @@ and work without a script.
   sideways on a phone, not the page), `TableCaption` (screen readers),
   `TableHeader`, `TableBody`, `TableRow`, `TableHead` (`scope="col"`),
   `TableCell`, `TableEmpty` (the "nothing matches" row).
+- A row that opens something (a product, an order) is `OpenRow`
+  (`open-row.tsx`, a client part, so only in a client table) in place of
+  `TableRow`, with `onOpen` (app#1065): a press anywhere in the row opens
+  it, but for the row's own controls (links, buttons, inputs, anything
+  marked `data-row-own`) and the end of a text selection, so an email or
+  an order number can still be copied. The rule is `clickOpensRow` in
+  `src/lib/row-open.ts`, with its unit test. Keep the first cell a real
+  button that opens it too: that is the keyboard's and a screen reader's
+  way in, so the row takes no `tabindex` and no role. Rows carry
+  `data-row-opens`.
 - Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
   (links with counts, the chosen one `aria-current`, `data-filter`),
   `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
