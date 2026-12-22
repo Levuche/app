@@ -10,7 +10,13 @@
 // first line, and every page left in the starting look. What only a drawn
 // page shows (words escaping a card, two sections overlapping) stays with
 // the layout check in e2e and the levuche-ui-review skill.
-import { contrastRatio, wordRingShape } from '@levuche/ui';
+import {
+  cleanTypeScale,
+  contrastRatio,
+  parseFontRef,
+  TYPE_ROLES,
+  wordRingShape,
+} from '@levuche/ui';
 import {
   designBodyFont,
   designColors,
@@ -379,6 +385,15 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
       designHighlightFont(input.design),
     ].filter((one): one is string => typeof one === 'string' && one !== '')
   );
+  // The page's text styles (app#1142) can name fonts of their own; one that
+  // says "heading" or "text" follows a font counted above.
+  const scale = cleanTypeScale(input.design.typeScale);
+  for (const role of TYPE_ROLES) {
+    const ref = parseFontRef(scale?.[role]?.family);
+    if (ref?.kind === 'catalogue') fonts.add(`g:${ref.id}`);
+    else if (ref?.kind === 'device' || ref?.kind === 'upload')
+      fonts.add(ref.id);
+  }
   if (fonts.size > 2)
     found.push({
       kind: 'too-many-fonts',

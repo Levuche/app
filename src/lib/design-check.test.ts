@@ -341,3 +341,28 @@ test('who the creator is: an intro line and their own profiles, for search and A
   });
   assert.ok(empty.some((one) => one.kind === 'no-own-profiles'));
 });
+
+test('fonts the text styles name count toward too many fonts (app#1142)', () => {
+  const page = (typeScale: unknown) =>
+    kinds({
+      ...naive,
+      design: readDesign({
+        font: 'g:inter',
+        headingFont: 'g:playfair-display',
+        typeScale,
+      }),
+    });
+  // Styles that follow the page's own fonts add none.
+  assert.ok(
+    !page({
+      title: { family: 'heading', size: 48 },
+      body: { family: 'text' },
+    }).includes('low too-many-fonts')
+  );
+  // A third free font in a style is one too many.
+  assert.ok(
+    page({ title: { family: 'g:lora', size: 48 } }).includes(
+      'low too-many-fonts'
+    )
+  );
+});
