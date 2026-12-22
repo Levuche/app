@@ -182,6 +182,11 @@ test('selling sections show unless staff turned selling off for the page', async
   await putOnSale.click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
   await expect(card).toContainText('Goes on sale when you publish');
+  // The press confirms itself in a toast too, with the step that's left
+  // (#1040).
+  await expect(
+    page.locator('[data-toast]', { hasText: 'Goes on sale when you publish' })
+  ).toBeVisible();
   // On sale, the split folds under "How the price splits" (#1037).
   await expect(card.locator('[data-sale-card-split-details]')).toHaveJSProperty(
     'open',

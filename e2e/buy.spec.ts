@@ -289,6 +289,13 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expect(orderSheet.locator('[data-order-refund-start]')).toBeVisible();
   await page.goBack();
   await expect(orderSheet).toBeHidden();
+  // The whole row opens it too (#1065): a press on a plain cell, here the
+  // one with the status. The first cell's button stays the keyboard's way.
+  await sales.locator('[data-order-status]').click();
+  await expect(page).toHaveURL(/[?&]order=/);
+  await expect(orderSheet).toBeVisible();
+  await page.goBack();
+  await expect(orderSheet).toBeHidden();
 
   // Only the owner and admins see sales and buyers (seeSales, docs/ROLES.md).
   // An editor and a viewer get no Selling item, no sale and no buyer, even
