@@ -60,6 +60,8 @@ function PlainLongText({ field, value, onChange, disabled }: ControlProps) {
         id={id}
         rows={2}
         className={`${control} field-sizing-content max-h-64 min-h-20 py-2`}
+        // Each paragraph of Arabic or Hebrew reads right to left (ui#471).
+        dir="auto"
         value={typed}
         disabled={disabled}
         aria-describedby={describedByAll(

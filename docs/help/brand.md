@@ -122,6 +122,13 @@ Gujarati, Bengali, Tamil, Arabic and Urdu, or Japanese. Visitors download
 only the letters your page uses, so a Japanese page stays quick to open. A
 page can use 20 free font families.
 
+If a free font you picked doesn't have the letters of your page's language,
+a line under it says so, and those words show in another font.
+
+A page in Arabic, Urdu, Persian or Hebrew reads right to left once its
+language is set to one of them. A paragraph in one of these languages reads
+right to left on any page, and you can type it right to left in the editor.
+
 To use your own font, choose WOFF2, WOFF, TTF or OTF files under **Your
 own fonts**, tick that you may use the font on a web
 page and press **Add the font**. Its name, weight and style are read from

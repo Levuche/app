@@ -366,3 +366,51 @@ test('fonts the text styles name count toward too many fonts (app#1142)', () => 
     )
   );
 });
+
+test('a page font without the letters of the page’s words is found (ui#471)', async () => {
+  const { withBodyFont, withHeadingFont } = await import('./design.ts');
+  const arabicWords = [
+    {
+      path: '',
+      blocks: [
+        header({ tagline: 'مرحبا، أنا مصممة جرافيك في القاهرة' }),
+        social,
+      ],
+    },
+  ];
+  const at = (design: ReturnType<typeof readDesign>) =>
+    checkDesign({
+      ...naive,
+      shareTitle: 'x',
+      design,
+      pages: arabicWords,
+    }).filter((one) => one.kind === 'font-script');
+  const base = readDesign({ look: 'clean', language: 'ar' });
+  const found = at(withHeadingFont(withBodyFont(base, 'g:inter'), 'g:cairo'));
+  assert.equal(found.length, 1);
+  assert.equal(found[0].severity, 'medium');
+  assert.match(found[0].what, /body font \(g:inter\) has no Arabic letters/);
+  assert.match(found[0].fix, /list_fonts with script "arabic"/);
+  // A free font with the letters, or a device font, is fine.
+  assert.deepEqual(at(withBodyFont(base, 'g:tajawal')), []);
+  assert.deepEqual(at(base), []);
+  // Chinese characters point to the Japanese fonts; Hebrew has none yet.
+  const words = (text: string) => [
+    { path: '', blocks: [header({ tagline: text }), social] },
+  ];
+  const inter = withBodyFont(readDesign({ look: 'clean' }), 'g:inter');
+  const han = checkDesign({
+    ...naive,
+    shareTitle: 'x',
+    design: inter,
+    pages: words('東京の写真家'),
+  }).find((one) => one.kind === 'font-script');
+  assert.match(han?.fix ?? '', /script "japanese"/);
+  const hebrew = checkDesign({
+    ...naive,
+    shareTitle: 'x',
+    design: inter,
+    pages: words('שלום, אני צלמת'),
+  }).find((one) => one.kind === 'font-script');
+  assert.match(hebrew?.fix ?? '', /no free font does yet/);
+});

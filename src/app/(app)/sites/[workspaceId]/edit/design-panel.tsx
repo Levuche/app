@@ -26,7 +26,11 @@ import {
 import { SettingNote } from '@/components/settings/setting-note';
 import { buttonClasses } from '@/lib/button';
 import { exampleThemeOn } from '@/lib/example-start';
-import { pageStyleWarnings, typeScaleWarnings } from '@/lib/style-checks';
+import {
+  pageFontWarnings,
+  pageStyleWarnings,
+  typeScaleWarnings,
+} from '@/lib/style-checks';
 import { TYPE_SCALE_SETTINGS } from '@/lib/type-scale';
 import {
   ACCENT_PRESETS,
@@ -829,7 +833,13 @@ export function DesignPanel({
         </fieldset>
       </DesignGroup>
 
-      <DesignGroup {...group('fonts', typeScaleNotes.length > 0)}>
+      <DesignGroup
+        {...group(
+          'fonts',
+          typeScaleNotes.length > 0 ||
+            Object.keys(pageFontWarnings(design)).length > 0
+        )}
+      >
         <FontFields
           design={design}
           readOnly={readOnly}
