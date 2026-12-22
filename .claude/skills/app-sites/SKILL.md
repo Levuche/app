@@ -655,7 +655,10 @@ CSP, and keep it true in the same pull request.
   the Worker's cache is keyed by build, so pages show it from the next
   deploy. Then, and only then, set `PICTURES_FROM_APP_ONLY` to `on` on the
   sites Worker: `securityHeaders` narrows `img-src` to `'self'`, the app
-  and `data:`. Videos (`media-src`) are unchanged.
+  and `data:`. Videos (`media-src`) are unchanged. Older versions keep
+  their addresses, so a rollback to one published before copying shows
+  them from where they were, and blocked with the switch on until the
+  next publish.
 - Every page under `/draft/` and `/showcase/` (a preview's subpages too)
   sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
   with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
