@@ -349,6 +349,31 @@ test('the font picker finds, previews and picks a font, and sets a pair', async 
 }) => {
   const fonts = page.locator('[data-gallery-fonts]');
   const picked = page.locator('[data-gallery-fonts-picked]');
+  // For now: what makes the gallery wider than a phone, in the custom fonts
+  // PR's check log (comes out before that PR merges).
+  if (process.env.GITHUB_HEAD_REF === 'feature/custom-fonts') {
+    const wide = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      return {
+        width,
+        innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        over: [...document.querySelectorAll('body *')]
+          .filter((el) => el.getBoundingClientRect().right > width + 1)
+          .filter(
+            (el) =>
+              !el.parentElement ||
+              el.parentElement.getBoundingClientRect().right <= width + 1
+          )
+          .slice(0, 12)
+          .map((el) => ({
+            right: Math.round(el.getBoundingClientRect().right),
+            html: el.outerHTML.slice(0, 240),
+          })),
+      };
+    });
+    process.stdout.write(`GALLERYWIDE ${JSON.stringify(wide)}\n`);
+  }
   await fonts
     .getByRole('button', { name: /^Headings: Playfair Display/ })
     .click();
