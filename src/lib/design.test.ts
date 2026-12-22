@@ -83,6 +83,9 @@ const {
   pageDirection,
   fontPairOf,
   withTypeScale,
+  withLanguage,
+  isLanguageTag,
+  PAGE_LANGUAGE_CHOICES,
 } = await import('./design.ts');
 const { appUrl } = await import('./site.ts');
 const { designProblems, publishProblems } = await import('./publish.ts');
@@ -1323,4 +1326,19 @@ test('a pair is a ready-made one or two free fonts joined by + (app#1154)', () =
   });
   for (const bad of ['amiri+nope', 'amiri+tajawal+cairo', 'nope', '', 7])
     assert.equal(fontPairOf(bad), undefined, String(bad));
+});
+
+test('a page can be set to another language, and back to English (ui#471)', () => {
+  const arabic = withLanguage(readDesign({}), 'ar');
+  assert.equal(arabic.language, 'ar');
+  assert.equal(pageDirection(arabic), 'rtl');
+  assert.equal(withLanguage(arabic, 'pt-BR').language, 'pt-BR');
+  // English, nothing or a broken tag takes it off, as every page starts.
+  for (const tag of ['en', null, '', 'not a tag', 'ar"><b>'])
+    assert.equal(withLanguage(arabic, tag).language, undefined, String(tag));
+  assert.ok(isLanguageTag('zh-Hant-TW'));
+  assert.ok(!isLanguageTag('x'.repeat(40)));
+  // Every choice the Design tab offers is a tag a page keeps.
+  for (const { tag } of PAGE_LANGUAGE_CHOICES)
+    assert.equal(readDesign({ language: tag }).language, tag);
 });

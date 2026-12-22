@@ -19,6 +19,9 @@ import {
   designTextSize,
   fontRoom,
   ownFontNames,
+  PAGE_LANGUAGE_CHOICES,
+  pageLanguage,
+  withLanguage,
   type PageDesign,
   withBodyFont,
   withFontPair,
@@ -129,6 +132,35 @@ export function FontFields({
       <legend className={named ? 'sr-only' : `${legend} mb-3`}>
         Fonts and text size
       </legend>
+      <div className="flex flex-col gap-1" data-page-language>
+        <label htmlFor={`${id}-language`} className="font-semibold">
+          Page language
+        </label>
+        <select
+          id={`${id}-language`}
+          className={control}
+          value={pageLanguage(design)}
+          aria-describedby={`${id}-language-hint`}
+          onChange={(event) =>
+            onDesign(withLanguage(design, event.target.value))
+          }
+        >
+          {PAGE_LANGUAGE_CHOICES.some(
+            (one) => one.tag === pageLanguage(design)
+          ) ? null : (
+            <option value={pageLanguage(design)}>{pageLanguage(design)}</option>
+          )}
+          {PAGE_LANGUAGE_CHOICES.map((one) => (
+            <option key={one.tag} value={one.tag}>
+              {one.label}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-language-hint`} className={hint}>
+          The language your words are in. Screen readers read them in it, and a
+          page in Arabic or Urdu reads right to left.
+        </p>
+      </div>
       <div className="flex flex-col gap-1" data-font-field="heading">
         <span className="font-semibold" aria-hidden>
           Headings

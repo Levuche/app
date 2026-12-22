@@ -122,6 +122,10 @@ Gujarati, Bengali, Tamil, Arabic and Urdu, or Japanese. Visitors download
 only the letters your page uses, so a Japanese page stays quick to open. A
 page can use 20 free font families.
 
+Choose the language your words are in under **Page language**, at the top of
+the Fonts group. Screen readers then read the page in that language, and the
+font picker and warnings know which letters you need.
+
 If a free font you picked doesn't have the letters of your page's language,
 a line under it says so, and those words show in another font.
 
