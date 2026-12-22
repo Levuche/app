@@ -32,6 +32,7 @@ import {
   readyProps,
   saveProblem,
   savedProps,
+  richDocsAsText,
   settingsProblems,
   unsetShows,
 } from '../blocks.ts';
@@ -201,6 +202,8 @@ async function checked(
   before: Record<string, unknown> = {}
 ) {
   sent = withEmptied(type, sent);
+  // A rich text document sent as an object is saved as its JSON (app#1151).
+  sent = { ...sent, set: richDocsAsText(type, sent.set) };
   // Emptying a setting is checked like sending one: a setting the section
   // hasn't got, or one only the creator sets (a product, its price), is
   // refused either way.
@@ -446,6 +449,9 @@ function limitedSetting(
     };
   const limit = textLimit(field);
   if (limit === undefined || schema.type !== 'string') return schema;
+  // A rich text field (app#1151) counts its words, not its JSON: ui's
+  // schema already says so, with room for the document.
+  if (field.type === 'longText' && field.rich) return schema;
   const kind = contactKind(field);
   const unset = unsetShows(field);
   const empty = keepsEmpty(field);

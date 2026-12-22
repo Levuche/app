@@ -547,7 +547,13 @@ test('the schema gives each setting its most characters, and a longer one is ref
   const faq = (
     await call<{ settings: Property }>(getSectionSchema, { type: 'faq-list' })
   ).settings.properties?.items?.items?.properties;
-  assert.equal(faq?.answer?.maxLength, 2000);
+  // An answer is rich text (app#1151): room for a document's JSON, and its
+  // words held to 2,000.
+  assert.equal(faq?.answer?.maxLength, 60_000);
+  assert.match(
+    faq?.answer?.description ?? '',
+    /At most 2000 characters of words/
+  );
 
   const count = (await homeIds()).length;
   await assert.rejects(
@@ -1657,4 +1663,117 @@ test('a profile’s photo, tick and name details reach get_section_schema and up
     'invalid_settings'
   );
   await call(removeSection, { site_id: MINE, section_id: section.section_id });
+});
+
+test('update_section takes rich text as a document or markdown, where the field draws it (app#1151)', async () => {
+  const doc = {
+    v: 1,
+    blocks: [
+      {
+        type: 'paragraph',
+        style: 'title',
+        lines: [
+          [
+            { type: 'text', text: 'Hello ' },
+            {
+              type: 'font',
+              font: 'g:lora',
+              children: [
+                {
+                  type: 'color',
+                  color: '#c2410c',
+                  children: [{ type: 'text', text: 'there' }],
+                },
+              ],
+            },
+          ],
+        ],
+      },
+    ],
+  };
+  const { section } = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: { text: doc },
+  });
+  // Sent as an object, kept as its JSON text.
+  assert.equal(section.settings.text, JSON.stringify(doc));
+  // Markdown still works.
+  const markdown = await call<{ section: Section }>(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { text: 'Plain **bold**' },
+  });
+  assert.equal(markdown.section.settings.text, 'Plain **bold**');
+  // As JSON text too, and many marks over few words still fit.
+  const long = {
+    v: 1,
+    blocks: [
+      {
+        type: 'paragraph',
+        lines: Array.from({ length: 80 }, () => [
+          {
+            type: 'color',
+            color: '#c2410c',
+            children: [{ type: 'text', text: 'word' }],
+          },
+        ]),
+      },
+    ],
+  };
+  assert.ok(JSON.stringify(long).length > 2000);
+  await call(updateSection, {
+    site_id: MINE,
+    section_id: section.section_id,
+    settings: { text: JSON.stringify(long) },
+  });
+  // Five fonts, or a document in a field that draws plain words, is refused.
+  const fonts = {
+    v: 1,
+    blocks: [
+      {
+        type: 'paragraph',
+        lines: [
+          ['g:inter', 'g:lora', 'g:roboto', 'heading', 'g:poppins'].map(
+            (font) => ({
+              type: 'font',
+              font,
+              children: [{ type: 'text', text: font }],
+            })
+          ),
+        ],
+      },
+    ],
+  };
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: section.section_id,
+      settings: { text: fonts },
+    },
+    'invalid_settings'
+  );
+  const heading = await call<{ section: Section }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'A title' },
+  });
+  await fails(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: heading.section.section_id,
+      settings: { title: JSON.stringify(doc) },
+    },
+    'invalid_settings'
+  );
+  // The schema tells agents, with room for the JSON.
+  const { settings } = await call<{
+    settings: {
+      properties: Record<string, { maxLength?: number; description?: string }>;
+    };
+  }>(getSectionSchema, { type: 'text-block' });
+  assert.ok((settings.properties.text.maxLength ?? 0) > 2000);
+  assert.match(settings.properties.text.description ?? '', /"v":1/);
 });

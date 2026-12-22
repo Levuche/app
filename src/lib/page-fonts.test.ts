@@ -87,3 +87,29 @@ test('a drawn page declares its free fonts and their stand-ins (app#1139)', asyn
   }
   assert.ok(html.includes('https://fonts.levuche.page/lora/'));
 });
+
+test('a page loads the free fonts its rich text words use (app#1151)', () => {
+  const text = JSON.stringify({
+    v: 1,
+    blocks: [
+      {
+        type: 'paragraph',
+        lines: [
+          [
+            {
+              type: 'font',
+              font: 'g:lora',
+              children: [{ type: 'text', text: 'Lora' }],
+            },
+          ],
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(sectionCatalogueFonts({ text }), ['lora']);
+  assert.deepEqual(
+    sectionCatalogueFonts({ items: [{ question: 'Q', answer: text }] }),
+    ['lora']
+  );
+  assert.deepEqual(sectionCatalogueFonts({ text: 'g:lora' }), []);
+});

@@ -483,6 +483,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   font list or a `g:` reference; `add_section` and `update_section` refuse
   one that would give the page more than 20 free font families
   (`checkFontLimit`, `fontLimitProblem` in `src/lib/page-fonts.ts`).
+  Rich text (app#1151): a `rich` field takes markdown or a rich document
+  (JSON text, or the object, saved as JSON by `richDocsAsText` in
+  `checked`); `settingsProblems` refuses one in another field and passes on
+  `richTextProblems` (4 fonts at most); `lengthProblems` counts its words
+  (`textLength`); `limitedSetting` keeps ui's larger `maxLength` for it.
   Text styles (app#1142): `list_fonts` lists every font a page can use
   (device, free, own; `listFonts` in `src/lib/type-scale.ts`), filtered
   by script, category, source or name. `set_design`'s `type_scale` sets
