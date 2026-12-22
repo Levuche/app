@@ -1048,10 +1048,17 @@ things watch for that:
   route's `generateMetadata`), words in `SHOWCASE_WORDS.made`, the card in
   `src/lib/showcase-card.ts`, and its picture drawn with `next/og` at
   `/showcase/<code>/card.png` (`[token]/card.png/route.tsx`, a static
-  segment beside `[code]`, which a 12-letter code never meets). It reads
-  only the showcase's own account and draft, never its lead. Its photo is
-  read from R2 for an upload (not fetched from the app itself) and made a
-  JPEG with the IMAGES binding when it's a WebP: resvg draws no WebP.
+  segment beside `[code]`, which a 12-letter code never meets): the page's
+  own sharing picture (C17) where set, else `ShowcaseCardPicture`, a phone
+  showing the page. It reads only the showcase's own account and draft,
+  never its lead, and `shownOnLink` (showcase-view.tsx) decides which
+  sections both the page and the card show: pass it to `showcasePreview`
+  in both places or the picture's hash in the page won't match the route's.
+  Pictures are read from R2 for an upload (not fetched from the app itself)
+  and made JPEGs with the IMAGES binding when they're WebP: resvg draws no
+  WebP. Locally, `next start` has a working IMAGES binding; a photo must be
+  on https for `profile()`, so a local check serves pictures from a
+  self-signed https server with `NODE_EXTRA_CA_CERTS` and `NO_PROXY`.
   An example (permanent), a bad link and the notices keep Levuche's card
   (`SHOWCASE_WORDS.card`, `showcaseMetadata`). No `og:url` either way. If
   a sent link shows another site's card, look at the message first: a chat

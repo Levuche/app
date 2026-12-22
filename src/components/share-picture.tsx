@@ -9,7 +9,7 @@ import {
 import { SHARE_PICTURE, type ShareCard } from '@/lib/sharing';
 
 /** The theme's colours as plain hex, repaired where they'd be hard to read. */
-function cardColors(theme: Record<string, unknown>) {
+export function cardColors(theme: Record<string, unknown>) {
   const own = fixContrast(theme as SiteTheme);
   const scheme = own.scheme === 'dark' ? 'dark' : 'light';
   const pick = (key: keyof SiteColors) => {
