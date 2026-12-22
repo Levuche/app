@@ -432,22 +432,30 @@ test('a creator uploads their own font, which a page then uses', async ({
   );
   await picture(page, '16-upload-licence');
 
-  // A real font is checked, added and listed.
+  // A real font is checked, added and listed, under a name of the
+  // creator's (Sora is a free font too, so the picker would list two).
+  await own.getByLabel('Its name').fill('Studio Sans');
   await own.locator('[data-font-licence]').check();
   await own.getByRole('button', { name: 'Add the font' }).click();
   await expect(own.getByRole('status').last()).toContainText('added', {
     timeout: 30_000,
   });
   await saved(page);
-  await expect(own.getByRole('button', { name: /^Remove Sora/ })).toBeVisible();
+  await expect(
+    own.getByRole('button', { name: /^Remove Studio Sans/ })
+  ).toBeVisible();
   await picture(page, '17-upload-added');
 
   // It's in the picker under the page's own fonts, and set for headings.
   const sheet = await openPicker(page, 'Headings');
-  await sheet.getByLabel('Search fonts').fill('Sora');
-  await expect(sheet.locator('[data-font-option="Sora"]')).toBeVisible();
+  await sheet.getByLabel('Search fonts').fill('Studio');
+  await expect(
+    sheet
+      .getByRole('group', { name: 'Your fonts' })
+      .locator('[data-font-option="Studio Sans"]')
+  ).toBeVisible();
   await picture(page, '18-upload-in-picker');
-  await sheet.locator('[data-font-option="Sora"]').click();
+  await sheet.locator('[data-font-option="Studio Sans"]').click();
   await page.keyboard.press('Escape');
   await saved(page);
 
@@ -455,7 +463,7 @@ test('a creator uploads their own font, which a page then uses', async ({
   await publish(page, id, 2);
   await page.goto(`${SITES}/${handle}`);
   const html = await page.evaluate(() => document.documentElement.outerHTML);
-  expect(html).toMatch(/@font-face\s*\{[^}]*Sora/);
+  expect(html).toMatch(/@font-face\s*\{[^}]*Studio Sans/);
   await picture(page, '19-upload-live');
 });
 
