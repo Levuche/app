@@ -11,6 +11,7 @@ import {
   TableRow,
 } from '@/components/data-table';
 import { buttonClasses } from '@/lib/button';
+import { viewPath } from '@/lib/page-view';
 import { pageOf } from '@/lib/table';
 import type { Site, VersionInfo } from '@/lib/db';
 import type { PreviewDays } from '@/lib/preview-link';
@@ -49,6 +50,12 @@ export function EarlierVersions({
   const shown = pageOf(versions, page, VERSIONS_PER_PAGE);
   return (
     <div className="flex flex-col gap-3">
+      <p className="m-0">
+        <a href={viewPath(workspaceId)} data-view-open className={link}>
+          Look at your draft and each version
+        </a>{' '}
+        on a phone, tablet or computer before you publish or go back to one.
+      </p>
       <Table label="Earlier versions" stack data-versions>
         <TableCaption>Earlier versions</TableCaption>
         <TableHeader>
@@ -100,44 +107,58 @@ export function EarlierVersions({
                   <LocalTime iso={version.publishedAt} />
                 </TableCell>
                 <TableCell className="text-right">
-                  {editable &&
-                  !isLive &&
-                  site.liveVersion !== null &&
-                  canPublish &&
-                  !version.canGoBack ? (
-                    <span
-                      data-version-too-old
-                      className="text-lv-text-2 text-app-small"
-                    >
-                      Too old to go back to
-                    </span>
-                  ) : editable &&
+                  <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                    {/* Look before going back (the Preview screen): every
+                      role, for a version that keeps its pictures. */}
+                    {version.canGoBack ? (
+                      <a
+                        href={viewPath(workspaceId, version.number)}
+                        data-view-version={version.number}
+                        className={link}
+                        aria-label={`Look at it, version ${version.number}`}
+                      >
+                        Look at it
+                      </a>
+                    ) : null}
+                    {editable &&
                     !isLive &&
                     site.liveVersion !== null &&
-                    canPublish ? (
-                    <form action={rollbackSite}>
-                      <input
-                        type="hidden"
-                        name="workspaceId"
-                        value={workspaceId}
-                      />
-                      <input
-                        type="hidden"
-                        name="number"
-                        value={version.number}
-                      />
-                      <button
-                        type="submit"
-                        className={buttonClasses(
-                          'outline',
-                          'whitespace-nowrap'
-                        )}
-                        aria-label={`Go back to this one, version ${version.number}`}
+                    canPublish &&
+                    !version.canGoBack ? (
+                      <span
+                        data-version-too-old
+                        className="text-lv-text-2 text-app-small"
                       >
-                        Go back to this one
-                      </button>
-                    </form>
-                  ) : null}
+                        Too old to go back to
+                      </span>
+                    ) : editable &&
+                      !isLive &&
+                      site.liveVersion !== null &&
+                      canPublish ? (
+                      <form action={rollbackSite}>
+                        <input
+                          type="hidden"
+                          name="workspaceId"
+                          value={workspaceId}
+                        />
+                        <input
+                          type="hidden"
+                          name="number"
+                          value={version.number}
+                        />
+                        <button
+                          type="submit"
+                          className={buttonClasses(
+                            'outline',
+                            'whitespace-nowrap'
+                          )}
+                          aria-label={`Go back to this one, version ${version.number}`}
+                        >
+                          Go back to this one
+                        </button>
+                      </form>
+                    ) : null}
+                  </div>
                 </TableCell>
               </TableRow>
             );

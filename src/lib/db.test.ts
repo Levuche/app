@@ -483,6 +483,48 @@ test('publishing makes numbered versions, and rolling back keeps the draft', asy
   assert.equal(await store.versionSnapshot(site.id, 9), null);
 });
 
+test('the Preview screen shows the draft, the live version and the last ten', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-shown' });
+  const theirs = siteStore(db, { workspaceId: 'ws-shown-other' });
+  const site = await store.create('shown-me', starterBlocks('Shown'));
+  assert.ok(site);
+  const name = (found: Awaited<ReturnType<typeof store.shown>>) =>
+    found?.kind === 'shown'
+      ? found.snapshot.pages[0].blocks[0].props.name
+      : found?.kind;
+
+  // Before the first publish: the draft only.
+  assert.equal(name(await store.shown(site.id, 'draft')), 'Shown');
+  assert.deepEqual(await store.shown(site.id, 'live'), { kind: 'none' });
+  assert.deepEqual(await store.shown(site.id, 1), { kind: 'none' });
+
+  // Twelve versions, each with its own name; the draft moves on after.
+  const [home] = await store.pages(site.id);
+  const first = (await store.blocks(home.id))[0];
+  for (let n = 1; n <= 12; n++) {
+    await store.updateBlock(first.id, { name: `Shown ${n}` });
+    assert.equal(await store.publish(site.id, 'u', null), n);
+  }
+  await store.updateBlock(first.id, { name: 'Shown draft' });
+
+  assert.equal(name(await store.shown(site.id, 'draft')), 'Shown draft');
+  const live = await store.shown(site.id, 'live');
+  assert.equal(name(live), 'Shown 12');
+  assert.equal(live?.kind === 'shown' && live.version, 12);
+  // The last ten keep their pictures and draw as they would go live.
+  assert.equal(name(await store.shown(site.id, 3)), 'Shown 3');
+  // Older ones are listed, but their pictures are cleared.
+  assert.deepEqual(await store.shown(site.id, 2), { kind: 'too-old' });
+  assert.deepEqual(await store.shown(site.id, 99), { kind: 'none' });
+  // Gone back to, a version is the live one.
+  assert.equal(await store.rollback(site.id, 3), true);
+  assert.equal(name(await store.shown(site.id, 'live')), 'Shown 3');
+
+  // Another workspace sees nothing of it.
+  assert.equal(await theirs.shown(site.id, 'draft'), null);
+  assert.equal(await theirs.shown(site.id, 3), null);
+});
+
 test('two publishes at once each get their own number', async () => {
   const store = siteStore(db, { workspaceId: 'ws-race' });
   const site = await store.create('race-me', starterBlocks('Race'));
