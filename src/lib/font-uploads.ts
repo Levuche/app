@@ -222,20 +222,6 @@ export interface FontQueue {
 }
 
 /**
- * The FONT_QUEUE binding to use, or null to check fonts in the Worker:
- * where it isn't bound, or where FONT_CHECKS is "worker" (the browser
- * tests and a computer without the checker, where the queue is bound in
- * wrangler.jsonc but nothing takes uploads off it).
- */
-export function usableFontQueue(
-  queue: FontQueue | null | undefined,
-  checks: string | undefined
-): FontQueue | null {
-  if (checks === 'worker') return null;
-  return queue ?? null;
-}
-
-/**
  * Starts checking a site's upload once its file is in the bucket: on the
  * queue when there is one, and otherwise right away. Asking again answers
  * how it's going, so a retry does no harm.

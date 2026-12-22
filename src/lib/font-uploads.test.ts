@@ -19,10 +19,10 @@ import {
   sweepFiles,
 } from './files.ts';
 import type { FontQueue } from './font-uploads.ts';
+import { usableFontQueue } from './font-queue.ts';
 import { FONT_UPLOADS_PER_HOUR, MAX_FONT_UPLOAD_BYTES } from './fonts.ts';
 
 const {
-  usableFontQueue,
   finishFontUpload,
   fontUploadStatus,
   processFontUpload,

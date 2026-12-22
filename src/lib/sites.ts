@@ -36,7 +36,8 @@ import { savesUsedUp } from '@/lib/limiters';
 import { guardWith } from '@/lib/site-action';
 import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
 import { type FileBucket, withPublicFonts } from '@/lib/files';
-import { type FontQueue, usableFontQueue } from '@/lib/font-uploads';
+import type { FontQueue } from '@/lib/font-uploads';
+import { usableFontQueue } from '@/lib/font-queue';
 
 /** What each action needs (docs/ROLES.md): the one list is permissions.ts. */
 export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '@/lib/permissions';
