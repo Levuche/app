@@ -129,19 +129,26 @@ import {
   withOwnFont,
   withTextSize,
 } from '../design.ts';
+import { fileUrl, isFileId, keptFiles, sweepFiles } from '../files.ts';
+import { cleanFontName } from '../font-faces.ts';
 import {
-  fileUrl,
-  isFileId,
-  keepFont,
-  keptFiles,
-  sweepFiles,
-} from '../files.ts';
-import { cleanFontName, fontFace } from '../font-faces.ts';
+  finishFontUpload,
+  type FontFound,
+  type FontUploadReason,
+  type FontUploadStatus,
+  fontUploadStatus,
+  receiveFontUpload,
+  startFontUpload,
+} from '../font-uploads.ts';
+import { canFetchLink, fetchLinkFile } from '../link-details.ts';
+import { linkReadsUsedUp } from '../limiters.ts';
 import {
   CONTACT_URL,
+  FONT_UPLOADS_PER_HOUR,
   FONT_WEIGHTS,
   type FontWeightId,
   MAX_FONT_BYTES,
+  MAX_FONT_UPLOAD_BYTES,
   MAX_SITE_FONT_FAMILIES,
   MAX_SITE_FONTS,
 } from '../fonts.ts';
@@ -1396,84 +1403,164 @@ const styleWarningsAnswer = (
   warnings: { setting: string; message: string }[]
 ) => (warnings.length ? { style_warnings: warnings } : {});
 
-/** The longest base64 a font of MAX_FONT_BYTES takes, with room. */
-const MAX_FONT_DATA = Math.ceil(MAX_FONT_BYTES / 3) * 4 + 100;
+/** The longest base64 a font of MAX_FONT_UPLOAD_BYTES takes, with room. */
+const MAX_FONT_DATA = Math.ceil(MAX_FONT_UPLOAD_BYTES / 3) * 4 + 100;
 
-const FONT_REFUSED = {
+/** Why a font wasn't kept, in words for the agent (app#1149). */
+const FONT_REFUSED: Record<FontUploadReason | 'busy', string> = {
   'wrong-type': 'That file isn’t a WOFF2, WOFF, TTF or OTF font.',
   broken:
     'The font file is damaged: its name, weight or letter tables can’t be read.',
   restricted:
     'The font’s maker doesn’t let it be embedded in web pages (its fsType), so it can’t be used. The creator needs a web licence or another font.',
-  'too-big': `The font is bigger than ${megabytes(MAX_FONT_BYTES)}.`,
+  'too-big': `The font is bigger than ${megabytes(MAX_FONT_UPLOAD_BYTES)}.`,
+  'needs-woff2': `The font is over ${megabytes(MAX_FONT_BYTES)}. Send a WOFF2 file, or one with fewer weights or letters.`,
+  'too-big-to-keep': `Even made smaller, the font is over ${megabytes(MAX_FONT_BYTES)}. Send a file with fewer weights or letters.`,
+  'no-name':
+    'The font file gives no name that can be used. Send name: up to 40 letters, numbers, spaces or hyphens.',
+  expired: 'The upload took too long. Send the font again.',
   'too-many': `The site has ${MAX_SITE_FONTS} font files. The creator can remove fonts they don’t use in Levuche, then publish.`,
   'too-many-families': `The site has ${MAX_SITE_FONT_FAMILIES} font families, the most a page keeps. The creator can remove fonts they don’t use in Levuche and publish, or ask for more at ${CONTACT_URL}.`,
   full: `The site’s pictures and fonts are using all of its ${megabytes(SITE_STORAGE_BYTES)}.`,
-} as const;
+  busy: `The site has had ${FONT_UPLOADS_PER_HOUR} font uploads in the last hour, the most it takes. Try again later, or the creator can ask for more at ${CONTACT_URL}.`,
+};
+
+const FONT_REFUSED_CODES: Partial<Record<FontUploadReason | 'busy', string>> = {
+  full: 'storage_full',
+  busy: 'rate_limited',
+  'too-big': 'too_big',
+  expired: 'not_now',
+};
+
+/** Throws the words for why a font wasn't kept. */
+function fontRefused(reason: FontUploadReason | 'busy'): never {
+  throw new McpToolError(FONT_REFUSED[reason], {
+    code: FONT_REFUSED_CODES[reason] ?? 'invalid_font',
+  });
+}
+
+/** What a font file said about itself, for the agent. */
+const foundAnswer = (found: FontFound) => ({
+  family: found.family,
+  style: found.style,
+  weight:
+    found.weight.from === found.weight.to
+      ? String(found.weight.from)
+      : `${found.weight.from} to ${found.weight.to}`,
+  italic: found.italic,
+  scripts: found.scripts,
+  axes: found.axes.map((axis) => axis.tag),
+});
 
 export const uploadFont = defineMcpTool<never, AgentContext>({
   name: 'upload_font',
   title: 'Add a font to the design',
-  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font, heading_font or highlight_font. Send the file as data (base64): WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_BYTES)}. Send one file for each weight and style, or one variable font for every weight. Use only a font the creator may use on the web. A file for the same name, weight and style replaces the old one.`,
+  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font, heading_font or highlight_font, as the editor’s font upload does. Send licence_confirmed true only when the creator has said they may use this font on web pages. Send the file as data (base64) or as url, a public https address Levuche copies it from: WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_UPLOAD_BYTES)}. The font’s name, weights and style are read from the file; send name, weight or italic only to set them differently. One file for each weight and style, or one variable font for every weight. Levuche checks the file and makes it smaller; the answer says what the file holds, or why it was refused. If it answers status checking, send upload_id alone a minute later to finish. A site takes ${FONT_UPLOADS_PER_HOUR} uploads an hour and ${MAX_SITE_FONT_FAMILIES} font families. A file for the same name, weight and style replaces the old one.`,
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
+      licence_confirmed: {
+        type: 'boolean',
+        description:
+          'true: the creator said they may use this font on web pages. Required with data or url.',
+      },
       data: {
         type: 'string',
         description: 'The font file as base64.',
         maxLength: MAX_FONT_DATA,
       },
+      url: {
+        type: 'string',
+        description: 'A public https address of the font file.',
+        maxLength: 2000,
+      },
       name: {
         type: 'string',
         description:
-          'The font’s name, as "Inter Tight": up to 40 letters, numbers, spaces or hyphens.',
+          'The font’s name, as "Inter Tight": up to 40 letters, numbers, spaces or hyphens. Left out, the name in the file.',
         maxLength: 40,
       },
       weight: {
         type: 'string',
         enum: FONT_WEIGHTS.map((one) => one.id),
         description:
-          'The weight the file is for, as 400 for regular or 700 for bold, or variable for every weight.',
+          'The weight the file is for, as 400 for regular or 700 for bold, or variable for every weight. Left out, the weights in the file.',
       },
-      italic: { type: 'boolean', description: 'Whether the file is italic.' },
+      italic: {
+        type: 'boolean',
+        description: 'Whether the file is italic. Left out, as the file says.',
+      },
+      upload_id: {
+        type: 'string',
+        description:
+          'An upload that answered status checking, to finish it. Send it alone with site_id.',
+        maxLength: 36,
+      },
     },
-    required: ['site_id', 'data', 'name', 'weight'],
+    required: ['site_id'],
     additionalProperties: false,
   },
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
-    openWorldHint: false,
+    openWorldHint: true,
   },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const sent = inputOf(input, [
       'site_id',
+      'licence_confirmed',
       'data',
+      'url',
       'name',
       'weight',
       'italic',
+      'upload_id',
     ]);
     const problems: string[] = [];
-    const family = cleanFontName(sent.name);
-    if (!family)
+    const checking = sent.upload_id !== undefined;
+    const sources = [sent.data, sent.url, sent.upload_id].filter(
+      (one) => one !== undefined
+    ).length;
+    if (sources !== 1) problems.push('Send one of data, url or upload_id.');
+    if (checking && typeof sent.upload_id !== 'string')
+      problems.push('upload_id is the id an earlier upload_font answered.');
+    if (!checking && sent.licence_confirmed !== true)
+      problems.push(
+        'licence_confirmed is true, once the creator has said they may use this font on web pages.'
+      );
+    if (sent.name !== undefined && !cleanFontName(sent.name))
       problems.push(
         'name is up to 40 letters, numbers, spaces or hyphens, starting with a letter or number.'
       );
-    const weight = FONT_WEIGHTS.find((one) => one.id === sent.weight);
-    if (!weight) problems.push('weight is one of 100 to 900, or variable.');
+    if (
+      sent.weight !== undefined &&
+      !FONT_WEIGHTS.some((one) => one.id === sent.weight)
+    )
+      problems.push('weight is one of 100 to 900, or variable.');
     if (sent.italic !== undefined && typeof sent.italic !== 'boolean')
       problems.push('italic is true or false.');
-    const bytes =
-      typeof sent.data === 'string' && sent.data.length <= MAX_FONT_DATA
-        ? pictureBytes(sent.data)
-        : null;
-    if (!bytes)
-      problems.push(
-        `data is the font file as base64, at most ${megabytes(MAX_FONT_BYTES)}.`
-      );
+    let bytes: Uint8Array | null = null;
+    if (sent.data !== undefined) {
+      bytes =
+        typeof sent.data === 'string' && sent.data.length <= MAX_FONT_DATA
+          ? pictureBytes(sent.data)
+          : null;
+      if (!bytes)
+        problems.push(
+          `data is the font file as base64, at most ${megabytes(MAX_FONT_UPLOAD_BYTES)}.`
+        );
+    }
+    if (
+      sent.url !== undefined &&
+      (typeof sent.url !== 'string' ||
+        sent.url.length > 2000 ||
+        !/^https:/i.test(sent.url) ||
+        !canFetchLink(sent.url))
+    )
+      problems.push('url is a public https address.');
     if (problems.length) invalid(problems, 'The font');
 
     const site = await openDraft(ctx, sent.site_id);
@@ -1482,57 +1569,112 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
       throw new McpToolError('Fonts can’t be kept here right now.', {
         code: 'not_available',
       });
-    const before = readDesign(await site.store.theme(site.site.id));
-    const replaces = (before.fonts ?? []).some(
-      (face) =>
-        face.family === family &&
-        face.weight === weight!.from &&
-        face.weightTo === weight!.to &&
-        face.style === (sent.italic ? 'italic' : 'normal')
+    const siteId = site.site.id;
+    const before = readDesign(await site.store.theme(siteId));
+
+    let status: FontUploadStatus | null;
+    if (checking) {
+      status = await fontUploadStatus(db, siteId, sent.upload_id as string);
+      if (!status)
+        throw new McpToolError(
+          'There is no such upload on this site. Send the font again.',
+          { code: 'not_found' }
+        );
+    } else {
+      if (fontRoom(before) <= 0)
+        invalid(
+          [
+            'The design has as many font files as it can take. The creator can remove one in the Design tab.',
+          ],
+          'The font'
+        );
+      if (sent.url !== undefined) {
+        if (await linkReadsUsedUp(agentActor(ctx).userId))
+          throw new McpToolError(
+            'Too many files and links read at once. Wait a minute and try again.',
+            { code: 'rate_limited', details: { retry_after_seconds: 60 } }
+          );
+        const got = await fetchLinkFile(
+          sent.url as string,
+          MAX_FONT_UPLOAD_BYTES,
+          { fetch: ctx.custom.fileFetch, timeoutMs: 30_000 }
+        );
+        if (got === 'too-big') fontRefused('too-big');
+        if (!got)
+          throw new McpToolError(
+            'No file could be read at that address. It has to be public, over https.',
+            { code: 'fetch_failed' }
+          );
+        bytes = got.bytes;
+      }
+      // A good moment to clear out files nothing uses any more.
+      await sweepFiles(db, files, siteId);
+      const by = agentActor(ctx).userId;
+      const started = await startFontUpload(db, {
+        siteId,
+        by,
+        bytes: bytes!.length,
+        name: sent.name as string | undefined,
+        weight: sent.weight as FontWeightId | undefined,
+        italic: sent.italic as boolean | undefined,
+      });
+      if ('error' in started) fontRefused(started.error);
+      const received = await receiveFontUpload(
+        db,
+        files,
+        started.token,
+        bytes!
+      );
+      if ('error' in received) fontRefused(received.error);
+      status = await finishFontUpload(
+        db,
+        files,
+        received,
+        ctx.custom.fontQueue
+      );
+      if (!status) fontRefused('expired');
+    }
+
+    if (status.status === 'refused') fontRefused(status.reason);
+    if (status.status !== 'done')
+      return {
+        site_id: sent.site_id,
+        upload_id: status.id,
+        status: 'checking',
+        next: 'Levuche is checking the font. Call upload_font with site_id and this upload_id in a minute to finish.',
+      };
+    const design = readDesign(withOwnFont(before, status.face));
+    const added = (design.fonts ?? []).some(
+      (face) => face.src === status.face.src
     );
-    if (!replaces && fontRoom(before) <= 0)
+    if (!added)
       invalid(
         [
           'The design has as many font files as it can take. The creator can remove one in the Design tab.',
         ],
         'The font'
       );
-    // A good moment to clear out files nothing uses any more.
-    await sweepFiles(db, files, site.site.id);
-    const kept = await keepFont(db, files, {
-      siteId: site.site.id,
-      by: agentActor(ctx).userId,
-      bytes: bytes!,
-    });
-    if ('error' in kept)
-      throw new McpToolError(FONT_REFUSED[kept.error], {
-        code: kept.error === 'full' ? 'storage_full' : 'invalid_font',
-      });
-    const design = readDesign(
-      withOwnFont(
-        before,
-        fontFace({
-          id: kept.font.id,
-          format: kept.font.format,
-          family: family!,
-          weight: weight!.id as FontWeightId,
-          italic: sent.italic === true,
-          public: files.publicFonts,
-        })
-      )
+    const already = (before.fonts ?? []).some(
+      (face) => face.src === status.face.src
     );
-    if (!(await site.store.setTheme(site.site.id, design)))
-      throw new McpToolError('This site can’t be changed now.', {
-        code: 'conflict',
+    if (!already) {
+      if (!(await site.store.setTheme(siteId, design)))
+        throw new McpToolError('This site can’t be changed now.', {
+          code: 'conflict',
+        });
+      await noteChange(ctx, site, {
+        pageId: (await homePage(site)).id,
+        action: 'design',
       });
-    await noteChange(ctx, site, {
-      pageId: (await homePage(site)).id,
-      action: 'design',
-    });
+    }
     return {
       site_id: sent.site_id,
+      upload_id: status.id,
+      status: 'done',
+      font: status.face.family,
+      found: foundAnswer(status.found),
       design: designAnswer(design),
-      next: `Send body_font, heading_font or highlight_font "${family}" with set_design to use it. Saved in the draft; the creator publishes.`,
+      next: `Send body_font, heading_font or highlight_font "${status.face.family}" with set_design to use it. Saved in the draft; the creator publishes.`,
     };
   },
 });

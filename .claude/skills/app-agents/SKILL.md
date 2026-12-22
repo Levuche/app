@@ -469,9 +469,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   into empty fields and never refusing; without it, agent-made showcases
   had players with no cover (Hamza's reels, Dec 2026). Tests leave `files`
   out of the context, so no add_section test reaches the web.
-  Fonts come in through `upload_font` (C11): base64 `data`, a `name`, a
-  `weight` and `italic`, kept with `keepFont` and added to the design with
-  `withOwnFont`; `set_design` then picks it by name as `body_font`,
+  Fonts come in through `upload_font` (C11, app#1149): `licence_confirmed`
+  and base64 `data` or an https `url`, `name`/`weight`/`italic` optional,
+  through the editor's upload flow (`startFontUpload`, `receiveFontUpload`,
+  `finishFontUpload` with `ctx.custom.fontQueue`; `status: checking` then
+  `upload_id` alone), added to the design with `withOwnFont` once done; `set_design` then picks it by name as `body_font`,
   `heading_font` or `highlight_font` (with `text_size`; `font` can't be
   sent with the first two). Free fonts (app#1138): get_design lists
   `catalogue_fonts` (`g:<id>`, name, kind, letters) and `font_pairs`;

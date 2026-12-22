@@ -1179,8 +1179,14 @@ function memoryBucket() {
     async put(key: string, value: Uint8Array) {
       objects.set(key, value);
     },
-    async get() {
-      return null;
+    async get(key: string) {
+      const value = objects.get(key);
+      return value
+        ? {
+            body: new Blob([new Uint8Array(value)]).stream(),
+            size: value.length,
+          }
+        : null;
     },
     async delete(keys: string | string[]) {
       for (const key of [keys].flat()) objects.delete(key);
@@ -1195,23 +1201,58 @@ function woff2() {
   ).toString('base64');
 }
 
-test('upload_font keeps a font file and adds it to the design', async () => {
+test('upload_font keeps a font file, reads what it holds and adds it to the design (app#1149)', async () => {
   const bucket = memoryBucket();
-  const withFiles = () =>
-    ({ ...(ctx() as object), custom: { db, files: bucket } }) as never;
-  const send = async (input: object) =>
+  const queued: { id: string }[] = [];
+  const withFiles = (custom: object = {}) =>
+    ({
+      ...(ctx() as object),
+      custom: { db, files: bucket, ...custom },
+    }) as never;
+  type Answer = {
+    status: string;
+    upload_id: string;
+    font?: string;
+    found?: { family: string; weight: string; italic: boolean };
+    design?: TypeDesign;
+  };
+  const send = async (input: object, custom?: object) =>
     (await uploadFont.execute(
-      { site_id: MINE, data: woff2(), ...input } as never,
-      withFiles()
-    )) as { design: TypeDesign };
-  const first = await send({ name: 'Inter Tight', weight: 'variable' });
-  assert.deepEqual(first.design.own_fonts, [
-    { name: 'Inter Tight', files: [{ weight: '100 to 900', style: 'normal' }] },
+      {
+        site_id: MINE,
+        licence_confirmed: true,
+        data: woff2(),
+        ...input,
+      } as never,
+      withFiles(custom)
+    )) as Answer;
+  // Name and weights come from the file itself.
+  const first = await send({});
+  assert.equal(first.status, 'done');
+  assert.ok(first.found?.family);
+  assert.equal(first.found?.weight, '100 to 900');
+  assert.equal(first.font, first.found?.family);
+  assert.deepEqual(first.design?.own_fonts, [
+    { name: first.font, files: [{ weight: '100 to 900', style: 'normal' }] },
   ]);
-  assert.equal(bucket.objects.size, 1);
-  // Sent again, it replaces its own face rather than adding a second.
+  // The sent file was taken away once kept; the kept one stays.
+  assert.equal(
+    [...bucket.objects.keys()].filter((key) => key.startsWith('fonts/')).length,
+    1
+  );
+  assert.equal(
+    [...bucket.objects.keys()].filter((key) => key.startsWith('font-uploads/'))
+      .length,
+    0
+  );
+  // A name of the agent's own wins; sent again, it replaces its own face.
+  const named = await send({ name: 'Inter Tight', weight: 'variable' });
+  assert.equal(named.font, 'Inter Tight');
   const again = await send({ name: 'Inter Tight', weight: 'variable' });
-  assert.equal(again.design.own_fonts[0].files.length, 1);
+  const tight = again.design?.own_fonts.find(
+    (one) => one.name === 'Inter Tight'
+  );
+  assert.equal(tight?.files.length, 1);
   // Then set_design picks it by name.
   const picked = await call<{ design: TypeDesign }>(setDesign, {
     site_id: MINE,
@@ -1224,47 +1265,79 @@ test('upload_font keeps a font file and adds it to the design', async () => {
   assert.match(saved.headingFont ?? '', /^'Inter Tight', /);
   assert.match(saved.fonts?.[0].src ?? '', new RegExp(`^${appUrl}/fonts/`));
 
-  for (const input of [
-    { name: 'Inter"}body{x', weight: '400' },
-    { name: 'Inter', weight: 'heavy' },
-    { name: 'Inter', weight: '400', data: 'not base64!' },
-  ])
-    await assert.rejects(
-      async () =>
-        uploadFont.execute(
-          { site_id: MINE, data: woff2(), ...input } as never,
-          withFiles()
-        ),
-      (error: unknown) =>
-        error instanceof McpToolError && error.code === 'invalid_arguments'
-    );
-  await assert.rejects(
-    async () =>
-      uploadFont.execute(
-        {
-          site_id: MINE,
-          data: btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'.repeat(3)),
-          name: 'Inter',
-          weight: '400',
-        } as never,
-        withFiles()
-      ),
-    (error: unknown) =>
-      error instanceof McpToolError && error.code === 'invalid_font'
+  // With the checking queue, it answers checking, and upload_id finishes it
+  // once checked.
+  const waiting = await send(
+    { name: 'Queued Sans' },
+    { fontQueue: { send: async (one: { id: string }) => queued.push(one) } }
   );
-  await assert.rejects(
-    async () =>
-      uploadFont.execute(
-        {
-          site_id: VIEWING,
-          data: woff2(),
-          name: 'Inter',
-          weight: '400',
-        } as never,
-        withFiles()
-      ),
-    (error: unknown) =>
-      error instanceof McpToolError && error.code === 'forbidden'
+  assert.equal(waiting.status, 'checking');
+  assert.deepEqual(queued, [{ id: waiting.upload_id }]);
+  const still = (await uploadFont.execute(
+    { site_id: MINE, upload_id: waiting.upload_id } as never,
+    withFiles()
+  )) as Answer;
+  assert.equal(still.status, 'checking');
+  const { processFontUpload } = await import('../font-uploads.ts');
+  await processFontUpload(db, bucket as never, waiting.upload_id);
+  const done = (await uploadFont.execute(
+    { site_id: MINE, upload_id: waiting.upload_id } as never,
+    withFiles()
+  )) as Answer;
+  assert.equal(done.status, 'done');
+  assert.ok(done.design?.own_fonts.some((one) => one.name === 'Queued Sans'));
+
+  // From a public https address.
+  const fetched = await send(
+    {
+      data: undefined,
+      url: 'https://fonts.example.com/inter.woff2',
+      name: 'From Afar',
+    },
+    {
+      fileFetch: async () =>
+        new Response(Buffer.from(woff2(), 'base64'), {
+          headers: { 'content-type': 'font/woff2' },
+        }),
+    }
+  );
+  assert.equal(fetched.font, 'From Afar');
+
+  const rejects = (input: object, code: string, siteId = MINE) =>
+    assert.rejects(
+      async () =>
+        uploadFont.execute({ site_id: siteId, ...input } as never, withFiles()),
+      (error: unknown) => error instanceof McpToolError && error.code === code,
+      JSON.stringify(input).slice(0, 80)
+    );
+  for (const input of [
+    // The creator's word on the licence is needed.
+    { data: woff2() },
+    { data: woff2(), licence_confirmed: false },
+    { licence_confirmed: true },
+    { licence_confirmed: true, data: woff2(), url: 'https://a.example/f.ttf' },
+    { licence_confirmed: true, data: woff2(), name: 'Inter"}body{x' },
+    { licence_confirmed: true, data: woff2(), weight: 'heavy' },
+    { licence_confirmed: true, data: 'not base64!' },
+    { licence_confirmed: true, url: 'http://fonts.example.com/a.woff2' },
+    { licence_confirmed: true, url: 'https://localhost/a.woff2' },
+  ])
+    await rejects(input, 'invalid_arguments');
+  await rejects(
+    {
+      licence_confirmed: true,
+      data: btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'.repeat(3)),
+    },
+    'invalid_font'
+  );
+  await rejects(
+    { upload_id: '00000000-0000-4000-8000-000000000000' },
+    'not_found'
+  );
+  await rejects(
+    { licence_confirmed: true, data: woff2() },
+    'forbidden',
+    VIEWING
   );
 });
 
