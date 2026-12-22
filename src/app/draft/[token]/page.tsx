@@ -10,7 +10,8 @@ import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
 import {
@@ -104,7 +105,7 @@ export default async function DraftPreview({ params, searchParams }: Props) {
         frame={home.frame}
         // The creator's own arrangement on each screen, as live.
         layouts={home.layouts as PageLayouts}
-        theme={designTheme(readDesign(found.draft.theme))}
+        theme={pageTheme(readDesign(found.draft.theme), home.blocks)}
         footer={
           <SiteFooter
             legal={found.draft.legal}

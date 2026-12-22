@@ -34,6 +34,15 @@ many of your first steps are done. **See your steps** opens the full list on
   the section. A colour has a swatch: tap it for your page's own colours,
   any colour, or to go back to the page's colour, or type a code like
   `#1a73e8`. A size or amount has a slider and a box for an exact number.
+- Paragraphs, quotes and FAQ answers have a style bar above their box.
+  Select some words, then make them **bold**, _italic_, underlined, struck
+  through or highlighted, add a link, or give them a colour, a font or a
+  size. **Line style** makes a whole paragraph a title, a subtitle, body
+  text or small print, in your page's own text styles. One box can use up
+  to 4 fonts, so its words stay easy to read. The usual shortcuts work, like
+  Ctrl+B or ⌘B for bold, and pasting from Docs or Word keeps only these
+  styles. If a colour would be hard to read on your page, a line under the
+  box says so.
 - A list, like your links, shows one line for each: its title and where it
   goes. Tap a line to open it. Drag it by its dots, or use **Up** and
   **Down**, to move it; **Copy** and **Remove** are there too. **Add**

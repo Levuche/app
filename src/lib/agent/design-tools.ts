@@ -35,6 +35,12 @@ import {
   type GridRows,
   type SiteLookName,
   type SiteTextSize,
+  FONT_CATALOGUE,
+  FONT_PAIRS,
+  LOOK_TYPE_SCALES,
+  MAX_SCALE_SIZE,
+  TYPE_ROLE_LABELS,
+  TYPE_ROLES,
 } from '@levuche/ui';
 import { styleProblems, styleTooLong } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
@@ -54,6 +60,8 @@ import {
   designFont,
   designLayers,
   designFontChoices,
+  fontPairOf,
+  withFontPair,
   designHeadingFont,
   designHeadingColor,
   designHighlightColor,
@@ -96,6 +104,7 @@ import {
   withEntrance,
   withMotionChoice,
   withCustomCss,
+  withTypeScale,
   withPageSectionDefaults,
   withFont,
   withBackgroundDrift,
@@ -120,19 +129,31 @@ import {
   withSizing,
   withOwnFont,
   withTextSize,
+  withLanguage,
+  isLanguageTag,
+  pageLanguage,
 } from '../design.ts';
+import { fileUrl, isFileId, keptFiles, sweepFiles } from '../files.ts';
+import { cleanFontName } from '../font-faces.ts';
 import {
-  fileUrl,
-  isFileId,
-  keepFont,
-  keptFiles,
-  sweepFiles,
-} from '../files.ts';
-import { cleanFontName, fontFace } from '../font-faces.ts';
+  finishFontUpload,
+  type FontFound,
+  type FontUploadReason,
+  type FontUploadStatus,
+  fontUploadStatus,
+  receiveFontUpload,
+  startFontUpload,
+} from '../font-uploads.ts';
+import { canFetchLink, fetchLinkFile } from '../link-details.ts';
+import { linkReadsUsedUp } from '../limiters.ts';
 import {
+  CONTACT_URL,
+  FONT_UPLOADS_PER_HOUR,
   FONT_WEIGHTS,
   type FontWeightId,
   MAX_FONT_BYTES,
+  MAX_FONT_UPLOAD_BYTES,
+  MAX_SITE_FONT_FAMILIES,
   MAX_SITE_FONTS,
 } from '../fonts.ts';
 import { megabytes, SITE_STORAGE_BYTES } from '../pictures.ts';
@@ -157,7 +178,19 @@ import {
   type SharingLook,
 } from '../sharing.ts';
 import { sectionDefaultsProblems } from '../section-defaults.ts';
-import { pageStyleWarnings } from '../style-checks.ts';
+import { pageStyleWarnings, typeScaleWarnings } from '../style-checks.ts';
+import { fontLimitProblem, pageCatalogueFonts } from '../page-fonts.ts';
+import {
+  designTypeScale,
+  FONT_CATEGORIES,
+  FONT_SCRIPTS,
+  FONT_SOURCES,
+  FREE_FONT_LIMIT,
+  listFonts,
+  type SentTypeScale,
+  TYPE_SCALE_SETTINGS,
+  typeScaleProblems,
+} from '../type-scale.ts';
 import { appUrl } from '../site.ts';
 import {
   agentActor,
@@ -201,6 +234,21 @@ const CHOICES = {
     font: id,
     name: label,
     kind,
+  })),
+  // Free fonts (app#1138): loaded from Levuche's own font server, so they
+  // look the same on every device. Up to 20 families on a page.
+  catalogue_fonts: FONT_CATALOGUE.map((family) => ({
+    font: `g:${family.id}`,
+    name: family.family,
+    kind: family.category,
+    letters: family.scripts,
+  })),
+  font_pairs: FONT_PAIRS.map((pair) => ({
+    pair: pair.id,
+    name: pair.name,
+    heading_font: `g:${pair.heading}`,
+    body_font: `g:${pair.text}`,
+    ...(pair.script ? { letters: pair.script } : {}),
   })),
   text_sizes: [...SITE_TEXT_SIZES],
   backgrounds: [
@@ -276,6 +324,17 @@ const CHOICES = {
     shows:
       'The site’s own CSS (custom style), for what no setting covers, as h2 { letter-spacing: -0.02em }. It is scoped to the page: body, :root or & mean the page itself, and it never reaches the editor. Plain properties, @media, @supports, @container and @keyframes are allowed. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and anything outside the page are refused, so no picture, font or script loads from another site. A section’s own customCss (in set_section) wins over this.',
   },
+  // The page's own text styles (ui#465, app#1142), and each look's
+  // starting set, which none of them draws until it's sent.
+  type_scale: {
+    shows: `The page’s own text styles: one each for titles, subtitles, body, small print and buttons, that every section’s words of that kind take. Each is a text style: family (heading, text, a font_list id or a catalogue font as "g:inter"), size (px, up to ${MAX_SCALE_SIZE}), weight, spacing, lineHeight, case, italic, color and opacity. A section can pick one for its own words, or set its own fields (textStyles, in update_section). Left unset, words draw as the look has them.`,
+    roles: TYPE_ROLES.map((role) => ({
+      role,
+      label: TYPE_ROLE_LABELS[role].label,
+      shows: TYPE_ROLE_LABELS[role].help,
+    })),
+    look_starting_styles: LOOK_TYPE_SCALES,
+  },
   section_defaults: {
     shows:
       'Every section’s look, set once for the page: a shadow, a card style (surface), a button style (buttonStyle) and a badge’s look (badge). Each takes the same values as a section’s own setting of that name (get_section_schema). A section that sets its own keeps it; left unset, every section draws as it does.',
@@ -331,6 +390,7 @@ function designAnswer(design: PageDesign) {
         ? designHeadingColor(design, 'subheading', 'dark')
         : null,
     text_size: designTextSize(design),
+    language: pageLanguage(design),
     own_fonts: ownFontNames(design).map((name) => ({
       name,
       files: (design.fonts ?? [])
@@ -387,6 +447,7 @@ function designAnswer(design: PageDesign) {
     ),
     rows: designRows(design),
     custom_css: design.customCss ?? null,
+    type_scale: design.typeScale ? designTypeScale(design) : null,
     section_defaults: design.sectionDefaults
       ? designSectionDefaults(design)
       : null,
@@ -504,6 +565,82 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   },
 });
 
+export const listFontsTool = defineMcpTool<never, AgentContext>({
+  name: 'list_fonts',
+  title: 'List the fonts a page can use',
+  description: `Lists every font a site's pages can use, for set_design's fonts and type_scale and a section's font, headingFont and textStyles: fonts every device has (from: device), free fonts Levuche loads (from: free, sent as "g:<id>", with their letters, weights and the ready-made pairs they sit in) and the site's own uploaded fonts (from: own, sent by name). Filter by script (letters: "devanagari" for Hindi or Marathi, "gujarati", "bengali", "tamil", "arabic" for Arabic or Urdu, "japanese"), category (sans, serif, display, handwriting, mono), from, or words in the name. A page loads at most ${FREE_FONT_LIMIT} free font families.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      site_id: siteIdInput,
+      script: {
+        type: 'string',
+        enum: [...FONT_SCRIPTS],
+        description:
+          'Only fonts with these letters. Device and own fonts are left out, as their letters aren’t known.',
+      },
+      category: {
+        type: 'string',
+        enum: [...FONT_CATEGORIES],
+        description: 'Only fonts of this kind.',
+      },
+      from: {
+        type: 'string',
+        enum: [...FONT_SOURCES],
+        description: 'Only device, free or own fonts.',
+      },
+      search: {
+        type: 'string',
+        maxLength: 60,
+        description: 'Only fonts whose name has these words.',
+      },
+    },
+    required: ['site_id'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+  requiredScopes: [SCOPES.read],
+  async execute(input, ctx) {
+    const { site_id, script, category, from, search } = inputOf(input, [
+      'site_id',
+      'script',
+      'category',
+      'from',
+      'search',
+    ]);
+    const problems: string[] = [];
+    if (script !== undefined && !oneOf(FONT_SCRIPTS, script))
+      problems.push(`script is one of ${FONT_SCRIPTS.join(', ')}.`);
+    if (category !== undefined && !oneOf(FONT_CATEGORIES, category))
+      problems.push(`category is one of ${FONT_CATEGORIES.join(', ')}.`);
+    if (from !== undefined && !oneOf(FONT_SOURCES, from))
+      problems.push(`from is one of ${FONT_SOURCES.join(', ')}.`);
+    if (search !== undefined && typeof search !== 'string')
+      problems.push('search is words from a font’s name.');
+    if (problems.length) invalid(problems, 'The font list');
+    const site = await openSite(ctx, site_id);
+    const design = readDesign(await site.store.theme(site.site.id));
+    const fonts = listFonts(design, {
+      script: script as (typeof FONT_SCRIPTS)[number] | undefined,
+      category: category as (typeof FONT_CATEGORIES)[number] | undefined,
+      from: from as (typeof FONT_SOURCES)[number] | undefined,
+      search: search as string | undefined,
+    });
+    return {
+      site_id,
+      fonts,
+      count: fonts.length,
+      free_font_limit: FREE_FONT_LIMIT,
+      ...(fonts.length
+        ? {}
+        : { note: 'No font fits all of these. Send fewer filters.' }),
+    };
+  },
+});
+
+/** set_design's type_scale: one text style group per role (app#1142). */
+const TYPE_SCALE_SCHEMA = settingsToJsonSchema(TYPE_SCALE_SETTINGS);
+
 /** set_design's section_defaults: ui's own fields, as a section's are. */
 const SECTION_DEFAULTS_SCHEMA = settingsToJsonSchema(
   PAGE_SECTION_DEFAULT_SETTINGS
@@ -513,7 +650,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. Saved in the draft; the creator publishes. Call get_design for the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. type_scale sets the page’s own text styles for titles, subtitles, body, small print and buttons, which a section’s own textStyles still win over. Fonts can be device fonts (font_list), free fonts loaded from Levuche (catalogue_fonts, as "g:inter"; font_pair sets a ready-made pair) or the site’s own_fonts. Saved in the draft; the creator publishes. Call get_design for the choices.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -533,7 +670,13 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       body_font: {
         type: 'string',
         description:
-          'The font for words: a font from get_design’s font_list, or the name of one of own_fonts.',
+          'The font for words: a font from get_design’s font_list or catalogue_fonts (as "g:inter"), or the name of one of own_fonts.',
+      },
+      font_pair: {
+        type: 'string',
+        maxLength: 80,
+        description:
+          'A pair of free fonts: a ready-made pair’s id from get_design’s font_pairs, or a pair suggest_font_pairs made, as "<heading font id>+<body font id>" (without g:). Its heading font goes on headings and its body font on words, and any of the page’s text styles that picked a font of its own follows them (titles and subtitles the heading font, the rest the body font).',
       },
       heading_font: {
         type: ['string', 'null'],
@@ -569,6 +712,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         type: ['string', 'null'],
         description:
           'Only on a page that follows the visitor’s device: the colour of the titles inside sections in the dark version, read and kept as dark_heading_colour is.',
+      },
+      language: {
+        type: ['string', 'null'],
+        maxLength: 35,
+        description:
+          'The language the page is written in, as a tag such as "hi", "ar", "ja" or "pt-BR". It sets the live page’s language for screen readers and search, reads the page right to left for Arabic, Urdu, Persian or Hebrew, and is what fonts are checked against for its letters. null or "en" puts it back on English.',
       },
       text_size: {
         type: 'string',
@@ -688,6 +837,13 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'The site’s own CSS for every page (custom style), replacing any before, for what no setting covers: as h2 { letter-spacing: -0.02em }. Scoped to the page: body, :root or & mean the page itself. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and selectors outside the page are refused. null or an empty string takes it off. Stays across looks.',
       },
+      type_scale: {
+        ...TYPE_SCALE_SCHEMA,
+        type: ['object', 'null'],
+        additionalProperties: false,
+        description:
+          'The page’s own text styles, by role: title, subtitle, body, small and button. Send only the roles to change: each one sent replaces that role’s style, null takes a role off, and type_scale null takes them all off. get_design’s choices.type_scale.look_starting_styles has a starting set for each look. Stays across looks. Free fonts count toward the page’s 20. When a style would be hard to read (too faint, too small, too thin, or a font without the page language’s letters), the answer has style_warnings; it is saved all the same.',
+      },
       section_defaults: {
         ...SECTION_DEFAULTS_SCHEMA,
         type: ['object', 'null'],
@@ -713,6 +869,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'scheme',
       'font',
       'body_font',
+      'font_pair',
       'heading_font',
       'highlight_font',
       'highlight_colour',
@@ -721,6 +878,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'dark_heading_colour',
       'dark_subheading_colour',
       'text_size',
+      'language',
       'buttons_and_links',
       'page',
       'version',
@@ -745,6 +903,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       ...MOTION_FIELDS.map(({ field }) => field),
       'rows',
       'custom_css',
+      'type_scale',
       'section_defaults',
     ]);
     const site = await openDraft(ctx, sent.site_id);
@@ -772,8 +931,25 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'Send font, or body_font and heading_font, not both.'
     );
     check(
+      !has('font_pair') || fontPairOf(sent.font_pair) !== undefined,
+      'font_pair is one of get_design’s font_pairs, or two free font ids joined by + as suggest_font_pairs gives them.'
+    );
+    check(
+      !(
+        has('font_pair') &&
+        (has('font') || has('body_font') || has('heading_font'))
+      ),
+      'Send font_pair, or font, body_font and heading_font, not both.'
+    );
+    check(
       !has('text_size') || oneOf(SITE_TEXT_SIZES, sent.text_size),
       'text_size is compact, normal or large.'
+    );
+    check(
+      !has('language') ||
+        sent.language === null ||
+        isLanguageTag(sent.language),
+      'language is a language tag, as "hi", "ar" or "pt-BR", or null.'
     );
     for (const key of ['buttons_and_links', 'page'] as const)
       check(
@@ -862,6 +1038,9 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     // Every section's look (#770): the checks a section's own get.
     if (has('section_defaults') && sent.section_defaults !== null)
       problems.push(...sectionDefaultsProblems(sent.section_defaults));
+    // The page's own text styles (app#1142): ui's fields, in range.
+    if (has('type_scale') && sent.type_scale !== null)
+      problems.push(...typeScaleProblems(sent.type_scale));
     if (problems.length) invalid(problems, 'The design');
 
     let design = before;
@@ -896,14 +1075,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       designFontChoices(design).some((one) => one.id === value);
     check(
       !has('body_font') || fontChoice(sent.body_font),
-      'body_font is a font from get_design’s font_list, or the name of one of own_fonts.'
+      'body_font is a font from get_design’s font_list or catalogue_fonts, or the name of one of own_fonts.'
     );
     check(
       !has('heading_font') ||
         sent.heading_font === null ||
         fontChoice(sent.heading_font),
-      'heading_font is a font from get_design’s font_list, the name of one of own_fonts, or null.'
+      'heading_font is a font from get_design’s font_list or catalogue_fonts, the name of one of own_fonts, or null.'
     );
+    const pair = fontPairOf(sent.font_pair);
+    if (has('font_pair') && pair) design = withFontPair(design, pair);
     if (has('body_font') && fontChoice(sent.body_font))
       design = withBodyFont(design, sent.body_font as string);
     if (has('heading_font'))
@@ -913,13 +1094,15 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       );
     if (has('text_size') && oneOf(SITE_TEXT_SIZES, sent.text_size))
       design = withTextSize(design, sent.text_size as SiteTextSize);
+    if (has('language'))
+      design = withLanguage(design, (sent.language as string | null) ?? null);
     // Words set apart (the reference page rebuild), after the look and the
     // colours, which they have to sit with.
     check(
       !has('highlight_font') ||
         sent.highlight_font === null ||
         fontChoice(sent.highlight_font),
-      'highlight_font is a font from get_design’s font_list, the name of one of own_fonts, or null.'
+      'highlight_font is a font from get_design’s font_list or catalogue_fonts, the name of one of own_fonts, or null.'
     );
     if (has('highlight_font'))
       design = withHighlightFont(
@@ -1139,6 +1322,20 @@ export const setDesign = defineMcpTool<never, AgentContext>({
 
     if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
 
+    // Each role sent replaces the page's, null takes it off (app#1142).
+    if (has('type_scale')) {
+      design = withTypeScale(design, sent.type_scale as SentTypeScale | null);
+      // A page loads at most 20 free font families: the design's and its
+      // sections'.
+      const pages = await site.store.pages(site.site.id);
+      for (const page of pages.filter((one) => !one.removed)) {
+        const problem = fontLimitProblem(
+          pageCatalogueFonts(design, await site.store.blocks(page.id))
+        );
+        if (problem) invalid([`type_scale: ${problem}`], 'The design');
+      }
+    }
+
     // Each one sent replaces the page's, null takes it off (#770).
     if (has('section_defaults'))
       design = withPageSectionDefaults(
@@ -1211,87 +1408,178 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         : {}),
       // The section style checks on every section's look (#770), as
       // update_section answers a section's own.
-      ...(has('section_defaults') && pageStyleWarnings(saved).length
-        ? { style_warnings: pageStyleWarnings(saved) }
-        : {}),
+      ...styleWarningsAnswer([
+        ...(has('section_defaults') ? pageStyleWarnings(saved) : []),
+        ...(has('type_scale') ? typeScaleWarnings(saved) : []),
+      ]),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };
   },
 });
 
-/** The longest base64 a font of MAX_FONT_BYTES takes, with room. */
-const MAX_FONT_DATA = Math.ceil(MAX_FONT_BYTES / 3) * 4 + 100;
+/** style_warnings beside an answer, only when there are any. */
+const styleWarningsAnswer = (
+  warnings: { setting: string; message: string }[]
+) => (warnings.length ? { style_warnings: warnings } : {});
 
-const FONT_REFUSED = {
+/** The longest base64 a font of MAX_FONT_UPLOAD_BYTES takes, with room. */
+const MAX_FONT_DATA = Math.ceil(MAX_FONT_UPLOAD_BYTES / 3) * 4 + 100;
+
+/** Why a font wasn't kept, in words for the agent (app#1149). */
+const FONT_REFUSED: Record<FontUploadReason | 'busy', string> = {
   'wrong-type': 'That file isn’t a WOFF2, WOFF, TTF or OTF font.',
-  'too-big': `The font is bigger than ${megabytes(MAX_FONT_BYTES)}.`,
+  broken:
+    'The font file is damaged: its name, weight or letter tables can’t be read.',
+  restricted:
+    'The font’s maker doesn’t let it be embedded in web pages (its fsType), so it can’t be used. The creator needs a web licence or another font.',
+  'too-big': `The font is bigger than ${megabytes(MAX_FONT_UPLOAD_BYTES)}.`,
+  'needs-woff2': `The font is over ${megabytes(MAX_FONT_BYTES)}. Send a WOFF2 file, or one with fewer weights or letters.`,
+  'too-big-to-keep': `Even made smaller, the font is over ${megabytes(MAX_FONT_BYTES)}. Send a file with fewer weights or letters.`,
+  'no-name':
+    'The font file gives no name that can be used. Send name: up to 40 letters, numbers, spaces or hyphens.',
+  expired: 'The upload took too long. Send the font again.',
   'too-many': `The site has ${MAX_SITE_FONTS} font files. The creator can remove fonts they don’t use in Levuche, then publish.`,
+  'too-many-families': `The site has ${MAX_SITE_FONT_FAMILIES} font families, the most a page keeps. The creator can remove fonts they don’t use in Levuche and publish, or ask for more at ${CONTACT_URL}.`,
   full: `The site’s pictures and fonts are using all of its ${megabytes(SITE_STORAGE_BYTES)}.`,
-} as const;
+  busy: `The site has had ${FONT_UPLOADS_PER_HOUR} font uploads in the last hour, the most it takes. Try again later, or the creator can ask for more at ${CONTACT_URL}.`,
+};
+
+const FONT_REFUSED_CODES: Partial<Record<FontUploadReason | 'busy', string>> = {
+  full: 'storage_full',
+  busy: 'rate_limited',
+  'too-big': 'too_big',
+  expired: 'not_now',
+};
+
+/** Throws the words for why a font wasn't kept. */
+function fontRefused(reason: FontUploadReason | 'busy'): never {
+  throw new McpToolError(FONT_REFUSED[reason], {
+    code: FONT_REFUSED_CODES[reason] ?? 'invalid_font',
+  });
+}
+
+/** What a font file said about itself, for the agent. */
+const foundAnswer = (found: FontFound) => ({
+  family: found.family,
+  style: found.style,
+  weight:
+    found.weight.from === found.weight.to
+      ? String(found.weight.from)
+      : `${found.weight.from} to ${found.weight.to}`,
+  italic: found.italic,
+  scripts: found.scripts,
+  axes: found.axes.map((axis) => axis.tag),
+});
 
 export const uploadFont = defineMcpTool<never, AgentContext>({
   name: 'upload_font',
   title: 'Add a font to the design',
-  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font, heading_font or highlight_font. Send the file as data (base64): WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_BYTES)}. Send one file for each weight and style, or one variable font for every weight. Use only a font the creator may use on the web. A file for the same name, weight and style replaces the old one.`,
+  description: `Keeps a font file in the site’s own storage and adds it to the design’s own_fonts, for set_design’s body_font, heading_font or highlight_font, as the editor’s font upload does. Send licence_confirmed true only when the creator has said they may use this font on web pages. Send the file as data (base64) or as url, a public https address Levuche copies it from: WOFF2, WOFF, TTF or OTF, at most ${megabytes(MAX_FONT_UPLOAD_BYTES)}. The font’s name, weights and style are read from the file; send name, weight or italic only to set them differently. One file for each weight and style, or one variable font for every weight. Levuche checks the file and makes it smaller; the answer says what the file holds, or why it was refused. If it answers status checking, send upload_id alone a minute later to finish. A site takes ${FONT_UPLOADS_PER_HOUR} uploads an hour and ${MAX_SITE_FONT_FAMILIES} font families. A file for the same name, weight and style replaces the old one.`,
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
+      licence_confirmed: {
+        type: 'boolean',
+        description:
+          'true: the creator said they may use this font on web pages. Required with data or url.',
+      },
       data: {
         type: 'string',
         description: 'The font file as base64.',
         maxLength: MAX_FONT_DATA,
       },
+      url: {
+        type: 'string',
+        description: 'A public https address of the font file.',
+        maxLength: 2000,
+      },
       name: {
         type: 'string',
         description:
-          'The font’s name, as "Inter Tight": up to 40 letters, numbers, spaces or hyphens.',
+          'The font’s name, as "Inter Tight": up to 40 letters, numbers, spaces or hyphens. Left out, the name in the file.',
         maxLength: 40,
       },
       weight: {
         type: 'string',
         enum: FONT_WEIGHTS.map((one) => one.id),
         description:
-          'The weight the file is for, as 400 for regular or 700 for bold, or variable for every weight.',
+          'The weight the file is for, as 400 for regular or 700 for bold, or variable for every weight. Left out, the weights in the file.',
       },
-      italic: { type: 'boolean', description: 'Whether the file is italic.' },
+      italic: {
+        type: 'boolean',
+        description: 'Whether the file is italic. Left out, as the file says.',
+      },
+      upload_id: {
+        type: 'string',
+        description:
+          'An upload that answered status checking, to finish it. Send it alone with site_id.',
+        maxLength: 36,
+      },
     },
-    required: ['site_id', 'data', 'name', 'weight'],
+    required: ['site_id'],
     additionalProperties: false,
   },
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
-    openWorldHint: false,
+    openWorldHint: true,
   },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
     const sent = inputOf(input, [
       'site_id',
+      'licence_confirmed',
       'data',
+      'url',
       'name',
       'weight',
       'italic',
+      'upload_id',
     ]);
     const problems: string[] = [];
-    const family = cleanFontName(sent.name);
-    if (!family)
+    const checking = sent.upload_id !== undefined;
+    const sources = [sent.data, sent.url, sent.upload_id].filter(
+      (one) => one !== undefined
+    ).length;
+    if (sources !== 1) problems.push('Send one of data, url or upload_id.');
+    if (checking && typeof sent.upload_id !== 'string')
+      problems.push('upload_id is the id an earlier upload_font answered.');
+    if (!checking && sent.licence_confirmed !== true)
+      problems.push(
+        'licence_confirmed is true, once the creator has said they may use this font on web pages.'
+      );
+    if (sent.name !== undefined && !cleanFontName(sent.name))
       problems.push(
         'name is up to 40 letters, numbers, spaces or hyphens, starting with a letter or number.'
       );
-    const weight = FONT_WEIGHTS.find((one) => one.id === sent.weight);
-    if (!weight) problems.push('weight is one of 100 to 900, or variable.');
+    if (
+      sent.weight !== undefined &&
+      !FONT_WEIGHTS.some((one) => one.id === sent.weight)
+    )
+      problems.push('weight is one of 100 to 900, or variable.');
     if (sent.italic !== undefined && typeof sent.italic !== 'boolean')
       problems.push('italic is true or false.');
-    const bytes =
-      typeof sent.data === 'string' && sent.data.length <= MAX_FONT_DATA
-        ? pictureBytes(sent.data)
-        : null;
-    if (!bytes)
-      problems.push(
-        `data is the font file as base64, at most ${megabytes(MAX_FONT_BYTES)}.`
-      );
+    let bytes: Uint8Array | null = null;
+    if (sent.data !== undefined) {
+      bytes =
+        typeof sent.data === 'string' && sent.data.length <= MAX_FONT_DATA
+          ? pictureBytes(sent.data)
+          : null;
+      if (!bytes)
+        problems.push(
+          `data is the font file as base64, at most ${megabytes(MAX_FONT_UPLOAD_BYTES)}.`
+        );
+    }
+    if (
+      sent.url !== undefined &&
+      (typeof sent.url !== 'string' ||
+        sent.url.length > 2000 ||
+        !/^https:/i.test(sent.url) ||
+        !canFetchLink(sent.url))
+    )
+      problems.push('url is a public https address.');
     if (problems.length) invalid(problems, 'The font');
 
     const site = await openDraft(ctx, sent.site_id);
@@ -1300,56 +1588,112 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
       throw new McpToolError('Fonts can’t be kept here right now.', {
         code: 'not_available',
       });
-    const before = readDesign(await site.store.theme(site.site.id));
-    const replaces = (before.fonts ?? []).some(
-      (face) =>
-        face.family === family &&
-        face.weight === weight!.from &&
-        face.weightTo === weight!.to &&
-        face.style === (sent.italic ? 'italic' : 'normal')
+    const siteId = site.site.id;
+    const before = readDesign(await site.store.theme(siteId));
+
+    let status: FontUploadStatus | null;
+    if (checking) {
+      status = await fontUploadStatus(db, siteId, sent.upload_id as string);
+      if (!status)
+        throw new McpToolError(
+          'There is no such upload on this site. Send the font again.',
+          { code: 'not_found' }
+        );
+    } else {
+      if (fontRoom(before) <= 0)
+        invalid(
+          [
+            'The design has as many font files as it can take. The creator can remove one in the Design tab.',
+          ],
+          'The font'
+        );
+      if (sent.url !== undefined) {
+        if (await linkReadsUsedUp(agentActor(ctx).userId))
+          throw new McpToolError(
+            'Too many files and links read at once. Wait a minute and try again.',
+            { code: 'rate_limited', details: { retry_after_seconds: 60 } }
+          );
+        const got = await fetchLinkFile(
+          sent.url as string,
+          MAX_FONT_UPLOAD_BYTES,
+          { fetch: ctx.custom.fileFetch, timeoutMs: 30_000 }
+        );
+        if (got === 'too-big') fontRefused('too-big');
+        if (!got)
+          throw new McpToolError(
+            'No file could be read at that address. It has to be public, over https.',
+            { code: 'fetch_failed' }
+          );
+        bytes = got.bytes;
+      }
+      // A good moment to clear out files nothing uses any more.
+      await sweepFiles(db, files, siteId);
+      const by = agentActor(ctx).userId;
+      const started = await startFontUpload(db, {
+        siteId,
+        by,
+        bytes: bytes!.length,
+        name: sent.name as string | undefined,
+        weight: sent.weight as FontWeightId | undefined,
+        italic: sent.italic as boolean | undefined,
+      });
+      if ('error' in started) fontRefused(started.error);
+      const received = await receiveFontUpload(
+        db,
+        files,
+        started.token,
+        bytes!
+      );
+      if ('error' in received) fontRefused(received.error);
+      status = await finishFontUpload(
+        db,
+        files,
+        received,
+        ctx.custom.fontQueue
+      );
+      if (!status) fontRefused('expired');
+    }
+
+    if (status.status === 'refused') fontRefused(status.reason);
+    if (status.status !== 'done')
+      return {
+        site_id: sent.site_id,
+        upload_id: status.id,
+        status: 'checking',
+        next: 'Levuche is checking the font. Call upload_font with site_id and this upload_id in a minute to finish.',
+      };
+    const design = readDesign(withOwnFont(before, status.face));
+    const added = (design.fonts ?? []).some(
+      (face) => face.src === status.face.src
     );
-    if (!replaces && fontRoom(before) <= 0)
+    if (!added)
       invalid(
         [
           'The design has as many font files as it can take. The creator can remove one in the Design tab.',
         ],
         'The font'
       );
-    // A good moment to clear out files nothing uses any more.
-    await sweepFiles(db, files, site.site.id);
-    const kept = await keepFont(db, files, {
-      siteId: site.site.id,
-      by: agentActor(ctx).userId,
-      bytes: bytes!,
-    });
-    if ('error' in kept)
-      throw new McpToolError(FONT_REFUSED[kept.error], {
-        code: kept.error === 'full' ? 'storage_full' : 'invalid_font',
-      });
-    const design = readDesign(
-      withOwnFont(
-        before,
-        fontFace({
-          id: kept.font.id,
-          format: kept.font.format,
-          family: family!,
-          weight: weight!.id as FontWeightId,
-          italic: sent.italic === true,
-        })
-      )
+    const already = (before.fonts ?? []).some(
+      (face) => face.src === status.face.src
     );
-    if (!(await site.store.setTheme(site.site.id, design)))
-      throw new McpToolError('This site can’t be changed now.', {
-        code: 'conflict',
+    if (!already) {
+      if (!(await site.store.setTheme(siteId, design)))
+        throw new McpToolError('This site can’t be changed now.', {
+          code: 'conflict',
+        });
+      await noteChange(ctx, site, {
+        pageId: (await homePage(site)).id,
+        action: 'design',
       });
-    await noteChange(ctx, site, {
-      pageId: (await homePage(site)).id,
-      action: 'design',
-    });
+    }
     return {
       site_id: sent.site_id,
+      upload_id: status.id,
+      status: 'done',
+      font: status.face.family,
+      found: foundAnswer(status.found),
       design: designAnswer(design),
-      next: `Send body_font, heading_font or highlight_font "${family}" with set_design to use it. Saved in the draft; the creator publishes.`,
+      next: `Send body_font, heading_font or highlight_font "${status.face.family}" with set_design to use it. Saved in the draft; the creator publishes.`,
     };
   },
 });
@@ -1800,6 +2144,7 @@ export const checkCustomCss = defineMcpTool<never, AgentContext>({
 export const designTools = [
   checkCustomCss,
   getDesign,
+  listFontsTool,
   setDesign,
   uploadFont,
   setPageLayout,

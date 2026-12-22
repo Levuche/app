@@ -3,7 +3,7 @@
 // pictures only from the site, never another creator's site, and every
 // change listed for the Publish screen. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -20,6 +20,7 @@ const {
   checkCustomCss,
   designTools,
   getDesign,
+  listFontsTool,
   setDesign,
   setPageLayout,
   setSharing,
@@ -982,6 +983,54 @@ test('set_design picks fonts for words and headings, and a text size', async () 
     await fails(setDesign, input, 'invalid_arguments');
 });
 
+test('set_design picks free fonts and ready-made pairs (app#1138)', async () => {
+  const listed = await call<{
+    choices: {
+      catalogue_fonts: { font: string; name: string; letters: string[] }[];
+      font_pairs: { pair: string; heading_font: string; body_font: string }[];
+    };
+  }>(getDesign, { site_id: MINE });
+  const inter = listed.choices.catalogue_fonts.find(
+    (one) => one.font === 'g:inter'
+  );
+  assert.equal(inter?.name, 'Inter');
+  assert.ok(inter?.letters.includes('latin'));
+  assert.ok(
+    listed.choices.catalogue_fonts.some((one) =>
+      one.letters.includes('devanagari')
+    )
+  );
+  const pair = listed.choices.font_pairs[0];
+  assert.match(pair.heading_font, /^g:/);
+
+  const { design } = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    body_font: 'g:inter',
+    heading_font: 'g:playfair-display',
+  });
+  assert.equal(design.body_font, 'g:inter');
+  assert.equal(design.heading_font, 'g:playfair-display');
+  const site = await store().current();
+  assert.ok(site);
+  assert.equal(readDesign(await store().theme(site.id)).font, 'g:inter');
+
+  const paired = await call<{ design: TypeDesign }>(setDesign, {
+    site_id: MINE,
+    font_pair: pair.pair,
+  });
+  assert.equal(paired.design.heading_font, pair.heading_font);
+  assert.equal(paired.design.body_font, pair.body_font);
+
+  for (const input of [
+    { site_id: MINE, body_font: 'g:no-such-font' },
+    { site_id: MINE, heading_font: 'u:brand' },
+    { site_id: MINE, font_pair: 'no-such-pair' },
+    { site_id: MINE, font_pair: pair.pair, body_font: 'g:inter' },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
+
 test('set_design gives words set apart a font and a colour', async () => {
   type Set = TypeDesign & {
     highlight_font: string | null;
@@ -1130,8 +1179,14 @@ function memoryBucket() {
     async put(key: string, value: Uint8Array) {
       objects.set(key, value);
     },
-    async get() {
-      return null;
+    async get(key: string) {
+      const value = objects.get(key);
+      return value
+        ? {
+            body: new Blob([new Uint8Array(value)]).stream(),
+            size: value.length,
+          }
+        : null;
     },
     async delete(keys: string | string[]) {
       for (const key of [keys].flat()) objects.delete(key);
@@ -1139,30 +1194,65 @@ function memoryBucket() {
   };
 }
 
-/** A small WOFF2 file, as base64: its header, which gives its length. */
+/** A small variable WOFF2 font, as base64 (src/test/fonts, app#1146). */
 function woff2() {
-  const bytes = new Uint8Array(100);
-  bytes.set([0x77, 0x4f, 0x46, 0x32, 0, 1, 0, 0, 0, 0, 0, 100, 0, 3]);
-  return btoa(String.fromCharCode(...bytes));
+  return readFileSync(
+    new URL('../../test/fonts/variable.woff2', import.meta.url)
+  ).toString('base64');
 }
 
-test('upload_font keeps a font file and adds it to the design', async () => {
+test('upload_font keeps a font file, reads what it holds and adds it to the design (app#1149)', async () => {
   const bucket = memoryBucket();
-  const withFiles = () =>
-    ({ ...(ctx() as object), custom: { db, files: bucket } }) as never;
-  const send = async (input: object) =>
+  const queued: { id: string }[] = [];
+  const withFiles = (custom: object = {}) =>
+    ({
+      ...(ctx() as object),
+      custom: { db, files: bucket, ...custom },
+    }) as never;
+  type Answer = {
+    status: string;
+    upload_id: string;
+    font?: string;
+    found?: { family: string; weight: string; italic: boolean };
+    design?: TypeDesign;
+  };
+  const send = async (input: object, custom?: object) =>
     (await uploadFont.execute(
-      { site_id: MINE, data: woff2(), ...input } as never,
-      withFiles()
-    )) as { design: TypeDesign };
-  const first = await send({ name: 'Inter Tight', weight: 'variable' });
-  assert.deepEqual(first.design.own_fonts, [
-    { name: 'Inter Tight', files: [{ weight: '100 to 900', style: 'normal' }] },
+      {
+        site_id: MINE,
+        licence_confirmed: true,
+        data: woff2(),
+        ...input,
+      } as never,
+      withFiles(custom)
+    )) as Answer;
+  // Name and weights come from the file itself.
+  const first = await send({});
+  assert.equal(first.status, 'done');
+  assert.ok(first.found?.family);
+  assert.equal(first.found?.weight, '100 to 900');
+  assert.equal(first.font, first.found?.family);
+  assert.deepEqual(first.design?.own_fonts, [
+    { name: first.font, files: [{ weight: '100 to 900', style: 'normal' }] },
   ]);
-  assert.equal(bucket.objects.size, 1);
-  // Sent again, it replaces its own face rather than adding a second.
+  // The sent file was taken away once kept; the kept one stays.
+  assert.equal(
+    [...bucket.objects.keys()].filter((key) => key.startsWith('fonts/')).length,
+    1
+  );
+  assert.equal(
+    [...bucket.objects.keys()].filter((key) => key.startsWith('font-uploads/'))
+      .length,
+    0
+  );
+  // A name of the agent's own wins; sent again, it replaces its own face.
+  const named = await send({ name: 'Inter Tight', weight: 'variable' });
+  assert.equal(named.font, 'Inter Tight');
   const again = await send({ name: 'Inter Tight', weight: 'variable' });
-  assert.equal(again.design.own_fonts[0].files.length, 1);
+  const tight = again.design?.own_fonts.find(
+    (one) => one.name === 'Inter Tight'
+  );
+  assert.equal(tight?.files.length, 1);
   // Then set_design picks it by name.
   const picked = await call<{ design: TypeDesign }>(setDesign, {
     site_id: MINE,
@@ -1175,47 +1265,79 @@ test('upload_font keeps a font file and adds it to the design', async () => {
   assert.match(saved.headingFont ?? '', /^'Inter Tight', /);
   assert.match(saved.fonts?.[0].src ?? '', new RegExp(`^${appUrl}/fonts/`));
 
-  for (const input of [
-    { name: 'Inter"}body{x', weight: '400' },
-    { name: 'Inter', weight: 'heavy' },
-    { name: 'Inter', weight: '400', data: 'not base64!' },
-  ])
-    await assert.rejects(
-      async () =>
-        uploadFont.execute(
-          { site_id: MINE, data: woff2(), ...input } as never,
-          withFiles()
-        ),
-      (error: unknown) =>
-        error instanceof McpToolError && error.code === 'invalid_arguments'
-    );
-  await assert.rejects(
-    async () =>
-      uploadFont.execute(
-        {
-          site_id: MINE,
-          data: btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'.repeat(3)),
-          name: 'Inter',
-          weight: '400',
-        } as never,
-        withFiles()
-      ),
-    (error: unknown) =>
-      error instanceof McpToolError && error.code === 'invalid_font'
+  // With the checking queue, it answers checking, and upload_id finishes it
+  // once checked.
+  const waiting = await send(
+    { name: 'Queued Sans' },
+    { fontQueue: { send: async (one: { id: string }) => queued.push(one) } }
   );
-  await assert.rejects(
-    async () =>
-      uploadFont.execute(
-        {
-          site_id: VIEWING,
-          data: woff2(),
-          name: 'Inter',
-          weight: '400',
-        } as never,
-        withFiles()
-      ),
-    (error: unknown) =>
-      error instanceof McpToolError && error.code === 'forbidden'
+  assert.equal(waiting.status, 'checking');
+  assert.deepEqual(queued, [{ id: waiting.upload_id }]);
+  const still = (await uploadFont.execute(
+    { site_id: MINE, upload_id: waiting.upload_id } as never,
+    withFiles()
+  )) as Answer;
+  assert.equal(still.status, 'checking');
+  const { processFontUpload } = await import('../font-uploads.ts');
+  await processFontUpload(db, bucket as never, waiting.upload_id);
+  const done = (await uploadFont.execute(
+    { site_id: MINE, upload_id: waiting.upload_id } as never,
+    withFiles()
+  )) as Answer;
+  assert.equal(done.status, 'done');
+  assert.ok(done.design?.own_fonts.some((one) => one.name === 'Queued Sans'));
+
+  // From a public https address.
+  const fetched = await send(
+    {
+      data: undefined,
+      url: 'https://fonts.example.com/inter.woff2',
+      name: 'From Afar',
+    },
+    {
+      fileFetch: async () =>
+        new Response(Buffer.from(woff2(), 'base64'), {
+          headers: { 'content-type': 'font/woff2' },
+        }),
+    }
+  );
+  assert.equal(fetched.font, 'From Afar');
+
+  const rejects = (input: object, code: string, siteId = MINE) =>
+    assert.rejects(
+      async () =>
+        uploadFont.execute({ site_id: siteId, ...input } as never, withFiles()),
+      (error: unknown) => error instanceof McpToolError && error.code === code,
+      JSON.stringify(input).slice(0, 80)
+    );
+  for (const input of [
+    // The creator's word on the licence is needed.
+    { data: woff2() },
+    { data: woff2(), licence_confirmed: false },
+    { licence_confirmed: true },
+    { licence_confirmed: true, data: woff2(), url: 'https://a.example/f.ttf' },
+    { licence_confirmed: true, data: woff2(), name: 'Inter"}body{x' },
+    { licence_confirmed: true, data: woff2(), weight: 'heavy' },
+    { licence_confirmed: true, data: 'not base64!' },
+    { licence_confirmed: true, url: 'http://fonts.example.com/a.woff2' },
+    { licence_confirmed: true, url: 'https://localhost/a.woff2' },
+  ])
+    await rejects(input, 'invalid_arguments');
+  await rejects(
+    {
+      licence_confirmed: true,
+      data: btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'.repeat(3)),
+    },
+    'invalid_font'
+  );
+  await rejects(
+    { upload_id: '00000000-0000-4000-8000-000000000000' },
+    'not_found'
+  );
+  await rejects(
+    { licence_confirmed: true, data: woff2() },
+    'forbidden',
+    VIEWING
   );
 });
 
@@ -1433,6 +1555,132 @@ test('arrange_sections says how rows are sized, and each tile shape on even rows
   });
 });
 
+test('list_fonts lists device, free and own fonts, filtered (app#1142)', async () => {
+  type Listed = {
+    fonts: {
+      font: string;
+      name: string;
+      from: string;
+      letters?: string[];
+      category?: string;
+    }[];
+    count: number;
+    free_font_limit: number;
+    note?: string;
+  };
+  const all = await call<Listed>(listFontsTool, { site_id: MINE });
+  assert.equal(all.free_font_limit, 20);
+  assert.ok(all.fonts.some((one) => one.from === 'device'));
+  assert.ok(all.fonts.some((one) => one.font === 'g:inter'));
+  const hindi = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    script: 'devanagari',
+  });
+  assert.ok(hindi.count > 0);
+  assert.ok(
+    hindi.fonts.every(
+      (one) => one.from === 'free' && one.letters?.includes('devanagari')
+    )
+  );
+  const serif = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    category: 'serif',
+    from: 'free',
+  });
+  assert.ok(serif.fonts.every((one) => one.category === 'serif'));
+  const inter = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    search: 'inter',
+  });
+  assert.ok(inter.fonts.some((one) => one.name === 'Inter'));
+  const none = await call<Listed>(listFontsTool, {
+    site_id: MINE,
+    search: 'no such font name',
+  });
+  assert.equal(none.count, 0);
+  assert.ok(none.note);
+  await fails(
+    listFontsTool,
+    { site_id: MINE, script: 'klingon' },
+    'invalid_arguments'
+  );
+  await fails(
+    listFontsTool,
+    { site_id: MINE, category: 'fancy' },
+    'invalid_arguments'
+  );
+});
+
+test('set_design sets the page’s text styles, checked and warned (app#1142)', async () => {
+  type Answer = {
+    design: {
+      type_scale: Record<string, Record<string, unknown> | null> | null;
+    };
+    style_warnings?: { setting: string; message: string }[];
+  };
+  const listed = await call<{
+    choices: {
+      type_scale: {
+        roles: { role: string }[];
+        look_starting_styles: Record<string, unknown>;
+      };
+    };
+  }>(getDesign, { site_id: MINE });
+  assert.deepEqual(
+    listed.choices.type_scale.roles.map((one) => one.role),
+    ['title', 'subtitle', 'body', 'small', 'button']
+  );
+  assert.ok(listed.choices.type_scale.look_starting_styles.clean);
+
+  const set = await call<Answer>(setDesign, {
+    site_id: MINE,
+    type_scale: {
+      title: { family: 'g:playfair-display', size: 56, weight: '800' },
+      body: { lineHeight: 1.6 },
+    },
+  });
+  assert.equal(set.design.type_scale?.title?.size, 56);
+  assert.equal(set.design.type_scale?.body?.lineHeight, 1.6);
+  assert.equal(set.design.type_scale?.small, null);
+  assert.equal(set.style_warnings, undefined);
+  const site = await store().current();
+  assert.ok(site);
+  assert.equal(
+    readDesign(await store().theme(site.id)).typeScale?.title?.family,
+    'g:playfair-display'
+  );
+
+  // A role sent replaces it; null takes one off; the rest stay.
+  const merged = await call<Answer>(setDesign, {
+    site_id: MINE,
+    type_scale: { body: null, small: { size: 10, weight: '200' } },
+  });
+  assert.equal(merged.design.type_scale?.body, null);
+  assert.equal(merged.design.type_scale?.title?.size, 56);
+  assert.ok(
+    merged.style_warnings?.some((one) => one.setting === 'typeScale.small')
+  );
+
+  // A new look keeps them.
+  const looked = await call<Answer>(setDesign, { site_id: MINE, look: 'bold' });
+  assert.equal(looked.design.type_scale?.title?.size, 56);
+
+  for (const input of [
+    { site_id: MINE, type_scale: { heading: { size: 20 } } },
+    { site_id: MINE, type_scale: { title: { size: 400 } } },
+    { site_id: MINE, type_scale: { title: { family: 'g:no-such-font' } } },
+    { site_id: MINE, type_scale: { title: { colour: 'red' } } },
+  ])
+    await fails(setDesign, input, 'invalid_arguments');
+
+  const cleared = await call<Answer>(setDesign, {
+    site_id: MINE,
+    type_scale: null,
+  });
+  assert.equal(cleared.design.type_scale, null);
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
+
 test('check_design reads the draft, names each problem with its fix, and reads only (dev trial, 19 Dec 2026)', async () => {
   const { checkDesignTool } = await import('./check-design-tool.ts');
   const site = await store().current();
@@ -1517,4 +1765,79 @@ test('check_design reads the draft, names each problem with its fix, and reads o
     'invalid_arguments'
   );
   assert.deepEqual(checkDesignTool.requiredScopes, ['sites:read']);
+});
+
+test('suggest_font_pairs offers pairs for the page’s letters and mood, and set_design applies one (app#1154)', async () => {
+  const { suggestFontPairsTool } = await import('./font-pair-tool.ts');
+  type Pair = {
+    pair: string;
+    sample: string;
+    why: string;
+    apply: Record<string, string>;
+    heading_font: { font: string };
+    body_font: { font: string };
+  };
+  type Answer = {
+    site_id: string;
+    letters: string;
+    moods?: string[];
+    pairs: Pair[];
+    next: string;
+  };
+  const site = await store().current();
+  assert.ok(site);
+  // The page language is the creator's to set in the editor.
+  const language = async (tag: string) =>
+    store().setTheme(site.id, {
+      ...((await store().theme(site.id)) as Record<string, unknown>),
+      language: tag,
+    });
+  await language('hi');
+  const hindi = await call<Answer>(suggestFontPairsTool, {
+    site_id: MINE,
+    mood: 'calm and classic',
+  });
+  assert.equal(hindi.letters, 'devanagari');
+  assert.deepEqual(hindi.moods, ['calm', 'classic']);
+  assert.equal(hindi.pairs[0].pair, 'hindi-classic');
+  assert.match(hindi.next, /set_design/);
+  // It reads only: the page keeps its fonts until set_design.
+  const before = await store().theme(site.id);
+  await call(suggestFontPairsTool, { site_id: MINE });
+  assert.deepEqual(await store().theme(site.id), before);
+  // A pair it made applies by its two fonts joined by +.
+  await language('bn');
+  const bengali = await call<Answer>(suggestFontPairsTool, {
+    site_id: MINE,
+    count: 3,
+  });
+  const made = bengali.pairs.find((one) => one.pair.includes('+'));
+  assert.ok(made);
+  const applied = await call<{
+    design: { heading_font: string; body_font: string };
+  }>(setDesign, { site_id: MINE, font_pair: made.pair });
+  assert.equal(applied.design.heading_font, made.heading_font.font);
+  assert.equal(applied.design.body_font, made.body_font.font);
+  for (const input of [
+    { site_id: MINE, count: 9 },
+    { site_id: MINE, mood: 'x'.repeat(81) },
+  ])
+    await fails(suggestFontPairsTool, input, 'invalid_arguments');
+  await fails(suggestFontPairsTool, { site_id: OTHERS }, 'not_found');
+  assert.deepEqual(suggestFontPairsTool.requiredScopes, ['sites:read']);
+  await language('en');
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
+
+test('set_design sets the page language, and get_design shows it (ui#471)', async () => {
+  type Answer = { design: { language: string } };
+  const set = await call<Answer>(setDesign, { site_id: MINE, language: 'ur' });
+  assert.equal(set.design.language, 'ur');
+  const site = await store().current();
+  assert.ok(site);
+  assert.equal(readDesign(await store().theme(site.id)).language, 'ur');
+  for (const language of ['urdu please', 7, 'x'.repeat(40)])
+    await fails(setDesign, { site_id: MINE, language }, 'invalid_arguments');
+  const back = await call<Answer>(setDesign, { site_id: MINE, language: null });
+  assert.equal(back.design.language, 'en');
 });

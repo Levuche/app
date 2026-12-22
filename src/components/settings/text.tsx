@@ -103,6 +103,9 @@ export function TextControl({
         inputMode={kind ? INPUT_MODES[kind] : isLink ? 'url' : undefined}
         autoComplete="off"
         spellCheck={field.type === 'text' && !kind}
+        // Words in Arabic or Hebrew type right to left (ui#471); links,
+        // addresses and numbers stay left to right.
+        dir={field.type === 'text' && !kind ? 'auto' : undefined}
         placeholder={PLACEHOLDERS[field.type]}
         className={control}
         value={typed}

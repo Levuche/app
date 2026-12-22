@@ -14,11 +14,13 @@ import {
   colorScheme,
   designTheme,
   pageFontPreloads,
+  pageDirection,
   pageLanguage,
   pageRootStyle,
   readDesign,
   type PageDesign,
 } from '../../src/lib/design';
+import { pageTheme } from '../../src/lib/page-fonts';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
 import {
@@ -176,7 +178,9 @@ function document({
   // the root's style holds only colour codes and fixed words (#285).
   const lang = pageLanguage(design);
   const root = pageRootStyle(design);
-  return `<!doctype html><html lang="${lang}" style="${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-surface text-lv-text font-sans antialiased">${body}</body></html>`;
+  // A right-to-left language reads right to left (ui#471); fixed words only.
+  const dir = pageDirection(design) ? ' dir="rtl"' : '';
+  return `<!doctype html><html lang="${lang}"${dir} style="${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-surface text-lv-text font-sans antialiased">${body}</body></html>`;
 }
 
 /**
@@ -572,7 +576,7 @@ export const render: Renderer = {
             privacy,
           })}
           frame={page.frame}
-          theme={designTheme(design)}
+          theme={pageTheme(design, blocks)}
           layouts={page.layouts as PageLayouts}
           badge={
             example ? (

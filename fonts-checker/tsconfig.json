@@ -1,0 +1,4 @@
+{
+  // For bundling the fonts checker: the app's settings, as sites/ does.
+  "extends": "../tsconfig.json"
+}

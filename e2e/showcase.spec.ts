@@ -968,6 +968,11 @@ test('a first-time visitor to an example starts a copy of it as a guest', async 
     row.getByRole('button', { name: 'Make permanent' }),
     handle
   );
+  // Wait for the change to finish before leaving, or the visit below can
+  // cut it off (as the permanent-showcase test above does).
+  await expect(page.getByRole('status').first()).toContainText(
+    'That showcase is permanent now'
+  );
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
   await expect(row).toHaveAttribute('data-state', 'permanent');
   await confirmWith(

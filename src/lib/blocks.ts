@@ -10,9 +10,12 @@
 import {
   LOOK_SETTINGS,
   SITE_FONTS,
+  FONT_CATALOGUE,
   blockInfo,
   cleanSellRef,
   fitsSetting,
+  isRichDocText,
+  richTextProblems,
   isAppStoreLink,
   isSafeHref,
   parseRichText,
@@ -27,6 +30,7 @@ import {
   type SocialPlatform,
   type SettingField,
   withItemLayout,
+  blockTextParts,
 } from '@levuche/ui';
 import { cleanLink } from './clean-link.ts';
 import { githubProfileShown } from './github-profile-data.ts';
@@ -41,6 +45,7 @@ import {
   contactKind,
   countWords,
   fitsContact,
+  textLength,
   textLimit,
 } from './field-limits.ts';
 import { contactAdvice, linkLogin } from './full-link.ts';
@@ -289,7 +294,14 @@ const LOOK_NAMES = [
   'surface',
   'tag',
   'presence',
+  // A font for the section's words (app#1138), from the same picker.
+  'font',
   'headingFont',
+  // The section's own style for each kind of its words (ui#466, app#1142):
+  // its titles, the lines under them, its paragraphs and the rest, each
+  // from one of the page's text styles and any field set over it. Only
+  // the kinds of words the section draws are offered (blockTextParts).
+  'textStyles',
   // A section's own colour for words set apart (the reference page rebuild).
   'highlightColor',
   'hideOn',
@@ -324,21 +336,43 @@ const LOOK_NAMES = [
 ];
 
 /**
- * A section's own heading font (C11), picked from the fonts devices already
- * have rather than typed as a font list. Left empty, the section's headings
- * take the page's heading font.
+ * A section's own fonts (C11, app#1138): one for its words and one for its
+ * headings, picked rather than typed as a font list: a device font, saved
+ * as its font list as before, or a family from the free catalogue, saved
+ * as its `g:` reference. Left empty, the section takes the page's fonts.
+ * The editor draws these as the font picker (isSectionFontField).
  */
-const sectionHeadingFont = (field: SettingField): SettingField => ({
+const SECTION_FONT_OPTIONS = [
+  ...SITE_FONTS.map((font) => font.stack),
+  ...FONT_CATALOGUE.map((family) => `g:${family.id}`),
+];
+const SECTION_FONT_LABELS = Object.fromEntries([
+  ...SITE_FONTS.map((font) => [font.stack, font.label]),
+  ...FONT_CATALOGUE.map((family) => [`g:${family.id}`, family.family]),
+]);
+
+const sectionFont = (field: SettingField): SettingField => ({
   name: field.name,
-  label: 'Heading font',
+  label: field.name === 'font' ? 'Font' : 'Heading font',
   type: 'choice',
-  options: SITE_FONTS.map((font) => font.stack),
-  optionLabels: Object.fromEntries(
-    SITE_FONTS.map((font) => [font.stack, font.label])
-  ),
-  help: 'Left empty, the page’s heading font.',
+  options: SECTION_FONT_OPTIONS,
+  optionLabels: SECTION_FONT_LABELS,
+  help:
+    field.name === 'font'
+      ? 'Left empty, the page’s font.'
+      : 'Left empty, the page’s heading font.',
   panel: field.panel,
 });
+
+/** A section's own text styles, for only the kinds of words it draws. */
+function ownTextStyles(field: SettingField & { type: 'group' }, type: string) {
+  const parts: readonly string[] = blockTextParts(type);
+  return {
+    ...field,
+    default: undefined,
+    fields: field.fields.filter((group) => parts.includes(group.name)),
+  };
+}
 
 /**
  * Where the app reads a section's details from itself, from a setting ui
@@ -569,9 +603,11 @@ export function blockPanel(type: string): BlockPanel | undefined {
     ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
       (field) =>
-        (field.name === 'headingFont'
-          ? sectionHeadingFont(field)
-          : { ...field, default: undefined }) as SettingField
+        (field.name === 'headingFont' || field.name === 'font'
+          ? sectionFont(field)
+          : field.name === 'textStyles' && field.type === 'group'
+            ? ownTextStyles(field, type)
+            : { ...field, default: undefined }) as SettingField
     ),
     typed: info.settings.filter((field) => field.type === 'words'),
   };
@@ -778,14 +814,15 @@ export function lengthProblems(type: string, props: unknown): string[] {
   return typedValues([...panel.settings, ...panel.look], props).flatMap(
     ({ field, value, where }) => {
       const limit = textLimit(field);
-      if (limit === undefined || value.length <= limit) return [];
+      const length = textLength(value);
+      if (limit === undefined || length <= limit) return [];
       // Custom style says how far over it is, in ui's words (#728).
       const scope = cssScope(field);
       const over = scope ? styleTooLong(value, scope, limit) : null;
       return [
         over
           ? `${field.label}${where}: ${over}`
-          : `${field.label}${where} is ${countWords(value.length)} characters long. Keep it to ${countWords(limit)}.`,
+          : `${field.label}${where} is ${countWords(length)} characters long. Keep it to ${countWords(limit)}.`,
       ];
     }
   );
@@ -1416,6 +1453,46 @@ export function pictureAddresses(type: string, props: unknown): string[] {
 }
 
 /**
+ * Settings a program sent with a rich text document as an object (app#1151),
+ * with each one in a field drawn as rich text saved as its JSON text, at
+ * the top or in a list's items. Anything else is as it was sent.
+ */
+export function richDocsAsText(
+  type: string,
+  props: Record<string, unknown>
+): Record<string, unknown> {
+  const panel = blockPanel(type);
+  if (!panel) return props;
+  const asText = (field: SettingField | undefined, value: unknown) =>
+    field?.type === 'longText' &&
+    field.rich &&
+    isRecord(value) &&
+    value.v !== undefined
+      ? JSON.stringify(value)
+      : value;
+  const out: Record<string, unknown> = { ...props };
+  for (const field of panel.settings) {
+    const value = out[field.name];
+    if (field.type === 'list' && Array.isArray(value) && field.fields)
+      out[field.name] = value.map((item) =>
+        isRecord(item)
+          ? Object.fromEntries(
+              Object.entries(item).map(([name, part]) => [
+                name,
+                asText(
+                  field.fields?.find((one) => one.name === name),
+                  part
+                ),
+              ])
+            )
+          : item
+      );
+    else if (value !== undefined) out[field.name] = asText(field, value);
+  }
+  return out;
+}
+
+/**
  * What's wrong with settings a program (an AI agent, docs/AGENTS.md) sends,
  * checked strictly, where the editor would keep a half-typed value in the
  * draft: a setting the block doesn't have, a value that doesn't fit its
@@ -1523,6 +1600,21 @@ export function settingsProblems(
           );
       }
     }
+    // Rich text (app#1151): only where the field draws it, and checked.
+    if (isRichDocText(value)) {
+      const rich = field.type === 'longText' && field.rich;
+      const wrong = rich
+        ? richTextProblems(value)
+        : [
+            'it can’t hold a rich text document. Send plain words (or markdown where the field takes it).',
+          ];
+      if (wrong.length) {
+        problems.push(
+          ...wrong.map((one) => `“${name}” (${field.label}): ${one}`)
+        );
+        continue;
+      }
+    }
     if (readField(field, value) === undefined)
       problems.push(`“${name}” (${field.label}) doesn’t fit: ${hint(field)}`);
   }
@@ -1555,6 +1647,9 @@ function hint(field: SettingField): string {
     case 'picture':
       return 'use the address of a picture.';
     case 'choice':
+      // Sixty-odd fonts read better as where to find them (app#1138).
+      if (field.options === SECTION_FONT_OPTIONS)
+        return 'use a free font as "g:" and its id, such as "g:inter" (get_design lists them in catalogue_fonts), or a device font’s list from get_design’s font_list.';
       return `use one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}.`;
     case 'number':
       return `use ${numberWords(field)}.`;

@@ -32,6 +32,7 @@ import {
   readyProps,
   saveProblem,
   savedProps,
+  richDocsAsText,
   settingsProblems,
   unsetShows,
 } from '../blocks.ts';
@@ -51,6 +52,11 @@ import {
 import { SELLING_CHOICES } from '../section-menu.ts';
 import { readDesign } from '../design.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
+import {
+  fontLimitProblem,
+  pageCatalogueFonts,
+  sectionCatalogueFonts,
+} from '../page-fonts.ts';
 import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
 import { appUrl } from '../site.ts';
@@ -196,6 +202,8 @@ async function checked(
   before: Record<string, unknown> = {}
 ) {
   sent = withEmptied(type, sent);
+  // A rich text document sent as an object is saved as its JSON (app#1151).
+  sent = { ...sent, set: richDocsAsText(type, sent.set) };
   // Emptying a setting is checked like sending one: a setting the section
   // hasn't got, or one only the creator sets (a product, its price), is
   // refused either way.
@@ -441,6 +449,9 @@ function limitedSetting(
     };
   const limit = textLimit(field);
   if (limit === undefined || schema.type !== 'string') return schema;
+  // A rich text field (app#1151) counts its words, not its JSON: ui's
+  // schema already says so, with room for the document.
+  if (field.type === 'longText' && field.rich) return schema;
   const kind = contactKind(field);
   const unset = unsetShows(field);
   const empty = keepsEmpty(field);
@@ -594,6 +605,28 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   },
 });
 
+/**
+ * Refuses a section's settings that would give its page more free font
+ * families than it can load (app#1138): the design's, the other sections'
+ * and these.
+ */
+async function checkFontLimit(
+  site: Site,
+  pageId: string,
+  props: Record<string, unknown>,
+  sectionId?: string
+) {
+  if (!sectionCatalogueFonts(props).length) return;
+  const design = readDesign(await site.store.theme(site.site.id));
+  const others = (await site.store.blocks(pageId)).filter(
+    (one) => one.id !== sectionId
+  );
+  const problem = fontLimitProblem(
+    pageCatalogueFonts(design, [...others, { props }])
+  );
+  if (problem) throw new McpToolError(problem, { code: 'invalid_arguments' });
+}
+
 export const addSection = defineMcpTool<never, AgentContext>({
   name: 'add_section',
   title: 'Add a section to a page draft',
@@ -649,6 +682,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
       sentSettings(settings),
       newBlockProps(kind)
     );
+    await checkFontLimit(site, page.id, saved);
     // A link card or player reads its link, as a pasted one does.
     const read = await fillFromLink(ctx, site.site.id, kind, saved);
     const block = await site.store.addBlock(page.id, kind, read.props);
@@ -737,6 +771,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
       sentSettings(settings),
       block.props
     );
+    await checkFontLimit(site, pageId, saved, block.id);
     // Saved only over the version just read, so a change the creator made
     // a moment ago isn't overwritten without a word.
     const result = await site.store.updateBlockIf(

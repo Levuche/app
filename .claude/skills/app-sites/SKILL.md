@@ -209,7 +209,17 @@ and ui's `SITE_FONTS` are system stacks; neither `site.css` nor ui's
 `@font-face` with `font-display: swap` that ui's `CreatorTheme` writes in
 `<style data-site-fonts="">`, and `document()` preloads only the faces the
 page's body and heading fonts lead with (`pageFontPreloads`,
-`<link rel="preload" as="font" crossorigin="anonymous">`). A background picture is a CSS
+`<link rel="preload" as="font" crossorigin="anonymous">`). Free catalogue
+fonts (#1139) work the same way: `CreatorTheme` writes their rules (with
+unicode-range) plus a `"<Family> Fallback"` rule, a `local()` Arial, Times
+New Roman or Courier New with `size-adjust` and metric overrides that the
+font build measured, so text keeps its room when the family swaps in.
+Section fonts load only because the page is drawn with `pageTheme(design,
+blocks)` (`src/lib/page-fonts.ts`), which adds `catalogueFonts`; use it
+wherever sections are drawn (live page, draft, showcase, editor preview,
+dashboard and inspired previews, buyers preview), and `designTheme` only
+where no sections are (policy, buy and order pages). `pageFontPreloads`
+takes uploaded faces first, then `catalogueFontPreloads`, at most two. Old pages are pinned (#1140): `src/lib/old-pages.ts` draws every ui example, every look, every old Design tab font, an uploaded font and old section heading fonts, and `old-pages.test.ts` compares each drawing's fingerprint with `old-pages.snapshot.json`, drawn by the app before free fonts. A change that moves one fails there; only add pages, and draw the snapshot only from older code (`scripts/old-pages-snapshot.ts`). A background picture is a CSS
 background under a layer of the page colour, so the colour paints first
 and the picture fills in. Pictures live on the app, not the creator's
 host, so `document()` adds `<link rel="preconnect">` for at most two
@@ -534,8 +544,13 @@ in the page's look, from its live version).
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
 media-src https:; object-src and frame-src <the players' own sites>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
-adds `font-src <the app's origin>` after `style-src`, so uploaded fonts
-load from the app's `/fonts/` and from nowhere else (`serve.test.ts`). `object-src` and `frame-src` name exactly
+adds `font-src <the app's origin> https://fonts.levuche.page` after
+`style-src`, so uploaded fonts load from the app's `/fonts/` (or, with
+`PUBLIC_FONTS` bound, app#1148, from `fonts.levuche.page/u/`) and free
+catalogue fonts from `CATALOGUE_FONT_ORIGIN` (`src/lib/font-origin.ts`,
+#1137: the `levuche-fonts` R2 bucket on its own domain, CORS open for
+reads), and from nowhere else (`serve.test.ts`). The app's own CSP
+(`next.config.ts`) allows the same origin for the editor's previews. `object-src` and `frame-src` name exactly
 `PLAYER_ORIGINS` (`visitor.ts`), ui's `IN_PAGE_PLAYER_ORIGINS` copied so
 the file stays free of React; `serve.test.ts` fails when the two lists
 differ. A player, on the page itself or in a sheet or pop-up, is an
@@ -561,7 +576,7 @@ and each section's CSS (`CreatorPage` passes `sectionCss` from
 `@import`, `@font-face`, escapes and anything that could close the
 `<style>`, so custom style never loads from another site. The page's
 `font-src` (C11) allows only the app's own address, for uploaded fonts,
-and custom style can't name one: `@font-face` is refused. The app draws only
+and the font catalogue's (#1137), and custom style can't name one: `@font-face` is refused. The app draws only
 a style with no issues (`fitsValue`, `designTheme`), and Publish waits
 for one with any. Sections in a sheet or pop-up (C6) aren't among the
 page's blocks, so `pageOverlaySheets` gives each sheet its own scoped

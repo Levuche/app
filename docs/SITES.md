@@ -1362,6 +1362,16 @@ sandbox` and `Content-Disposition: inline`, so a file can never run as a
 page. Creator sites show them from there too; on dev that address is behind
 Cloudflare Access, which is fine for the team.
 
+Free catalogue fonts (#1134) don't come from the app at all: they load from
+`https://fonts.levuche.page` (`CATALOGUE_FONT_ORIGIN` in
+`src/lib/font-origin.ts`), the `levuche-fonts` R2 bucket on its own domain,
+so no request starts the app or this Worker (#1137). Their names carry their
+content hash and they are cached for a year; the bucket lets any site read
+them, since pages live on levuche.page and on creators' own domains. Every
+creator page's `font-src` names that origin beside the app's, and so does
+the app's own CSP for the editor. Dev and production share it. How the
+files are made and uploaded: [FONTS.md](FONTS.md).
+
 On a creator page each uploaded picture drawn as an `<img>` gets its own
 `width` and `height` (from its `files` row), so its space is kept while it
 loads, and a `srcset` of smaller copies at 400 and 800 px wide, only
