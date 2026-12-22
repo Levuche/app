@@ -129,6 +129,9 @@ import {
   withSizing,
   withOwnFont,
   withTextSize,
+  withLanguage,
+  isLanguageTag,
+  pageLanguage,
 } from '../design.ts';
 import { fileUrl, isFileId, keptFiles, sweepFiles } from '../files.ts';
 import { cleanFontName } from '../font-faces.ts';
@@ -387,6 +390,7 @@ function designAnswer(design: PageDesign) {
         ? designHeadingColor(design, 'subheading', 'dark')
         : null,
     text_size: designTextSize(design),
+    language: pageLanguage(design),
     own_fonts: ownFontNames(design).map((name) => ({
       name,
       files: (design.fonts ?? [])
@@ -709,6 +713,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'Only on a page that follows the visitor’s device: the colour of the titles inside sections in the dark version, read and kept as dark_heading_colour is.',
       },
+      language: {
+        type: ['string', 'null'],
+        maxLength: 35,
+        description:
+          'The language the page is written in, as a tag such as "hi", "ar", "ja" or "pt-BR". It sets the live page’s language for screen readers and search, reads the page right to left for Arabic, Urdu, Persian or Hebrew, and is what fonts are checked against for its letters. null or "en" puts it back on English.',
+      },
       text_size: {
         type: 'string',
         enum: [...SITE_TEXT_SIZES],
@@ -868,6 +878,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'dark_heading_colour',
       'dark_subheading_colour',
       'text_size',
+      'language',
       'buttons_and_links',
       'page',
       'version',
@@ -933,6 +944,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     check(
       !has('text_size') || oneOf(SITE_TEXT_SIZES, sent.text_size),
       'text_size is compact, normal or large.'
+    );
+    check(
+      !has('language') ||
+        sent.language === null ||
+        isLanguageTag(sent.language),
+      'language is a language tag, as "hi", "ar" or "pt-BR", or null.'
     );
     for (const key of ['buttons_and_links', 'page'] as const)
       check(
@@ -1077,6 +1094,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       );
     if (has('text_size') && oneOf(SITE_TEXT_SIZES, sent.text_size))
       design = withTextSize(design, sent.text_size as SiteTextSize);
+    if (has('language'))
+      design = withLanguage(design, (sent.language as string | null) ?? null);
     // Words set apart (the reference page rebuild), after the look and the
     // colours, which they have to sit with.
     check(

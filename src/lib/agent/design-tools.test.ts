@@ -1828,3 +1828,16 @@ test('suggest_font_pairs offers pairs for the page’s letters and mood, and set
   await language('en');
   await call(setDesign, { site_id: MINE, look: 'soft' });
 });
+
+test('set_design sets the page language, and get_design shows it (ui#471)', async () => {
+  type Answer = { design: { language: string } };
+  const set = await call<Answer>(setDesign, { site_id: MINE, language: 'ur' });
+  assert.equal(set.design.language, 'ur');
+  const site = await store().current();
+  assert.ok(site);
+  assert.equal(readDesign(await store().theme(site.id)).language, 'ur');
+  for (const language of ['urdu please', 7, 'x'.repeat(40)])
+    await fails(setDesign, { site_id: MINE, language }, 'invalid_arguments');
+  const back = await call<Answer>(setDesign, { site_id: MINE, language: null });
+  assert.equal(back.design.language, 'en');
+});

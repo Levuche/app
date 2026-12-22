@@ -386,6 +386,11 @@ heading and text together. Catalogue `@font-face` rules load only while
 the sheet is open, and rows off screen don't load their font. The logic is
 in `src/lib/font-picker.ts` with tests; every state is in the Fonts part of
 `/controls`.
+Page language (ui#471): a native `<select>` at the top of the Fonts group
+(`font-fields.tsx`, `data-page-language`) offers `PAGE_LANGUAGE_CHOICES`
+(design.ts) and saves through `withLanguage`, which drops English, empty or
+an invalid tag (`isLanguageTag`) so a page starts with no `language`. A tag
+not in the list still shows as its own option.
 Script warnings and right to left (ui#471): `pageFontWarnings` (style-checks.ts)
 puts a "Check:" line under a page font (headings, words set apart, words)
 whose free font lacks the page language's letters, and opens the Fonts

@@ -502,12 +502,7 @@ export function readDesign(raw: unknown): PageDesign {
     const background = cleanPageBackground(keptLayers(raw.background));
     if (background) design.background = background;
   }
-  if (
-    typeof raw.language === 'string' &&
-    /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(raw.language)
-  ) {
-    design.language = raw.language;
-  }
+  if (isLanguageTag(raw.language)) design.language = raw.language;
   const picked = readPicked(raw.picked, scheme === 'auto');
   if (picked) design.picked = picked;
   // The creator's own CSS for the site (C19), kept as typed so the Design
@@ -982,6 +977,50 @@ export function designCatalogueFonts(design: PageDesign): string[] {
 }
 
 /** The design at another text size; normal is every page's own. */
+/** A language tag a page can be in, as "hi" or "pt-BR" (#252). */
+export const isLanguageTag = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= 35 &&
+  /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value);
+
+/**
+ * The languages the Design tab offers for a page's words (ui#471): those
+ * with free fonts first after English, then other common ones. Any other
+ * tag an agent sets is kept and shown as its own choice.
+ */
+export const PAGE_LANGUAGE_CHOICES: readonly { tag: string; label: string }[] =
+  [
+    { tag: 'en', label: 'English' },
+    { tag: 'hi', label: 'Hindi (हिन्दी)' },
+    { tag: 'mr', label: 'Marathi (मराठी)' },
+    { tag: 'gu', label: 'Gujarati (ગુજરાતી)' },
+    { tag: 'bn', label: 'Bengali (বাংলা)' },
+    { tag: 'ta', label: 'Tamil (தமிழ்)' },
+    { tag: 'ar', label: 'Arabic (العربية)' },
+    { tag: 'ur', label: 'Urdu (اردو)' },
+    { tag: 'ja', label: 'Japanese (日本語)' },
+    { tag: 'es', label: 'Spanish (Español)' },
+    { tag: 'fr', label: 'French (Français)' },
+    { tag: 'de', label: 'German (Deutsch)' },
+    { tag: 'pt', label: 'Portuguese (Português)' },
+  ];
+
+/**
+ * The design with its words in this language (#252, ui#471): it sets the
+ * live page's lang, which way it reads (right to left for Arabic, Urdu,
+ * Hebrew and others) and the letters its fonts are checked for. English, or
+ * null, takes it off, as every page starts.
+ */
+export function withLanguage(
+  design: PageDesign,
+  tag: string | null
+): PageDesign {
+  const next: PageDesign = { ...design };
+  if (!tag || tag === 'en' || !isLanguageTag(tag)) delete next.language;
+  else next.language = tag;
+  return next;
+}
+
 export function withTextSize(
   design: PageDesign,
   size: SiteTextSize

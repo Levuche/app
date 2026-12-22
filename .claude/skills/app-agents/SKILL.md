@@ -497,6 +497,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `checked`); `settingsProblems` refuses one in another field and passes on
   `richTextProblems` (4 fonts at most); `lengthProblems` counts its words
   (`textLength`); `limitedSetting` keeps ui's larger `maxLength` for it.
+  Page language (ui#471): `set_design`'s `language` takes a language tag
+  (`isLanguageTag`, at most 35 characters) or null for English, applied
+  with `withLanguage`; `get_design` returns it as `language`
+  (`pageLanguage`, 'en' when unset). It drives `<html lang>`, right to
+  left and the font script warnings.
   Text styles (app#1142): `list_fonts` lists every font a page can use
   (device, free, own; `listFonts` in `src/lib/type-scale.ts`), filtered
   by script, category, source or name. `set_design`'s `type_scale` sets
