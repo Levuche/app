@@ -8,6 +8,11 @@ import { expect, test } from '@playwright/test';
 import { APP, newCreator, signInAs } from './live-page';
 
 const ROUTE = `${APP}/api/staff/kept-pictures`;
+
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'Needs the stand-in Buildbase server for its team and admin sign-ins.'
+);
 const ADMIN = 'e2e-staff';
 
 test('only a Levuche admin may copy the pictures of pages already live', async ({
