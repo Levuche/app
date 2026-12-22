@@ -285,7 +285,12 @@ export function FontPicker({
             />
           </TabPanel>
         ) : null}
-        <form method="dialog" className="mt-auto pt-2">
+        {/* Done stays in view at the foot of the sheet, over the list, so
+            it's never at the end of 75 fonts (and never under one). */}
+        <form
+          method="dialog"
+          className="bg-lv-surface sticky bottom-0 z-10 -mx-5 mt-auto px-5 pt-3 pb-1"
+        >
           <button type="submit" className={buttonClasses('primary', 'w-full')}>
             Done
           </button>
