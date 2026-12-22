@@ -68,6 +68,17 @@ test('signing in comes back to the app', async ({ page, context }) => {
   expect(cookie).toMatchObject({ value: SESSION, httpOnly: true });
 });
 
+// Buildbase brings everyone back to the front address; the screen then goes
+// on to the page they asked for, and never reloads over it (22 Dec 2026).
+test('signing in goes back to the page it started from', async ({ page }) => {
+  await page.goto('/agents');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'AI agents' })
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/agents$/);
+});
+
 test('a session shows the app and account menu', async ({ page, context }) => {
   await context.addCookies([signedIn]);
   await page.goto('/');

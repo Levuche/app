@@ -179,6 +179,20 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   data holds its final size meanwhile (`levuche-design-system`, Components).
   The header is a fixed `h-14`, so the switcher's label settling never
   moves the rest.
+- **Never reload over a sign-in's way back** (22 Dec 2026): Buildbase
+  returns everyone to `/`, then its SDK goes on to the address signing in
+  started from. `sign-in.tsx` reloaded at the same moment and won, so a
+  visitor from an example landed on an empty Make a page. The screen now
+  keeps the address itself (`src/lib/sign-in-return.ts`, this tab, one
+  hour, used once) and goes there. Anything else that calls the SDK's
+  `signIn(path)` calls `keepSignInReturn(path)` first. Tests: auth.spec
+  "signing in goes back to the page it started from", showcase.spec "a
+  first-time visitor to an example starts a copy of it as a guest".
+- **The cookie banner is fixed over the bottom of every screen** until it's
+  answered, so nothing people need first may sit only there. On an example
+  (`showcase-view.tsx`) the badge and its buttons stack above it
+  (`ConsentBanner fixed={false}`). To see it in a test, answer Buildbase's
+  `/tracking` with a consent manifest, as showcase.spec does.
 - Guests (#1108, docs/AUTH.md Guests): a session may be a guest that came
   through Buildbase's Continue as guest. The shell shows the guest banner
   and Save my page in place of Sign out (`guest-banner.tsx`,

@@ -15,6 +15,9 @@ export const EMAIL_STEP_WORDS = {
   confirming: 'Checking…',
   resend: 'Send again',
   otherEmail: 'Use another email',
+  /** Save my page on a page that isn't ready to buy yet (#1260). */
+  saveTitle: 'Where should we send your sign-in?',
+  saveConfirm: 'Save my page',
   saved: 'Your page is saved to your email. You can buy it now or later.',
   keep: 'Sign in and keep this page',
   keeping: 'Taking you to sign in…',
