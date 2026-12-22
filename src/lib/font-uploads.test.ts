@@ -19,6 +19,7 @@ import {
   sweepFiles,
 } from './files.ts';
 import type { FontQueue } from './font-uploads.ts';
+import { usableFontQueue } from './font-queue.ts';
 import { FONT_UPLOADS_PER_HOUR, MAX_FONT_UPLOAD_BYTES } from './fonts.ts';
 
 const {
@@ -273,4 +274,13 @@ test('a page starts at most FONT_UPLOADS_PER_HOUR uploads an hour, of up to 10 M
     .first<{ n: number }>();
   assert.equal(left?.n, 1);
   assert.equal(objects.has(fontUploadKey(old!.id)), false);
+});
+
+test('FONT_CHECKS=worker checks fonts in the app even with the queue bound', () => {
+  const queue: FontQueue = { send: async () => {} };
+  assert.equal(usableFontQueue(queue, undefined), queue);
+  assert.equal(usableFontQueue(queue, ''), queue);
+  assert.equal(usableFontQueue(queue, 'worker'), null);
+  assert.equal(usableFontQueue(undefined, undefined), null);
+  assert.equal(usableFontQueue(null, 'worker'), null);
 });

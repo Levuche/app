@@ -37,6 +37,7 @@ import { guardWith } from '@/lib/site-action';
 import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
 import { type FileBucket, withPublicFonts } from '@/lib/files';
 import type { FontQueue } from '@/lib/font-uploads';
+import { usableFontQueue } from '@/lib/font-queue';
 
 /** What each action needs (docs/ROLES.md): the one list is permissions.ts. */
 export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '@/lib/permissions';
@@ -52,11 +53,15 @@ export async function database() {
 
 /**
  * The queue that checks uploaded fonts (the FONT_QUEUE binding, app#1145),
- * or null where it isn't bound, so fonts are checked in the Worker.
+ * or null where it isn't bound or FONT_CHECKS is "worker", so fonts are
+ * checked in the Worker.
  */
 export async function fontQueue() {
   const { env } = await getCloudflareContext({ async: true });
-  return (env as unknown as { FONT_QUEUE?: FontQueue }).FONT_QUEUE ?? null;
+  return usableFontQueue(
+    (env as unknown as { FONT_QUEUE?: FontQueue }).FONT_QUEUE,
+    process.env.FONT_CHECKS
+  );
 }
 
 /**
