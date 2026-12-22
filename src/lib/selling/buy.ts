@@ -11,7 +11,7 @@
  * checkout at another price.
  */
 import type { BuyStateCode } from '../selling-copy.ts';
-import { cardCurrent, type SaleCard } from './current.ts';
+import { cardCurrent, modeOf, type SaleCard } from './current.ts';
 import type { LiveItem } from './gates.ts';
 import {
   amountFits,
@@ -20,7 +20,12 @@ import {
   readLivePrice,
   typedAmount,
 } from './price-terms.ts';
-import { itemSellOf, SECTION_ITEM_TYPES } from './products.ts';
+import {
+  itemSellOf,
+  pickRefusal,
+  SECTION_ITEM_TYPES,
+  SECTION_PRICE_MODES,
+} from './products.ts';
 
 /** A section id as the address holds it (ui's ids, and the editor's). */
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -34,6 +39,44 @@ export function buyBlockId(path: string): string | null {
 /** The buy page's address on a site, from its base (no slash at the end). */
 export const buyPath = (base: string, blockId: string) =>
   `${new URL(base).pathname.replace(/\/+$/, '')}/buy/${blockId}`;
+
+/**
+ * A version's pinned Put on sale presses as a page preview draws them
+ * (#1280): each section's confirmed price, as the live page shows it
+ * (the sites Worker's forSale), with a link that goes nowhere, since a
+ * preview is only a picture. By section id.
+ */
+export function previewSales(
+  pinned: readonly (SaleCard & { blockId: string })[]
+): Record<
+  string,
+  {
+    amount: number;
+    currency: string;
+    buyHref: string;
+    priceMode?: 'pwyw';
+    minimum?: number | null;
+    maximum?: number | null;
+  }
+> {
+  return Object.fromEntries(
+    pinned.map((sale) => [
+      sale.blockId,
+      {
+        amount: sale.amount,
+        currency: sale.currency,
+        buyHref: '#',
+        ...(sale.priceMode === 'pwyw'
+          ? {
+              priceMode: 'pwyw' as const,
+              minimum: sale.minimum ?? null,
+              maximum: sale.maximum ?? null,
+            }
+          : {}),
+      },
+    ])
+  );
+}
 
 /** A section of a published page, as the version's snapshot keeps it. */
 export interface PublishedBlock {
@@ -118,13 +161,52 @@ export function buyState({
   // The same price on the same terms: a fixed amount, or pay what you
   // want's minimum, suggested amount and maximum (#357).
   const terms = price && priceTerms(price);
+  // A paid section never sells a free price, a Free download only a free
+  // one, and never a free item limited to some countries (#365).
+  const modes = Object.hasOwn(SECTION_PRICE_MODES, section.type)
+    ? SECTION_PRICE_MODES[section.type as keyof typeof SECTION_PRICE_MODES]
+    : [];
   if (
     !price ||
     !terms ||
+    !modes.includes(terms.priceMode) ||
+    pickRefusal(item, modes) ||
     !cardCurrent(sale, cardFor(item, sale.variantId, price, terms))
   )
     return 'not-on-sale';
   return 'open';
+}
+
+/** Whether a section's sale is a free claim (#365): the claim page. */
+export const isClaim = (sale: SaleCard | null) =>
+  sale !== null && modeOf(sale) === 'free';
+
+/**
+ * The claim page's hidden field (#343 decision 8, ui's BuySummary
+ * `honeypot`): a person never sees or fills it, so a claim with it filled
+ * is a bot's. It gets the same "Check your email" page as a real claim,
+ * and Buildbase is never called.
+ */
+export const HONEYPOT_FIELD = 'website';
+
+/** Whether a posted claim filled the hidden field. */
+export function honeypotFilled(form: FormData): boolean {
+  const value = form.get(HONEYPOT_FIELD);
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/**
+ * The key of the short per-email claim limit (#343 decision 8): the page
+ * and a sha256 of the email, lower-cased. The email itself is never kept
+ * (rule 5); the limiter holds the hash only for its window.
+ */
+export async function claimEmailKey(
+  scope: string,
+  email: string
+): Promise<string> {
+  const bytes = new TextEncoder().encode(email.trim().toLowerCase());
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return `${scope}:${[...hash].map((one) => one.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /**
@@ -145,7 +227,26 @@ export function soldHere(
  * Why a buyer can't buy, beyond the states every buy page has: the item
  * isn't sold in their country, or they are its seller.
  */
-export type BuyNote = 'not-sold-here' | 'own-product';
+export type BuyNote = 'not-sold-here' | 'own-product' | 'claimed-already';
+
+/**
+ * The problem codes of Buildbase's refusal when the same email claims a
+ * free item again (the variant's per-buyer limit). [dev check #366]: the
+ * docs don't name it yet; when the owner's check finds the code, it goes
+ * here and nowhere else.
+ */
+export const CLAIMED_AGAIN_PROBLEMS: readonly string[] = [
+  'per_buyer_limit',
+  'per_buyer_limit_reached',
+];
+
+/**
+ * A refusal code that reads as a per-buyer limit on a claim (#1279), for
+ * when Buildbase's own code isn't one of CLAIMED_AGAIN_PROBLEMS: none of
+ * its documented codes names the limit yet. [dev check #366]
+ */
+const LIMIT_LIKE =
+  /per[_-]?buyer|buyer[_-]?limit|limit[_-]?reached|already[_-]?(claimed|owned|bought|holds?)/i;
 
 /** What a checkout refusal from Buildbase means for the buyer. */
 export type CheckoutRefusal =
@@ -173,23 +274,35 @@ const NOT_TAKING = new Set([
 
 /**
  * Buildbase's guest checkout refusals ({ code, problems }), as the buyer's
- * state. Never names Stripe, a review or a reason (#190).
+ * state. Never names Stripe, a review or a reason (#190). On a free claim
+ * (`claim`), a limit-style code or problem, or a conflict (409) no other
+ * code explains, reads as claimed already (#1279): the buyer is told to
+ * check their email, never sent to pay.
  */
 export function checkoutRefusal(
   status: number,
   code: string | null,
-  problems: readonly CheckoutProblem[] = []
+  problems: readonly CheckoutProblem[] = [],
+  claim = false
 ): CheckoutRefusal {
   if (code === 'OUT_OF_STOCK') return 'sold-out';
   if (code === 'BUY_OWN_ITEM') return 'own-product';
   if (code === 'ITEM_NOT_FOUND') return 'not-on-sale';
   if (code && NOT_TAKING.has(code)) return 'not-taking-orders';
   if (status === 429) return 'busy';
+  if (
+    claim &&
+    (LIMIT_LIKE.test(code ?? '') ||
+      problems.some((one) => LIMIT_LIKE.test(one.code ?? '')) ||
+      status === 409)
+  )
+    return 'claimed-already';
   if (code === 'CHECKOUT_REFUSED' || status === 400) {
     const named = (want: string) => problems.some((one) => one.code === want);
     if (named('buyer_country_outside') || named('buyer_country_unknown'))
       return 'not-sold-here';
     if (named('tax_not_ready')) return 'not-taking-orders';
+    if (CLAIMED_AGAIN_PROBLEMS.some(named)) return 'claimed-already';
     if (problems.some((one) => one.path === 'email')) return 'email';
     return 'not-on-sale';
   }
@@ -252,6 +365,8 @@ export function buyerAmount(
   form: FormData,
   sale: SaleCard
 ): { amount: number } | { invalid: 'not-an-amount' | 'too-low' | 'too-high' } {
+  // A free claim pays 0 and takes no amount from the form (#365).
+  if (modeOf(sale) === 'free') return { amount: 0 };
   if (sale.priceMode !== 'pwyw') return { amount: sale.amount };
   const amount = typedAmount(form.get('amount'), sale.currency);
   if (amount === null) return { invalid: 'not-an-amount' };
@@ -304,6 +419,8 @@ export function readBuyItem(
           typeof one === 'string' && /^[A-Za-z]{2}$/.test(one)
       )
     : [];
+  // A free item can't have them (#365): buyState refuses its claim.
+  live.buyerCountries = countries;
   return {
     live,
     buy: {

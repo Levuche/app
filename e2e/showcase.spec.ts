@@ -124,7 +124,9 @@ test('a showcase opens only at its share link, with its banner and no tracking',
     handle
   );
   const field = row.locator('[data-share-link]');
-  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  await expect(field).toHaveValue(
+    /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/
+  );
   let url = await field.inputValue();
   // Links don't end (owner, 10 Dec 2026), and the row says so.
   await expect(row.locator('[data-share-ends]')).toHaveAttribute(
@@ -149,6 +151,20 @@ test('a showcase opens only at its share link, with its banner and no tracking',
     'content',
     /noindex/
   );
+  // The link carries the page's own name, then its code (owner, 18 Dec
+  // 2026). The code alone opens it; a wrong name is sent on to the page's
+  // own, and a made-up code under the right name opens nothing.
+  expect(new URL(url).pathname).toMatch(new RegExp(`^/showcase/${handle}/`));
+  const code = url.split('/').pop() ?? '';
+  expect((await request.get(`${APP}/showcase/${code}`)).status()).toBe(200);
+  const renamed = await request.get(`${APP}/showcase/not-${handle}/${code}`, {
+    maxRedirects: 0,
+  });
+  expect(renamed.status()).toBe(307);
+  expect(renamed.headers().location).toContain(`/showcase/${handle}/${code}`);
+  expect(
+    (await request.get(`${APP}/showcase/${handle}/k7p2qx9m4tab`)).status()
+  ).toBe(404);
   // The badge is small and floats at the bottom right; its details open on
   // hover, or on a tap or the keyboard without a script.
   const badge = visitor.locator('[data-showcase-banner]');
@@ -319,7 +335,9 @@ async function shareShowcase(page: Page) {
     handle
   );
   const field = row.locator('[data-share-link]');
-  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  await expect(field).toHaveValue(
+    /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/
+  );
   return { handle, id, url: await field.inputValue() };
 }
 
@@ -335,7 +353,7 @@ test('a creator claims a showcase by paying, and it moves into their account', a
   await creator.getByRole('button', { name: 'Claim this page' }).click();
   await expect(creator).toHaveURL(/\/claim$/);
   // The token travels in a cookie, never in an address.
-  expect(creator.url()).not.toMatch(/[0-9a-z]{64}/);
+  expect(creator.url()).not.toMatch(/\/showcase\//);
   await expect(creator.locator(`[data-claim="${handle}"]`)).toBeVisible();
   // The fee is named: the amount from Buildbase's public list when it has
   // one (the stand-in's has none), else "the one-time page fee".
@@ -527,7 +545,7 @@ test('a team member who removes their own link by mistake can undo it for 10 min
   expect((await page.request.get(url)).status()).toBe(404);
   await undo.getByRole('button', { name: 'Undo' }).click();
   // Back as a showcase, on a new link that works.
-  await expect(page).toHaveURL(/\/showcase\/[0-9a-z]{64}$/);
+  await expect(page).toHaveURL(/\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/);
   expect(page.url()).not.toBe(url);
   await expect(page.locator('[data-showcase-banner]')).toBeAttached();
   // Undo is used up.
@@ -552,7 +570,9 @@ test('a team member’s removal is restored later from the team’s screen, and 
     'Pressed Remove while checking the link'
   );
   const field = row.locator('[data-share-link]');
-  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  await expect(field).toHaveValue(
+    /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/
+  );
   const link = await field.inputValue();
   expect((await page.request.get(link)).status()).toBe(200);
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
@@ -597,7 +617,9 @@ test('a removal by someone not signed in can’t be restored: only an admin over
     'The creator wrote to us asking to see the page again'
   );
   const field = row.locator('[data-share-link]');
-  await expect(field).toHaveValue(/\/showcase\/[0-9a-z]{64}$/);
+  await expect(field).toHaveValue(
+    /\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/
+  );
   expect((await page.request.get(await field.inputValue())).status()).toBe(200);
   await page.goto(`${APP}/staff/showcases`);
   const log = page.locator('[data-takedown-log]');
@@ -654,6 +676,9 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   browser,
   isMobile,
 }) => {
+  // Long: it makes the page, the showcase and three people's copies, and
+  // reads the database with wrangler four times, which is near 30s on CI.
+  test.setTimeout(60_000);
   await signInAs(page, STAFF);
   const handle = newHandle();
   const id = await makeSite(page, `Example ${handle}`, handle);
@@ -694,8 +719,32 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   expect(endsAt.startsWith('9999-')).toBe(true);
 
   // A visitor sees an example: no Claim, no Remove, and a way to copy it.
+  // An ad's visitor arrives with its tags and Meta's click id.
   const visitor = await (await browser.newContext(device())).newPage();
-  expect((await visitor.goto(url))?.status()).toBe(200);
+  const asked: string[] = [];
+  visitor.on('request', (one) => asked.push(one.url()));
+  expect(
+    (
+      await visitor.goto(`${url}?utm_campaign=xmas26&fbclid=IwAR0abc_1-2`)
+    )?.status()
+  ).toBe(200);
+  // The way to make one's own is in view at once, beside the badge, and
+  // keeps the ad's tags and click id (owner, 20 Dec 2026).
+  const make = visitor.locator('[data-showcase-make]');
+  await expect(make).toBeVisible();
+  await expect(make).toHaveText('Make a page like this');
+  const makeHref = new URL((await make.getAttribute('href')) ?? '', APP)
+    .searchParams;
+  expect(makeHref.get('quick')).toBe('1');
+  expect(makeHref.get('utm_campaign')).toBe('xmas26');
+  expect(makeHref.get('fbclid')).toBe('IwAR0abc_1-2');
+  // An example loads the app's tags (and their cookie banner), so an ad's
+  // visitor is counted; still no sign-in or referral.
+  await visitor.waitForLoadState('networkidle');
+  expect(
+    asked.some((one) => one.startsWith(MOCK) && one.includes('/tracking'))
+  ).toBe(true);
+  expect(asked.filter((one) => one.includes('/api/auth/'))).toEqual([]);
   const badge = visitor.locator('[data-showcase-banner]');
   await expect(badge.locator('summary')).toContainText('Example page');
   if (isMobile) await badge.locator('summary').tap();
@@ -708,6 +757,10 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await expect(
     details.getByRole('link', { name: 'Make a page like this' })
   ).toBeVisible();
+  // It makes the copy at once (#1110).
+  await expect(
+    details.getByRole('link', { name: 'Make a page like this' })
+  ).toHaveAttribute('href', /\/new\?showcase=[^&]+&quick=1/);
   await expectNoA11yViolations(visitor);
   await visitor.screenshot({
     path: test.info().outputPath('permanent-showcase.png'),
@@ -722,13 +775,13 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   );
   await visitor.goto(url);
   // A claim sent by hand goes back to the page.
-  const token = url.split('/showcase/')[1];
+  const token = url.split('/').pop() ?? '';
   const claim = await visitor.request.post(`${APP}/api/showcase/claim`, {
     form: { token },
     headers: { Origin: APP },
     maxRedirects: 0,
   });
-  expect(claim.headers().location).toContain(`/showcase/${token}`);
+  expect(claim.headers().location).toContain(`/showcase/${handle}/${token}`);
 
   // A creator makes their own page as a copy of it.
   const creator = await (await browser.newContext(device())).newPage();
@@ -757,6 +810,29 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   const copyWs = creator.url().split('/sites/')[1].split('/')[0];
   expect(types(copyWs)).toEqual(types(id));
 
+  // A guest's quick copy (#1110): made at once with a generated address,
+  // opened in the editor, and opened again on a second visit.
+  const guest = await (await browser.newContext(device())).newPage();
+  await signInAs(guest, `e2e-guest-${randomUUID()}`);
+  await guest.goto(`${APP}/new?showcase=${token}&quick=1`);
+  await expect(guest).toHaveURL(/\/sites\/[^/]+\/edit\?made=1$/);
+  const quickWs = guest.url().split('/sites/')[1].split('/')[0];
+  expect(types(quickWs)).toEqual(types(id));
+  const [{ quickHandle }] = d1<{ quickHandle: string }>(
+    `SELECT h.handle AS quickHandle FROM sites s
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE s.workspace_id = '${quickWs}'`
+  );
+  expect(quickHandle).toMatch(new RegExp(`^${handle}-[a-z2-9]{4}$`));
+  await guest.goto(`${APP}/new?showcase=${token}&quick=1`);
+  await expect(guest).toHaveURL(new RegExp(`/sites/${quickWs}/edit$`));
+  expect(
+    d1<{ n: number }>(
+      `SELECT count(*) AS n FROM handles
+       WHERE kind = 'site' AND handle LIKE '${handle}-%'`
+    )[0].n
+  ).toBe(1);
+
   // Off again: it can be claimed.
   await page.goto(`${APP}/staff/showcases?q=${handle}`);
   await confirmWith(
@@ -764,6 +840,9 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
     row.getByRole('button', { name: 'Stop being permanent' }),
     handle
   );
+  await expect(
+    page.getByText('That showcase isn’t permanent any more')
+  ).toBeVisible();
   await expect(row).not.toHaveAttribute('data-state', 'permanent');
   // Its public link stops at once; a new one shows it as a preview again.
   expect((await visitor.goto(url))?.status()).toBe(404);

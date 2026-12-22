@@ -118,9 +118,9 @@ export const EDITOR_BLOCKS = [
 /**
  * The blocks only a pasted link adds (#12): players, calendars, tickets and
  * booking pages. They aren't in the "Add a section" panel, because each one
- * starts from a link (see paste-link.ts) and plays only in the editor for
- * now (live pages show their cover), but once on a page they're edited,
- * saved and drawn like any other block. A pasted link can add some of the
+ * starts from a link (see paste-link.ts). Once on a page they're edited,
+ * saved and drawn like any other block; a player plays on the live page
+ * itself once a visitor presses its cover (ui 0.30.0, #1223). A pasted link can add some of the
  * panel's blocks too (a link card, a social card, a map, a QR code).
  */
 export const LINK_BLOCKS = [
@@ -129,6 +129,7 @@ export const LINK_BLOCKS = [
   'soundcloud-embed',
   'apple-music-embed',
   'deezer-embed',
+  'amazon-music-embed',
   'tiktok-video',
   'instagram-post',
   'link-embed',
@@ -139,8 +140,8 @@ export const LINK_BLOCKS = [
 
 /**
  * The players a pasted link adds (paste-link.ts): each plays one service's
- * link, and gets its title and cover read when the link is added (#255),
- * since a live page shows the cover and a link out, not the player.
+ * link, and gets its title and cover read when the link is added (#255):
+ * a live page shows the cover until a visitor presses play.
  */
 export const PLAYER_BLOCKS = [
   'youtube-video',
@@ -148,6 +149,7 @@ export const PLAYER_BLOCKS = [
   'soundcloud-embed',
   'apple-music-embed',
   'deezer-embed',
+  'amazon-music-embed',
   'tiktok-video',
   'instagram-post',
   'link-embed',
@@ -164,13 +166,42 @@ export const isEditorBlock = (type: string): type is EditorBlockType =>
   (OFFERED_BLOCKS as readonly string[]).includes(type);
 
 /**
- * The selling sections (#186, #193; pack-row #357): saved and edited like any block once
- * on a page, but added only on a page whose selling is visible
- * (sellingVisible), and for now only by an AI agent's add_section, as
- * "Not on sale yet". The creator's Add a section lists them as coming
- * next until the sale card (#189) lets them pick a product.
+ * Sections Add a section no longer offers, by type, with the name the editor
+ * shows (#1178). A page that already has one keeps drawing it, and its
+ * creator can still change or remove it; nobody can add a new one. When a
+ * type leaves EDITOR_BLOCKS or LINK_BLOCKS, move it here with its label
+ * instead of deleting it: a type that is neither offered nor retired is left
+ * off every live page that uses it, without a word.
+ * `retired-sections.test.ts` fails when a type that was ever saved goes
+ * missing.
  */
-export const SELLING_BLOCKS = ['featured-pack', 'pack-row'] as const;
+export const RETIRED_BLOCKS: Readonly<Record<string, string>> = {};
+
+/**
+ * Whether a saved section of this type still draws and can be edited: one
+ * Add a section offers, or one it used to (RETIRED_BLOCKS). Adding still
+ * goes by isEditorBlock.
+ */
+export const isSavedBlock = (type: string) =>
+  isEditorBlock(type) || Object.hasOwn(RETIRED_BLOCKS, type);
+
+/**
+ * The selling sections (#186, #193; pack-row #357; tip-jar #361): saved
+ * and edited like any block once on a page, but added only on a page whose
+ * selling is visible (sellingVisible), as "Not on sale yet": by the creator
+ * from Add a section (SELLING_CHOICES in section-menu.ts) or by an AI
+ * agent's add_section. The creator picks the product in its settings.
+ */
+export const SELLING_BLOCKS = [
+  'featured-pack',
+  'pack-row',
+  // A Free download (#365): ui's LeadMagnet with a free product. Without a
+  // product it is an email form, which stays out of the editor until the
+  // inbox (#29, #343 decision 2), so it is offered only as a selling section.
+  'lead-magnet',
+  // A Tip jar (#361): sells a tip, pay what you want only.
+  'tip-jar',
+] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
 export const isSellingBlock = (type: string): type is SellingBlockType =>
@@ -268,7 +299,7 @@ const LOOK_NAMES = [
   // from one of the page's text styles and any field set over it. Only
   // the kinds of words the section draws are offered (blockTextParts).
   'textStyles',
-  // A section's own colour for words set apart (the Gui Paulino rebuild).
+  // A section's own colour for words set apart (the reference page rebuild).
   'highlightColor',
   'hideOn',
   'overlay',
@@ -386,6 +417,8 @@ function editable(fields: readonly SettingField[]): SettingField[] {
  */
 const NOT_YET: Readonly<Record<string, readonly string[]>> = {
   'social-card': ['postLimit', 'postRatio'],
+  // Only for an email form, which the editor doesn't offer (#365).
+  'lead-magnet': ['placeholder'],
 };
 
 /** Choice words that would promise what isn't there yet (#260). */
@@ -490,6 +523,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'soundcloud-embed': 'SoundCloud',
   'apple-music-embed': 'Apple Music',
   'deezer-embed': 'Deezer',
+  'amazon-music-embed': 'Amazon Music',
   'tiktok-video': 'TikTok video',
   'instagram-post': 'Instagram post',
   'link-embed': 'Player',
@@ -541,19 +575,25 @@ const LABELS: Record<EditorBlockType, string> = {
 
 /**
  * A block's settings panel, or undefined for a block the app doesn't
- * save. A selling section's panel leaves out what comes with its product.
+ * save. A section that is no longer offered (RETIRED_BLOCKS) still has one,
+ * so pages that have it keep drawing it. A selling section's panel leaves
+ * out what comes with its product.
  */
 export function blockPanel(type: string): BlockPanel | undefined {
   const selling = isSellingBlock(type);
-  const info = isEditorBlock(type) || selling ? blockInfo(type) : undefined;
+  const info = isSavedBlock(type) || selling ? blockInfo(type) : undefined;
   if (!info) return undefined;
   return {
     label:
       type === 'pack-row'
         ? CREATOR_SELLING_WORDS.section.row.name
-        : selling
-          ? CREATOR_SELLING_WORDS.section.name
-          : LABELS[type as EditorBlockType],
+        : type === 'lead-magnet'
+          ? CREATOR_SELLING_WORDS.section.free.name
+          : type === 'tip-jar'
+            ? CREATOR_SELLING_WORDS.section.tip.name
+            : selling
+              ? CREATOR_SELLING_WORDS.section.name
+              : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
     kind: info.kind,
     settings: forNow(type, editable(info.settings)).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)

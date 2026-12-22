@@ -1,0 +1,118 @@
+name: Nightly checks
+
+# Every night, the read-only browser checks that run after each deploy
+# (e2e/deployed/) run again against dev and production, so something that
+# breaks without a deploy (a setting changed in a dashboard, Buildbase or
+# Cloudflare changing, a certificate) shows within a day. A failure opens
+# an issue labelled "nightly check", or adds a comment to the one already
+# open, with a link to the run and its report. "Run workflow" runs it now.
+#
+# A scheduled run always starts from the default branch (dev), and the
+# production environment only allows main. So a run from dev checks dev and
+# then starts this workflow again on main, and a run from main checks
+# production. Running it from main by hand checks production only.
+
+on:
+  schedule:
+    # 02:30 UTC, 08:00 in India.
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # From main: production. From any other branch: dev.
+        include: ${{ fromJSON(github.ref == 'refs/heads/main' && '[{"target":"production","environment":"production","app":"https://app.levuche.com","sites":"https://levuche.page"}]' || '[{"target":"dev","environment":"development","app":"https://app-dev.levuche.com","sites":"https://sites-dev.levuche.com"}]') }}
+    environment: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The checks of what each host runs: dev's for dev, main's for
+          # production.
+          ref: ${{ matrix.target == 'production' && 'main' || 'dev' }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Check ${{ matrix.target }} in a browser
+        env:
+          E2E_BASE_URL: ${{ matrix.app }}
+          E2E_SITES_URL: ${{ matrix.sites }}
+          E2E_TARGET: ${{ matrix.target }}
+          E2E_LIVE_PAGE: ${{ matrix.target == 'production' && vars.E2E_LIVE_PAGE_PRODUCTION || vars.E2E_LIVE_PAGE_DEV }}
+          # The team sign-in in front of the dev app only.
+          CF_ACCESS_CLIENT_ID: ${{ matrix.target == 'dev' && secrets.CF_ACCESS_CLIENT_ID || '' }}
+          CF_ACCESS_CLIENT_SECRET: ${{ matrix.target == 'dev' && secrets.CF_ACCESS_CLIENT_SECRET || '' }}
+        run: npx playwright test --project=deployed --project=deployed-phone
+
+      - name: Keep the report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-${{ matrix.target }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  production:
+    name: Start the production check on main
+    # Only main may use the production environment. GitHub lets the
+    # workflow's own token start another run through workflow_dispatch.
+    if: ${{ github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Run Nightly checks on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/dispatches" \
+            -f ref=main
+
+  report:
+    name: Open an issue when a check fails
+    needs: [check, production]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          label='nightly check'
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name="$label" -f color=d93f0b \
+            -f description='A nightly browser check failed' > /dev/null 2>&1 || true
+          number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f labels="$label" \
+            --jq '.[0].number // empty')
+          body=$(printf 'The nightly browser checks failed on %s. The run and its report: %s\n\nThe checks are in e2e/deployed/ and only read: sign-in, the 401 and 404 pages, the sites Worker'"'"'s selling settings, its intro and free-address pages, and the team'"'"'s test page with its buy page.' \
+            "$(date -u +%Y-%m-%d)" "$RUN")
+          if [ -n "$number" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title='Nightly browser checks failed' \
+              -f body="$body" -f "labels[]=$label" > /dev/null
+          fi

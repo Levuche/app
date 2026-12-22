@@ -3,8 +3,10 @@
  * their public profile, to show them before they've signed up. Until the
  * creator claims it (#566), it is never public:
  *
- * - it opens only at its share link, /showcase/<token> on the app, made by
- *   pressing Share; neither the showcase nor its link ends (owner, 10 Dec
+ * - it opens only at its share link, /showcase/<name>/<code> on the app
+ *   (the page's name on levuche.page and a short random code, since 18 Dec
+ *   2026; older links are /showcase/<64-letter token> and still work), made
+ *   by pressing Share; neither the showcase nor its link ends (owner, 10 Dec
  *   2026), so the team turns the link off, or makes a new one, which turns
  *   the older one off;
  * - it can't be published, and its private preview link stays off, so its
@@ -156,7 +158,12 @@ export const showcaseProfile = ({ platform, handle }: ShowcaseFor) =>
  * them in the draft; the share link leaves them out, and the staff screen
  * names them.
  */
-const SELLING = new Set(['featured-pack', 'pack-row']);
+const SELLING = new Set([
+  'featured-pack',
+  'pack-row',
+  'lead-magnet',
+  'tip-jar',
+]);
 const LEFT_OUT = new Set(['form-section', 'save-contact', 'message-card']);
 
 /**
@@ -190,6 +197,64 @@ export function newShareToken(): string {
 
 /** Whether a string could be a share token, before any database read. */
 export const isShareToken = (token: string) => /^[0-9a-z]{64}$/.test(token);
+
+/**
+ * The letters of a showcase link's short code (owner, 18 Dec 2026): small
+ * letters and digits with no 0, 1, i, l or o, so a code read off a screen
+ * can't be mistaken.
+ */
+const CODE_LETTERS = '23456789abcdefghjkmnpqrstuvwxyz';
+
+/** How long a showcase link's code is: 12 of 31 letters, about 59 bits. */
+export const SHARE_CODE_LENGTH = 12;
+
+/**
+ * A new showcase link's code (owner, 18 Dec 2026): the links were a long
+ * string of digits that looked like spam in a direct message, so a link is
+ * now the page's own name and this short code, as
+ * /showcase/<name>/<code>. The code alone is what opens the page, and
+ * about 59 random bits still can't be guessed.
+ */
+export function newShareCode(): string {
+  let code = '';
+  // 248 is 8 × 31: bytes from 248 up are dropped, so every letter is as
+  // likely as any other.
+  while (code.length < SHARE_CODE_LENGTH)
+    for (const byte of crypto.getRandomValues(new Uint8Array(16)))
+      if (byte < 248 && code.length < SHARE_CODE_LENGTH)
+        code += CODE_LETTERS[byte % 31];
+  return code;
+}
+
+/** Whether a string could be a showcase link's short code. */
+export const isShareCode = (code: string) =>
+  new RegExp(`^[${CODE_LETTERS}]{${SHARE_CODE_LENGTH}}$`).test(code);
+
+/**
+ * Whether a string could open a showcase: a short code, or a 64-letter
+ * token from a link made before 18 Dec 2026, which still works.
+ */
+export const isShowcaseLinkToken = (token: string) =>
+  isShareCode(token) || isShareToken(token);
+
+/** A page's name on levuche.page, as it may stand in a showcase link. */
+const PAGE_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * The path of a showcase link: the page's name on levuche.page, then the
+ * code, so the creator sees their own name in it (owner, 18 Dec 2026).
+ * The name is only for people: a visit is checked against the code alone,
+ * and a link whose name is no longer the page's is sent on to the one that
+ * is. With no name, the bare /showcase/<code>, which works too.
+ */
+export function showcaseLinkPath(
+  token: string,
+  handle?: string | null
+): string {
+  return handle && PAGE_NAME.test(handle)
+    ? `/showcase/${handle}/${token}`
+    : `/showcase/${token}`;
+}
 
 /** The token's SHA-256 in hex: all that's kept of it. */
 export async function hashShareToken(token: string): Promise<string> {

@@ -4,6 +4,7 @@
  * control that waits for a script, frames another site or posts a form.
  * Reads the HTML renderToStaticMarkup writes (double-quoted attributes).
  */
+import { playsInPage } from '@levuche/ui';
 
 /** Elements that need a script, a frame or a form to do anything. */
 const NEEDS_SCRIPT = [
@@ -52,6 +53,12 @@ const SENDS_WITH_FORM = (tag: string, attributes: Map<string, string>) =>
     )) ||
   (tag === 'button' && (attributes.get('type') ?? 'submit') === 'submit');
 
+/** Where an <object> loads from, with the HTML's `&amp;` read back as `&`. */
+const playerAddress = (attributes: Map<string, string>) =>
+  attributes.get('type') === 'text/html'
+    ? (attributes.get('data') ?? '').replaceAll('&amp;', '&')
+    : '';
+
 /** Every closing </form> after `from`, to tell when a form ends. */
 const FORM_END = /<\/form\s*>/gi;
 
@@ -87,6 +94,10 @@ export function noScriptProblems(html: string): string[] {
       attributes.has('data-css-switch')
     )
       continue;
+    // Another site's player the page itself holds (ui 0.30.0, #1223): the
+    // browser loads it with no script once the visitor opens its <details>
+    // or its sheet. Only ui's fixed players, at their own addresses.
+    if (tag === 'object' && playsInPage(playerAddress(attributes))) continue;
     // Sound or video plays with no script only on the browser's own player.
     if ((tag === 'video' || tag === 'audio') && !attributes.has('controls')) {
       problems.push(`a <${tag}> with no controls`);

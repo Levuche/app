@@ -2,7 +2,6 @@
 // migrations, with a stand-in renderer (the real one draws React, which
 // these tests can't load). Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +15,7 @@ import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
+import { forgetBuyReads } from './buy.ts';
 import { locate, movedTo } from './locate.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
 import { deviceClass, referrerHost, type StatsDataset } from './stats.ts';
@@ -29,26 +29,14 @@ import {
   securityHeaders,
   sitemapXml,
 } from './visitor.ts';
+import { migratedD1 } from '../../src/test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-sites-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let env: SitesEnv;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -1909,6 +1897,76 @@ test('a visitor from a country with pings off gets a page with none, kept apart 
   assert.notEqual(de.headers.get('ETag'), gb.headers.get('ETag'));
 });
 
+const toLevuche: Renderer & { drawn: number } = {
+  ...renderer,
+  drawn: 0,
+  page({ page }) {
+    toLevuche.drawn += 1;
+    return `<main>${page.blocks
+      .map(
+        (block) =>
+          `<div data-page-block="${block.id}"><a href="https://app.levuche.com/new?look=fresh">Make yours</a><a href="https://shop.example/${block.id}">Shop</a></div>`
+      )
+      .join('')}</main>`;
+  },
+};
+
+test('an ad’s tags ride on to Levuche’s links on Levuche’s own listed pages only (app#269)', async () => {
+  await liveSite('ws-ad-tags', 'xmas-ads');
+  await liveSite('ws-ad-tags-other', 'not-listed');
+  const cache = memoryCache();
+  const listed = { ...env, AD_TAGS_SITES: 'xmas-ads' };
+  const at = (url: string, headers: Record<string, string> = {}) =>
+    serve(
+      visitor(url, { headers: { 'User-Agent': IPHONE, ...headers } }),
+      listed,
+      toLevuche,
+      cache
+    );
+
+  // A plain visit is the kept page, untouched.
+  const plain = await at('https://xmas-ads.levuche.page/');
+  assert.doesNotMatch(await plain.text(), /fbclid|utm_/);
+  const etag = plain.headers.get('ETag');
+  assert.ok(etag);
+
+  // A visit from an ad gets its tags on the app link, from the kept copy,
+  // never kept itself and never answered with a 304.
+  const ad = await at(
+    'https://xmas-ads.levuche.page/?utm_source=facebook&utm_campaign=christmas26&fbclid=IwAR0abc',
+    { 'If-None-Match': etag! }
+  );
+  assert.equal(ad.status, 200);
+  assert.equal(ad.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(ad.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(ad.headers.get('ETag'), null);
+  const adHtml = await ad.text();
+  assert.ok(
+    adHtml.includes(
+      'href="https://app.levuche.com/new?look=fresh&amp;utm_source=facebook&amp;utm_campaign=christmas26&amp;fbclid=IwAR0abc&amp;utm_content=home"'
+    ),
+    adHtml
+  );
+  assert.doesNotMatch(adHtml, /shop\.example[^"]*(fbclid|utm_)/);
+
+  // The kept copy stays clean for the next visitor.
+  const later = await at('https://xmas-ads.levuche.page/');
+  assert.doesNotMatch(await later.text(), /fbclid|utm_/);
+
+  // A site that isn't listed never carries anything.
+  const other = await serve(
+    visitor(
+      'https://not-listed.levuche.page/?fbclid=IwAR0abc&utm_source=facebook',
+      { headers: { 'User-Agent': IPHONE } }
+    ),
+    listed,
+    toLevuche,
+    cache
+  );
+  assert.doesNotMatch(await other.text(), /fbclid|utm_/);
+  assert.ok(other.headers.get('ETag'));
+});
+
 /** A live site whose home page has a form section, and that section's id. */
 async function formSite(
   handle: string,
@@ -2314,13 +2372,14 @@ async function sellingSite(
   legal: Record<string, string> = {
     terms: 'https://sam.example/terms',
     refund: 'https://sam.example/refund',
-  }
+  },
+  type: 'featured-pack' | 'pack-row' = 'featured-pack'
 ) {
   const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
   const site = await store.create(handle, [
     ...starterBlocks(handle),
     {
-      type: 'featured-pack',
+      type,
       props: {
         title: 'Wallpapers',
         sell: { itemId: ITEM_ID, variantId: 'default', priceId: 'p1' },
@@ -2330,9 +2389,9 @@ async function sellingSite(
   assert.ok(site);
   const row = await env.DB.prepare(
     `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
-     WHERE p.site_id = ?1 AND b.type = 'featured-pack'`
+     WHERE p.site_id = ?1 AND b.type = ?2`
   )
-    .bind(site.id)
+    .bind(site.id, type)
     .first<{ id: string }>();
   assert.ok(row);
   const confirmation = crypto.randomUUID();
@@ -2356,12 +2415,78 @@ async function sellingSite(
   return { store, site, blockId: row.id };
 }
 
+/** Made up: a tip's least, suggested and most, in cents (#361). */
+const TIP_PRICE = { minimum: 300, suggested: 500, maximum: 5000 };
+
+/** A live page with a Tip jar on sale at TIP_PRICE (#361). */
+async function tipSite(handle: string) {
+  const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
+  const site = await store.create(handle, [
+    ...starterBlocks(handle),
+    {
+      type: 'tip-jar',
+      props: {
+        title: 'Support me',
+        amounts: [500, 1000, 200],
+        sell: { itemId: ITEM_ID, variantId: 'default', priceId: 'p1' },
+      },
+    },
+  ]);
+  assert.ok(site);
+  const row = await env.DB.prepare(
+    `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
+     WHERE p.site_id = ?1 AND b.type = 'tip-jar'`
+  )
+    .bind(site.id)
+    .first<{ id: string }>();
+  assert.ok(row);
+  const confirmation = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, price_mode, minimum, suggested, maximum)
+       VALUES (?1, ?2, ?3, ?4, 'default', 'p1', ?6, 'usd', 'tip',
+       ?5, 't1', 'user-1', 'pwyw', ?6, ?7, ?8)`
+    ).bind(
+      confirmation,
+      site.id,
+      row.id,
+      ITEM_ID,
+      'a'.repeat(64),
+      TIP_PRICE.minimum,
+      TIP_PRICE.suggested,
+      TIP_PRICE.maximum
+    ),
+    env.DB.prepare(
+      'UPDATE sites SET selling_allowed = 1, legal = ?2 WHERE id = ?1'
+    ).bind(
+      site.id,
+      JSON.stringify({
+        terms: 'https://sam.example/terms',
+        refund: 'https://sam.example/refund',
+      })
+    ),
+  ]);
+  assert.equal(
+    await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
+    1
+  );
+  return { site, blockId: row.id };
+}
+
 /** Buildbase as the buy page asks it: what it answers, and every call. */
 function standInBuildbase() {
   const calls: { path: string; body: unknown; auth: string | null }[] = [];
   const now = {
     amount: 1200,
+    /** A tip (#361): typeKey tip at a made-up pay what you want price. */
+    tip: false,
     stock: 5 as number | null,
+    /** What the key's exchange answers: 200, or a failure. */
+    exchange: 200,
+    /** What reading the item answers, in turn; then 200 for good. */
+    itemStatuses: [] as number[],
     checkout: (): { status: number; body: unknown } => ({
       status: 200,
       body: {
@@ -2383,12 +2508,19 @@ function standInBuildbase() {
         headers: { 'Content-Type': 'application/json' },
       });
     if (url.pathname === '/api/v1/public/token/exchange')
-      return json(200, { sessionId: 's1', expiresIn: 3600 });
+      return now.exchange === 200
+        ? json(200, { sessionId: 's1', expiresIn: 3600 })
+        : json(now.exchange, { code: 'FAILED' });
+    const itemStatus =
+      url.pathname === `/api/v1/public/items/${ITEM_ID}`
+        ? (now.itemStatuses.shift() ?? 200)
+        : 200;
+    if (itemStatus !== 200) return json(itemStatus, { code: 'FAILED' });
     if (url.pathname === `/api/v1/public/items/${ITEM_ID}`)
       return json(200, {
         _id: ITEM_ID,
         title: 'Wallpapers',
-        typeKey: 'download',
+        typeKey: now.tip ? 'tip' : 'download',
         status: 'published',
         seller: {
           subject: { type: 'workspace', id: 'ws' },
@@ -2399,7 +2531,21 @@ function standInBuildbase() {
           {
             id: 'default',
             prices: [
-              { id: 'p1', currency: 'usd', mode: 'fixed', amount: now.amount },
+              now.tip
+                ? {
+                    id: 'p1',
+                    currency: 'usd',
+                    mode: 'pwyw',
+                    minimum: TIP_PRICE.minimum,
+                    suggested: TIP_PRICE.suggested,
+                    maximum: TIP_PRICE.maximum,
+                  }
+                : {
+                    id: 'p1',
+                    currency: 'usd',
+                    mode: 'fixed',
+                    amount: now.amount,
+                  },
             ],
             stock:
               now.stock === null
@@ -2461,7 +2607,8 @@ const press = (
   fields: Record<string, string>,
   origin = new URL(address).origin,
   country = 'US',
-  ip: string | null = '203.0.113.9'
+  ip: string | null = '203.0.113.9',
+  worker: SitesEnv = buyEnv()
 ) =>
   serve(
     buyer(
@@ -2477,7 +2624,7 @@ const press = (
       },
       country
     ),
-    buyEnv(),
+    worker,
     renderer
   );
 
@@ -2818,6 +2965,338 @@ test('with selling switched off, the buy page asks Buildbase nothing (#190)', as
     await killSwitch(false);
     bb.restore();
   }
+});
+
+test('the page’s own switch off: its buy page takes no orders and asks Buildbase nothing', async () => {
+  const { blockId, site } = await sellingSite('buypageoff');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    await env.DB.prepare('UPDATE sites SET selling_allowed = 0 WHERE id = ?1')
+      .bind(site.id)
+      .run();
+    const at = `https://buypageoff.levuche.page/buy/${blockId}`;
+    assert.equal(
+      (await buyView(await serve(buyer(at), buyEnv(), renderer))).state,
+      'not-taking-orders'
+    );
+    const pressed = await press(at, { name: 'A', email: 'a@example.com' });
+    assert.equal((await buyView(pressed)).state, 'not-taking-orders');
+    assert.equal(bb.calls.length, 0);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('Buildbase failing: the buy page says busy, retries a lost session once, and a gone item is not on sale', async () => {
+  const { blockId } = await sellingSite('buyfails');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  forgetBuyReads();
+  try {
+    const at = `https://buyfails.levuche.page/buy/${blockId}`;
+    const visit = () => serve(buyer(at), buyEnv(), renderer);
+
+    // The key's exchange fails: busy, 503, never "not on sale".
+    bb.now.exchange = 500;
+    let answer = await visit();
+    assert.equal(answer.status, 503);
+    assert.equal((await buyView(answer)).state, 'busy');
+    bb.now.exchange = 200;
+
+    // Reading the item fails: busy too.
+    bb.now.itemStatuses = [502];
+    answer = await visit();
+    assert.equal(answer.status, 503);
+    assert.equal((await buyView(answer)).state, 'busy');
+
+    // A session that ended early is exchanged again once, and the page opens.
+    const exchangesBefore = bb.calls.filter((one) =>
+      one.path.endsWith('/token/exchange')
+    ).length;
+    bb.now.itemStatuses = [401];
+    answer = await visit();
+    assert.equal(answer.status, 200);
+    assert.equal((await buyView(answer)).state, 'open');
+    assert.equal(
+      bb.calls.filter((one) => one.path.endsWith('/token/exchange')).length,
+      exchangesBefore + 1
+    );
+
+    // An item Buildbase no longer has is no longer on sale.
+    bb.now.itemStatuses = [404];
+    answer = await visit();
+    assert.notEqual((await buyView(answer)).state, 'open');
+    assert.equal(bb.checkouts().length, 0);
+  } finally {
+    bb.restore();
+    forgetBuyReads();
+    await killSwitch(false);
+  }
+});
+
+test('a product in a list sells like a featured product: buy link, page and checkout', async () => {
+  const { blockId } = await sellingSite(
+    'buyrow',
+    {
+      terms: 'https://sam.example/terms',
+      refund: 'https://sam.example/refund',
+    },
+    'pack-row'
+  );
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  try {
+    const live = await serve(
+      new Request('https://buyrow.levuche.page/'),
+      buyEnv(),
+      renderer
+    );
+    assert.match(await live.text(), new RegExp(`"buyHref":"/buy/${blockId}"`));
+    const at = `https://buyrow.levuche.page/buy/${blockId}`;
+    const view = await buyView(await serve(buyer(at), buyEnv(), renderer));
+    assert.equal(view.state, 'open');
+    assert.equal(view.price?.amount, 1200);
+    const pressed = await press(at, { name: 'A', email: 'a@example.com' });
+    assert.equal(pressed.status, 303);
+    assert.match(
+      pressed.headers.get('Location') ?? '',
+      /^https:\/\/checkout\.stripe\.com\//
+    );
+    assert.equal(bb.checkouts().length, 1);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('a tip (#361): ?amount= only prefills, the press checks it again, and the message is kept once the checkout starts', async () => {
+  const { site, blockId } = await tipSite('buytip');
+  const bb = standInBuildbase();
+  bb.now.tip = true;
+  const order = 'e'.repeat(24);
+  bb.now.checkout = () => ({
+    status: 200,
+    body: {
+      order: { _id: order },
+      url: 'https://checkout.stripe.com/c/pay/cs_test_tip',
+      token: 'tok',
+    },
+  });
+  await killSwitch(true);
+  const kept = async () =>
+    (
+      await env.DB.prepare(
+        'SELECT order_id AS orderId, message FROM tip_messages WHERE site_id = ?1'
+      )
+        .bind(site.id)
+        .all<{ orderId: string; message: string }>()
+    ).results;
+  try {
+    // The live page knows the most too, so it links only amounts within.
+    const live = await serve(
+      new Request('https://buytip.levuche.page/'),
+      buyEnv(),
+      renderer
+    );
+    assert.match(await live.text(), /"maximum":5000/);
+
+    const at = `https://buytip.levuche.page/buy/${blockId}`;
+    type TipView = {
+      state: string;
+      tip?: boolean;
+      values?: { amount?: string; message?: string };
+      invalid?: { amount?: string; message?: boolean };
+    };
+    const look = async (address: string) =>
+      (await buyView(
+        await serve(buyer(address), buyEnv(), renderer)
+      )) as unknown as TipView;
+    const prefilled = await look(`${at}?amount=500`);
+    assert.equal(prefilled.state, 'open');
+    assert.equal(prefilled.tip, true);
+    assert.equal(prefilled.values?.amount, '5.00');
+    // Under the least, or not minor units: the box starts empty.
+    for (const asked of ['200', '5.00', 'x'])
+      assert.equal(
+        (await look(`${at}?amount=${asked}`)).values?.amount,
+        undefined,
+        asked
+      );
+    assert.equal(bb.checkouts().length, 0);
+
+    // Under the least: the form again, nothing started, nothing kept.
+    const low = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '2.00',
+      'q.message': 'Hi',
+    });
+    assert.equal(low.status, 422);
+    const lowView = (await buyView(low)) as unknown as TipView;
+    assert.equal(lowView.invalid?.amount, 'too-low');
+    assert.equal(lowView.values?.message, 'Hi');
+    // A message past 300 characters: the same.
+    const long = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      'q.message': 'x'.repeat(301),
+    });
+    assert.equal(long.status, 422);
+    assert.equal(
+      ((await buyView(long)) as unknown as TipView).invalid?.message,
+      true
+    );
+    assert.equal(bb.checkouts().length, 0);
+    assert.deepEqual(await kept(), []);
+    // A refused press never reads the item afresh: with the cache on, the
+    // look fills it and the empty press reads nothing more from Buildbase.
+    const cached: SitesEnv = { ...buyEnv(), BUY_ITEM_CACHE_SECONDS: '60' };
+    const itemReads = () =>
+      bb.calls.filter((one) => one.path.startsWith('/api/v1/public/items/'))
+        .length;
+    await serve(buyer(at), cached, renderer);
+    const readsBefore = itemReads();
+    const empty = await press(
+      at,
+      { name: '', email: '', amount: '' },
+      undefined,
+      undefined,
+      undefined,
+      cached
+    );
+    assert.equal(empty.status, 422);
+    assert.equal(itemReads(), readsBefore);
+
+    // A checkout that answers an address buyers may not be sent to keeps
+    // no message: the fan never reached a payment.
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: 'd'.repeat(24) },
+        url: 'https://elsewhere.example/pay',
+        token: 'tok',
+      },
+    });
+    const stray = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      'q.message': 'Hi',
+    });
+    assert.equal(stray.status, 502);
+    assert.deepEqual(await kept(), []);
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: order },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_tip',
+        token: 'tok',
+      },
+    });
+
+    // A tip that fits: Buildbase gets the amount, never the message, which
+    // is kept by order id once the checkout started.
+    const sent = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      'q.message': '  Thanks for the songs  ',
+    });
+    assert.equal(sent.status, 303);
+    assert.equal(bb.checkouts().length, 2);
+    const body = bb.checkouts()[1].body as Record<string, unknown>;
+    assert.equal(body.amount, 500);
+    assert.doesNotMatch(JSON.stringify(body), /songs/);
+    assert.deepEqual(await kept(), [
+      { orderId: order, message: 'Thanks for the songs' },
+    ]);
+
+    // A tip with no message keeps none.
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: 'f'.repeat(24) },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_tip2',
+        token: 'tok',
+      },
+    });
+    const quiet = await press(at, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '10.00',
+    });
+    assert.equal(quiet.status, 303);
+    assert.equal((await kept()).length, 1);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('the check after a deploy says whether selling is set up, as yes or no only (#772)', async () => {
+  const health = async (
+    worker: SitesEnv,
+    address = 'https://levuche.page/_health'
+  ) => {
+    const response = await serve(new Request(address), worker, renderer);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const text = await response.text();
+    // Never a setting's value.
+    assert.doesNotMatch(text, /secret|org1|stripe|bb\.test/);
+    return JSON.parse(text) as Record<string, unknown>;
+  };
+  await killSwitch(true);
+  try {
+    assert.deepEqual(await health(buyEnv()), {
+      selling: true,
+      checkoutHosts: true,
+      buildbaseKey: true,
+      claimLimiter: false,
+      killSwitch: true,
+      ready: true,
+    });
+    // The dev host answers it too.
+    assert.equal(
+      (
+        await health(
+          { ...buyEnv(), SITES_PATH_HOST: 'sites-dev.levuche.com' },
+          'https://sites-dev.levuche.com/_health'
+        )
+      ).ready,
+      true
+    );
+  } finally {
+    await killSwitch(false);
+  }
+  // Each missing setting is named, and the kill switch is only reported.
+  assert.deepEqual(await health({ ...buyEnv(), CHECKOUT_HOSTS: '' }), {
+    selling: true,
+    checkoutHosts: false,
+    buildbaseKey: true,
+    claimLimiter: false,
+    killSwitch: false,
+    ready: false,
+  });
+  assert.equal(
+    (await health({ ...buyEnv(), BUILDBASE_API_TOKEN: undefined }))
+      .buildbaseKey,
+    false
+  );
+  assert.equal(
+    (await health({ ...buyEnv(), SELLING: undefined })).ready,
+    false
+  );
+  // A creator's page keeps the address for itself.
+  const own = await serve(
+    new Request('https://buysam.levuche.page/_health'),
+    buyEnv(),
+    renderer
+  );
+  assert.doesNotMatch(own.headers.get('Content-Type') ?? '', /json/);
 });
 
 const ORDER_ID = 'a'.repeat(24);

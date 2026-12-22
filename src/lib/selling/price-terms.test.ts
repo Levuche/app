@@ -8,7 +8,9 @@ import {
   amountTyped,
   buyAmount,
   cardFor,
+  FREE_CLAIMS,
   minorDigits,
+  modeOf,
   PAY_WHAT_YOU_WANT,
   priceTerms,
   priceWords,
@@ -16,7 +18,10 @@ import {
   typedAmount,
 } from './price-terms.ts';
 
-const WORDS = { payWhatYouWant: (least: string) => `PWYW from ${least}` };
+const WORDS = {
+  payWhatYouWant: (least: string) => `PWYW from ${least}`,
+  free: 'Free',
+};
 const PWYW = readLivePrice({
   id: 'p2',
   currency: 'usd',
@@ -55,7 +60,7 @@ test("Buildbase's prices are read by mode", () => {
   assert.equal(readLivePrice(null).id, '');
 });
 
-test('a page sells a fixed price above 0, never a free one', () => {
+test('a page sells a fixed price above 0; a free price is a free claim (#365)', () => {
   assert.deepEqual(priceTerms({ id: 'p', currency: 'usd', amount: 1200 }), {
     priceMode: 'fixed',
     amount: 1200,
@@ -65,11 +70,39 @@ test('a page sells a fixed price above 0, never a free one', () => {
   });
   assert.equal(priceTerms({ id: 'p', currency: 'usd', amount: 0 }), null);
   assert.equal(priceTerms({ id: 'p', currency: 'usd', amount: null }), null);
-  assert.equal(
-    priceTerms({ id: 'p', currency: 'usd', amount: null, mode: 'free' }),
-    null
-  );
+  const free = {
+    id: 'p',
+    currency: 'usd',
+    amount: null,
+    mode: 'free' as const,
+  };
+  assert.deepEqual(priceTerms(free), {
+    priceMode: 'free',
+    amount: 0,
+    minimum: null,
+    suggested: null,
+    maximum: null,
+  });
+  assert.equal(FREE_CLAIMS, true);
+  // Switched off, a free price is one no page can sell.
+  assert.equal(priceTerms(free, true, false), null);
   assert.equal(priceTerms({ id: '', currency: 'usd', amount: 1200 }), null);
+});
+
+test('a free claim reads as Free, takes only 0, and has no amount box', () => {
+  const card = {
+    ...priceTerms({ id: 'p', currency: 'usd', amount: null, mode: 'free' })!,
+    currency: 'usd',
+  };
+  assert.equal(priceWords(card, WORDS), 'Free');
+  assert.equal(amountFits(card, 0), 'fits');
+  assert.equal(amountFits(card, 1), 'too-high');
+  assert.equal(buyAmount(card), undefined);
+  // A press kept as fixed at 0 (storedMode) reads back as a free claim.
+  assert.equal(modeOf({ priceMode: 'fixed', amount: 0 }), 'free');
+  assert.equal(modeOf({ amount: 0 }), 'free');
+  assert.equal(modeOf({ priceMode: 'fixed', amount: 1 }), 'fixed');
+  assert.equal(modeOf({ priceMode: 'pwyw', amount: 0 }), 'pwyw');
 });
 
 test('pages sell pay what you want since the buy page’s amount box', () => {

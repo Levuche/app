@@ -81,6 +81,15 @@ test('a draft that needs a fix is listed, with a link to the block', async ({
   ).toBeVisible();
   await expect(page.locator('[data-needs-fix]')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  // A small look at the draft sits beside it on a wide screen, as on Home
+  // (#686): the page they're about to put live, on a phone.
+  const preview = page.locator('[data-publish-preview]');
+  await expect(preview.locator('[data-block="creator-header"]')).toContainText(
+    'Not ready'
+  );
+  await expect(preview).toBeVisible({
+    visible: (page.viewportSize()?.width ?? 0) >= 1280,
+  });
   await expectNoA11yViolations(page);
 
   await page.getByRole('link', { name: 'Fix links' }).click();
@@ -305,7 +314,9 @@ test('publishing makes a version live, and an older one can go live again', asyn
     'Version 2 is live.'
   );
   await page.goto(`/sites/${id}/settings?open=versions`);
-  await page.getByRole('button', { name: 'Go back to version 1' }).click();
+  await page
+    .getByRole('button', { name: 'Go back to this one, version 1' })
+    .click();
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 1 is live again.'
   );
@@ -341,6 +352,13 @@ test('the private preview link shows the draft until it is turned off', async ({
     'Sneak peek'
   );
   await expectNoA11yViolations(visitor);
+  // Every page under the link is as private: no cache, no referrer.
+  for (const address of [url, `${url}/no-such-page`]) {
+    const headers = (await visitor.request.get(address)).headers();
+    expect(headers['cache-control']).toContain('no-store');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+    expect(headers['x-robots-tag']).toContain('noindex');
+  }
 
   await page.getByRole('button', { name: 'Turn off the private link' }).click();
   await expect(page.getByRole('status').first()).toHaveText(
@@ -1091,4 +1109,36 @@ test('a slow discard of one line is sent once, and one that never arrives change
   await page.unrouteAll({ behavior: 'wait' });
   await expect(whatChanged(page).getByRole('listitem')).toHaveCount(1);
   await expect(changeLine(page, 'Profile')).toBeVisible();
+});
+
+// An example's made-up links and sample pictures (#583): Publish lists the
+// sections that still hold them, and publishing still works.
+test('a section still holding an example link is listed, and publishing still works', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Left from an example');
+  await removeEmptyBlocks(page, id);
+  await markPaid(request, id);
+  await addText(page, id, 'Book a call at https://example.com/book');
+
+  await page.goto(`/sites/${id}/publish`);
+  const leftovers = page.locator('[data-example-leftovers]');
+  await expect(
+    leftovers.getByRole('heading', { name: 'Still from an example' })
+  ).toBeVisible();
+  await expect(leftovers.locator('[data-example-leftover]')).toHaveCount(1);
+  await expect(leftovers).toContainText(
+    'It still links to a made-up example address.'
+  );
+  await expectNoA11yViolations(page);
+
+  // Change opens that section in the editor.
+  await leftovers.getByRole('link', { name: /^Change / }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/edit\\?block=`));
+
+  // It's a warning, not a fix: the page still publishes.
+  await publish(page, id);
+  await expect(page.getByRole('status').first()).toBeVisible();
 });

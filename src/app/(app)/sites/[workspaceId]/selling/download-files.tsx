@@ -11,7 +11,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buttonClasses } from '@/lib/button';
 import {
-  DOWNLOAD_TYPE,
   downloadProducts,
   type DownloadProduct,
   filesSeriesOf,
@@ -28,7 +27,7 @@ const hint = 'text-lv-text-2 text-app-small m-0';
 /*
  * Files buyers download (#779): beside Buildbase's product form, whose
  * "What a buyer gets" has no files, a row for each of the page's
- * downloads. Opening one reads the product as its seller sees it; one
+ * downloads and free downloads. Opening one reads the product as its seller sees it; one
  * without files is given a `file` benefit named after it (withFiles),
  * then Buildbase's own files screen (SellerFiles) uploads files into a
  * release of that series and publishes it. The order page already hands
@@ -45,8 +44,8 @@ export function DownloadFiles({
   workspaceId: string;
   canManage: boolean;
 }) {
+  // Downloads and free downloads (downloadProducts keeps only those).
   const { items, loading, error, refetch } = useSellerItems(workspaceId, {
-    typeKey: DOWNLOAD_TYPE,
     limit: 50,
   });
   const products = downloadProducts(items);

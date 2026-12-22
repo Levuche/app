@@ -9,8 +9,14 @@ import { readDesign } from '@/lib/design';
 import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
-import { newestPolicies, privacyPolicyLink } from '@/lib/policy-pins';
+import {
+  formPrivacyLink,
+  newestPolicies,
+  privacyPolicyLink,
+} from '@/lib/policy-pins';
+import { site } from '@/lib/site';
 import { database } from '@/lib/sites';
+import { pagePictureSizes } from '@/lib/sized-pictures';
 
 type Props = {
   params: Promise<{ token: string }>;
@@ -54,12 +60,20 @@ export default async function DraftPreview({ params, searchParams }: Props) {
   const found = await draftByPreviewToken(db, token);
   const home = found?.draft.pages.find((page) => page.path === '');
   if (!found || !home) notFound();
-  const policies = await newestPolicies(db, found.siteId);
-  // The creator's Privacy policy, under each form and sign-up (#10).
-  const privacy = privacyPolicyLink(
-    policies,
-    legalLinks(found.draft.legal, isSafeHref),
-    `/draft/${token}`
+  const [policies, pictures] = await Promise.all([
+    newestPolicies(db, found.siteId),
+    // Each uploaded picture's size and smaller copies, as live (#1202).
+    pagePictureSizes(db, home.blocks),
+  ]);
+  // The creator's Privacy policy, under each form and sign-up (#10), or
+  // Levuche's when they have none (#662).
+  const privacy = formPrivacyLink(
+    privacyPolicyLink(
+      policies,
+      legalLinks(found.draft.legal, isSafeHref),
+      `/draft/${token}`
+    ),
+    site.websiteUrl
   );
 
   return (
@@ -75,11 +89,13 @@ export default async function DraftPreview({ params, searchParams }: Props) {
           forVisitors: true,
           states,
           privacy,
+          pictures,
         })}
         overlays={pageOverlaySheets(home.blocks, {
           forVisitors: true,
           states,
           privacy,
+          pictures,
         })}
         frame={home.frame}
         theme={pageTheme(readDesign(found.draft.theme), home.blocks)}

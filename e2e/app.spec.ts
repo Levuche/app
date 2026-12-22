@@ -46,6 +46,31 @@ test('any other page asks a signed-out visitor to sign in, with a 401', async ({
   ).toBeVisible();
 });
 
+test('the app can be added to a phone’s home screen (#695)', async ({
+  page,
+  request,
+}) => {
+  // Read signed out: a browser asks for the manifest with no cookies.
+  await page.goto('/');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+    'href',
+    '/site.webmanifest'
+  );
+  const manifest = await request.get('/site.webmanifest');
+  expect(manifest.status()).toBe(200);
+  const { name, icons } = (await manifest.json()) as {
+    name: string;
+    icons: { src: string }[];
+  };
+  expect(name).toBe('Levuche');
+  expect(icons).toHaveLength(4);
+  for (const icon of icons) {
+    const picture = await request.get(icon.src);
+    expect(picture.status(), icon.src).toBe(200);
+    expect(picture.headers()['content-type']).toBe('image/png');
+  }
+});
+
 test('an unknown page shows the 404 page', async ({ page }) => {
   const response = await page.goto('/no-such-page');
   expect(response?.status()).toBe(404);

@@ -8,8 +8,12 @@ import { sellerTermsHref } from '@/lib/selling/decisions';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
 import type { SaleCardView } from '@/lib/selling/sale-card';
-import type { SaleCardMissing } from '@/lib/selling/sale-card-load';
+import type {
+  SaleCardLoaded,
+  SaleCardMissing,
+} from '@/lib/selling/sale-card-load';
 import { site } from '@/lib/site';
+import { TIP_TYPE } from '@/lib/selling/tips';
 import { readSaleCard } from './actions';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
@@ -24,12 +28,23 @@ const MISSING: Record<SaleCardMissing, string> = {
   'cant-check': WORDS.missing.cantCheck,
   'no-fees': WORDS.missing.noFees,
   'no-terms': WORDS.missing.noTerms,
+  'tip-amounts': WORDS.missing.tipAmounts,
 };
 
 type Read =
   | { state: 'loading' }
   | { state: 'missing'; message: string }
   | { state: 'card'; card: SaleCardView };
+
+/** readSaleCard's answer, as the card shows it. */
+export type SaleCardAnswer = SaleCardLoaded | { error: string };
+
+function cardRead(answer: SaleCardAnswer): Read {
+  if ('ok' in answer) return { state: 'card', card: answer.ok };
+  if ('missing' in answer)
+    return { state: 'missing', message: MISSING[answer.missing] };
+  return { state: 'missing', message: answer.error };
+}
 
 /**
  * A selling section's sale card (#189, SaleCardFlow version B), under its
@@ -45,10 +60,16 @@ export function SaleCard({
   blockId,
   picked,
   canSell,
+  initial,
   onPutOnSale,
 }: {
   workspaceId: string;
   blockId: string;
+  /**
+   * The card as SellingPanel read it with the product list, for the
+   * product picked then (#1280): shown at once, with no read of its own.
+   */
+  initial?: SaleCardAnswer;
   /**
    * The item the section sells. The editor keys the card by it, so a new
    * pick starts a fresh card: read again, box unticked.
@@ -62,21 +83,20 @@ export function SaleCard({
   onPutOnSale?: () => void;
 }) {
   const id = useId();
-  const [read, setRead] = useState<Read>({ state: 'loading' });
+  const [read, setRead] = useState<Read>(() =>
+    initial ? cardRead(initial) : { state: 'loading' }
+  );
+  // Read here only when the panel didn't: after a new pick.
+  const [readOwn] = useState(!initial);
   const [ticked, setTicked] = useState(false);
   const [pressing, setPressing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!canSell || !picked) return;
+    if (!canSell || !picked || !readOwn) return;
     let open = true;
     readSaleCard(workspaceId, blockId)
-      .then((answer): Read => {
-        if ('ok' in answer) return { state: 'card', card: answer.ok };
-        if ('missing' in answer)
-          return { state: 'missing', message: MISSING[answer.missing] };
-        return { state: 'missing', message: answer.error };
-      })
+      .then(cardRead)
       .catch((): Read => ({
         state: 'missing',
         message: WORDS.missing.cantCheck,
@@ -87,14 +107,14 @@ export function SaleCard({
     return () => {
       open = false;
     };
-  }, [canSell, picked, workspaceId, blockId]);
+  }, [canSell, picked, workspaceId, blockId, readOwn]);
 
   if (!canSell || !picked) return null;
 
   if (read.state === 'loading')
     return (
       <p className={hint} role="status" data-sale-card="loading">
-        {WORDS.picker.loading}
+        {WORDS.cardLoading}
       </p>
     );
 
@@ -108,6 +128,10 @@ export function SaleCard({
   const { card } = read;
   const price = priceWords(card.shown.card, CREATOR_SELLING_WORDS.price);
   const pwyw = card.shown.card.priceMode === 'pwyw';
+  // A tip (#361): its own facts and Seller terms heading.
+  const tip = card.shown.card.typeKey === TIP_TYPE;
+  // A Free download (#365): "Free. No fee." in place of the four lines.
+  const free = card.shown.card.priceMode === 'free';
   const labels = {
     buyerPays: SPLIT.buyerPays,
     fee: SPLIT.levucheFee(card.feePercent),
@@ -117,10 +141,17 @@ export function SaleCard({
   };
   const stale = card.state === 'stale';
   const confirmed = card.state === 'confirmed';
-  const small = WORDS.smallPrint(card.feePercent);
+  const small = free
+    ? WORDS.free.smallPrint
+    : WORDS.smallPrint(card.feePercent);
   // The Creator rules are part of the Seller terms (plan section 7); the
-  // link opens the section for what this card sells (#189).
-  const termsHref = sellerTermsHref(site.websiteUrl, card.shown.card.typeKey);
+  // link opens the section for what this card sells (#189), `#free` for a
+  // free claim (#365).
+  const termsHref = sellerTermsHref(
+    site.websiteUrl,
+    card.shown.card.typeKey,
+    card.shown.card.priceMode
+  );
 
   const press = async () => {
     if (!ticked || pressing) return;
@@ -183,7 +214,7 @@ export function SaleCard({
           {WORDS.howItSplits}
         </summary>
         <div className="mt-2 flex flex-col gap-2">
-          <SaleSplit split={{ ...card.split, free: false }} labels={labels} />
+          <SaleSplit split={{ ...card.split, free }} labels={labels} />
           {pwyw && card.suggestedSplit && card.shown.card.suggested ? (
             <>
               <p className={hint} data-sale-card-split="suggested">
@@ -200,7 +231,7 @@ export function SaleCard({
               />
             </>
           ) : null}
-          <p className={hint}>{SPLIT.payout}</p>
+          {free ? null : <p className={hint}>{SPLIT.payout}</p>}
         </div>
       </details>
       <a
@@ -215,8 +246,20 @@ export function SaleCard({
         <p className={hint}>{WORDS.confirmAgain}</p>
       ) : (
         <>
-          <p className="m-0 font-semibold">{WORDS.termsHeading}</p>
-          <p className={hint}>{WORDS.downloadFacts}</p>
+          <p className="m-0 font-semibold">
+            {free
+              ? WORDS.free.termsHeading
+              : tip
+                ? WORDS.tipTermsHeading
+                : WORDS.termsHeading}
+          </p>
+          <p className={hint}>
+            {free
+              ? WORDS.free.facts
+              : tip
+                ? WORDS.tipFacts
+                : WORDS.downloadFacts}
+          </p>
           <p className={hint}>
             {small.before}{' '}
             <a href={termsHref} target="_blank" rel="noopener" className={link}>

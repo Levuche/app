@@ -52,6 +52,7 @@ import {
   type PageProduct,
   pickedItem,
   pickedPrice,
+  PRODUCT_CURRENCY_SHOWN,
   PRODUCT_PRICE_SHOWN,
   productItem,
 } from '@/lib/selling/products';
@@ -59,6 +60,7 @@ import { priceWords } from '@/lib/selling/price-terms';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { LiveItem } from '@/lib/selling/gates';
 import { ClipUploads, PictureUploads } from '@/components/settings-fields';
+import { MoneyFields, type MoneySettings } from '@/components/settings/money';
 import { control } from '@/components/settings/parts';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
 import { Sheet } from '@/components/sheet';
@@ -79,6 +81,7 @@ import type { ShareLinkRead } from '@/lib/share-link-read';
 import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
+import { TIP_JAR } from '@/lib/selling/tips';
 import {
   ARRANGE_SCREENS,
   nudge,
@@ -126,8 +129,7 @@ import {
   saveBlock,
   saveLayout,
 } from './actions';
-import { ProductPicker } from './product-picker';
-import { SaleCard } from './sale-card';
+import { SellingPanel } from './selling-panel';
 import { useDesignSave, useFrameSave } from './use-page-saves';
 import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { publishSite } from '../publish/actions';
@@ -239,7 +241,7 @@ const SIZE_NAMES = {
 /**
  * The screen the page's grid is drawn for at `width` px: the grid picks by
  * its own width (ui's GRID_BREAKPOINTS, in rem), not by the preview's
- * screen button, so a "Computer" preview squeezed under 896 px shows, and
+ * screen button, so a "Computer" preview squeezed under 1024 px shows, and
  * must arrange, the tablet's places.
  */
 function gridScreenAt(width: number): ArrangeScreen {
@@ -989,22 +991,22 @@ export function PageEditor({
     props?: Record<string, unknown>,
     copy = false
   ): Promise<Block | null> => {
-    const block = await run(addBlock(workspaceId, pageId, type));
-    if (!block) return null;
-    send('block_added', { type });
-    seen(block);
-    if (after) added.current.set(block.id, { after, copy });
-    const made = props ? { ...block, props } : block;
     const at = after ? blocks.findIndex((b) => b.id === after) + 1 : -1;
+    // One save: added, filled in and in its place, or not at all (#1184).
+    const made = await run(
+      addBlock(workspaceId, pageId, type, props, at > 0 ? at : undefined)
+    );
+    if (!made) return null;
+    send('block_added', { type });
+    seen(made);
+    if (after) added.current.set(made.id, { after, copy });
     setBlocks((all) => {
       if (at <= 0) return [...all, made];
       const next = [...all];
       next.splice(at, 0, made);
       return next;
     });
-    setSelected(block.id);
-    if (props) await saveProps(block.id, type, props);
-    if (at > 0) await run(moveBlock(workspaceId, block.id, at));
+    setSelected(made.id);
     return made;
   };
 
@@ -1362,19 +1364,25 @@ export function PageEditor({
   /** Puts a removed section back where it was, with what it said. */
   const restore = async (gone: { block: Block; at: number }) => {
     setPasted(null);
-    const block = await run(addBlock(workspaceId, pageId, gone.block.type));
-    if (!block) return;
-    seen(block);
-    const made = { ...block, props: gone.block.props };
     const at = Math.min(gone.at, blocks.length);
+    // One save: back with what it said and where it was, or not at all (#1184).
+    const made = await run(
+      addBlock(
+        workspaceId,
+        pageId,
+        gone.block.type,
+        gone.block.props,
+        at < blocks.length ? at : undefined
+      )
+    );
+    if (!made) return;
+    seen(made);
     setBlocks((all) => {
       const next = [...all];
       next.splice(Math.min(at, next.length), 0, made);
       return next;
     });
-    setSelected(block.id);
-    await saveProps(block.id, made.type, made.props);
-    if (at < blocks.length) await run(moveBlock(workspaceId, block.id, at));
+    setSelected(made.id);
   };
 
   // A pasted block removed some other way has nothing left to undo.
@@ -1613,10 +1621,34 @@ export function PageEditor({
               price,
               CREATOR_SELLING_WORDS.price
             ),
+            // A Tip jar's amounts are minor units of this (#361).
+            [PRODUCT_CURRENCY_SHOWN]: price.currency.toUpperCase(),
           },
         }
       : block;
   });
+
+  /**
+   * A Tip jar's Amounts are typed as fans read them, in the picked
+   * product's currency, and saved in its smallest unit (#1280).
+   */
+  const moneyFor = (block: Block): MoneySettings | null => {
+    if (block.type !== TIP_JAR) return null;
+    const itemId = pickedItem(block.props);
+    const price = itemId
+      ? pickedPrice(
+          block.props,
+          productsPicked[itemId] ?? publishing.selling?.items[itemId]
+        )
+      : null;
+    const currency = price ? price.currency.toUpperCase() : null;
+    return {
+      paths: ['amounts'],
+      currency,
+      help: CREATOR_SELLING_WORDS.section.tip.amountsHelp(currency),
+      problem: CREATOR_SELLING_WORDS.section.tip.amountProblem,
+    };
+  };
 
   const drawn = pageBlocks(shownBlocks, ({ id }) => {
     const block = blocks.find((b) => b.id === id);
@@ -2034,6 +2066,7 @@ export function PageEditor({
                       onDesign={changeDesign}
                       onFrame={changeFrame}
                       onVersion={setVersion}
+                      folded
                       arranging={arranging}
                       onArrange={() => {
                         // On a phone the preview is its own view: go to it.
@@ -2197,115 +2230,111 @@ export function PageEditor({
                               />
                             ) : null}
                             {isSellingBlock(block.type) ? (
-                              <ProductPicker
+                              <SellingPanel
+                                key={block.id}
                                 workspaceId={workspaceId}
                                 type={block.type}
-                                picked={pickedItem(block.props)}
-                                canSell={canSell && !readOnly}
-                                onPick={(product) => pick(block, product)}
-                              />
-                            ) : null}
-                            {isSellingBlock(block.type) ? (
-                              <SaleCard
-                                key={pickedItem(block.props) ?? 'none'}
-                                workspaceId={workspaceId}
                                 blockId={block.id}
                                 picked={pickedItem(block.props)}
                                 canSell={canSell && !readOnly}
+                                onPick={(product) => pick(block, product)}
                                 onPutOnSale={() => router.refresh()}
                               />
                             ) : null}
-                            <PictureUploads.Provider value={uploadPicture}>
-                              <ClipUploads.Provider value={uploadClip}>
-                                <PageFonts.Provider value={pageFonts}>
-                                  <SwatchThemeProvider value={theme}>
-                                    <StylePreview.Provider
-                                      value={previewStyle(block.id)}
-                                    >
-                                      <SectionSettings
-                                        id={`section-${block.id}`}
-                                        settings={info.settings}
-                                        look={info.look}
-                                        values={block.props}
-                                        disabled={readOnly}
-                                        panel={panels[block.id]}
-                                        onPanel={(panel) =>
-                                          setPanels((was) => ({
-                                            ...was,
-                                            [block.id]: panel,
-                                          }))
-                                        }
-                                        onChange={(props) =>
-                                          change(block, props)
-                                        }
-                                        fieldProblem={(path, value) =>
-                                          sectionFieldProblem(
-                                            block.type,
-                                            block.props,
-                                            path,
-                                            value
-                                          )
-                                        }
-                                        settingNote={(() => {
-                                          // One look at the section's style
-                                          // groups, for every line under them.
-                                          const warnings = styleWarnings(
-                                            block.props,
-                                            design
-                                          );
-                                          return (path: string) =>
-                                            sectionSettingNote(path, {
-                                              frame,
-                                              warnings,
-                                              sectionDefaults:
-                                                design.sectionDefaults,
-                                              values: block.props,
-                                              attentionMoved:
-                                                attentionMoved?.id === block.id
-                                                  ? attentionMoved.text
-                                                  : undefined,
-                                            });
-                                        })()}
-                                        styleTop={
-                                          takesPresets(block.type) ? (
-                                            <StylePresetBar
-                                              presets={presets.filter(
-                                                (preset) =>
-                                                  preset.type === block.type
-                                              )}
-                                              following={presetOf(block.id)}
-                                              overridden={(() => {
-                                                const following = presetOf(
+                            <MoneyFields.Provider value={moneyFor(block)}>
+                              <PictureUploads.Provider value={uploadPicture}>
+                                <ClipUploads.Provider value={uploadClip}>
+                                  <PageFonts.Provider value={pageFonts}>
+                                    <SwatchThemeProvider value={theme}>
+                                      <StylePreview.Provider
+                                        value={previewStyle(block.id)}
+                                      >
+                                        <SectionSettings
+                                          id={`section-${block.id}`}
+                                          settings={info.settings}
+                                          look={info.look}
+                                          values={block.props}
+                                          disabled={readOnly}
+                                          panel={panels[block.id]}
+                                          onPanel={(panel) =>
+                                            setPanels((was) => ({
+                                              ...was,
+                                              [block.id]: panel,
+                                            }))
+                                          }
+                                          onChange={(props) =>
+                                            change(block, props)
+                                          }
+                                          fieldProblem={(path, value) =>
+                                            sectionFieldProblem(
+                                              block.type,
+                                              block.props,
+                                              path,
+                                              value
+                                            )
+                                          }
+                                          settingNote={(() => {
+                                            // One look at the section's style
+                                            // groups, for every line under them.
+                                            const warnings = styleWarnings(
+                                              block.props,
+                                              design
+                                            );
+                                            return (path: string) =>
+                                              sectionSettingNote(path, {
+                                                frame,
+                                                warnings,
+                                                sectionDefaults:
+                                                  design.sectionDefaults,
+                                                values: block.props,
+                                                attentionMoved:
+                                                  attentionMoved?.id ===
                                                   block.id
-                                                );
-                                                if (!following) return [];
-                                                const fields = [
-                                                  ...info.settings,
-                                                  ...info.look,
-                                                ];
-                                                return overrides(
-                                                  block.type,
-                                                  block.props,
-                                                  following.props
-                                                ).map((name) => ({
-                                                  name,
-                                                  label:
-                                                    fields.find(
-                                                      (f) => f.name === name
-                                                    )?.label ?? name,
-                                                }));
-                                              })()}
-                                              readOnly={readOnly}
-                                              {...presetActions(block)}
-                                            />
-                                          ) : null
-                                        }
-                                      />
-                                    </StylePreview.Provider>
-                                  </SwatchThemeProvider>
-                                </PageFonts.Provider>
-                              </ClipUploads.Provider>
-                            </PictureUploads.Provider>
+                                                    ? attentionMoved.text
+                                                    : undefined,
+                                              });
+                                          })()}
+                                          styleTop={
+                                            takesPresets(block.type) ? (
+                                              <StylePresetBar
+                                                presets={presets.filter(
+                                                  (preset) =>
+                                                    preset.type === block.type
+                                                )}
+                                                following={presetOf(block.id)}
+                                                overridden={(() => {
+                                                  const following = presetOf(
+                                                    block.id
+                                                  );
+                                                  if (!following) return [];
+                                                  const fields = [
+                                                    ...info.settings,
+                                                    ...info.look,
+                                                  ];
+                                                  return overrides(
+                                                    block.type,
+                                                    block.props,
+                                                    following.props
+                                                  ).map((name) => ({
+                                                    name,
+                                                    label:
+                                                      fields.find(
+                                                        (f) => f.name === name
+                                                      )?.label ?? name,
+                                                  }));
+                                                })()}
+                                                readOnly={readOnly}
+                                                {...presetActions(block)}
+                                              />
+                                            ) : null
+                                          }
+                                        />
+                                      </StylePreview.Provider>
+                                    </SwatchThemeProvider>
+                                  </PageFonts.Provider>
+                                </ClipUploads.Provider>
+                              </PictureUploads.Provider>
+                            </MoneyFields.Provider>
                             <SectionHelp type={block.type} name={name} />
                             {readOnly ? null : (
                               <div className="border-lv-line -mx-1 flex flex-wrap gap-1 border-t pt-3">
@@ -2426,10 +2455,12 @@ export function PageEditor({
                 </select>
               </div>
             ) : null}
+            {/* On every editor, phones and tablets too (#1188): a tablet or
+                computer page is drawn at its true width and zoomed to fit. */}
             <div
               role="group"
               aria-label="Screen"
-              className="bg-lv-surface-2 rounded-app-md hidden gap-0.5 p-0.5 lg:flex"
+              className="bg-lv-surface-2 rounded-app-md flex gap-0.5 p-0.5"
             >
               {(Object.keys(SCREENS) as Screen[]).map((key) => {
                 const Icon = SCREENS[key].icon;

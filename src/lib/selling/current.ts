@@ -24,9 +24,10 @@ export interface SaleCard {
   /**
    * Pay what you want (#357): 'pwyw', with its minimum, suggested amount
    * and maximum (null when none). A press from before them, with none of
-   * these, is a fixed price.
+   * these, is a fixed price. 'free' is a free claim (#365), amount 0,
+   * kept in sale_confirmations as fixed at 0 (storedMode).
    */
-  priceMode?: 'fixed' | 'pwyw';
+  priceMode?: 'fixed' | 'pwyw' | 'free';
   minimum?: number | null;
   suggested?: number | null;
   maximum?: number | null;
@@ -46,12 +47,32 @@ export const CARD_KEYS = [
   'maximum',
 ] as const satisfies readonly (keyof SaleCard)[];
 
+/**
+ * How a card is paid: no mode is fixed, and a fixed price of 0 is a free
+ * claim (#365). A page never sells a fixed price of 0 (priceTerms), so a
+ * free claim's press is kept as fixed at 0: sale_confirmations' CHECK
+ * (0035) takes only fixed and pwyw, and the table is insert-only, so it
+ * isn't rebuilt for a third mode.
+ */
+export const modeOf = (card: {
+  priceMode?: 'fixed' | 'pwyw' | 'free' | null;
+  amount: number;
+}): 'fixed' | 'pwyw' | 'free' =>
+  card.priceMode === 'free' ||
+  ((card.priceMode ?? 'fixed') === 'fixed' && card.amount === 0)
+    ? 'free'
+    : (card.priceMode ?? 'fixed');
+
+/** The mode a press is kept as in sale_confirmations.price_mode. */
+export const storedMode = (card: SaleCard): 'fixed' | 'pwyw' =>
+  modeOf(card) === 'pwyw' ? 'pwyw' : 'fixed';
+
 /** A key as compared: no mode is fixed, no amount is none. */
 const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
   key === 'currency'
     ? card.currency.toLowerCase()
     : key === 'priceMode'
-      ? (card.priceMode ?? 'fixed')
+      ? modeOf(card)
       : key === 'minimum' || key === 'suggested' || key === 'maximum'
         ? (card[key] ?? null)
         : card[key];

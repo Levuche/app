@@ -6,7 +6,6 @@ import '../../test/load-ui.ts';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type { StartFacts, StartSelling } from './start-selling.ts';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +14,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import type { SellerTermsVersion } from './decisions.ts';
 import type { StartSellingSources } from './start-selling.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const { AgentRefused } = await import('./records.ts');
 const { agreeOnStartSelling } = await import('./start-agree.ts');
@@ -237,20 +237,7 @@ let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

@@ -114,7 +114,8 @@ jobs:
     needs: ci
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The deploy, then the browser checks after it.
+    timeout-minutes: 30
     environment:
       name: development
       url: https://app-dev.levuche.com
@@ -203,6 +204,36 @@ jobs:
           --var "BUILDBASE_ORG_ID:${NEXT_PUBLIC_BUILDBASE_ORG_ID}"
           --var "BUILDBASE_ENVIRONMENT:${NEXT_PUBLIC_BUILDBASE_ENVIRONMENT}"
 
+      # Selling's settings on the sites Worker (#772): a missing SELLING,
+      # CHECKOUT_HOSTS or Buildbase key makes every buy page say it isn't
+      # taking orders, which no visitor reports. /_health answers yes or no
+      # for each, never a value. Selling on but a setting missing fails the
+      # deploy; selling off is only said.
+      - name: Check selling is set up (dev sites Worker)
+        run: |
+          auth=()
+          if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+            auth=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          fi
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -s --max-time 10 "${auth[@]}" https://sites-dev.levuche.com/_health || true)
+            if echo "$body" | jq -e 'has("ready")' > /dev/null 2>&1; then
+              echo "https://sites-dev.levuche.com/_health: $body"
+              if [ "$(echo "$body" | jq -r .selling)" != "true" ]; then
+                echo "::warning::Selling is off on this sites Worker (SELLING isn't on)."
+                exit 0
+              fi
+              if [ "$(echo "$body" | jq -r .ready)" != "true" ]; then
+                echo "::error::Selling is on but a setting is missing (see checkoutHosts and buildbaseKey above), so every buy page says it isn't taking orders. See docs/SITES.md, Buying."
+                exit 1
+              fi
+              [ "$(echo "$body" | jq -r .killSwitch)" = "true" ] || echo "::notice::The selling kill switch is off, so no page takes orders until staff turn it on."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::https://sites-dev.levuche.com/_health did not answer yet, so selling's settings weren't checked."
+
       - name: Smoke test
         run: |
           auth=()
@@ -219,12 +250,52 @@ jobs:
           done
           echo "::warning::app-dev.levuche.com did not answer 200 yet (a new custom domain's certificate can take a few minutes)."
 
+      # What people see, checked on the real hosts once the new build
+      # answers (e2e/deployed/): sign-in, the 401 and 404 pages, the sites
+      # Worker's selling settings, its intro and free-address pages, and the
+      # team's test page with its buy page. Read only: never signs in,
+      # writes, presses Buy or pays. A failure fails this deploy and keeps
+      # the report.
+      - name: Install Chromium for the checks after deploy
+        run: npx playwright install --with-deps chromium
+
+      - name: Check the dev app and sites in a browser
+        env:
+          E2E_BASE_URL: https://app-dev.levuche.com
+          E2E_SITES_URL: https://sites-dev.levuche.com
+          E2E_TARGET: dev
+          E2E_LIVE_PAGE: ${{ vars.E2E_LIVE_PAGE_DEV }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          auth=()
+          if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+            auth=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          fi
+          for i in $(seq 1 12); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" https://sites-dev.levuche.com/_health || true)" = "200" ] && break
+            sleep 10
+          done
+          npx playwright test --project=deployed --project=deployed-phone
+
+      - name: Keep the report of the checks after deploy
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: after-deploy-dev
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   deploy:
     name: Deploy app.levuche.com
     needs: ci
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The deploy, then the browser checks after it.
+    timeout-minutes: 30
     environment:
       name: production
       url: https://app.levuche.com
@@ -303,6 +374,33 @@ jobs:
           --var "CF_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}"
           --var "BUILDBASE_ORG_ID:${NEXT_PUBLIC_BUILDBASE_ORG_ID}"
 
+      # Selling's settings on the sites Worker (#772): a missing SELLING,
+      # CHECKOUT_HOSTS or Buildbase key makes every buy page say it isn't
+      # taking orders, which no visitor reports. /_health answers yes or no
+      # for each, never a value. Selling on but a setting missing fails the
+      # deploy; selling off is only said.
+      - name: Check selling is set up (levuche.page)
+        run: |
+          auth=()
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -s --max-time 10 "${auth[@]}" https://levuche.page/_health || true)
+            if echo "$body" | jq -e 'has("ready")' > /dev/null 2>&1; then
+              echo "https://levuche.page/_health: $body"
+              if [ "$(echo "$body" | jq -r .selling)" != "true" ]; then
+                echo "::warning::Selling is off on this sites Worker (SELLING isn't on)."
+                exit 0
+              fi
+              if [ "$(echo "$body" | jq -r .ready)" != "true" ]; then
+                echo "::error::Selling is on but a setting is missing (see checkoutHosts and buildbaseKey above), so every buy page says it isn't taking orders. See docs/SITES.md, Buying."
+                exit 1
+              fi
+              [ "$(echo "$body" | jq -r .killSwitch)" = "true" ] || echo "::notice::The selling kill switch is off, so no page takes orders until staff turn it on."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::https://levuche.page/_health did not answer yet, so selling's settings weren't checked."
+
       - name: Smoke test
         run: |
           for i in 1 2 3 4 5 6; do
@@ -312,6 +410,39 @@ jobs:
             sleep 10
           done
           echo "::warning::app.levuche.com did not answer 200 yet (a new custom domain's certificate can take a few minutes)."
+
+      # What people see, checked on the real hosts once the new build
+      # answers (e2e/deployed/): sign-in, the 401 and 404 pages, the sites
+      # Worker's selling settings, its intro and free-address pages, and the
+      # team's test page with its buy page. Read only: never signs in,
+      # writes, presses Buy or pays. A failure fails this deploy and keeps
+      # the report.
+      - name: Install Chromium for the checks after deploy
+        run: npx playwright install --with-deps chromium
+
+      - name: Check app.levuche.com and levuche.page in a browser
+        env:
+          E2E_BASE_URL: https://app.levuche.com
+          E2E_SITES_URL: https://levuche.page
+          E2E_TARGET: production
+          E2E_LIVE_PAGE: ${{ vars.E2E_LIVE_PAGE_PRODUCTION }}
+        run: |
+          for i in $(seq 1 12); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' https://levuche.page/_health || true)" = "200" ] && break
+            sleep 10
+          done
+          npx playwright test --project=deployed --project=deployed-phone
+
+      - name: Keep the report of the checks after deploy
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: after-deploy-production
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The help guides on levuche.com/docs/guides (#469): after each deploy,
   # scripts/sync-help-docs.mjs copies docs/help/*.md into Buildbase Docs

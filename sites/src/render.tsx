@@ -30,7 +30,7 @@ import { PolicyView } from '../../src/components/policy-view';
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
 import { legalLinks } from '../../src/lib/legal';
-import { privacyPolicyLink } from '../../src/lib/policy-pins';
+import { formPrivacyLink, privacyPolicyLink } from '../../src/lib/policy-pins';
 import { readSellerContact } from '../../src/lib/seller-contact';
 import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
@@ -533,11 +533,15 @@ export const render: Renderer = {
         )
       : page.blocks;
     const design = readDesign(snapshot.theme);
-    // The creator's Privacy policy, under each form and sign-up (#10).
-    const privacy = privacyPolicyLink(
-      policies,
-      legalLinks(snapshot.legal, isSafeHref),
-      site.base
+    // The creator's Privacy policy, under each form and sign-up (#10), or
+    // Levuche's when they have none (#662).
+    const privacy = formPrivacyLink(
+      privacyPolicyLink(
+        policies,
+        legalLinks(snapshot.legal, isSafeHref),
+        site.base
+      ),
+      website
     );
     return document({
       title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
@@ -685,6 +689,7 @@ export const render: Renderer = {
       children: (
         <BuyView
           state={view.state}
+          claim={view.claim}
           title={view.title}
           detail={view.detail}
           image={view.image}
@@ -699,6 +704,7 @@ export const render: Renderer = {
           action={view.action}
           values={view.values}
           invalid={view.invalid}
+          tip={view.tip}
           home={`${site.base}/`}
           theme={designTheme(design)}
           footer={

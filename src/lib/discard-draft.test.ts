@@ -2,7 +2,6 @@
 // against a local D1 with the real migrations applied.
 // Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,26 +11,14 @@ import { getPlatformProxy } from 'wrangler';
 import { hasDraftChanges, siteStore } from './db.ts';
 import { draftSaveStore, PART } from './draft-saves.ts';
 import { starterBlocks } from './starter.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-discard-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -866,6 +853,56 @@ test('an AI agent’s change leaves the list only when its own part is discarded
   assert.deepEqual(await actions(), ['changed', 'added']);
   await discard(`block:${added.id}`);
   assert.deepEqual(await actions(), ['changed']);
+});
+
+test('an AI agent’s footer change and its policy link change leave the list apart (app#1171)', async () => {
+  const { store, siteId, home } = await published();
+  const site = await store.get(siteId);
+  assert.ok(site?.livePublishedAt);
+  const since = site.livePublishedAt;
+  // What set_policy_link and set_footer do: the save, then its own note.
+  const record = (action: 'policy' | 'footer') =>
+    store.recordAgentChange(siteId, {
+      pageId: home.id,
+      blockId: null,
+      blockType: null,
+      action,
+      clientId: 'client-1',
+      userId: 'sam',
+    });
+  await store.changeLegal(siteId, (links) => ({
+    ...links,
+    terms: 'https://sam.example/terms',
+  }));
+  await record('policy');
+  await store.changeLegal(siteId, (links) => ({
+    ...links,
+    footer: { note: 'Try' },
+  }));
+  await record('footer');
+  await tick();
+  assert.deepEqual(await keysNow(store, siteId), ['footer', 'policy-links']);
+  const actions = async () =>
+    (await store.agentChanges(siteId, since)).map((change) => change.action);
+  assert.deepEqual(await actions(), ['policy', 'footer']);
+
+  // The footer alone: its note goes, the policy links' stays.
+  assert.ok(
+    (await store.discardDraft(siteId, 'sam', undefined, ['footer'])).ok
+  );
+  assert.deepEqual(await keysNow(store, siteId), ['policy-links']);
+  assert.deepEqual(await actions(), ['policy']);
+  // Put back, the footer's note counts again.
+  assert.ok((await store.putBackDraft(siteId, 'sam')).ok);
+  assert.deepEqual(await actions(), ['policy', 'footer']);
+  await tick();
+
+  // The policy links alone: the footer's note stays.
+  assert.ok(
+    (await store.discardDraft(siteId, 'sam', undefined, ['policy-links'])).ok
+  );
+  assert.deepEqual(await keysNow(store, siteId), ['footer']);
+  assert.deepEqual(await actions(), ['footer']);
 });
 
 test('a part discarded can’t be put back once the rest is published', async () => {

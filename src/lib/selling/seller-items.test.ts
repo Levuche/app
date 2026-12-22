@@ -8,6 +8,8 @@ import {
   buildbaseSellerItems,
   changedProductBody,
   draftCheck,
+  newProductBody,
+  withFreeLimit,
   readProductPrice,
   SellerApiError,
   slugOf,
@@ -118,9 +120,13 @@ test('prices are ones a page can show', () => {
     { mode: 'fixed', currency: 'us', amount: 100 },
     { mode: 'pwyw', currency: 'usd', minimum: 0 },
     { mode: 'pwyw', currency: 'usd', minimum: 300, suggested: 200 },
-    { mode: 'free', currency: 'usd' },
+    { mode: 'free', currency: 'usd', amount: 0 },
   ])
     assert.ok('problem' in readProductPrice(bad), JSON.stringify(bad));
+  // A free product, for the Free download section (#365).
+  assert.deepEqual(readProductPrice({ mode: 'free', currency: 'usd' }), {
+    price: { mode: 'free', currency: 'usd' },
+  });
 });
 
 test('a changed price keeps its id, and view-only fields aren’t sent', () => {
@@ -159,4 +165,120 @@ test('a changed price keeps its id, and view-only fields aren’t sent', () => {
 test('a slug comes from the title', () => {
   assert.equal(slugOf('Pottery Guide: Vol. 2!'), 'pottery-guide-vol-2');
   assert.equal(slugOf('Crème brûlée'), 'creme-brulee');
+});
+
+test('a new product with a free price is a free download, any other a download', () => {
+  const made = (price: Parameters<typeof newProductBody>[0]['price']) =>
+    newProductBody({ title: 'Glaze chart', price });
+  assert.equal(
+    made({ mode: 'free', currency: 'usd' }).typeKey,
+    'free-download'
+  );
+  // One claim per buyer (#1279): without it one email claims again and again.
+  assert.deepEqual(made({ mode: 'free', currency: 'usd' }).variants, [
+    {
+      id: 'standard',
+      prices: [{ id: 'price', currency: 'usd', mode: 'free' }],
+      stock: { mode: 'none', perBuyerLimit: 1 },
+    },
+  ]);
+  // A paid download has no limit.
+  assert.deepEqual(
+    made({ mode: 'fixed', currency: 'usd', amount: 1200 }).variants,
+    [
+      {
+        id: 'standard',
+        prices: [{ id: 'price', currency: 'usd', mode: 'fixed', amount: 1200 }],
+        stock: { mode: 'none' },
+      },
+    ]
+  );
+  assert.equal(
+    made({ mode: 'fixed', currency: 'usd', amount: 1200 }).typeKey,
+    'download'
+  );
+  assert.equal(
+    made({ mode: 'pwyw', currency: 'usd', minimum: 500 }).typeKey,
+    'download'
+  );
+});
+
+test('a free download changed by an agent gets the one-per-buyer limit (#1279)', () => {
+  const free = (stock: Record<string, unknown>) => ({
+    _id: ITEM,
+    status: 'draft',
+    typeKey: 'free-download',
+    title: 'Glaze chart',
+    variants: [
+      {
+        id: 'v1',
+        prices: [{ id: 'p1', currency: 'usd', mode: 'free' }],
+        stock,
+      },
+    ],
+  });
+  // Made before the fix: a change of words adds the limit.
+  assert.deepEqual(
+    changedProductBody(free({ mode: 'none' }), { title: 'Chart' }).variants,
+    [
+      {
+        id: 'v1',
+        prices: [{ id: 'p1', currency: 'usd', mode: 'free' }],
+        stock: { mode: 'none', perBuyerLimit: 1 },
+      },
+    ]
+  );
+  // A limit the seller set stays.
+  assert.deepEqual(
+    (
+      changedProductBody(free({ mode: 'none', perBuyerLimit: 3 }), {
+        title: 'Chart',
+      }).variants as { stock: unknown }[]
+    )[0].stock,
+    { mode: 'none', perBuyerLimit: 3 }
+  );
+  // A paid download's variants aren't touched.
+  const paid = changedProductBody(
+    {
+      _id: ITEM,
+      typeKey: 'download',
+      title: 'Guide',
+      variants: [{ id: 'v1', prices: [], stock: { mode: 'none' } }],
+    },
+    { title: 'Guide two' }
+  );
+  assert.deepEqual(paid.variants, [
+    { id: 'v1', prices: [], stock: { mode: 'none' } },
+  ]);
+  // A free download with no variant gets one with the limit.
+  assert.deepEqual(
+    (
+      changedProductBody(
+        { _id: ITEM, typeKey: 'free-download', title: 'X', variants: [] },
+        { price: { mode: 'free', currency: 'usd' } }
+      ).variants as { stock: unknown }[]
+    )[0].stock,
+    { mode: 'none', perBuyerLimit: 1 }
+  );
+});
+
+test('withFreeLimit changes only a free download’s variants with no limit', () => {
+  assert.equal(withFreeLimit({ typeKey: 'download', variants: [] }), null);
+  assert.equal(
+    withFreeLimit({
+      typeKey: 'free-download',
+      variants: [{ id: 'v', stock: { mode: 'none', perBuyerLimit: 1 } }],
+    }),
+    null
+  );
+  assert.deepEqual(
+    withFreeLimit({
+      typeKey: 'free-download',
+      variants: [{ id: 'v', stock: { mode: 'none' } }, { id: 'w' }],
+    }),
+    [
+      { id: 'v', stock: { mode: 'none', perBuyerLimit: 1 } },
+      { id: 'w', stock: { mode: 'none', perBuyerLimit: 1 } },
+    ]
+  );
 });

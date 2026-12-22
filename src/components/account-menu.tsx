@@ -8,11 +8,21 @@ import { Tip } from '@/components/app-ui/tooltip';
 import { initials } from '@/components/site-switcher';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
+import { GUEST_NAME, GUEST_WORDS } from '@/lib/guest';
 import { crispWebsiteId, endChat, openChat } from '@/lib/crisp';
-import { STATUS_URL } from '@/lib/site';
+import { STATUS_URL, websiteUrl } from '@/lib/site';
 import { cn } from '@levuche/kit';
 
 const item = buttonClasses('quiet', 'w-full justify-start');
+
+/**
+ * Levuche's own terms and privacy policy (#699), on this environment's
+ * website, as every creator page's footer links them.
+ */
+const LEGAL = [
+  { label: 'Terms', href: `${websiteUrl}/terms` },
+  { label: 'Privacy', href: `${websiteUrl}/privacy` },
+] as const;
 
 /** Crisp live chat, only when its website id is set (src/lib/crisp.ts). */
 const chatId = crispWebsiteId(process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID);
@@ -22,7 +32,10 @@ const chatId = crispWebsiteId(process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID);
  * on a phone: Buildbase's own account and security screens, making another
  * page, live chat with us (Crisp, when it is set up), the service status
  * page (STATUS_URL, in a new tab), and signing out (of the app and
- * levuche.com together). AI agents and Help are places in the menu itself.
+ * levuche.com together). Under them, one row of small links to Levuche's
+ * Terms and Privacy policy (#699), in a new tab so work isn't lost. A guest (#1109) has no Sign out, because signing
+ * out would lose their page for good: Save my page (the email step) takes
+ * its place. AI agents and Help are places in the menu itself.
  * A native popover: it closes on Escape or a tap outside, with no script of
  * its own. `placement` puts it beside the side menu's foot ("side") or
  * above the phone's tab bar ("sheet").
@@ -30,10 +43,14 @@ const chatId = crispWebsiteId(process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID);
 export function AccountMenu({
   name,
   email,
+  guest,
+  saveHref,
   placement,
 }: {
   name: string;
   email: string;
+  guest: boolean;
+  saveHref: string;
   placement: 'side' | 'sheet';
 }) {
   const { openWorkspaceSettings, signOut, user } = useSaaSAuth();
@@ -43,7 +60,7 @@ export function AccountMenu({
   const hasCookieChoices = useConsentCategories().length > 0;
   // Every item closes the menu as it acts.
   const closes = { popoverTarget: id, popoverTargetAction: 'hide' } as const;
-  const shown = name || email;
+  const shown = guest ? GUEST_NAME : name || email;
 
   return (
     <>
@@ -83,7 +100,7 @@ export function AccountMenu({
           className="text-lv-text-2 text-app-small m-0 truncate px-3 pt-1 pb-2"
           data-clarity-mask="true"
         >
-          {email}
+          {guest ? GUEST_WORDS.banner.title : email}
         </p>
         <button
           type="button"
@@ -137,18 +154,49 @@ export function AccountMenu({
             Cookie settings
           </button>
         )}
-        <button
-          type="button"
-          {...closes}
-          className={item}
-          onClick={async () => {
-            endChat();
-            await signOut();
-            router.refresh();
-          }}
+        {guest ? (
+          <Link
+            href={saveHref}
+            data-guest-save-menu
+            className={item}
+            onClick={() => document.getElementById(id)?.hidePopover()}
+          >
+            {GUEST_WORDS.save}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            {...closes}
+            className={item}
+            onClick={async () => {
+              endChat();
+              await signOut();
+              router.refresh();
+            }}
+          >
+            Sign out
+          </button>
+        )}
+        <p
+          className="border-lv-line m-0 mt-2 flex gap-1 border-t pt-2"
+          data-account-legal
         >
-          Sign out
-        </button>
+          {LEGAL.map(({ label, href }) => (
+            <a
+              key={label}
+              href={href}
+              target="_blank"
+              rel="noopener"
+              className={buttonClasses(
+                'quiet',
+                'text-app-small flex-1 justify-center'
+              )}
+              onClick={() => document.getElementById(id)?.hidePopover()}
+            >
+              {label}
+            </a>
+          ))}
+        </p>
       </div>
     </>
   );

@@ -153,6 +153,12 @@ export function readItem(body: unknown): LiveItem | null {
     title: typeof body.title === 'string' ? body.title : '',
     typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    // A free item can't have them (#365, decision 7): free-countries.
+    buyerCountries: Array.isArray(body.buyerCountries)
+      ? body.buyerCountries.filter(
+          (code): code is string => typeof code === 'string'
+        )
+      : [],
     variants: variants.filter(isRecord).map((variant) => ({
       id: String(variant.id ?? ''),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
@@ -491,6 +497,26 @@ export function sellingPolicies(
     terms: has('terms'),
     refund: has('refund'),
     privacy: has('privacy'),
+  };
+}
+
+/**
+ * The selling policies that have a draft waiting but count for nothing
+ * yet: written in Levuche, never published, and not linked either. Start
+ * selling says "Draft, not published yet" for them, not "Not written yet".
+ */
+export function sellingPolicyDrafts(
+  legal: unknown,
+  written: readonly WrittenPolicy[]
+): { terms: boolean; refund: boolean; privacy: boolean } {
+  const counted = sellingPolicies(legal, written);
+  const waiting = (kind: 'terms' | 'refund' | 'privacy') =>
+    !counted[kind] &&
+    written.some((one) => one.kind === kind && one.draft === true);
+  return {
+    terms: waiting('terms'),
+    refund: waiting('refund'),
+    privacy: waiting('privacy'),
   };
 }
 

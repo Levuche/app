@@ -48,6 +48,9 @@ Choose **Download CSV** to save every list as a spreadsheet file.
 - Some browsers don't report link presses (Firefox, Brave and some
   blockers), so link clicks can be lower than the real number. Short
   links are counted exactly, in every browser.
+- A press on a video's or song's play button isn't counted: the player
+  plays on your page, straight from its own site, so nothing tells
+  Levuche about it. Use the player's own site for its plays.
 - Robots, link previews and scripts aren't counted. A reload is another
   view.
 - Days are in UTC, so a day may end at a different hour where you are.

@@ -25,6 +25,7 @@ import {
 } from '@/lib/background-pictures';
 import { SettingNote } from '@/components/settings/setting-note';
 import { buttonClasses } from '@/lib/button';
+import { exampleThemeOn } from '@/lib/example-start';
 import { pageStyleWarnings, typeScaleWarnings } from '@/lib/style-checks';
 import { TYPE_SCALE_SETTINGS } from '@/lib/type-scale';
 import {
@@ -109,6 +110,8 @@ import {
   withStarsTwinkle,
 } from '@/lib/design';
 import type { PageFrame } from '@/lib/page-layout';
+import { designFoldOpen, type DesignFold } from '@/lib/design-folds';
+import { DesignGroup, keepDesignFold, useDesignFolds } from './design-fold';
 import { FontFields, type UploadFont } from './font-fields';
 import { Tip } from '@/components/app-ui/tooltip';
 
@@ -163,6 +166,7 @@ export function DesignPanel({
   onVersion,
   arranging = false,
   onArrange,
+  folded = false,
 }: {
   design: PageDesign;
   frame: PageFrame;
@@ -176,6 +180,11 @@ export function DesignPanel({
   /** Whether the preview shows the Arrange board, and the press that opens or closes it. */
   arranging?: boolean;
   onArrange?: () => void;
+  /**
+   * The editor's Design tab (#706): each group folds to a row, Look open
+   * first. The Brand screen leaves it off and draws the groups as cards.
+   */
+  folded?: boolean;
 }) {
   const scheme = designScheme(design);
   const both = scheme === 'auto';
@@ -230,892 +239,948 @@ export function DesignPanel({
       : shown;
   const ready = backgroundPictureId(picture?.src);
   const layers = designLayers(design);
+  const worn = exampleThemeOn(design);
+  // The groups this device keeps open (#706). A folded group's row says
+  // its name, so its own heading is kept for screen readers only.
+  const kept = useDesignFolds();
+  const group = (name: DesignFold, speaks = false) => ({
+    fold: folded,
+    name,
+    open: designFoldOpen(kept, name, speaks),
+    onOpen: (open: boolean) => keepDesignFold(kept, name, open),
+  });
+  const top = folded ? 'sr-only' : legend;
 
   return (
-    <div className="flex flex-col gap-6" data-design-panel>
-      <fieldset disabled={readOnly} className="m-0 border-0 p-0">
-        <legend className={legend}>Look</legend>
-        <p className={`${hint} mb-3`}>
-          Start from a look. You can change its colours and font below.
-        </p>
-        <div
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
-          data-design-looks
-        >
-          {SITE_LOOK_NAMES.map((name) => {
-            const look = SITE_LOOKS[name];
-            const swatch = look.theme.colors ?? {};
-            return (
-              <label key={name} className="relative" data-look={name}>
-                <input
-                  type="radio"
-                  name="design-look"
-                  value={name}
-                  checked={design.look === name}
-                  onChange={() => onDesign(withLook(design, name))}
-                  className="peer sr-only"
-                />
-                <span className={tile}>
-                  <span
-                    aria-hidden
-                    className="flex h-16 flex-col justify-end gap-1.5 rounded-[10px] border p-2"
-                    style={{
-                      background: swatch.bg,
-                      borderColor: swatch.border,
-                      color: swatch.text,
-                      fontFamily: look.theme.font,
-                    }}
-                  >
-                    <span className="text-app-small leading-none font-semibold">
-                      Aa
-                    </span>
-                    <span
-                      className="block h-2.5 w-12 rounded-full"
-                      style={{ background: swatch.accent }}
-                    />
-                  </span>
-                  <span className="font-semibold">{look.title}</span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <fieldset
-        disabled={readOnly}
-        className="m-0 border-0 p-0"
-        data-design-schemes
-      >
-        <legend className={`${legend} mb-3`}>Light or dark</legend>
-        <div className="flex flex-col gap-2">
-          {DESIGN_SCHEMES.map((one) => (
-            <Choice
-              key={one.id}
-              name="design-scheme"
-              value={one.id}
-              checked={scheme === one.id}
-              onChange={() => {
-                onDesign(withScheme(design, one.id));
-                if (one.id !== 'auto') onVersion(one.id);
-              }}
-            >
-              <span className="font-semibold">{one.label}</span>
-              <span className={hint}>{one.hint}</span>
-            </Choice>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset disabled={readOnly} className="m-0 border-0 p-0">
-        <legend className={legend}>Colours</legend>
-        <p className={`${hint} mb-3`}>
-          Words change colour on their own if they’d be hard to read.
-        </p>
-        {both ? (
-          <fieldset className="mb-4 border-0 p-0" data-design-versions>
-            <legend className={legend}>Colours for</legend>
-            <p className={`${hint} mb-2`}>
-              The preview shows the version you’re changing.
+    <div
+      className={
+        folded ? 'border-lv-line flex flex-col border-t' : 'flex flex-col gap-6'
+      }
+      data-design-panel
+    >
+      <DesignGroup {...group('look')}>
+        <fieldset disabled={readOnly} className="m-0 border-0 p-0">
+          <legend className={top}>Look</legend>
+          <p className={`${hint} mb-3`}>
+            Start from a look. You can change its colours and font below.
+          </p>
+          {design.look || !design.colors ? null : (
+            // No look is picked (#701): say what the page has in its place.
+            <p className={`${hint} mb-3`} data-design-no-look>
+              {worn
+                ? `None of these is picked: your page has the ${worn.name} theme from an example. Pick a look to use it instead.`
+                : 'None of these is picked: your page has colours of its own. Pick a look to use it instead.'}
             </p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {VERSIONS.map((one) => (
-                <Choice
-                  key={one.value}
-                  name="design-version"
-                  value={one.value}
-                  checked={version === one.value}
-                  onChange={() => onVersion(one.value)}
-                >
-                  <span className="font-semibold">{one.label}</span>
-                </Choice>
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
-        <div className="flex flex-col gap-3">
-          <ColorField
-            id="design-accent"
-            label="Buttons and links"
-            value={picked ?? colors.accent}
-            fallback={darkPage ? '#60a5fa' : '#2563eb'}
-            presets={ACCENT_PRESETS[darkPage ? 'dark' : 'light']}
-            presetsLabel="Ready accent colours"
-            onChange={(hex) =>
-              onDesign(withAccent(design, hex, both ? version : 'light'))
-            }
-            note={
-              moved
-                ? moved.buttons
-                  ? `Shown a shade ${moved.way} on your page so buttons and links stand out: buttons ${moved.buttons}${moved.links ? `, links ${moved.links}` : ''}.`
-                  : `Links are shown a shade ${moved.way} on your page so they’re easy to read: ${moved.links}.`
-                : undefined
-            }
-            noteAction={
-              moved && keepOn && !readOnly ? (
-                <button
-                  type="button"
-                  className={buttonClasses('quiet', 'self-start px-3')}
-                  onClick={() =>
-                    onDesign(
-                      withBackground(
-                        design,
-                        keepOn.hex,
-                        both ? version : 'light'
-                      )
-                    )
-                  }
-                >
-                  Keep it as picked on a {keepOn.name} page
-                </button>
-              ) : null
-            }
-          />
-          <ColorField
-            id="design-bg"
-            label="Page background"
-            value={colors.bg}
-            fallback={pageFallback}
-            presets={BACKGROUND_PRESETS}
-            presetsLabel="Ready page colours"
-            onChange={(hex) =>
-              onDesign(withBackground(design, hex, both ? version : 'light'))
-            }
-          />
-          <HighlightColorField
-            design={design}
-            fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
-            readOnly={readOnly}
-            onDesign={onDesign}
-          />
-          <HeadingColorField
-            key={`heading-${shownVersion}`}
-            kind="heading"
-            design={design}
-            version={shownVersion}
-            fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
-            readOnly={readOnly}
-            onDesign={onDesign}
-          />
-          <HeadingColorField
-            key={`subheading-${shownVersion}`}
-            kind="subheading"
-            design={design}
-            version={shownVersion}
-            fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
-            readOnly={readOnly}
-            onDesign={onDesign}
-          />
-          {design.look && hasOwnColors(design) && !readOnly ? (
-            <button
-              type="button"
-              className={buttonClasses('quiet', 'self-start')}
-              onClick={() => onDesign(withLookColors(design))}
-            >
-              Use {SITE_LOOKS[design.look].title}’s colours again
-            </button>
-          ) : null}
-        </div>
-      </fieldset>
-
-      <fieldset
-        disabled={readOnly}
-        className="m-0 border-0 p-0"
-        data-page-backgrounds
-      >
-        <legend className={legend}>Background</legend>
-        <p className={`${hint} mb-3`}>
-          Drawn behind your sections, in your colours. Cards keep their own.
-        </p>
-        <div className="flex flex-col gap-2">
-          {PAGE_BACKGROUNDS.map((one) => (
-            <Choice
-              key={one.id}
-              name="design-background"
-              value={one.id}
-              checked={background === one.id}
-              onChange={() => {
-                if (picture) setLastPicture(picture);
-                if (corner) setLastCorner(corner);
-                setPicking(false);
-                setOwnLayers(false);
-                onDesign(withPageBackground(design, one.id, lastCorner));
-              }}
-            >
-              <span className="font-semibold">{one.label}</span>
-              <span className={hint}>{one.hint}</span>
-            </Choice>
-          ))}
-          <Choice
-            name="design-background"
-            value="picture"
-            checked={background === 'picture'}
-            onChange={() => {
-              if (corner) setLastCorner(corner);
-              setOwnLayers(false);
-              if (lastPicture)
-                onDesign(withPagePicture(design, lastPicture.src, lastPicture));
-              else setPicking(true);
-            }}
+          )}
+          <div
+            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+            data-design-looks
           >
-            <span className="font-semibold">A picture</span>
-            <span className={hint}>
-              One of ours or your own, under your page colour so words stay
-              readable.
-            </span>
-          </Choice>
-          <Choice
-            name="design-background"
-            value="layers"
-            checked={background === 'layers'}
-            onChange={() => {
-              setPicking(false);
-              onDesign(withPageLayers(design, startingLayers(design)));
-              // A list that's the ready-made dots and a glow still reads
-              // as that, so open the list as the creator's own.
-              setOwnLayers(true);
-            }}
-          >
-            <span className="font-semibold">Your own layers</span>
-            <span className={hint}>
-              Patterns, glows and a picture together, such as dots over a glow
-              from one corner.
-            </span>
-          </Choice>
-        </div>
-        {background === 'layers' && layers ? (
-          <div className="mt-4 ml-8" data-page-layers>
-            <PictureUploads.Provider value={upload ?? null}>
-              <SettingsFields
-                fields={[BACKGROUND_LAYERS_SETTING]}
-                values={{ type: 'layers', layers }}
-                disabled={readOnly}
-                path="background."
-                onChange={(values) => {
-                  const next = Array.isArray(values.layers)
-                    ? (values.layers as BackgroundLayer[])
-                    : [];
-                  onDesign(
-                    next.length
-                      ? withPageLayers(design, next)
-                      : withPageBackground(design, 'plain')
-                  );
-                }}
-              />
-            </PictureUploads.Provider>
-          </div>
-        ) : null}
-        {background === 'picture' ? (
-          <div className="mt-4 ml-8 flex flex-col gap-4" data-page-picture>
-            <fieldset className="m-0 border-0 p-0" data-ready-pictures>
-              <legend className={`${legend} mb-2`}>Pick one of ours</legend>
-              <div className="grid grid-cols-3 gap-2">
-                {BACKGROUND_PICTURES.map((one) => (
-                  <label
-                    key={one.id}
-                    className="relative"
-                    data-ready-picture={one.id}
-                  >
-                    <input
-                      type="radio"
-                      name="design-ready-picture"
-                      value={one.id}
-                      checked={ready === one.id}
-                      onChange={() => {
-                        setPicking(false);
-                        onDesign(
-                          withPagePicture(
-                            design,
-                            backgroundPictureAddress(one.id),
-                            picture ?? lastPicture
-                          )
-                        );
+            {SITE_LOOK_NAMES.map((name) => {
+              const look = SITE_LOOKS[name];
+              const swatch = look.theme.colors ?? {};
+              return (
+                <label key={name} className="relative" data-look={name}>
+                  <input
+                    type="radio"
+                    name="design-look"
+                    value={name}
+                    checked={design.look === name}
+                    onChange={() => onDesign(withLook(design, name))}
+                    className="peer sr-only"
+                  />
+                  <span className={tile}>
+                    <span
+                      aria-hidden
+                      className="flex h-16 flex-col justify-end gap-1.5 rounded-[10px] border p-2"
+                      style={{
+                        background: swatch.bg,
+                        borderColor: swatch.border,
+                        color: swatch.text,
+                        fontFamily: look.theme.font,
                       }}
-                      className="peer sr-only"
-                    />
-                    <span className={tile}>
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a small file of the app's own */}
-                      <img
-                        src={backgroundPictureSmall(one.id)}
-                        alt=""
-                        width={320}
-                        height={200}
-                        loading="lazy"
-                        className="aspect-[8/5] w-full rounded-[10px] object-cover"
-                      />
-                      <span className="text-app-small font-semibold">
-                        {one.label}
+                    >
+                      <span className="text-app-small leading-none font-semibold">
+                        Aa
                       </span>
+                      <span
+                        className="block h-2.5 w-12 rounded-full"
+                        style={{ background: swatch.accent }}
+                      />
                     </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {picture && !ready ? (
-              // eslint-disable-next-line @next/next/no-img-element -- the creator's own upload, shown small
-              <img
-                src={picture.src}
-                alt="Your background picture"
-                className="border-lv-line rounded-app-md h-20 w-32 border object-cover"
-              />
-            ) : null}
-            {upload && !readOnly ? (
-              <div className="flex flex-col gap-2">
-                <p className={hint}>
-                  Or upload your own JPEG, PNG or WebP picture. A big one is
-                  made smaller first.
-                </p>
-                <PictureUpload
-                  name="background"
-                  label={picture && !ready ? 'Another picture' : 'Your picture'}
-                  upload={upload}
-                  onUploaded={(src) => {
-                    setPicking(false);
-                    onDesign(
-                      withPagePicture(design, src, picture ?? lastPicture)
-                    );
-                  }}
-                />
-              </div>
-            ) : null}
-            {picture ? (
-              <>
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className={legend}>Page colour over it</legend>
-                  <p className={`${hint} mb-2`}>
-                    It never gets so light that words are hard to read.
-                  </p>
-                  <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    {PICTURE_COVERS.map((one) => (
-                      <Choice
-                        key={one.id}
-                        name="design-picture-cover"
-                        value={one.id}
-                        checked={pictureCover(design) === one.id}
-                        onChange={() =>
-                          onDesign(withPictureCover(design, one.id))
-                        }
-                      >
-                        <span className="font-semibold">{one.label}</span>
-                      </Choice>
-                    ))}
-                  </div>
-                </fieldset>
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className={legend}>Which part shows</legend>
-                  <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    {PICTURE_POSITIONS.map((one) => (
-                      <Choice
-                        key={one.id}
-                        name="design-picture-position"
-                        value={one.id}
-                        checked={picture.position === one.id}
-                        onChange={() =>
-                          onDesign(withPicturePosition(design, one.id))
-                        }
-                      >
-                        <span className="font-semibold">{one.label}</span>
-                      </Choice>
-                    ))}
-                  </div>
-                </fieldset>
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className={legend}>Fade from</legend>
-                  <p className={`${hint} mb-2`}>
-                    The page colour is strongest on this side, so more of the
-                    picture shows on the other. Put your words on this side.
-                  </p>
-                  <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    {PICTURE_FADES.map((one) => (
-                      <Choice
-                        key={one.id}
-                        name="design-picture-fade"
-                        value={one.id}
-                        checked={pictureFade(design) === one.id}
-                        onChange={() =>
-                          onDesign(withPictureFade(design, one.id))
-                        }
-                      >
-                        <span className="font-semibold">{one.label}</span>
-                      </Choice>
-                    ))}
-                  </div>
-                </fieldset>
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className={legend}>Soften the picture</legend>
-                  <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    {PICTURE_BLURS.map((one) => (
-                      <Choice
-                        key={one.id}
-                        name="design-picture-blur"
-                        value={one.id}
-                        checked={pictureBlur(design) === one.id}
-                        onChange={() =>
-                          onDesign(withPictureBlur(design, one.id))
-                        }
-                      >
-                        <span className="font-semibold">{one.label}</span>
-                      </Choice>
-                    ))}
-                  </div>
-                </fieldset>
-              </>
-            ) : null}
+                    <span className="font-semibold">{look.title}</span>
+                  </span>
+                </label>
+              );
+            })}
           </div>
-        ) : null}
-        {angle !== undefined ? (
-          <>
-            <fieldset className="mt-4 ml-8 border-0 p-0">
-              <legend className={legend}>Which way it runs</legend>
+        </fieldset>
+
+        <fieldset
+          disabled={readOnly}
+          className="m-0 border-0 p-0"
+          data-design-schemes
+        >
+          <legend className={`${legend} mb-3`}>Light or dark</legend>
+          <div className="flex flex-col gap-2">
+            {DESIGN_SCHEMES.map((one) => (
+              <Choice
+                key={one.id}
+                name="design-scheme"
+                value={one.id}
+                checked={scheme === one.id}
+                onChange={() => {
+                  onDesign(withScheme(design, one.id));
+                  if (one.id !== 'auto') onVersion(one.id);
+                }}
+              >
+                <span className="font-semibold">{one.label}</span>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+      </DesignGroup>
+
+      <DesignGroup {...group('colours')}>
+        <fieldset disabled={readOnly} className="m-0 border-0 p-0">
+          <legend className={top}>Colours</legend>
+          <p className={`${hint} mb-3`}>
+            Words change colour on their own if they’d be hard to read.
+          </p>
+          {both ? (
+            <fieldset className="mb-4 border-0 p-0" data-design-versions>
+              <legend className={legend}>Colours for</legend>
+              <p className={`${hint} mb-2`}>
+                The preview shows the version you’re changing.
+              </p>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {GRADIENT_ANGLES.map((one) => (
+                {VERSIONS.map((one) => (
                   <Choice
-                    key={one.angle}
-                    name="design-gradient-angle"
-                    value={String(one.angle)}
-                    checked={angle === one.angle}
-                    onChange={() =>
-                      onDesign(withGradientAngle(design, one.angle))
-                    }
+                    key={one.value}
+                    name="design-version"
+                    value={one.value}
+                    checked={version === one.value}
+                    onChange={() => onVersion(one.value)}
                   >
                     <span className="font-semibold">{one.label}</span>
                   </Choice>
                 ))}
               </div>
             </fieldset>
+          ) : null}
+          <div className="flex flex-col gap-3">
+            <ColorField
+              id="design-accent"
+              label="Buttons and links"
+              value={picked ?? colors.accent}
+              fallback={darkPage ? '#60a5fa' : '#2563eb'}
+              presets={ACCENT_PRESETS[darkPage ? 'dark' : 'light']}
+              presetsLabel="Ready accent colours"
+              onChange={(hex) =>
+                onDesign(withAccent(design, hex, both ? version : 'light'))
+              }
+              note={
+                moved
+                  ? moved.buttons
+                    ? `Shown a shade ${moved.way} on your page so buttons and links stand out: buttons ${moved.buttons}${moved.links ? `, links ${moved.links}` : ''}.`
+                    : `Links are shown a shade ${moved.way} on your page so they’re easy to read: ${moved.links}.`
+                  : undefined
+              }
+              noteAction={
+                moved && keepOn && !readOnly ? (
+                  <button
+                    type="button"
+                    className={buttonClasses('quiet', 'self-start px-3')}
+                    onClick={() =>
+                      onDesign(
+                        withBackground(
+                          design,
+                          keepOn.hex,
+                          both ? version : 'light'
+                        )
+                      )
+                    }
+                  >
+                    Keep it as picked on a {keepOn.name} page
+                  </button>
+                ) : null
+              }
+            />
+            <ColorField
+              id="design-bg"
+              label="Page background"
+              value={colors.bg}
+              fallback={pageFallback}
+              presets={BACKGROUND_PRESETS}
+              presetsLabel="Ready page colours"
+              onChange={(hex) =>
+                onDesign(withBackground(design, hex, both ? version : 'light'))
+              }
+            />
+            <HighlightColorField
+              design={design}
+              fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
+              readOnly={readOnly}
+              onDesign={onDesign}
+            />
+            <HeadingColorField
+              key={`heading-${shownVersion}`}
+              kind="heading"
+              design={design}
+              version={shownVersion}
+              fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
+              readOnly={readOnly}
+              onDesign={onDesign}
+            />
+            <HeadingColorField
+              key={`subheading-${shownVersion}`}
+              kind="subheading"
+              design={design}
+              version={shownVersion}
+              fallback={colors.text ?? (darkPage ? '#f5f5f5' : '#171717')}
+              readOnly={readOnly}
+              onDesign={onDesign}
+            />
+            {design.look && hasOwnColors(design) && !readOnly ? (
+              <button
+                type="button"
+                className={buttonClasses('quiet', 'self-start')}
+                onClick={() => onDesign(withLookColors(design))}
+              >
+                Use {SITE_LOOKS[design.look].title}’s colours again
+              </button>
+            ) : null}
+          </div>
+        </fieldset>
+      </DesignGroup>
+
+      <DesignGroup {...group('background')}>
+        <fieldset
+          disabled={readOnly}
+          className="m-0 border-0 p-0"
+          data-page-backgrounds
+        >
+          <legend className={top}>Background</legend>
+          <p className={`${hint} mb-3`}>
+            Drawn behind your sections, in your colours. Cards keep their own.
+          </p>
+          <div className="flex flex-col gap-2">
+            {PAGE_BACKGROUNDS.map((one) => (
+              <Choice
+                key={one.id}
+                name="design-background"
+                value={one.id}
+                checked={background === one.id}
+                onChange={() => {
+                  if (picture) setLastPicture(picture);
+                  if (corner) setLastCorner(corner);
+                  setPicking(false);
+                  setOwnLayers(false);
+                  onDesign(withPageBackground(design, one.id, lastCorner));
+                }}
+              >
+                <span className="font-semibold">{one.label}</span>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+            <Choice
+              name="design-background"
+              value="picture"
+              checked={background === 'picture'}
+              onChange={() => {
+                if (corner) setLastCorner(corner);
+                setOwnLayers(false);
+                if (lastPicture)
+                  onDesign(
+                    withPagePicture(design, lastPicture.src, lastPicture)
+                  );
+                else setPicking(true);
+              }}
+            >
+              <span className="font-semibold">A picture</span>
+              <span className={hint}>
+                One of ours or your own, under your page colour so words stay
+                readable.
+              </span>
+            </Choice>
+            <Choice
+              name="design-background"
+              value="layers"
+              checked={background === 'layers'}
+              onChange={() => {
+                setPicking(false);
+                onDesign(withPageLayers(design, startingLayers(design)));
+                // A list that's the ready-made dots and a glow still reads
+                // as that, so open the list as the creator's own.
+                setOwnLayers(true);
+              }}
+            >
+              <span className="font-semibold">Your own layers</span>
+              <span className={hint}>
+                Patterns, glows and a picture together, such as dots over a glow
+                from one corner.
+              </span>
+            </Choice>
+          </div>
+          {background === 'layers' && layers ? (
+            <div className="mt-4 ml-8" data-page-layers>
+              <PictureUploads.Provider value={upload ?? null}>
+                <SettingsFields
+                  fields={[BACKGROUND_LAYERS_SETTING]}
+                  values={{ type: 'layers', layers }}
+                  disabled={readOnly}
+                  path="background."
+                  onChange={(values) => {
+                    const next = Array.isArray(values.layers)
+                      ? (values.layers as BackgroundLayer[])
+                      : [];
+                    onDesign(
+                      next.length
+                        ? withPageLayers(design, next)
+                        : withPageBackground(design, 'plain')
+                    );
+                  }}
+                />
+              </PictureUploads.Provider>
+            </div>
+          ) : null}
+          {background === 'picture' ? (
+            <div className="mt-4 ml-8 flex flex-col gap-4" data-page-picture>
+              <fieldset className="m-0 border-0 p-0" data-ready-pictures>
+                <legend className={`${legend} mb-2`}>Pick one of ours</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {BACKGROUND_PICTURES.map((one) => (
+                    <label
+                      key={one.id}
+                      className="relative"
+                      data-ready-picture={one.id}
+                    >
+                      <input
+                        type="radio"
+                        name="design-ready-picture"
+                        value={one.id}
+                        checked={ready === one.id}
+                        onChange={() => {
+                          setPicking(false);
+                          onDesign(
+                            withPagePicture(
+                              design,
+                              backgroundPictureAddress(one.id),
+                              picture ?? lastPicture
+                            )
+                          );
+                        }}
+                        className="peer sr-only"
+                      />
+                      <span className={tile}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- a small file of the app's own */}
+                        <img
+                          src={backgroundPictureSmall(one.id)}
+                          alt=""
+                          width={320}
+                          height={200}
+                          loading="lazy"
+                          className="aspect-[8/5] w-full rounded-[10px] object-cover"
+                        />
+                        <span className="text-app-small font-semibold">
+                          {one.label}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {picture && !ready ? (
+                // eslint-disable-next-line @next/next/no-img-element -- the creator's own upload, shown small
+                <img
+                  src={picture.src}
+                  alt="Your background picture"
+                  className="border-lv-line rounded-app-md h-20 w-32 border object-cover"
+                />
+              ) : null}
+              {upload && !readOnly ? (
+                <div className="flex flex-col gap-2">
+                  <p className={hint}>
+                    Or upload your own JPEG, PNG or WebP picture. A big one is
+                    made smaller first.
+                  </p>
+                  <PictureUpload
+                    name="background"
+                    label={
+                      picture && !ready ? 'Another picture' : 'Your picture'
+                    }
+                    upload={upload}
+                    onUploaded={(src) => {
+                      setPicking(false);
+                      onDesign(
+                        withPagePicture(design, src, picture ?? lastPicture)
+                      );
+                    }}
+                  />
+                </div>
+              ) : null}
+              {picture ? (
+                <>
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className={legend}>Page colour over it</legend>
+                    <p className={`${hint} mb-2`}>
+                      It never gets so light that words are hard to read.
+                    </p>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      {PICTURE_COVERS.map((one) => (
+                        <Choice
+                          key={one.id}
+                          name="design-picture-cover"
+                          value={one.id}
+                          checked={pictureCover(design) === one.id}
+                          onChange={() =>
+                            onDesign(withPictureCover(design, one.id))
+                          }
+                        >
+                          <span className="font-semibold">{one.label}</span>
+                        </Choice>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className={legend}>Which part shows</legend>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      {PICTURE_POSITIONS.map((one) => (
+                        <Choice
+                          key={one.id}
+                          name="design-picture-position"
+                          value={one.id}
+                          checked={picture.position === one.id}
+                          onChange={() =>
+                            onDesign(withPicturePosition(design, one.id))
+                          }
+                        >
+                          <span className="font-semibold">{one.label}</span>
+                        </Choice>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className={legend}>Fade from</legend>
+                    <p className={`${hint} mb-2`}>
+                      The page colour is strongest on this side, so more of the
+                      picture shows on the other. Put your words on this side.
+                    </p>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      {PICTURE_FADES.map((one) => (
+                        <Choice
+                          key={one.id}
+                          name="design-picture-fade"
+                          value={one.id}
+                          checked={pictureFade(design) === one.id}
+                          onChange={() =>
+                            onDesign(withPictureFade(design, one.id))
+                          }
+                        >
+                          <span className="font-semibold">{one.label}</span>
+                        </Choice>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className={legend}>Soften the picture</legend>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      {PICTURE_BLURS.map((one) => (
+                        <Choice
+                          key={one.id}
+                          name="design-picture-blur"
+                          value={one.id}
+                          checked={pictureBlur(design) === one.id}
+                          onChange={() =>
+                            onDesign(withPictureBlur(design, one.id))
+                          }
+                        >
+                          <span className="font-semibold">{one.label}</span>
+                        </Choice>
+                      ))}
+                    </div>
+                  </fieldset>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {angle !== undefined ? (
+            <>
+              <fieldset className="mt-4 ml-8 border-0 p-0">
+                <legend className={legend}>Which way it runs</legend>
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {GRADIENT_ANGLES.map((one) => (
+                    <Choice
+                      key={one.angle}
+                      name="design-gradient-angle"
+                      value={String(one.angle)}
+                      checked={angle === one.angle}
+                      onChange={() =>
+                        onDesign(withGradientAngle(design, one.angle))
+                      }
+                    >
+                      <span className="font-semibold">{one.label}</span>
+                    </Choice>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="mt-3 ml-8 flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  data-gradient-move
+                  checked={moves === true}
+                  onChange={(event) =>
+                    onDesign(withGradientMove(design, event.target.checked))
+                  }
+                  className="mt-0.5 size-5 shrink-0"
+                />
+                <span className="flex flex-col">
+                  <span className="font-semibold">
+                    Drift across once as the page opens
+                  </span>
+                  <span className={hint}>
+                    Under five seconds, and never for visitors who ask for less
+                    motion.
+                  </span>
+                </span>
+              </label>
+            </>
+          ) : null}
+          {twinkles !== undefined ? (
             <label className="mt-3 ml-8 flex cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
-                data-gradient-move
-                checked={moves === true}
+                data-stars-twinkle
+                checked={twinkles}
                 onChange={(event) =>
-                  onDesign(withGradientMove(design, event.target.checked))
+                  onDesign(withStarsTwinkle(design, event.target.checked))
                 }
                 className="mt-0.5 size-5 shrink-0"
               />
               <span className="flex flex-col">
-                <span className="font-semibold">
-                  Drift across once as the page opens
-                </span>
+                <span className="font-semibold">Twinkle as the page opens</span>
                 <span className={hint}>
                   Under five seconds, and never for visitors who ask for less
                   motion.
                 </span>
               </span>
             </label>
-          </>
-        ) : null}
-        {twinkles !== undefined ? (
-          <label className="mt-3 ml-8 flex cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              data-stars-twinkle
-              checked={twinkles}
-              onChange={(event) =>
-                onDesign(withStarsTwinkle(design, event.target.checked))
-              }
-              className="mt-0.5 size-5 shrink-0"
-            />
-            <span className="flex flex-col">
-              <span className="font-semibold">Twinkle as the page opens</span>
-              <span className={hint}>
-                Under five seconds, and never for visitors who ask for less
-                motion.
-              </span>
-            </span>
-          </label>
-        ) : null}
-        {drift ? (
-          <fieldset className="mt-4 ml-8 border-0 p-0" data-background-drift>
-            <legend className={legend}>Drift</legend>
-            <p className={`${hint} mb-2`}>
-              Keeps moving slowly, with a button to pause it. Always still for
-              visitors who ask for less motion.
-            </p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {BACKGROUND_DRIFTS.map((one) => (
-                <Choice
-                  key={one.id}
-                  name="design-background-drift"
-                  value={one.id}
-                  checked={drift === one.id}
-                  onChange={() => onDesign(withBackgroundDrift(design, one.id))}
-                >
-                  <span className="font-semibold">{one.label}</span>
-                </Choice>
-              ))}
-            </div>
-            {driftSpeed && drift !== 'none' ? (
-              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-                {DRIFT_SPEED_CHOICES.map((one) => (
+          ) : null}
+          {drift ? (
+            <fieldset className="mt-4 ml-8 border-0 p-0" data-background-drift>
+              <legend className={legend}>Drift</legend>
+              <p className={`${hint} mb-2`}>
+                Keeps moving slowly, with a button to pause it. Always still for
+                visitors who ask for less motion.
+              </p>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {BACKGROUND_DRIFTS.map((one) => (
                   <Choice
                     key={one.id}
-                    name="design-background-drift-speed"
+                    name="design-background-drift"
                     value={one.id}
-                    checked={driftSpeed === one.id}
+                    checked={drift === one.id}
                     onChange={() =>
-                      onDesign(withBackgroundDrift(design, drift, one.id))
+                      onDesign(withBackgroundDrift(design, one.id))
                     }
                   >
                     <span className="font-semibold">{one.label}</span>
                   </Choice>
                 ))}
               </div>
-            ) : null}
-          </fieldset>
-        ) : null}
-        {corner ? (
-          <fieldset className="mt-4 ml-8 border-0 p-0">
-            <legend className={legend}>Where the glow starts</legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {GLOW_CORNERS.map((one) => (
-                <Choice
-                  key={one.id}
-                  name="design-glow-corner"
-                  value={one.id}
-                  checked={corner === one.id}
-                  onChange={() => onDesign(withGlowCorner(design, one.id))}
-                >
-                  <span className="font-semibold">{one.label}</span>
-                </Choice>
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
-      </fieldset>
-
-      <FontFields
-        design={design}
-        readOnly={readOnly}
-        upload={uploadFont}
-        onDesign={onDesign}
-      />
-
-      {/* The page's own text styles (ui#465, app#1142): one each for
-          titles, subtitles, body, small print and buttons. A group, not a
-          fieldset, as Every section below. */}
-      <div
-        role="group"
-        aria-labelledby="design-text-styles"
-        className="flex flex-col"
-        data-design-text-styles
-      >
-        <p id="design-text-styles" className={legend}>
-          Text styles
-        </p>
-        <p className={`${hint} mb-3`}>
-          How every section’s titles, subtitles, words, small print and buttons
-          look. A section can pick another or change it on its Style tab.
-        </p>
-        <SettingNote.Provider
-          value={(path) => {
-            const warning = typeScaleNotes.find((one) => one.setting === path);
-            return warning ? { tone: 'warning', text: warning.message } : null;
-          }}
-        >
-          <SettingsFields
-            fields={TYPE_SCALE_SETTINGS}
-            values={typeScale}
-            disabled={readOnly}
-            path="typeScale."
-            onChange={(values) =>
-              onDesign(withTypeScale(withTypeScale(design, null), values))
-            }
-          />
-        </SettingNote.Provider>
-        {Object.keys(typeScale).length ? (
-          <button
-            type="button"
-            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
-            onClick={() => onDesign(withTypeScale(design, null))}
-            disabled={readOnly}
-            data-design-text-styles-reset
-          >
-            Back to the look’s own
-          </button>
-        ) : lookScale ? (
-          <button
-            type="button"
-            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
-            onClick={() => onDesign(withTypeScale(design, lookScale))}
-            disabled={readOnly}
-            data-design-text-styles-start
-          >
-            Start from the look’s styles
-          </button>
-        ) : null}
-      </div>
-
-      <fieldset
-        disabled={readOnly}
-        className="m-0 border-0 p-0"
-        data-design-motion
-      >
-        <legend className={legend}>Movement</legend>
-        <p className={`${hint} mb-3`}>
-          Always still for visitors who ask their device for less motion.
-        </p>
-        <fieldset className="m-0 mb-4 border-0 p-0" data-design-entrance>
-          <legend className={`${legend} mb-2`}>How sections appear</legend>
-          <div className="flex flex-col gap-2">
-            {DESIGN_ENTRANCES.map((one) => (
-              <Choice
-                key={one.id}
-                name="design-entrance"
-                value={one.id}
-                checked={entrance === one.id}
-                onChange={() => onDesign(withEntrance(design, one.id))}
-              >
-                <span className="font-semibold">{one.label}</span>
-                <span className={hint}>{one.hint}</span>
-              </Choice>
-            ))}
-          </div>
+              {driftSpeed && drift !== 'none' ? (
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                  {DRIFT_SPEED_CHOICES.map((one) => (
+                    <Choice
+                      key={one.id}
+                      name="design-background-drift-speed"
+                      value={one.id}
+                      checked={driftSpeed === one.id}
+                      onChange={() =>
+                        onDesign(withBackgroundDrift(design, drift, one.id))
+                      }
+                    >
+                      <span className="font-semibold">{one.label}</span>
+                    </Choice>
+                  ))}
+                </div>
+              ) : null}
+            </fieldset>
+          ) : null}
+          {corner ? (
+            <fieldset className="mt-4 ml-8 border-0 p-0">
+              <legend className={legend}>Where the glow starts</legend>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {GLOW_CORNERS.map((one) => (
+                  <Choice
+                    key={one.id}
+                    name="design-glow-corner"
+                    value={one.id}
+                    checked={corner === one.id}
+                    onChange={() => onDesign(withGlowCorner(design, one.id))}
+                  >
+                    <span className="font-semibold">{one.label}</span>
+                  </Choice>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
         </fieldset>
-        <fieldset className="m-0 border-0 p-0" data-design-hover>
-          <legend className={`${legend} mb-2`}>
-            Links and cards under the pointer
-          </legend>
-          <div className="flex flex-col gap-2">
-            {DESIGN_HOVERS.map((one) => (
-              <Choice
-                key={one.id}
-                name="design-hover"
-                value={one.id}
-                checked={hover === one.id}
-                onChange={() => onDesign(withHover(design, one.id))}
-              >
-                <span className="font-semibold">{one.label}</span>
-                <span className={hint}>{one.hint}</span>
-              </Choice>
-            ))}
-          </div>
-        </fieldset>
-        {/* The page's other motion choices, as ui words them (ui#317). */}
-        {DESIGN_MOTION_CHOICES.map((choice) => (
-          <fieldset
-            key={choice.name}
-            className="m-0 mt-4 border-0 p-0"
-            data-design-motion-choice={choice.name}
-          >
-            <legend className={`${legend} mb-1`}>{choice.label}</legend>
-            <p className={`${hint} mb-2`}>{choice.help}</p>
-            <div className="flex flex-col gap-2">
-              {choice.options.map((one) => (
-                <Choice
-                  key={one.id}
-                  name={`design-${choice.name}`}
-                  value={one.id}
-                  checked={designMotionChoice(design, choice.name) === one.id}
-                  onChange={() =>
-                    onDesign(withMotionChoice(design, choice.name, one.id))
-                  }
-                >
-                  <span className="font-semibold">{one.label}</span>
-                </Choice>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-      </fieldset>
+      </DesignGroup>
 
-      <fieldset
-        disabled={readOnly}
-        className="m-0 border-0 p-0"
-        data-design-frame
-      >
-        <legend className={legend}>Layout on tablets and computers</legend>
-        <p className={`${hint} mb-3`}>
-          Where your profile sits. On phones, everything is one column unless
-          you arranged it.
-        </p>
-        <div className="flex flex-col gap-2">
-          {FRAMES.map((one) => (
-            <Choice
-              key={one.value}
-              name="design-frame"
-              value={one.value}
-              checked={frame === one.value}
-              onChange={() => onFrame(one.value)}
-            >
-              <span className="font-semibold">{one.label}</span>
-              <span className={hint}>{one.hint}</span>
-            </Choice>
-          ))}
-        </div>
-      </fieldset>
+      <DesignGroup {...group('fonts', typeScaleNotes.length > 0)}>
+        <FontFields
+          design={design}
+          readOnly={readOnly}
+          upload={uploadFont}
+          onDesign={onDesign}
+          named={folded}
+        />
 
-      <fieldset
-        disabled={readOnly}
-        className="m-0 border-0 p-0"
-        data-design-rows
-      >
-        <legend className={legend}>Rows of the page</legend>
-        <p className={`${hint} mb-3`}>
-          For a page with your profile beside the rest. Even rows make a page of
-          tiles: small squares, wide and tall ones, lined up.
-        </p>
-        <div className="flex flex-col gap-2">
-          {DESIGN_ROWS.map((one) => (
-            <Choice
-              key={one.id}
-              name="design-rows"
-              value={one.id}
-              checked={rows === one.id}
-              onChange={() => onDesign(withRows(design, one.id))}
-            >
-              <span className="font-semibold">{one.label}</span>
-              <span className={hint}>{one.hint}</span>
-            </Choice>
-          ))}
-        </div>
-      </fieldset>
-
-      {/* Arranging belongs with the layout it depends on (#551): the frame
-          above switches it on, and the rows and width around it decide how
-          an arrangement shows. The board itself opens in the preview. */}
-      {onArrange ? (
+        {/* The page's own text styles (ui#465, app#1142): one each for
+            titles, subtitles, body, small print and buttons. A group, not a
+            fieldset, as Every section below; inside the Fonts group (#706),
+            which a warning on one of them opens. */}
         <div
           role="group"
-          aria-labelledby="design-arrange"
+          aria-labelledby="design-text-styles"
           className="flex flex-col"
-          data-design-arrange
+          data-design-text-styles
         >
-          <p id="design-arrange" className={legend}>
-            Arrange sections
+          <p id="design-text-styles" className={legend}>
+            Text styles
           </p>
-          <p className={`${hint} mb-3`} data-design-arrange-hint>
-            {frame === 'beside'
-              ? 'Choose a section in the preview, then drag the crossed arrows on its bar to move it, its corner to resize it, or press a size under it. Each screen size keeps its own arrangement. The board below also has Undo, Start over and Profile on top.'
-              : 'With one column, sections follow their order in the list. Pick “Profile beside the rest” above to move sections and set their sizes.'}
+          <p className={`${hint} mb-3`}>
+            How every section’s titles, subtitles, words, small print and
+            buttons look. A section can pick another or change it on its Style
+            tab.
           </p>
-          <button
-            type="button"
-            className={buttonClasses(
-              arranging ? 'primary' : 'outline',
-              'self-start'
-            )}
-            aria-pressed={arranging}
-            disabled={readOnly || frame !== 'beside'}
-            onClick={onArrange}
-            data-design-arrange-toggle
+          <SettingNote.Provider
+            value={(path) => {
+              const warning = typeScaleNotes.find(
+                (one) => one.setting === path
+              );
+              return warning
+                ? { tone: 'warning', text: warning.message }
+                : null;
+            }}
           >
-            {arranging ? 'Done arranging' : 'Arrange sections'}
-          </button>
+            <SettingsFields
+              fields={TYPE_SCALE_SETTINGS}
+              values={typeScale}
+              disabled={readOnly}
+              path="typeScale."
+              onChange={(values) =>
+                onDesign(withTypeScale(withTypeScale(design, null), values))
+              }
+            />
+          </SettingNote.Provider>
+          {Object.keys(typeScale).length ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+              onClick={() => onDesign(withTypeScale(design, null))}
+              disabled={readOnly}
+              data-design-text-styles-reset
+            >
+              Back to the look’s own
+            </button>
+          ) : lookScale ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+              onClick={() => onDesign(withTypeScale(design, lookScale))}
+              disabled={readOnly}
+              data-design-text-styles-start
+            >
+              Start from the look’s styles
+            </button>
+          ) : null}
         </div>
-      ) : null}
+      </DesignGroup>
+
+      <DesignGroup {...group('movement')}>
+        <fieldset
+          disabled={readOnly}
+          className="m-0 border-0 p-0"
+          data-design-motion
+        >
+          <legend className={top}>Movement</legend>
+          <p className={`${hint} mb-3`}>
+            Always still for visitors who ask their device for less motion.
+          </p>
+          <fieldset className="m-0 mb-4 border-0 p-0" data-design-entrance>
+            <legend className={`${legend} mb-2`}>How sections appear</legend>
+            <div className="flex flex-col gap-2">
+              {DESIGN_ENTRANCES.map((one) => (
+                <Choice
+                  key={one.id}
+                  name="design-entrance"
+                  value={one.id}
+                  checked={entrance === one.id}
+                  onChange={() => onDesign(withEntrance(design, one.id))}
+                >
+                  <span className="font-semibold">{one.label}</span>
+                  <span className={hint}>{one.hint}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="m-0 border-0 p-0" data-design-hover>
+            <legend className={`${legend} mb-2`}>
+              Links and cards under the pointer
+            </legend>
+            <div className="flex flex-col gap-2">
+              {DESIGN_HOVERS.map((one) => (
+                <Choice
+                  key={one.id}
+                  name="design-hover"
+                  value={one.id}
+                  checked={hover === one.id}
+                  onChange={() => onDesign(withHover(design, one.id))}
+                >
+                  <span className="font-semibold">{one.label}</span>
+                  <span className={hint}>{one.hint}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+          {/* The page's other motion choices, as ui words them (ui#317). */}
+          {DESIGN_MOTION_CHOICES.map((choice) => (
+            <fieldset
+              key={choice.name}
+              className="m-0 mt-4 border-0 p-0"
+              data-design-motion-choice={choice.name}
+            >
+              <legend className={`${legend} mb-1`}>{choice.label}</legend>
+              <p className={`${hint} mb-2`}>{choice.help}</p>
+              <div className="flex flex-col gap-2">
+                {choice.options.map((one) => (
+                  <Choice
+                    key={one.id}
+                    name={`design-${choice.name}`}
+                    value={one.id}
+                    checked={designMotionChoice(design, choice.name) === one.id}
+                    onChange={() =>
+                      onDesign(withMotionChoice(design, choice.name, one.id))
+                    }
+                  >
+                    <span className="font-semibold">{one.label}</span>
+                  </Choice>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </fieldset>
+      </DesignGroup>
+
+      <DesignGroup {...group('layout')}>
+        <fieldset
+          disabled={readOnly}
+          className="m-0 border-0 p-0"
+          data-design-frame
+        >
+          <legend className={legend}>Layout on tablets and computers</legend>
+          <p className={`${hint} mb-3`}>
+            Where your profile sits. On phones, everything is one column unless
+            you arranged it.
+          </p>
+          <div className="flex flex-col gap-2">
+            {FRAMES.map((one) => (
+              <Choice
+                key={one.value}
+                name="design-frame"
+                value={one.value}
+                checked={frame === one.value}
+                onChange={() => onFrame(one.value)}
+              >
+                <span className="font-semibold">{one.label}</span>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset
+          disabled={readOnly}
+          className="m-0 border-0 p-0"
+          data-design-rows
+        >
+          <legend className={legend}>Rows of the page</legend>
+          <p className={`${hint} mb-3`}>
+            For a page with your profile beside the rest. Even rows make a page
+            of tiles: small squares, wide and tall ones, lined up.
+          </p>
+          <div className="flex flex-col gap-2">
+            {DESIGN_ROWS.map((one) => (
+              <Choice
+                key={one.id}
+                name="design-rows"
+                value={one.id}
+                checked={rows === one.id}
+                onChange={() => onDesign(withRows(design, one.id))}
+              >
+                <span className="font-semibold">{one.label}</span>
+                <span className={hint}>{one.hint}</span>
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+
+        {/* Arranging belongs with the layout it depends on (#551): the frame
+          above switches it on, and the rows and width around it decide how
+          an arrangement shows. The board itself opens in the preview. */}
+        {onArrange ? (
+          <div
+            role="group"
+            aria-labelledby="design-arrange"
+            className="flex flex-col"
+            data-design-arrange
+          >
+            <p id="design-arrange" className={legend}>
+              Arrange sections
+            </p>
+            <p className={`${hint} mb-3`} data-design-arrange-hint>
+              {frame === 'beside'
+                ? 'Choose a section in the preview, then drag the crossed arrows on its bar to move it, its corner to resize it, or press a size under it. Each screen size keeps its own arrangement. The board below also has Undo, Start over and Profile on top.'
+                : 'With one column, sections follow their order in the list. Pick “Profile beside the rest” above to move sections and set their sizes.'}
+            </p>
+            <button
+              type="button"
+              className={buttonClasses(
+                arranging ? 'primary' : 'outline',
+                'self-start'
+              )}
+              aria-pressed={arranging}
+              disabled={readOnly || frame !== 'beside'}
+              onClick={onArrange}
+              data-design-arrange-toggle
+            >
+              {arranging ? 'Done arranging' : 'Arrange sections'}
+            </button>
+          </div>
+        ) : null}
+
+        {/* A group, not a fieldset: inside a fieldset, the rows' size
+          container (SettingsFields) lost its height once a value changed,
+          so every slider vanished. */}
+        <div
+          role="group"
+          aria-labelledby="design-sizing"
+          className="flex flex-col"
+          data-design-sizing
+        >
+          <p id="design-sizing" className={legend}>
+            Size and spacing
+          </p>
+          <p className={`${hint} mb-3`}>
+            In pixels, for every page. Phones always use their whole width.
+          </p>
+          <SettingsFields
+            fields={sizingFields(design, frame)}
+            values={sizing}
+            disabled={readOnly}
+            onChange={(values) => {
+              let next = design;
+              for (const key of SIZING_KEYS) {
+                const px = values[key];
+                next = withSizing(
+                  next,
+                  key,
+                  typeof px === 'number' ? px : undefined,
+                  { typing: true }
+                );
+              }
+              onDesign(next);
+            }}
+          />
+          {Object.keys(sizing).length ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+              onClick={() => onDesign(withoutSizing(design))}
+              disabled={readOnly}
+              data-design-sizing-reset
+            >
+              Back to the usual sizes
+            </button>
+          ) : null}
+        </div>
+      </DesignGroup>
 
       {/* Every section's look (#770): ui's own fields, the ones a
           section's Style tab shows, set once for the page. A group, not a
-          fieldset, as Size and spacing below. */}
-      <div
-        role="group"
-        aria-labelledby="design-every-section"
-        className="flex flex-col"
-        data-design-every-section
-      >
-        <p id="design-every-section" className={legend}>
-          Every section
-        </p>
-        <p className={`${hint} mb-3`}>
-          One shadow, card, button and badge look for all your sections. A
-          section with its own on its Style tab keeps it.
-        </p>
-        <SettingNote.Provider
-          value={(path) => {
-            const warning = everySectionWarnings.find(
-              (one) => `sectionDefaults.${one.setting}` === path
-            );
-            return warning ? { tone: 'warning', text: warning.message } : null;
-          }}
+          fieldset, as Size and spacing above. Folded (#706), a warning on
+          one of its settings opens it. */}
+      <DesignGroup {...group('every-section', everySectionWarnings.length > 0)}>
+        <div
+          role="group"
+          aria-labelledby="design-every-section"
+          className="flex flex-col"
+          data-design-every-section
         >
+          <p id="design-every-section" className={top}>
+            Every section
+          </p>
+          <p className={`${hint} mb-3`}>
+            One shadow, card, button and badge look for all your sections. A
+            section with its own on its Style tab keeps it.
+          </p>
+          <SettingNote.Provider
+            value={(path) => {
+              const warning = everySectionWarnings.find(
+                (one) => `sectionDefaults.${one.setting}` === path
+              );
+              return warning
+                ? { tone: 'warning', text: warning.message }
+                : null;
+            }}
+          >
+            <SettingsFields
+              fields={PAGE_SECTION_DEFAULT_SETTINGS}
+              values={everySection}
+              disabled={readOnly}
+              path="sectionDefaults."
+              onChange={(values) =>
+                onDesign(
+                  withPageSectionDefaults(design, values, { typing: true })
+                )
+              }
+            />
+          </SettingNote.Provider>
+          {Object.keys(everySection).length ? (
+            <button
+              type="button"
+              className={buttonClasses('quiet', 'mt-3 self-start px-3')}
+              onClick={() => onDesign(withPageSectionDefaults(design, {}))}
+              disabled={readOnly}
+              data-design-every-section-reset
+            >
+              Back to each section’s own
+            </button>
+          ) : null}
+        </div>
+      </DesignGroup>
+
+      <DesignGroup {...group('custom-style')}>
+        <fieldset
+          disabled={readOnly}
+          className="m-0 border-0 p-0"
+          data-design-custom-style
+        >
+          <legend className={top}>Custom style</legend>
           <SettingsFields
-            fields={PAGE_SECTION_DEFAULT_SETTINGS}
-            values={everySection}
+            // ui's own field and its help; the legend already says what it is.
+            fields={[{ ...PAGE_CUSTOM_STYLE_SETTING, label: 'CSS' }]}
+            values={design.customCss ? { customCss: design.customCss } : {}}
             disabled={readOnly}
-            path="sectionDefaults."
             onChange={(values) =>
-              onDesign(
-                withPageSectionDefaults(design, values, { typing: true })
-              )
+              onDesign(withCustomCss(design, values.customCss))
             }
           />
-        </SettingNote.Provider>
-        {Object.keys(everySection).length ? (
-          <button
-            type="button"
-            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
-            onClick={() => onDesign(withPageSectionDefaults(design, {}))}
-            disabled={readOnly}
-            data-design-every-section-reset
-          >
-            Back to each section’s own
-          </button>
-        ) : null}
-      </div>
-
-      {/* A group, not a fieldset: inside a fieldset, the rows' size
-          container (SettingsFields) lost its height once a value changed,
-          so every slider vanished. */}
-      <div
-        role="group"
-        aria-labelledby="design-sizing"
-        className="flex flex-col"
-        data-design-sizing
-      >
-        <p id="design-sizing" className={legend}>
-          Size and spacing
-        </p>
-        <p className={`${hint} mb-3`}>
-          In pixels, for every page. Phones always use their whole width.
-        </p>
-        <SettingsFields
-          fields={sizingFields(design, frame)}
-          values={sizing}
-          disabled={readOnly}
-          onChange={(values) => {
-            let next = design;
-            for (const key of SIZING_KEYS) {
-              const px = values[key];
-              next = withSizing(
-                next,
-                key,
-                typeof px === 'number' ? px : undefined,
-                { typing: true }
-              );
-            }
-            onDesign(next);
-          }}
-        />
-        {Object.keys(sizing).length ? (
-          <button
-            type="button"
-            className={buttonClasses('quiet', 'mt-3 self-start px-3')}
-            onClick={() => onDesign(withoutSizing(design))}
-            disabled={readOnly}
-            data-design-sizing-reset
-          >
-            Back to the usual sizes
-          </button>
-        ) : null}
-      </div>
-
-      <fieldset
-        disabled={readOnly}
-        className="m-0 border-0 p-0"
-        data-design-custom-style
-      >
-        <legend className={legend}>Custom style</legend>
-        <SettingsFields
-          // ui's own field and its help; the legend already says what it is.
-          fields={[{ ...PAGE_CUSTOM_STYLE_SETTING, label: 'CSS' }]}
-          values={design.customCss ? { customCss: design.customCss } : {}}
-          disabled={readOnly}
-          onChange={(values) =>
-            onDesign(withCustomCss(design, values.customCss))
-          }
-        />
-      </fieldset>
+        </fieldset>
+      </DesignGroup>
     </div>
   );
 }
@@ -1125,7 +1190,7 @@ export function DesignPanel({
  * (#3, #18). The ready colour in use shows pressed.
  */
 /**
- * The colour of words set apart (the Gui Paulino rebuild): the words a
+ * The colour of words set apart (the reference page rebuild): the words a
  * creator marks in a heading or title. Left unset they keep the words' own
  * colour. A colour that wouldn't read on the page isn't kept, and says why.
  */

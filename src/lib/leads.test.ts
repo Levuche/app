@@ -189,20 +189,43 @@ test('B3: rejected, on hold and do not contact need a reason', () => {
 });
 
 test('B5: an agent is refused the statuses only a person sets', () => {
-  for (const to of [
-    'messaged',
-    'replied',
-    'declined',
-    'do_not_contact',
-  ] as const)
+  for (const to of ['replied', 'declined', 'do_not_contact'] as const)
     assert.match(
-      moveProblem('showcase_ready', to, agent, 'reason here')!,
+      moveProblem('messaged', to, agent, 'reason here')!,
       /Only a team member/
     );
-  assert.ok(!allowedMoves('showcase_ready', agent).includes('messaged'));
+  assert.deepEqual(allowedMoves('messaged', agent), ['on_hold']);
   assert.ok(!allowedMoves('researched', agent).includes('do_not_contact'));
   // B6: a person can.
   assert.equal(moveProblem('showcase_ready', 'messaged', team), null);
+  assert.equal(moveProblem('messaged', 'replied', team), null);
+});
+
+test('B5: an agent marks messaged once the DM went out, saying where', () => {
+  assert.ok(allowedMoves('showcase_ready', agent).includes('messaged'));
+  for (const note of [undefined, null, '', '  ', 'ig'])
+    assert.match(
+      moveProblem('showcase_ready', 'messaged', agent, note)!,
+      /Say where the message went/
+    );
+  assert.equal(
+    moveProblem(
+      'showcase_ready',
+      'messaged',
+      agent,
+      'Instagram DM from team_account'
+    ),
+    null
+  );
+  // Still only from showcase_ready, like a person.
+  assert.match(
+    moveProblem('page_ready', 'messaged', agent, 'Instagram DM')!,
+    /can't go from Page ready to Messaged/
+  );
+  assert.match(
+    moveProblem('messaged', 'messaged', agent, 'Instagram DM')!,
+    /already Messaged/
+  );
 });
 
 test('B10: only an admin lifts do not contact, with a reason', () => {

@@ -16,7 +16,9 @@
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
 //   back by its token, as { order, holdings, subscription }. A paid order
-//   holds one file grant, its release holding one made-up file.
+//   holds one file grant, its release holding one made-up file, or, for an
+//   item whose content is message (a tip's thank-you, #361), one message
+//   grant with no title.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
 //   link to this server's /api/v1/downloads/:orgId, which answers the
@@ -71,6 +73,10 @@
 //   draft-file (a release not yet published), link, message or none.
 //   pwyw { minimum, suggested?, maximum? } makes the price pay what you
 //   want instead (#357), and retires the old one as a new amount does.
+//   A tip (#361) is typeKey tip, content message and a pwyw price. A new
+//   item with amount 0 is typeKey free-download unless given one (#365).
+//   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
+//   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
@@ -89,9 +95,27 @@
 // - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
 //   workspaces.selling.list), oldest first, so a test can show a page of
 //   free sections asks Buildbase nothing about selling (#192).
+// - GET /e2e/receipts?workspaceId=: the receipt links Buildbase would mail
+//   for each paid or claimed order (#365), newest last, as { orderId, link }.
+//   Buildbase links the org's Order page setting; here it is the order's
+//   own return address, the page's /order, with `order` and `token` added.
+//
+// A free price (amount 0) is claimed at once (#365): the order completes
+// with no checkout page. When the variant has a per-buyer limit
+// (`stock.perBuyerLimit`), a claim by an email that already holds that many
+// is refused, 422 CHECKOUT_REFUSED with the problem code
+// CLAIMED_AGAIN_PROBLEM [dev check #366: Buildbase's docs don't name it
+// yet]; only a hash of the email is kept for it. With no limit the same
+// email claims again and again, as Buildbase let it on dev (#1279).
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
+
+/**
+ * The problem code of a second free claim by one email, as the app reads
+ * it (CLAIMED_AGAIN_PROBLEMS in src/lib/selling/buy.ts). [dev check #366]
+ */
+export const CLAIMED_AGAIN_PROBLEM = 'per_buyer_limit';
 
 /** The made-up organization id in e2e/e2e.env. */
 export const STAND_IN_ORG = '000000000000000000000e2e';
@@ -264,6 +288,11 @@ export function createSelling({
   const limited = { all: false, workspaces: new Set() };
   /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
   const limitedAddresses = new Set();
+  /**
+   * Free claims made, counted by item, variant and a hash of the email,
+   * never the email.
+   */
+  const claims = new Map();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
   const iso = () => now().toISOString();
@@ -307,6 +336,25 @@ export function createSelling({
       downloadsLeft: null,
     },
   });
+
+  /**
+   * A paid order's message grant (a tip's thank-you, #361): the item's
+   * made-up message, with no title of its own.
+   */
+  const messageHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'message',
+    state: 'available',
+    title: '',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: { text: 'Made-up thanks.' },
+  });
+
+  /** What a paid order holds: by its item's content. */
+  const holdingsOf = (kept) =>
+    items.get(kept.order.lines[0].itemId)?.content === 'message'
+      ? [messageHolding(kept)]
+      : [fileHolding(kept)];
 
   /** The workspace's seller account, null before it starts selling. */
   function sellerAccount(workspaceId) {
@@ -401,7 +449,8 @@ export function createSelling({
         currency,
         mode: 'pwyw',
         minimum: pwyw.minimum,
-        suggested: pwyw.suggested ?? null,
+        // Left out when none is given, as Buildbase's contract has it.
+        ...(pwyw.suggested === undefined ? {} : { suggested: pwyw.suggested }),
         maximum: pwyw.maximum ?? null,
       };
     return amount === 0
@@ -415,6 +464,9 @@ export function createSelling({
       : hex24(`item:${workspaceId}:${randomBytes(8).toString('hex')}`);
     const currency = given.currency ?? 'usd';
     const at = iso();
+    const typeKey =
+      given.typeKey ??
+      (given.amount === 0 && !given.pwyw ? 'free-download' : 'download');
     const item = {
       _id: id,
       title: given.title ?? 'Test product',
@@ -428,7 +480,9 @@ export function createSelling({
         },
       ],
       data: {},
-      typeKey: given.typeKey ?? 'download',
+      // A free price is a free download, its own type (#365), unless a
+      // test gives another.
+      typeKey,
       typeVersion: 1,
       seller: sellerRef(workspaceId),
       status: 'published',
@@ -437,6 +491,9 @@ export function createSelling({
       benefits: [{ id: 'file', kind: 'file', title: 'Files' }],
       restricted: false,
     };
+    // One claim per buyer on a new free download, as the app makes them
+    // (#1279); changeItem sets or takes off another.
+    if (typeKey === 'free-download') item.variants[0].stock.perBuyerLimit = 1;
     items.set(id, { workspaceId, state: 'on_sale', content: 'file', item });
     return id;
   }
@@ -471,6 +528,9 @@ export function createSelling({
       );
     }
     if (given.stock !== undefined) variant.stock.available = given.stock;
+    if (given.perBuyerLimit === null) delete variant.stock.perBuyerLimit;
+    else if (Number.isInteger(given.perBuyerLimit) && given.perBuyerLimit > 0)
+      variant.stock.perBuyerLimit = given.perBuyerLimit;
     if (given.state !== undefined) {
       entry.state = given.state;
       if (given.state === 'sold_out') variant.stock.available = 0;
@@ -622,6 +682,22 @@ export function createSelling({
       ]);
     if (entry.state === 'sold_out' || variant.stock.available < quantity)
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
+    const claim =
+      chosen.mode === 'free'
+        ? `${id}:${variant.id}:${createHash('sha256')
+            .update(body.email.trim().toLowerCase())
+            .digest('hex')}`
+        : null;
+    const limit = variant.stock.perBuyerLimit;
+    if (claim && limit && (claims.get(claim) ?? 0) >= limit)
+      return refusal(422, 'CHECKOUT_REFUSED', 'Already claimed', [
+        {
+          path: 'variantId',
+          code: CLAIMED_AGAIN_PROBLEM,
+          message: 'This buyer already claimed it',
+        },
+      ]);
+    if (claim) claims.set(claim, (claims.get(claim) ?? 0) + 1);
 
     variant.stock.available -= quantity;
     const order = newOrder(
@@ -787,6 +863,19 @@ export function createSelling({
           : reads,
       };
     }
+    if (method === 'GET' && path === '/e2e/receipts') {
+      const workspaceId = params.get('workspaceId');
+      const receipts = [];
+      for (const [orderId, kept] of orders) {
+        if (workspaceId && kept.workspaceId !== workspaceId) continue;
+        if (kept.order.paymentStatus !== 'paid') continue;
+        const link = new URL(kept.successUrl);
+        link.searchParams.set('order', orderId);
+        link.searchParams.set('token', kept.token);
+        receipts.push({ orderId, link: link.href });
+      }
+      return { status: 200, body: receipts };
+    }
     if (method === 'GET' && path === '/e2e/calls') {
       const workspaceId = params.get('workspaceId');
       return {
@@ -863,7 +952,7 @@ export function createSelling({
         // The order, with its holdings beside it, as Buildbase answers.
         body: {
           order: kept.order,
-          holdings: paid ? [fileHolding(kept)] : [],
+          holdings: paid ? holdingsOf(kept) : [],
           subscription: null,
         },
       };

@@ -139,6 +139,31 @@ export function footerPolicyLinks(
   ];
 }
 
+/** What a form shows under it about visitors' details (#10, #662). */
+export interface FormPrivacy extends FooterLink {
+  /** True when it's Levuche's policy, because the page has none. */
+  levuche?: boolean;
+}
+
+/**
+ * The line under a form (#662): the page's own Privacy policy
+ * (privacyPolicyLink), or, when the creator has none, Levuche's on this
+ * environment's website, so a visitor is never asked for details with no
+ * notice at all. Publishing is never stopped for it.
+ */
+export function formPrivacyLink(
+  own: FooterLink | null,
+  website: string
+): FormPrivacy {
+  return (
+    own ?? {
+      label: 'Levuche Privacy',
+      href: `${website.replace(/\/+$/, '')}/privacy`,
+      levuche: true,
+    }
+  );
+}
+
 /**
  * The page's Privacy policy, for under its forms and newsletter sign-ups
  * (#10): a written one at its address on the page, else the link the

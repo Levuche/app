@@ -2,7 +2,7 @@
 
 import { AuthStatus, useSaaSAuth } from '@buildbase/sdk/react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { buttonClasses } from '@/lib/button';
 
 /** Set just before the page loads again after sign-in, so it happens once. */
@@ -21,6 +21,12 @@ function mayReload(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Where signing in brings them back to: the address they opened. */
+function returnPath(): string {
+  const { pathname, search, hash } = window.location;
+  return `${pathname}${search}${hash}`;
 }
 
 /**
@@ -42,6 +48,18 @@ export function SignInButton() {
     else startRefresh(() => router.refresh());
   }, [auth.isAuthenticated, router]);
 
+  // A press that came while the browser was still asking about a session.
+  const [asked, setAsked] = useState(false);
+  const pending = useRef(false);
+  const { isLoading, isAuthenticated, isSessionUnverified, signIn } = auth;
+  useEffect(() => {
+    // The sign-in service can't be reached: an old press starts nothing later.
+    if (isSessionUnverified) pending.current = false;
+    if (!pending.current || isLoading || isAuthenticated) return;
+    pending.current = false;
+    void signIn(returnPath());
+  }, [isLoading, isAuthenticated, isSessionUnverified, signIn]);
+
   if (auth.isSessionUnverified) {
     return (
       <p role="status" className="text-lv-text-2 m-0">
@@ -51,24 +69,31 @@ export function SignInButton() {
     );
   }
 
-  // Off while the browser asks whether there is a session, and while
-  // signing in. It reads "Signing in…" only once signing in has started;
-  // both words take the same room, so the button never changes size.
+  // Never off while the browser asks whether there is a session (#690): a
+  // press then is kept, the button reads "Signing in…" and signing in
+  // starts as soon as the answer is "no session". It is off only once
+  // signing in has started. Both words take the same room, so the button
+  // never changes size.
+  const waiting = asked && auth.isLoading;
   const signingIn =
+    waiting ||
     auth.isRedirecting ||
     auth.isAuthenticated ||
     auth.status === AuthStatus.authenticating ||
     refreshing;
-  const busy = auth.isLoading || signingIn;
   return (
     <button
       type="button"
       className={buttonClasses('primary', 'self-start')}
-      aria-busy={busy || undefined}
-      disabled={busy}
+      aria-busy={signingIn || undefined}
+      disabled={signingIn}
       onClick={() => {
-        const { pathname, search, hash } = window.location;
-        void auth.signIn(`${pathname}${search}${hash}`);
+        if (auth.isLoading) {
+          pending.current = true;
+          setAsked(true);
+          return;
+        }
+        void auth.signIn(returnPath());
       }}
     >
       <span className="grid justify-items-center">

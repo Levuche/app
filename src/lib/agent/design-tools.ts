@@ -1070,7 +1070,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       );
     if (has('text_size') && oneOf(SITE_TEXT_SIZES, sent.text_size))
       design = withTextSize(design, sent.text_size as SiteTextSize);
-    // Words set apart (the Gui Paulino rebuild), after the look and the
+    // Words set apart (the reference page rebuild), after the look and the
     // colours, which they have to sit with.
     check(
       !has('highlight_font') ||

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AccountTermsNote } from '@/components/account-terms-note';
 import { PageShell } from '@/components/page-shell';
 import { SignInButton } from '@/components/sign-in';
 import { isAuthConfigured } from '@/lib/buildbase-config';
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: 'Sign in' };
 export default async function Unauthorized() {
   const claiming = await pendingClaim();
   return (
-    <PageShell>
+    <PageShell logoHref={site.websiteUrl}>
       <section className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border">
         {claiming ? (
           <>
@@ -59,7 +60,14 @@ export default async function Unauthorized() {
           </>
         )}
         {isAuthConfigured ? (
-          <SignInButton />
+          <>
+            <p className="text-lv-text-2 m-0" data-sign-in-how>
+              You sign in with a one-time code we send to your email, so
+              there&apos;s no password to remember.
+            </p>
+            <SignInButton />
+            <AccountTermsNote />
+          </>
         ) : (
           <p className="m-0">Sign-in isn&apos;t open on this address yet.</p>
         )}

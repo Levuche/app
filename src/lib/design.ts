@@ -465,7 +465,7 @@ export function readDesign(raw: unknown): PageDesign {
     const value = raw[key];
     if (isDesignFontValue(value)) design[key] = value;
   }
-  // A colour for words set apart (the Gui Paulino rebuild), as a plain
+  // A colour for words set apart (the reference page rebuild), as a plain
   // colour code.
   const highlightColor =
     typeof raw.highlightColor === 'string' && isSafeColor(raw.highlightColor)
@@ -958,7 +958,7 @@ export function withTextSize(
 }
 
 /*
- * Words set apart (the Gui Paulino rebuild): the words a creator marks in a
+ * Words set apart (the reference page rebuild): the words a creator marks in a
  * heading or a title can take a font and a colour of their own. Left
  * unset, they keep the heading font and the words' own colour, as before.
  */

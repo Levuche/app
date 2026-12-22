@@ -84,7 +84,7 @@ export const RANGE_NAMES: Record<Range, string> = {
   365: 'Last 12 months',
 };
 
-/** The range before this one, for "+25% on the 30 days before". */
+/** The range before this one, for "up 25% from the 30 days before". */
 export const RANGE_BEFORE: Record<Range, string> = {
   7: '7 days before',
   30: '30 days before',
@@ -131,6 +131,23 @@ export function change(now: number, before: number): string {
   const pct = Math.round(((now - before) / before) * 100);
   if (pct === 0) return 'same';
   return pct > 0 ? `+${pct}%` : `−${Math.abs(pct)}%`;
+}
+
+/**
+ * The change against the range before as a line that reads on its own
+ * beside the number (#708): "up 25% from the 30 days before", "down 10%
+ * from…", "same as…", or "none in the 30 days before" when there was
+ * nothing to compare with. Empty with nothing in either range.
+ */
+export function changeWords(now: number, before: number, range: Range) {
+  const moved = change(now, before);
+  const then = RANGE_BEFORE[range];
+  if (!moved) return '';
+  if (moved === 'new') return `none in the ${then}`;
+  if (moved === 'same') return `same as the ${then}`;
+  return moved.startsWith('+')
+    ? `up ${moved.slice(1)} from the ${then}`
+    : `down ${moved.slice(1)} from the ${then}`;
 }
 
 /** Link clicks ÷ views, as a percentage, or a dash with no views. */

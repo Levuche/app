@@ -48,20 +48,51 @@ export type CreatorAgreement = keyof typeof CREATOR_AGREEMENTS;
  */
 export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   download: 'downloads',
+  /**
+   * Free claims (#365, #343 decision 5): a free price, whatever its item
+   * type, opens this section. Its words on levuche.com are the website's
+   * to add (Levuche/website), like every Seller terms section.
+   */
+  free: 'free',
+  // A free download (#365) is always free, so it opens the same section.
+  'free-download': 'free',
+  // Tips (#361): levuche.com's `#tips` section is still to be written
+  // (website), so until then the link opens the Seller terms at the top
+  // of the page, as a browser does for an anchor it can't find.
+  tip: 'tips',
 };
 
 /**
- * The Seller terms on levuche.com, at the section for `typeKey` when it
- * has one (the sale card, #189), else at the top.
+ * The Seller terms on levuche.com, at the section for what the sale card
+ * sells (#189): `free` for a free claim (#365), else its `typeKey`'s when
+ * it has one, else at the top.
  */
-export function sellerTermsHref(websiteUrl: string, typeKey?: string): string {
+export function sellerTermsHref(
+  websiteUrl: string,
+  typeKey?: string,
+  priceMode?: string
+): string {
   const page = `${websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
+  const key = priceMode === 'free' ? 'free' : typeKey;
   const section =
-    typeKey && Object.hasOwn(SELLER_TERMS_SECTIONS, typeKey)
-      ? SELLER_TERMS_SECTIONS[typeKey]
+    key && Object.hasOwn(SELLER_TERMS_SECTIONS, key)
+      ? SELLER_TERMS_SECTIONS[key]
       : null;
   return section ? `${page}#${section}` : page;
 }
+
+/**
+ * What a visitor sees after claiming a free product (#365, OPEN 3.a in
+ * #343, the owner's call):
+ * - `email`: "Check your email". The download is only in the receipt's
+ *   link to the order page, which proves the address and keeps the
+ *   creator's list real; the claim page never shows the order's token.
+ * - `right-away`: the claim page goes straight to the order page, as a
+ *   paid order does.
+ * Email only until the owner decides; both are built and tested.
+ */
+export type FreeClaimDelivery = 'email' | 'right-away';
+export const FREE_CLAIM_DELIVERY: FreeClaimDelivery = 'email';
 
 /**
  * What a buyer agrees to on /buy (buyer_consents.kind): the EU

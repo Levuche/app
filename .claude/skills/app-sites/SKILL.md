@@ -11,22 +11,23 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                    |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                               |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                  |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                  |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)               |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                             |
-| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                         |
-| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                         |
-| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts` |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                    |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                  |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                    |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                       |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                               |
+| File                                  | Role                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                           |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                              |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                              |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                           |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                                         |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                     |
+| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`) |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                     |
+| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`             |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                              |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                   |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                           |
 
 ## Request → page
 
@@ -101,11 +102,23 @@ JavaScript**, CSS inlined. `pageBlocks(blocks, undefined, { forVisitors:
 true })` (also the private preview link): a YouTube section shows the
 creator's cover, the copy kept at publish (#262, `video-covers.ts`) or
 none, never ui's default from `i.ytimg.com`, so nothing loads from Google
-before Play. A player with no cover, a calendar and an inline booking page
-are drawn for visitors as a `LinkCard` row (`look="text"`, keeps the
-section's look, `[data-link-row]`) instead of ui's tall empty box (#255):
-`linkRowHref` in `src/lib/link-rows.ts` says where it goes, `undefined`
-keeps the section, `null` leaves it out. A calendar links only
+before Play. A player plays on the live page itself (ui 0.30.0, #1223):
+ui's `PlayFrame` draws its cover as the `<summary>` of a
+`<details data-player="in-place">` and the player as an
+`<object type="text/html">` the browser loads only once a visitor opens
+it, with a cover or without one (a plain box with the play button, as the
+editor's preview shows it). The visitor may have to press play again in
+the player itself, since an `<object>` takes no allow list. A press on
+the cover is no longer a link, so plays aren't counted (`docs/ANALYTICS.md`
+§6). A calendar, an inline booking page and a player that can't play
+there with no cover (Twitch, whose player needs the page's host;
+`playsInOverlay` in `page-overlays.ts` is the one test for "plays on a
+live page") are drawn for visitors as a `LinkCard` row (`look="text"`,
+keeps the section's look, `[data-link-row]`) instead of ui's tall empty
+box (#255): `linkRowHref` in `src/lib/link-rows.ts` says where it goes,
+`undefined` keeps the section, `null` leaves it out. `e2e/every-section-live.spec.ts`
+holds each player's `<object>` address against the page's own
+`object-src` and `frame-src`. A calendar links only
 `calendarEmbed(src).src`, never the pasted address (a secret
 `…/private-…/basic.ics` gives null, so no row). Covers come from the paste
 (`player-details.ts`, below the editor skill's link card notes). Sheets
@@ -213,6 +226,13 @@ host, so `document()` adds `<link rel="preconnect">` for at most two
 origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
 `url()` (never plain links).
 
+A picture that fails to load shows a panel in the page's `--site-surface-2`
+instead of the broken icon and alt text (#680): `img::after` in
+`site.css`, drawn only for a broken `<img>` (Chrome, Edge, Firefox; Safari
+shows what it always did). Every `<img>` not placed with `absolute` or
+`fixed` gets `position: relative` for it, so never give all pictures a
+position (`sites/src/broken-picture.test.ts`).
+
 ## Sharing and search (#7)
 
 - `share-<16 hex>.png` at the site's root: `sitePicture()` builds the
@@ -307,7 +327,7 @@ origins that `pictureOrigins(body, own)` finds in `src`/`srcSet` and CSS
   share `utm_source` such as `share`, `qr`, `ig_web_copy_link`, or
   `utm_campaign=share_via`). Tags the creator or `tagOutboundLinks` put on
   an X or LinkedIn link stay: readyProps runs after tagging, so dropping
-  every utm_ there stripped them from the live page. Other parts stay byte
+  every utm\_ there stripped them from the live page. Other parts stay byte
   for byte. It runs in
   `readyProps` on every link field (live page and preview), in `taggedHref`
   before the already-tagged check, in `linkFromPaste`, and when a link box
@@ -338,6 +358,15 @@ held by `form-action`.
   (`version_sales` JOIN `sale_confirmations`, `versionSales`). The live page
   draws a section on sale (with its price and a Buy link to `/buy`) only
   when it's pinned; otherwise ui's not-on-sale state.
+- The two selling sections draw differently (#1192): Featured product as
+  ui's `FeaturedPack` (`onSale`/`notOnSale` in `page-blocks.tsx`), Product
+  in a list as ui's compact `PackRow` (`packRowProps` in
+  `src/lib/selling/pack-row.ts`). PackRow shows its buy link only with
+  `sell`, and the app never puts the product on the page, so it gets the
+  stand-in `ROW_SELLS`: on sale with `buyHref` (BuyLink), in the editor
+  with `renderBuy` drawing a button that does nothing. The stand-in's ids
+  never reach the HTML (`pack-row.test.ts`). Never draw `pack-row` as a
+  `FeaturedPack` again: the editor names them as two sections.
 - Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
   `sites.selling_allowed`), then Buildbase's item (`items.get` with a
   session from `token.exchange` of the org key, kept until a minute before
@@ -385,6 +414,27 @@ held by `form-action`.
   Stripe or a reason); a free claim with no url goes to
   `<base>/order?order=&token=`; a url whose host isn't in `CHECKOUT_HOSTS`
   (`allowedCheckout`, https, or http on localhost) is never followed.
+- A Free download's claim (#365, docs/SITES.md "Free claims"): the same
+  `/buy/<id>` when the pinned press is free (`isClaim`; a free press is
+  kept as fixed 0 and read back by `modeOf`, since sale_confirmations
+  takes fixed or pwyw only). In order: same-origin POST and form checks,
+  the hidden field (`honeypotFilled`: 303 to `?claimed=1`, nothing sent),
+  `BUY_LIMITER`, then `CLAIM_LIMITER` keyed by `claimEmailKey` (page and a
+  sha256 of the email, never the email; 429 `claimed-already`), then the
+  item read again with `readItem(env, key, sale, true)` (fresh, after the
+  form and limits, as tips do) and `buyState` once more. The checkout
+  sends no amount. A free answer goes to `?claimed=1` ("Check your
+  email", ui's `OrderSummary state="check-email"`) or, with
+  `FREE_CLAIM_DELIVERY = 'right-away'` in `src/lib/selling/decisions.ts`,
+  the order page. `TEST_CLAIM_DELIVERY` overrides it only on localhost.
+  Never show the order link or token on the check-your-email page. It
+  names the seller as the claim form does, from the cached item read
+  (`readItem(…, false)`), not the page's name (#1280). A repeat claim is
+  refused by Buildbase only under the variant's `perBuyerLimit` (#1279,
+  docs/SELLING.md): `checkoutRefusal(…, claim)` reads it, a limit-style
+  code, or a 409 on a claim as `claimed-already`, never a payment page.
+  A tip's legal line is "By tipping, …" (`checkout.tipTerms` over ui's
+  `buySummary.terms`); a claim's is ui's "By getting it, …".
 - Logs never carry the buyer's name, email or address. Buildbase limits
   guest checkouts per buyer address, so the press starts it on the server
   route (`/api/v1/server/commerce/guest/items/{itemId}/checkout`, the org
@@ -392,6 +442,26 @@ held by `form-action`.
   `CF-Connecting-IP` and `buyerIpCountry`. The browser route from the
   Worker made every buyer share Cloudflare's address. No address: busy,
   nothing sent. The key's API role must create `marketplace_orders`.
+
+### Tips (#361)
+
+- A Tip jar (`tip-jar`) sells an item of type `tip` with a pay-what-you-want
+  price. The live page passes `maximum` with the sale (`serve.ts`
+  `forSale`), and ui's `TipJar` draws its preset amounts as links to
+  `/buy/<id>?amount=<minor>` (`livePresets`: only presets that fit).
+- `?amount=` only prefills the amount box (`prefilledAmount`); it never
+  starts a checkout. The POST reads the item again with no cache
+  (`readItem(..., fresh)`) and checks the amount again: out of range
+  redraws the form with 422 and no checkout call.
+- A tip's buy page has a 300-character private message box (`q.message`,
+  `cleanTipMessage`; too long is 422 with the text kept). It is saved to
+  `tip_messages` only after Buildbase answers the checkout with an order,
+  and never sent to Buildbase. A save failure logs only `error.name`.
+- The order page for a tip says thanks ("Thanks for your support") with
+  the amount, the creator's own message and the receipt line.
+- The minimum stays above 0: Buildbase documents a free claim only for
+  `free` mode, a 100% coupon and BuyButton free, not for a checkout with
+  amount 0. A dev check of amount 0 is still to do.
 
 ## The order page (#191)
 
@@ -472,7 +542,7 @@ in the page's look, from its live version).
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;
-media-src https:; object-src and frame-src <the twelve players>; base-uri 'none'; form-action 'self'; frame-ancestors
+media-src https:; object-src and frame-src <the players' own sites>; base-uri 'none'; form-action 'self'; frame-ancestors
 'none'` plus HSTS, nosniff, COOP, CORP. `securityHeaders(appUrl(env))`
 adds `font-src <the app's origin> https://fonts.levuche.page` after
 `style-src`, so uploaded fonts load from the app's `/fonts/` and free
@@ -482,8 +552,14 @@ reads), and from nowhere else (`serve.test.ts`). The app's own CSP
 (`next.config.ts`) allows the same origin for the editor's previews. `object-src` and `frame-src` name exactly
 `PLAYER_ORIGINS` (`visitor.ts`), ui's `IN_PAGE_PLAYER_ORIGINS` copied so
 the file stays free of React; `serve.test.ts` fails when the two lists
-differ. A player in a sheet or pop-up is an `<object>` that loads only
-when the sheet opens (ui#364, app#996); widen these only with ui's list. The
+differ. A player, on the page itself or in a sheet or pop-up, is an
+`<object>` that loads only when the visitor opens its cover or its sheet
+(ui#364, app#996, #1223); widen these only with ui's list. Amazon Music
+has one origin for each of its twelve country sites (ui#498, #1245), so
+the list is 24 long since ui 0.30.0. Three lists must move together at a
+ui bump that adds a player: this one, `EDITOR_PLAYER_ORIGINS`
+(`src/lib/editor-players.ts`, the app's own `frame-src`) and the sample
+link in `editor-players.test.ts`; each has a test that fails until it does. The
 policy ends with `upgrade-insecure-requests`, dropped only when the app is
 on this computer over http (localhost): Safari otherwise moves the page's
 own links and forms to https, which wrangler dev doesn't answer. One
@@ -569,6 +645,25 @@ CSP, and keep it true in the same pull request.
   scanner reads them case-blind. `data-frame="column"` picks the column's
   `sizes`, so don't rename it either; the same goes for ui's
   `--grid-*-col`, `--items-*` and `data-items-track` names.
+  The screens switch at `SCREEN_WIDTHS` in `pictures.ts` (the grid's
+  tablet and desktop, a list's tablet and computer, in px), kept there so
+  the Worker's tests load it without ui. `screen-widths.test.ts` checks them
+  against ui's `GRID_BREAKPOINTS` and `ITEM_SCREENS` (#1189): when a ui bump
+  moves them (ui#496: 768 and 1024 px for all three), change `SCREEN_WIDTHS`
+  and the `sizes` strings in `pictures.test.ts` in the bump PR.
+- Every page under `/draft/` and `/showcase/` (a preview's subpages too)
+  sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
+  with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
+  private route goes under one of those prefixes or into `PRIVATE_PATHS`.
+- The app's own draft preview (`/draft/[token]`) and showcase
+  (`/showcase/[token]`) pages draw blocks in React, not through the Worker,
+  so they size pictures before drawing (#1202): `pagePictureSizes(db,
+blocks)` in `src/lib/sized-pictures.ts` reads every uploaded picture's
+  size from D1 at once (`pictureSizes` in `src/lib/picture-sizes.ts`,
+  shared with `sites/src/pictures.ts`), and `pageBlocks(..., { pictures })`
+  gives each picture setting its `width`, `height` and `srcSet` of `?w=`
+  copies. `tech-stack` and `qr-code` take a bare address, so they stay as
+  saved (`ADDRESS_ONLY`).
 - Binding `PAGE_STATS` in `sites/wrangler.jsonc`: dataset
   `levuche_page_stats`, and `levuche_page_stats_dev` under `env.dev`
   (bindings aren't inheritable, so env.dev repeats it). Cloudflare makes
@@ -591,6 +686,14 @@ CSP, and keep it true in the same pull request.
   per country with `STATS_PING_OFF`; owners, keys and agents get daily
   totals only. The approved privacy wording (website#199) promises these,
   so code must match it.
+- Ad tags (app#269, `ad-tags.ts`): for a handle in the Worker var
+  `AD_TAGS_SITES` (empty in the repo; Levuche's own pages, never a
+  creator's), a visit with `utm_*` or an ad click id (`fbclid`, `gclid`,
+  …) gets the kept copy with those tags added to links to Levuche's own
+  hosts, and `utm_content=<page>` when nothing names it. That answer is
+  `private, no-store` with no ETag and is never kept, so the kept copy
+  stays clean. Footer links (`utm_source=levuche_page`) are left alone.
+  Nothing is stored; it is off until the ads legal check is done.
 - `record()` does nothing without the binding (tests, local dev) and
   catches a throwing `writeDataPoint` (logs once, page still served). Don't
   `await` it: `writeDataPoint` is non-blocking and returns void.
@@ -722,6 +825,17 @@ Live pages use `sites/src/site.css`, not the app's `globals.css`. If a live
 page starts using classes from a new app component, add that file to the
 `@source` lines there, or the classes won't exist on levuche.page. Run
 `npm run sites:css` before `npm run sites:dev`.
+`sites/src/stylesheet-sources.test.ts` (#1190) walks every file
+`render.tsx` reaches and fails when one that names classes isn't in the
+list, so `npm test` catches a forgotten line. That includes helpers in
+`src/lib` that page-blocks calls, like `src/lib/selling/pack-row.ts`:
+#1220 missed its line and dev's CI caught it.
+
+The page-wide focus ring (`:focus-visible` in `site.css`) is
+`var(--site-text, var(--lv-primary))`: the text colour where the focused
+control sits, so it is at least 3:1 on every look, light and dark, and on
+coloured sections. Never Levuche's navy on a creator page: it was about
+1.5:1 on dark looks (#1179). `sites/src/focus-ring.test.ts` checks it.
 
 ## Local and deploy
 
@@ -757,6 +871,23 @@ page starts using classes from a new app component, add that file to the
   SSL (it covers one subdomain level): Advanced Certificate Manager, a paid
   add-on, or a separate dev domain.
 - Speed: `npm run sites:speed <address>`.
+- After the sites Worker deploys, `deploy.yml` reads `/_health` on
+  levuche.page (production) or sites-dev.levuche.com (dev): yes or no for
+  each selling setting, never a value (`sellingHealth` in `buy.ts`).
+  Selling on with `CHECKOUT_HOSTS` or the Buildbase key missing fails the
+  deploy (#772). The route answers only on the apex and the dev host, so a
+  creator page keeps `/_health` for itself.
+- Then the browser checks in `e2e/deployed/` run against what was just
+  deployed (projects `deployed` and `deployed-phone`), and again every night
+  in `nightly.yml`, which opens a `nightly check` issue on failure. They
+  only read: never sign in, save, publish or press **Continue to payment**.
+  A new page or flow that must work after each deploy gets a read-only spec
+  there; it runs in PR CI against the local build too (`target.ts` picks
+  the hosts). The live test page comes from the repo variables
+  `E2E_LIVE_PAGE_DEV` and `E2E_LIVE_PAGE_PRODUCTION` (docs/DEPLOY.md).
+  Locally the Worker's root sends the intro to `https://localhost/` (no
+  port) and its icons load over http, which its CSP refuses: the specs
+  check the redirect and ignore those icon refusals when not deployed.
 
 ## In the end-to-end tests (#185)
 
@@ -797,13 +928,51 @@ page starts using classes from a new app component, add that file to the
   `get_section_catalog` through `/mcp`, publishes on the Publish screen and
   checks the live page and the editor preview draw the same sections, each
   picture answers, and nothing scrolls sideways (desktop and phone). A new
-  section fails it until it gets settings in `SETTINGS`. Players with no
+  section fails it until it gets settings in `SETTINGS`
+  (`e2e/section-settings.ts`, shared with the render check). Players with no
   readable poster are drawn as link cards (this run reaches no other
   site), which the spec allows. The live page's CSP allows only https
   pictures, so it asks for each picture instead of reading the page.
 - The Worker keeps pages in `caches.default`, in wrangler dev too: a test
   that changes a live page and reads it again needs a new handle or a
   new version, not the same address read twice.
+
+## Sample page drawings: what a deploy changes on live pages (#1177)
+
+A version keeps data, not HTML: the Worker draws it with the code it was
+built with, @levuche/ui included, so a ui bump or a change to how sections
+are drawn changes every creator's live page without a republish. Two
+things watch for that:
+
+- **The ui each version went out with:** `versions.ui_version` (migration
+  0057), written by `publish` and `republish` from `UI_VERSION`
+  (`src/lib/ui-version.ts`, read from `@levuche/ui/package.json`). Older
+  versions have NULL. Nothing shows it yet; read it in D1 to tell a page
+  that changed with a release from one that was republished.
+- **The render check:** `e2e/render-check.spec.ts` (desktop project, local
+  runs, so the e2e job in CI) puts each sample page in
+  `e2e/render-check/samples.ts` live straight in D1 under a handle new to
+  the run, reads it from the Worker and holds the HTML against
+  `e2e/render-check/drawings/<name>.html`, which is how the last release
+  drew it. Any difference fails and names the pages; each new drawing is
+  attached to the report. The samples are made up (every section from
+  `SETTINGS`, both frames, a dark and a paper design), never a creator's
+  page, since this repo is public (the owner's choice, Dec 2026).
+- **When the change is meant** (a ui bump, a new section, a drawing fix):
+  run `UPDATE_DRAWINGS=1 npx playwright test render-check --project=desktop`
+  and commit `e2e/render-check/drawings/` in the same PR, so its diff
+  shows reviewers what changes on live pages. With the Worker and the
+  stand-in Buildbase server already running (as playwright.config.ts
+  starts them), a config with no `webServer` runs just this spec without
+  building the app.
+- Left out of a drawing: the run's handle (back to `sample-<name>`), the
+  sharing picture's name (it is made from the handle) and the stylesheet,
+  which is the same on every page and large. The HTML carries every class,
+  so a class change shows (ui#496's 768 and 1024 px widths changed the two
+  `beside` pages: `@2xl`/`@4xl` to `@3xl`/`@5xl`); a change only to what a
+  class or token means in CSS does not.
+- The drawings are in `.prettierignore`: they are the Worker's HTML as
+  drawn, one tag to a line.
 
 ## Pitfalls
 
@@ -830,12 +999,23 @@ page starts using classes from a new app component, add that file to the
 - The app's root layout loads Buildbase (tags, cookie banner, referral),
   New Relic and the WebMCP tools on every page. A page of the app that
   shows a creator's page to visitors (`/draft/<token>`, a showcase's
-  `/showcase/<token>`, #565) must start with a path in
+  `/showcase/<name>/<code>` or older `/showcase/<token>`, #565) must
+  start with a path in
   `src/lib/private-paths.ts`, which turns all three off, and get its
   `noindex`, `no-store` and `no-referrer` headers in `next.config.ts`.
   `e2e/showcase.spec.ts` checks no request reaches Buildbase from one.
+- Showcase links (owner, 18 Dec 2026) are `/showcase/<name>/<code>`:
+  the page's name on levuche.page so the creator sees their own name in
+  the DM, then a 12-letter random code (no 0, 1, i, l, o). Only the code
+  opens the page; a name that isn't the page's now (address changed,
+  typo) redirects to the right one, and `/showcase/<code>` alone works
+  too. Links made before are 64-letter tokens and keep working, bare or
+  with the name in front. Both routes draw `src/app/showcase/showcase-view.tsx`
+  (`[token]/page.tsx` and `[token]/[code]/page.tsx`); both paths need
+  their headers in `next.config.ts`. Never make a link from the name
+  alone: an unclaimed page is private, and anyone could open it.
 - A showcase link's chat card (og and twitter tags in
-  `src/app/showcase/[token]/page.tsx`, words in `SHOWCASE_WORDS.card`) is
+  `src/app/showcase/showcase-view.tsx`, words in `SHOWCASE_WORDS.card`) is
   Levuche's own picture and line and never names the creator, with no
   `og:url`. If a sent link shows another site's card, look at the message
   first: a chat app makes one card per message, from the first web address
@@ -848,6 +1028,12 @@ page starts using classes from a new app component, add that file to the
   `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Keep the
   `showcase_permanent = 1 AND showcase_removed_at IS NULL` check in
   `findSite` if you touch it, or every showcase leaks.
+- Make a page like this on a permanent showcase is a quick copy (#1110):
+  `/new?showcase=<token>&quick=1` makes the page at once (`quickCopy` in
+  `new/actions.ts`, sharing `makeSite` with the form) and a second visit
+  opens the same copy (`ownCopyOf`, by the person's own Buildbase id). Build
+  any new link to it with `quickCopyHref` (`src/lib/quick-copy.ts`), which
+  keeps only `utm_*` and `ref`.
 - A plain form POST (one that works without a script) can't use the SDK's
   `refuseCrossSiteAuthPost`: it answers "Content-Type must be
   application/json". Use `refuseCrossSiteFormPost` in

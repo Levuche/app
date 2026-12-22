@@ -4,6 +4,7 @@
 // stops (plan C8). The token is answered here, to the team member only.
 import { answer, bodyOf, pageRefusal, staffRequest } from '@/lib/lead-api';
 import { leadShareLink } from '@/lib/lead-pages';
+import { showcaseLinkPath } from '@/lib/showcase';
 import { appUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,7 @@ export async function POST(
   });
   if (!result.ok) return pageRefusal(result);
   return answer({
-    link: `${appUrl}/showcase/${result.link.token}`,
+    link: `${appUrl}${showcaseLinkPath(result.link.token, result.link.handle)}`,
     endsAt: result.link.endsAt,
     permanent: result.link.permanent,
     madeNow: result.madeNow,

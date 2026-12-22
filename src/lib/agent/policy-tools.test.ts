@@ -4,7 +4,6 @@
 // never another creator's site, and link changes listed for the Publish
 // screen. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +15,7 @@ import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 import { policyStore } from '../policy-store.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 const {
   createPolicy,
@@ -38,20 +38,7 @@ const OTHERS = 'b'.repeat(24);
 const VIEWING = 'd'.repeat(24);
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
@@ -461,5 +448,39 @@ test('the Publish screen lists policy links an agent changed, not drafts', async
   assert.deepEqual(
     agentChangeLines(changes, draft).map((l) => [l.label, l.what]),
     [['Policy links', 'site']]
+  );
+});
+
+test('the Publish screen lists a footer an agent changed as the footer (app#1171)', async () => {
+  const { agentChangeLines } = await import('../publish.ts');
+  const sites = siteStore(db, { workspaceId: MINE });
+  const site = await sites.current();
+  assert.ok(site);
+  const since = new Date().toISOString();
+  await new Promise((done) => setTimeout(done, 5));
+  await call(setFooter, { site_id: MINE, credits: 'Site by Sam' });
+  await call(setFooter, { site_id: MINE, credits: 'Site by Sam' }); // no change
+  const changes = await sites.agentChanges(site.id, since);
+  assert.deepEqual(
+    changes.map((c) => c.action),
+    ['footer']
+  );
+  const draft = await sites.draft(site.id);
+  assert.ok(draft);
+  assert.deepEqual(
+    agentChangeLines(changes, draft).map((l) => [l.label, l.what]),
+    [['Footer', 'site']]
+  );
+  // A policy link changed too: one line each, never one for both.
+  await call(setPolicyLink, {
+    site_id: MINE,
+    kind: 'privacy',
+    href: 'https://maya.example/privacy-2',
+  });
+  assert.deepEqual(
+    agentChangeLines(await sites.agentChanges(site.id, since), draft).map(
+      (l) => l.label
+    ),
+    ['Footer', 'Policy links']
   );
 });

@@ -32,11 +32,11 @@ export const badgeHref = (app: string, handle: string, ref?: string | null) =>
 
 /**
  * Where a permanent showcase's "Example page" badge goes (owner, 9 Dec
- * 2026): making a page as an exact copy of it.
+ * 2026): making a page as an exact copy of it, at once (#1110).
  */
 export const exampleHref = (app: string, handle: string) =>
   levucheLink(
-    `${app}/new?showcase=${encodeURIComponent(handle)}`,
+    `${app}/new?showcase=${encodeURIComponent(handle)}&quick=1`,
     'badge',
     handle
   );

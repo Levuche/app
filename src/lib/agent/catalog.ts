@@ -7,6 +7,7 @@ import {
   selectBuiltinTools,
   type McpToolInfo,
 } from '@buildbase/sdk/mcp';
+import { checkDesignTool } from './check-design-tool.ts';
 import { designTools } from './design-tools.ts';
 import { discardTools } from './discard-tools.ts';
 import { draftTools } from './draft-tools.ts';
@@ -53,6 +54,7 @@ export const agentTools = [
   ...draftTools,
   ...discardTools,
   ...designTools,
+  checkDesignTool,
   ...policyTools,
   ...sellingTools,
   ...productTools,
@@ -131,6 +133,7 @@ const GROUP_OF: Record<string, Group> = {
   arrange_sections: 'design',
   set_sharing: 'design',
   check_custom_css: 'design',
+  check_design: 'design',
   upload_picture: 'media',
   read_link_card: 'media',
   get_selling_status: 'selling',

@@ -27,6 +27,7 @@ import {
 import { DialogActions, Sheet } from '@/components/sheet';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
+import { givesFiles } from '@/lib/selling/download-files';
 import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
 import { orderNumber } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
@@ -65,13 +66,16 @@ function addressFor(id: string | null): string {
  * Buyers' names and emails are only for the owner and admins (`seeSales`,
  * checked by the screen); Buildbase checks `workspace:selling:view` on the
  * read and `workspace:selling:manage` on a refund. `canRefund` (`sell`)
- * only hides what they couldn't do anyway.
+ * only hides what they couldn't do anyway. `messages` are fans' messages
+ * with tips (#361), by order id, for paid orders only; the sheet shows one
+ * only while its order is still paid.
  */
 export function OrdersTable({
   workspaceId,
   canRefund,
   rows,
   opened,
+  messages = {},
   head,
   toolbar,
   footer,
@@ -81,6 +85,7 @@ export function OrdersTable({
   canRefund: boolean;
   rows: SaleDetail[];
   opened: SaleDetail | null;
+  messages?: Readonly<Record<string, string>>;
   head: ReactNode;
   toolbar: ReactNode;
   footer: ReactNode;
@@ -204,6 +209,7 @@ export function OrdersTable({
         canRefund={canRefund}
         id={open}
         listed={listed}
+        message={open && Object.hasOwn(messages, open) ? messages[open] : null}
         onClose={close}
         onRefunded={() => router.refresh()}
       />
@@ -221,6 +227,7 @@ function OrderSheet({
   canRefund,
   id,
   listed,
+  message,
   onClose,
   onRefunded,
 }: {
@@ -228,6 +235,8 @@ function OrderSheet({
   canRefund: boolean;
   id: string | null;
   listed: SaleDetail | null;
+  /** The fan's message with a tip (#361), read for a paid order. */
+  message: string | null;
   onClose: () => void;
   onRefunded: () => void;
 }) {
@@ -269,6 +278,7 @@ function OrderSheet({
           workspaceId={workspaceId}
           canRefund={canRefund}
           detail={detail}
+          message={message}
           onRefunded={(next) => {
             const read = readSaleDetail(next);
             if (read) setKept(read);
@@ -284,11 +294,13 @@ function OrderDetail({
   workspaceId,
   canRefund,
   detail,
+  message,
   onRefunded,
 }: {
   workspaceId: string;
   canRefund: boolean;
   detail: SaleDetail;
+  message: string | null;
   onRefunded: (sale: SaleView) => void;
 }) {
   const toast = useToast();
@@ -346,13 +358,24 @@ function OrderDetail({
                   </span>
                   <span className="tabular-nums">{money(line.total, cur)}</span>
                 </span>
-                {line.typeKey === 'download' ? (
+                {givesFiles(line.typeKey) ? (
                   <span className={hint}>{WORDS.sheet.download}</span>
                 ) : null}
               </li>
             ))}
           </ul>
         </section>
+
+        {message && detail.standing === 'paid' ? (
+          // A fan's message (#361): hidden as soon as the order isn't paid.
+          <section className={section} data-order-message>
+            <h3 className={head}>{WORDS.sheet.message}</h3>
+            <p className="m-0 [overflow-wrap:anywhere] whitespace-pre-line">
+              {message}
+            </p>
+            <p className={hint}>{WORDS.sheet.messageLead}</p>
+          </section>
+        ) : null}
 
         <section className={section}>
           <h3 className={head}>{WORDS.sheet.money}</h3>

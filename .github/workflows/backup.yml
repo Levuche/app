@@ -1,0 +1,58 @@
+name: Database backup
+
+# Every night, the D1 database of production and of dev is exported,
+# checked (tables there, no table that lost more than half its rows since
+# the night before) and put, gzipped, in the private R2 bucket named by the
+# BACKUP_BUCKET repository variable (#560, scripts/backup-database.mjs).
+# The bucket's lifecycle rule deletes old copies. Until the variable is
+# set, this says so and backs up nothing. A failed check fails the run,
+# which GitHub emails about. "Run workflow" backs up now. How to restore:
+# docs/DATABASE.md, Backups.
+
+on:
+  schedule:
+    # 21:30 UTC, 03:00 in India, when the pages are quietest.
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: dev
+          - target: production
+    # No GitHub environment: production's only lets main deploy, and a
+    # schedule or "Run workflow" runs on dev. The token and the bucket are
+    # repository-level, and this job deploys nothing.
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Back up the ${{ matrix.target }} database
+        env:
+          TARGET: ${{ matrix.target }}
+        run: node scripts/backup-database.mjs "$TARGET"

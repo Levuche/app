@@ -2,22 +2,8 @@
 
 import type { BlockGroup } from '@levuche/ui';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import {
-  ArrowLeftIcon,
-  CardIcon,
-  ChatIcon,
-  CodeIcon,
-  LinkIcon,
-  LockIcon,
-  PictureIcon,
-  PinIcon,
-  RssIcon,
-  SearchIcon,
-  StarIcon,
-  TextIcon,
-  UserIcon,
-} from '@/components/app-icons';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowLeftIcon, LockIcon, SearchIcon } from '@/components/app-icons';
 import type { EditorBlockType, SellingBlockType } from '@/lib/blocks';
 import { packLockLine, packNote, type PackShown } from '@/lib/packs';
 import {
@@ -30,31 +16,14 @@ import {
   type SectionChoice,
 } from '@/lib/section-menu';
 import { CREATOR_SELLING_WORDS, SECTION_PACK_WORDS } from '@/lib/selling-copy';
-
-/**
- * A stand-in for each section's picture, by group, until the panel shows a
- * small drawing of the section itself (`data-section-preview`).
- */
-const GROUP_ICONS: Partial<Record<BlockGroup, ReactNode>> = {
-  profile: <UserIcon size={22} />,
-  links: <LinkIcon size={22} />,
-  offers: <CardIcon size={22} />,
-  selling: <CardIcon size={22} />,
-  media: <PictureIcon size={22} />,
-  text: <TextIcon size={22} />,
-  trust: <StarIcon size={22} />,
-  forms: <ChatIcon size={22} />,
-  feeds: <RssIcon size={22} />,
-  developer: <CodeIcon size={22} />,
-  page: <PinIcon size={22} />,
-};
+import { SectionDrawing } from './section-drawing';
 
 const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
 
 /**
  * The list half of the "Add a section" sidebar: a search box, the groups as
  * buttons that narrow the list, and every section, each with its name, what
- * it's for and a place for its picture. Picking one the panel adds calls
+ * it's for and a small drawing of its shape (`SectionDrawing`, #705). Picking one the panel adds calls
  * `onPick`; the editor adds it and opens it. Sections in a paid pack show a
  * lock with the pack's name and its price for this page, from Buildbase
  * (PackLockFlow, #196); picking one says what's in its pack and where to
@@ -128,7 +97,7 @@ export function SectionPicker({
             aria-hidden
             className="bg-lv-surface-2 text-lv-text-2 rounded-app-md grid h-12 w-16 shrink-0 place-items-center"
           >
-            {GROUP_ICONS[locked.group]}
+            <SectionDrawing type={locked.type} />
           </span>
           <h3
             tabIndex={-1}
@@ -168,7 +137,7 @@ export function SectionPicker({
             aria-hidden
             className="bg-lv-surface-2 text-lv-text-2 rounded-app-md grid h-12 w-16 shrink-0 place-items-center"
           >
-            {GROUP_ICONS[locked.group]}
+            <SectionDrawing type={locked.type} />
           </span>
           <h3
             tabIndex={-1}
@@ -226,7 +195,7 @@ export function SectionPicker({
           aria-hidden
           className="bg-lv-surface-2 text-lv-text-2 rounded-app-md grid h-12 w-16 shrink-0 place-items-center"
         >
-          {GROUP_ICONS[choice.group]}
+          <SectionDrawing type={choice.type} />
         </span>
         <span className="flex min-w-0 flex-col items-start">
           <span className="font-semibold">{choice.label}</span>{' '}

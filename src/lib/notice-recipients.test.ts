@@ -98,3 +98,16 @@ test('nobody when Buildbase can’t be read', async () => {
     assert.deepEqual(await noticeRecipients(CONFIG, 'ws-1', down), []);
   });
 });
+
+test('a guest owner (#1109) is never sent anything: their address is a placeholder', async () => {
+  const { fetchFn } = answering({
+    createdBy: { _id: 'u-1', email: 'u-1@anonymous.invalid' },
+    users: [
+      { _id: 'u-1', email: 'u-1@anonymous.invalid', role: 'admin' },
+      { _id: 'u-2', email: 'admin@example.com', role: 'admin' },
+    ],
+  });
+  assert.deepEqual(await noticeRecipients(CONFIG, 'ws', fetchFn), [
+    'admin@example.com',
+  ]);
+});

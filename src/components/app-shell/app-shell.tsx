@@ -1,5 +1,6 @@
 import {
   BotIcon,
+  CardIcon,
   FlagIcon,
   FunnelIcon,
   GiftIcon,
@@ -15,6 +16,7 @@ import { agentsOn } from '@/lib/buildbase-config';
 import { openReportCount } from '@/lib/moderation';
 import { TEAM_PLACES } from '@/lib/shell-places';
 import { database } from '@/lib/sites';
+import { isGuest, savePageHref, shownEmail, shownName } from '@/lib/guest';
 import { isStaff } from '@/lib/staff';
 import { MENU_COOKIE } from './menu-cookie';
 import { type ShellItem, ShellFrame } from './shell-frame';
@@ -26,6 +28,7 @@ const TEAM_ICONS: Record<(typeof TEAM_PLACES)[number]['key'], React.ReactNode> =
     showcases: <StarIcon />,
     reports: <FlagIcon />,
     growth: <TrendIcon />,
+    cost: <CardIcon />,
   };
 
 /**
@@ -102,7 +105,13 @@ export async function AppShell({
       page={page}
       team={team}
       app={app}
-      account={{ name: user.name, email: user.email }}
+      account={{
+        name: shownName(user),
+        email: shownEmail(user),
+        // A guest (#1109): the banner, and Save my page for Sign out.
+        guest: isGuest(user),
+        saveHref: savePageHref(page ? workspaceId : null),
+      }}
     >
       {/* Every screen of a page notes that it was open here, so a removed
           teammate is told so (#437). */}
