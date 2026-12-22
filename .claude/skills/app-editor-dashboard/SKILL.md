@@ -389,6 +389,16 @@ in globals.css while a tab bar is there). Rules in `src/lib/toasts.ts`.
 Opening is 240 ms on `ease-app-drawer`, closing 180 ms; reduced motion
 keeps the fade and drops the movement.
 
+A toast says what happened, not only "Saved" (app#1040): the product
+sheet reads the change from the product's status before and after
+(`productChange` in `src/lib/selling/product-toast.ts`, in the status
+column's own words), and adds the one step left as `detail` ("On sale"
+with no section showing it says where to pick it). Put on sale in the
+editor toasts "Goes on sale when you publish". A failure line always ends
+in a next step: the reason that came back, else what to do (a refund's
+"Try again in a moment."). What Buildbase's own form parts draw (file
+uploads, releases, invoice details) has no hook for an app toast yet.
+
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
 leads everywhere; `error.tsx` under `(main)` and `sites/[workspaceId]` is

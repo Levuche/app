@@ -480,8 +480,10 @@ function OrderDetail({
               </label>
               {failed ? (
                 <p role="alert" className="m-0">
-                  {WORDS.sheet.cantRefund}
-                  {error ? ` ${error}` : ''}
+                  {WORDS.sheet.cantRefund}{' '}
+                  {/* Always a next step (#1040): the reason when there is
+                      one, else what to do. */}
+                  {error || WORDS.sheet.tryAgain}
                 </p>
               ) : null}
               <DialogActions>

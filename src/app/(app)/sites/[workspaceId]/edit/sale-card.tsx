@@ -2,6 +2,7 @@
 
 import { SALE_SPLIT_LABELS, SaleSplit } from '@levuche/ui';
 import { useEffect, useId, useState } from 'react';
+import { useToast } from '@/components/app-ui/toast';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { sellerTermsHref } from '@/lib/selling/decisions';
@@ -83,6 +84,7 @@ export function SaleCard({
   onPutOnSale?: () => void;
 }) {
   const id = useId();
+  const toast = useToast();
   const [read, setRead] = useState<Read>(() =>
     initial ? cardRead(initial) : { state: 'loading' }
   );
@@ -169,7 +171,12 @@ export function SaleCard({
       };
       if (body.card) setRead({ state: 'card', card: body.card });
       if (!res.ok) setMessage(body.message ?? WORDS.press.failed);
-      else onPutOnSale?.();
+      else {
+        // The press confirms itself (#1040), with the step that's left:
+        // it reaches buyers when the page is published.
+        toast.show(WORDS.goesOnSale);
+        onPutOnSale?.();
+      }
       setTicked(false);
     } catch {
       setMessage(WORDS.press.failed);
