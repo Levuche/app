@@ -28,8 +28,7 @@ export const cameToCopy = (
 /** What the sign-in screen says to them, in place of its usual words. */
 export const COPY_WORDS = {
   title: 'Make your own page like this',
-  body:
-    'Start with a copy of the example, then change the words and pictures to yours. No email needed to try it.',
+  body: 'Start with a copy of the example, then change the words and pictures to yours. No email needed to try it.',
   pay: 'You only pay when you want to put your page online.',
   start: 'Start my page',
   starting: 'Starting…',
