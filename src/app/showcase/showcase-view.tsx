@@ -234,88 +234,100 @@ export async function ShowcaseView({
           </>
         }
       />
+      {/* The bottom of the screen: the badge and its buttons, and under them
+          an example's cookie banner, so the banner never covers them. The
+          stack itself lets presses through to the page. */}
       <div
-        data-showcase-banner
-        className="group fixed right-3 bottom-3 z-50 flex max-w-[calc(100vw-1.5rem)] flex-col items-end sm:right-5 sm:bottom-5"
+        data-showcase-foot
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col"
       >
         <div
-          id="showcase-details"
-          data-showcase-details
-          className="bg-lv-surface text-lv-text border-lv-accent text-app-small rounded-app-xl shadow-app-lg mb-2 hidden w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 border p-4 group-hover:flex group-has-[details[open]]:flex"
+          data-showcase-banner
+          className="group pointer-events-auto mr-3 mb-3 flex max-w-[calc(100vw-1.5rem)] flex-col items-end self-end sm:mr-5 sm:mb-5"
         >
-          <p className="m-0 font-semibold">
-            {words.madeFor(showcaseName(found.account))}
-          </p>
-          <p className="m-0">{words.notRunBy}</p>
-          {found.permanent ? (
-            // Anyone may start their own page as a copy of an example, made
-            // at once (#1110), keeping the visit's utm tags and ref.
-            <a
-              href={quickCopyHref(token, query)}
-              data-showcase-copy
-              className={buttonClasses('primary')}
-            >
-              {WORDS.permanent.copy}
-            </a>
-          ) : (
-            <>
-              <form
-                action="/api/showcase/claim"
-                method="post"
-                className="flex flex-col gap-2"
+          <div
+            id="showcase-details"
+            data-showcase-details
+            className="bg-lv-surface text-lv-text border-lv-accent text-app-small rounded-app-xl shadow-app-lg mb-2 hidden w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 border p-4 group-hover:flex group-has-[details[open]]:flex"
+          >
+            <p className="m-0 font-semibold">
+              {words.madeFor(showcaseName(found.account))}
+            </p>
+            <p className="m-0">{words.notRunBy}</p>
+            {found.permanent ? (
+              // Anyone may start their own page as a copy of an example, made
+              // at once (#1110), keeping the visit's utm tags and ref.
+              <a
+                href={quickCopyHref(token, query)}
+                data-showcase-copy
+                className={buttonClasses('primary')}
               >
-                <input type="hidden" name="token" value={token} />
-                <span>{WORDS.claimAsk}</span>
-                <button type="submit" className={buttonClasses('primary')}>
-                  {WORDS.claim}
-                </button>
-              </form>
-              {/* Asks first: nothing is recorded until they say yes. */}
-              <p className="m-0 flex flex-wrap items-center gap-x-2">
-                <span>{WORDS.removeAsk}</span>
-                <a
-                  href={`${here}?remove=1`}
-                  rel="nofollow"
-                  className="text-lv-link font-semibold underline underline-offset-4"
+                {WORDS.permanent.copy}
+              </a>
+            ) : (
+              <>
+                <form
+                  action="/api/showcase/claim"
+                  method="post"
+                  className="flex flex-col gap-2"
                 >
-                  {WORDS.remove}
-                </a>
-              </p>
-            </>
-          )}
-        </div>
-        {/* On an example, the way to make one's own is always in view,
-            beside the badge (owner, 20 Dec 2026): an ad's visitor shouldn't
-            have to find it at the end of the page or behind the badge. */}
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {found.permanent ? (
-            <a
-              href={quickCopyHref(token, query)}
-              data-showcase-make
-              className={`${buttonClasses('primary')} shadow-app-lg`}
-            >
-              {WORDS.permanent.copy}
-            </a>
-          ) : null}
-          <details>
-            <summary
-              aria-controls="showcase-details"
-              className="bg-lv-accent text-lv-on-accent ring-lv-on-accent/20 focus-visible:outline-lv-focus shadow-app-lg flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-semibold ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
-            >
-              <span
-                aria-hidden
-                className="border-lv-on-accent grid size-5 place-items-center rounded-full border text-xs leading-none"
+                  <input type="hidden" name="token" value={token} />
+                  <span>{WORDS.claimAsk}</span>
+                  <button type="submit" className={buttonClasses('primary')}>
+                    {WORDS.claim}
+                  </button>
+                </form>
+                {/* Asks first: nothing is recorded until they say yes. */}
+                <p className="m-0 flex flex-wrap items-center gap-x-2">
+                  <span>{WORDS.removeAsk}</span>
+                  <a
+                    href={`${here}?remove=1`}
+                    rel="nofollow"
+                    className="text-lv-link font-semibold underline underline-offset-4"
+                  >
+                    {WORDS.remove}
+                  </a>
+                </p>
+              </>
+            )}
+          </div>
+          {/* On an example, the way to make one's own is always in view,
+              beside the badge (owner, 20 Dec 2026): an ad's visitor shouldn't
+              have to find it at the end of the page or behind the badge. */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {found.permanent ? (
+              <a
+                href={quickCopyHref(token, query)}
+                data-showcase-make
+                className={`${buttonClasses('primary')} shadow-app-lg`}
               >
-                i
-              </span>
-              {words.badge}
-            </summary>
-          </details>
+                {WORDS.permanent.copy}
+              </a>
+            ) : null}
+            <details>
+              <summary
+                aria-controls="showcase-details"
+                className="bg-lv-accent text-lv-on-accent ring-lv-on-accent/20 focus-visible:outline-lv-focus shadow-app-lg flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-semibold ring-2 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+              >
+                <span
+                  aria-hidden
+                  className="border-lv-on-accent grid size-5 place-items-center rounded-full border text-xs leading-none"
+                >
+                  i
+                </span>
+                {words.badge}
+              </summary>
+            </details>
+          </div>
         </div>
+        {/* An example's visitors are counted like the rest of the app's; a
+            showcase made for someone who hasn't said yes loads no tags. */}
+        {found.permanent ? (
+          <div className="pointer-events-auto">
+            <ShowcaseTags />
+          </div>
+        ) : null}
       </div>
-      {/* An example's visitors are counted like the rest of the app's; a
-          showcase made for someone who hasn't said yes loads no tags. */}
-      {found.permanent ? <ShowcaseTags /> : null}
     </>
   );
 }

@@ -22,7 +22,11 @@ either ends it on both.
 3. Buildbase sends them back to the app with a one-time code. The browser
    posts it to `/api/auth/token`, which trades it for a session with the
    client secret and keeps the session in an httpOnly cookie.
-4. The app refreshes and shows the page they first asked for.
+4. The app goes on to the page they first asked for. The sign-in screen
+   keeps that address in the tab as signing in starts
+   (`src/lib/sign-in-return.ts`), because Buildbase brings everyone back to
+   the front address, and a plain reload there cancelled its SDK's own way
+   back. With nothing kept (signed in from another tab) it reloads.
 
 The cookie is named and set by `@levuche/kit` (`bb-session-id`, or
 `bb-session-id-<environment>` for a development environment) with
@@ -76,8 +80,11 @@ exchange and cookie as anyone.
 
 1. **Made.** "Make a page like this" on a permanent showcase opens
    `/new?showcase=<token>&quick=1`. Signed out, that is the sign-in
-   screen; Buildbase's hosted page offers **Continue as guest** (one tap,
+   screen in words of its own (`src/components/copy-sign-in.tsx`): **Start
+   my page** goes straight on as a guest (`signIn(…, { method: 'guest' })`,
    with bot protection), and the visitor comes back signed in as a guest.
+   **Sign in** beside it is the usual way, where Buildbase's page offers
+   **Continue as guest** too.
    The quick copy is made at once with a generated free address
    (#1110, `src/lib/quick-copy.ts`), and a second visit opens the same copy.
 2. **Shown.** Read a guest only with `isGuest(user)` from `getUser()`, and
@@ -90,9 +97,11 @@ exchange and cookie as anyone.
    with `buyNeedsEmail`, and the Buy sheet (or Save my page) asks for an
    email and the 6-digit code Buildbase mails to it, with the SDK's
    `useGuestUpgrade()` (#1111, `src/lib/guest-upgrade.ts`). The code lasts
-   10 minutes. Once it's accepted the guest is an account with the same
-   user id, so the page, its pictures and anything bought stay where they
-   are, and the checkout opens with no second press.
+   10 minutes. Save my page asks for it even while the page still needs a
+   fix, with no checkout after (#1260, `guest-save.tsx`). Once it's
+   accepted the guest is an account with the same user id, so the page, its
+   pictures and anything bought stay where they are, and the checkout opens
+   with no second press.
 4. **Moved when the email is taken.** Buildbase refuses an email that
    already has an account (`email_unavailable`). The sheet then offers
    **Sign in and keep this page**: the guest's session writes a one-time

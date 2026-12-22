@@ -173,13 +173,15 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
  * Asks visitors first whenever a tag attached in the console needs their
  * consent. It shows once and remembers the answer in the bb_consent cookie;
  * "Cookie settings" in the account menu opens it again. It asks only about
- * the kinds of tag really on the page.
+ * the kinds of tag really on the page. It's fixed to the bottom of the
+ * screen, over everything, unless `fixed` is off and the page places it.
  */
-export function ConsentBanner() {
+export function ConsentBanner({ fixed = true }: { fixed?: boolean }) {
   const categories = useConsentCategories();
   if (categories.length === 0) return null;
   return (
     <CookieBanner
+      fixed={fixed}
       privacyHref={`${site.websiteUrl}/privacy`}
       categories={categories}
     />

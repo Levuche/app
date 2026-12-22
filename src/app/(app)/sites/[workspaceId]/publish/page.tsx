@@ -67,6 +67,7 @@ import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { BuyForm } from '../buy-form';
+import { GuestSave } from '../guest-save';
 import { PagePreview } from '../page-preview';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
@@ -340,6 +341,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
       )}
     </div>
   );
+  // Save my page (#1260): the email step stands on its own while something
+  // still needs a fix, since the buy box, which asks for it otherwise,
+  // isn't shown until then.
+  const saveAlone = save === '1' && !paid && fixes.length > 0;
   const justLive =
     site.status === 'live' && /^(published|live)-\d+$/.test(String(done));
   // Right after the page's first publish, the person's own affiliate link
@@ -381,6 +386,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
               {said}
             </p>
             <WaitingRequests id="publish-requests" items={agentAsks} />
+            {saveAlone ? <GuestSave workspaceId={workspaceId} /> : null}
             {justLive ? (
               <section
                 aria-labelledby="live-link"
