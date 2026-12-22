@@ -24,6 +24,7 @@ import { shareText } from '@/lib/sharing';
 import { site as levuche } from '@/lib/site';
 import { database, getSite } from '@/lib/sites';
 import { pagePictureSizes } from '@/lib/sized-pictures';
+import { ScrollTogether } from '../../../scroll-together';
 
 type Props = {
   params: Promise<{ workspaceId: string; shown: string; path?: string[] }>;
@@ -67,17 +68,24 @@ export default async function ViewFrame({ params }: Props) {
     if (!policy) notFound();
     const home = snapshot.pages.find((one) => one.path === '');
     return (
-      <PolicyView
-        policy={policy}
-        theme={designTheme(readDesign(snapshot.theme))}
-        pageName={
-          home ? shareText(home, site.handle).title : siteAddress(site.handle)
-        }
-        home={base}
-        footer={
-          <SiteFooter legal={snapshot.legal} policies={policies} base={base} />
-        }
-      />
+      <>
+        <ScrollTogether />
+        <PolicyView
+          policy={policy}
+          theme={designTheme(readDesign(snapshot.theme))}
+          pageName={
+            home ? shareText(home, site.handle).title : siteAddress(site.handle)
+          }
+          home={base}
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              policies={policies}
+              base={base}
+            />
+          }
+        />
+      </>
     );
   }
 
@@ -110,16 +118,19 @@ export default async function ViewFrame({ params }: Props) {
   };
 
   return (
-    <CreatorPage
-      blocks={pageBlocks(page.blocks, undefined, drawing)}
-      overlays={pageOverlaySheets(page.blocks, drawing)}
-      frame={page.frame}
-      // The creator's own arrangement on each screen, as live.
-      layouts={page.layouts as PageLayouts}
-      theme={pageTheme(readDesign(snapshot.theme), page.blocks)}
-      footer={
-        <SiteFooter legal={snapshot.legal} policies={policies} base={base} />
-      }
-    />
+    <>
+      <ScrollTogether />
+      <CreatorPage
+        blocks={pageBlocks(page.blocks, undefined, drawing)}
+        overlays={pageOverlaySheets(page.blocks, drawing)}
+        frame={page.frame}
+        // The creator's own arrangement on each screen, as live.
+        layouts={page.layouts as PageLayouts}
+        theme={pageTheme(readDesign(snapshot.theme), page.blocks)}
+        footer={
+          <SiteFooter legal={snapshot.legal} policies={policies} base={base} />
+        }
+      />
+    </>
   );
 }

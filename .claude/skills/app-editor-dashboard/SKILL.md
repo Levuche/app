@@ -1506,6 +1506,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   closes on Escape, Close or a backdrop tap. Never put `flex` on the
   dialog itself (it would show while closed); lay out the inner div, or use
   `open:flex` as the `side` variant and the help panel do.
+  Its surface carries `z-[var(--lv-z-dialog)]`: the top layer already puts
+  it over the phone's fixed tab bar (`--lv-z-sheet`), but the accessibility
+  check's target-size rule ranks by z-index, and without it calls a
+  sheet's bottom button "partially obscured" whenever the page behind is
+  scrolled part way (it showed when Publish grew taller, with Before and
+  after).
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
     with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),
@@ -2466,12 +2472,21 @@ line under a form links Levuche Privacy instead (`formPrivacyLink`, #662).
 ## Publish (`/sites/[workspaceId]/publish`)
 
 Under the Page tab; h1 always "Publish". From `xl` the screen is two
-columns like Home (`xl:grid-cols-[minmax(0,1fr)_340px]`, `main` widened to
-`max-w-app-content`): the aside `[data-publish-preview]` "Your page" draws
-the draft's home page with Home's `PagePreview` (#686), whenever it has a
-section. Below `xl` it's hidden and the screen keeps its one `max-w-180`
-column. The preview is inert and hidden from screen readers, but its words
-are in the page, so scope an e2e text locator to its section, not `page`.
+columns (`xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]`, `main` widened to
+`max-w-app-content`); below `xl` the second one sits under the first. It's
+`[data-before-after]` "Before and after" (`publish/before-after.tsx`),
+shown whenever the draft's home page has a section: the live version
+(`[data-before]`, frame `/view/<id>/live`) on the left and the draft
+(`[data-after]`, `/view/<id>/draft`) on the right, each a sandboxed Preview
+frame (see Preview screen) at Phone, Tablet or Computer width scaled to fit.
+They scroll together: `ScrollTogether` in the frame posts
+`{type: SCROLLED, share}` (0..1) to its parent and follows `SCROLL_TO`;
+`BeforeAfter` passes one frame's share to the other, matched by
+`event.source`. Only a number crosses (`readScrollMessage` clamps it,
+`src/lib/page-view.ts`). Below `sm` a "Before or after" switch shows one at
+a time. With nothing live yet the heading is "Your page" and only the draft
+shows. The words are inside frames: reach them with
+`frameLocator('[data-after] iframe')`, never `page`.
 `publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
 `edit?block=<id>`; Publish shows only when none. `blockProblems` names

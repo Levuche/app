@@ -262,3 +262,112 @@ test('a version past the last ten stays listed, but its pictures are cleared', a
   ).toBeVisible();
   await expectNoA11yViolations(page);
 });
+
+test('Publish shows the live version beside the draft, scrolling together', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'Before look');
+  rename(id, 'After look');
+  await page.goto(`${APP}/sites/${id}/publish`);
+
+  const look = page.locator('[data-before-after]');
+  await expect(
+    look.getByRole('heading', { name: 'Before and after', level: 2 })
+  ).toBeVisible();
+  await expect(look.locator('[data-before] figcaption')).toHaveText(
+    'Live now, version 1'
+  );
+  const before = page.frameLocator('[data-before] iframe');
+  const after = page.frameLocator('[data-after] iframe');
+  await expect(
+    before.getByRole('heading', { name: 'Before look', includeHidden: true })
+  ).toHaveCount(1);
+  await expect(after.getByRole('heading', { name: 'After look' })).toHaveCount(
+    1
+  );
+  await expectNoA11yViolations(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+
+  // On a phone one shows at a time, with a switch; else side by side.
+  const phone = (page.viewportSize()?.width ?? 0) < 640;
+  const switcher = look.getByRole('group', { name: 'Before or after' });
+  await expect(switcher).toBeVisible({ visible: phone });
+  await expect(look.locator('[data-before]')).toBeVisible({ visible: !phone });
+  await expect(look.locator('[data-after]')).toBeVisible();
+  if (phone) {
+    await switcher.getByRole('button', { name: 'Before' }).click();
+    await expect(look.locator('[data-before]')).toBeVisible();
+    await expect(look.locator('[data-after]')).toBeHidden();
+    await switcher.getByRole('button', { name: 'After' }).click();
+  }
+
+  // Computer size draws both 1200 px wide, scaled to fit.
+  await look
+    .getByRole('group', { name: 'Screen size' })
+    .getByRole('button', { name: 'Computer' })
+    .click();
+  await expect(look.locator('[data-after] iframe')).toHaveCSS(
+    'width',
+    '1200px'
+  );
+  await look
+    .getByRole('group', { name: 'Screen size' })
+    .getByRole('button', { name: 'Phone' })
+    .click();
+
+  // Scroll one half way down: the other goes half way down too. On a
+  // phone the other is shown with the switch, at the same place.
+  const frameOf = async (side: 'before' | 'after') =>
+    (await look
+      .locator(`[data-${side}] iframe`)
+      .elementHandle())!.contentFrame();
+  const left = (await frameOf('before'))!;
+  const right = (await frameOf('after'))!;
+  for (const frame of [left, right])
+    await frame.evaluate(() => {
+      document.body.style.minHeight = '4000px';
+    });
+  const share = (frame: typeof left) =>
+    frame.evaluate(() => {
+      const page = document.scrollingElement!;
+      return page.scrollTop / (page.scrollHeight - page.clientHeight);
+    });
+  await right.evaluate(() => {
+    const page = document.scrollingElement!;
+    page.scrollTop = (page.scrollHeight - page.clientHeight) / 2;
+  });
+  if (phone) await switcher.getByRole('button', { name: 'Before' }).click();
+  await expect.poll(() => share(left)).toBeCloseTo(0.5, 1);
+  // And back the other way.
+  await left.evaluate(() => {
+    document.scrollingElement!.scrollTop = 0;
+  });
+  if (phone) await switcher.getByRole('button', { name: 'After' }).click();
+  await expect
+    .poll(() => right.evaluate(() => document.scrollingElement!.scrollTop))
+    .toBe(0);
+});
+
+test('a frame on its own, or told by anyone but the app, scrolls for no one', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'On its own');
+  await page.goto(`${APP}/view/${id}/live`);
+  await expect(page.getByRole('heading', { name: 'On its own' })).toBeVisible();
+  await page.evaluate(() => {
+    document.body.style.minHeight = '4000px';
+    window.postMessage({ type: 'levuche:view-scroll-to', share: 1 }, '*');
+  });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollTop)).toBe(
+    0
+  );
+});
