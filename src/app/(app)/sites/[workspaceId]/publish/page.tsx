@@ -345,11 +345,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
   // isn't shown until then.
   const saveAlone = save === '1' && !paid && fixes.length > 0;
   const justLive =
-    site.status === 'live' && /^(published|live)-\d+$/.test(String(done));
+    site.status === 'live' &&
+    /^(published|published-left-out|live)-\d+$/.test(String(done));
   // Right after the page's first publish, the person's own affiliate link
   // (or a line to join) under the live link: about them, not the page.
   const affiliate =
-    justLive && String(done) === 'published-1' ? await myAffiliate() : null;
+    justLive && /^published-(left-out-)?1$/.test(String(done))
+      ? await myAffiliate()
+      : null;
   // What agents asked on this page that waits on them, or that their own
   // agent asked (#786): a publish, going live, selling.
   const agentAsks = await waitingRequests([

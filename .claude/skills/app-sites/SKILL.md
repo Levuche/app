@@ -637,6 +637,25 @@ CSP, and keep it true in the same pull request.
   against ui's `GRID_BREAKPOINTS` and `ITEM_SCREENS` (#1189): when a ui bump
   moves them (ui#496: 768 and 1024 px for all three), change `SCREEN_WIDTHS`
   and the `sizes` strings in `pictures.test.ts` in the bump PR.
+- Pictures from other sites (`src/lib/kept-pictures.ts`): at publish,
+  `keepOutsidePictures` copies every picture setting (`walk` over each
+  section's `picture` fields, and the page's background `image` and
+  `layers`) whose address is https on another site, at most
+  `MAX_NEW_COPIES` new ones a publish, 4 at a time, with
+  `fetchLinkPicture` (no private hosts, size and type checked) and
+  `keepPicture` (JPEG, PNG and WebP only). `store.publish(..., pictures)`
+  shows the copies in the version (`withKeptPictures`); a picture with no
+  copy is left out and the outcome is `published-left-out-<n>`, the agent
+  answer `pictures_left_out`. The draft keeps the creator's address, and
+  `sinceLive` reads copies back (`unkeptPictures`, `keptSources`), so a
+  copy is never a change to discard. Links are never touched, even to the
+  same address. Pages published before: `keepLivePictures`, by a Levuche
+  admin with `POST /api/staff/kept-pictures` (`{ after, limit, run }`, a
+  dry run without `run: true`), writes the live version over in place;
+  the Worker's cache is keyed by build, so pages show it from the next
+  deploy. Then, and only then, set `PICTURES_FROM_APP_ONLY` to `on` on the
+  sites Worker: `securityHeaders` narrows `img-src` to `'self'`, the app
+  and `data:`. Videos (`media-src`) are unchanged.
 - Every page under `/draft/` and `/showcase/` (a preview's subpages too)
   sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
   with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
