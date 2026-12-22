@@ -58,21 +58,95 @@ export const PICKER_CATEGORY_LABELS: Record<PickerCategory, string> = {
 };
 
 /** The letters the picker filters by: any, or one script. */
-export const PICKER_SCRIPTS = ['all', 'latin', 'devanagari'] as const;
+export const PICKER_SCRIPTS = [
+  'all',
+  'latin',
+  'devanagari',
+  'gujarati',
+  'bengali',
+  'tamil',
+  'arabic',
+  'japanese',
+] as const;
 export type PickerScript = (typeof PICKER_SCRIPTS)[number];
+/** A script the picker shows words of its own for. */
+export type SampleScript = Exclude<PickerScript, 'all'>;
 
 /** Each script's name in the filter, in words a creator knows. */
 export const PICKER_SCRIPT_LABELS: Record<PickerScript, string> = {
   all: 'Any language',
   latin: 'English and European',
   devanagari: 'Hindi and Marathi',
+  gujarati: 'Gujarati',
+  bengali: 'Bengali',
+  tamil: 'Tamil',
+  arabic: 'Arabic and Urdu',
+  japanese: 'Japanese',
 };
 
 /** The words the preview shows before the creator types their own. */
-export const SAMPLE_WORDS: Record<'latin' | 'devanagari', string> = {
+export const SAMPLE_WORDS: Record<SampleScript, string> = {
   latin: 'Your words look like this',
   devanagari: 'आपके शब्द ऐसे दिखेंगे',
+  gujarati: 'તમારા શબ્દો આવા દેખાશે',
+  bengali: 'আপনার শব্দগুলো এমন দেখাবে',
+  tamil: 'உங்கள் சொற்கள் இப்படித் தெரியும்',
+  arabic: 'هكذا تبدو كلماتك',
+  japanese: 'あなたの言葉はこう見えます',
 };
+
+/** The language each script's sample is in, for the preview's lang. */
+export const SAMPLE_LANGUAGES: Record<SampleScript, string> = {
+  latin: 'en',
+  devanagari: 'hi',
+  gujarati: 'gu',
+  bengali: 'bn',
+  tamil: 'ta',
+  arabic: 'ar',
+  japanese: 'ja',
+};
+
+/** Letters that show a script, as a test on words. */
+const SCRIPT_LETTERS: Record<Exclude<SampleScript, 'latin'>, RegExp> = {
+  devanagari: /[\u0900-\u097F]/,
+  gujarati: /[\u0A80-\u0AFF]/,
+  bengali: /[\u0980-\u09FF]/,
+  tamil: /[\u0B80-\u0BFF]/,
+  arabic: /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/,
+  japanese: /[\u3040-\u30FF\u4E00-\u9FFF]/,
+};
+
+/** The first script other than Latin that some words are written in. */
+export function wordsScript(
+  words: string | undefined
+): Exclude<SampleScript, 'latin'> | undefined {
+  if (!words) return undefined;
+  return (Object.keys(SCRIPT_LETTERS) as (keyof typeof SCRIPT_LETTERS)[]).find(
+    (script) => SCRIPT_LETTERS[script].test(words)
+  );
+}
+
+/**
+ * The words a preview shows: what the creator typed; else their own words
+ * when they're in the script being looked at (or no script is); else that
+ * script's sample.
+ */
+export function previewWords(
+  script: PickerScript,
+  typed: string,
+  sample: string | undefined
+): string {
+  if (typed.trim()) return typed;
+  const own = sample?.trim();
+  if (script === 'all' || script === 'latin') return own || SAMPLE_WORDS.latin;
+  return own && wordsScript(own) === script ? own : SAMPLE_WORDS[script];
+}
+
+/** The lang for words in a preview, or undefined for Latin letters. */
+export function previewLanguage(words: string): string | undefined {
+  const script = wordsScript(words);
+  return script ? SAMPLE_LANGUAGES[script] : undefined;
+}
 
 /** One font the picker lists. */
 export type PickerFont = {
@@ -208,13 +282,15 @@ export function choiceStack(
 
 /** The pairs the picker offers, general ones first, then by script. */
 export function pickerPairs(): {
-  script: 'all' | CatalogueScript;
+  script: 'all' | SampleScript;
   pairs: FontPair[];
 }[] {
   const general = FONT_PAIRS.filter((pair) => !pair.script);
   const scripts = [
     ...new Set(FONT_PAIRS.map((pair) => pair.script).filter(Boolean)),
-  ] as CatalogueScript[];
+  ].filter((script): script is SampleScript =>
+    (PICKER_SCRIPTS as readonly string[]).includes(script!)
+  );
   return [
     { script: 'all' as const, pairs: general },
     ...scripts.map((script) => ({

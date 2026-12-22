@@ -20,6 +20,8 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "src", "test", "fonts")
 LATIN = [0x41, 0x42, 0x61, 0x62]
 LATIN_EXT = [0x100, 0x141]
 DEVANAGARI = [0x915, 0x928]
+# One test letter pair for each other script the catalogue has (app#1153).
+OTHER_SCRIPTS = [0xA95, 0xAA8, 0x995, 0x9A8, 0xB95, 0xBA8, 0x628, 0x645, 0x3042, 0x65E5]
 
 
 def box(pen, wide=500):
@@ -107,6 +109,11 @@ save(
     ),
     "variable",
     ("ttf", "woff2"),
+)
+# Letters of every catalogue script, so each is found (app#1153).
+save(
+    build("Test Scripts", "Regular", 400, False, 0, LATIN + OTHER_SCRIPTS),
+    "scripts",
 )
 # Embedding not allowed: restricted licence.
 save(build("Test Locked", "Regular", 400, False, 2, LATIN), "restricted")

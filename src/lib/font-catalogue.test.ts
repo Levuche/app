@@ -46,6 +46,9 @@ type Pair = {
 const catalogue: { version: number; families: Family[]; pairs: Pair[] } = read(
   './font-catalogue.json'
 );
+const slices: { japanese: string[] } = read(
+  '../../scripts/fonts/cjk-slices.json'
+);
 const list: {
   subsets: string[];
   families: { family: string }[];
@@ -89,7 +92,7 @@ test('file names are content-hashed WOFF2 files under the family', () => {
       assert.match(
         face.file,
         new RegExp(
-          `^${family.id}/${family.id}-(normal|italic)-\\d+(-\\d+)?-${face.script}\\.[0-9a-f]{10}\\.woff2$`
+          `^${family.id}/${family.id}-(normal|italic)-\\d+(-\\d+)?-${face.script}(-\\d+)?\\.[0-9a-f]{10}\\.woff2$`
         )
       );
       assert.ok(!seen.has(face.file), `${face.file} twice`);
@@ -114,6 +117,40 @@ test('Hindi is covered by its own families and pairs', () => {
   assert.ok(pairs.length >= 2);
   for (const pair of pairs) {
     assert.ok(ids.has(pair.text), `${pair.id}: text font has Devanagari`);
+  }
+});
+
+test('Gujarati, Bengali, Tamil, Arabic and Japanese have families and pairs (#1153)', () => {
+  for (const script of ['gujarati', 'bengali', 'tamil', 'arabic', 'japanese']) {
+    const families = catalogue.families.filter((f) =>
+      f.scripts.includes(script)
+    );
+    assert.ok(families.length >= 2, `${script}: at least two families`);
+    const ids = new Set(families.map((f) => f.id));
+    const pairs = catalogue.pairs.filter((p) => p.script === script);
+    assert.ok(pairs.length >= 1, `${script}: a pair`);
+    for (const pair of pairs) {
+      assert.ok(ids.has(pair.heading), `${pair.id}: heading has ${script}`);
+      assert.ok(ids.has(pair.text), `${pair.id}: text has ${script}`);
+    }
+  }
+});
+
+test('Japanese is cut into the slices Google Fonts uses, one file each (#1153)', () => {
+  assert.ok(slices.japanese.length > 100, 'about 120 slices');
+  for (const family of catalogue.families) {
+    if (!family.scripts.includes('japanese')) continue;
+    for (const style of new Set(family.faces.map((f) => f.style))) {
+      const files = family.faces.filter(
+        (f) => f.style === style && f.script === 'japanese'
+      );
+      // A slice the font has no letters of is left out; nearly all are kept.
+      assert.ok(files.length > slices.japanese.length * 0.9, family.family);
+      for (const face of files) {
+        const number = Number(face.file.match(/-japanese-(\d+)\./)?.[1]);
+        assert.equal(face.unicodeRange, slices.japanese[number - 1], face.file);
+      }
+    }
   }
 });
 

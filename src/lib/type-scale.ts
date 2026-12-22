@@ -85,7 +85,7 @@ const DEVICE_CATEGORY: Record<string, CatalogueCategory> = {
 };
 
 export type FontFilter = {
-  /** Only fonts with these letters, as "devanagari". */
+  /** Only fonts with these letters, as "devanagari" or "japanese". */
   script?: CatalogueScript;
   /** Only fonts of this kind. */
   category?: CatalogueCategory;

@@ -1,8 +1,9 @@
 """
 Builds the free font catalogue (#1136): the families in families.json, taken
 from Google Fonts' own repository at a pinned commit, cut into small WOFF2
-files by script (Latin, Latin-ext, Devanagari) so a page loads only the
-letters it uses.
+files by script (Latin, Latin-ext, Devanagari, Gujarati, Bengali, Tamil,
+Arabic, and Japanese in about 120 slices) so a page loads only the letters
+it uses.
 
 It writes:
 
@@ -46,6 +47,22 @@ LIST = Path(__file__).resolve().parent / "families.json"
 DIST = ROOT / "dist" / "fonts"
 CATALOGUE = ROOT / "src" / "lib" / "font-catalogue.json"
 
+# Arabic is long: its letters, their presentation forms and the Arabic
+# mathematical letters, as Google Fonts serves them.
+ARABIC = (
+    "U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, "
+    "U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, "
+    "U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, "
+    "U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, "
+    "U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, "
+    "U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, "
+    "U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, "
+    "U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, "
+    "U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, "
+    "U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, "
+    "U+1EEAB-1EEBB, U+1EEF0-1EEF1"
+)
+
 # Google Fonts' own ranges for these scripts, so a browser downloads a file
 # only when the text has letters from it.
 RANGES = {
@@ -58,7 +75,19 @@ RANGES = {
     "U+A720-A7FF",
     "devanagari": "U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, "
     "U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09",
+    "gujarati": "U+0951-0952, U+0964-0965, U+0A80-0AFF, U+200C-200D, U+20B9, "
+    "U+25CC, U+A830-A839",
+    "bengali": "U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, "
+    "U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, "
+    "U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1",
+    "tamil": "U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC",
+    "arabic": ARABIC,
 }
+
+# Japanese has thousands of letters, so Google Fonts cuts it into about 120
+# slices by how often each letter is used, and a page downloads only the
+# slices its words touch. cjk-slices.json keeps those slices, in order.
+SLICES = json.loads((Path(__file__).resolve().parent / "cjk-slices.json").read_text())
 
 CATEGORIES = {
     "SANS_SERIF": "sans",
@@ -193,14 +222,28 @@ def keep_weight_axis(font):
     return TTFont(buffer, recalcTimestamp=False)
 
 
-def cut(data, face, script):
-    """A WOFF2 of just one script's letters, or None when the font has none."""
+def prepare(data):
+    """The source with every axis but weight pinned, as bytes to cut from:
+    pinning a large font once is much quicker than once per slice."""
+    font = TTFont(io.BytesIO(data), recalcTimestamp=False)
+    if "fvar" not in font:
+        return data
+    pinned = keep_weight_axis(font)
+    if pinned is font:
+        return data
+    buffer = io.BytesIO()
+    pinned.save(buffer)
+    return buffer.getvalue()
+
+
+def cut(data, ranges, least=20):
+    """A WOFF2 of just these letters, or None when the font has fewer than
+    `least` of them (a slice with only shared marks and spaces isn't worth a
+    file)."""
     # The file's own date is kept, so the same source always gives the same bytes.
-    font = keep_weight_axis(TTFont(io.BytesIO(data), recalcTimestamp=False))
-    wanted = codepoints(RANGES[script])
-    present = set(font.getBestCmap() or {}) & wanted
-    # A slice with only shared marks and spaces isn't worth a file.
-    if script != "latin" and len(present) < 20:
+    font = TTFont(io.BytesIO(data), recalcTimestamp=False)
+    present = set(font.getBestCmap() or {}) & codepoints(ranges)
+    if len(present) < max(least, 1):
         return None
     options = subset.Options()
     options.flavor = "woff2"
@@ -216,6 +259,17 @@ def cut(data, face, script):
     font.flavor = "woff2"
     font.save(out)
     return out.getvalue()
+
+
+def pieces(scripts):
+    """Each file to cut for a face, as (script, slice number or 0, ranges):
+    one per script, and one per slice for a sliced script like Japanese."""
+    for script in scripts:
+        if script in SLICES:
+            for number, ranges in enumerate(SLICES[script], 1):
+                yield script, number, ranges
+        else:
+            yield script, 0, RANGES[script]
 
 
 def regular_face(found):
@@ -303,24 +357,32 @@ def build(only):
             data = fetch(f"{base}/{folder}/{urllib.parse.quote(face['filename'])}")
             if face is regular:
                 sizing = fallback(data, face, CATEGORIES.get(meta["category"], "sans"))
-            for script in scripts:
-                woff2 = cut(data, face, script)
+            source = prepare(data)
+            slices = 0
+            for script, part, ranges in pieces(scripts):
+                woff2 = cut(source, ranges, 0 if script == "latin" or part else 20)
                 if woff2 is None:
                     continue
                 digest = hashlib.sha256(woff2).hexdigest()[:10]
-                name = f"{fid}-{face['style']}-{weight_label(face)}-{script}.{digest}.woff2"
+                label = f"{script}-{part}" if part else script
+                name = f"{fid}-{face['style']}-{weight_label(face)}-{label}.{digest}.woff2"
                 (out_dir / name).write_bytes(woff2)
                 records.append(
                     {
                         "style": face["style"],
                         "weight": list(face["weight"]),
                         "script": script,
-                        "unicodeRange": RANGES[script],
+                        "unicodeRange": ranges,
                         "file": f"{fid}/{name}",
                         "bytes": len(woff2),
                     }
                 )
-                print(f"  {name} {len(woff2) // 1024} KB")
+                if part:
+                    slices += 1
+                else:
+                    print(f"  {name} {len(woff2) // 1024} KB")
+            if slices:
+                print(f"  {face['style']} {weight_label(face)}: {slices} slices")
         found = sorted({r["script"] for r in records}, key=wanted_subsets.index)
         weights = sorted(
             {

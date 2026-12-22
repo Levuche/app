@@ -32,6 +32,9 @@ import {
   PICKER_SCRIPTS,
   pickerFonts,
   pickerPairs,
+  previewLanguage,
+  previewWords,
+  SAMPLE_LANGUAGES,
   SAMPLE_WORDS,
   type PickerCategory,
   type PickerScript,
@@ -62,9 +65,6 @@ const PREVIEW_CSS = (() => {
     parts.push(catalogueFontFaceCss(ids.slice(at, at + 20)));
   return parts.filter(Boolean).join('\n');
 })();
-
-/** Whether words hold any Devanagari letter. */
-const hasDevanagari = (words: string) => /[\u0900-\u097F]/.test(words);
 
 export function FontPicker({
   label,
@@ -108,11 +108,7 @@ export function FontPicker({
 
   const fonts = useMemo(() => pickerFonts(own), [own]);
   const groups = groupFonts(filterFonts(fonts, { query, category, script }));
-  const shown =
-    words.trim() ||
-    (script === 'devanagari' && !hasDevanagari(sample ?? '')
-      ? SAMPLE_WORDS.devanagari
-      : sample?.trim() || SAMPLE_WORDS.latin);
+  const shown = previewWords(script, words, sample);
   const current = choiceLabel(value, own) ?? emptyLabel ?? 'Levuche’s own';
   const stack = choiceStack(value, own);
   const atCap = (choice: string) => overFontLimit(choice, used);
@@ -341,7 +337,8 @@ function FontRow({
           <span
             className="truncate text-lg leading-snug"
             style={stack ? { fontFamily: stack } : undefined}
-            lang={hasDevanagari(sample) ? 'hi' : undefined}
+            lang={previewLanguage(sample)}
+            dir="auto"
           >
             {sample}
           </span>
@@ -366,9 +363,7 @@ function PairList({
       {pickerPairs().map(({ script, pairs }) => (
         <div key={script} className="flex flex-col gap-2">
           <h3 className="text-app-small text-lv-text-2 m-0 font-semibold">
-            {script === 'all'
-              ? 'Pairs'
-              : `For ${PICKER_SCRIPT_LABELS.devanagari}`}
+            {script === 'all' ? 'Pairs' : `For ${PICKER_SCRIPT_LABELS[script]}`}
           </h3>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {pairs.map((pair) => {
@@ -376,9 +371,7 @@ function PairList({
               const text = catalogueFamily(pair.text);
               if (!heading || !text) return null;
               const words =
-                script === 'devanagari' && !hasDevanagari(sample)
-                  ? SAMPLE_WORDS.devanagari
-                  : sample;
+                script === 'all' ? sample : previewWords(script, '', sample);
               return (
                 <li
                   key={pair.id}
@@ -391,16 +384,22 @@ function PairList({
                   <span
                     className="truncate text-2xl leading-tight font-bold"
                     style={{ fontFamily: catalogueStack(heading) }}
+                    lang={previewLanguage(words)}
+                    dir="auto"
                   >
                     {words}
                   </span>
                   <span
                     className="text-base leading-snug"
                     style={{ fontFamily: catalogueStack(text) }}
+                    lang={
+                      script === 'all' ? undefined : SAMPLE_LANGUAGES[script]
+                    }
+                    dir="auto"
                   >
-                    {script === 'devanagari'
-                      ? SAMPLE_WORDS.devanagari
-                      : 'Words in paragraphs, buttons and lists use this font.'}
+                    {script === 'all'
+                      ? 'Words in paragraphs, buttons and lists use this font.'
+                      : SAMPLE_WORDS[script]}
                   </span>
                   <button
                     type="button"

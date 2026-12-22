@@ -2,7 +2,7 @@
 
 Creators get fonts in two ways:
 
-- **Free catalogue fonts** (#1134): about 60 families from Google Fonts,
+- **Free catalogue fonts** (#1134): 75 families from Google Fonts,
   served by Levuche from its own Cloudflare domain. This page is about these.
 - **Fonts they upload** (C11): see `app-data` and `src/lib/fonts.ts`.
 
@@ -11,7 +11,8 @@ The full plan, in five phases, is issue #1134 and its sub-issues.
 ## The catalogue
 
 `scripts/fonts/families.json` lists the families, the scripts to cut them
-into and the pairs (the 12 general pairs and the Hindi pairs). Every family
+into and the pairs (the 12 general pairs, then pairs for Hindi, Gujarati,
+Bengali, Tamil, Arabic and Japanese). Every family
 comes from [google/fonts](https://github.com/google/fonts) at the commit in
 `ref`, so a build always starts from the same files. All of them are under
 the SIL Open Font License (OFL), which lets Levuche serve them itself as long
@@ -20,16 +21,23 @@ files.
 
 `scripts/fonts/build.py` turns that list into:
 
-| Output                         | What it is                                                                                                                                     |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dist/fonts/<id>/<file>.woff2` | One WOFF2 per family, style and script (Latin, Latin-ext, Devanagari). A variable font keeps its weight axis, so one file covers every weight. |
-| `dist/fonts/<id>/OFL.txt`      | The family's licence                                                                                                                           |
-| `src/lib/font-catalogue.json`  | Families, their faces with weight, style, `unicodeRange` and file, each family's `fallback` sizing, and the pairs. Committed.                  |
+| Output                         | What it is                                                                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dist/fonts/<id>/<file>.woff2` | One WOFF2 per family, style and script (Latin, Latin-ext, Devanagari, Gujarati, Bengali, Tamil, Arabic), or per slice for Japanese. A variable font keeps its weight axis, so one file covers every weight. |
+| `dist/fonts/<id>/OFL.txt`      | The family's licence                                                                                                                                                                                        |
+| `src/lib/font-catalogue.json`  | Families, their faces with weight, style, `unicodeRange` and file, each family's `fallback` sizing, and the pairs. Committed.                                                                               |
 
 File names end in a hash of their content, so a file never changes once it
 is uploaded and can be cached for a year; a changed file gets a new name.
 Each file has the `unicode-range` Google Fonts uses for its script, so a
 browser downloads it only when the page has letters from that script.
+
+Japanese has thousands of letters, so a Japanese family is cut the way
+Google Fonts cuts it: into about 120 slices by how often each letter is
+used, one file each (`...-japanese-<n>.<hash>.woff2`). A page downloads only
+the slices its words touch, usually a few hundred KB. The slices are in
+`scripts/fonts/cjk-slices.json`, copied from Google Fonts' CSS for Noto
+Sans JP; a slice a family has no letters of is left out.
 
 While a family loads, a page shows its words in a font every device has
 (Arial, or Times New Roman for serif families and Courier New for monospace
