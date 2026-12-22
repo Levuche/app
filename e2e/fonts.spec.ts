@@ -306,8 +306,12 @@ test('an Arabic page: language, fonts, pairs, warnings, text styles and rich tex
   const toolbar = page.getByRole('toolbar', { name: /^Style for / });
   await editor.press('ControlOrMeta+a');
   await toolbar.getByRole('button', { name: 'Bold' }).click();
-  await toolbar.getByLabel('Size').selectOption({ label: 'Larger' });
-  await toolbar.getByLabel('Colour').selectOption({ label: 'Blue' });
+  await toolbar
+    .getByLabel('Size', { exact: true })
+    .selectOption({ label: 'Larger' });
+  await toolbar
+    .getByLabel('Colour', { exact: true })
+    .selectOption({ label: 'Blue' });
   await saved(page);
   await toolbar
     .getByRole('button', { name: /^Font for these words: / })
