@@ -119,11 +119,16 @@ async function picture(page: Page, name: string) {
   // Let late fonts settle, so the picture is the screen at rest.
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.evaluate(() => document.fonts.ready).catch(() => {});
-  await page.screenshot({
-    path: join(OUT, `fonts-${name}.png`),
-    animations: 'disabled',
-    caret: 'hide',
-  });
+  const path = join(OUT, `fonts-${name}.png`);
+  await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+  // For now, also into the log of the custom fonts PR's checks, where the
+  // pictures can be read without downloading the artifact. Comes out
+  // before that PR merges.
+  if (process.env.GITHUB_HEAD_REF === 'feature/custom-fonts') {
+    const data = readFileSync(path).toString('base64');
+    for (let at = 0; at < data.length; at += 8000)
+      process.stdout.write(`FONTPIC ${name} ${data.slice(at, at + 8000)}\n`);
+  }
 }
 
 const saved = (page: Page) =>
