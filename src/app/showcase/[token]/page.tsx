@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ShowcaseView, showcaseMetadata } from '../showcase-view';
+import { ShowcaseView, showcaseLinkMetadata } from '../showcase-view';
 
 type Props = {
   params: Promise<{ token: string }>;
@@ -11,9 +11,12 @@ type Props = {
 // stops being a showcase.
 export const dynamic = 'force-dynamic';
 
-// What a visit is told, and a link preview in a chat shows: the same on
-// every showcase link (showcase-view.tsx).
-export const metadata: Metadata = showcaseMetadata;
+// What a visit is told, and a link preview in a chat shows: made for the
+// creator on a showcase's link, Levuche's own on the notices
+// (showcase-view.tsx).
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return showcaseLinkMetadata((await params).token);
+}
 
 /**
  * A showcase at a link with no name: /showcase/<token> (links made before

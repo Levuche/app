@@ -1043,12 +1043,20 @@ things watch for that:
   (`[token]/page.tsx` and `[token]/[code]/page.tsx`); both paths need
   their headers in `next.config.ts`. Never make a link from the name
   alone: an unclaimed page is private, and anyone could open it.
-- A showcase link's chat card (og and twitter tags in
-  `src/app/showcase/showcase-view.tsx`, words in `SHOWCASE_WORDS.card`) is
-  Levuche's own picture and line and never names the creator, with no
-  `og:url`. If a sent link shows another site's card, look at the message
-  first: a chat app makes one card per message, from the first web address
-  in it, so a creator's site named before the link wins (12 Dec 2026).
+- A showcase link's chat card (22 Dec 2026) is made for the creator:
+  `showcaseLinkMetadata` in `src/app/showcase/showcase-view.tsx` (each
+  route's `generateMetadata`), words in `SHOWCASE_WORDS.made`, the card in
+  `src/lib/showcase-card.ts`, and its picture drawn with `next/og` at
+  `/showcase/<code>/card.png` (`[token]/card.png/route.tsx`, a static
+  segment beside `[code]`, which a 12-letter code never meets). It reads
+  only the showcase's own account and draft, never its lead. Its photo is
+  read from R2 for an upload (not fetched from the app itself) and made a
+  JPEG with the IMAGES binding when it's a WebP: resvg draws no WebP.
+  An example (permanent), a bad link and the notices keep Levuche's card
+  (`SHOWCASE_WORDS.card`, `showcaseMetadata`). No `og:url` either way. If
+  a sent link shows another site's card, look at the message first: a chat
+  app makes one card per message, from the first web address in it, so a
+  creator's site named before the link wins (12 Dec 2026).
 - A showcase page (docs/SITES.md "Showcase pages") is never public before
   it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
   any new way to make a page live must check `showcase_for IS NULL` too.
