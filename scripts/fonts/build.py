@@ -23,7 +23,7 @@ Run it with Python 3 and fontTools (with brotli for WOFF2):
     python3 -m pip install fonttools brotli
     python3 scripts/fonts/build.py            # every family
     python3 scripts/fonts/build.py Inter Hind # just these, for a quick look
-    python3 scripts/fonts/build.py --measure  # only the fallback sizing
+    python3 scripts/fonts/build.py --measure  # only the fallback sizing, axes and features
 
 Running it again with the same families.json gives the same files.
 """
@@ -206,12 +206,28 @@ def faces(meta):
     return list(seen.values())
 
 
-def keep_weight_axis(font):
-    """Pin every axis but weight at its default: smaller files, and phase 5
-    adds the other axes (#1136, #472)."""
+# The axes a creator can use (#472): weight, width (font-stretch) and
+# optical size, which the browser sets from the text size by itself. Any
+# other axis is pinned at its default, which keeps files small.
+KEPT_AXES = ("wght", "wdth", "opsz")
+
+# The OpenType features a text style can turn on (#472), when a family has
+# them: tabular and old-style numbers, small caps, and common and fancy
+# ligatures.
+FEATURES = ("tnum", "onum", "smcp", "liga", "dlig")
+
+
+def keep_weight_axis(font, pin=()):
+    """Pin every axis but KEPT_AXES at its default (#1136, #472), and those
+    in `pin` too: a family whose files would grow too big lists the axes
+    it gives up in families.json ("pin")."""
     if "fvar" not in font:
         return font
-    pins = {a.axisTag: a.defaultValue for a in font["fvar"].axes if a.axisTag != "wght"}
+    pins = {
+        a.axisTag: a.defaultValue
+        for a in font["fvar"].axes
+        if a.axisTag not in KEPT_AXES or a.axisTag in pin
+    }
     if not pins:
         return font
     pinned = instancer.instantiateVariableFont(font, pins)
@@ -222,13 +238,32 @@ def keep_weight_axis(font):
     return TTFont(buffer, recalcTimestamp=False)
 
 
-def prepare(data):
+def font_details(data):
+    """The kept axes beyond weight and the FEATURES a font has (#472)."""
+    font = TTFont(io.BytesIO(data), recalcTimestamp=False)
+    axes = [
+        {
+            "tag": a.axisTag,
+            "min": round(a.minValue, 2),
+            "default": round(a.defaultValue, 2),
+            "max": round(a.maxValue, 2),
+        }
+        for a in (font["fvar"].axes if "fvar" in font else [])
+        if a.axisTag in KEPT_AXES and a.axisTag != "wght"
+    ]
+    tags = set()
+    if "GSUB" in font and font["GSUB"].table.FeatureList:
+        tags = {r.FeatureTag for r in font["GSUB"].table.FeatureList.FeatureRecord}
+    return axes, [tag for tag in FEATURES if tag in tags]
+
+
+def prepare(data, pin=()):
     """The source with every axis but weight pinned, as bytes to cut from:
     pinning a large font once is much quicker than once per slice."""
     font = TTFont(io.BytesIO(data), recalcTimestamp=False)
     if "fvar" not in font:
         return data
-    pinned = keep_weight_axis(font)
+    pinned = keep_weight_axis(font, pin)
     if pinned is font:
         return data
     buffer = io.BytesIO()
@@ -353,11 +388,18 @@ def build(only):
         found_faces = faces(meta)
         regular = regular_face(found_faces)
         sizing = None
+        axes, features = [], []
         for face in found_faces:
             data = fetch(f"{base}/{folder}/{urllib.parse.quote(face['filename'])}")
+            source = prepare(data, entry.get("pin", ()))
+            face_axes, face_features = font_details(source)
             if face is regular:
                 sizing = fallback(data, face, CATEGORIES.get(meta["category"], "sans"))
-            source = prepare(data)
+                axes, features = face_axes, face_features
+            # A file that keeps the width axis says its range, for @font-face's
+            # font-stretch, so the browser draws any width in it (#472).
+            width = next((a for a in face_axes if a["tag"] == "wdth"), None)
+            stretch = {"stretch": [width["min"], width["max"]]} if width else {}
             slices = 0
             for script, part, ranges in pieces(scripts):
                 woff2 = cut(source, ranges, 0 if script == "latin" or part else 20)
@@ -375,6 +417,7 @@ def build(only):
                         "unicodeRange": ranges,
                         "file": f"{fid}/{name}",
                         "bytes": len(woff2),
+                        **stretch,
                     }
                 )
                 if part:
@@ -405,6 +448,7 @@ def build(only):
                 "licenceFile": f"{fid}/{licence_name}",
                 "faces": records,
                 **({"fallback": sizing} if sizing else {}),
+                **details(axes, features),
             }
         )
         print(f"{family}: {len(records)} files, scripts {', '.join(found)}")
@@ -433,10 +477,20 @@ def build(only):
     print(f"{len(families)} families, {total // 1024} KB in all")
 
 
+def details(axes, features):
+    """A family's axes beyond weight and its features, left out when none."""
+    return {
+        **({"axes": axes} if axes else {}),
+        **({"features": features} if features else {}),
+    }
+
+
 def measure():
-    """Add each family's fallback sizing to the catalogue without cutting
-    files again: only the regular face of each family is fetched, and the
-    font files and their names stay exactly as they are."""
+    """Add each family's fallback sizing, axes and features to the
+    catalogue without cutting files again: only the regular face of each
+    family is fetched, and the font files and their names stay exactly as
+    they are. A family's axes are only right once its files keep them, so
+    build a family again after KEPT_AXES changes."""
     config = json.loads(LIST.read_text())
     base = f"https://raw.githubusercontent.com/google/fonts/{config['ref']}"
     catalogue = json.loads(CATALOGUE.read_text())
@@ -445,10 +499,16 @@ def measure():
         face = regular_face(faces(meta))
         data = fetch(f"{base}/{folder}/{urllib.parse.quote(face['filename'])}")
         sizing = fallback(data, face, record["category"])
-        record.pop("fallback", None)
+        for key in ("fallback", "axes", "features"):
+            record.pop(key, None)
         if sizing:
             record["fallback"] = sizing
-        print(f"{record['family']}: {sizing}")
+        pin = next(
+            (e.get("pin", ()) for e in config["families"] if e["family"] == record["family"]),
+            (),
+        )
+        record.update(details(*font_details(prepare(data, pin))))
+        print(f"{record['family']}: {sizing} {record.get('features')}")
     CATALOGUE.write_text(json.dumps(catalogue, indent=2, ensure_ascii=False) + "\n")
 
 

@@ -371,7 +371,9 @@ rows, not counted toward storage. `scripts/fonts/build.py` cuts the families
 in `scripts/fonts/families.json` (Google Fonts at a pinned commit, all OFL)
 into WOFF2 files per script (Latin, Latin-ext, Devanagari, Gujarati,
 Bengali, Tamil, Arabic; Japanese in about 120 slices from
-`scripts/fonts/cjk-slices.json`, app#1153), named by their
+`scripts/fonts/cjk-slices.json`, app#1153), keeping the weight, width and
+optical size axes (a family can `"pin"` one to stay under 400 KB a file)
+and recording each family's `axes` and `features` (ui#472), named by their
 content hash, and writes `src/lib/font-catalogue.json`. The by-hand
 "Fonts" workflow checks the committed catalogue matches and uploads
 `dist/fonts` to the `levuche-fonts` R2 bucket for `fonts.levuche.page`

@@ -145,7 +145,8 @@
       "family": "Libre Baskerville"
     },
     {
-      "family": "Merriweather"
+      "family": "Merriweather",
+      "pin": ["opsz", "wdth"]
     },
     {
       "family": "EB Garamond"

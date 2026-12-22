@@ -74,7 +74,13 @@
         "ascent": 96.2,
         "descent": 22.32,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "montserrat",
@@ -151,7 +157,14 @@
         "ascent": 84.88,
         "descent": 22.01,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "lato",
@@ -580,7 +593,13 @@
         "ascent": 99.28,
         "descent": 21.43,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "bodoni-moda",
@@ -611,8 +630,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "bodoni-moda/bodoni-moda-normal-400-900-latin.9f63dc834d.woff2",
-          "bytes": 32640
+          "file": "bodoni-moda/bodoni-moda-normal-400-900-latin.f8efe5ebd0.woff2",
+          "bytes": 57844
         },
         {
           "style": "normal",
@@ -622,8 +641,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "bodoni-moda/bodoni-moda-normal-400-900-latin-ext.686dc4fd65.woff2",
-          "bytes": 17184
+          "file": "bodoni-moda/bodoni-moda-normal-400-900-latin-ext.b744272ae3.woff2",
+          "bytes": 30408
         },
         {
           "style": "italic",
@@ -633,8 +652,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "bodoni-moda/bodoni-moda-italic-400-900-latin.b5e0142aaf.woff2",
-          "bytes": 38268
+          "file": "bodoni-moda/bodoni-moda-italic-400-900-latin.3b88637e55.woff2",
+          "bytes": 68688
         },
         {
           "style": "italic",
@@ -644,8 +663,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "bodoni-moda/bodoni-moda-italic-400-900-latin-ext.621de71fea.woff2",
-          "bytes": 19284
+          "file": "bodoni-moda/bodoni-moda-italic-400-900-latin-ext.d851232f5c.woff2",
+          "bytes": 34308
         }
       ],
       "fallback": {
@@ -654,7 +673,22 @@
         "ascent": 97.67,
         "descent": 34.73,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 6.0,
+          "default": 11.0,
+          "max": 96.0
+        }
+      ],
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "poppins",
@@ -1329,7 +1363,11 @@
         "ascent": 140.76,
         "descent": 48.94,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "lora",
@@ -1401,7 +1439,11 @@
         "ascent": 86.27,
         "descent": 23.5,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga"
+      ]
     },
     {
       "id": "open-sans",
@@ -1432,8 +1474,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "open-sans/open-sans-normal-300-800-latin.109491bb9f.woff2",
-          "bytes": 54160
+          "file": "open-sans/open-sans-normal-300-800-latin.df0f0e9897.woff2",
+          "bytes": 93896,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -1443,8 +1489,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "open-sans/open-sans-normal-300-800-latin-ext.4f58277a12.woff2",
-          "bytes": 36504
+          "file": "open-sans/open-sans-normal-300-800-latin-ext.f58d5ea133.woff2",
+          "bytes": 60696,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "italic",
@@ -1454,8 +1504,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "open-sans/open-sans-italic-300-800-latin.d5f997f7c2.woff2",
-          "bytes": 56828
+          "file": "open-sans/open-sans-italic-300-800-latin.49cb6b4028.woff2",
+          "bytes": 100860,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "italic",
@@ -1465,8 +1519,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "open-sans/open-sans-italic-300-800-latin-ext.2641096514.woff2",
-          "bytes": 39096
+          "file": "open-sans/open-sans-italic-300-800-latin-ext.c0b6668b5c.woff2",
+          "bytes": 68356,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -1475,7 +1533,20 @@
         "ascent": 101.05,
         "descent": 27.7,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 75.0,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ],
+      "features": [
+        "tnum",
+        "onum",
+        "liga"
+      ]
     },
     {
       "id": "josefin-sans",
@@ -1550,7 +1621,11 @@
         "ascent": 72.88,
         "descent": 24.29,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "source-sans-3",
@@ -1626,7 +1701,13 @@
         "ascent": 108.7,
         "descent": 42.46,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "abril-fatface",
@@ -1673,7 +1754,11 @@
         "ascent": 102.61,
         "descent": 28.22,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "raleway",
@@ -1750,7 +1835,12 @@
         "ascent": 89.64,
         "descent": 22.31,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "rajdhani",
@@ -1979,8 +2069,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "roboto/roboto-normal-100-900-latin.533812b8e6.woff2",
-          "bytes": 52556
+          "file": "roboto/roboto-normal-100-900-latin.43ece2cf15.woff2",
+          "bytes": 84412,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -1990,8 +2084,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "roboto/roboto-normal-100-900-latin-ext.1a060d9526.woff2",
-          "bytes": 33184
+          "file": "roboto/roboto-normal-100-900-latin-ext.30d351e7a2.woff2",
+          "bytes": 53080,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "italic",
@@ -2001,8 +2099,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "roboto/roboto-italic-100-900-latin.e96545fa36.woff2",
-          "bytes": 58912
+          "file": "roboto/roboto-italic-100-900-latin.e9b73d8538.woff2",
+          "bytes": 98064,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "italic",
@@ -2012,8 +2114,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "roboto/roboto-italic-100-900-latin-ext.2701a2921b.woff2",
-          "bytes": 36216
+          "file": "roboto/roboto-italic-100-900-latin-ext.dd2596d8c0.woff2",
+          "bytes": 59116,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -2022,7 +2128,22 @@
         "ascent": 92.51,
         "descent": 24.35,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 75.0,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ],
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "quicksand",
@@ -2073,7 +2194,11 @@
         "ascent": 94.95,
         "descent": 23.74,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "nunito",
@@ -2150,7 +2275,11 @@
         "ascent": 99.44,
         "descent": 34.72,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "onum",
+        "liga"
+      ]
     },
     {
       "id": "cormorant-garamond",
@@ -2223,7 +2352,14 @@
         "ascent": 94.9,
         "descent": 29.48,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "anton",
@@ -2270,7 +2406,12 @@
         "ascent": 127.68,
         "descent": 35.72,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "mulish",
@@ -2347,7 +2488,11 @@
         "ascent": 96.13,
         "descent": 23.91,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "onum",
+        "liga"
+      ]
     },
     {
       "id": "fraunces",
@@ -2381,8 +2526,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "fraunces/fraunces-normal-100-900-latin.c6f6c8b912.woff2",
-          "bytes": 36656
+          "file": "fraunces/fraunces-normal-100-900-latin.78cb9aebac.woff2",
+          "bytes": 69424
         },
         {
           "style": "normal",
@@ -2392,8 +2537,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "fraunces/fraunces-normal-100-900-latin-ext.66ed4cf994.woff2",
-          "bytes": 31788
+          "file": "fraunces/fraunces-normal-100-900-latin-ext.6a7a493f93.woff2",
+          "bytes": 58924
         },
         {
           "style": "italic",
@@ -2403,8 +2548,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "fraunces/fraunces-italic-100-900-latin.de39b33fde.woff2",
-          "bytes": 45760
+          "file": "fraunces/fraunces-italic-100-900-latin.1d11c4e302.woff2",
+          "bytes": 84152
         },
         {
           "style": "italic",
@@ -2414,8 +2559,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "fraunces/fraunces-italic-100-900-latin-ext.d2a785c5f7.woff2",
-          "bytes": 39128
+          "file": "fraunces/fraunces-italic-100-900-latin-ext.1653fd14ff.woff2",
+          "bytes": 71264
         }
       ],
       "fallback": {
@@ -2424,7 +2569,18 @@
         "ascent": 83.77,
         "descent": 21.84,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 9.0,
+          "default": 9.0,
+          "max": 144.0
+        }
+      ],
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "inter",
@@ -2458,8 +2614,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "inter/inter-normal-100-900-latin.de24c033a6.woff2",
-          "bytes": 68904
+          "file": "inter/inter-normal-100-900-latin.69409b691f.woff2",
+          "bytes": 105680
         },
         {
           "style": "normal",
@@ -2469,8 +2625,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "inter/inter-normal-100-900-latin-ext.d210e9208a.woff2",
-          "bytes": 89364
+          "file": "inter/inter-normal-100-900-latin-ext.1ab33f8cf3.woff2",
+          "bytes": 140532
         },
         {
           "style": "italic",
@@ -2480,8 +2636,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "inter/inter-italic-100-900-latin.db6eebfe22.woff2",
-          "bytes": 74284
+          "file": "inter/inter-italic-100-900-latin.5ebfc99aef.woff2",
+          "bytes": 116080
         },
         {
           "style": "italic",
@@ -2491,8 +2647,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "inter/inter-italic-100-900-latin-ext.2a61ac6a3a.woff2",
-          "bytes": 97444
+          "file": "inter/inter-italic-100-900-latin-ext.5214d70bb6.woff2",
+          "bytes": 155204
         }
       ],
       "fallback": {
@@ -2501,7 +2657,19 @@
         "ascent": 90.28,
         "descent": 22.48,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 14.0,
+          "default": 14.0,
+          "max": 32.0
+        }
+      ],
+      "features": [
+        "tnum",
+        "dlig"
+      ]
     },
     {
       "id": "mukta",
@@ -2764,7 +2932,14 @@
         "ascent": 118.91,
         "descent": 55.98,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "hind",
@@ -2959,7 +3134,10 @@
         "ascent": 108.29,
         "descent": 56.04,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "noto-sans-devanagari",
@@ -2994,8 +3172,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "noto-sans-devanagari/noto-sans-devanagari-normal-100-900-latin.2eded5fcc8.woff2",
-          "bytes": 25004
+          "file": "noto-sans-devanagari/noto-sans-devanagari-normal-100-900-latin.092677409b.woff2",
+          "bytes": 43296,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -3005,8 +3187,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "noto-sans-devanagari/noto-sans-devanagari-normal-100-900-latin-ext.f6550631e0.woff2",
-          "bytes": 13476
+          "file": "noto-sans-devanagari/noto-sans-devanagari-normal-100-900-latin-ext.2e3a193482.woff2",
+          "bytes": 21992,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -3016,8 +3202,12 @@
           ],
           "script": "devanagari",
           "unicodeRange": "U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09",
-          "file": "noto-sans-devanagari/noto-sans-devanagari-normal-100-900-devanagari.1a806cbdce.woff2",
-          "bytes": 117388
+          "file": "noto-sans-devanagari/noto-sans-devanagari-normal-100-900-devanagari.f0a72cb779.woff2",
+          "bytes": 205488,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -3026,7 +3216,15 @@
         "ascent": 83.84,
         "descent": 38.18,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 62.5,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ]
     },
     {
       "id": "noto-serif-devanagari",
@@ -3061,8 +3259,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "noto-serif-devanagari/noto-serif-devanagari-normal-100-900-latin.56d2b63ce3.woff2",
-          "bytes": 29324
+          "file": "noto-serif-devanagari/noto-serif-devanagari-normal-100-900-latin.6e283e0b1f.woff2",
+          "bytes": 51932,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -3072,8 +3274,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "noto-serif-devanagari/noto-serif-devanagari-normal-100-900-latin-ext.01047121d2.woff2",
-          "bytes": 15432
+          "file": "noto-serif-devanagari/noto-serif-devanagari-normal-100-900-latin-ext.5fa44d121a.woff2",
+          "bytes": 26076,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -3083,8 +3289,12 @@
           ],
           "script": "devanagari",
           "unicodeRange": "U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09",
-          "file": "noto-serif-devanagari/noto-serif-devanagari-normal-100-900-devanagari.3658cf4a11.woff2",
-          "bytes": 123724
+          "file": "noto-serif-devanagari/noto-serif-devanagari-normal-100-900-devanagari.286d8f3a8d.woff2",
+          "bytes": 219952,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -3093,7 +3303,15 @@
         "ascent": 77.65,
         "descent": 52.19,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 62.5,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ]
     },
     {
       "id": "tiro-devanagari-hindi",
@@ -3185,7 +3403,11 @@
         "ascent": 66.86,
         "descent": 21.7,
         "lineGap": 29.23
-      }
+      },
+      "features": [
+        "smcp",
+        "liga"
+      ]
     },
     {
       "id": "baloo-2",
@@ -3248,7 +3470,11 @@
         "ascent": 111.32,
         "descent": 54.11,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga"
+      ]
     },
     {
       "id": "yatra-one",
@@ -3307,7 +3533,10 @@
         "ascent": 88.21,
         "descent": 43.35,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "dm-sans",
@@ -3342,8 +3571,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "dm-sans/dm-sans-normal-100-1000-latin.56f1e79f1d.woff2",
-          "bytes": 40220
+          "file": "dm-sans/dm-sans-normal-100-1000-latin.0e09294938.woff2",
+          "bytes": 70484
         },
         {
           "style": "normal",
@@ -3353,8 +3582,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "dm-sans/dm-sans-normal-100-1000-latin-ext.1d59f8add7.woff2",
-          "bytes": 19484
+          "file": "dm-sans/dm-sans-normal-100-1000-latin-ext.fa9098fa4e.woff2",
+          "bytes": 35736
         },
         {
           "style": "italic",
@@ -3364,8 +3593,8 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "dm-sans/dm-sans-italic-100-1000-latin.d3872bc58c.woff2",
-          "bytes": 40640
+          "file": "dm-sans/dm-sans-italic-100-1000-latin.c6b60f38fa.woff2",
+          "bytes": 85576
         },
         {
           "style": "italic",
@@ -3375,8 +3604,8 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "dm-sans/dm-sans-italic-100-1000-latin-ext.bda160879a.woff2",
-          "bytes": 21540
+          "file": "dm-sans/dm-sans-italic-100-1000-latin-ext.6ef82bb00a.woff2",
+          "bytes": 46208
         }
       ],
       "fallback": {
@@ -3385,7 +3614,18 @@
         "ascent": 92.94,
         "descent": 29.04,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 9.0,
+          "default": 9.0,
+          "max": 40.0
+        }
+      ],
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "dm-serif-display",
@@ -3454,7 +3694,11 @@
         "ascent": 93.36,
         "descent": 30.19,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "work-sans",
@@ -3531,7 +3775,14 @@
         "ascent": 82.01,
         "descent": 21.43,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "manrope",
@@ -3584,7 +3835,11 @@
         "ascent": 102.94,
         "descent": 28.97,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga"
+      ]
     },
     {
       "id": "plus-jakarta-sans",
@@ -3659,7 +3914,11 @@
         "ascent": 98.9,
         "descent": 21.15,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga"
+      ]
     },
     {
       "id": "outfit",
@@ -3714,7 +3973,12 @@
         "ascent": 100.46,
         "descent": 26.12,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "space-grotesk",
@@ -3765,7 +4029,12 @@
         "ascent": 88.73,
         "descent": 26.33,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "liga"
+      ]
     },
     {
       "id": "sora",
@@ -3819,7 +4088,12 @@
         "ascent": 85.23,
         "descent": 25.48,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "rubik",
@@ -3894,7 +4168,12 @@
         "ascent": 88.47,
         "descent": 23.65,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "karla",
@@ -3969,7 +4248,12 @@
         "ascent": 88.55,
         "descent": 24.33,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "liga"
+      ]
     },
     {
       "id": "archivo",
@@ -4003,8 +4287,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "archivo/archivo-normal-100-900-latin.546aa41fdb.woff2",
-          "bytes": 36528
+          "file": "archivo/archivo-normal-100-900-latin.f4bdae449d.woff2",
+          "bytes": 95144,
+          "stretch": [
+            62.0,
+            125.0
+          ]
         },
         {
           "style": "normal",
@@ -4014,8 +4302,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "archivo/archivo-normal-100-900-latin-ext.5acb379795.woff2",
-          "bytes": 30420
+          "file": "archivo/archivo-normal-100-900-latin-ext.1b7084902c.woff2",
+          "bytes": 82784,
+          "stretch": [
+            62.0,
+            125.0
+          ]
         },
         {
           "style": "italic",
@@ -4025,8 +4317,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "archivo/archivo-italic-100-900-latin.eb40370016.woff2",
-          "bytes": 41208
+          "file": "archivo/archivo-italic-100-900-latin.089c3ec1dc.woff2",
+          "bytes": 109100,
+          "stretch": [
+            62.0,
+            125.0
+          ]
         },
         {
           "style": "italic",
@@ -4036,8 +4332,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "archivo/archivo-italic-100-900-latin-ext.1c78798611.woff2",
-          "bytes": 32736
+          "file": "archivo/archivo-italic-100-900-latin-ext.a2e10a3d13.woff2",
+          "bytes": 89972,
+          "stretch": [
+            62.0,
+            125.0
+          ]
         }
       ],
       "fallback": {
@@ -4046,7 +4346,20 @@
         "ascent": 89.52,
         "descent": 21.41,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 62.0,
+          "default": 100.0,
+          "max": 125.0
+        }
+      ],
+      "features": [
+        "tnum",
+        "onum",
+        "liga"
+      ]
     },
     {
       "id": "barlow",
@@ -4475,7 +4788,12 @@
         "ascent": 103.16,
         "descent": 20.63,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "smcp",
+        "liga"
+      ]
     },
     {
       "id": "ibm-plex-sans",
@@ -4507,8 +4825,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "ibm-plex-sans/ibm-plex-sans-normal-100-700-latin.48e1eae864.woff2",
-          "bytes": 47880
+          "file": "ibm-plex-sans/ibm-plex-sans-normal-100-700-latin.097b11f89f.woff2",
+          "bytes": 70100,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -4518,8 +4840,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "ibm-plex-sans/ibm-plex-sans-normal-100-700-latin-ext.f76031bec1.woff2",
-          "bytes": 30316
+          "file": "ibm-plex-sans/ibm-plex-sans-normal-100-700-latin-ext.b88e21997e.woff2",
+          "bytes": 46620,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "italic",
@@ -4529,8 +4855,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "ibm-plex-sans/ibm-plex-sans-italic-100-700-latin.222e03273d.woff2",
-          "bytes": 53568
+          "file": "ibm-plex-sans/ibm-plex-sans-italic-100-700-latin.a3e4d76d4b.woff2",
+          "bytes": 81992,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         },
         {
           "style": "italic",
@@ -4540,8 +4870,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "ibm-plex-sans/ibm-plex-sans-italic-100-700-latin-ext.58521ddc59.woff2",
-          "bytes": 33420
+          "file": "ibm-plex-sans/ibm-plex-sans-italic-100-700-latin-ext.d1150496de.woff2",
+          "bytes": 52732,
+          "stretch": [
+            75.0,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -4550,7 +4884,19 @@
         "ascent": 101.29,
         "descent": 27.18,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 75.0,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ],
+      "features": [
+        "onum",
+        "liga"
+      ]
     },
     {
       "id": "libre-franklin",
@@ -4627,7 +4973,10 @@
         "ascent": 92.51,
         "descent": 23.56,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "syne",
@@ -4678,7 +5027,13 @@
         "ascent": 93.5,
         "descent": 27.8,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "libre-baskerville",
@@ -4750,7 +5105,11 @@
         "ascent": 75.68,
         "descent": 21.07,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "merriweather",
@@ -4825,7 +5184,14 @@
         "ascent": 81.89,
         "descent": 22.72,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "eb-garamond",
@@ -4898,7 +5264,14 @@
         "ascent": 106.74,
         "descent": 31.59,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "crimson-pro",
@@ -4974,7 +5347,13 @@
         "ascent": 90.27,
         "descent": 21.63,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "spectral",
@@ -5313,7 +5692,14 @@
         "ascent": 95.97,
         "descent": 41.96,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "pt-serif",
@@ -5427,7 +5813,10 @@
         "ascent": 93.52,
         "descent": 25.74,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "ibm-plex-serif",
@@ -5766,7 +6155,10 @@
         "ascent": 87.54,
         "descent": 23.49,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "instrument-serif",
@@ -5835,7 +6227,11 @@
         "ascent": 117.38,
         "descent": 36.76,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "bebas-neue",
@@ -5882,7 +6278,10 @@
         "ascent": 116.21,
         "descent": 38.74,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum"
+      ]
     },
     {
       "id": "oswald",
@@ -5934,7 +6333,11 @@
         "ascent": 145.48,
         "descent": 35.24,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "comfortaa",
@@ -5985,7 +6388,10 @@
         "ascent": 74.17,
         "descent": 19.7,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "lobster",
@@ -6032,7 +6438,11 @@
         "ascent": 114.74,
         "descent": 28.68,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "caveat",
@@ -6082,7 +6492,11 @@
         "ascent": 125.16,
         "descent": 39.11,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "dancing-script",
@@ -6132,7 +6546,11 @@
         "ascent": 114.11,
         "descent": 34.73,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "great-vibes",
@@ -6179,7 +6597,12 @@
         "ascent": 136.95,
         "descent": 64.53,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "onum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "permanent-marker",
@@ -6404,7 +6827,11 @@
         "ascent": 109.82,
         "descent": 35.4,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "onum",
+        "dlig"
+      ]
     },
     {
       "id": "noto-sans-gujarati",
@@ -6439,8 +6866,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "noto-sans-gujarati/noto-sans-gujarati-normal-100-900-latin.9a74e76612.woff2",
-          "bytes": 31332
+          "file": "noto-sans-gujarati/noto-sans-gujarati-normal-100-900-latin.bf4e812f3f.woff2",
+          "bytes": 50076,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -6450,8 +6881,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "noto-sans-gujarati/noto-sans-gujarati-normal-100-900-latin-ext.12771fb9ba.woff2",
-          "bytes": 16972
+          "file": "noto-sans-gujarati/noto-sans-gujarati-normal-100-900-latin-ext.5ee1d8c28a.woff2",
+          "bytes": 26136,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -6461,8 +6896,12 @@
           ],
           "script": "gujarati",
           "unicodeRange": "U+0951-0952, U+0964-0965, U+0A80-0AFF, U+200C-200D, U+20B9, U+25CC, U+A830-A839",
-          "file": "noto-sans-gujarati/noto-sans-gujarati-normal-100-900-gujarati.a294770777.woff2",
-          "bytes": 109880
+          "file": "noto-sans-gujarati/noto-sans-gujarati-normal-100-900-gujarati.8cdb999038.woff2",
+          "bytes": 180100,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -6471,7 +6910,15 @@
         "ascent": 83.84,
         "descent": 38.18,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 62.5,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ]
     },
     {
       "id": "hind-vadodara",
@@ -6929,7 +7376,14 @@
         "ascent": 118.91,
         "descent": 55.98,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "noto-sans-bengali",
@@ -6964,8 +7418,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "noto-sans-bengali/noto-sans-bengali-normal-100-900-latin.be4b737c17.woff2",
-          "bytes": 25688
+          "file": "noto-sans-bengali/noto-sans-bengali-normal-100-900-latin.c03e23e32f.woff2",
+          "bytes": 44444,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -6975,8 +7433,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "noto-sans-bengali/noto-sans-bengali-normal-100-900-latin-ext.6cbe6bda62.woff2",
-          "bytes": 13528
+          "file": "noto-sans-bengali/noto-sans-bengali-normal-100-900-latin-ext.18ab88fb6d.woff2",
+          "bytes": 22040,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -6986,8 +7448,12 @@
           ],
           "script": "bengali",
           "unicodeRange": "U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1",
-          "file": "noto-sans-bengali/noto-sans-bengali-normal-100-900-bengali.cafe2eb642.woff2",
-          "bytes": 106968
+          "file": "noto-sans-bengali/noto-sans-bengali-normal-100-900-bengali.df4bc0259b.woff2",
+          "bytes": 189008,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -6996,7 +7462,15 @@
         "ascent": 85.81,
         "descent": 38.18,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 62.5,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ]
     },
     {
       "id": "hind-siliguri",
@@ -7226,8 +7700,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "noto-sans-tamil/noto-sans-tamil-normal-100-900-latin.c86abfc260.woff2",
-          "bytes": 31780
+          "file": "noto-sans-tamil/noto-sans-tamil-normal-100-900-latin.602b75a14f.woff2",
+          "bytes": 50944,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -7237,8 +7715,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "noto-sans-tamil/noto-sans-tamil-normal-100-900-latin-ext.77d9f1e6d1.woff2",
-          "bytes": 17136
+          "file": "noto-sans-tamil/noto-sans-tamil-normal-100-900-latin-ext.a3f470fdf5.woff2",
+          "bytes": 26668,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -7248,8 +7730,12 @@
           ],
           "script": "tamil",
           "unicodeRange": "U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC",
-          "file": "noto-sans-tamil/noto-sans-tamil-normal-100-900-tamil.3385a5a53d.woff2",
-          "bytes": 49780
+          "file": "noto-sans-tamil/noto-sans-tamil-normal-100-900-tamil.8a623094d8.woff2",
+          "bytes": 81392,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -7258,7 +7744,15 @@
         "ascent": 81.41,
         "descent": 34.62,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 62.5,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ]
     },
     {
       "id": "mukta-malar",
@@ -7521,7 +8015,14 @@
         "ascent": 115.96,
         "descent": 54.59,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "onum",
+        "smcp",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "noto-sans-arabic",
@@ -7556,8 +8057,12 @@
           ],
           "script": "latin",
           "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
-          "file": "noto-sans-arabic/noto-sans-arabic-normal-100-900-latin.bac9222a09.woff2",
-          "bytes": 31736
+          "file": "noto-sans-arabic/noto-sans-arabic-normal-100-900-latin.0c4f3e781a.woff2",
+          "bytes": 56020,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -7567,8 +8072,12 @@
           ],
           "script": "latin-ext",
           "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF",
-          "file": "noto-sans-arabic/noto-sans-arabic-normal-100-900-latin-ext.87db5f4ec9.woff2",
-          "bytes": 16892
+          "file": "noto-sans-arabic/noto-sans-arabic-normal-100-900-latin-ext.dbb69ce583.woff2",
+          "bytes": 28376,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         },
         {
           "style": "normal",
@@ -7578,8 +8087,12 @@
           ],
           "script": "arabic",
           "unicodeRange": "U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1",
-          "file": "noto-sans-arabic/noto-sans-arabic-normal-100-900-arabic.89d6c48ded.woff2",
-          "bytes": 163008
+          "file": "noto-sans-arabic/noto-sans-arabic-normal-100-900-arabic.4142832c30.woff2",
+          "bytes": 280376,
+          "stretch": [
+            62.5,
+            100.0
+          ]
         }
       ],
       "fallback": {
@@ -7588,7 +8101,20 @@
         "ascent": 128.57,
         "descent": 69.06,
         "lineGap": 0.0
-      }
+      },
+      "axes": [
+        {
+          "tag": "wdth",
+          "min": 62.5,
+          "default": 100.0,
+          "max": 100.0
+        }
+      ],
+      "features": [
+        "tnum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "noto-naskh-arabic",
@@ -7650,7 +8176,12 @@
         "ascent": 90.62,
         "descent": 53.74,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "tnum",
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "cairo",
@@ -7717,7 +8248,10 @@
         "ascent": 137.01,
         "descent": 60.04,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "dlig"
+      ]
     },
     {
       "id": "tajawal",
@@ -7902,7 +8436,11 @@
         "ascent": 67.38,
         "descent": 37.41,
         "lineGap": 20.96
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "amiri",
@@ -8061,7 +8599,10 @@
         "ascent": 111.89,
         "descent": 63.11,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga"
+      ]
     },
     {
       "id": "noto-sans-jp",
@@ -9437,7 +9978,11 @@
         "ascent": 110.24,
         "descent": 27.37,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     },
     {
       "id": "noto-serif-jp",
@@ -10812,7 +11357,11 @@
         "ascent": 94.11,
         "descent": 23.38,
         "lineGap": 0.0
-      }
+      },
+      "features": [
+        "liga",
+        "dlig"
+      ]
     }
   ],
   "pairs": [
