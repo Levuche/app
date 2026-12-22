@@ -334,15 +334,30 @@ without ui); `clips.test.ts` checks they match. The editor reads the clip's
 length and first frame in the browser first (`clip-uploader.ts`) and, when
 the section has no Picture, uploads that frame as its still.
 
-Fonts (C11) don't use the `files` table (its CHECK allows pictures and clips only):
-`POST /api/sites/<ws>/fonts?name&weight&italic` (raw bytes,
-`application/octet-stream`, same-origin, `SITE_EDIT`) → `keepFont(db,
-bucket, { siteId, by, bytes })` reads the kind from the header
-(`readFontFormat`: WOFF2, WOFF, TrueType, OpenType), ≤2 MB, ≤16 a site,
-room left → `fonts/<id>` + `site_fonts` row → served at
-`/fonts/<id>.<ending>` (immutable, `Access-Control-Allow-Origin: *`,
-CORP cross-origin, `CSP: sandbox`, nosniff). The name is checked by ui's
-`isSafeFontFamily`; the face goes into `sites.theme.fonts`.
+Fonts (C11) don't use the `files` table (its CHECK allows pictures and clips only).
+The editor's flow (app#1144, `src/lib/font-uploads.ts`): `POST
+/api/sites/<ws>/fonts/uploads` (JSON, `licence: true`, same-origin,
+`SITE_EDIT`) → `startFontUpload` (≤10 MB sent, 30 an hour, room left) →
+a presigned R2 PUT to `font-uploads/<id>` (`r2-presign.ts`), or the app's
+own `PUT /api/font-uploads/<token>` without R2 keys → `POST
+.../uploads/<id>` finishes → with `FONT_QUEUE` bound, the checker
+(`fonts-checker/`, app#1145) runs OTS and fontTools in a container and
+hands back a WOFF2, else the app checks it at once → `processFontUpload` →
+`keepFont(db, bucket, { siteId, by, bytes })` reads the kind from the header
+(`readFontFormat`: WOFF2, WOFF, TrueType, OpenType), ≤2 MB kept, ≤20
+families (80 files) a site, room left → `fonts/<id>` + `site_fonts` row →
+served at `/fonts/<id>.<ending>` (immutable, `Access-Control-Allow-Origin: *`,
+CORP cross-origin, `CSP: sandbox`, nosniff). The editor polls `GET
+.../uploads/<id>` for `done` or `refused` (words in `font-upload-words.ts`).
+The old raw-bytes `POST /api/sites/<ws>/fonts` still works. The name is
+checked by ui's `isSafeFontFamily`; the face goes into `sites.theme.fonts`.
+
+The checker Worker (`fonts-checker/src/worker.ts`) reads the same D1 and
+`FILES` bucket, imports `processFontUpload` and `refuseFontUpload` from
+`src/lib`, and keeps a font as sent (the app's own checks) after
+`CHECK_TRIES` failed container runs. Its Python is tested with `python3 -m
+unittest discover fonts-checker/container`. Doc: `docs/DEPLOY.md`,
+"Checking uploaded fonts".
 
 Free catalogue fonts (#1134, #1136) are a separate thing: not uploads, no D1
 rows, not counted toward storage. `scripts/fonts/build.py` cuts the families

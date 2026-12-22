@@ -104,6 +104,7 @@ export type FontUploadReason =
   | 'expired'
   | 'too-big'
   | 'needs-woff2'
+  | 'too-big-to-keep'
   | 'no-name';
 
 /** What the file said about itself, for the editor to show. */
@@ -155,7 +156,12 @@ const statusOf = (row: FontUploadRow): FontUploadStatus => {
   };
 };
 
-async function refuse(db: D1Database, id: string, reason: FontUploadReason) {
+/** Marks an upload refused, with why (also for the queue's checker). */
+export async function refuseFontUpload(
+  db: D1Database,
+  id: string,
+  reason: FontUploadReason
+) {
   await db
     .prepare(
       `UPDATE font_uploads SET status = 'refused', reason = ?2, token_hash = NULL
@@ -203,7 +209,7 @@ export async function receiveFontUpload(
     .first<{ id: string; siteId: string; bytes: number }>();
   if (!upload) return { error: 'expired' };
   if (sent.length === 0 || sent.length > upload.bytes) {
-    await refuse(db, upload.id, 'too-big');
+    await refuseFontUpload(db, upload.id, 'too-big');
     return { error: 'too-big' };
   }
   await bucket.put(fontUploadKey(upload.id), sent);
@@ -237,11 +243,11 @@ export async function finishFontUpload(
     .first<FontUploadRow>();
   if (!row) return fontUploadStatus(db, upload.siteId, upload.id);
   const file = await bucket.get(fontUploadKey(row.id));
-  if (!file) return refuse(db, row.id, 'expired');
+  if (!file) return refuseFontUpload(db, row.id, 'expired');
   await file.body.cancel();
   if (file.size === 0 || file.size > row.bytes) {
     await bucket.delete(fontUploadKey(row.id));
-    return refuse(db, row.id, 'too-big');
+    return refuseFontUpload(db, row.id, 'too-big');
   }
   if (queue) {
     await queue.send({ id: row.id });
@@ -276,7 +282,7 @@ export async function processFontUpload(
   let bytes = prepared?.bytes;
   if (!bytes) {
     const file = await bucket.get(fontUploadKey(id));
-    if (!file) return refuse(db, id, 'expired');
+    if (!file) return refuseFontUpload(db, id, 'expired');
     bytes = new Uint8Array(await new Response(file.body).arrayBuffer());
   }
   await bucket.delete(fontUploadKey(id));
@@ -287,14 +293,18 @@ export async function processFontUpload(
     licenceBy: row.licence_by,
   });
   if ('error' in kept)
-    return refuse(
+    return refuseFontUpload(
       db,
       id,
-      kept.error === 'too-big' ? 'needs-woff2' : kept.error
+      kept.error !== 'too-big'
+        ? kept.error
+        : prepared
+          ? 'too-big-to-keep'
+          : 'needs-woff2'
     );
   const { info } = kept.font;
   const family = cleanFontName(row.name) ?? cleanFontName(info.family);
-  if (!family) return refuse(db, id, 'no-name');
+  if (!family) return refuseFontUpload(db, id, 'no-name');
   const face = fontFace({
     id: kept.font.id,
     format: kept.font.format,

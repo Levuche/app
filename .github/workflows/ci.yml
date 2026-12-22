@@ -159,6 +159,12 @@ jobs:
       - name: Unit and database tests
         run: npm test
 
+      # The font checker's container code (app#1145): OTS and fontTools.
+      - name: Font checker tests (Python)
+        run: |
+          python3 -m pip install --user -r fonts-checker/container/requirements.txt
+          python3 -m unittest discover fonts-checker/container
+
   build:
     name: Build
     needs: tested
