@@ -284,6 +284,8 @@ export const SHOWCASE_WORDS = {
   removeAsk: 'Not you, or don’t want it?',
   remove: 'Remove this page',
   title: 'Page preview',
+  /** The frame the page is drawn in, for screen readers. */
+  frameTitle: 'The page',
   /**
    * The line and picture of a showcase link's card in a chat (owner, 12 Dec
    * 2026): Levuche's own, so they name no creator.

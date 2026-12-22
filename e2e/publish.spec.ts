@@ -358,7 +358,20 @@ test('the private preview link shows the draft until it is turned off', async ({
     expect(headers['cache-control']).toContain('no-store');
     expect(headers['referrer-policy']).toBe('no-referrer');
     expect(headers['x-robots-tag']).toContain('noindex');
+    // Drawn in a sandbox, with an origin of its own.
+    expect(headers['content-security-policy']).toMatch(/sandbox /);
+    expect(headers['content-security-policy']).not.toMatch(/allow-same-origin/);
   }
+  expect(await visitor.evaluate(() => window.origin)).toBe('null');
+  expect(
+    await visitor.evaluate(() => {
+      try {
+        return document.cookie;
+      } catch {
+        return 'refused';
+      }
+    })
+  ).toBe('refused');
 
   await page.getByRole('button', { name: 'Turn off the private link' }).click();
   await expect(page.getByRole('status').first()).toHaveText(

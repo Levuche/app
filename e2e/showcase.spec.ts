@@ -196,10 +196,35 @@ test('a showcase opens only at its share link, with its banner and no tracking',
     await visitor.mouse.move(0, 0);
     await expect(details).toBeVisible();
   }
-  await expect(visitor.locator('[data-block="creator-header"]')).toContainText(
+  // The page itself is drawn in a sandboxed frame with an origin of its
+  // own, while the badge and its forms stay on the app.
+  const frame = visitor.locator('[data-showcase-frame]');
+  const sandbox = (await frame.getAttribute('sandbox')) ?? '';
+  expect(sandbox).toContain('allow-scripts');
+  expect(sandbox).not.toContain('allow-same-origin');
+  const shown = visitor.frameLocator('[data-showcase-frame]');
+  await expect(shown.locator('[data-block="creator-header"]')).toContainText(
     'Maya makes'
   );
-  await expect(visitor.locator('[data-block="form-section"]')).toHaveCount(0);
+  await expect(shown.locator('[data-block="form-section"]')).toHaveCount(0);
+  const inside = visitor.frames().find((one) => /[?&]frame=1/.test(one.url()));
+  expect(await inside!.evaluate(() => window.origin)).toBe('null');
+  expect(
+    await inside!.evaluate(() => {
+      try {
+        return document.cookie;
+      } catch {
+        return 'refused';
+      }
+    })
+  ).toBe('refused');
+  // Opened on its own, the frame's address is sandboxed too.
+  const alone = await request.get(`${url}?frame=1`);
+  expect(alone.headers()['content-security-policy']).toMatch(/sandbox /);
+  expect(alone.headers()['content-security-policy']).not.toMatch(
+    /allow-same-origin/
+  );
+  expect(alone.headers()['x-frame-options']).toBe('SAMEORIGIN');
   await expect(visitor).toHaveTitle(/^Page preview/);
   // Its card in a chat is Levuche's own and names nobody.
   await expect(visitor.locator('meta[property="og:image"]')).toHaveAttribute(
@@ -670,7 +695,9 @@ test('a showcase keeps the team’s arrangement on each screen', async ({
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
   await expect(
-    visitor.locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
+    visitor
+      .frameLocator('[data-showcase-frame]')
+      .locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
   ).toHaveCount(1);
 });
 
