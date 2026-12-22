@@ -486,6 +486,17 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   The editor's Publish sheet does the same (`publishing.showcase`), as
   its "Buy your page" asked again after the screen was fixed. Any new
   buy prompt on a site screen or sheet must skip showcases too.
+- **Preview** (`src/components/preview-button.tsx`) sits beside Publish in
+  the editor's top bar, phones too, and "Preview your page first" sits at
+  the buy step on Publish, beside its Publish form and in the editor's
+  Publish sheet. It's a plain `<form method="post" target="_blank">` to
+  the route `sites/[workspaceId]/preview` (same-origin, `publish` only,
+  no showcase), which turns the private link on only when it's off
+  (`store.openPreview`, so a shared link keeps its address) and 303s to
+  it. A form, not a server action: a server action ignores `target`
+  once the page's script has loaded. Never put it inside another form,
+  and don't reuse `data-preview-page`: the editor's preview box has it
+  (the button is `data-open-preview`).
 - A row action that can't be taken back in one press (like **Make
   ordinary**, which ends every share link) opens an "Are you sure?" Sheet
   that says what changes, with a danger button and a Keep button
