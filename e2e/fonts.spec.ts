@@ -121,6 +121,14 @@ async function picture(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready).catch(() => {});
   const path = join(OUT, `fonts-${name}.png`);
   await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+  // For now, also into the log of the custom fonts PR's checks, where the
+  // pictures can be read without downloading the artifact. Comes out
+  // before that PR merges.
+  if (process.env.GITHUB_HEAD_REF === 'feature/custom-fonts') {
+    const data = readFileSync(path).toString('base64');
+    for (let at = 0; at < data.length; at += 8000)
+      process.stdout.write(`FONTPIC ${name} ${data.slice(at, at + 8000)}\n`);
+  }
 }
 
 const saved = (page: Page) =>
@@ -386,3 +394,102 @@ for (const { language, name, pair, words, slug } of [
     await picture(page, `13-live-${slug}`);
   });
 }
+
+test('a creator uploads their own font, which a page then uses', async ({
+  page,
+  context,
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'pictures on a computer');
+  test.slow();
+  await serveCatalogue(context, request);
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Sora Studio');
+  await fontsGroup(page, id);
+  const own = page.locator('[data-own-fonts]');
+  await own.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await picture(page, '14-upload-form');
+
+  // Not a font: the check says so, and nothing is added.
+  await own.getByLabel('Font files').setInputFiles({
+    name: 'not-a-font.woff2',
+    mimeType: 'font/woff2',
+    buffer: Buffer.from('These are words, not a font.'),
+  });
+  await own.locator('[data-font-licence]').check();
+  await own.getByRole('button', { name: 'Add the font' }).click();
+  await expect(own.getByRole('alert')).toBeVisible();
+  await picture(page, '15-upload-not-a-font');
+
+  // The licence tick comes first.
+  await own.locator('[data-font-licence]').uncheck();
+  await own
+    .getByLabel('Font files')
+    .setInputFiles(join('src', 'fonts', 'Sora.woff2'));
+  await own.getByRole('button', { name: 'Add the font' }).click();
+  await expect(own.getByRole('alert')).toHaveText(
+    'Tick that you may use this font on a web page first.'
+  );
+  await picture(page, '16-upload-licence');
+
+  // A real font is checked, added and listed.
+  await own.locator('[data-font-licence]').check();
+  await own.getByRole('button', { name: 'Add the font' }).click();
+  await expect(own.getByRole('status').last()).toContainText('added', {
+    timeout: 30_000,
+  });
+  await saved(page);
+  await expect(own.getByRole('button', { name: /^Remove Sora/ })).toBeVisible();
+  await picture(page, '17-upload-added');
+
+  // It's in the picker under the page's own fonts, and set for headings.
+  const sheet = await openPicker(page, 'Headings');
+  await sheet.getByLabel('Search fonts').fill('Sora');
+  await expect(sheet.locator('[data-font-option="Sora"]')).toBeVisible();
+  await picture(page, '18-upload-in-picker');
+  await sheet.locator('[data-font-option="Sora"]').click();
+  await page.keyboard.press('Escape');
+  await saved(page);
+
+  // The live page carries its @font-face rule.
+  await publish(page, id, 2);
+  await page.goto(`${SITES}/${handle}`);
+  const html = await page.evaluate(() => document.documentElement.outerHTML);
+  expect(html).toMatch(/@font-face\s*\{[^}]*Sora/);
+  await picture(page, '19-upload-live');
+});
+
+test('on a phone: the font picker and the rich text bar', async ({
+  page,
+  context,
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'pictures on a phone');
+  test.slow();
+  // The file's computer-sized window, back to the phone's.
+  await page.setViewportSize({ width: 412, height: 915 });
+  await serveCatalogue(context, request);
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'Phone fonts');
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  await expect(page.locator('[data-design-type]')).toBeVisible();
+  const sheet = await openPicker(page, 'Headings');
+  await expect(sheet.locator('[data-font-option]').first()).toBeVisible();
+  await picture(page, '20-phone-picker');
+  await sheet.getByRole('tab', { name: 'Pairs' }).click();
+  await picture(page, '21-phone-pairs');
+  await page.keyboard.press('Escape');
+
+  const editor = await addText(page, id, 'Fresh bread every Saturday');
+  await editor.press('ControlOrMeta+a');
+  const toolbar = page.getByRole('toolbar', { name: /^Style for / });
+  await toolbar.getByRole('button', { name: 'Bold' }).click();
+  await toolbar
+    .getByLabel('Colour', { exact: true })
+    .selectOption({ label: 'Green' });
+  await saved(page);
+  await toolbar.evaluate((element) =>
+    element.scrollIntoView({ block: 'start' })
+  );
+  await picture(page, '22-phone-rich-text');
+});
