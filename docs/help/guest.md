@@ -6,7 +6,7 @@ Add your email when you buy, and the page is yours.
 ## Start as a guest
 
 1. On an example page, choose **Make a page like this**.
-2. On the sign-in screen, choose **Continue as guest**.
+2. On the next screen, choose **Start my page**. There's no email to give.
 3. Your copy of the example opens in the editor, with an address like
    `mom-k3f9.levuche.page`. You can change the address later in
    **Settings**.
@@ -20,7 +20,7 @@ one.
 Your page is only kept on this browser until you add your email.
 
 1. Choose **Buy** on the **Publish** screen, or **Save my page** in the
-   banner or under your name.
+   banner or under your name. You can save a page that isn't finished.
 2. Type your email and choose **Send code**.
 3. Type the 6-digit code we email you, and confirm it. The code works for
    10 minutes.

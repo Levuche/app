@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { AccountTermsNote } from '@/components/account-terms-note';
+import { CopySignIn } from '@/components/copy-sign-in';
 import { PageShell } from '@/components/page-shell';
 import { SignInButton } from '@/components/sign-in';
 import { isAuthConfigured } from '@/lib/buildbase-config';
@@ -16,9 +18,35 @@ export const metadata: Metadata = { title: 'Sign in' };
  * same address. Someone who pressed Claim this page on a showcase (#566)
  * first sees which page they're claiming, and that they come back to it:
  * Your pages sends them on to /claim however signing up brings them back.
+ * Someone who came to copy an example (/new?showcase=) sees that instead,
+ * and may start as a guest in one press (copy-sign-in.tsx).
  */
 export default async function Unauthorized() {
   const claiming = await pendingClaim();
+  const signIn = isAuthConfigured ? (
+    <>
+      <p className="text-lv-text-2 m-0" data-sign-in-how>
+        You sign in with a one-time code we send to your email, so there&apos;s
+        no password to remember.
+      </p>
+      <SignInButton />
+      <AccountTermsNote />
+    </>
+  ) : (
+    <p className="m-0">Sign-in isn&apos;t open on this address yet.</p>
+  );
+  const usual = (
+    <>
+      <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+        Sign in to Levuche
+      </h1>
+      <p className="text-lv-text-2 m-0">
+        Build your page, publish it and see how it&apos;s going. New here?
+        Signing in creates your account.
+      </p>
+      {signIn}
+    </>
+  );
   return (
     <PageShell logoHref={site.websiteUrl}>
       <section className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-4 border">
@@ -47,29 +75,14 @@ export default async function Unauthorized() {
               Finishing sign-up in another browser or app? Open your preview
               link there and press Claim this page again.
             </p>
+            {signIn}
           </>
+        ) : isAuthConfigured ? (
+          <Suspense fallback={usual}>
+            <CopySignIn>{usual}</CopySignIn>
+          </Suspense>
         ) : (
-          <>
-            <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
-              Sign in to Levuche
-            </h1>
-            <p className="text-lv-text-2 m-0">
-              Build your page, publish it and see how it&apos;s going. New here?
-              Signing in creates your account.
-            </p>
-          </>
-        )}
-        {isAuthConfigured ? (
-          <>
-            <p className="text-lv-text-2 m-0" data-sign-in-how>
-              You sign in with a one-time code we send to your email, so
-              there&apos;s no password to remember.
-            </p>
-            <SignInButton />
-            <AccountTermsNote />
-          </>
-        ) : (
-          <p className="m-0">Sign-in isn&apos;t open on this address yet.</p>
+          usual
         )}
         <p className="m-0">
           <a

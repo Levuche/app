@@ -156,6 +156,39 @@ test('Save my page opens the email step, and an old code has expired', async ({
   );
 });
 
+test('Save my page asks for the email while the page still needs a fix', async ({
+  page,
+}) => {
+  await signInAs(page, newGuest());
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Not finished');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+
+  // Its empty sections still need a fix, so it can't be bought yet.
+  await page.goto(`/sites/${id}/publish?save=1`);
+  const fixes = page.getByRole('heading', { name: 'Needs a fix' });
+  await expect(fixes).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Buy for/ })).toHaveCount(0);
+  const keep = page.locator('[data-guest-keep-page]');
+  await expect(keep).toContainText('Where should we send your sign-in?');
+  await expect(page.getByLabel('Email')).toBeFocused();
+  await expectNoA11yViolations(page);
+
+  await page.getByLabel('Email').fill('not-finished@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill('123456');
+  await keep.getByRole('button', { name: 'Save my page' }).click();
+
+  // An account now, on the same page, with no checkout and the same fixes.
+  await expect(keep).toContainText('Your page is saved to your email.');
+  await expect(page.locator('[data-guest-banner]')).toHaveCount(0);
+  await expect(fixes).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish\\?save=1$`));
+});
+
 test('a creator’s Buy has no email step', async ({ page }) => {
   await signInAs(page, newCreator());
   await page.goto('/new');
