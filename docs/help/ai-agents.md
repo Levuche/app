@@ -54,7 +54,10 @@ what your page is for, and the agent works through it step by step.
   picture, as the editor does.
 - Change your page's design, as on the **Design** tab: a look, light or
   dark, your colours, colours and fonts for headings and words, the text size and the
-  page background. An agent can also upload a font file you give it, once
+  page background. Ask it for fonts that feel a certain way, like "a calm
+  Hindi pair", and it shows you a few pairs of free fonts with words in
+  your language to choose from, and uses the one you pick. An agent can
+  also upload a font file you give it, once
   you tell it you may use the font on web pages. Levuche reads the font's
   name and weights from the file, makes it smaller, and tells the agent if
   it can't be used, the same as when you upload one.

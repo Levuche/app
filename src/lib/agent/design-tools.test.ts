@@ -1766,3 +1766,65 @@ test('check_design reads the draft, names each problem with its fix, and reads o
   );
   assert.deepEqual(checkDesignTool.requiredScopes, ['sites:read']);
 });
+
+test('suggest_font_pairs offers pairs for the page’s letters and mood, and set_design applies one (app#1154)', async () => {
+  const { suggestFontPairsTool } = await import('./font-pair-tool.ts');
+  type Pair = {
+    pair: string;
+    sample: string;
+    why: string;
+    apply: Record<string, string>;
+    heading_font: { font: string };
+    body_font: { font: string };
+  };
+  type Answer = {
+    site_id: string;
+    letters: string;
+    moods?: string[];
+    pairs: Pair[];
+    next: string;
+  };
+  const site = await store().current();
+  assert.ok(site);
+  // The page language is the creator's to set in the editor.
+  const language = async (tag: string) =>
+    store().setTheme(site.id, {
+      ...((await store().theme(site.id)) as Record<string, unknown>),
+      language: tag,
+    });
+  await language('hi');
+  const hindi = await call<Answer>(suggestFontPairsTool, {
+    site_id: MINE,
+    mood: 'calm and classic',
+  });
+  assert.equal(hindi.letters, 'devanagari');
+  assert.deepEqual(hindi.moods, ['calm', 'classic']);
+  assert.equal(hindi.pairs[0].pair, 'hindi-classic');
+  assert.match(hindi.next, /set_design/);
+  // It reads only: the page keeps its fonts until set_design.
+  const before = await store().theme(site.id);
+  await call(suggestFontPairsTool, { site_id: MINE });
+  assert.deepEqual(await store().theme(site.id), before);
+  // A pair it made applies by its two fonts joined by +.
+  await language('bn');
+  const bengali = await call<Answer>(suggestFontPairsTool, {
+    site_id: MINE,
+    count: 3,
+  });
+  const made = bengali.pairs.find((one) => one.pair.includes('+'));
+  assert.ok(made);
+  const applied = await call<{
+    design: { heading_font: string; body_font: string };
+  }>(setDesign, { site_id: MINE, font_pair: made.pair });
+  assert.equal(applied.design.heading_font, made.heading_font.font);
+  assert.equal(applied.design.body_font, made.body_font.font);
+  for (const input of [
+    { site_id: MINE, count: 9 },
+    { site_id: MINE, mood: 'x'.repeat(81) },
+  ])
+    await fails(suggestFontPairsTool, input, 'invalid_arguments');
+  await fails(suggestFontPairsTool, { site_id: OTHERS }, 'not_found');
+  assert.deepEqual(suggestFontPairsTool.requiredScopes, ['sites:read']);
+  await language('en');
+  await call(setDesign, { site_id: MINE, look: 'soft' });
+});
