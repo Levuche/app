@@ -1186,6 +1186,10 @@ test('a picture from another site that can’t be copied is left out of the live
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 1 is live. A picture from another site couldn’t be copied, so the live page leaves it out: upload it instead.'
   );
+  // The draft keeps the address, so it's no change to discard.
+  await expect(
+    page.getByRole('button', { name: 'Discard changes' })
+  ).toHaveCount(0);
   await expectNoA11yViolations(page);
   // The live page asks nothing of that site; the draft keeps the address.
   const html = await (await request.get(`${SITES}/${handle}`)).text();

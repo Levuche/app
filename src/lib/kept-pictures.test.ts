@@ -285,6 +285,77 @@ test('a picture that can’t be fetched is left out of the live page, and counte
   assert.equal(asIs.pages[0].blocks[0].props.avatar, PHOTO);
 });
 
+test('a picture left out at publish is no change to discard, and Discard keeps it in the draft', async () => {
+  const { store, site } = await siteWith('kept-discard', PHOTO);
+  const draft = await store.draft(site.id);
+  const header = draft!.pages[0].blocks[0];
+  const got = await keepOutsidePictures(db, memoryBucket().bucket, {
+    siteId: site.id,
+    by: 'creator-1',
+    snapshot: draft!,
+    fetch: otherSites(() => true).fetch,
+  });
+  assert.equal(got.missed, 1);
+  const number = await store.publish(
+    site.id,
+    'creator-1',
+    null,
+    undefined,
+    [],
+    {},
+    (snapshot) => withKeptPictures(snapshot, got.kept)
+  );
+  // Visitors see no picture there; the draft is no different for it.
+  const live = await versionSnapshot(site.id, number!);
+  assert.equal(live.pages[0].blocks[0].props.avatar, '');
+  assert.deepEqual((await store.sinceLive(site.id))?.changes, []);
+  assert.deepEqual(await store.discardDraft(site.id, 'creator-1'), {
+    ok: false,
+    reason: 'nothing',
+  });
+
+  // A real edit to the same section is still one, and Discard undoes it
+  // while the picture's address stays in the draft.
+  assert.ok(
+    await store.updateBlock(header.id, { ...header.props, name: 'Renamed' })
+  );
+  assert.equal((await store.sinceLive(site.id))?.changes.length, 1);
+  const discarded = await store.discardDraft(site.id, 'creator-1');
+  assert.equal(discarded.ok, true);
+  const back = (await store.draft(site.id))!.pages[0].blocks[0].props;
+  assert.equal(back.name, 'Kept');
+  assert.equal(back.avatar, PHOTO);
+  assert.deepEqual((await store.sinceLive(site.id))?.changes, []);
+});
+
+test('a background picture left out reads back as the draft had it', () => {
+  const single = snapshotOf([], {
+    background: { type: 'image', src: BACK, dim: 40 },
+    accent: 'plum',
+  });
+  const layered = snapshotOf(
+    [{ id: 'a', type: 'creator-header', props: { avatar: PHOTO } }],
+    {
+      background: {
+        type: 'layers',
+        layers: [{ type: 'image', src: BACK }, { type: 'glow' }],
+      },
+    }
+  );
+  for (const draft of [single, layered]) {
+    const live = withKeptPictures(draft, {});
+    assert.notDeepEqual(live.theme, draft.theme);
+    assert.deepEqual(unkeptPictures(live, new Map()), draft);
+  }
+  // With nothing left out, a version keeps no record of it, and an older
+  // one is replaced.
+  const copied = withKeptPictures(
+    { ...single, leftOut: { blocks: { gone: {} } } },
+    { [BACK]: `${appUrl}/files/copy-back` }
+  );
+  assert.equal(copied.leftOut, undefined);
+});
+
 test('one publish makes at most MAX_NEW_COPIES copies', async () => {
   const many = Array.from(
     { length: MAX_NEW_COPIES + 3 },
