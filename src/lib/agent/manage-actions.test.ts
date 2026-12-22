@@ -227,22 +227,32 @@ test('with "allow" the address and the preview link change', async () => {
       { site_id: OWN, on: false, request_key: 'prev-off-none' },
       'nothing_to_change'
     );
+    await fails(
+      'set_preview_link',
+      { site_id: OWN, on: true, days: 3, request_key: 'prev-3' },
+      'invalid_arguments'
+    );
     const on = await call('set_preview_link', {
       site_id: OWN,
       on: true,
+      days: 7,
       request_key: 'prev-on',
     });
     assert.equal(on.status, 'done');
     // The link itself is never given to the agent.
-    assert.doesNotMatch(JSON.stringify(on), /draft\/[0-9a-z]{64}/);
     const store = siteStore(db, { workspaceId: OWN });
-    assert.ok(await store.previewToken((await site(OWN)).id));
+    const link = await store.previewLink((await site(OWN)).id);
+    assert.ok(link);
+    assert.doesNotMatch(JSON.stringify(on), new RegExp(link.code));
+    // A week, give or take the time the call took.
+    const days = (Date.parse(link.endsAt) - Date.parse(link.madeAt)) / 864e5;
+    assert.equal(days, 7);
     await call('set_preview_link', {
       site_id: OWN,
       on: false,
       request_key: 'prev-off',
     });
-    assert.equal(await store.previewToken((await site(OWN)).id), null);
+    assert.equal(await store.previewLink((await site(OWN)).id), null);
   });
 });
 

@@ -70,12 +70,13 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     badge,
     example,
     affiliate,
+    preview,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}` : ''}`;
   },
   buy({ site, view }) {
     renderer.drawn += 1;
@@ -85,9 +86,9 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     renderer.drawn += 1;
     return `order ${site?.handle ?? '-'} ${JSON.stringify({ url, order, consent, footer: policies.length, fileNote })}`;
   },
-  policy({ site, policy, noindex, policies, badge, affiliate }) {
+  policy({ site, policy, noindex, policies, badge, affiliate, preview }) {
     renderer.drawn += 1;
-    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}`;
+    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${preview ? ' preview' : ''}`;
   },
   async share({ card }) {
     renderer.pictures += 1;
@@ -3867,4 +3868,122 @@ test('a player in a sheet may load from the players’ own sites, and nowhere el
   // Scripts stay off: nothing names a script source.
   assert.equal(rule('script-src'), undefined);
   assert.match(policy, /default-src 'none'/);
+});
+
+test('a preview link draws the draft at levuche.page/preview, uncounted and unsendable', async () => {
+  const store = siteStore(env.DB, { workspaceId: 'ws-preview-link' });
+  const site = await store.create('peek-at-me', starterBlocks('Peek'));
+  assert.ok(site);
+  const link = await store.makePreviewLink(site.id, { days: 1, by: 'u' });
+  assert.ok(link);
+  const address = `https://levuche.page/preview/peek-at-me/${link.code}`;
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+
+  const shown = await serve(
+    visitor(address, { headers: { 'User-Agent': IPHONE } }),
+    withStats,
+    renderer
+  );
+  assert.equal(shown.status, 200);
+  const body = await shown.text();
+  // The draft, never published, at its own preview address: the badge
+  // says where it will live, nothing is for sale and no picture unfurls.
+  assert.match(
+    body,
+    new RegExp(
+      `^page peek-at-me/ blocks=\\d+ noindex=true picture=null .* nobadge preview-of=peek-at-me\\.levuche\\.page ends=${link.endsAt}$`
+    )
+  );
+  assert.doesNotMatch(body, /sales=/);
+  // Not counted, kept, listed or sent on as a referrer; no form posts and
+  // the page has an origin of its own.
+  assert.equal(stats.points.length, 0);
+  assert.equal(shown.headers.get('Cache-Control'), 'no-store');
+  assert.match(shown.headers.get('X-Robots-Tag') ?? '', /noindex/);
+  assert.equal(shown.headers.get('Referrer-Policy'), 'no-referrer');
+  const csp = shown.headers.get('Content-Security-Policy') ?? '';
+  assert.match(csp, /form-action 'none'/);
+  assert.doesNotMatch(csp, /form-action 'self'/);
+  assert.match(csp, /; sandbox allow-scripts allow-popups /);
+  assert.doesNotMatch(csp, /allow-forms|allow-same-origin|script-src/);
+
+  // A form's send to the preview is refused, whatever the path.
+  const sent = await get(`${address}/_f/abc`, { method: 'POST' });
+  assert.equal(sent.status, 405);
+  assert.equal(stats.points.length, 0);
+
+  // Its page's own address doesn't show it: it isn't live.
+  assert.equal(
+    await (await get('https://peek-at-me.levuche.page/')).text(),
+    'missing not-live'
+  );
+  // A wrong code, or the right code under another page's name: no page.
+  const wrong = await get(
+    `https://levuche.page/preview/peek-at-me/${'0'.repeat(32)}`
+  );
+  assert.equal(wrong.status, 404);
+  assert.equal(await wrong.text(), 'missing none');
+  assert.equal(
+    await (
+      await get(`https://levuche.page/preview/someone-else/${link.code}`)
+    ).text(),
+    'missing none'
+  );
+  assert.equal(
+    await (await get('https://levuche.page/preview/peek-at-me/short')).text(),
+    'missing none'
+  );
+  // Only on levuche.page itself: a page's own address doesn't take it.
+  assert.notEqual(
+    await (
+      await get(
+        `https://peek-at-me.levuche.page/preview/peek-at-me/${link.code}`
+      )
+    ).text(),
+    body
+  );
+
+  // A new link ends it: its address says so, and shows nothing of the page.
+  const next = await store.makePreviewLink(site.id, { days: 7, by: 'u' });
+  assert.ok(next);
+  const ended = await get(address);
+  assert.equal(ended.status, 410);
+  assert.equal(await ended.text(), 'missing preview-ended');
+  assert.equal(ended.headers.get('Cache-Control'), 'no-store');
+  assert.equal(
+    (await get(`https://levuche.page/preview/peek-at-me/${next.code}`)).status,
+    200
+  );
+});
+
+test('a preview link works on the dev host the same way', async () => {
+  const dev = { ...env, SITES_PATH_HOST: 'sites-dev.levuche.com' };
+  const store = siteStore(env.DB, { workspaceId: 'ws-preview-dev' });
+  const site = await store.create('dev-peek', starterBlocks('Dev'));
+  assert.ok(site);
+  const link = await store.makePreviewLink(site.id, { days: 1, by: 'u' });
+  assert.ok(link);
+  const base = `https://sites-dev.levuche.com/preview/dev-peek/${link.code}`;
+  const shown = await serve(new Request(base), dev, renderer);
+  assert.equal(shown.status, 200);
+  assert.match(
+    await shown.text(),
+    /^page dev-peek\/ .* preview-of=sites-dev\.levuche\.com\/dev-peek /
+  );
+  // A page of the draft that isn't there.
+  const none = await serve(new Request(`${base}/nowhere`), dev, renderer);
+  assert.equal(none.status, 404);
+  assert.equal(await none.text(), 'missing no-page');
+  // The dev host's own pages are as before.
+  assert.equal(
+    await (
+      await serve(
+        new Request('https://sites-dev.levuche.com/dev-peek'),
+        dev,
+        renderer
+      )
+    ).text(),
+    'missing not-live'
+  );
 });

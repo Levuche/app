@@ -251,7 +251,7 @@ Access bypass for this one path on app-dev.
   who hold `workspace:billing:manage`) opens Buildbase's checkout and
   comes back to the publish page with `?done=paid` or `?done=not-paid`;
   editors are asked to get an admin to buy it. Building, editing and the
-  private preview link stay free. Receipts are under "Payment and
+  preview links stay free. Receipts are under "Payment and
   receipts" in Settings, Buildbase's own subscription screen. The
   levuche.page Worker checks the same feature before serving a live site
   (#23).
@@ -304,11 +304,48 @@ Access bypass for this one path on app-dev.
   still differs, so `draft_changed_at` moves forward, never back to the
   publish time. An AI agent's line leaves the Publish list only when its
   own part was discarded.
-- **Private preview link:** `/draft/<token>` on the app shows the draft's
-  home page to anyone with the link, signed in or not, as it would go live.
-  It's sent with `noindex`, `no-store` and `no-referrer`. Turning it off
-  stops the link working, and turning it on again makes a new one. It
-  doesn't work for a paused site.
+- **Preview links** (`src/lib/preview-link.ts`, migration 0061): the
+  sites Worker draws the draft at `<sites>/preview/<handle>/<code>` for
+  anyone with the link, signed in or not (`sites/src/preview.ts`,
+  `drawPreview` in `serve.ts`). `<sites>` comes from the environment, the
+  same code on each: `levuche.page` on production, the dev Worker's host
+  (`SITES_PATH_HOST`, `NEXT_PUBLIC_SITES_PATH_HOST` in the app,
+  `sites-dev.levuche.com`) on dev, and `NEXT_PUBLIC_SITES_ORIGIN` (with a
+  scheme) over both, which the browser tests set to their local Worker. A
+  page's own address or domain never answers `/preview/`.
+  - A link works for a day (`openPreview`, the Preview button, makes one
+    when none is working) or a week (Settings, or the agent tool with
+    `days: 7`). Each new link has a new code and ends the one before;
+    "End the link now" ends it early. One table, `preview_links`, keeps the
+    code (so Settings can show it again), the workspace that made it and
+    `ends_at`; its `version` column is for a link to a published version
+    later, NULL for the draft.
+  - An ended link, or one for a page that's paused, deleted, a showcase or
+    in another workspace now, answers 410 "This preview has ended" and
+    shows nothing of the page. A code never made for that handle answers
+    404 as an address with no page.
+  - The page is the draft's, drawn by the live renderer: layouts, pictures
+    with their sizes, each written policy at its newest version (a draft
+    marked) at `<link>/<slug>`, the footer's links under the link. Nothing
+    is for sale (no sales are passed), no sharing picture, no pings and no
+    visit counted, and it's never cached.
+  - Headers (`previewHeaders`): `no-store`, `noindex, nofollow, noarchive`,
+    `no-referrer`, and the page's own policy with `form-action 'none'` and
+    a `sandbox` that allows only links, so no form is sent and the page has
+    an origin of its own.
+  - A note at the top ("A preview of … before it's published") and the
+    "Preview only" badge with the time left are drawn outside the
+    creator's page, after it, with `!important` styles and the top layer:
+    a custom style, scoped to the page's own element, can't reach or cover
+    them (`e2e/preview.spec.ts` tries).
+  - Paid and unpaid pages work the same. Showcases (`/showcase/…`) don't
+    get preview links and their share links are unchanged.
+- **The old private link:** `/draft/<token>` on the app. No new one is made
+  since preview links. A link already shared works until
+  `preview_token_ends_at`, which migration 0061 set to 7 days after it ran
+  on that database (so 7 days after the release on each of dev and
+  production); a token with no end works no more. Settings shows a notice
+  with the date until then, and "End the link now" ends it too.
 - A publish or a rollback shows on the live site at once: the live site's
   cache is kept by version ([Serving sites](#serving-sites)).
 
