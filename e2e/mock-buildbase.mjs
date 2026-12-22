@@ -67,7 +67,7 @@
 // Answers have Buildbase's shapes: the auth routes and permissions/me in its
 // { success, data } wrapper, the rest bare. Anything else answers 404. Every request is logged, so the
 // test output shows what the app asked for.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { runSql } from '../src/test/analytics-engine.mjs';
 import { createSelling } from './stand-in-selling.mjs';
@@ -75,6 +75,8 @@ import { createSelling } from './stand-in-selling.mjs';
 // The same values are in e2e/auth.spec.ts.
 const CODE = 'E2EsignInCode0000000000000000000';
 const SESSION = 'e2e-session';
+/** How the sign-in code of someone who goes on as a guest starts. */
+const GUEST_SIGN_IN = 'E2EguestCode';
 const CREATOR = {
   id: 'e2e0000000000000000000c1',
   name: 'Sam Rivera',
@@ -401,11 +403,13 @@ createServer(async (req, res) => {
   if (path === '/health') return send(res, 200, { status: 'ok' });
 
   if (req.method === 'POST' && path === '/api/v1/auth/request') {
-    const { state = '', redirect } = await readJson(req);
+    const { state = '', redirect, method } = await readJson(req);
     const hosted = new URL('/hosted', 'http://localhost:3101');
     hosted.search = new URLSearchParams({
       to: redirect?.success,
       state,
+      // Straight on as a guest, with no tap (SDK 1.20, `method: 'guest'`).
+      ...(method === 'guest' ? { method } : {}),
     }).toString();
     return send(res, 200, {
       success: true,
@@ -415,13 +419,24 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/hosted') {
     const { searchParams } = new URL(req.url, 'http://localhost');
     const back = new URL(searchParams.get('to') ?? 'http://localhost:3100/');
-    back.searchParams.set('code', CODE);
+    back.searchParams.set(
+      'code',
+      searchParams.get('method') === 'guest'
+        ? `${GUEST_SIGN_IN}${randomUUID().replaceAll('-', '')}`
+        : CODE
+    );
     back.searchParams.set('state', searchParams.get('state') ?? '');
     res.writeHead(302, { Location: back.href });
     return res.end();
   }
   if (req.method === 'POST' && path === '/api/v1/auth/token') {
     const { code } = await readJson(req);
+    // Each guest is a new person, as on Buildbase.
+    if (code?.startsWith(GUEST_SIGN_IN))
+      return send(res, 200, {
+        success: true,
+        data: { sessionId: `e2e-guest-${code.slice(GUEST_SIGN_IN.length)}` },
+      });
     return code === CODE
       ? send(res, 200, { success: true, data: { sessionId: SESSION } })
       : send(res, 400, { message: 'That sign-in code has expired' });

@@ -27,6 +27,7 @@ export function GuestEmailStep({
   upgrade,
   onDone,
   continueLabel,
+  title,
   autoFocus,
 }: {
   /** The guest's page, which comes along if they sign in instead (#1112). */
@@ -36,6 +37,8 @@ export function GuestEmailStep({
   onDone: () => Promise<void> | void;
   /** The button once the code is taken: "Continue to payment" by default. */
   continueLabel?: string;
+  /** What the first step asks: where the receipt goes, by default. */
+  title?: string;
   autoFocus?: boolean;
 }) {
   const router = useRouter();
@@ -204,7 +207,9 @@ export function GuestEmailStep({
         void send(false);
       }}
     >
-      <h4 className="text-app-body m-0 font-semibold">{words.title}</h4>
+      <h4 className="text-app-body m-0 font-semibold">
+        {title ?? words.title}
+      </h4>
       <p className="m-0">{words.body}</p>
       <TextField
         label={words.emailLabel}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isHandle } from './handle.ts';
 import {
+  cameToCopy,
   quickCopyHref,
   quickHandle,
   quickHandles,
@@ -83,4 +84,18 @@ test('the quick copy link keeps Meta’s click id, and only a plain one', () => 
     );
     assert.equal(url.searchParams.get('fbclid'), null);
   }
+});
+
+test('a signed-out visitor with an example’s link came to copy it', () => {
+  const at = (address: string) => {
+    const url = new URL(address, 'https://app.example');
+    return cameToCopy(url.pathname, url.searchParams);
+  };
+  assert.equal(at(quickCopyHref('abc', { utm_campaign: 'xmas26' })), true);
+  // The example's own "Make yours" link has no quick=1.
+  assert.equal(at('/new?showcase=abc'), true);
+  assert.equal(at('/new'), false);
+  assert.equal(at('/new?showcase='), false);
+  assert.equal(at('/?showcase=abc'), false);
+  assert.equal(at('/sites/abc/edit?showcase=abc'), false);
 });

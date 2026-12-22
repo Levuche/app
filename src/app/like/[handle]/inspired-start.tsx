@@ -3,6 +3,7 @@
 import { useSaaSAuth } from '@buildbase/sdk/react';
 import { useTracking } from '@buildbase/sdk/tracking';
 import { useId, useState } from 'react';
+import { keepSignInReturn } from '@/components/sign-in';
 import { buttonClasses } from '@/lib/button';
 import { newPageAddress } from '@/lib/inspired';
 
@@ -31,9 +32,13 @@ export function InspiredStart({
     // The page it came from is a public address; nothing about the visitor.
     track(withLook ? 'start_from_page' : 'start_fresh_from_page');
     setBusy(true);
-    void auth.signIn(
-      newPageAddress(window.location.search, { name, like, fresh: !withLook })
-    );
+    const back = newPageAddress(window.location.search, {
+      name,
+      like,
+      fresh: !withLook,
+    });
+    keepSignInReturn(back);
+    void auth.signIn(back);
   };
 
   return (
