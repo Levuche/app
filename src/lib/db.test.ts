@@ -647,7 +647,7 @@ test('an old private link at /draft works until its end, then stops', async () =
   const site = await store.create('old-link', starterBlocks('Old'));
   assert.ok(site);
   const token = 'a'.repeat(64);
-  // As migration 0059 leaves a link that was on: 7 days to go.
+  // As migration 0061 leaves a link that was on: 7 days to go.
   await db
     .prepare(
       `UPDATE sites SET preview_token = ?2,

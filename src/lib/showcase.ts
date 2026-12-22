@@ -140,6 +140,9 @@ function shownHandle({ platform, handle }: ShowcaseFor): string {
   return `@${handle}`;
 }
 
+/** "@maya", "maya.example.com": the account alone, as a link's card names it. */
+export const showcaseHandle = (account: ShowcaseFor) => shownHandle(account);
+
 /** "@maya on Instagram", "maya.example.com", for the banner and screens. */
 export const showcaseName = (account: ShowcaseFor) =>
   account.platform === 'website' || account.platform === 'email'
@@ -287,13 +290,28 @@ export const SHOWCASE_WORDS = {
   /** The frame the page is drawn in, for screen readers. */
   frameTitle: 'The page',
   /**
-   * The line and picture of a showcase link's card in a chat (owner, 12 Dec
-   * 2026): Levuche's own, so they name no creator.
+   * The line and picture of a link's card in a chat where it names nobody:
+   * an example, a link that doesn't work, and the notices. A showcase made
+   * for someone has a card of its own (`made`, showcaseCardWords).
    */
   card: {
     line: 'A creator page made with Levuche.',
     picture: '/share/levuche.png',
     pictureAlt: 'Levuche: your link in bio, now a shop.',
+  },
+  /**
+   * A showcase link's card in a chat, made for the creator it was sent to
+   * (22 Dec 2026, in place of the 12 Dec rule that it name nobody): a
+   * generic card read as an ad in a direct message. Their name and photo
+   * are already on the page the link opens.
+   */
+  made: {
+    /** "A page made for @maya.makes" */
+    title: (handle: string) => `A page made for ${handle}`,
+    /** "A page for Maya Makes, made by Levuche as a preview. …" */
+    line: (name: string) =>
+      `A page for ${name}, made by Levuche as a preview. Only people with this link can see it.`,
+    pictureAlt: (name: string) => `The photo and name of ${name}`,
   },
   removed: {
     title: 'This page is gone',
@@ -390,3 +408,40 @@ export function showcaseState(
 
 /** How long starting to pay holds a showcase for one claimer (#566). */
 export const CLAIM_HOLD_MINUTES = 30;
+
+/** The words of a showcase link's card in a chat (SHOWCASE_WORDS.made). */
+export interface ShowcaseCardWords {
+  /** The creator's name on the page, or their handle where it has none. */
+  name: string;
+  title: string;
+  line: string;
+  pictureAlt: string;
+}
+
+/**
+ * The card a showcase link shows in a chat, for the account it was made
+ * for: their handle in the title, and the name on their page (or the
+ * handle) in the line and the picture's description. Only that showcase's
+ * own account and page are read, nothing from its lead.
+ */
+export function showcaseCardWords(
+  account: ShowcaseFor,
+  pageName: string | null
+): ShowcaseCardWords {
+  const handle = showcaseHandle(account);
+  const name = pageName?.replace(/\s+/g, ' ').trim().slice(0, 60) || handle;
+  return {
+    name,
+    title: SHOWCASE_WORDS.made.title(handle),
+    line: SHOWCASE_WORDS.made.line(name),
+    pictureAlt: SHOWCASE_WORDS.made.pictureAlt(name),
+  };
+}
+
+/**
+ * Where a showcase link's card picture is drawn: under the link's code,
+ * which is what opens it, with a version that changes whenever what it's
+ * drawn from does, so a chat app fetches the new one.
+ */
+export const showcaseCardPath = (token: string, version: string) =>
+  `/showcase/${token}/card.png?v=${encodeURIComponent(version)}`;

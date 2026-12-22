@@ -1933,7 +1933,7 @@ export function siteStore(
     /**
      * An old private link at the app's /draft/<token> that still works,
      * for the notice in Settings: it ends 7 days after preview links came
-     * (migration 0059). Null once it's ended or off.
+     * (migration 0061). Null once it's ended or off.
      */
     async oldPreviewLink(
       siteId: string,
@@ -2583,7 +2583,7 @@ export async function takenHandles(
  * anyone with the link can open. Like takenHandles, this one read isn't kept
  * to one workspace: the token is the key. Null for an unknown token and
  * for a site that's paused or deleted. Since preview links (migration
- * 0059) no new token is made, and one already shared ends 7 days after.
+ * 0061) no new token is made, and one already shared ends 7 days after.
  */
 export async function draftByPreviewToken(
   db: D1Database,

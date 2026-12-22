@@ -304,7 +304,7 @@ Access bypass for this one path on app-dev.
   still differs, so `draft_changed_at` moves forward, never back to the
   publish time. An AI agent's line leaves the Publish list only when its
   own part was discarded.
-- **Preview links** (`src/lib/preview-link.ts`, migration 0059): the
+- **Preview links** (`src/lib/preview-link.ts`, migration 0061): the
   sites Worker draws the draft at `<sites>/preview/<handle>/<code>` for
   anyone with the link, signed in or not (`sites/src/preview.ts`,
   `drawPreview` in `serve.ts`). `<sites>` comes from the environment, the
@@ -342,7 +342,7 @@ Access bypass for this one path on app-dev.
     get preview links and their share links are unchanged.
 - **The old private link:** `/draft/<token>` on the app. No new one is made
   since preview links. A link already shared works until
-  `preview_token_ends_at`, which migration 0059 set to 7 days after it ran
+  `preview_token_ends_at`, which migration 0061 set to 7 days after it ran
   on that database (so 7 days after the release on each of dev and
   production); a token with no end works no more. Settings shows a notice
   with the date until then, and "End the link now" ends it too.
@@ -991,11 +991,27 @@ screen at `/staff/showcases`.
   contact, message buttons and selling sections are left out
   (`leftOutOfShowcase`, plus `isSellingBlock`); the staff row names any the
   draft holds. No policy pages.
-- **Its card in a chat.** A share link's preview card is Levuche's own:
-  the title "Page preview | Levuche", the line "A creator page made with
-  Levuche." and Levuche's share picture (`public/share/levuche.png`, a
-  copy of `brand/social/levuche-og-1200x630.png` in Levuche/design), with
-  no `og:url` (owner, 12 Dec 2026). Nothing in it names the creator.
+- **Its card in a chat (22 Dec 2026).** A share link's preview card is
+  made for the creator it was sent to, since Levuche's own card read as an
+  ad in a direct message: the title "A page made for @name", the line "A
+  page for <the name on their page>, made by Levuche as a preview. Only
+  people with this link can see it." and a picture drawn like a live
+  page's sharing picture (`SharePicture`, #7): their photo (or initials),
+  the name and tagline on their page, in its colours, with "A page made
+  for @name" where a live page shows its address. The picture is at
+  `/showcase/<code>/card.png?v=<hash>` (`src/app/showcase/[token]/card.png/route.tsx`,
+  `src/lib/showcase-card.ts`): it opens with the link's code alone, stops
+  with the link, carries the same `noindex` and `no-store` headers, and the
+  hash changes when what it shows does. A WebP photo is made a JPEG with
+  the Images binding first (the drawer leaves WebP blank); where it can't
+  be, the card shows initials, and where the picture can't be drawn at
+  all, the address sends on to the photo or Levuche's card. Only the
+  showcase's own account and draft are read, never its lead. Still no
+  `og:url`. An example (a permanent showcase), a link that doesn't work and
+  the notices keep Levuche's own card: "Page preview | Levuche", "A
+  creator page made with Levuche." and `public/share/levuche.png` (a copy
+  of `brand/social/levuche-og-1200x630.png` in Levuche/design). Until 22
+  Dec 2026 every showcase link showed that card (owner, 12 Dec 2026).
   A chat app makes one card per message, most likely from the first web
   address in it (iMessage showed a creator's own site, named before the
   link, in Dec 2026), so outreach puts the showcase link before any other
