@@ -262,7 +262,10 @@ const nextConfig: NextConfig = {
       },
       // The private preview and showcase links (#21, #565), every page
       // under them: src/lib/private-paths.ts.
-      ...privatePageHeaderRules(),
+      ...privatePageHeaderRules({
+        policy: contentSecurityPolicy,
+        enforced: enforceCsp,
+      }),
     ];
   },
 };

@@ -108,9 +108,17 @@ export const SECURITY_HEADERS: Record<string, string> = {
 /**
  * The page's Content-Security-Policy with fonts allowed from the app (C11),
  * where a creator's uploaded fonts are served, and from the free catalogue
- * (#1137, CATALOGUE_FONT_ORIGIN), and from nowhere else.
+ * (#1137, CATALOGUE_FONT_ORIGIN), and from nowhere else. With
+ * `ownPictures` (PICTURES_FROM_APP_ONLY), pictures load only from the app,
+ * where a picture from another site is copied at publish
+ * (src/lib/kept-pictures.ts), this page and data: addresses. Turned on
+ * once pages published before
+ * copying have their copies (keepLivePictures); videos are unchanged.
  */
-export function securityHeaders(app: string): Record<string, string> {
+export function securityHeaders(
+  app: string,
+  { ownPictures = false }: { ownPictures?: boolean } = {}
+): Record<string, string> {
   const parsed = URL.parse(app);
   const origin = parsed?.origin;
   if (!origin?.startsWith('https://') && !origin?.startsWith('http://'))
@@ -119,6 +127,11 @@ export function securityHeaders(app: string): Record<string, string> {
     "style-src 'unsafe-inline'",
     `style-src 'unsafe-inline'; font-src ${origin} ${CATALOGUE_FONT_ORIGIN}`
   );
+  if (ownPictures)
+    policy = policy.replace(
+      'img-src https: data:',
+      `img-src 'self' ${origin} data:`
+    );
   // Running on this computer over plain http (wrangler dev and the browser
   // tests): Safari would move every link and form on the page to https,
   // which nothing here answers. Live pages are always https.

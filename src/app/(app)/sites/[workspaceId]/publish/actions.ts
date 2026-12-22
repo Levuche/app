@@ -17,6 +17,7 @@ import {
 import { chosenPolicies } from '../policies/policy-pins';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
 import { database, fileBucket, siteAction, type SiteAccess } from '@/lib/sites';
+import { keepOutsidePictures, withKeptPictures } from '@/lib/kept-pictures';
 import { videoCovers } from '@/lib/video-covers';
 
 /*
@@ -224,6 +225,13 @@ export const publishSite = siteAction(
       by: user.id,
       snapshot: draft,
     });
+    // Pictures from other sites, copied so the live page loads them from
+    // here; one that can't be copied is left out, and the outcome says so.
+    const pictures = await keepOutsidePictures(db, await fileBucket(), {
+      siteId: site.id,
+      by: user.id,
+      snapshot: draft,
+    });
     const number = await store.publish(
       site.id,
       user.id,
@@ -232,11 +240,19 @@ export const publishSite = siteAction(
       check.state === 'checked'
         ? check.sales.map((sale) => sale.confirmationId)
         : [],
-      covers
+      covers,
+      (snapshot) => withKeptPictures(snapshot, pictures.kept)
     );
     // Pictures the new version and the draft no longer use can go (#24).
     if (number) await sweepFiles(await database(), await fileBucket(), site.id);
-    done(workspaceId, number ? `published-${number}` : 'not-published');
+    done(
+      workspaceId,
+      !number
+        ? 'not-published'
+        : pictures.missed > 0
+          ? `published-left-out-${number}`
+          : `published-${number}`
+    );
   }
 );
 

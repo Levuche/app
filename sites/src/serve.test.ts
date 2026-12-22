@@ -2362,6 +2362,24 @@ test('the page takes fonts from the app and the catalogue only, and nothing else
   assert.equal(Object.keys(fonts).length, Object.keys(SECURITY_HEADERS).length);
 });
 
+test('with pictures from the app only, a page loads no picture from another site', () => {
+  const policy = (ownPictures: boolean) =>
+    securityHeaders('https://app.levuche.com/x', { ownPictures })[
+      'Content-Security-Policy'
+    ];
+  assert.match(policy(false), /img-src https: data:/);
+  assert.match(
+    policy(true),
+    /(^|; )img-src 'self' https:\/\/app\.levuche\.com data:(;|$)/
+  );
+  assert.doesNotMatch(policy(true), /img-src[^;]*https:(;| )/);
+  // Videos and everything else stay as they were.
+  assert.equal(
+    policy(true).replace(/img-src [^;]*/, ''),
+    policy(false).replace(/img-src [^;]*/, '')
+  );
+});
+
 // The buy page (#190): a published selling section with a Put on sale
 // press, read against a stand-in Buildbase (fetch is swapped while each
 // test runs).
