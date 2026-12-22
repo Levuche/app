@@ -23,8 +23,11 @@ type View = { guide?: string; hash?: string };
 
 type HelpPanel = {
   guides: readonly Guide[];
-  /** Opens the panel on a guide, or on the list with no slug. */
-  openHelp: (guide?: string, from?: HTMLElement | null) => void;
+  /**
+   * Opens the panel on a guide, or on the list with no slug. `place` is a
+   * heading's id in that guide, to open it there.
+   */
+  openHelp: (guide?: string, from?: HTMLElement | null, place?: string) => void;
 };
 
 const HelpPanelContext = createContext<HelpPanel | null>(null);
@@ -82,16 +85,19 @@ export function HelpPanelProvider({
     [guides]
   );
 
-  const openHelp = useCallback((guide?: string, from?: HTMLElement | null) => {
-    const element = dialog.current;
-    if (!element) return;
-    if (from) opener.current = from;
-    setView({ guide });
-    if (!element.open) {
-      if (window.matchMedia(SIDE_PANEL).matches) element.show();
-      else element.showModal();
-    }
-  }, []);
+  const openHelp = useCallback(
+    (guide?: string, from?: HTMLElement | null, place?: string) => {
+      const element = dialog.current;
+      if (!element) return;
+      if (from) opener.current = from;
+      setView(guide && place ? { guide, hash: `#${place}` } : { guide });
+      if (!element.open) {
+        if (window.matchMedia(SIDE_PANEL).matches) element.show();
+        else element.showModal();
+      }
+    },
+    []
+  );
 
   const close = useCallback(() => dialog.current?.close(), []);
 

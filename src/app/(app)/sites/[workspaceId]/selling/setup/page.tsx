@@ -4,12 +4,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BuyButton } from '@/components/buy-button';
 import { CheckIcon } from '@/components/app-icons';
+import { GuideLink } from '@/components/guide-link';
 import { formatPrice, priceValue, SITE_FEATURE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { exampleSaleFor, feeExample } from '@/lib/selling/fee-example';
 import { stripeEstimateFor } from '@/lib/selling/fees';
 import { sellingPaths } from '@/lib/selling/gates';
+import { SELLING_HELP } from '@/lib/selling/help-places';
 import {
   START_STEPS,
   type StartSelling,
@@ -63,12 +65,16 @@ function Frame({
       data-start-selling
       className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-5 p-4 md:p-6"
     >
-      {/* The same heading as the other Selling screens. */}
-      <div className="flex max-w-180 flex-col gap-1">
-        <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
-          {WORDS.title}
-        </h1>
-        {lead ? <p className="text-lv-text-2 m-0">{WORDS.lead}</p> : null}
+      {/* The same heading as the other Selling screens, with their Help
+          button (#1040). */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex max-w-180 flex-col gap-1">
+          <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+            {WORDS.title}
+          </h1>
+          {lead ? <p className="text-lv-text-2 m-0">{WORDS.lead}</p> : null}
+        </div>
+        <GuideLink {...SELLING_HELP.setup} />
       </div>
       {children}
     </main>
