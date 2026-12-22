@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import {
   cardPhoto,
   MAX_CARD_PHOTO_BYTES,
+  ownPicture,
+  pageContent,
   photoType,
   showcasePreview,
   uploadedId,
@@ -62,12 +64,15 @@ test('the card names the creator: their handle, and the name on their page', asy
   );
   assert.equal(preview.words.pictureAlt, 'The photo and name of Maya Makes');
   assert.equal(preview.card.name, 'Maya Makes');
+  assert.equal(preview.card.handle, '@maya.makes');
   assert.equal(preview.card.tagline, 'I make mugs in Pune');
   assert.equal(preview.card.photo, UPLOAD);
-  // The pill a live page's address goes in says who it was made for.
-  assert.equal(preview.card.address, 'A page made for @maya.makes');
   assert.deepEqual(preview.card.theme, { scheme: 'dark' });
-  assert.equal(preview.card.picture, undefined);
+  // No sharing picture of its own: the card is drawn.
+  assert.equal(preview.own, null);
+  // The link-button has no picture: its words are a button on the phone.
+  assert.deepEqual(preview.card.pictures, []);
+  assert.deepEqual(preview.card.buttons, ['Shop']);
   assert.match(
     preview.picturePath,
     /^\/showcase\/abcdefghjkmn\/card\.png\?v=[0-9a-f]{16}$/
@@ -163,8 +168,8 @@ function sources(over: Partial<PhotoSources> = {}) {
       asked.push(`fetch ${src}`);
       return PNG;
     },
-    async toJpeg() {
-      asked.push('toJpeg');
+    async toJpeg(_bytes, size) {
+      asked.push(`toJpeg ${size.width}x${size.height ?? ''}`);
       return JPEG;
     },
     ...over,
@@ -194,7 +199,7 @@ test('a photo on the web is fetched, and only on https', async () => {
 test('a WebP photo is made a JPEG, since the drawer leaves WebP blank', async () => {
   const { from, asked } = sources({ stored: async () => WEBP });
   assert.match((await cardPhoto(UPLOAD, from))!, /^data:image\/jpeg;base64,/);
-  assert.deepEqual(asked, ['toJpeg']);
+  assert.deepEqual(asked, ['toJpeg 400x']);
 });
 
 test('a photo that can’t be read or made a JPEG draws initials instead', async () => {
@@ -240,6 +245,101 @@ test('a photo that can’t be read or made a JPEG draws initials instead', async
           throw new Error('9422');
         },
       }).from
+    ),
+    null
+  );
+});
+
+const P = (n: number) => `https://cdn.example/post-${n}.jpg`;
+
+test('the phone shows the page’s own pictures, in order, with their titles', () => {
+  const content = pageContent(
+    [
+      {
+        type: 'creator-header',
+        props: { name: 'Temi', avatar: P(0) },
+      },
+      {
+        type: 'social-card',
+        props: {
+          avatar: P(0),
+          pictures: [
+            { src: P(1), alt: 'Temi talking to camera' },
+            { src: P(2), alt: 'Careers in the UK' },
+          ],
+        },
+      },
+      {
+        type: 'collection',
+        props: {
+          customCss: '[data-x] { background: url(https://evil.example/x.png) }',
+          items: [
+            { title: 'How I prepare for interviews', image: P(1) },
+            { title: 'My *career* audit', image: P(3) },
+            { title: 'Five niches', image: 'http://insecure.example/a.jpg' },
+            { title: 'Saved for later', image: P(4) },
+            { title: 'Too many', image: P(5) },
+          ],
+        },
+      },
+      // A form is never shown on the link, so nothing of it is drawn.
+      { type: 'form-section', props: { image: P(9), label: 'Sign up' } },
+      { type: 'link-list', props: { links: [{ label: 'My newsletter' }] } },
+    ],
+    P(0)
+  );
+  assert.deepEqual(content.pictures, [
+    { src: P(1), title: null },
+    { src: P(2), title: null },
+    { src: P(3), title: 'My career audit' },
+    { src: P(4), title: 'Saved for later' },
+  ]);
+  assert.deepEqual(content.buttons, ['My newsletter']);
+  // What the link shows decides: the caller's own rule wins.
+  assert.deepEqual(
+    pageContent(
+      [{ type: 'pack-row', props: { image: P(7) } }],
+      null,
+      (type) => type !== 'pack-row'
+    ).pictures,
+    []
+  );
+});
+
+test('the page’s own sharing picture is used, and changes the address', async () => {
+  const plain = await showcasePreview(
+    showcase({ name: 'Maya' }),
+    'abcdefghjkmn'
+  );
+  const own = showcase({ name: 'Maya' });
+  own.draft.settings = { sharePicture: 'https://cdn.example/made-by-ai.png' };
+  const withOwn = await showcasePreview(own, 'abcdefghjkmn');
+  assert.equal(withOwn!.own, 'https://cdn.example/made-by-ai.png');
+  assert.notEqual(withOwn!.picturePath, plain!.picturePath);
+  // Only on https.
+  own.draft.settings = { sharePicture: 'http://cdn.example/x.png' };
+  assert.equal((await showcasePreview(own, 'abcdefghjkmn'))!.own, null);
+});
+
+test('the own picture is cut to 1200 × 630, or sent as it is without the binding', async () => {
+  const { from, asked } = sources();
+  assert.deepEqual(await ownPicture(UPLOAD, from), {
+    bytes: JPEG,
+    type: 'image/jpeg',
+  });
+  assert.deepEqual(asked, [`stored ${UPLOAD.slice(-36)}`, 'toJpeg 1200x630']);
+  // No binding: a PNG goes as it is; a WebP can't, so the card is drawn.
+  assert.deepEqual(
+    await ownPicture(
+      UPLOAD,
+      sources({ stored: async () => PNG, toJpeg: async () => null }).from
+    ),
+    { bytes: PNG, type: 'image/png' }
+  );
+  assert.equal(
+    await ownPicture(
+      UPLOAD,
+      sources({ stored: async () => WEBP, toJpeg: async () => null }).from
     ),
     null
   );

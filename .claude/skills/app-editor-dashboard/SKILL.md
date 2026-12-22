@@ -427,6 +427,18 @@ in a next step: the reason that came back, else what to do (a refund's
 "Try again in a moment."). What Buildbase's own form parts draw (file
 uploads, releases, invoice details) has no hook for an app toast yet.
 
+Help on the selling screens (app#1040): every Selling screen has a Help
+button in its header (`SellingFrame` in `selling/screen.tsx`, and Start
+selling's own header) that opens the Selling guide, `docs/help/selling.md`,
+at that screen's part. `GuideLink` takes a `place` (a heading's id in the
+guide) and `openHelp(guide, from, place)` opens the panel there; the list
+of places is `SELLING_HELP` in `src/lib/selling/help-places.ts`, and its
+test fails when a heading in the guide is renamed without it. Tax at
+checkout opens `selling-tax`. The guide says only what the app's own words
+say (`selling-copy.ts`): no fee or price number, no payout date, and none
+of the words selling copy bans; the same test checks that. A new guide
+also joins `GUIDES` in `e2e/help.spec.ts`, in the Help screen's order.
+
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
 leads everywhere; `error.tsx` under `(main)` and `sites/[workspaceId]` is

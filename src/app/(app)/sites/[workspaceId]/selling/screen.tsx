@@ -3,8 +3,10 @@ import type { ReactNode } from 'react';
 import { cn } from '@levuche/kit';
 import { ButtonLink } from '@/components/app-ui/button';
 import { EmptyState } from '@/components/app-ui/empty-state';
+import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { StartSelling } from '@/lib/selling/start-selling';
+import { SELLING_HELP } from '@/lib/selling/help-places';
 import { sellingVisible } from '@/lib/selling/switches';
 import { sellingTabPath, type SellingTab } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -122,7 +124,11 @@ export function SellingFrame({
             <p className="text-lv-text-2 m-0">{screen.intro}</p>
           ) : null}
         </div>
-        {actions}
+        {/* Help with this screen's words (#1040): the guide, at its part. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <GuideLink {...SELLING_HELP[tab]} />
+          {actions}
+        </div>
       </div>
       <div className={cn('flex min-w-0 flex-col gap-5', !wide && 'max-w-180')}>
         {children}
