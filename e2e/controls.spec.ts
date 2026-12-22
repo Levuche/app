@@ -358,14 +358,16 @@ test('the font picker finds, previews and picks a font, and sets a pair', async 
         width,
         innerWidth,
         scrollWidth: document.documentElement.scrollWidth,
-        over: [...document.querySelectorAll('body *')]
+        // The innermost parts that reach past the phone's width.
+        over: [...document.querySelectorAll('main *')]
           .filter((el) => el.getBoundingClientRect().right > width + 1)
           .filter(
             (el) =>
-              !el.parentElement ||
-              el.parentElement.getBoundingClientRect().right <= width + 1
+              ![...el.children].some(
+                (child) => child.getBoundingClientRect().right > width + 1
+              )
           )
-          .slice(0, 12)
+          .slice(0, 20)
           .map((el) => ({
             right: Math.round(el.getBoundingClientRect().right),
             html: el.outerHTML.slice(0, 240),
