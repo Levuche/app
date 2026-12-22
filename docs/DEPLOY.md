@@ -930,9 +930,9 @@ never repeat), and on the checker (`fonts-checker/wrangler.jsonc`) too:
 { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" }
 ```
 
-It isn't in `wrangler.jsonc` yet on purpose: a deploy fails if the bucket
-doesn't exist, and the bucket and its domain come first (docs/FONTS.md).
-Once bound:
+It's bound in both, now that the bucket and its domain exist (Dec 22). A
+deploy fails if the bucket doesn't, so make it first in a new account
+(docs/FONTS.md). Once bound:
 
 - every font kept from then on is also put in the bucket at
   `u/<id>.<ending>`, and a page's design names that address;
@@ -970,7 +970,10 @@ same under `env.dev` with `levuche-font-checks-dev`), and deploy the app:
 "queues": { "producers": [{ "binding": "FONT_QUEUE", "queue": "levuche-font-checks" }] }
 ```
 
-The binding isn't in `wrangler.jsonc` yet on purpose: a deploy fails if the
-queue doesn't exist. Add it in the same change that follows the steps
-above. The checker is deployed by hand for now; the deploy workflow doesn't
-build its image.
+The binding isn't in `wrangler.jsonc` yet on purpose: with it, uploads wait
+on the checker, so it goes in only once the checker is deployed. The
+queues exist (Dec 22). The deploy workflow doesn't build the checker's
+image; deploy it with the **Font checker** workflow from the Actions tab
+(`.github/workflows/font-checker.yml`, dev first, then production) or by
+hand as above. Its token needs Queues: Edit and Containers: Edit besides
+Workers Scripts: Edit.
