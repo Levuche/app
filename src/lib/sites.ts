@@ -35,7 +35,7 @@ import { retryBusy } from '@/lib/busy-retry';
 import { savesUsedUp } from '@/lib/limiters';
 import { guardWith } from '@/lib/site-action';
 import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
-import type { FileBucket } from '@/lib/files';
+import { type FileBucket, withPublicFonts } from '@/lib/files';
 import type { FontQueue } from '@/lib/font-uploads';
 
 /** What each action needs (docs/ROLES.md): the one list is permissions.ts. */
@@ -59,10 +59,33 @@ export async function fontQueue() {
   return (env as unknown as { FONT_QUEUE?: FontQueue }).FONT_QUEUE ?? null;
 }
 
-/** The bucket uploaded pictures are kept in (the FILES binding, #24). */
-export async function fileBucket() {
+/**
+ * The bucket uploaded pictures and fonts are kept in (the FILES binding,
+ * #24). Where the app also has the bucket that serves fonts.levuche.page
+ * (the PUBLIC_FONTS binding, app#1148), every font kept here is kept there
+ * too (`withPublicFonts`).
+ */
+export async function fileBucket(): Promise<FileBucket> {
   const { env } = await getCloudflareContext({ async: true });
-  return (env as unknown as { FILES: FileBucket }).FILES;
+  const { FILES, PUBLIC_FONTS } = env as unknown as {
+    FILES: FileBucket;
+    PUBLIC_FONTS?: FileBucket;
+  };
+  return PUBLIC_FONTS ? withPublicFonts(FILES, PUBLIC_FONTS) : FILES;
+}
+
+/**
+ * The files bucket and the fonts.levuche.page bucket as they are, for
+ * moving a font kept before app#1148 there; null for the second where the
+ * app doesn't have it.
+ */
+export async function fontBuckets() {
+  const { env } = await getCloudflareContext({ async: true });
+  const { FILES, PUBLIC_FONTS } = env as unknown as {
+    FILES: FileBucket;
+    PUBLIC_FONTS?: FileBucket;
+  };
+  return { files: FILES, fonts: PUBLIC_FONTS ?? null };
 }
 
 const withWorkspace = (

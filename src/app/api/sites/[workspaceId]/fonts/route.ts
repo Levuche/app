@@ -113,6 +113,7 @@ export async function POST(
       family,
       weight: weight?.id ?? info.weight,
       italic: italic === null ? info.italic : italic === '1',
+      public: bucket.publicFonts,
     }),
     found: {
       family: info.family,

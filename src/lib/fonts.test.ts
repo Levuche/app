@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import '../test/load-ui.ts';
 
 const { cleanFontName, fontFace } = await import('./font-faces.ts');
+const { readDesign } = await import('./design.ts');
 const { fontUrl, isFontAddress, readFontFile, readFontFormat } =
   await import('./fonts.ts');
 const { appUrl } = await import('./site.ts');
@@ -98,11 +99,16 @@ test('a font is served at its id and its kind’s ending, on the app', () => {
   ])
     assert.equal(readFontFile(name), null, name);
   assert.equal(isFontAddress(`${appUrl}/fonts/${ID}.woff2`), true);
+  // On fonts.levuche.page (app#1148), under u/ only.
+  assert.equal(isFontAddress(`https://fonts.levuche.page/u/${ID}.ttf`), true);
   for (const address of [
     `https://example.com/fonts/${ID}.woff2`,
     `${appUrl}/files/${ID}`,
     `${appUrl}/fonts/${ID}.woff2?x=1`,
     `${appUrl}/fonts/../${ID}.woff2`,
+    `https://fonts.levuche.page/inter/${ID}.woff2`,
+    `https://fonts.levuche.page/u/../${ID}.woff2`,
+    `http://fonts.levuche.page/u/${ID}.woff2`,
     null,
   ])
     assert.equal(isFontAddress(address), false, String(address));
@@ -146,6 +152,17 @@ test('a kept file becomes a face with its weight and style', () => {
   assert.equal(bold.weight, 700);
   assert.equal(bold.weightTo, 700);
   assert.equal(bold.style, 'italic');
+  // On fonts.levuche.page when the bucket keeps it there (app#1148), and a
+  // design keeps it.
+  const there = fontFace({
+    id: ID,
+    format: 'truetype',
+    family: 'Inter',
+    weight: '700',
+    public: true,
+  });
+  assert.equal(there.src, `https://fonts.levuche.page/u/${ID}.ttf`);
+  assert.deepEqual(readDesign({ fonts: [there] }).fonts, [there]);
 });
 
 test('a section picks its own heading font from the list, or keeps the page’s', () => {

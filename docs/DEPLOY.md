@@ -918,6 +918,33 @@ Until all four secrets are set, uploads use the app's own one-time address
 are checked right away in the Worker until the `FONT_QUEUE` queue is bound
 (app#1145).
 
+## Uploaded fonts on fonts.levuche.page
+
+A font a creator uploads can be served from `fonts.levuche.page`, like the
+free catalogue (app#1148), so a page loads it without starting the app.
+Bind the `levuche-fonts` bucket to the app as `PUBLIC_FONTS`, in
+`wrangler.jsonc`, the same bucket for production and `env.dev` (font ids
+never repeat), and on the checker (`fonts-checker/wrangler.jsonc`) too:
+
+```jsonc
+{ "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" }
+```
+
+It isn't in `wrangler.jsonc` yet on purpose: a deploy fails if the bucket
+doesn't exist, and the bucket and its domain come first (docs/FONTS.md).
+Once bound:
+
+- every font kept from then on is also put in the bucket at
+  `u/<id>.<ending>`, and a page's design names that address;
+- a font kept before keeps its `/fonts/<id>.<ending>` address in the
+  design. The first time it's asked for, the app copies it into the bucket
+  and answers with a permanent redirect there, so live pages keep working;
+- a font taken away (sweep, deleted page) goes from both buckets.
+
+The bucket's CORS rule (any site may read) already covers these files.
+Without the binding, everything stays as before: the app serves uploaded
+fonts itself.
+
 ## Checking uploaded fonts
 
 Uploaded fonts are checked by a second Worker, `levuche-font-checker`

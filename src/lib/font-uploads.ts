@@ -311,6 +311,7 @@ export async function processFontUpload(
     family,
     weight: row.weight ?? info.weight,
     italic: row.italic === null ? info.italic : row.italic === 1,
+    public: bucket.publicFonts,
   });
   const found: FontFound = {
     family: info.family,

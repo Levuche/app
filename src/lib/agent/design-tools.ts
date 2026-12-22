@@ -1517,6 +1517,7 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
           family: family!,
           weight: weight!.id as FontWeightId,
           italic: sent.italic === true,
+          public: files.publicFonts,
         })
       )
     );
