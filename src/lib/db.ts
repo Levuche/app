@@ -16,6 +16,11 @@ import {
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { KEPT_VERSION_SQL } from './versions-kept.ts';
+import {
+  keptSources,
+  type LeftOutPictures,
+  unkeptPictures,
+} from './kept-copies.ts';
 import { UI_VERSION } from './ui-version.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
@@ -227,6 +232,12 @@ function withCovers(snapshot: SiteSnapshot, covers: VideoCovers): SiteSnapshot {
 export interface SiteSnapshot {
   theme: Record<string, unknown>;
   pages: PageSnapshot[];
+  /**
+   * What publishing left out because a picture from another site couldn't
+   * be copied, as the draft had it (kept-pictures.ts): read back by
+   * unkeptPictures, so it's never a change to discard. Not drawn.
+   */
+  leftOut?: LeftOutPictures;
   /**
    * The creator's own policy links (#10), as saved: read them with
    * readLegal (src/lib/legal.ts). Versions published before policies came
@@ -1224,7 +1235,13 @@ export function siteStore(
        * YouTube's covers, copied for the sections that have none (#262):
        * the version shows them; the draft stays as the creator left it.
        */
-      covers: VideoCovers = {}
+      covers: VideoCovers = {},
+      /**
+       * The pictures from other sites swapped for their copies
+       * (kept-pictures.ts, withKeptPictures): the version shows them, and
+       * leaves out one with no copy. Left as given when not passed.
+       */
+      pictures?: (snapshot: SiteSnapshot) => SiteSnapshot
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const site = await get(siteId);
@@ -1234,7 +1251,8 @@ export function siteStore(
         if (site.showcaseFor) return null;
         const draft = await readDraft(db, siteId);
         if (!draft) return null;
-        const snapshot = withCovers(draft, covers);
+        const covered = withCovers(draft, covers);
+        const snapshot = pictures ? pictures(covered) : covered;
         const row = await db
           .prepare(
             'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'
@@ -1531,7 +1549,10 @@ export function siteStore(
       const draft = await readDraft(db, siteId);
       if (!snapshot || !draft) return null;
       const live = liveAsDraft(
-        JSON.parse(snapshot) as SiteSnapshot,
+        unkeptPictures(
+          JSON.parse(snapshot) as SiteSnapshot,
+          await keptSources(db, siteId)
+        ),
         draft,
         new Set(covers.results.map((row) => String(row.file)))
       );
@@ -1795,6 +1816,24 @@ export function siteStore(
         )
         .bind(workspaceId, siteId)
         .first<{ token: string | null }>();
+      return row?.token ?? null;
+    },
+
+    /**
+     * The private preview link's token, turning the link on first when
+     * it’s off (the Preview button): a link already on keeps its address, so
+     * pressing Preview again never ends a link already shared. Null for a
+     * showcase (#565), whose link stays off, or another workspace's site.
+     */
+    async openPreview(siteId: string): Promise<string | null> {
+      const row = await db
+        .prepare(
+          `UPDATE sites SET preview_token = coalesce(preview_token, ?3)
+           WHERE id = ?2 AND workspace_id = ?1 AND showcase_for IS NULL
+           RETURNING preview_token AS token`
+        )
+        .bind(workspaceId, siteId, newToken())
+        .first<{ token: string }>();
       return row?.token ?? null;
     },
 

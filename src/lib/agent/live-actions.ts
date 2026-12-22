@@ -14,6 +14,7 @@ import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { needsSellingCheck } from '../selling/gates.ts';
 import { sellingRecords } from '../selling/records.ts';
 import { appUrl } from '../site.ts';
+import { keepOutsidePictures, withKeptPictures } from '../kept-pictures.ts';
 import { videoCovers } from '../video-covers.ts';
 import type { Actor } from '../ops/access.ts';
 import {
@@ -175,20 +176,39 @@ export const publishDraft: HeldAction = {
           snapshot: draft,
         })
       : {};
+    // Pictures from other sites, copied so the live page loads them from
+    // here; one that can't be copied is left out, and the answer says so.
+    const pictures = env.files
+      ? await keepOutsidePictures(env.db, env.files, {
+          siteId: site.id,
+          by: actor.userId,
+          snapshot: draft,
+        })
+      : undefined;
     const number = await store.publish(
       site.id,
       actor.userId,
       note,
       undefined,
       [],
-      covers
+      covers,
+      pictures && ((snapshot) => withKeptPictures(snapshot, pictures.kept))
     );
     if (!number)
       throw new McpToolError('The page couldn’t be published. Try again.', {
         code: 'not_now',
       });
     if (env.files) await sweepFiles(env.db, env.files, site.id);
-    return { live_version: number, address: address(site.handle) };
+    return {
+      live_version: number,
+      address: address(site.handle),
+      ...(pictures?.missed
+        ? {
+            pictures_left_out: pictures.missed,
+            note: 'Pictures from other sites are copied into the page when it’s published. These couldn’t be copied, so the live page leaves them out: upload them instead.',
+          }
+        : {}),
+    };
   },
 };
 

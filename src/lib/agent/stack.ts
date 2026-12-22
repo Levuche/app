@@ -14,7 +14,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { appUrl } from '@/lib/site';
 import { agentSkill } from '@/lib/agent-discovery';
 import { agentCallsUsedUp, creatorAgentCallsUsedUp } from '@/lib/limiters';
-import { database, fileBucket } from '@/lib/sites';
+import { database, fileBucket, fontQueue } from '@/lib/sites';
 import { agentRevocations } from './revocations';
 import { agentTools, BUILTIN_TOOLS, MCP_PATH, MCP_SERVER } from './catalog';
 import { GROUP_SCOPES } from './held';
@@ -139,6 +139,7 @@ export async function agentStack(): Promise<AgentStack | null> {
         context: async (): Promise<AgentContext> => ({
           db: await database(),
           files: await fileBucket().catch(() => undefined),
+          fontQueue: await fontQueue().catch(() => null),
         }),
         // AGENT_LIMITER: calls a minute per creator and agent, so one agent
         // in a loop can't wear the app down; AGENT_USER_LIMITER: the same

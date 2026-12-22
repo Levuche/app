@@ -1,11 +1,17 @@
-import { isSafeHref, stateChange, STATE_QUERY } from '@levuche/ui';
+import {
+  isSafeHref,
+  type PageLayouts,
+  stateChange,
+  STATE_QUERY,
+} from '@levuche/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
-import { designTheme, readDesign } from '@/lib/design';
+import { readDesign } from '@/lib/design';
+import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
 import {
@@ -97,7 +103,9 @@ export default async function DraftPreview({ params, searchParams }: Props) {
           pictures,
         })}
         frame={home.frame}
-        theme={designTheme(readDesign(found.draft.theme))}
+        // The creator's own arrangement on each screen, as live.
+        layouts={home.layouts as PageLayouts}
+        theme={pageTheme(readDesign(found.draft.theme), home.blocks)}
         footer={
           <SiteFooter
             legal={found.draft.legal}

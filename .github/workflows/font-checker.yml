@@ -1,0 +1,55 @@
+name: Font checker
+
+# Deploys levuche-font-checker (fonts-checker/, app#1145), the Worker that
+# checks uploaded fonts in a container, for production or dev. Run it by
+# hand from the Actions tab after a change under fonts-checker/, and once
+# before FONT_QUEUE is bound on the app (docs/DEPLOY.md, "Checking uploaded
+# fonts"). The runner has Docker, which builds the container image.
+#
+# Uses the repo's CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID
+# variable, like the deploy. Besides Workers Scripts: Edit, the token needs
+# Queues: Edit (the checker takes its queue) and Containers: Edit, or the
+# deploy is refused.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which checker to deploy
+        type: choice
+        options: [dev, production]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: font-checker-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the font checker (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment == 'production' && 'production' || 'development' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy
+        working-directory: fonts-checker
+        env:
+          TARGET: ${{ inputs.environment }}
+        run: |
+          if [ "$TARGET" = production ]; then
+            npx wrangler deploy
+          else
+            npx wrangler deploy --env dev
+          fi

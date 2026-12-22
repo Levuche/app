@@ -889,3 +889,91 @@ volume; Cloudflare's Billing page has it.
 Buildbase; counting them per page is #539. The Cloudflare pages read for
 this name no traffic at which Cloudflare asks for an Enterprise contract;
 if it asks, the owner talks to them.
+
+## Font uploads straight to R2
+
+A font a creator uploads (app#1144) goes from the browser straight to the
+`FILES` bucket on a presigned address, so a desktop TTF of up to 10 MB
+needn't pass through the app. The app signs that address itself
+(`src/lib/r2-presign.ts`) with an R2 API token's S3 keys. Make one token
+per environment in Cloudflare (**R2** > **Manage API tokens**, Object Read
+& Write on that environment's files bucket only) and set, on `levuche-app`
+and on `levuche-app-dev` (`--env dev`):
+
+```sh
+npx wrangler secret put R2_ACCOUNT_ID          # the account id (32 hex)
+npx wrangler secret put R2_FILES_BUCKET        # levuche-files or levuche-files-dev
+npx wrangler secret put R2_ACCESS_KEY_ID
+npx wrangler secret put R2_SECRET_ACCESS_KEY
+```
+
+The browser sends a cross-site PUT, so each files bucket needs a CORS rule
+that lets the app's own address PUT with a `Content-Type` header (for
+production `https://app.levuche.com`, for dev `https://app-dev.levuche.com`
+and the preview links). The CSP already allows
+`https://*.r2.cloudflarestorage.com`.
+
+Until all four secrets are set, uploads use the app's own one-time address
+(`/api/font-uploads/<token>`), which works the same with no setup. Fonts
+are checked right away in the Worker until the `FONT_QUEUE` queue is bound
+(app#1145).
+
+## Uploaded fonts on fonts.levuche.page
+
+A font a creator uploads can be served from `fonts.levuche.page`, like the
+free catalogue (app#1148), so a page loads it without starting the app.
+Bind the `levuche-fonts` bucket to the app as `PUBLIC_FONTS`, in
+`wrangler.jsonc`, the same bucket for production and `env.dev` (font ids
+never repeat), and on the checker (`fonts-checker/wrangler.jsonc`) too:
+
+```jsonc
+{ "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" }
+```
+
+It's bound in both, now that the bucket and its domain exist (Dec 22). A
+deploy fails if the bucket doesn't, so make it first in a new account
+(docs/FONTS.md). Once bound:
+
+- every font kept from then on is also put in the bucket at
+  `u/<id>.<ending>`, and a page's design names that address;
+- a font kept before keeps its `/fonts/<id>.<ending>` address in the
+  design. The first time it's asked for, the app copies it into the bucket
+  and answers with a permanent redirect there, so live pages keep working;
+- a font taken away (sweep, deleted page) goes from both buckets.
+
+The bucket's CORS rule (any site may read) already covers these files.
+Without the binding, everything stays as before: the app serves uploaded
+fonts itself.
+
+## Checking uploaded fonts
+
+Uploaded fonts are checked by a second Worker, `levuche-font-checker`
+(`fonts-checker/`, app#1145). It takes each upload off a queue, runs it
+through OTS (the font sanitiser Chrome and Firefox use) and fontTools in a
+container with no internet, and keeps the WOFF2 it makes. Until this is
+set up, the app checks fonts itself as before, so nothing breaks.
+
+Once per environment:
+
+```sh
+npx wrangler queues create levuche-font-checks
+npx wrangler queues create levuche-font-checks-dev
+cd fonts-checker
+npx wrangler deploy                # builds the container image; needs Docker
+npx wrangler deploy --env dev
+```
+
+Then bind the queue as a producer on the app, in `wrangler.jsonc` (and the
+same under `env.dev` with `levuche-font-checks-dev`), and deploy the app:
+
+```jsonc
+"queues": { "producers": [{ "binding": "FONT_QUEUE", "queue": "levuche-font-checks" }] }
+```
+
+The binding isn't in `wrangler.jsonc` yet on purpose: with it, uploads wait
+on the checker, so it goes in only once the checker is deployed. The
+queues exist (Dec 22). The deploy workflow doesn't build the checker's
+image; deploy it with the **Font checker** workflow from the Actions tab
+(`.github/workflows/font-checker.yml`, dev first, then production) or by
+hand as above. Its token needs Queues: Edit and Containers: Edit besides
+Workers Scripts: Edit.

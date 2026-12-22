@@ -31,6 +31,9 @@ export function outcome(
     return offline
       ? `Version ${number} is ready. Your page is taken down, so visitors see it once you put it back.`
       : `Version ${number} is live.`;
+  // A picture from another site couldn't be copied, so it's left out.
+  if (kind === 'published-left-out')
+    return `Version ${number} is live. A picture from another site couldn’t be copied, so the live page leaves it out: upload it instead.`;
   if (kind === 'live') return `Version ${number} is live again.`;
   if (done === 'claimed')
     return 'This page is yours now. Change anything you like, then publish it.';

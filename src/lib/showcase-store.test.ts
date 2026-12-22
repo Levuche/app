@@ -89,6 +89,7 @@ test('a showcase opens only at its share link, which doesn’t end', async () =>
   // Its private preview link went off, and can't come back.
   assert.equal(await store.previewToken(site.id), null);
   assert.equal(await store.setPreview(site.id, true), null);
+  assert.equal(await store.openPreview(site.id), null);
 
   const first = await shareShowcase(db, site.id, 'staff1', now);
   assert.ok(first);

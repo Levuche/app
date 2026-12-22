@@ -58,7 +58,7 @@ const addressOf = (value: unknown): string | null => {
 };
 
 /** Calls `each` with every picture setting in `value`, at any depth. */
-function walk(
+export function walk(
   fields: readonly Field[],
   value: Record<string, unknown>,
   each: (picture: unknown) => unknown

@@ -65,7 +65,10 @@ payment details.
 | `0035_sale_card_price_mode`   | #357. `sale_confirmations` gains `price_mode` (`fixed` default, or `pwyw`), `minimum`, `suggested` and `maximum` (minor units ≥ 0, NULL for a fixed price or none): how a Put on sale press's price is paid. For pay what you want `amount` is the minimum too. Numbered after dev's `0034_showcase_claim_hold`. `CONFIRMATION`, `recordSaleConfirmation` and `pinnedSales` read and write them; `versionSales` (sites) reads them. A free press (#365, Free download) is kept as `fixed` with `amount` 0, since the CHECK takes fixed or pwyw and the table is insert-only (no migration): `storedMode` writes it, `modeOf` (`src/lib/selling/current.ts`) reads fixed at 0 back as free, and nothing else is ever sold at 0.                                                                                                                                                                                                                                      |
 | `0055_selling_events`         | #351. `selling_events` (Buildbase `evt_` id as key, `event` CHECKed to `SELLING_EVENTS` in `src/lib/selling-events.ts`, `event_at` Buildbase's time, `site_id` no FK, `order_id`, `payout_id`, `seller_id`, `state` one lower-case word, `outcome` `recorded`/`no-site`; insert-only by trigger). Never the buyer. Purge keeps it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `0056_tip_messages`           | #361. `tip_messages` (order id PK, 24 hex; site → `sites`; message 1–300 characters; `created_at`; index by site): a fan's private message with a tip, written by `/buy` only after Buildbase answers the checkout. No email, name or IP. Shown only beside paid orders. Deleted with the site (`delete-site.ts`). No agent reads it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `0058_kept_pictures`          | `kept_pictures` (site → `sites` ON DELETE CASCADE, `source` address 9–2048 chars, `file_id`, `created_at`; key site and source; index site and file): the copy of a picture from another site that `keepOutsidePictures` (`src/lib/kept-pictures.ts`) kept with `keepPicture` at publish, reused by the next publish, as `video_covers` is. Read JOINed with `files`, so a swept copy drops out and is made again. `keptSources` maps each copy back to its address for `sinceLive` (Discard changes). `purgeDeletedSites` deletes its rows.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `0057_version_ui`             | app#1177. `versions.ui_version`: the @levuche/ui a version went out with (`UI_VERSION`, `src/lib/ui-version.ts`), written by `publish` and `republish`; NULL before. See the app-sites skill, Sample page drawings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `0059_font_details`           | app#1146. `site_fonts` gains `family`, `weight_from`, `weight_to`, `italic`, `axes` and `scripts` (JSON), read from the file by `src/lib/font-meta.ts` in `keepFont`, and `licence_by`/`licence_at`: who ticked "I may use this font on a web page" (empty for a showcase copy). Older rows have none. `keepFont` refuses a font whose `fsType` forbids embedding (`restricted`) or whose tables can't be read (`broken`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `0060_font_uploads`           | app#1144, app#1147. `font_uploads`: one row per font upload, with the hash of the app's own one-time address (`token_hash`, empty once used), `status` (`waiting`, `checking`, `done`, `refused`), `bytes` (at most 10 MB), the creator's `name`/`weight`/`italic`, `licence_by`, and once done `font_id`, `face` and `found` (JSON), or `reason`. `startFontUpload` counts a site's rows in the last hour against `FONT_UPLOADS_PER_HOUR`; `storageUsed` counts waiting and checking ones; `sweepFiles` clears rows over a day old and their `font-uploads/<id>` files. `keepFont` also refuses a 21st family (`too-many-families`).                                                                                                                                                                                                                                                                                                                               |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -332,15 +335,51 @@ without ui); `clips.test.ts` checks they match. The editor reads the clip's
 length and first frame in the browser first (`clip-uploader.ts`) and, when
 the section has no Picture, uploads that frame as its still.
 
-Fonts (C11) don't use the `files` table (its CHECK allows pictures and clips only):
-`POST /api/sites/<ws>/fonts?name&weight&italic` (raw bytes,
-`application/octet-stream`, same-origin, `SITE_EDIT`) → `keepFont(db,
-bucket, { siteId, by, bytes })` reads the kind from the header
-(`readFontFormat`: WOFF2, WOFF, TrueType, OpenType), ≤2 MB, ≤16 a site,
-room left → `fonts/<id>` + `site_fonts` row → served at
-`/fonts/<id>.<ending>` (immutable, `Access-Control-Allow-Origin: *`,
-CORP cross-origin, `CSP: sandbox`, nosniff). The name is checked by ui's
-`isSafeFontFamily`; the face goes into `sites.theme.fonts`.
+Fonts (C11) don't use the `files` table (its CHECK allows pictures and clips only).
+The editor's flow (app#1144, `src/lib/font-uploads.ts`): `POST
+/api/sites/<ws>/fonts/uploads` (JSON, `licence: true`, same-origin,
+`SITE_EDIT`) → `startFontUpload` (≤10 MB sent, 30 an hour, room left) →
+a presigned R2 PUT to `font-uploads/<id>` (`r2-presign.ts`), or the app's
+own `PUT /api/font-uploads/<token>` without R2 keys → `POST
+.../uploads/<id>` finishes → with `FONT_QUEUE` bound, the checker
+(`fonts-checker/`, app#1145) runs OTS and fontTools in a container and
+hands back a WOFF2, else the app checks it at once → `processFontUpload` →
+`keepFont(db, bucket, { siteId, by, bytes })` reads the kind from the header
+(`readFontFormat`: WOFF2, WOFF, TrueType, OpenType), ≤2 MB kept, ≤20
+families (80 files) a site, room left → `fonts/<id>` + `site_fonts` row →
+served at `/fonts/<id>.<ending>` (immutable, `Access-Control-Allow-Origin: *`,
+CORP cross-origin, `CSP: sandbox`, nosniff). With the `PUBLIC_FONTS` binding
+(app#1148, the `levuche-fonts` bucket), `fileBucket()` is
+`withPublicFonts(FILES, PUBLIC_FONTS)`: every `fonts/<id>` put or delete
+also puts or deletes `u/<id>.<ending>` there, the bucket says
+`publicFonts`, and new faces get `https://fonts.levuche.page/u/<file>`
+(`fontFace({ public })`, `isFontAddress` takes both). The old address then
+copies a font kept before into it on first ask (`copyFontToPublic`) and
+answers 301. The editor polls `GET
+.../uploads/<id>` for `done` or `refused` (words in `font-upload-words.ts`).
+The old raw-bytes `POST /api/sites/<ws>/fonts` still works. The name is
+checked by ui's `isSafeFontFamily`; the face goes into `sites.theme.fonts`.
+
+The checker Worker (`fonts-checker/src/worker.ts`) reads the same D1 and
+`FILES` bucket, imports `processFontUpload` and `refuseFontUpload` from
+`src/lib`, and keeps a font as sent (the app's own checks) after
+`CHECK_TRIES` failed container runs. Its Python is tested with `python3 -m
+unittest discover fonts-checker/container`. Doc: `docs/DEPLOY.md`,
+"Checking uploaded fonts".
+
+Free catalogue fonts (#1134, #1136) are a separate thing: not uploads, no D1
+rows, not counted toward storage. `scripts/fonts/build.py` cuts the families
+in `scripts/fonts/families.json` (Google Fonts at a pinned commit, all OFL)
+into WOFF2 files per script (Latin, Latin-ext, Devanagari, Gujarati,
+Bengali, Tamil, Arabic; Japanese in about 120 slices from
+`scripts/fonts/cjk-slices.json`, app#1153), keeping the weight, width and
+optical size axes (a family can `"pin"` one to stay under 400 KB a file)
+and recording each family's `axes` and `features` (ui#472), named by their
+content hash, and writes `src/lib/font-catalogue.json`. The by-hand
+"Fonts" workflow checks the committed catalogue matches and uploads
+`dist/fonts` to the `levuche-fonts` R2 bucket for `fonts.levuche.page`
+(#1137). A catalogue change is a change to `families.json` plus a fresh
+run of the script, never a hand edit of the JSON. Doc: `docs/FONTS.md`.
 
 ## Reports and pauses
 

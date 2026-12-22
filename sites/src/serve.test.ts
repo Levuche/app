@@ -242,7 +242,7 @@ test('a live site serves its published home page, cached by version', async () =
   // Uploaded fonts load from the app, and from nowhere else (C11).
   assert.match(
     first.headers.get('Content-Security-Policy') ?? '',
-    /; font-src https:\/\/app\.levuche\.com;/
+    /; font-src https:\/\/app\.levuche\.com https:\/\/fonts\.levuche\.page;/
   );
   assert.equal(first.headers.get('Set-Cookie'), null);
   assert.equal(first.headers.get('X-Robots-Tag'), null);
@@ -2333,14 +2333,14 @@ test('a site takes at most so many answers an hour', async () => {
   assert.equal((await answersOf(siteId)).length, ANSWERS_PER_HOUR);
 });
 
-test('the page takes fonts from the app only, and nothing else changes', () => {
+test('the page takes fonts from the app and the catalogue only, and nothing else changes', () => {
   const policy = (app: string) =>
     securityHeaders(app)['Content-Security-Policy'];
   assert.equal(
     policy('https://app-dev.levuche.com/somewhere'),
     SECURITY_HEADERS['Content-Security-Policy'].replace(
       "style-src 'unsafe-inline'",
-      "style-src 'unsafe-inline'; font-src https://app-dev.levuche.com"
+      "style-src 'unsafe-inline'; font-src https://app-dev.levuche.com https://fonts.levuche.page"
     )
   );
   // An address that isn't one leaves fonts blocked, as before.
@@ -2351,7 +2351,7 @@ test('the page takes fonts from the app only, and nothing else changes', () => {
   assert.doesNotMatch(policy('http://localhost:3100'), /upgrade-insecure/);
   assert.match(
     policy('http://localhost:3100'),
-    /font-src http:\/\/localhost:3100/
+    /font-src http:\/\/localhost:3100 https:\/\/fonts\.levuche\.page;/
   );
   for (const app of ['https://localhost:3100', 'http://app.levuche.com'])
     assert.match(policy(app), /; upgrade-insecure-requests$/);
@@ -2360,6 +2360,24 @@ test('the page takes fonts from the app only, and nothing else changes', () => {
     if (name !== 'Content-Security-Policy')
       assert.equal(fonts[name], SECURITY_HEADERS[name], name);
   assert.equal(Object.keys(fonts).length, Object.keys(SECURITY_HEADERS).length);
+});
+
+test('with pictures from the app only, a page loads no picture from another site', () => {
+  const policy = (ownPictures: boolean) =>
+    securityHeaders('https://app.levuche.com/x', { ownPictures })[
+      'Content-Security-Policy'
+    ];
+  assert.match(policy(false), /img-src https: data:/);
+  assert.match(
+    policy(true),
+    /(^|; )img-src 'self' https:\/\/app\.levuche\.com data:(;|$)/
+  );
+  assert.doesNotMatch(policy(true), /img-src[^;]*https:(;| )/);
+  // Videos and everything else stay as they were.
+  assert.equal(
+    policy(true).replace(/img-src [^;]*/, ''),
+    policy(false).replace(/img-src [^;]*/, '')
+  );
 });
 
 // The buy page (#190): a published selling section with a Put on sale

@@ -372,6 +372,34 @@ quiet is ghost). The test build shows every state at `/controls`
 (`CONTROLS_GALLERY=1`, `e2e/controls.spec.ts`); elsewhere that address
 doesn't exist. Creator pages never use these: they keep `@levuche/ui`.
 
+Font picker (ui#464): `FontPicker` (`src/components/font-picker.tsx`) is a
+button that shows the current font in its own letters and opens a side
+sheet. The Fonts tab searches (accents and case ignored), filters by kind
+(sans, serif, display, handwriting, mono) and by letters (Latin,
+Devanagari, Gujarati, Bengali, Tamil, Arabic or Japanese, app#1153),
+previews the creator's own words (or that script's sample when their words
+are in another script, `previewWords`), and lists the page's own
+fonts, then the free catalogue, then device fonts, as native radios. A
+catalogue choice is stored as `g:<id>`; at 20 catalogue families on the
+page the others can't be picked. The Pairs tab (only with `onPair`) sets
+heading and text together. Catalogue `@font-face` rules load only while
+the sheet is open, and rows off screen don't load their font. Done sits in the side `Sheet`'s `foot`, a bar under the scrolling
+list, so it's always in view and never covers a font. The logic is
+in `src/lib/font-picker.ts` with tests; every state is in the Fonts part of
+`/controls`.
+Page language (ui#471): a native `<select>` at the top of the Fonts group
+(`font-fields.tsx`, `data-page-language`) offers `PAGE_LANGUAGE_CHOICES`
+(design.ts) and saves through `withLanguage`, which drops English, empty or
+an invalid tag (`isLanguageTag`) so a page starts with no `language`. A tag
+not in the list still shows as its own option.
+Script warnings and right to left (ui#471): `pageFontWarnings` (style-checks.ts)
+puts a "Check:" line under a page font (headings, words set apart, words)
+whose free font lacks the page language's letters, and opens the Fonts
+group. Plain text fields and long text type with `dir="auto"` (links,
+addresses and numbers don't), the rich text editor sets Tiptap's
+`textDirection: 'auto'`, and the live page's `<html>` gets `dir="rtl"`
+from `pageDirection` for a right-to-left language.
+
 Dialogs and toasts (app#841): `Dialog` is `Sheet`, 420 px in the middle
 (`wide` for 560), a bottom sheet on a phone; `side` is the 400 px sheet.
 Buttons go in `DialogActions`: the safe one first (left, or under on a
@@ -388,6 +416,16 @@ most, above the tab bar on a phone (`--shell-tabbar-h`, set on `:root`
 in globals.css while a tab bar is there). Rules in `src/lib/toasts.ts`.
 Opening is 240 ms on `ease-app-drawer`, closing 180 ms; reduced motion
 keeps the fade and drops the movement.
+
+A toast says what happened, not only "Saved" (app#1040): the product
+sheet reads the change from the product's status before and after
+(`productChange` in `src/lib/selling/product-toast.ts`, in the status
+column's own words), and adds the one step left as `detail` ("On sale"
+with no section showing it says where to pick it). Put on sale in the
+editor toasts "Goes on sale when you publish". A failure line always ends
+in a next step: the reason that came back, else what to do (a refund's
+"Try again in a moment."). What Buildbase's own form parts draw (file
+uploads, releases, invoice details) has no hook for an app toast yet.
 
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
@@ -444,6 +482,17 @@ and work without a script.
   sideways on a phone, not the page), `TableCaption` (screen readers),
   `TableHeader`, `TableBody`, `TableRow`, `TableHead` (`scope="col"`),
   `TableCell`, `TableEmpty` (the "nothing matches" row).
+- A row that opens something (a product, an order) is `OpenRow`
+  (`open-row.tsx`, a client part, so only in a client table, and imported
+  from its own file: the folder's `index.ts` stays server-only parts) in
+  place of `TableRow`, with `onOpen` (app#1065): a press anywhere in the row opens
+  it, but for the row's own controls (links, buttons, inputs, anything
+  marked `data-row-own`) and the end of a text selection, so an email or
+  an order number can still be copied. The rule is `clickOpensRow` in
+  `src/lib/row-open.ts`, with its unit test. Keep the first cell a real
+  button that opens it too: that is the keyboard's and a screen reader's
+  way in, so the row takes no `tabindex` and no role. Rows carry
+  `data-row-opens`.
 - Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
   (links with counts, the chosen one `aria-current`, `data-filter`),
   `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
@@ -465,6 +514,17 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   The editor's Publish sheet does the same (`publishing.showcase`), as
   its "Buy your page" asked again after the screen was fixed. Any new
   buy prompt on a site screen or sheet must skip showcases too.
+- **Preview** (`src/components/preview-button.tsx`) sits beside Publish in
+  the editor's top bar, phones too, and "Preview your page first" sits at
+  the buy step on Publish, beside its Publish form and in the editor's
+  Publish sheet. It's a plain `<form method="post" target="_blank">` to
+  the route `sites/[workspaceId]/preview` (same-origin, `publish` only,
+  no showcase), which turns the private link on only when it's off
+  (`store.openPreview`, so a shared link keeps its address) and 303s to
+  it. A form, not a server action: a server action ignores `target`
+  once the page's script has loaded. Never put it inside another form,
+  and don't reuse `data-preview-page`: the editor's preview box has it
+  (the button is `data-open-preview`).
 - A row action that can't be taken back in one press (like **Make
   ordinary**, which ends every share link) opens an "Are you sure?" Sheet
   that says what changes, with a danger button and a Keep button
@@ -1085,8 +1145,31 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   Bold's, would otherwise stay on headings; `designFont` matches font and
   display, so Bold reads as "Heavy and plain"; ids reach agents'
   `set_design` too). C11 replaced the font tiles with `FontFields`
-  (`font-fields.tsx`, `[data-design-type]`): Headings and Words selects
-  over ui's `SITE_FONTS` and "Your fonts", Text size radios, and "Your own
+  (`font-fields.tsx`, `[data-design-type]`): Headings, Words set apart and
+  Words are `FontPicker`s (app#1138; `[data-font-field]` on each row) over
+  ui's `SITE_FONTS`, the free catalogue and "Your fonts", with the Pairs
+  tab on Headings and Words (`withFontPair`). A catalogue pick is saved as
+  its `g:<id>` reference (`fontStackFor`, `isDesignFontValue` in
+  `readDesign`); device and uploaded fonts stay font lists, so older
+  designs read the same. A section's `font` and `headingFont` (Style) are
+  choices over device lists and `g:` references (`sectionFont` in
+  `blocks.ts`), drawn as `FontControl` (`settings/font.tsx`); the editor
+  gives it the page's free fonts through `PageFonts`
+  (`pageCatalogueFonts` in `src/lib/page-fonts.ts`) so it stops at 20
+  families. Text styles (app#1142): under the fonts, `[data-design-text-styles]`
+  edits `design.typeScale` (ui#465) with `TYPE_SCALE_SETTINGS`
+  (`src/lib/type-scale.ts`, one group per role) through `SettingsFields`,
+  saved with `withTypeScale` (a role replaces, null clears; kept across
+  looks), warnings from `typeScaleWarnings` under each role, "Start from
+  the look's styles" (`lookTypeScale`) and "Back to the look's own". A
+  section's `textStyles` look setting (Own text styles, ui#466) offers only
+  the kinds of words it draws (`ownTextStyles`/`blockTextParts` in
+  `blocks.ts`), warned by the `textStyles` style check. A text style's
+  `family` is drawn as `TextStyleFontControl` (`settings/font.tsx`): As
+  set, Heading, Words, or Another (the `FontPicker`, device id or `g:`).
+  The Design tab also sits in `PageFonts`, so its pickers count the
+  page's 20 too; `sectionCatalogueFonts` counts `textStyles` and any
+  card's `*Style` family. Then Text size radios, and "Your own
   fonts" (upload through `fontUploader`, a POST of the raw file to
   `/api/sites/<ws>/fonts`). `withBodyFont`, `withHeadingFont` (null:
   headings follow words), `withTextSize`, `withOwnFont`, `withoutOwnFont`;
@@ -1168,7 +1251,12 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `withCustomCss`; kept as typed by `readDesign`, drawn only once ui finds
   nothing to change, by `designTheme`; `designProblems` lists the rest for
   Publish). A section's own custom style is the look's `customCss`
-  (`LOOK_NAMES`, on its More tab). `LongTextControl` hands a `cssScope`
+  (`LOOK_NAMES`, on its More tab). `LongTextControl` hands a `rich` field
+  (ui's settings, app#1151) to `RichTextControl` (`settings/rich-text.tsx`,
+  Tiptap: toolbar of toggles, native selects for line style, size and
+  colour, the font picker for a word's font; saves `editorDocText`, markdown
+  when it says the same, else a rich document, `src/lib/rich-editor-doc.ts`;
+  `PageFonts` gives it `own` fonts and the card `fill` for warnings), and a `cssScope`
   field to `CustomStyleControl` (#729): a code font, typed CSS kept in the
   box until **Apply** (`[data-style-draft]`, Apply and Cancel), checked
   `STYLE_CHECK_PAUSE` ms after typing stops, every ui issue listed by line

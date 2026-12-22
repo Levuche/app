@@ -19,6 +19,8 @@ import {
 } from '@/components/data-table';
 import { pageOf, tableWhen, type TableQuery } from '@/lib/table';
 import { DatesGallery } from './dates-gallery';
+import { FontPicker } from '@/components/font-picker';
+import { catalogueChoice } from '@/lib/font-picker';
 import {
   Avatar,
   Banner,
@@ -428,8 +430,48 @@ export function ControlsGallery() {
       <Section title="Dialogs and toasts">
         <DialogsAndToasts />
       </Section>
+      <Section title="Fonts">
+        <FontsGallery />
+      </Section>
       <DatesGallery />
     </main>
+  );
+}
+
+/** The font picker (ui#464), with its Pairs tab, on made-up choices. */
+function FontsGallery() {
+  const [heading, setHeading] = useState<string | null>('g:playfair-display');
+  const [text, setText] = useState<string | null>('g:montserrat');
+  return (
+    <div className="grid w-full max-w-sm gap-3" data-gallery-fonts>
+      <div className="grid gap-1">
+        <span className="font-semibold">Headings</span>
+        <FontPicker
+          label="Headings"
+          value={heading}
+          own={['Brand Sans']}
+          emptyLabel="Same as words"
+          sample="Mira bakes bread"
+          onChange={setHeading}
+          onPair={(pair) => {
+            setHeading(catalogueChoice(pair.heading));
+            setText(catalogueChoice(pair.text));
+          }}
+        />
+      </div>
+      <div className="grid gap-1">
+        <span className="font-semibold">Words</span>
+        <FontPicker
+          label="Words"
+          value={text}
+          sample="Mira bakes bread"
+          onChange={setText}
+        />
+      </div>
+      <p className="m-0" data-gallery-fonts-picked>
+        {heading ?? 'none'} and {text ?? 'none'}
+      </p>
+    </div>
   );
 }
 

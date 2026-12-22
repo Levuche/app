@@ -44,7 +44,11 @@ test('the script sets no cookies, records nothing and hides tokens', () => {
   );
   const hide = (s: string) =>
     rules.reduce(
-      (out, rule, i) => out.replace(rule, ['/draft/*', '/api/uploads/*'][i]),
+      (out, rule, i) =>
+        out.replace(
+          rule,
+          ['/draft/*', '/api/uploads/*', '/api/font-uploads/*'][i]
+        ),
       s
     );
   assert.equal(
@@ -52,6 +56,10 @@ test('the script sets no cookies, records nothing and hides tokens', () => {
     'https://app.levuche.com/draft/*/home?x=1'
   );
   assert.equal(hide('/api/uploads/tok_9 failed'), '/api/uploads/* failed');
+  assert.equal(
+    hide('PUT /api/font-uploads/ab12 410'),
+    'PUT /api/font-uploads/* 410'
+  );
 });
 
 test('the CSP allows both reporting regions', () => {
