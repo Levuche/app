@@ -43,6 +43,7 @@ import {
   TrashIcon,
 } from '@/components/app-icons';
 import { ScreenHeader, TopBarActions } from '@/components/app-ui/screen-header';
+import { PreviewButton } from '@/components/preview-button';
 import { CreatorPage } from '@/components/creator-page';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
@@ -1931,6 +1932,11 @@ export function PageEditor({
               onPublish={() => publishSheet.current?.showModal()}
             />
           ) : null}
+          {/* The draft as visitors would see it, in a new tab: never a
+              payment step. Whoever may publish may open it. */}
+          {readOnly || !canPublish || publishing.showcase ? null : (
+            <PreviewButton workspaceId={workspaceId} />
+          )}
           {readOnly || !canPublish ? null : (
             <button
               type="button"
@@ -2800,6 +2806,9 @@ export function PageEditor({
                   Building your page and the private link are free. To put it at
                   your link for everyone to see, buy your page first.
                 </p>
+                {canPublish ? (
+                  <PreviewButton workspaceId={workspaceId} look="link" />
+                ) : null}
                 <Link
                   href={`/sites/${workspaceId}/publish`}
                   className={buttonClasses('primary', 'self-start')}
@@ -2826,77 +2835,89 @@ export function PageEditor({
                 </Link>
               </div>
             ) : (
-              <form action={publishSite} className="flex flex-col gap-3">
-                <TeammatesNote note={publishing.teammates} />
-                <input type="hidden" name="workspaceId" value={workspaceId} />
-                {sellingCheck.state === 'free' ? null : (
-                  <input
-                    type="hidden"
-                    name="sellingSeen"
-                    value={salesSeen(sellingCheck)}
+              <>
+                <form action={publishSite} className="flex flex-col gap-3">
+                  <TeammatesNote note={publishing.teammates} />
+                  <input type="hidden" name="workspaceId" value={workspaceId} />
+                  {sellingCheck.state === 'free' ? null : (
+                    <input
+                      type="hidden"
+                      name="sellingSeen"
+                      value={salesSeen(sellingCheck)}
+                    />
+                  )}
+                  <PayoutsPaused
+                    check={sellingCheck}
+                    workspaceId={workspaceId}
                   />
-                )}
-                <PayoutsPaused check={sellingCheck} workspaceId={workspaceId} />
-                {status === 'offline' ? (
-                  <p className="m-0">
-                    Your page is taken down, so visitors see this version once
-                    you put it back.
-                  </p>
-                ) : (
-                  <p className="m-0">
-                    {published
-                      ? 'Visitors see your changes as soon as you update.'
-                      : 'Your page goes up at your link for anyone to see.'}
-                  </p>
-                )}
-                <SellingSummary
-                  check={sellingCheck}
-                  workspaceId={workspaceId}
-                />
-                <PolicyPins
-                  workspaceId={workspaceId}
-                  policies={publishing.policies}
-                />
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="publish-sheet-note" className="font-semibold">
-                    What changed? (optional)
-                  </label>
-                  <input
-                    id="publish-sheet-note"
-                    name="note"
-                    maxLength={200}
-                    aria-describedby="publish-sheet-note-help"
-                    className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md sm:text-app-body w-full border px-3 text-base"
+                  {status === 'offline' ? (
+                    <p className="m-0">
+                      Your page is taken down, so visitors see this version once
+                      you put it back.
+                    </p>
+                  ) : (
+                    <p className="m-0">
+                      {published
+                        ? 'Visitors see your changes as soon as you update.'
+                        : 'Your page goes up at your link for anyone to see.'}
+                    </p>
+                  )}
+                  <SellingSummary
+                    check={sellingCheck}
+                    workspaceId={workspaceId}
                   />
-                  <p
-                    id="publish-sheet-note-help"
-                    className="text-lv-text-2 text-app-small m-0"
-                  >
-                    Kept with your earlier versions, in Settings.
-                  </p>
-                </div>
-                <PressOnce
-                  disabled={!settled}
-                  className={buttonClasses('primary', 'self-start')}
-                  busy="Publishing…"
-                >
-                  {settled
-                    ? publishLabel(sellingCheck, publishWord)
-                    : 'Saving your last change…'}
-                </PressOnce>
-                {published ? (
-                  <p className="text-lv-text-2 text-app-small m-0">
-                    Don’t want some of these changes?{' '}
-                    <Link
-                      href={`/sites/${workspaceId}/publish#changes`}
-                      className="text-lv-link font-semibold underline-offset-4 hover:underline"
+                  <PolicyPins
+                    workspaceId={workspaceId}
+                    policies={publishing.policies}
+                  />
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="publish-sheet-note"
+                      className="font-semibold"
                     >
-                      See what changed on Publish
-                    </Link>
-                    , where you can discard any or all of them.
-                  </p>
+                      What changed? (optional)
+                    </label>
+                    <input
+                      id="publish-sheet-note"
+                      name="note"
+                      maxLength={200}
+                      aria-describedby="publish-sheet-note-help"
+                      className="min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md sm:text-app-body w-full border px-3 text-base"
+                    />
+                    <p
+                      id="publish-sheet-note-help"
+                      className="text-lv-text-2 text-app-small m-0"
+                    >
+                      Kept with your earlier versions, in Settings.
+                    </p>
+                  </div>
+                  <PressOnce
+                    disabled={!settled}
+                    className={buttonClasses('primary', 'self-start')}
+                    busy="Publishing…"
+                  >
+                    {settled
+                      ? publishLabel(sellingCheck, publishWord)
+                      : 'Saving your last change…'}
+                  </PressOnce>
+                  {published ? (
+                    <p className="text-lv-text-2 text-app-small m-0">
+                      Don’t want some of these changes?{' '}
+                      <Link
+                        href={`/sites/${workspaceId}/publish#changes`}
+                        className="text-lv-link font-semibold underline-offset-4 hover:underline"
+                      >
+                        See what changed on Publish
+                      </Link>
+                      , where you can discard any or all of them.
+                    </p>
+                  ) : null}
+                </form>
+                {/* Beside the form, never in it: it's a form of its own. */}
+                {canPublish ? (
+                  <PreviewButton workspaceId={workspaceId} look="link" />
                 ) : null}
-              </form>
+              </>
             )}
           </Sheet>
 

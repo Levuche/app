@@ -8,6 +8,10 @@ test('a publish outcome is a published event, first only for version 1', () => {
     name: 'published',
     props: { first: true },
   });
+  assert.deepEqual(outcomeEvent('published-left-out-1'), {
+    name: 'published',
+    props: { first: true },
+  });
   assert.deepEqual(outcomeEvent('published-12'), {
     name: 'published',
     props: { first: false },

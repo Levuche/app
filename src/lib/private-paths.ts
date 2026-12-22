@@ -34,9 +34,91 @@ export const PRIVATE_PAGE_HEADERS = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
 ];
 
-/** next.config.ts headers(): one rule per private path, every page under it. */
-export const privatePageHeaderRules = () =>
-  PRIVATE_PATHS.map((start) => ({
-    source: `${start}:path*`,
-    headers: PRIVATE_PAGE_HEADERS,
-  }));
+/**
+ * The creator's page on these links is drawn in a sandbox: an origin of
+ * its own, apart from the app's. Scripts, forms, links that open a tab and
+ * downloads still work. A draft's pages are sandboxed whole (they hold no
+ * form of the app's). A showcase's link draws its badge, Claim, Remove and
+ * an example's tags on the app's origin, with the page in a sandboxed
+ * frame at the same address with ?frame=1 (showcase-view.tsx), which may
+ * be framed by the app alone. A sandbox can't be report-only, so it's sent
+ * on every deploy; where the app's own policy is enforced it goes in the
+ * same header, since Next.js keeps only the last header of a name.
+ */
+export const PRIVATE_PAGE_SANDBOX =
+  'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads';
+
+/**
+ * The app's build files, fonts included, for a sandboxed page: fonts load
+ * in CORS mode, and the page's origin isn't the app's. They're public
+ * anyway. Here for `next start`; public/_headers says the same on
+ * Cloudflare.
+ */
+export const BUILD_FILE_HEADER_RULE = {
+  source: '/_next/static/:path*',
+  headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
+};
+
+type Header = { key: string; value: string };
+type Rule = {
+  source: string;
+  has?: { type: 'query'; key: string; value: string }[];
+  headers: Header[];
+};
+
+/**
+ * next.config.ts headers(), after the app's own: the private headers on
+ * every page under PRIVATE_PATHS, the sandbox on a draft's pages and a
+ * showcase's frame, and the build files' CORS. `policy` is the app's own
+ * Content-Security-Policy, `enforced` whether it's sent as one or only
+ * reported.
+ */
+export function privatePageHeaderRules({
+  policy,
+  enforced,
+}: {
+  policy: string;
+  enforced: boolean;
+}): Rule[] {
+  const sandboxed = (own: string): Header[] =>
+    enforced
+      ? [
+          {
+            key: 'Content-Security-Policy',
+            value: `${own}; ${PRIVATE_PAGE_SANDBOX}`,
+          },
+        ]
+      : [
+          { key: 'Content-Security-Policy', value: PRIVATE_PAGE_SANDBOX },
+          { key: 'Content-Security-Policy-Report-Only', value: own },
+        ];
+  // The showcase's frame may be framed by the app, and only by the app.
+  const framable = policy.replace(
+    "frame-ancestors 'none'",
+    "frame-ancestors 'self'"
+  );
+  return [
+    ...PRIVATE_PATHS.map((start) => ({
+      source: `${start}:path*`,
+      headers: PRIVATE_PAGE_HEADERS,
+    })),
+    { source: '/draft/:path*', headers: sandboxed(policy) },
+    {
+      source: '/showcase/:path*',
+      has: [{ type: 'query', key: 'frame', value: '1' }],
+      headers: [
+        ...(enforced
+          ? sandboxed(framable)
+          : [
+              {
+                key: 'Content-Security-Policy',
+                value: `${PRIVATE_PAGE_SANDBOX}; frame-ancestors 'self'`,
+              },
+              { key: 'Content-Security-Policy-Report-Only', value: framable },
+            ]),
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      ],
+    },
+    BUILD_FILE_HEADER_RULE,
+  ];
+}

@@ -3,6 +3,16 @@
 A preview link lets someone see your draft before it's published, without
 signing in. Search engines never show it.
 
+## See your page before you publish
+
+Choose **Preview** beside **Publish** at the top of the editor (on a phone,
+the eye button). Your draft opens in a new tab as visitors would see it, on
+a phone, a tablet or a computer. It's free: you don't need to buy your page
+to preview it. **Publish** offers the same as **Preview your page first**.
+
+Preview uses your private link, and turns it on if it's off. If it's
+already on, the link you shared keeps working.
+
 ## Turn it on
 
 1. In your page's **Settings**, open **More**.

@@ -196,23 +196,80 @@ test('a showcase opens only at its share link, with its banner and no tracking',
     await visitor.mouse.move(0, 0);
     await expect(details).toBeVisible();
   }
-  await expect(visitor.locator('[data-block="creator-header"]')).toContainText(
+  // The page itself is drawn in a sandboxed frame with an origin of its
+  // own, while the badge and its forms stay on the app.
+  const frame = visitor.locator('[data-showcase-frame]');
+  const sandbox = (await frame.getAttribute('sandbox')) ?? '';
+  expect(sandbox).toContain('allow-scripts');
+  expect(sandbox).not.toContain('allow-same-origin');
+  const shown = visitor.frameLocator('[data-showcase-frame]');
+  await expect(shown.locator('[data-block="creator-header"]')).toContainText(
     'Maya makes'
   );
-  await expect(visitor.locator('[data-block="form-section"]')).toHaveCount(0);
-  await expect(visitor).toHaveTitle(/^Page preview/);
-  // Its card in a chat is Levuche's own and names nobody.
-  await expect(visitor.locator('meta[property="og:image"]')).toHaveAttribute(
+  await expect(shown.locator('[data-block="form-section"]')).toHaveCount(0);
+  const inside = visitor.frames().find((one) => /[?&]frame=1/.test(one.url()));
+  expect(await inside!.evaluate(() => window.origin)).toBe('null');
+  expect(
+    await inside!.evaluate(() => {
+      try {
+        return document.cookie;
+      } catch {
+        return 'refused';
+      }
+    })
+  ).toBe('refused');
+  // Opened on its own, the frame's address is sandboxed too.
+  const alone = await request.get(`${url}?frame=1`);
+  expect(alone.headers()['content-security-policy']).toMatch(/sandbox /);
+  expect(alone.headers()['content-security-policy']).not.toMatch(
+    /allow-same-origin/
+  );
+  expect(alone.headers()['x-frame-options']).toBe('SAMEORIGIN');
+  // Its card in a chat is made for the creator (22 Dec 2026): their handle,
+  // the name on their page, and a picture of their photo and name, drawn at
+  // the link's code and as private as the link.
+  await expect(visitor).toHaveTitle(/^A page made for @maya\.makes/);
+  await expect(visitor.locator('meta[property="og:title"]')).toHaveAttribute(
     'content',
-    /\/share\/levuche\.png$/
+    'A page made for @maya.makes'
   );
   await expect(
     visitor.locator('meta[property="og:description"]')
-  ).toHaveAttribute('content', 'A creator page made with Levuche.');
+  ).toHaveAttribute(
+    'content',
+    /^A page for Maya makes .+, made by Levuche as a preview\. Only people with this link can see it\.$/
+  );
+  const picture = visitor.locator('meta[property="og:image"]');
+  await expect(picture).toHaveAttribute(
+    'content',
+    new RegExp(`/showcase/${code}/card\\.png\\?v=[0-9a-f]{16}$`)
+  );
+  await expect(
+    visitor.locator('meta[property="og:image:alt"]')
+  ).toHaveAttribute('content', /^The photo and name of Maya makes /);
+  await expect(visitor.locator('meta[name="twitter:image"]')).toHaveAttribute(
+    'content',
+    /\/card\.png\?v=/
+  );
   await expect(visitor.locator('meta[property="og:url"]')).toHaveCount(0);
-  const card = await request.get(new URL('/share/levuche.png', url).toString());
+  const card = await request.get(
+    new URL((await picture.getAttribute('content')) ?? '', APP).toString()
+  );
   expect(card.status()).toBe(200);
   expect(card.headers()['content-type']).toContain('image/png');
+  expect(card.headers()['x-robots-tag']).toContain('noindex');
+  expect(card.headers()['cache-control']).toContain('no-store');
+  const drawn = await card.body();
+  expect([...drawn.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  expect(drawn.readUInt32BE(16)).toBe(1200);
+  expect(drawn.readUInt32BE(20)).toBe(630);
+  // No picture without a working code.
+  expect(
+    (await request.get(`${APP}/showcase/k7p2qx9m4tab/card.png`)).status()
+  ).toBe(404);
+  expect(
+    (await request.get(`${APP}/showcase/${handle}/card.png`)).status()
+  ).toBe(404);
   await expectNoA11yViolations(visitor);
   await visitor.waitForLoadState('networkidle');
   // Nothing from Buildbase (tags, cookie banner, referral, sign-in) loaded.
@@ -670,7 +727,9 @@ test('a showcase keeps the team’s arrangement on each screen', async ({
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
   await expect(
-    visitor.locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
+    visitor
+      .frameLocator('[data-showcase-frame]')
+      .locator(`[style*="--grid-d-col:1 / span ${wide - 1};"]`)
   ).toHaveCount(1);
 });
 
@@ -765,6 +824,24 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
     details.getByRole('link', { name: 'Make a page like this' })
   ).toHaveAttribute('href', /\/new\?showcase=[^&]+&quick=1/);
   await expectNoA11yViolations(visitor);
+  // An example's card in a chat is still Levuche's own, and it has no
+  // drawn picture of its own.
+  await expect(visitor.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /\/share\/levuche\.png$/
+  );
+  await expect(
+    visitor.locator('meta[property="og:description"]')
+  ).toHaveAttribute('content', 'A creator page made with Levuche.');
+  const exampleCode = new URL(url).pathname.split('/').pop() ?? '';
+  expect(
+    (
+      await visitor.request.get(`${APP}/showcase/${exampleCode}/card.png`)
+    ).status()
+  ).toBe(404);
+  const levucheCard = await visitor.request.get(`${APP}/share/levuche.png`);
+  expect(levucheCard.status()).toBe(200);
+  expect(levucheCard.headers()['content-type']).toContain('image/png');
   await visitor.screenshot({
     path: test.info().outputPath('permanent-showcase.png'),
   });
