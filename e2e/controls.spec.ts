@@ -381,6 +381,47 @@ test('the font picker finds, previews and picks a font, and sets a pair', async 
   // A pick shows at once and the sheet stays open until Done.
   await sheet.getByText('Inter', { exact: true }).click();
   await expect(picked).toHaveText('g:inter and g:montserrat');
+  // For now: where the sheet's parts are on a phone, in the custom fonts
+  // PR's check log (comes out before that PR merges).
+  if (process.env.GITHUB_HEAD_REF === 'feature/custom-fonts') {
+    const where = await sheet.evaluate((dialog) => {
+      const box = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          top: Math.round(r.top),
+          bottom: Math.round(r.bottom),
+          height: Math.round(r.height),
+          display: style.display,
+          overflow: style.overflowY,
+          scrollTop: Math.round((el as HTMLElement).scrollTop),
+          scrollHeight: (el as HTMLElement).scrollHeight,
+        };
+      };
+      const done = [...dialog.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Done'
+      );
+      const r = done?.getBoundingClientRect();
+      const hit = r
+        ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        : null;
+      return {
+        viewport: [innerWidth, innerHeight],
+        dialog: box(dialog),
+        children: [...dialog.children].map(box),
+        done: box(done ?? null),
+        hit: hit ? hit.outerHTML.slice(0, 200) : null,
+      };
+    });
+    process.stdout.write(`PICKERLOOK ${JSON.stringify(where)}\n`);
+    const shot = await page.screenshot();
+    const data = shot.toString('base64');
+    for (let at = 0; at < data.length; at += 8000)
+      process.stdout.write(
+        `FONTPIC phone-picker ${data.slice(at, at + 8000)}\n`
+      );
+  }
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
   await expect(
