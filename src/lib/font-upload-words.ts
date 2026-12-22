@@ -15,7 +15,10 @@ import { megabytes, SITE_STORAGE_BYTES } from './pictures.ts';
 
 /** Why an upload couldn't start. */
 export const FONT_START_WORDS = {
+  empty: 'This file is empty. Choose the font file again.',
   'too-big': `This font is too big. Use one under ${megabytes(MAX_FONT_UPLOAD_BYTES)}.`,
+  'bad-name':
+    'This name can’t be used for a font. Type one of up to 40 letters, numbers, spaces or hyphens, or leave it empty to use the name in the file.',
   busy: `Your page has had ${FONT_UPLOADS_PER_HOUR} font uploads in the last hour. Try again in a while, or ask us for more at ${CONTACT_URL}.`,
   full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and fonts is full. Take out what you don’t use and publish, then try again.`,
 } as const;

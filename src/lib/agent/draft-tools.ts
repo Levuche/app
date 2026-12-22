@@ -14,6 +14,7 @@ import {
   blockInfo,
   blockParts,
   PARTS,
+  parseFontRef,
   settingsToJsonSchema,
   type JsonSchema,
   type SettingField,
@@ -28,6 +29,7 @@ import {
   LINK_BLOCKS,
   newBlockProps,
   OFFERED_BLOCKS,
+  ownFontNaming,
   pictureAddresses,
   readyProps,
   saveProblem,
@@ -50,7 +52,8 @@ import {
   WEBHOOK_NOT_ALLOWED,
 } from '../forms.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
-import { readDesign } from '../design.ts';
+import { ownFontNames, readDesign } from '../design.ts';
+import { ownFontProblems, withOwnFontsNamed } from '../own-font-refs.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import {
   fontLimitProblem,
@@ -193,6 +196,15 @@ function withEmptied(
   };
 }
 
+/**
+ * Whether what was sent could name a font: a section's own font, a text
+ * style or rich text. Only then is the page's design read for its fonts.
+ */
+const namesFonts = (sent: Record<string, unknown>) =>
+  'font' in sent ||
+  'headingFont' in sent ||
+  /"family"|\\?"type\\?":\s*\\?"font\\?"/.test(JSON.stringify(sent));
+
 /** Checks what an agent sent and gives back what to save. */
 async function checked(
   ctx: Ctx,
@@ -204,6 +216,12 @@ async function checked(
   sent = withEmptied(type, sent);
   // A rich text document sent as an object is saved as its JSON (app#1151).
   sent = { ...sent, set: richDocsAsText(type, sent.set) };
+  // One of the page's own uploaded fonts, sent by its name (C11): saved
+  // the way each setting keeps it, and refused when the page hasn't got it.
+  const own = namesFonts(sent.set)
+    ? ownFontNames(readDesign(await site.store.theme(site.site.id)))
+    : [];
+  sent = { ...sent, set: withOwnFontsNamed(sent.set, own) };
   // Emptying a setting is checked like sending one: a setting the section
   // hasn't got, or one only the creator sets (a product, its price), is
   // refused either way.
@@ -217,6 +235,9 @@ async function checked(
       before
     ),
     ...(await pictureProblems(ctx, site, type, sent.set, before)),
+    ...(namesFonts(sent.set)
+      ? ownFontProblems(sent.set, own, (font) => Boolean(parseFontRef(font)))
+      : []),
   ];
   const merged: Record<string, unknown> = { ...before, ...sent.set };
   for (const name of sent.cleared) delete merged[name];
@@ -397,6 +418,12 @@ export function sectionSettingsSchema(type: string) {
   );
 }
 
+/** How a font setting names one of the page's own fonts (ownFontNaming). */
+const OWN_FONT_NOTES = {
+  name: 'Or one of the page’s own uploaded fonts, by its name (get_design’s own_fonts).',
+  ref: 'Or one of the page’s own uploaded fonts, as "u:" and its name (get_design’s own_fonts).',
+} as const;
+
 /** JSON Schema with a string's most characters, which ui's type leaves out. */
 type LimitedSchema = JsonSchema & {
   maxLength?: number;
@@ -446,6 +473,18 @@ function limitedSetting(
             } as SettingField,
             schema.items
           ),
+    };
+  // A font setting also takes one of the page's own uploaded fonts, which
+  // no list of options can name: say how, and don't close the list.
+  const own = ownFontNaming(field);
+  if (own)
+    return {
+      ...Object.fromEntries(
+        Object.entries(schema).filter(([keyword]) => keyword !== 'enum')
+      ),
+      description: [schema.description, OWN_FONT_NOTES[own]]
+        .filter(Boolean)
+        .join(' '),
     };
   const limit = textLimit(field);
   if (limit === undefined || schema.type !== 'string') return schema;
