@@ -970,10 +970,11 @@ same under `env.dev` with `levuche-font-checks-dev`), and deploy the app:
 "queues": { "producers": [{ "binding": "FONT_QUEUE", "queue": "levuche-font-checks" }] }
 ```
 
-The binding isn't in `wrangler.jsonc` yet on purpose: with it, uploads wait
-on the checker, so it goes in only once the checker is deployed. The
-queues exist (Dec 22). The deploy workflow doesn't build the checker's
-image; deploy it with the **Font checker** workflow from the Actions tab
-(`.github/workflows/font-checker.yml`, dev first, then production) or by
-hand as above. Its token needs Queues: Edit and Containers: Edit besides
-Workers Scripts: Edit.
+The checker is deployed on both (Dec 22) and the app binds the queue in
+`wrangler.jsonc`. The deploy workflow doesn't build the checker's image;
+deploy it with the **Font checker** workflow from the Actions tab
+(`.github/workflows/font-checker.yml`): dev from the `dev` branch, and
+production from `main`, since the production environment only takes
+`main`. Its token needs Queues: Edit and Containers: Edit besides Workers
+Scripts: Edit. Deploy the checker before an app whose wrangler.jsonc binds
+the queue, or uploads wait on a checker that isn't there.

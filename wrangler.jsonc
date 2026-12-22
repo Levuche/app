@@ -81,6 +81,12 @@
     { "binding": "FILES", "bucket_name": "levuche-files" },
     { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
   ],
+  // FONT_QUEUE: uploaded fonts wait here for the font checker
+  // (fonts-checker/, app#1145), deployed with the Font checker workflow.
+  // Without it, the Worker checks a font itself (docs/DEPLOY.md).
+  "queues": {
+    "producers": [{ "binding": "FONT_QUEUE", "queue": "levuche-font-checks" }],
+  },
   // Smaller copies of those pictures for phones (src/lib/picture-sizes.ts),
   // made by the picture route. Cloudflare Images' free plan: 5,000 unique
   // copies a month across the account; past that a copy isn't made and the
@@ -146,6 +152,11 @@
         { "binding": "FILES", "bucket_name": "levuche-files-dev" },
         { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
       ],
+      "queues": {
+        "producers": [
+          { "binding": "FONT_QUEUE", "queue": "levuche-font-checks-dev" },
+        ],
+      },
       "images": { "binding": "IMAGES" },
     },
   },
