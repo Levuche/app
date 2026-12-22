@@ -54,9 +54,18 @@ any files:
 python3 scripts/fonts/build.py --measure
 ```
 
-Other axes of variable fonts (optical size, width and so on) are pinned at
-their default for now, which keeps files small. Phase 5 (#472) brings them
-back.
+A variable font keeps its weight, width (`wdth`) and optical size (`opsz`)
+axes (`KEPT_AXES` in `build.py`, #472); any other axis is pinned at its
+default, which keeps files small. A family whose files would grow past
+400 KB gives up an axis with `"pin"` in `families.json` (Merriweather pins
+both). The catalogue says each family's `axes` beyond weight, and each file
+that keeps width says its `stretch` range, so @levuche/ui writes
+`font-stretch` in its @font-face rule and a text style can pick a width.
+The browser sets optical size from the text size by itself. Each family
+also lists the OpenType `features` a text style can turn on (`tnum`,
+`onum`, `smcp`, `liga`, `dlig`), read from its regular face.
+`--measure` writes the fallback sizing, axes and features without cutting
+files; build a family again when its kept axes change.
 
 ## Adding or changing a family
 

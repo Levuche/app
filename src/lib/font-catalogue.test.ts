@@ -15,6 +15,7 @@ type Face = {
   unicodeRange: string;
   file: string;
   bytes: number;
+  stretch?: [number, number];
 };
 type Family = {
   id: string;
@@ -27,6 +28,8 @@ type Family = {
   licence: string;
   licenceFile: string;
   faces: Face[];
+  axes?: { tag: string; min: number; default: number; max: number }[];
+  features?: string[];
   fallback?: {
     local: string;
     sizeAdjust: number;
@@ -152,6 +155,40 @@ test('Japanese is cut into the slices Google Fonts uses, one file each (#1153)',
       }
     }
   }
+});
+
+test('width and optical size are kept, and features named, as the files have them (#472)', () => {
+  const features = ['tnum', 'onum', 'smcp', 'liga', 'dlig'];
+  for (const family of catalogue.families) {
+    for (const axis of family.axes ?? []) {
+      assert.ok(['wdth', 'opsz'].includes(axis.tag), family.family);
+      assert.ok(axis.min <= axis.default && axis.default <= axis.max);
+      assert.ok(
+        family.variable,
+        `${family.family}: axes come with a variable file`
+      );
+    }
+    const width = family.axes?.find((axis) => axis.tag === 'wdth');
+    for (const face of family.faces) {
+      // A file keeps the width axis exactly when the family says it has one.
+      assert.deepEqual(
+        face.stretch,
+        width ? [width.min, width.max] : undefined,
+        face.file
+      );
+    }
+    for (const feature of family.features ?? [])
+      assert.ok(features.includes(feature), `${family.family}: ${feature}`);
+  }
+  const archivo = catalogue.families.find((f) => f.id === 'archivo')!;
+  assert.deepEqual(
+    archivo.axes?.map((axis) => axis.tag),
+    ['wdth']
+  );
+  assert.ok(catalogue.families.some((f) => f.features?.includes('smcp')));
+  // Merriweather gives up its width and optical size: its files would pass 400 KB.
+  const merriweather = catalogue.families.find((f) => f.id === 'merriweather')!;
+  assert.equal(merriweather.axes, undefined);
 });
 
 test('every pair names two families in the catalogue', () => {

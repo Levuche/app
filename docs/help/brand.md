@@ -156,6 +156,11 @@ height, capitals, italic and a colour. **Start from the look's styles** fills
 them in from your look, and **Back to the look's own** clears them. They
 stay when you change looks.
 
+A style with a free font that can do more shows more settings for it: a
+**Width** for narrower or wider letters, **Numbers** all one width (so prices
+and times line up) or in old style, **Small capitals**, and **Ligatures**,
+the letters a font joins, like fi.
+
 A section can have its own on its **Style** tab under **Own text styles**,
 for each kind of words it shows (its title, the line under it, its
 paragraphs, labels, prices and so on): pick one of the page's styles to
