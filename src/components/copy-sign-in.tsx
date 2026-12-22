@@ -1,0 +1,42 @@
+'use client';
+
+import { usePathname, useSearchParams } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { AccountTermsNote } from '@/components/account-terms-note';
+import { SignInButton } from '@/components/sign-in';
+import { cameToCopy, COPY_WORDS as words } from '@/lib/quick-copy';
+
+/**
+ * The sign-in screen for someone who pressed "Make a page like this" on an
+ * example, often from an ad: it says what they get and starts them as a
+ * guest in one press (#1108), with signing in beside it. Anyone else sees
+ * `children`, the usual screen. Read in the browser and on the server from
+ * the address, which unauthorized.tsx isn't given.
+ */
+export function CopySignIn({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const search = useSearchParams();
+  if (!cameToCopy(path, search)) return children;
+  return (
+    <>
+      <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
+        {words.title}
+      </h1>
+      <p className="text-lv-text-2 m-0" data-copy-sign-in>
+        {words.body}
+      </p>
+      <p className="text-lv-text-2 m-0">{words.pay}</p>
+      <SignInButton
+        guest
+        paired
+        label={words.start}
+        busyLabel={words.starting}
+      />
+      <AccountTermsNote />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-lv-text-2 m-0">{words.account}</p>
+        <SignInButton paired look="secondary" />
+      </div>
+    </>
+  );
+}

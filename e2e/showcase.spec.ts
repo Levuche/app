@@ -84,6 +84,9 @@ test('a showcase opens only at its share link, with its banner and no tracking',
   request,
   isMobile,
 }) => {
+  // Many screens and share links in one go: 19 to 25 s on CI, and past the
+  // 30 s default when the runner is slow.
+  test.setTimeout(60_000);
   await signInAs(page, STAFF);
   const handle = newHandle();
   // The staff session makes many pages: each name is its own.
@@ -858,6 +861,99 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   );
   // And its address shows nothing again.
   expect((await visitor.goto(`${SITES}/${handle}`))?.status()).toBe(404);
+});
+
+// An ad's visitor (22 Dec 2026): on their first visit the cookie banner is
+// up, and the way to make a page has to be above it; then one press starts
+// them as a guest, on a copy of the example they chose.
+test('a first-time visitor to an example starts a copy of it as a guest', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  await signInAs(page, STAFF);
+  const handle = newHandle();
+  await makeSite(page, `Example ${handle}`, handle);
+  await page.goto(`${APP}/staff/showcases`);
+  await openMakeForm(page);
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page.getByLabel('The creator’s account').fill('@example.co');
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
+  await expect(page).toHaveURL(/done=made/);
+  const row = page.locator(`[data-showcase="${handle}"]`);
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: 'Make permanent' }),
+    handle
+  );
+  await page.goto(`${APP}/staff/showcases?q=${handle}`);
+  await expect(row).toHaveAttribute('data-state', 'permanent');
+  await confirmWith(
+    page,
+    row.getByRole('button', { name: /^Make a (new )?link$/ }),
+    handle
+  );
+  const url = await row.locator('[data-share-link]').inputValue();
+
+  // A tag that needs a yes brings the cookie banner up. No tag loads here.
+  const context = await browser.newContext(device());
+  await context.route(
+    (one) => one.origin === MOCK && one.pathname.endsWith('/tracking'),
+    (route) =>
+      route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: {
+          success: true,
+          data: {
+            enabled: true,
+            scripts: [],
+            consent: { manifest: [{ key: 'ads', category: 'marketing' }] },
+          },
+        },
+      })
+  );
+  const visitor = await context.newPage();
+  await visitor.goto(`${url}?utm_campaign=xmas26&fbclid=IwAR0abc_1-2`);
+  const banner = visitor.getByRole('region', { name: 'Cookie consent' });
+  await expect(banner).toBeVisible();
+  const make = visitor.locator('[data-showcase-make]');
+  await expect(make).toBeVisible();
+  const [above, below] = [await make.boundingBox(), await banner.boundingBox()];
+  expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y);
+  await visitor.screenshot({
+    path: test.info().outputPath('example-with-cookie-banner.png'),
+  });
+
+  // The sign-in screen speaks to them, and starts them in one press.
+  await make.click();
+  await expect(visitor).toHaveURL(/\/new\?showcase=[^&]+&quick=1/);
+  await expect(
+    visitor.getByRole('heading', { name: 'Make your own page like this' })
+  ).toBeVisible();
+  await expect(visitor.locator('[data-legal-note="account"]')).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  await expectNoA11yViolations(visitor, 'main');
+  await visitor.screenshot({
+    path: test.info().outputPath('copy-sign-in.png'),
+  });
+  await visitor.getByRole('button', { name: 'Start my page' }).click();
+
+  // Back as a guest, on a copy of the example, not an empty form.
+  await expect(visitor).toHaveURL(/\/sites\/[^/]+\/edit\?made=1$/);
+  await expect(visitor.locator('[data-guest-banner]')).toBeVisible();
+  const mine = visitor.url().split('/sites/')[1].split('/')[0];
+  expect(
+    d1<{ name: string }>(
+      `SELECT h.handle AS name FROM sites s
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE s.workspace_id = '${mine}'`
+    )[0].name
+  ).toMatch(new RegExp(`^${handle}-[a-z2-9]{4}$`));
 });
 
 test('making a showcase of an address with no page makes the page too', async ({
