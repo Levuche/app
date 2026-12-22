@@ -81,6 +81,13 @@ const LINE_STYLE_LABELS: Record<RichLineStyle | 'none', string> = {
   small: 'Small print',
 };
 
+/**
+ * What a rich field says under it in the editor. The field's own help tells
+ * agents how to write it as Markdown; here the bar does that.
+ */
+const RICH_HELP =
+  'Select words, then style them with the bar above. Typing **bold**, or a line that starts with - or 1., works too.';
+
 const SIZE_LABELS: Record<RichSize | 'none', string> = {
   none: 'Usual size',
   small: 'Smaller',
@@ -341,7 +348,7 @@ export function RichTextControl({
   return (
     <FieldRow
       id={id}
-      field={field}
+      field={field.help ? { ...field, help: RICH_HELP } : field}
       layout="stacked"
       after={
         <>
