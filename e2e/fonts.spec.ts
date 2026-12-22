@@ -237,6 +237,8 @@ test('an Arabic page: language, fonts, pairs, warnings, text styles and rich tex
     sheet.locator('[data-font-option="Noto Sans JP"]')
   ).toBeVisible();
   await picture(page, '04-picker-japanese');
+  // The picker keeps its filter while the editor is open: back to every font.
+  await sheet.getByLabel('Letters').selectOption({ label: 'Any language' });
   await page.keyboard.press('Escape');
 
   // A font without Arabic letters gets a warning under it.

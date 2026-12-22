@@ -383,7 +383,8 @@ fonts, then the free catalogue, then device fonts, as native radios. A
 catalogue choice is stored as `g:<id>`; at 20 catalogue families on the
 page the others can't be picked. The Pairs tab (only with `onPair`) sets
 heading and text together. Catalogue `@font-face` rules load only while
-the sheet is open, and rows off screen don't load their font. The logic is
+the sheet is open, and rows off screen don't load their font. Done sticks to the foot of the sheet
+(`sticky bottom-0 z-10`), so it's in view over a long list on a phone. The logic is
 in `src/lib/font-picker.ts` with tests; every state is in the Fonts part of
 `/controls`.
 Page language (ui#471): a native `<select>` at the top of the Fonts group
