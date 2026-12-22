@@ -652,10 +652,50 @@ CSP, and keep it true in the same pull request.
   against ui's `GRID_BREAKPOINTS` and `ITEM_SCREENS` (#1189): when a ui bump
   moves them (ui#496: 768 and 1024 px for all three), change `SCREEN_WIDTHS`
   and the `sizes` strings in `pictures.test.ts` in the bump PR.
+- Pictures from other sites (`src/lib/kept-pictures.ts`): at publish,
+  `keepOutsidePictures` copies every picture setting (`walk` over each
+  section's `picture` fields, and the page's background `image` and
+  `layers`) whose address is https on another site, at most
+  `MAX_NEW_COPIES` new ones a publish, 4 at a time, with
+  `fetchLinkPicture` (no private hosts, size and type checked) and
+  `keepPicture` (JPEG, PNG and WebP only). `store.publish(..., pictures)`
+  shows the copies in the version (`withKeptPictures`); a picture with no
+  copy is left out and the outcome is `published-left-out-<n>`, the agent
+  answer `pictures_left_out`. The draft keeps the creator's address, and
+  `sinceLive` reads copies back (`unkeptPictures`, `keptSources`), so a
+  copy is never a change to discard. Links are never touched, even to the
+  same address. Pages published before: `keepLivePictures`, by a Levuche
+  admin with `POST /api/staff/kept-pictures` (`{ after, limit, run }`, a
+  dry run without `run: true`), writes the live version over in place;
+  the Worker's cache is keyed by build, so pages show it from the next
+  deploy. Then, and only then, set `PICTURES_FROM_APP_ONLY` to `on` on the
+  sites Worker: `securityHeaders` narrows `img-src` to `'self'`, the app
+  and `data:`. Videos (`media-src`) are unchanged. Older versions keep
+  their addresses, so a rollback to one published before copying shows
+  them from where they were, and blocked with the switch on until the
+  next publish.
 - Every page under `/draft/` and `/showcase/` (a preview's subpages too)
   sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
   with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
   private route goes under one of those prefixes or into `PRIVATE_PATHS`.
+- A creator's page on those links runs sandboxed (`PRIVATE_PAGE_SANDBOX`,
+  no `allow-same-origin`): an origin of its own (`window.origin` is
+  `"null"`), apart from the app's. A draft's pages are sandboxed whole. A
+  showcase's link draws its badge, Claim, Remove and an example's tags on
+  the app's origin, since a form posted from a sandbox comes from origin
+  `null` and `refuseCrossSiteFormPost` refuses it; the page itself is an
+  `<iframe sandbox>` (`SHOWCASE_FRAME` in showcase-view.tsx) of the same
+  address with `?frame=1`, which sends the page alone, sandboxed, with
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
+  `privatePageHeaderRules({ policy, enforced })` writes them: Next.js keeps
+  only the last header of a name, so where the app's CSP is enforced the
+  sandbox is added to it, never sent beside it. Build files send
+  `Access-Control-Allow-Origin: *` (next.config.ts for `next start`,
+  `public/_headers` on Cloudflare), because the sandboxed origin loads
+  fonts in CORS mode. An app form, or anything that needs the person to be
+  signed in, goes outside the frame and never on a draft page. The editor's
+  own preview is drawn in place, in the app's document; giving it a frame
+  of its own needs its own address, a later step.
 - The app's own draft preview (`/draft/[token]`) and showcase
   (`/showcase/[token]`) pages draw blocks in React, not through the Worker,
   so they size pictures before drawing (#1202): `pagePictureSizes(db,

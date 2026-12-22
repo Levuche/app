@@ -35,7 +35,8 @@ export interface TrackedEvent {
  */
 export function outcomeEvent(done: string | undefined): TrackedEvent | null {
   if (!done) return null;
-  const published = /^published-(\d+)$/.exec(done);
+  // A publish that left out a picture it couldn't copy is still one.
+  const published = /^published-(?:left-out-)?(\d+)$/.exec(done);
   if (published)
     return { name: 'published', props: { first: published[1] === '1' } };
   if (/^live-\d+$/.test(done)) return { name: 'rolled_back' };

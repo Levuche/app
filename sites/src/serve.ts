@@ -95,6 +95,11 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
+  /**
+   * "on": pages load pictures only from the app (securityHeaders). Off
+   * until pages published before pictures were copied have their copies.
+   */
+  PICTURES_FROM_APP_ONLY?: string;
   /** Changes with each deploy, so cached pages from an older build aren't used. */
   BUILD_ID?: string;
   /** The app, for links to make a site and to report one. */
@@ -550,7 +555,9 @@ function headers(
   extra: Record<string, string> = {}
 ) {
   const all = new Headers({
-    ...securityHeaders(appUrl(env)),
+    ...securityHeaders(appUrl(env), {
+      ownPictures: env.PICTURES_FROM_APP_ONLY === 'on',
+    }),
     'Content-Type': type,
     ...extra,
   });

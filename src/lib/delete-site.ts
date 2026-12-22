@@ -85,6 +85,7 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM showcase_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM agent_uploads WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM video_covers WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM kept_pictures WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM handles WHERE site_id = ?1').bind(id),
       db
         .prepare(

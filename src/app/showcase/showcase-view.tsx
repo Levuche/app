@@ -74,6 +74,19 @@ export const showcaseMetadata: Metadata = {
   referrer: 'no-referrer',
 };
 
+/**
+ * The showcase page's frame: scripts, links that open a tab and downloads
+ * work in it, and it has an origin of its own (no allow-same-origin), apart
+ * from the app's. A link pressed in it can take the visitor on (top navigation on a press only). The frame's
+ * own response is sandboxed too (src/lib/private-paths.ts), so opened on
+ * its own it's no different.
+ */
+export const SHOWCASE_FRAME = {
+  query: 'frame',
+  sandbox:
+    'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation',
+} as const;
+
 /** A path with the visit's query kept, as a redirect needs it. */
 function withQuery(
   path: string,
@@ -214,11 +227,14 @@ export async function ShowcaseView({
   const blocks = home.blocks.filter(
     (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
   );
-  // Each uploaded picture's size and smaller copies, as on a live page (#1202).
-  const pictures = await pagePictureSizes(await database(), blocks);
-
-  return (
-    <>
+  // The page itself is drawn in a sandboxed frame (SHOWCASE_FRAME), at
+  // this same address with ?frame=1, which sends the page alone. This
+  // view keeps the badge, Claim, Remove and an example's tags, on the app's
+  // own origin, so their forms post as they always have.
+  if (query[SHOWCASE_FRAME.query] === '1') {
+    // Each uploaded picture's size and smaller copies, as live (#1202).
+    const pictures = await pagePictureSizes(await database(), blocks);
+    return (
       <CreatorPage
         blocks={pageBlocks(blocks, undefined, { forVisitors: true, pictures })}
         overlays={pageOverlaySheets(blocks, { forVisitors: true, pictures })}
@@ -233,6 +249,18 @@ export async function ShowcaseView({
             <div aria-hidden className="h-20" />
           </>
         }
+      />
+    );
+  }
+
+  return (
+    <>
+      <iframe
+        src={`${here}?${SHOWCASE_FRAME.query}=1`}
+        sandbox={SHOWCASE_FRAME.sandbox}
+        title={WORDS.frameTitle}
+        data-showcase-frame
+        className="fixed inset-0 block h-dvh w-full border-0 bg-white"
       />
       {/* The bottom of the screen: the badge and its buttons, and under them
           an example's cookie banner, so the banner never covers them. The
