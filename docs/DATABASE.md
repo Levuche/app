@@ -57,7 +57,8 @@ copied in, by their request key ([AGENTS.md](AGENTS.md)), and
 `0017_selling.sql` for selling's records and switches (#186),
 `0018_terms_fee_versions.sql` for the fee kept with a Seller terms consent
 (#198), `0019_video_covers.sql` for the copies of YouTube's covers kept
-at publish (#262), `0020_form_answers.sql` for the answers a form
+at publish (#262), `0058_kept_pictures.sql` for the copies of pictures from
+other sites kept at publish, `0020_form_answers.sql` for the answers a form
 section takes on a live page (C7), `0021_site_fonts.sql` for fonts
 creators upload (C11), `0022_billing_events.sql` for Buildbase's billing
 events and a page's billing hold (#282, [SITES.md](SITES.md#billing-events)),
@@ -154,6 +155,7 @@ message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`):
 | `ops_flags`          | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                 |
 | `selling_switches`   | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                          |
 | `video_covers`       | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                               |
+| `kept_pictures`      | site and address: the copy of a picture from another site a live page shows in its place (kept-pictures.ts)                                                                                           |
 | `link_card_reads`    | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                 |
 | `affiliate_codes`    | signed-in person (Buildbase user id): their active Levuche affiliate code, or none, as read from Buildbase with their own session, and when                                                           |
 | `form_answers`       | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                 |
