@@ -547,7 +547,13 @@ test('the schema gives each setting its most characters, and a longer one is ref
   const faq = (
     await call<{ settings: Property }>(getSectionSchema, { type: 'faq-list' })
   ).settings.properties?.items?.items?.properties;
-  assert.equal(faq?.answer?.maxLength, 2000);
+  // An answer is rich text (app#1151): room for a document's JSON, and its
+  // words held to 2,000.
+  assert.equal(faq?.answer?.maxLength, 60_000);
+  assert.match(
+    faq?.answer?.description ?? '',
+    /At most 2000 characters of words/
+  );
 
   const count = (await homeIds()).length;
   await assert.rejects(
