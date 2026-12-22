@@ -5,8 +5,9 @@
  * lists, an uploaded font and section heading fonts from the old list) and
  * gives a fingerprint of each drawing. old-pages.test.ts compares them with
  * old-pages.snapshot.json, which was drawn by the app before free fonts
- * (Levuche/app dev at the start of the custom fonts work, with @levuche/ui
- * v0.28.0).
+ * (Levuche/app dev on 22 Dec 2026, when the custom fonts branch last took
+ * dev in, with @levuche/ui dev of the same day; first drawn from dev at the
+ * start of the work with v0.28.0).
  *
  * To draw the snapshot again from older code, put this file in that copy
  * of the app and run `node scripts/old-pages-snapshot.ts` there. Only add

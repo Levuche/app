@@ -25,7 +25,7 @@ export const DESIGN_FOLDS = [
   {
     name: 'fonts',
     title: 'Fonts and text size',
-    about: 'For your headings, the rest of your words, and text styles',
+    about: 'Fonts for headings and words, and text styles',
   },
   {
     name: 'movement',
