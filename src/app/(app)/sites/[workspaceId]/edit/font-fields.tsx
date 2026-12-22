@@ -35,6 +35,7 @@ import {
   MAX_FONT_BYTES,
 } from '@/lib/fonts';
 import { megabytes } from '@/lib/pictures';
+import { pageFontWarnings } from '@/lib/style-checks';
 
 /**
  * Sends one font file, once the creator ticked that they may use it on the
@@ -47,6 +48,25 @@ export type UploadFont = (
 ) => Promise<{ ok: SiteFontFace } | { error: string }>;
 
 const legend = 'text-app-body mb-1 p-0 font-semibold';
+
+/**
+ * The line under a font that lacks the page language's letters (ui#471),
+ * written as the editor's other warnings (settings-fields.tsx FieldNote).
+ */
+function ScriptWarning({ id, text }: { id: string; text?: string }) {
+  if (!text) return null;
+  return (
+    <p
+      id={id}
+      data-setting-note="warning"
+      data-font-script-warning=""
+      className="text-app-small text-lv-text m-0"
+    >
+      <strong>Check: </strong>
+      {text}
+    </p>
+  );
+}
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 const SIZES: Record<SiteTextSize, { label: string; hint: string }> = {
@@ -95,6 +115,10 @@ export function FontFields({
   const highlight = designHighlightFont(design);
   const size = designTextSize(design);
   const pair = (one: FontPair) => onDesign(withFontPair(design, one));
+  const scripts = pageFontWarnings(design);
+  const warned = (field: keyof typeof scripts, ...ids: string[]) =>
+    [...ids, ...(scripts[field] ? [`${id}-${field}-script`] : [])].join(' ') ||
+    undefined;
 
   return (
     <fieldset
@@ -116,9 +140,11 @@ export function FontFields({
           used={used}
           emptyLabel="Same as words"
           disabled={readOnly}
+          describedBy={warned('heading')}
           onChange={(choice) => onDesign(withHeadingFont(design, choice))}
           onPair={pair}
         />
+        <ScriptWarning id={`${id}-heading-script`} text={scripts.heading} />
       </div>
       <div className="flex flex-col gap-1" data-font-field="highlight">
         <span className="font-semibold" aria-hidden>
@@ -131,12 +157,13 @@ export function FontFields({
           used={used}
           emptyLabel="Same as headings"
           disabled={readOnly}
-          describedBy={`${id}-highlight-hint`}
+          describedBy={warned('highlight', `${id}-highlight-hint`)}
           onChange={(choice) => onDesign(withHighlightFont(design, choice))}
         />
         <p id={`${id}-highlight-hint`} className={hint}>
           The words you set apart in a heading or title.
         </p>
+        <ScriptWarning id={`${id}-highlight-script`} text={scripts.highlight} />
       </div>
       <div className="flex flex-col gap-1" data-font-field="body">
         <span className="font-semibold" aria-hidden>
@@ -148,7 +175,7 @@ export function FontFields({
           own={own}
           used={used}
           disabled={readOnly}
-          describedBy={`${id}-body-hint`}
+          describedBy={warned('body', `${id}-body-hint`)}
           onChange={(choice) =>
             choice && onDesign(withBodyFont(design, choice))
           }
@@ -158,6 +185,7 @@ export function FontFields({
           Fonts on every device show at once and load nothing. Free fonts load
           from Levuche, up to {MAX_CATALOGUE_FONTS} on a page.
         </p>
+        <ScriptWarning id={`${id}-body-script`} text={scripts.body} />
       </div>
       <fieldset className="m-0 border-0 p-0">
         <legend className="mb-2 p-0 font-semibold">Text size</legend>

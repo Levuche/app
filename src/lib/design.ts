@@ -10,6 +10,7 @@ import {
   contrastRatio,
   firstFontFamily,
   fixContrast,
+  languageDirection,
   fontPreloads,
   headingColorIssue,
   highlightColorIssue,
@@ -1205,6 +1206,14 @@ export function readableOn(background: string): string {
   const dark = contrastRatio('#111111', background) ?? 0;
   return light >= dark ? '#ffffff' : '#111111';
 }
+
+/**
+ * "rtl" for a page in Arabic, Hebrew or another language written right to
+ * left (ui#471), for the live page's <html dir>; undefined for the others,
+ * whose markup stays as it was.
+ */
+export const pageDirection = (design: PageDesign): 'rtl' | undefined =>
+  languageDirection(design.language) === 'rtl' ? 'rtl' : undefined;
 
 /** The live page's `lang` (#252): its language, or English when unset. */
 export const pageLanguage = (design: PageDesign): string =>

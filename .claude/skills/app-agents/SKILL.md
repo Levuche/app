@@ -421,7 +421,9 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   path, section_id and the tool and setting that fix them, `ready` when no
   high or medium is left. It reuses ui's `wordRingShape` and
   `contrastRatio` and design.ts's `headingColorProblem`, never a copy, so
-  it judges a ring or a colour as the page draws it. A new finding goes in
+  it judges a ring or a colour as the page draws it; `font-script` (ui#471)
+  uses ui's `textScripts`, `languageScript` and `missingScripts`, and points
+  `han` at the Japanese fonts. A new finding goes in
   design-check.ts with a test in design-check.test.ts; the prompt and
   instructions name it through `DESIGN_GUIDANCE` (prompts.ts), and
   `prompts.test.ts` checks that every tool it names is served.

@@ -228,3 +228,25 @@ test('a see-through row or button fill is read over the card behind it (app#999)
   );
   assert.equal(button?.setting, 'buttonStyle');
 });
+
+test('a page font without the page language’s letters is warned about (ui#471)', async () => {
+  const { pageFontWarnings, fontScriptWarning } =
+    await import('./style-checks.ts');
+  const { readDesign, withBodyFont, withHeadingFont } =
+    await import('./design.ts');
+  const arabic = readDesign({ language: 'ar' });
+  // Inter has no Arabic letters; Cairo has; a device font can't be checked.
+  const page = withHeadingFont(withBodyFont(arabic, 'g:inter'), 'g:cairo');
+  const found = pageFontWarnings(page);
+  assert.deepEqual(Object.keys(found), ['body']);
+  assert.match(found.body!, /no Arabic letters/);
+  assert.deepEqual(pageFontWarnings(readDesign({ language: 'ar' })), {});
+  // An English page, or a language without a known script, says nothing.
+  assert.deepEqual(
+    pageFontWarnings(withBodyFont(readDesign({}), 'g:inter')),
+    {}
+  );
+  assert.equal(fontScriptWarning('g:inter', 'sw'), null);
+  assert.match(fontScriptWarning('g:inter', 'ja') ?? '', /Japanese/);
+  assert.equal(fontScriptWarning('g:noto-sans-jp', 'ja'), null);
+});

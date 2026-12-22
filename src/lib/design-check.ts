@@ -12,10 +12,16 @@
 // the layout check in e2e and the levuche-ui-review skill.
 import {
   cleanTypeScale,
+  CATALOGUE_SCRIPTS,
   contrastRatio,
+  languageScript,
+  missingScripts,
   parseFontRef,
+  TEXT_SCRIPT_LABELS,
+  textScripts,
   TYPE_ROLES,
   wordRingShape,
+  type TextScript,
 } from '@levuche/ui';
 import {
   designBodyFont,
@@ -341,6 +347,56 @@ function languageFinding(
   return [];
 }
 
+/**
+ * A page font without the letters of the page's words or language
+ * (ui#471): those words show in another font, so the page looks mixed.
+ * Only free fonts can be checked; Latin letters are left to the Latin
+ * check of each font.
+ */
+function fontScriptFindings(
+  design: PageDesign,
+  pages: readonly CheckedPage[]
+): DesignFinding[] {
+  const words = pages
+    .flatMap((page) => page.blocks.flatMap((block) => wordsOf(block.props)))
+    .join(' ');
+  const scripts = new Set<TextScript>(
+    textScripts(words).filter(
+      (script) => script !== 'latin' && script !== 'latin-ext'
+    )
+  );
+  const language = languageScript(pageLanguage(design));
+  if (language) scripts.add(language);
+  if (!scripts.size) return [];
+  const found: DesignFinding[] = [];
+  const fonts: [string, string | null | undefined][] = [
+    ['body_font', designBodyFont(design)],
+    ['heading_font', designHeadingFont(design)],
+    ['highlight_font', designHighlightFont(design)],
+  ];
+  for (const [setting, font] of fonts) {
+    if (!font) continue;
+    const missing = missingScripts(font, [...scripts]);
+    if (!missing.length) continue;
+    const names = missing.map((script) => TEXT_SCRIPT_LABELS[script]);
+    // Japanese fonts draw Chinese characters too.
+    const free = missing
+      .map((script) => (script === 'han' ? 'japanese' : script))
+      .find((script) =>
+        (CATALOGUE_SCRIPTS as readonly string[]).includes(script)
+      );
+    found.push({
+      kind: 'font-script',
+      severity: setting === 'highlight_font' ? 'low' : 'medium',
+      what: `The ${setting.replace('_', ' ')} (${font}) has no ${names.join(' or ')} letters, which the page's words or language use, so those words show in another font.`,
+      fix: free
+        ? `set_design with a ${setting} that has them: list_fonts with script "${free}" lists the free ones.`
+        : `set_design with a ${setting} that has them: no free font does yet, so an uploaded font or one every device has.`,
+    });
+  }
+  return found;
+}
+
 /** Every finding for a site's draft, the worst first. */
 export function checkDesign(input: DesignCheckInput): DesignFinding[] {
   const found: DesignFinding[] = [...colourFindings(input.design)];
@@ -354,6 +410,7 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
       found.push(...contentFindings(block, page.path));
     }
   found.push(...languageFinding(input.design, input.pages));
+  found.push(...fontScriptFindings(input.design, input.pages));
   // The creator's own profiles become the page's sameAs, which ties it to
   // them in search and AI answers (sites/src/structured-data.ts).
   const hasProfiles = input.pages.some((page) =>

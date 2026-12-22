@@ -80,6 +80,7 @@ const {
   PICTURE_COVERS,
   PICTURE_FADES,
   PICTURE_BLURS,
+  pageDirection,
 } = await import('./design.ts');
 const { appUrl } = await import('./site.ts');
 const { designProblems, publishProblems } = await import('./publish.ts');
@@ -1274,4 +1275,12 @@ test('even rows are kept, stay across looks and reach the page', () => {
   assert.equal(withLook(even, 'night').rows, 'even');
   assert.equal(designTheme(even).rows, 'even');
   assert.equal(withRows(even, 'auto').rows, undefined);
+});
+
+test('a right-to-left page language makes the live page read right to left (ui#471)', () => {
+  assert.equal(pageDirection(readDesign({ language: 'ar' })), 'rtl');
+  assert.equal(pageDirection(readDesign({ language: 'he' })), 'rtl');
+  assert.equal(pageDirection(readDesign({ language: 'ur-PK' })), 'rtl');
+  assert.equal(pageDirection(readDesign({ language: 'hi' })), undefined);
+  assert.equal(pageDirection(readDesign({})), undefined);
 });

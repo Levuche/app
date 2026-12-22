@@ -386,6 +386,13 @@ heading and text together. Catalogue `@font-face` rules load only while
 the sheet is open, and rows off screen don't load their font. The logic is
 in `src/lib/font-picker.ts` with tests; every state is in the Fonts part of
 `/controls`.
+Script warnings and right to left (ui#471): `pageFontWarnings` (style-checks.ts)
+puts a "Check:" line under a page font (headings, words set apart, words)
+whose free font lacks the page language's letters, and opens the Fonts
+group. Plain text fields and long text type with `dir="auto"` (links,
+addresses and numbers don't), the rich text editor sets Tiptap's
+`textDirection: 'auto'`, and the live page's `<html>` gets `dir="rtl"`
+from `pageDirection` for a right-to-left language.
 
 Dialogs and toasts (app#841): `Dialog` is `Sheet`, 420 px in the middle
 (`wide` for 560), a bottom sheet on a phone; `side` is the 400 px sheet.

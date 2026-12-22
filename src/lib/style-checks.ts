@@ -15,6 +15,9 @@ import {
   SCHEME_COLORS,
   sectionTextStyleIssues,
   TEXT_PART_LABELS,
+  TEXT_SCRIPT_LABELS,
+  languageScript,
+  missingScripts,
   TYPE_ROLE_LABELS,
   typeScaleIssues,
   type TextPart,
@@ -26,7 +29,10 @@ import {
   type SiteTheme,
 } from '@levuche/ui';
 import {
+  designBodyFont,
   designColors,
+  designHeadingFont,
+  designHighlightFont,
   designScheme,
   designTheme,
   type DesignVersion,
@@ -296,4 +302,45 @@ export function typeScaleWarnings(design: PageDesign): StyleWarning[] {
         ? `${message} (on your page in ${where[0]})`
         : message,
   }));
+}
+
+/**
+ * A line for a page font (headings, words set apart or words) without the
+ * letters the page's language is written in (ui#471), as "This font has no
+ * Arabic letters, …", or null. Only a free font can be checked: a device or
+ * uploaded font's letters aren't known here.
+ */
+export function fontScriptWarning(
+  font: string | null | undefined,
+  language: string | undefined
+): string | null {
+  const script = languageScript(language);
+  if (!font || !script) return null;
+  return missingScripts(font, [script]).length
+    ? `This font has no ${TEXT_SCRIPT_LABELS[script]} letters, so words in your page’s language show in another font.`
+    : null;
+}
+
+/**
+ * The page fonts that lack the page language's letters (ui#471), by field,
+ * for the Fonts group to open on and show under each font.
+ */
+export function pageFontWarnings(
+  design: PageDesign
+): Partial<Record<'heading' | 'highlight' | 'body', string>> {
+  const language = design.language;
+  const found: Partial<Record<'heading' | 'highlight' | 'body', string>> = {};
+  const fonts = {
+    heading: designHeadingFont(design),
+    highlight: designHighlightFont(design),
+    body: designBodyFont(design),
+  };
+  for (const [field, font] of Object.entries(fonts) as [
+    keyof typeof fonts,
+    string | null | undefined,
+  ][]) {
+    const warning = fontScriptWarning(font, language);
+    if (warning) found[field] = warning;
+  }
+  return found;
 }

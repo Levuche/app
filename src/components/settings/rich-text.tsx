@@ -209,6 +209,9 @@ export function RichTextControl({
     // Drawn on the server as an empty box, then filled in the browser.
     immediatelyRender: false,
     editable: !disabled,
+    // Each paragraph and list item finds its own way from its words, so
+    // Arabic and Hebrew type right to left beside English (ui#471).
+    textDirection: 'auto',
     extensions: [
       Document,
       Paragraph,
