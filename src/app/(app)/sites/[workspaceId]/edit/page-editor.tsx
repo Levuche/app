@@ -93,7 +93,9 @@ import {
   type Place,
 } from '@/lib/arrange';
 import {
+  designColors,
   designRows,
+  ownFontNames,
   withCustomCss,
   type DesignVersion,
   type PageDesign,
@@ -493,7 +495,12 @@ export function PageEditor({
   // The free fonts the page uses, for the section font picker's limit
   // (app#1138).
   const pageFonts = useMemo(
-    () => ({ used: pageCatalogueFonts(design, blocks) }),
+    () => ({
+      used: pageCatalogueFonts(design, blocks),
+      // For rich text (app#1151): the page's own fonts and its cards' colour.
+      own: ownFontNames(design),
+      fill: designColors(design).surface ?? designColors(design).bg,
+    }),
     [design, blocks]
   );
   const storeDesign = useDesignSave(workspaceId, initialDesign);

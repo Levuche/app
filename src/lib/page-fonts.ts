@@ -1,6 +1,8 @@
 import {
   catalogueFontsIn,
+  isRichDocText,
   MAX_CATALOGUE_FONTS,
+  richTextFonts,
   sectionTextStyleCatalogueFonts,
 } from '@levuche/ui';
 import {
@@ -33,7 +35,19 @@ export function sectionCatalogueFonts(props: unknown): string[] {
   ]);
   for (const id of sectionTextStyleCatalogueFonts(record.textStyles))
     if (!found.includes(id)) found.push(id);
+  // Fonts its rich text's words use (app#1151), in any field or list item.
+  for (const id of catalogueFontsIn(richTextFontsIn(record)))
+    if (!found.includes(id)) found.push(id);
   return found;
+}
+
+/** The font marks of every rich document in a section's settings. */
+function richTextFontsIn(value: unknown, depth = 0): string[] {
+  if (isRichDocText(value)) return richTextFonts(value);
+  if (depth > 6 || !value || typeof value !== 'object') return [];
+  return Object.values(value).flatMap((item) =>
+    richTextFontsIn(item, depth + 1)
+  );
 }
 
 /** The `family` of every text style in a section's settings, in order. */

@@ -321,6 +321,18 @@ section's `font` and `headingFont` take a device font's list or a reference;
 `add_section` and `update_section` refuse settings that would give a page
 more than 20 free font families.
 
+Rich text (app#1151): a field drawn as rich text (`rich` in ui's settings:
+a text block's `text`, a quote's `quote`, an FAQ answer) takes markdown as
+before, or a rich text document, `{"v":1,"blocks":[…]}`, as JSON text or as
+the object itself (`richDocsAsText` saves it as its JSON). A document adds
+underline (`u`), a highlighter (`hl`), a colour (`#rrggbb`), a font (a
+reference such as `g:lora`, at most 4 in a field) and a size to words, and
+a style (`title`, `subtitle`, `body`, `small`) to a paragraph; the schema
+says so, and its length counts the words, not the JSON (`textLength`). A
+document in any other field, one that can't be read or one with a fifth
+font is refused with the reason. The free fonts a document's words use load
+with the page and count toward its 20 (`sectionCatalogueFonts`).
+
 Words set apart (a section's highlight; `*words*` in a title aren't read, #519) take a
 font (`highlight_font`) and a colour (`highlight_colour`) of their own in
 `set_design`, apart from the headings. The colour must read on the page as

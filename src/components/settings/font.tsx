@@ -12,7 +12,13 @@ import { Segments } from './segments';
  * picker: the free font families the page already uses, so the picker
  * stops at the page's limit (app#1138). Left out, it counts none.
  */
-export type PageFontInfo = { used: readonly string[] };
+export type PageFontInfo = {
+  used: readonly string[];
+  /** The page's own uploaded fonts, by name, for rich text (app#1151). */
+  own?: readonly string[];
+  /** The colour words sit on, for rich text's colour warnings. */
+  fill?: string;
+};
 
 export const PageFonts = createContext<PageFontInfo | null>(null);
 

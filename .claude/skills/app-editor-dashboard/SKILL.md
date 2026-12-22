@@ -1190,7 +1190,12 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `withCustomCss`; kept as typed by `readDesign`, drawn only once ui finds
   nothing to change, by `designTheme`; `designProblems` lists the rest for
   Publish). A section's own custom style is the look's `customCss`
-  (`LOOK_NAMES`, on its More tab). `LongTextControl` hands a `cssScope`
+  (`LOOK_NAMES`, on its More tab). `LongTextControl` hands a `rich` field
+  (ui's settings, app#1151) to `RichTextControl` (`settings/rich-text.tsx`,
+  Tiptap: toolbar of toggles, native selects for line style, size and
+  colour, the font picker for a word's font; saves `editorDocText`, markdown
+  when it says the same, else a rich document, `src/lib/rich-editor-doc.ts`;
+  `PageFonts` gives it `own` fonts and the card `fill` for warnings), and a `cssScope`
   field to `CustomStyleControl` (#729): a code font, typed CSS kept in the
   box until **Apply** (`[data-style-draft]`, Apply and Cancel), checked
   `STYLE_CHECK_PAUSE` ms after typing stops, every ui issue listed by line

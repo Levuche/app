@@ -14,6 +14,8 @@ import {
   blockInfo,
   cleanSellRef,
   fitsSetting,
+  isRichDocText,
+  richTextProblems,
   isAppStoreLink,
   isSafeHref,
   parseRichText,
@@ -43,6 +45,7 @@ import {
   contactKind,
   countWords,
   fitsContact,
+  textLength,
   textLimit,
 } from './field-limits.ts';
 import { contactAdvice, linkLogin } from './full-link.ts';
@@ -811,14 +814,15 @@ export function lengthProblems(type: string, props: unknown): string[] {
   return typedValues([...panel.settings, ...panel.look], props).flatMap(
     ({ field, value, where }) => {
       const limit = textLimit(field);
-      if (limit === undefined || value.length <= limit) return [];
+      const length = textLength(value);
+      if (limit === undefined || length <= limit) return [];
       // Custom style says how far over it is, in ui's words (#728).
       const scope = cssScope(field);
       const over = scope ? styleTooLong(value, scope, limit) : null;
       return [
         over
           ? `${field.label}${where}: ${over}`
-          : `${field.label}${where} is ${countWords(value.length)} characters long. Keep it to ${countWords(limit)}.`,
+          : `${field.label}${where} is ${countWords(length)} characters long. Keep it to ${countWords(limit)}.`,
       ];
     }
   );
@@ -1449,6 +1453,46 @@ export function pictureAddresses(type: string, props: unknown): string[] {
 }
 
 /**
+ * Settings a program sent with a rich text document as an object (app#1151),
+ * with each one in a field drawn as rich text saved as its JSON text, at
+ * the top or in a list's items. Anything else is as it was sent.
+ */
+export function richDocsAsText(
+  type: string,
+  props: Record<string, unknown>
+): Record<string, unknown> {
+  const panel = blockPanel(type);
+  if (!panel) return props;
+  const asText = (field: SettingField | undefined, value: unknown) =>
+    field?.type === 'longText' &&
+    field.rich &&
+    isRecord(value) &&
+    value.v !== undefined
+      ? JSON.stringify(value)
+      : value;
+  const out: Record<string, unknown> = { ...props };
+  for (const field of panel.settings) {
+    const value = out[field.name];
+    if (field.type === 'list' && Array.isArray(value) && field.fields)
+      out[field.name] = value.map((item) =>
+        isRecord(item)
+          ? Object.fromEntries(
+              Object.entries(item).map(([name, part]) => [
+                name,
+                asText(
+                  field.fields?.find((one) => one.name === name),
+                  part
+                ),
+              ])
+            )
+          : item
+      );
+    else if (value !== undefined) out[field.name] = asText(field, value);
+  }
+  return out;
+}
+
+/**
  * What's wrong with settings a program (an AI agent, docs/AGENTS.md) sends,
  * checked strictly, where the editor would keep a half-typed value in the
  * draft: a setting the block doesn't have, a value that doesn't fit its
@@ -1554,6 +1598,21 @@ export function settingsProblems(
           problems.push(
             `“${name}” (${field.label}): “${part.name}” (${part.label}) doesn’t fit: ${hint(part)}`
           );
+      }
+    }
+    // Rich text (app#1151): only where the field draws it, and checked.
+    if (isRichDocText(value)) {
+      const rich = field.type === 'longText' && field.rich;
+      const wrong = rich
+        ? richTextProblems(value)
+        : [
+            'it can’t hold a rich text document. Send plain words (or markdown where the field takes it).',
+          ];
+      if (wrong.length) {
+        problems.push(
+          ...wrong.map((one) => `“${name}” (${field.label}): ${one}`)
+        );
+        continue;
       }
     }
     if (readField(field, value) === undefined)
