@@ -22,6 +22,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                             | checks, buy, publish, the live link to share (Page tab)               |
 | `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                                | **Settings tab**: every setting, one row each, More closed            |
 | `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                          | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/view`                 | `view/{page,view-frame}.tsx`, `lib/page-view.ts`                   | **Preview screen**: draft, live, earlier versions, sizes, go back     |
 | `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                           | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
 | `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`                 | **Start selling** (#187): the five-step checklist, owner agrees       |
 | `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`                  | redirects to Settings `?open=policies`; cards and action live here    |
@@ -900,6 +901,33 @@ so Home still draws when stats can't be read.
 - Not yet: a single pack layout (packs, #32), a shop that sells (#28) and
   per-screen layouts (#9). The agents' `create_site` still uses the default
   layout.
+
+## Preview screen (`/sites/[workspaceId]/view`)
+
+- The draft, the live version and each earlier one, as visitors would see
+  them, for every role (membership). `?show=draft|live|<n>` and
+  `?screen=phone|tablet|desktop` (`readShown`, `readScreen` in
+  `src/lib/page-view.ts`); `store.shown()` reads it: `too-old` for a
+  version past the last ten (KEPT_VERSIONS), `none` when nothing is live
+  or there's no such number.
+- The page is an `<iframe sandbox>` (`VIEW_FRAME_SANDBOX`: scripts and
+  popups, no forms, no same origin, no top navigation) of
+  `/view/<id>/<shown>/<page or policy slug>` (`src/app/view/…`), drawn at
+  390, 820 or 1200 px and scaled down to fit. That address is under
+  `PRIVATE_PATHS`, so it loads no tags, and sends `VIEW_PAGE_SANDBOX`,
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. It still
+  calls `getSite`, so only the page's team can open it.
+- A version draws with `pinnedPolicies` and its own `pinnedSales`, as it
+  would go live again; the draft with `newestPolicies`, the live version's
+  prices and every selling section (`preview: true`), as Publish's look.
+- The picker is a list from 1024 px and a select (`#view-show`, "Show")
+  below it. Its label sits beside the select, not around it: a `<label>`
+  around a `<select>` takes in the option text, so its name isn't "Show".
+- Go back to this version posts `rollbackSite` with `from=view`, which
+  sends the answer back to `viewPath(id, n)`. Ways in: Earlier versions'
+  "Look at your draft and each version" and each row's "Look at it", and
+  Publish's look at the page.
+- A preview link (the sites Worker) never shows this screen or a version.
 
 ## Settings (`/sites/[workspaceId]/settings`)
 

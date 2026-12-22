@@ -69,6 +69,7 @@ import { ownVisitHref } from '@/lib/visit-marks';
 import { BuyForm } from '../buy-form';
 import { GuestSave } from '../guest-save';
 import { PreviewButton } from '@/components/preview-button';
+import { viewPath } from '@/lib/page-view';
 import { PagePreview } from '../page-preview';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
@@ -728,6 +729,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   ? 'Your draft, as it looks on a phone. Visitors see this once you publish.'
                   : 'Your page as visitors see it on a phone.'}
               </p>
+              <a
+                href={viewPath(workspaceId)}
+                data-publish-view
+                className="text-lv-link text-app-small font-semibold underline-offset-4 hover:underline"
+              >
+                See it on a tablet or computer, and earlier versions
+              </a>
             </aside>
           ) : null}
         </div>

@@ -7,7 +7,9 @@ import {
   PRIVATE_PAGE_HEADERS,
   PRIVATE_PAGE_SANDBOX,
   privatePageHeaderRules,
+  VIEW_PAGE_SANDBOX,
 } from './private-paths.ts';
+import { VIEW_FRAME_SANDBOX } from './page-view.ts';
 
 const POLICY =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
@@ -45,6 +47,8 @@ const PRIVATE = [
   '/showcase/name/code',
   '/showcase/abc?frame=1',
   '/showcase/name/code?frame=1',
+  '/view/abc/draft',
+  '/view/abc/12/privacy',
 ];
 
 test('every page of a private link sends the private headers', () => {
@@ -99,6 +103,30 @@ test('a showcase’s badge and forms stay on the app’s origin; its frame may b
       assert.doesNotMatch(value!, /frame-ancestors 'none'/);
     }
   }
+});
+
+test('the Preview screen’s frame: framed by the app alone, its own origin, no forms', () => {
+  assert.equal(VIEW_PAGE_SANDBOX, `sandbox ${VIEW_FRAME_SANDBOX}`);
+  assert.doesNotMatch(VIEW_PAGE_SANDBOX, /allow-same-origin|allow-forms/);
+  for (const enforced of [false, true])
+    for (const address of ['/view/abc/draft', '/view/abc/live/privacy']) {
+      const sent = headersFor(address, enforced);
+      assert.equal(sent['X-Frame-Options'], 'SAMEORIGIN', address);
+      const csp = sent['Content-Security-Policy'] ?? '';
+      assert.ok(csp.includes(VIEW_PAGE_SANDBOX), `${address} ${csp}`);
+      for (const value of [
+        csp,
+        sent['Content-Security-Policy-Report-Only'],
+      ].filter(Boolean)) {
+        assert.match(value!, /frame-ancestors 'self'/);
+        assert.doesNotMatch(value!, /frame-ancestors 'none'/);
+      }
+      if (enforced) assert.ok(csp.startsWith("default-src 'self'"), csp);
+    }
+  // The screen around it is the app's, like any other.
+  const screen = headersFor('/sites/abc/view', true);
+  assert.equal(screen['X-Frame-Options'], 'DENY');
+  assert.equal(screen['Content-Security-Policy'], POLICY);
 });
 
 test('build files load from a sandboxed page', () => {

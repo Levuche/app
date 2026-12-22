@@ -19,6 +19,7 @@ import {
   sweepFiles,
 } from './files.ts';
 import type { FontQueue } from './font-uploads.ts';
+import { usableFontQueue } from './font-queue.ts';
 import { FONT_UPLOADS_PER_HOUR, MAX_FONT_UPLOAD_BYTES } from './fonts.ts';
 
 const {
@@ -365,4 +366,13 @@ test('a font refused for its name is taken away at once, and scrambled outlines 
   const good = await send(testFont('bold-italic.ttf'));
   assert.equal(good?.status, 'done');
   assert.equal(await kept(), 1);
+});
+
+test('FONT_CHECKS=worker checks fonts in the app even with the queue bound', () => {
+  const queue: FontQueue = { send: async () => {} };
+  assert.equal(usableFontQueue(queue, undefined), queue);
+  assert.equal(usableFontQueue(queue, ''), queue);
+  assert.equal(usableFontQueue(queue, 'worker'), null);
+  assert.equal(usableFontQueue(undefined, undefined), null);
+  assert.equal(usableFontQueue(null, 'worker'), null);
 });
