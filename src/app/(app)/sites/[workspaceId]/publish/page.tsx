@@ -68,6 +68,7 @@ import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { BuyForm } from '../buy-form';
 import { GuestSave } from '../guest-save';
+import { PreviewButton } from '@/components/preview-button';
 import { PagePreview } from '../page-preview';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
@@ -302,6 +303,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
           {siteAddress(site.handle)} for everyone to see takes buying it
           {price ? `: ${price}` : ''}.
         </p>
+      )}
+      {/* The free preview, one press away before anything is paid. */}
+      {step === 'confirming' || !editable ? null : (
+        <PreviewButton workspaceId={workspaceId} look="link" />
       )}
       {step === 'confirming' ? null : step === 'cant-check' ? (
         <p className="m-0">
@@ -627,6 +632,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
                         {publishLabel(check, 'Publish')}
                       </PressOnce>
                     </form>
+                  ) : null}
+                  {/* Beside the publish form, never in it. */}
+                  {!mustBuy &&
+                  editable &&
+                  canPublish &&
+                  (site.liveVersion === null || changed) ? (
+                    <PreviewButton workspaceId={workspaceId} look="link" />
                   ) : null}
                 </>
               )}

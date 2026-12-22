@@ -1820,6 +1820,24 @@ export function siteStore(
     },
 
     /**
+     * The private preview link's token, turning the link on first when
+     * it’s off (the Preview button): a link already on keeps its address, so
+     * pressing Preview again never ends a link already shared. Null for a
+     * showcase (#565), whose link stays off, or another workspace's site.
+     */
+    async openPreview(siteId: string): Promise<string | null> {
+      const row = await db
+        .prepare(
+          `UPDATE sites SET preview_token = coalesce(preview_token, ?3)
+           WHERE id = ?2 AND workspace_id = ?1 AND showcase_for IS NULL
+           RETURNING preview_token AS token`
+        )
+        .bind(workspaceId, siteId, newToken())
+        .first<{ token: string }>();
+      return row?.token ?? null;
+    },
+
+    /**
      * Turns the private preview link on (with a new token, so an old link
      * stays dead) or off. Answers the new token, or null.
      */

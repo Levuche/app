@@ -1,4 +1,9 @@
-import { isSafeHref, stateChange, STATE_QUERY } from '@levuche/ui';
+import {
+  isSafeHref,
+  type PageLayouts,
+  stateChange,
+  STATE_QUERY,
+} from '@levuche/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CreatorPage } from '@/components/creator-page';
@@ -98,6 +103,8 @@ export default async function DraftPreview({ params, searchParams }: Props) {
           pictures,
         })}
         frame={home.frame}
+        // The creator's own arrangement on each screen, as live.
+        layouts={home.layouts as PageLayouts}
         theme={pageTheme(readDesign(found.draft.theme), home.blocks)}
         footer={
           <SiteFooter
