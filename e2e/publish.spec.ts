@@ -851,7 +851,7 @@ test('What changed lists each part, and Discard puts back one and keeps the rest
     .getByRole('link', { name: /^See it/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/edit\\?block=`));
-  await expect(page.getByRole('textbox', { name: /^Text/ })).toHaveValue(
+  await expect(page.getByRole('textbox', { name: /^Text/ })).toHaveText(
     'Only a test'
   );
 
@@ -935,7 +935,7 @@ test('a removed section comes back when its line is discarded', async ({
   await expect(page.locator('[data-editor-block="text-block"]')).toHaveCount(1);
   await expect(page.getByLabel(NAME)).toHaveValue('Bring it back, renamed');
   await page.getByRole('button', { name: 'Text', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: /^Text/ })).toHaveValue(
+  await expect(page.getByRole('textbox', { name: /^Text/ })).toHaveText(
     'Fresh bread every Saturday'
   );
 });
