@@ -438,6 +438,14 @@ checkout opens `selling-tax`. The guide says only what the app's own words
 say (`selling-copy.ts`): no fee or price number, no payout date, and none
 of the words selling copy bans; the same test checks that. A new guide
 also joins `GUIDES` in `e2e/help.spec.ts`, in the Help screen's order.
+A new guide is also published outside the app the moment it merges: the
+deploy copies it into Buildbase Docs as a published doc (dev on a merge
+into `dev`, production on the release to `main` when production's copy is
+set to write; see "On levuche.com too" below). So its words are public
+with the release, read on a screen or not. Say so in the pull request, and
+never write that levuche.com's docs have no page for it: `guides/selling`
+was created in the dev docs by the merge of app#1360, whose description
+said the opposite (Dec 2026).
 
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
