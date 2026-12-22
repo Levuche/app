@@ -21,7 +21,10 @@
       "database_id": "1b7f401f-6ef9-4dda-83e7-a7f45f7aaa75",
     },
   ],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "levuche-files" }],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "levuche-files" },
+    { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
+  ],
   // One font at a time; a failed try comes back after 10 seconds.
   "queues": {
     "consumers": [
@@ -57,6 +60,7 @@
       ],
       "r2_buckets": [
         { "binding": "FILES", "bucket_name": "levuche-files-dev" },
+        { "binding": "PUBLIC_FONTS", "bucket_name": "levuche-fonts" },
       ],
       "queues": {
         "consumers": [
