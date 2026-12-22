@@ -978,3 +978,6 @@ production from `main`, since the production environment only takes
 `main`. Its token needs Queues: Edit and Containers: Edit besides Workers
 Scripts: Edit. Deploy the checker before an app whose wrangler.jsonc binds
 the queue, or uploads wait on a checker that isn't there.
+On a computer without the checker (`npm run dev`, the browser tests'
+`e2e/e2e.env`), set `FONT_CHECKS=worker` so the app checks fonts itself;
+deploys leave it unset.
