@@ -4,6 +4,7 @@
  */
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
 import type { PageLayouts } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
@@ -12,13 +13,16 @@ import { isSellingBlock } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import { designTheme, readDesign } from '@/lib/design';
 import {
+  isShowcaseLinkToken,
   leftOutOfShowcase,
   showcaseLinkPath,
   showcaseName,
   SHOWCASE_WORDS as WORDS,
 } from '@/lib/showcase';
+import { showcasePreview } from '@/lib/showcase-card';
 import { showcaseByToken } from '@/lib/showcase-store';
 import { undoable } from '@/lib/showcase-takedowns';
+import { SHARE_PICTURE } from '@/lib/sharing';
 import { site } from '@/lib/site';
 import { database } from '@/lib/sites';
 import { pagePictureSizes } from '@/lib/sized-pictures';
@@ -33,11 +37,12 @@ import { ShowcaseTags } from '@/components/showcase-tags';
 // A private link about someone who hasn't said yes: never indexed, archived
 // or cached, and the token isn't sent on as a referrer when a visitor
 // follows a link on the page. The headers say the same (next.config.ts).
-// The title, line and picture name nobody, so a link preview in a chat says
-// nothing about the creator either: the card is Levuche's own (owner, 12 Dec
-// 2026). No og:url, so the card never repeats the link. No tags, cookie
-// banner or error tracking load here (src/lib/private-paths.ts), except an
-// example's (permanent) tags and banner (ShowcaseTags, 20 Dec 2026).
+// This is the card that names nobody, Levuche's own: for an example, a link
+// that doesn't work and the notices. A showcase made for someone has its
+// own (showcaseLinkMetadata). No og:url, so the card never repeats the
+// link. No tags, cookie banner or error tracking load here
+// (src/lib/private-paths.ts), except an example's (permanent) tags and
+// banner (ShowcaseTags, 20 Dec 2026).
 export const showcaseMetadata: Metadata = {
   title: WORDS.title,
   description: WORDS.card.line,
@@ -72,6 +77,55 @@ export const showcaseMetadata: Metadata = {
   },
   referrer: 'no-referrer',
 };
+
+/** The showcase at a link, read once for the card and the page. */
+const showcaseAt = cache(async (token: string) =>
+  showcaseByToken(await database(), token)
+);
+
+/**
+ * What a showcase link tells a chat app (22 Dec 2026, in place of the
+ * 12 Dec rule that its card name nobody): "A page made for @handle", the
+ * name on the creator's page, and a picture drawn from their photo and name
+ * (showcase-card.ts, card.png/route.tsx), so a direct message reads as made
+ * for them, not as an ad. It stays out of search like the rest. An
+ * example (a permanent showcase), a link that doesn't work and the notices
+ * keep Levuche's card.
+ */
+export async function showcaseLinkMetadata(token: string): Promise<Metadata> {
+  if (!isShowcaseLinkToken(token)) return showcaseMetadata;
+  const found = await showcaseAt(token).catch(() => null);
+  if (!found || found.permanent) return showcaseMetadata;
+  const preview = await showcasePreview(found, token);
+  if (!preview) return showcaseMetadata;
+  const { title, line, pictureAlt } = preview.words;
+  return {
+    ...showcaseMetadata,
+    title,
+    description: line,
+    openGraph: {
+      type: 'website',
+      siteName: site.name,
+      title,
+      description: line,
+      images: [
+        {
+          url: preview.picturePath,
+          width: SHARE_PICTURE.width,
+          height: SHARE_PICTURE.height,
+          type: 'image/png',
+          alt: pictureAlt,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description: line,
+      images: [{ url: preview.picturePath, alt: pictureAlt }],
+    },
+  };
+}
 
 /**
  * The showcase page's frame: scripts, links that open a tab and downloads
@@ -185,7 +239,7 @@ export async function ShowcaseView({
         refused={typeof query.undo === 'string' ? query.undo : undefined}
       />
     );
-  const found = await showcaseByToken(await database(), token);
+  const found = await showcaseAt(token);
   const home = found?.draft.pages.find((page) => page.path === '');
   if (token === 'gone' || !found || !home) {
     if (token === 'gone' && !name) return <Notice {...WORDS.gone} />;

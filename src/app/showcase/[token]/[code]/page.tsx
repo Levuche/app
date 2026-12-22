@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isShowcaseLinkToken } from '@/lib/showcase';
-import { ShowcaseView, showcaseMetadata } from '../../showcase-view';
+import { ShowcaseView, showcaseLinkMetadata } from '../../showcase-view';
 
 // The first part is the page's name on levuche.page (named `token` to
 // share the folder with /showcase/<token>), the second the link's code.
@@ -13,7 +13,10 @@ type Props = {
 // Read on every visit, as /showcase/<token>.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = showcaseMetadata;
+// The card in a chat names the creator it was made for (showcase-view.tsx).
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return showcaseLinkMetadata((await params).code);
+}
 
 /**
  * A showcase at its named link, /showcase/<name>/<code> (owner, 18 Dec
