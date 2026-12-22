@@ -16,7 +16,11 @@ import {
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { KEPT_VERSION_SQL } from './versions-kept.ts';
-import { keptSources, unkeptPictures } from './kept-copies.ts';
+import {
+  keptSources,
+  type LeftOutPictures,
+  unkeptPictures,
+} from './kept-copies.ts';
 import { UI_VERSION } from './ui-version.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
@@ -228,6 +232,12 @@ function withCovers(snapshot: SiteSnapshot, covers: VideoCovers): SiteSnapshot {
 export interface SiteSnapshot {
   theme: Record<string, unknown>;
   pages: PageSnapshot[];
+  /**
+   * What publishing left out because a picture from another site couldn't
+   * be copied, as the draft had it (kept-pictures.ts): read back by
+   * unkeptPictures, so it's never a change to discard. Not drawn.
+   */
+  leftOut?: LeftOutPictures;
   /**
    * The creator's own policy links (#10), as saved: read them with
    * readLegal (src/lib/legal.ts). Versions published before policies came

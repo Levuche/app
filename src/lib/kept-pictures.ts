@@ -23,6 +23,7 @@ import { appUrl } from './site.ts';
 import {
   type KeptPictures,
   keptSources,
+  type LeftOutPictures,
   unkeptPictures,
 } from './kept-copies.ts';
 
@@ -117,16 +118,21 @@ export function swapPictures(
     theme: swappedTheme(snapshot.theme, to),
     pages: snapshot.pages.map((page) => ({
       ...page,
-      blocks: page.blocks.map((block) => {
-        const panel = blockPanel(block.type);
-        if (!panel || !isRecord(block.props)) return block;
-        const props = walk(panel.settings, block.props, (picture) =>
-          swapped(picture, to)
-        );
-        return props === block.props ? block : { ...block, props };
-      }),
+      blocks: page.blocks.map((block) => swappedBlock(block, to)),
     })),
   };
+}
+
+type Block = SiteSnapshot['pages'][number]['blocks'][number];
+
+/** One section with its picture settings swapped by `to`. */
+function swappedBlock(block: Block, to: (src: string) => string | null): Block {
+  const panel = blockPanel(block.type);
+  if (!panel || !isRecord(block.props)) return block;
+  const props = walk(panel.settings, block.props, (picture) =>
+    swapped(picture, to)
+  );
+  return props === block.props ? block : { ...block, props };
 }
 
 /** The pictures on other sites `snapshot` shows, each once. */
@@ -144,16 +150,49 @@ export function outsidePictures(
 
 /**
  * `snapshot` as it goes live: each picture on another site shows its copy
- * in `kept`, or is left out when it has none.
+ * in `kept`, or is left out when it has none. A section or background
+ * with a picture left out keeps its settings as the draft had them in
+ * `leftOut`, so reading the version back as a draft (unkeptPictures) gives
+ * the creator's address again: a picture that couldn't be copied is never
+ * a change to discard.
  */
 export function withKeptPictures(
   snapshot: SiteSnapshot,
   kept: KeptPictures,
   app: string = appUrl
 ): SiteSnapshot {
-  return swapPictures(snapshot, (src) =>
-    isOutsidePicture(src, app) ? (kept[src] ?? null) : src
-  );
+  let missed = false;
+  const to = (src: string) => {
+    if (!isOutsidePicture(src, app)) return src;
+    const copy = kept[src];
+    if (!copy) missed = true;
+    return copy ?? null;
+  };
+  const blocks: Record<string, Record<string, unknown>> = {};
+  const pages = snapshot.pages.map((page) => ({
+    ...page,
+    blocks: page.blocks.map((block) => {
+      missed = false;
+      const next = swappedBlock(block, to);
+      if (missed) blocks[block.id] = block.props;
+      return next;
+    }),
+  }));
+  missed = false;
+  const theme = swappedTheme(snapshot.theme, to);
+  const leftOut: LeftOutPictures = {
+    ...(Object.keys(blocks).length ? { blocks } : {}),
+    ...(missed ? { background: snapshot.theme.background ?? null } : {}),
+  };
+  // A version from before keeps no older record: this one replaces it.
+  const rest = { ...snapshot };
+  delete rest.leftOut;
+  return {
+    ...rest,
+    theme,
+    pages,
+    ...(Object.keys(leftOut).length ? { leftOut } : {}),
+  };
 }
 
 /** Runs `work` over `items`, `limit` at a time. */

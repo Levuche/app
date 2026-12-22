@@ -648,7 +648,10 @@ CSP, and keep it true in the same pull request.
   copy is left out and the outcome is `published-left-out-<n>`, the agent
   answer `pictures_left_out`. The draft keeps the creator's address, and
   `sinceLive` reads copies back (`unkeptPictures`, `keptSources`), so a
-  copy is never a change to discard. Links are never touched, even to the
+  copy is never a change to discard. A section or background with a
+  picture left out keeps its draft settings in the version's `leftOut`
+  (not drawn), which `unkeptPictures` puts back: a left-out picture is no
+  change either, and Discard never clears it from the draft. Links are never touched, even to the
   same address. Pages published before: `keepLivePictures`, by a Levuche
   admin with `POST /api/staff/kept-pictures` (`{ after, limit, run }`, a
   dry run without `run: true`), writes the live version over in place;

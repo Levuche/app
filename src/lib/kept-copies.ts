@@ -12,6 +12,16 @@ import { appUrl } from './site.ts';
 /** Each address given, and the address of its copy. */
 export type KeptPictures = Readonly<Record<string, string>>;
 
+/**
+ * What a version left out because a picture couldn't be copied, as the
+ * draft had it (withKeptPictures): each such section's settings by its id,
+ * and the page's background. Read back by unkeptPictures only.
+ */
+export interface LeftOutPictures {
+  blocks?: Record<string, Record<string, unknown>>;
+  background?: unknown;
+}
+
 /** Each copy this site keeps, by its address: the address it came from. */
 export async function keptSources(
   db: D1Database,
@@ -48,7 +58,8 @@ function unkept(value: unknown, copies: ReadonlyMap<string, string>): unknown {
 
 /**
  * A live version's snapshot as the draft held it: each copy back to the
- * address the creator gave. `copies` is each copy's address and its source.
+ * address the creator gave, and each section or background that had a
+ * picture left out as the draft had it then (`leftOut`). `copies` is each copy's address and its source.
  * A copy's address is its own file's, put there only by publishing, so it
  * goes back wherever it is.
  */
@@ -56,6 +67,33 @@ export function unkeptPictures(
   snapshot: SiteSnapshot,
   copies: ReadonlyMap<string, string>
 ): SiteSnapshot {
-  if (copies.size === 0) return snapshot;
-  return unkept(snapshot, copies) as SiteSnapshot;
+  const { leftOut, ...rest } = snapshot;
+  let restored: SiteSnapshot = rest;
+  if (leftOut) {
+    const blocks = leftOut.blocks ?? {};
+    restored = {
+      ...rest,
+      theme:
+        'background' in leftOut
+          ? withBackground(rest.theme, leftOut.background)
+          : rest.theme,
+      pages: rest.pages.map((page) => ({
+        ...page,
+        blocks: page.blocks.map((block) =>
+          Object.hasOwn(blocks, block.id)
+            ? { ...block, props: blocks[block.id] }
+            : block
+        ),
+      })),
+    };
+  }
+  if (copies.size === 0) return restored;
+  return unkept(restored, copies) as SiteSnapshot;
+}
+
+/** `theme` with `background`, or with none when it's null. */
+function withBackground(theme: Record<string, unknown>, background: unknown) {
+  const rest = { ...theme };
+  delete rest.background;
+  return background == null ? rest : { ...rest, background };
 }
