@@ -36,20 +36,24 @@ ai-train=no` that the website and creator pages' `robots.txt` already
    rules. The Free plan allows one rule per zone, counts by IP only, over
    10 seconds, with a 10-second timeout, and its expression may use Path
    and Verified Bot (Cloudflare, "Rate limiting rules", availability
-   table). Set:
+   table). The zone's one rule may already exist (it did on 21 Dec): edit
+   it to these values rather than adding one. Set:
    - Name: `One address flooding pages`
    - When: `not cf.client.bot` (verified bots, search engines and most
      preview fetchers, are never counted)
    - Rate: 100 requests in 10 seconds from one IP
-   - Then: **Managed Challenge** (a person passes it; a script doesn't),
-     for the 10-second timeout the plan allows
+   - Then: **Block**, for the 10-second timeout the plan allows. Block is
+     the only action the Free plan's dashboard offers for this rule, as
+     the owner found on 21 Dec, though Cloudflare's docs list challenges
+     too.
 
    One person opening pages makes a handful of requests a page, so 100 in
-   10 seconds is far above any person, but a phone network that puts many
-   people behind one address can reach it on a busy page. The challenge,
-   not a block, keeps those people in. Cloudflare answers challenged and
-   blocked requests itself, before the Worker, so they aren't billed as
-   Worker requests.
+   10 seconds is far above any person. A phone network that puts many
+   people behind one address can still reach it on a busy page, and then
+   everyone on that address is blocked for 10 seconds. If Security >
+   Events shows blocks from a phone network rather than from a script,
+   raise the rate. Cloudflare answers blocked requests itself, before the
+   Worker, so they aren't billed as Worker requests.
 
 3. **Bot Fight Mode: not yet.** It challenges "simple bots from cloud
    hosting providers and headless browsers" across the whole zone, and on
@@ -111,7 +115,7 @@ phone and a laptop on different networks:
 5. Sign in to the app and open Billing (Buildbase's webhook still reaches
    the app: a new order shows).
 6. From a laptop, this shows the later requests answered by Cloudflare
-   (403) instead of 200:
+   (429) instead of 200:
 
    ```sh
    for i in $(seq 120); do curl -s -o /dev/null -w "%{http_code}\n" https://<handle>.levuche.page/; done | sort | uniq -c
@@ -127,7 +131,7 @@ for one handle on the staff Growth view, or a creator writing in.
    page's host: the addresses, countries and user agents sending most.
 3. **Slow it.** Change the rate limiting rule to match only that page's
    host (`http.host eq "<handle>.levuche.page"`) and lower the rate to 30
-   in 10 seconds, or set its action to Block. One rule is all the Free
+   in 10 seconds. One rule is all the Free
    plan has, so this takes it off every other page until you put it back.
 4. **Stop it.** If it keeps on, Security > Settings > **I'm Under Attack
    mode** for the zone challenges every visitor to every creator page,
