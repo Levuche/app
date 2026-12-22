@@ -134,7 +134,7 @@ never reads the dashboard's cookie.
 | `get_design`                 | `sites:read`    | The design, each page's layout, sharing words, every choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `list_fonts`                 | `sites:read`    | Every font a page can use: device, free (`g:<id>`, letters, weights, pairs) and the site's own; filter by script, category, source or name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `set_design`                 | `sites:edit`    | Look, light or dark, two colours, fonts for words and headings, text size, page background, page width, space between sections, exact corners, how sections appear, hover, even rows, custom CSS, every section's shadow, card, button and badge look                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `upload_font`                | `sites:edit`    | Keeps a font file (WOFF2, WOFF, TTF or OTF) and adds it to the design's own fonts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `upload_font`                | `sites:edit`    | Checks and keeps a font file (WOFF2, WOFF, TTF or OTF, as data or a public https url) once the creator confirms its licence, says what it holds, and adds it to the design's own fonts; `upload_id` finishes one still being checked                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `set_page_layout`            | `sites:edit`    | A page beside (profile column) or in one column                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `arrange_sections`           | `sites:edit`    | Where a page's sections sit on one screen's 10-column grid, fitted to each kind's sizes; null starts over. Answers `rows` and, on even rows, that screen's `tile_shapes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `set_sharing`                | `sites:edit`    | Sharing title and description, link tagging, sharing picture, bar colour, icon                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -293,16 +293,24 @@ sent twice after a dropped connection keeps one copy. A picture nothing
 uses is swept on the next publish once it's an hour old, as an upload from
 the editor is.
 
-`upload_font` (`src/lib/agent/design-tools.ts`, C11) keeps a font file the
-agent sends as base64 `data`, with its `name`, `weight` (100 to 900, or
-`variable`) and `italic`. `keepFont` reads the kind of file from its first
-bytes (WOFF2, WOFF, TTF or OTF), takes at most 2 MB and 16 files a site,
-within the site's 100 MB, and keeps it in R2 under `fonts/<id>` with a
-`site_fonts` row (migration 0021). The face goes in the draft design's
-`fonts`, at most 8; one for the same name, weight and style replaces the old
-one, so a call sent twice keeps one face. `set_design` then picks it by name
-as `body_font`, `heading_font` or `highlight_font`, as it picks a font
-from `font_list`. A font nothing uses is swept as a picture is.
+`upload_font` (`src/lib/agent/design-tools.ts`, C11, app#1149) goes the
+editor's upload way (app#1144): the agent sends `licence_confirmed: true`
+(the creator's word that they may use it on web pages) and the file as
+base64 `data` or a public https `url` (`fetchLinkFile`, at most 10 MB,
+counted by `LINK_LIMITER`), with `name`, `weight` and `italic` only to set
+them over what the file says. `startFontUpload` counts it against the
+site's 30 uploads an hour and its room, `receiveFontUpload` puts it under
+`font-uploads/<id>`, and `finishFontUpload` checks it on the `FONT_QUEUE`
+checker when bound (the answer is `status: checking`, and `upload_id`
+alone finishes it later) or right away. Once `done`, the face goes in the
+draft design's `fonts` with `withOwnFont` (one for the same name, weight and
+style replaces the old one), and the answer gives what the file holds
+(`found`: family, style, weights, italic, letters, axes). A refusal comes
+back with its reason in words (`FONT_REFUSED`). `keepFont` keeps at most
+2 MB, 20 families and 80 files a site, within the site's 100 MB. `set_design`
+then picks it by name as `body_font`, `heading_font` or `highlight_font`,
+as it picks a font from `font_list`. A font nothing uses is swept as a
+picture is.
 
 Free fonts (app#1138) come from the catalogue Levuche serves itself
 (`docs/FONTS.md`): `get_design` lists them in `catalogue_fonts` as `g:<id>`
