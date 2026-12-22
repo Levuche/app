@@ -2484,7 +2484,9 @@ They scroll together: `ScrollTogether` in the frame posts
 `BeforeAfter` passes one frame's share to the other, matched by
 `event.source`. Only a number crosses (`readScrollMessage` clamps it,
 `src/lib/page-view.ts`). Below `sm` a "Before or after" switch shows one at
-a time. With nothing live yet the heading is "Your page" and only the draft
+a time; the other stays laid out under it, `invisible` and `absolute`, never
+`display: none`, so it keeps scrolling with the one shown (a hidden frame has no
+height to scroll, and a switch can beat the last scroll message). With nothing live yet the heading is "Your page" and only the draft
 shows. The words are inside frames: reach them with
 `frameLocator('[data-after] iframe')`, never `page`.
 `publishProblems(draft, kept)`

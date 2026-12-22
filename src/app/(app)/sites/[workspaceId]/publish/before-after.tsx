@@ -42,15 +42,11 @@ export function BeforeAfter({
     after: null,
   });
 
-  // How far down the last scroll went, for a side shown after it.
-  const lastShare = useRef(0);
-
   // One frame scrolled: the other goes the same share of the way down.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const share = readScrollMessage(event.data, SCROLLED);
       if (share === null) return;
-      lastShare.current = share;
       const { before: left, after: right } = frames.current;
       const other =
         event.source === left?.contentWindow
@@ -65,15 +61,6 @@ export function BeforeAfter({
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
-
-  // On a phone the hidden side can't scroll: it catches up when shown.
-  const show = (next: Side) => {
-    setSide(next);
-    frames.current[next]?.contentWindow?.postMessage(
-      { type: SCROLL_TO, share: lastShare.current },
-      '*'
-    );
-  };
 
   const width = VIEW_SCREENS[screen].width;
   const both = before !== null;
@@ -95,7 +82,7 @@ export function BeforeAfter({
           <SegmentedControl
             label="Before or after"
             value={side}
-            onChange={show}
+            onChange={setSide}
             options={[
               { value: 'before', label: 'Before' },
               { value: 'after', label: 'After' },
@@ -104,7 +91,7 @@ export function BeforeAfter({
           />
         ) : null}
       </div>
-      <div className={both ? 'grid gap-3 sm:grid-cols-2' : 'grid'}>
+      <div className={both ? 'relative grid gap-3 sm:grid-cols-2' : 'grid'}>
         {both ? (
           <Pane
             label={beforeLabel}
@@ -159,7 +146,13 @@ function Pane({
   return (
     <figure
       {...data}
-      className={`m-0 flex min-w-0 flex-col gap-2 ${hidden ? 'max-sm:hidden' : ''}`}
+      // Hidden but still laid out, under the one shown, so it keeps
+      // scrolling with it and is at the same place when switched to.
+      className={`m-0 flex min-w-0 flex-col gap-2 ${
+        hidden
+          ? 'max-sm:pointer-events-none max-sm:invisible max-sm:absolute max-sm:inset-x-0 max-sm:top-0'
+          : ''
+      }`}
     >
       <figcaption className="text-app-label text-lv-text font-semibold">
         {label}

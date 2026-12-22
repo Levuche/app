@@ -322,7 +322,7 @@ test('Publish shows the live version beside the draft, scrolling together', asyn
     .click();
 
   // Scroll one half way down: the other goes half way down too. On a
-  // phone the other is shown with the switch, at the same place.
+  // phone the other, hidden, keeps up, and is there when switched to.
   const frameOf = async (side: 'before' | 'after') =>
     (await look
       .locator(`[data-${side}] iframe`)
