@@ -1,0 +1,128 @@
+# Selling from your page
+
+Sell a download, take tips or give a file away from your Levuche page.
+You're the seller: taxes, refunds and disputes are yours, and Levuche
+takes a small fee on each sale, only when you sell. Everything about
+selling is under **Selling** in your page's menu.
+
+## Before your page can sell
+
+**Start selling** lists the steps, and ticks each one as it's done:
+
+1. **Buy your page.** Selling opens once your page is bought.
+2. **Agree to the Seller terms.** You need to be 18 or over. The step
+   shows what Levuche's fee comes to on an example sale before you agree.
+3. **Set up payments with Stripe.** Stripe checks who you are and where
+   to send your money. It takes about 5 to 10 minutes, and you can leave
+   and come back.
+4. **Add your Terms, Refund and Privacy policies.** Buyers read these
+   before they pay. See [Policies](policies.md).
+5. **Add your first product.**
+
+Only the page's owner can agree to the Seller terms and set up payments.
+A screen that needs a page that sells says what's left until then, with
+**Continue setup**.
+
+## Overview
+
+How your page is selling: your figures, and your latest orders with
+**See all orders**. While something is still to set up, it's listed here
+under **Still to set up**, and each line opens **Start selling**.
+
+## Products
+
+What your page sells. **New product** makes a download sold for a price.
+Where your page offers them, **New free download** and **New tip** make
+the other two kinds; a product can't switch kinds later. See
+[Free downloads](free-downloads.md) for giving a file away.
+
+Open a product to change it. Its price is set here, and your page always
+shows that price.
+
+- **Draft** means it's saved and not on sale.
+- **On sale** means it's published: a section of your page can sell it.
+- **Not on your page** means no section shows it yet.
+
+The toast after a change says what happened: **Saved** when only its
+details changed, or its new status, such as **On sale**.
+
+### A download's files
+
+Save the product first, then add its files in the same sheet. Upload the
+files, then publish them. Buyers get the files you publish on their order
+page, and every later version you publish too. A file you just uploaded
+shows once it has been checked; the screen looks again by itself.
+
+## Put a product on sale on your page
+
+A product reaches buyers through a section of your page.
+
+1. In the editor, choose **Add a section**, then **Featured product** or
+   **Product in a list** for a download, **Free download** for a free
+   one, or **Tip jar** for tips.
+2. Open the section and pick your product. If it's still a draft,
+   publish it in **Selling**, under **Products**, first.
+3. Read the card under it. **How the price splits** shows what the buyer
+   pays, Levuche's fee, about what Stripe's card fee is and about what
+   you get.
+4. Tick **I confirm the above** and choose **Put on sale**. The card then
+   says **Goes on sale when you publish**.
+5. [Publish](publishing.md) your page.
+
+**See what buyers see** walks through the section, the checkout summary
+and the order page as a buyer meets them. Changing the product or its
+price asks you to confirm again: the card says **Confirm new price**.
+
+The page's owner or an admin picks the product and puts it on sale.
+
+## Orders and refunds
+
+**Orders** lists everything bought from your page. Find an order by
+buyer, email, order number, product or date, and press its row to open
+it. **Download CSV** saves the orders the search shows.
+
+An order shows what was bought, where the receipt went, and the money:
+what the buyer paid, Levuche's fee, and what you get before Stripe's
+fees.
+
+To refund, open the order and choose **Refund**. It sends the money back
+to the buyer's card, their downloads from that order stop working, and
+it can't be undone. Only the owner and admins can refund.
+
+## Payouts
+
+**Payouts** shows your balance and every payout to your bank account.
+The line at the top says whether your page can sell and whether payouts
+are on. If payouts aren't on yet, choose **Check your bank account**.
+
+**Bank account** holds your payments account's details and the bank
+account your payouts go to, and **Documents** has its tax forms and
+statements to download. Only the page's owner sees those two.
+
+## Seller details
+
+How buyers reach you, and the details on the invoice they download. The
+contact email shows at checkout and on the order page, and a page that
+sells can't be published without it.
+
+For the taxes on your sales, see [Taxes when you sell](selling-tax.md).
+
+## If something goes wrong
+
+- **A screen says it can't check selling right now.** Nothing is lost.
+  Try again in a minute.
+- **Publish lists something to fix.** Each line opens the place that
+  fixes it: a section that isn't confirmed, a price that changed, a
+  product that's no longer on sale, a missing policy or contact email.
+- **A section says its product isn't published any more, or has no
+  price.** Publish the product again under **Selling**, **Products**, or
+  pick another.
+- **A file you uploaded doesn't show.** It shows once it has been
+  checked. Choose **Refresh files** if it's been a while.
+- **A refund didn't go through.** The order says why when it can. Try
+  again in a moment.
+- **An order says refunds are made by Levuche.** Write to us if the buyer
+  needs one.
+- **You can't see Selling, or can't change a product.** Only the owner
+  and admins see sales and change products. See
+  [Working as a team](team.md).

@@ -18,6 +18,7 @@ const GUIDES = [
   'Your brand',
   'Publishing your page',
   'Your policies',
+  'Selling from your page',
   'Taxes when you sell',
   'Free downloads',
   'Short links and QR codes',

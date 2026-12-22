@@ -15,17 +15,29 @@ import type { GuideSlug } from '@/lib/help-guides';
  */
 export function GuideLink({
   guide,
+  place,
   className,
 }: {
   guide: GuideSlug;
+  /**
+   * A heading's id in the guide, to open it at this screen's part
+   * (app#1040). Without one, or if the guide has no such heading, the
+   * guide opens at its top.
+   */
+  place?: string;
   className?: string;
 }) {
   const help = useHelpPanel();
   const found = help?.guides.find((one) => one.slug === guide);
   if (!found) return null;
+  const at =
+    place &&
+    found.blocks.some((block) => block.type === 'heading' && block.id === place)
+      ? place
+      : undefined;
   return (
     <Link
-      href={`/help/${found.slug}`}
+      href={`/help/${found.slug}${at ? `#${at}` : ''}`}
       aria-label={`Help: ${found.title}`}
       aria-haspopup="dialog"
       data-guide-link={found.slug}
@@ -40,7 +52,7 @@ export function GuideLink({
         )
           return;
         event.preventDefault();
-        help?.openHelp(found.slug, event.currentTarget);
+        help?.openHelp(found.slug, event.currentTarget, at);
       }}
     >
       <HelpIcon />
