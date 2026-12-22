@@ -16,6 +16,11 @@ import { buildbase } from '@/lib/buildbase-config';
  * Never on a showcase made for a creator who hasn't said yes: its link is
  * private, and a tag would send it on (showcase-view.tsx mounts this only
  * when the showcase is permanent).
+ *
+ * The cookie banner takes its own place here, at the foot of the stack
+ * showcase-view.tsx keeps at the bottom of the screen: fixed over the page
+ * as elsewhere, it hid "Make a page like this" on a phone until it was
+ * answered (22 Dec 2026).
  */
 export function ShowcaseTags() {
   if (!/^[0-9a-f]{24}$/i.test(buildbase.orgId) || !buildbase.clientId)
@@ -27,7 +32,7 @@ export function ShowcaseTags() {
       environment={buildbase.environment}
       clientId={buildbase.clientId}
     >
-      <ConsentBanner />
+      <ConsentBanner fixed={false} />
     </BuildBaseTracking>
   );
 }
