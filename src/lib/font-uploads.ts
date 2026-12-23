@@ -24,6 +24,7 @@ import {
   keepFont,
   type KeepFontResult,
   newToken,
+  removeFont,
   sha256,
   storageUsed,
 } from './files.ts';
@@ -48,12 +49,15 @@ export interface FontChoices {
 }
 
 export type StartFontUploadResult =
-  { id: string; token: string } | { error: 'too-big' | 'busy' | 'full' };
+  | { id: string; token: string }
+  | { error: 'empty' | 'too-big' | 'bad-name' | 'busy' | 'full' };
 
 /**
  * Starts an upload of a font of `bytes` for a site, by someone who ticked
  * that they may use it on the web: if it's no bigger than
- * MAX_FONT_UPLOAD_BYTES, the site has started fewer than
+ * MAX_FONT_UPLOAD_BYTES, a name typed for it is one a page can use
+ * (cleanFontName: a name that isn't is refused here, never dropped for the
+ * file's own without a word), the site has started fewer than
  * FONT_UPLOADS_PER_HOUR in the last hour, and it has room. Only the token's
  * hash is kept.
  */
@@ -62,8 +66,11 @@ export async function startFontUpload(
   upload: { siteId: string; by: string; bytes: unknown } & FontChoices
 ): Promise<StartFontUploadResult> {
   const bytes = Number(upload.bytes);
-  if (!Number.isInteger(bytes) || bytes <= 0 || bytes > MAX_FONT_UPLOAD_BYTES)
+  if (bytes === 0) return { error: 'empty' };
+  if (!Number.isInteger(bytes) || bytes < 0 || bytes > MAX_FONT_UPLOAD_BYTES)
     return { error: 'too-big' };
+  const typed = typeof upload.name === 'string' ? upload.name.trim() : '';
+  if (typed && !cleanFontName(typed)) return { error: 'bad-name' };
   const recent = await db
     .prepare(
       'SELECT COUNT(*) AS n FROM font_uploads WHERE site_id = ?1 AND created_at > ?2'
@@ -304,7 +311,11 @@ export async function processFontUpload(
     );
   const { info } = kept.font;
   const family = cleanFontName(row.name) ?? cleanFontName(info.family);
-  if (!family) return refuseFontUpload(db, id, 'no-name');
+  if (!family) {
+    // Nothing will name this file, so it goes now, not at the next sweep.
+    await removeFont(db, bucket, kept.font.id);
+    return refuseFontUpload(db, id, 'no-name');
+  }
   const face = fontFace({
     id: kept.font.id,
     format: kept.font.format,

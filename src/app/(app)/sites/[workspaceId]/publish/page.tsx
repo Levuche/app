@@ -712,11 +712,24 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 </a>
               </div>
               <p className="text-lv-text-2 text-app-small m-0">
-                {site.liveVersion === null
-                  ? 'Nothing is live yet, so there’s no before: this is your page once you publish.'
-                  : changed
-                    ? `What visitors see now, version ${site.liveVersion}, beside your draft. They scroll together.`
-                    : `Nothing has changed since version ${site.liveVersion}, the one visitors see.`}
+                {site.liveVersion === null ? (
+                  'Nothing is live yet, so there’s no before: this is your page once you publish.'
+                ) : changed ? (
+                  // Side by side from sm; below it, one at a time with
+                  // the Before / After switch (before-after.tsx).
+                  <>
+                    <span data-side-by-side className="max-sm:hidden">
+                      What visitors see now, version {site.liveVersion}, beside
+                      your draft. They scroll together.
+                    </span>
+                    <span data-one-at-a-time className="sm:hidden">
+                      Switch between what visitors see now, version{' '}
+                      {site.liveVersion}, and your draft.
+                    </span>
+                  </>
+                ) : (
+                  `Nothing has changed since version ${site.liveVersion}, the one visitors see.`
+                )}
               </p>
               <BeforeAfter
                 before={

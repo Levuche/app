@@ -27,10 +27,10 @@ import {
   withFontPair,
   withHeadingFont,
   withHighlightFont,
-  withOwnFont,
   withoutOwnFont,
   withTextSize,
 } from '@/lib/design';
+import { addFontFiles, fontBatchWords } from '@/lib/font-batch';
 import {
   FONT_ACCEPT,
   FONT_WEIGHTS,
@@ -305,34 +305,26 @@ function OwnFonts({
     setMessage(undefined);
     // Several files are one family's weights and styles, so each keeps what
     // it says about itself; only the name, if typed, is the same for all.
+    // Each file goes by itself: one that's refused doesn't stop the rest
+    // (font-batch.ts), and the message says which were added and which not.
     const one = chosen.length === 1;
-    let next = design;
-    const added: string[] = [];
-    for (const each of chosen) {
-      const result = await upload(each, {
-        name,
-        ...(one && weight !== 'file' ? { weight } : {}),
-        ...(one && style !== 'file' ? { italic: style === 'italic' } : {}),
-      }).catch(() => ({ error: 'The font couldn’t be sent. Try again.' }));
-      if ('error' in result) {
-        setBusy(false);
-        if (added.length) onDesign(next);
-        setMessage({
-          error: true,
-          text: one ? result.error : `${each.name}: ${result.error}`,
-        });
-        return;
-      }
-      next = withOwnFont(next, result.ok);
-      added.push(`${result.ok.family} ${weightName(result.ok)}`);
-    }
+    const batch = await addFontFiles(
+      design,
+      chosen,
+      (each) =>
+        upload(each, {
+          name,
+          ...(one && weight !== 'file' ? { weight } : {}),
+          ...(one && style !== 'file' ? { italic: style === 'italic' } : {}),
+        }),
+      (face) => `${face.family} ${weightName(face)}`
+    );
     setBusy(false);
-    onDesign(next);
-    if (file.current) file.current.value = '';
-    setMessage({
-      error: false,
-      text: `${added.join(', ')} ${added.length === 1 ? 'is' : 'are'} added. Pick ${added.length === 1 ? 'it' : 'them'} for headings or words above.`,
-    });
+    if (batch.added.length) onDesign(batch.design);
+    // Every file has had its turn, so the list starts empty again: sending
+    // it twice would add the kept ones a second time.
+    if (file.current && (batch.added.length || !one)) file.current.value = '';
+    setMessage(fontBatchWords(batch));
   };
 
   return (

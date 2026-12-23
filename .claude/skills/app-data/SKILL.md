@@ -361,6 +361,34 @@ answers 301. The editor polls `GET
 The old raw-bytes `POST /api/sites/<ws>/fonts` still works. The name is
 checked by ui's `isSafeFontFamily`; the face goes into `sites.theme.fonts`.
 
+What the Dec 2026 stress test changed (`font-uploads.ts`, `font-meta.ts`,
+`font-batch.ts`):
+
+- `startFontUpload` answers `empty` for a file of no bytes and `bad-name`
+  for a typed name `cleanFontName` won't take. Before, such a name was
+  dropped without a word and the file's own name used. Neither starts a
+  row, so neither counts against the hour.
+- `readFontInfo` walks a TrueType font's outlines (`checkOutlines`: `loca`
+  in order and inside `glyf`, each glyph's contours, flags and parts
+  inside its bytes; for WOFF2 the packed glyf table's streams and counts).
+  A file with every table in place and scrambled shapes is `broken`. It is
+  a sanity check for when the container isn't asked (no `FONT_QUEUE`, or
+  three failed tries), not OTS. CFF outlines aren't walked.
+- A font refused as `no-name` after `keepFont` is taken away at once
+  (`removeFont`), not at the next sweep.
+- Names keep the marks that join letters (`\p{M}`: Hindi vowel signs, an
+  accent typed apart) and are put together with NFC, in `tidyName` and
+  `cleanFontName`; ui's `isSafeFontFamily` and `isSafeFont` take them.
+- The Design tab sends several files one by one through `addFontFiles`: a
+  refused file no longer stops the ones after it, and `fontBatchWords`
+  says which were added and why the others weren't.
+- Leftovers are by design, not leaks: `sweepFiles` (run when an upload
+  starts and on publish) removes a font no draft, kept version, report or
+  discarded draft names once it's an hour old, and a `font_uploads` row
+  with any `font-uploads/<id>` file after a day. A presigned address can
+  be used again within its ten minutes, after `finish`; the file it leaves
+  goes with that row.
+
 The checker Worker (`fonts-checker/src/worker.ts`) reads the same D1 and
 `FILES` bucket, imports `processFontUpload` and `refuseFontUpload` from
 `src/lib`, and keeps a font as sent (the app's own checks) after

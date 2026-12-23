@@ -245,7 +245,9 @@ test('a page starts at most FONT_UPLOADS_PER_HOUR uploads an hour, of up to 10 M
   assert.deepEqual(await start(MAX_FONT_UPLOAD_BYTES + 1), {
     error: 'too-big',
   });
-  assert.deepEqual(await start(0), { error: 'too-big' });
+  // An empty file is said to be empty, not too big.
+  assert.deepEqual(await start(0), { error: 'empty' });
+  assert.deepEqual(await start(-1), { error: 'too-big' });
   assert.ok('id' in (await start(MAX_FONT_UPLOAD_BYTES)));
   for (let n = 1; n < FONT_UPLOADS_PER_HOUR; n++)
     assert.ok('id' in (await start(100)));
@@ -274,6 +276,96 @@ test('a page starts at most FONT_UPLOADS_PER_HOUR uploads an hour, of up to 10 M
     .first<{ n: number }>();
   assert.equal(left?.n, 1);
   assert.equal(objects.has(fontUploadKey(old!.id)), false);
+});
+
+test('a typed name a page can’t use is refused at the start, never dropped for the file’s own', async () => {
+  const site = await newSite('font-upload-names');
+  const start = (name: string | undefined) =>
+    startFontUpload(db, { siteId: site.id, by: 'creator-1', bytes: 100, name });
+  for (const name of [
+    '<b>x</b>',
+    'Inter"}body{display:none',
+    'A'.repeat(41),
+    'Inter, serif',
+    '-Inter',
+  ])
+    assert.deepEqual(await start(name), { error: 'bad-name' }, name);
+  // Nothing was started for them, so they don't count against the hour.
+  const { n } = (await db
+    .prepare('SELECT COUNT(*) AS n FROM font_uploads WHERE site_id = ?1')
+    .bind(site.id)
+    .first<{ n: number }>())!;
+  assert.equal(n, 0);
+  // No name, or only spaces, means the file's own; names in any script do.
+  for (const name of [
+    undefined,
+    '',
+    '   ',
+    'Inter Tight',
+    'Größe 字体',
+    'नोटो सान्स',
+  ])
+    assert.ok('id' in (await start(name)), String(name));
+});
+
+test('a font refused for its name is taken away at once, and scrambled outlines are refused', async () => {
+  const site = await newSite('font-upload-tidy');
+  const { bucket, objects } = memoryBucket();
+  const send = async (font: Uint8Array) => {
+    const started = await startFontUpload(db, {
+      siteId: site.id,
+      by: 'creator-1',
+      bytes: font.length,
+    });
+    assert.ok('token' in started);
+    const received = await receiveFontUpload(db, bucket, started.token, font);
+    assert.ok('id' in received);
+    return finishFontUpload(db, bucket, received);
+  };
+  const kept = async () =>
+    (await db
+      .prepare('SELECT COUNT(*) AS n FROM site_fonts WHERE site_id = ?1')
+      .bind(site.id)
+      .first<{ n: number }>())!.n;
+  const table = (font: Uint8Array, tag: string) => {
+    const view = new DataView(font.buffer);
+    for (let i = 0; i < view.getUint16(4); i++) {
+      const at = 12 + i * 16;
+      if (String.fromCharCode(...font.subarray(at, at + 4)) === tag)
+        return {
+          offset: view.getUint32(at + 8),
+          length: view.getUint32(at + 12),
+        };
+    }
+    throw new Error(`no ${tag} table`);
+  };
+  // A file whose name table holds no family: nothing can name it, so the
+  // kept copy goes at once and not at the next sweep.
+  const nameless = testFont('bold-italic.ttf');
+  const names = table(nameless, 'name');
+  const view = new DataView(nameless.buffer);
+  for (let r = 0; r < view.getUint16(names.offset + 2); r++)
+    view.setUint16(names.offset + 6 + r * 12 + 6, 250);
+  const refused = await send(nameless);
+  assert.equal(refused?.status, 'refused');
+  assert.ok(refused?.status === 'refused');
+  assert.equal(refused.reason, 'no-name');
+  assert.equal(await kept(), 0);
+  assert.deepEqual([...objects.keys()], []);
+  // Every table in place, the outlines overwritten: refused as broken.
+  const scrambled = testFont('bold-italic.ttf');
+  const glyf = table(scrambled, 'glyf');
+  for (let at = glyf.offset + 16; at < glyf.offset + glyf.length - 16; at += 3)
+    scrambled[at] ^= 0xa5;
+  const broken = await send(scrambled);
+  assert.ok(broken?.status === 'refused');
+  assert.equal(broken.reason, 'broken');
+  assert.equal(await kept(), 0);
+  assert.deepEqual([...objects.keys()], []);
+  // The same file untouched is kept.
+  const good = await send(testFont('bold-italic.ttf'));
+  assert.equal(good?.status, 'done');
+  assert.equal(await kept(), 1);
 });
 
 test('FONT_CHECKS=worker checks fonts in the app even with the queue bound', () => {
