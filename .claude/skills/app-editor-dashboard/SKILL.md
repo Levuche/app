@@ -133,11 +133,36 @@ It draws the example's own links and buttons, so never put it inside a
 link or button: it sits beside one whose `after:absolute after:inset-0`
 covers the card, and tests find cards with `getByRole`, which skips it.
 
+**Heavy parts load when they're needed.** `onDemand`
+(`src/components/on-demand.tsx`) draws a waiting state until a part's code
+has come, draws it at once when `load()` fetched it ahead, and says so in
+its own place when the download fails, so nothing typed around it is lost.
+On it: the rich text editor (`RichText` in `settings/long-text.tsx`, 141 KB
+zipped; an open section loads it once the browser is idle), an idea's sheet
+on the overview (`idea-sheet.tsx`; `idea-cards.tsx` gets only names, picked
+on the server) and `ExampleThumb`'s drawing (`example-drawing.tsx`). Import
+those files only through it: `src/lib/browser-code.test.ts` walks what each
+screen imports and fails on a plain import, and on browser code that
+reaches `lib/files.ts` (ask `isFileId` from `lib/file-id.ts`). Not worth
+splitting when measured (Dec 2026): the arrange board, Ask an AI agent, the
+font picker and the Design tab, 3 to 11 KB zipped each. To see a screen's
+size, run `npm run e2e:build` and add up its `entryJSFiles` in
+`.next/server/app/**/page_client-reference-manifest.js`.
+
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-canvas text-lv-text`.
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
   screens) is `components/levuche-logo.tsx`, never the word typed alone
   (`levuche-brand`).
+- Loading: from 300 ms after a link with `<LinkPending />` is pressed, the
+  shell shows a grey outline (`components/screen-area.tsx`,
+  `[data-screen-loading]`) in place of the old screen, until the new one is
+  ready; `src/lib/opening.ts` carries it from the link to the shell. Don't
+  add a `loading.tsx` or a `<Suspense>` around a whole screen for this: it
+  also cuts the first screen of a visit in two parts, React drew that one
+  twice for a moment and lost a press made in it, and a `notFound()` or
+  `redirect()` below it is no longer a real 404 or 307. A new link to a
+  screen that takes a while gets a `<LinkPending />` inside.
 - The app shell (app#839, `components/app-shell/`): `(app)/layout.tsx`
   holds the help panel only; `(app)/(main)/layout.tsx` (Your pages, Make
   a page, AI agents, Affiliate program, the team's screens) and
@@ -167,6 +192,12 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   `src/app/layout.tsx`. `web-manifest.test.ts` checks every listed icon is
   there at its size; `e2e/app.spec.ts` reads it signed out. No service
   worker: the app doesn't work offline and says nothing that suggests it.
+- The sign-in screen's line under its heading is `SIGN_IN_LEAD` in
+  `src/lib/sign-in-words.ts` (#691): building is free and paying comes at
+  publish. It names no price, since a page's price is set in Buildbase.
+  The home page as Markdown (`agent-discovery.ts`) writes the same words
+  out, because `next.config.ts` loads that file and it imports nothing of
+  the app's; `agent-discovery.test.ts` fails if the two differ.
 - The sign-in screen's button (`sign-in.tsx`) is **never off** while the
   browser asks Buildbase about a session (#690: it sat dead for seconds):
   a press then is kept (`pending` ref) and signing in starts once the
@@ -218,7 +249,8 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   there is a page to switch to: before the list loads only an open page
   says so, after it the list does. It used to show "Your pages" for a
   moment and then go, and the side menu moved up (#688). Don't return
-  null there again. Tests run in parallel and in any order, so a
+  null there again. On a page it names that page from the server at once
+  (`openPageName`), and Buildbase's name takes over when its list has one. Tests run in parallel and in any order, so a
   test that needs the switcher makes its own creator and page
   (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
   from another test (the side-menu fold test failed this way in Dec 2026).
@@ -863,9 +895,17 @@ condition inside it.
   the first section after the header), not the profile, and counts as done
   only when something is typed in (`filled` looks inside lists and groups,
   so a link added and left empty doesn't count).
-- A Link that opens a slow screen (the shell's places, first steps) holds
+- A Link that opens a slow screen (the shell's places, first steps, a page
+  in Your pages) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
+- **A button that sends a server action is `PressOnce`**
+  (`src/components/press-once.tsx`; `TrackedSubmit` and `BuyButton` are the
+  same with an event), never a plain `<button type="submit">`: it says
+  `busy` ("Deleting…") at once and holds until the answer, so a slow answer
+  never looks like a press that did nothing and a second press sends
+  nothing. In a form with `useActionState`, hold it on that `pending`.
+  `src/lib/press-once.test.ts` fails on a plain one.
 - Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,
   owner and admins only (`allows('seeSales')`; money notices, docs/ROLES.md):
   `section[data-selling-notice="dispute"]` "A buyer disputed an order"

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { GuideLink } from '@/components/guide-link';
 import { LocalTime } from '@/components/local-time';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { hasDraftChanges, siteStore, type VersionInfo } from '@/lib/db';
 import {
@@ -221,13 +222,13 @@ export default async function ViewScreen({ params, searchParams }: Props) {
                   <input type="hidden" name="workspaceId" value={workspaceId} />
                   <input type="hidden" name="number" value={String(picked)} />
                   <input type="hidden" name="from" value="view" />
-                  <button
-                    type="submit"
+                  <PressOnce
+                    busy="Going back…"
                     data-view-go-back
                     className={buttonClasses('outline', 'whitespace-nowrap')}
                   >
                     Go back to this version
-                  </button>
+                  </PressOnce>
                 </form>
               ) : null}
             </div>

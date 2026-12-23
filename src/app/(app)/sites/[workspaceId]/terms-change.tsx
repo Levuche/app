@@ -3,6 +3,7 @@
 import { WhoCan } from '@/components/role-notice';
 import { useRef } from 'react';
 import { Sheet } from '@/components/sheet';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { TermsChangeCard } from '@/lib/selling/terms-change';
@@ -108,12 +109,12 @@ export function TermsChange({
               value={change.fee?.hash ?? ''}
             />
             <p className="text-lv-text-2 m-0">{words.once}</p>
-            <button
-              type="submit"
+            <PressOnce
+              busy="Saving…"
               className={buttonClasses('primary', 'self-start')}
             >
               {words.agree}
-            </button>
+            </PressOnce>
           </form>
         ) : null}
       </Sheet>

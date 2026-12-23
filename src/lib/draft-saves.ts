@@ -216,6 +216,22 @@ export function draftSaveStore(
     },
 
     /**
+     * The statement that notes `userId` as the one who just saved `part`,
+     * for the batch that saves it: it goes right after the statement that
+     * saves, and notes nothing when that changed nothing.
+     */
+    stampIfChanged: (siteId: string, part: Part, userId: string) =>
+      db
+        .prepare(
+          `INSERT INTO draft_saves (site_id, what, user_id, via)
+           SELECT id, ?3, ?4, 'person' FROM sites
+           WHERE id = ?2 AND workspace_id = ?1 AND changes() > 0
+           ON CONFLICT (site_id, what) DO UPDATE SET user_id = excluded.user_id,
+             via = excluded.via, saved_at = excluded.saved_at`
+        )
+        .bind(workspaceId, siteId, part.what, userId),
+
+    /**
      * The statements that note `userId` as the one who just saved each of
      * `parts`, for a batch that writes them all at once (discardDraft): one
      * statement, or none when there are no parts. The caller has checked

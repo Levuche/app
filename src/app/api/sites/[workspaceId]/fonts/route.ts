@@ -6,9 +6,9 @@
 // the face to add to the design, with { found } (what the file says), or
 // { error }. A route rather than a server
 // action, so a file up to MAX_FONT_BYTES needn't pass through a form.
-import { type NextRequest, NextResponse } from 'next/server';
+import { after, type NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/buildbase';
-import { keepFont, sweepFiles } from '@/lib/files';
+import { keepFont, sweepFiles, sweptIfFull } from '@/lib/files';
 import { cleanFontName, fontFace } from '@/lib/font-faces';
 import {
   CONTACT_URL,
@@ -86,14 +86,16 @@ export async function POST(
   const user = await requireUser();
   const db = await database();
   const bucket = await fileBucket();
+  const kept = await sweptIfFull(db, bucket, site.id, () =>
+    keepFont(db, bucket, {
+      siteId: site.id,
+      by: user.id,
+      bytes,
+      licenceBy: user.id,
+    })
+  );
   // A good moment to clear out what this site no longer uses.
-  await sweepFiles(db, bucket, site.id);
-  const kept = await keepFont(db, bucket, {
-    siteId: site.id,
-    by: user.id,
-    bytes,
-    licenceBy: user.id,
-  });
+  after(() => sweepFiles(db, bucket, site.id));
   if ('error' in kept) return answer({ error: ERRORS[kept.error] }, 422);
   const { info } = kept.font;
   const family = cleanFontName(named) ?? cleanFontName(info.family);

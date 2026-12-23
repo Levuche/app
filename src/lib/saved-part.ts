@@ -12,6 +12,7 @@ import {
   RECENT_MINUTES,
   teammatesNote,
 } from '@/lib/draft-saves';
+import type { D1PreparedStatement } from '@cloudflare/workers-types';
 import { database, type SiteAccess } from '@/lib/sites';
 
 /** What a store write answers: a value when saved. */
@@ -26,17 +27,33 @@ export type PartSaved<T> =
   { ok: true; value: T } | { ok: false; changed: string | null };
 
 /**
+ * The statement that notes who saved the part, for a write that puts it in
+ * its own batch, so the note costs no trip to the database of its own:
+ * right after the statement that saves, and it notes only if that one
+ * changed a row. `always` notes whatever changed: for a write that is a
+ * save even when nothing moved.
+ */
+export type SaveNote = (when?: 'always') => D1PreparedStatement;
+
+/**
  * Runs one save of `part` for the signed-in person, as `access` (getSite's
- * answer, handed on by siteAction) allows, and notes it when it saves.
+ * answer, handed on by siteAction) allows, and notes it when it saves: in
+ * the write's own batch when it takes the `note`, else after it.
  */
 export async function savePart<T>(
   access: Pick<SiteAccess, 'site' | 'userId' | 'who'>,
   part: Part,
-  write: () => Promise<Written<T>>
+  write: (note: SaveNote) => Promise<Written<T>>
 ): Promise<PartSaved<Exclude<T, 'changed' | false | null | undefined>>> {
-  const written = await write();
   const saves = draftSaveStore(await database(), {
     workspaceId: access.site.workspaceId,
+  });
+  let noted = false;
+  const written = await write((when) => {
+    noted = true;
+    return when === 'always'
+      ? saves.stamps(access.site.id, [part], access.userId)[0]
+      : saves.stampIfChanged(access.site.id, part, access.userId);
   });
   if (written === 'changed') {
     const last = await saves.last(access.site.id, part);
@@ -44,7 +61,7 @@ export async function savePart<T>(
   }
   if (written === false || written === null || written === undefined)
     return { ok: false, changed: null };
-  await saves.stamp(access.site.id, part, access.userId, 'person');
+  if (!noted) await saves.stamp(access.site.id, part, access.userId, 'person');
   return {
     ok: true,
     value: written as Exclude<T, 'changed' | false | null | undefined>,

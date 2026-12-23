@@ -1,10 +1,12 @@
 'use client';
 
 import type { SettingField } from '@levuche/ui';
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { SettingsFields } from '@/components/settings-fields';
+import { RichText } from '@/components/settings/long-text';
 import { FieldRule } from '@/components/settings/parts';
 import { SettingNote, type NoteFor } from '@/components/settings/setting-note';
+import { whenIdle } from '@/lib/when-idle';
 import { PANEL_LABELS, splitByPanel, type Panel } from '@/lib/setting-panels';
 
 type Values = Record<string, unknown>;
@@ -57,6 +59,9 @@ export function SectionSettings({
   const tabs = splitByPanel(settings, look);
   const shown = tabs.find((tab) => tab.panel === panel) ?? tabs[0];
   const buttons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
+  // The rich text editor comes on its own once the screen has settled, so
+  // a text, quote or FAQ section opened next needn't wait for it.
+  useEffect(() => whenIdle(() => void RichText.load()), []);
   if (!shown) return null;
 
   const fields = (

@@ -770,6 +770,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                         <TrackedSubmit
                           event={live ? 'went_offline' : undefined}
                           className={buttonClasses(live ? 'danger' : 'outline')}
+                          busy={live ? 'Taking it down…' : 'Putting it back…'}
                         >
                           <PowerIcon />
                           {live ? 'Take your page down' : 'Put back online'}

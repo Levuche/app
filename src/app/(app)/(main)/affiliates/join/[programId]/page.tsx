@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { buttonClasses } from '@/lib/button';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
+import { PressOnce } from '@/components/press-once';
 import { TermsText } from '@/components/terms-text';
 import { requireUser } from '@/lib/buildbase';
 import { siteAddress } from '@/lib/handle';
@@ -111,12 +112,12 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
                 {problem}
               </p>
             ) : null}
-            <button
-              type="submit"
+            <PressOnce
+              busy="Agreeing…"
               className={buttonClasses('primary', 'self-start')}
             >
               {TERMS.button}
-            </button>
+            </PressOnce>
           </form>
         </section>
       ) : address ? (

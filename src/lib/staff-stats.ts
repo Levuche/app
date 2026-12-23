@@ -7,7 +7,7 @@
  * (D10), so no tag can single out one visitor. Staff only (requireStaff);
  * no creator sees it.
  */
-import type { D1Database } from '@cloudflare/workers-types';
+import type { D1Database, D1Result } from '@cloudflare/workers-types';
 import {
   dailySql,
   mergeBlankChannels,
@@ -88,23 +88,22 @@ function growthOf(now: number, before: number) {
   return pct > 0 ? `+${pct}%` : pct < 0 ? `−${Math.abs(pct)}%` : 'same';
 }
 
-/** Sums one dimension's values over the range, across every page. */
-async function dimension(
-  db: D1Database,
-  dim: string,
-  from: string,
-  to: string
-) {
-  const { results } = await db
+/** Asks one dimension's values summed over the range, across every page. */
+const dimension = (db: D1Database, dim: string, from: string, to: string) =>
+  db
     .prepare(
       `SELECT value, SUM(count) AS n FROM page_stats_daily
        WHERE dim = ?1 AND day >= ?2 AND day < ?3 AND ${LIVE_SITES}
        GROUP BY value`
     )
-    .bind(dim, from, to)
-    .all<{ value: string; n: number }>();
-  return results.map((r) => ({ value: r.value, count: num(r.n) }));
-}
+    .bind(dim, from, to);
+
+/** What `dimension` was answered, as counts. */
+const countsOf = ({ results }: D1Result<unknown>): Count[] =>
+  (results as { value: string; n: number }[]).map((r) => ({
+    value: r.value,
+    count: num(r.n),
+  }));
 
 /** Sums tab-separated values by one of their parts. */
 function byPart(
@@ -124,7 +123,9 @@ function byPart(
 
 /**
  * The growth view for the last `range` days. D1 gives every day up to
- * yesterday; Analytics Engine adds today's totals when it answers.
+ * yesterday; Analytics Engine adds today's totals when it answers. Nothing
+ * asked needs another's answer but the growing pages' channels, so the rest
+ * goes to D1 in one trip, beside the question to Analytics Engine.
  */
 export async function readStaffStats(
   config: ReaderConfig,
@@ -136,16 +137,90 @@ export async function readStaffStats(
   const from = utcDay(now, range - 1);
   const tomorrow = utcDay(now, -1);
 
-  const { results: dayRows } = await db
-    .prepare(
-      `SELECT day, kind, SUM(count) AS n,
-              COUNT(DISTINCT CASE WHEN kind = 'view' AND count > 0 THEN site_id END) AS active
-       FROM page_stats_daily
-       WHERE dim = 'total' AND day >= ?1 AND day < ?2 AND ${LIVE_SITES}
-       GROUP BY day, kind`
-    )
-    .bind(from, today)
-    .all<{ day: string; kind: string; n: number; active: number }>();
+  const weekFrom = utcDay(now, 7);
+  const beforeFrom = utcDay(now, 14);
+  const [read, todayRows] = await Promise.all([
+    db.batch([
+      db
+        .prepare(
+          `SELECT day, kind, SUM(count) AS n,
+                  COUNT(DISTINCT CASE WHEN kind = 'view' AND count > 0 THEN site_id END) AS active
+           FROM page_stats_daily
+           WHERE dim = 'total' AND day >= ?1 AND day < ?2 AND ${LIVE_SITES}
+           GROUP BY day, kind`
+        )
+        .bind(from, today),
+      db.prepare(`SELECT id FROM sites WHERE status != 'deleted'`),
+      // Pages live now, and FUNNEL.md's activation for pages first published
+      // in the range (counted once their 7 days are in D1 or under way).
+      db.prepare(`SELECT COUNT(*) AS n FROM sites WHERE status = 'live'`),
+      db
+        .prepare(
+          `WITH first AS (
+             SELECT v.site_id, substr(MIN(v.published_at), 1, 10) AS day
+             FROM versions v JOIN sites s ON s.id = v.site_id
+             WHERE s.status != 'deleted'
+             GROUP BY v.site_id
+             HAVING day >= ?1 AND day <= ?2
+           ),
+           used AS (
+             SELECT f.site_id,
+               SUM(CASE WHEN d.kind = 'view' THEN d.count ELSE 0 END) AS views,
+               SUM(CASE WHEN d.kind != 'view' THEN d.count ELSE 0 END) AS clicks
+             FROM first f JOIN page_stats_daily d
+               ON d.site_id = f.site_id AND d.dim = 'total'
+               AND d.day >= f.day AND d.day < date(f.day, '+${ACTIVATION.days} days')
+             GROUP BY f.site_id
+           )
+           SELECT (SELECT COUNT(*) FROM first) AS published,
+                  (SELECT COUNT(*) FROM used WHERE views >= ?3 AND clicks >= ?4) AS activated`
+        )
+        .bind(from, today, ACTIVATION.views, ACTIVATION.clicks),
+      // Growing pages: the last 7 full days against the 7 before.
+      db
+        .prepare(
+          `SELECT d.site_id AS siteId, h.handle AS handle,
+             SUM(CASE WHEN d.day >= ?1 THEN d.count ELSE 0 END) AS views,
+             SUM(CASE WHEN d.day < ?1 THEN d.count ELSE 0 END) AS before
+           FROM page_stats_daily d
+           JOIN sites s ON s.id = d.site_id AND s.status = 'live'
+           JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+           WHERE d.dim = 'total' AND d.kind = 'view' AND d.day >= ?2 AND d.day < ?3
+           GROUP BY d.site_id
+           ORDER BY views DESC
+           LIMIT 20`
+        )
+        .bind(weekFrom, beforeFrom, today),
+      dimension(db, 'link', from, today),
+      dimension(db, 'channel', from, today),
+      dimension(db, 'referrer', from, today),
+    ]),
+    query(
+      config,
+      dailySql(config.dataset, 'all', today, tomorrow, { bySite: true })
+    ),
+  ]);
+  const dayRows = read[0].results as {
+    day: string;
+    kind: string;
+    n: number;
+    active: number;
+  }[];
+  const kept = new Set((read[1].results as { id: string }[]).map((r) => r.id));
+  const live = (read[2].results as { n: number }[])[0];
+  const activation = (
+    read[3].results as { published: number; activated: number }[]
+  )[0];
+  const weekRows = read[4].results as {
+    siteId: string;
+    handle: string;
+    views: number;
+    before: number;
+  }[];
+  const links = countsOf(read[5]);
+  const channels = countsOf(read[6]);
+  const referrers = countsOf(read[7]);
+
   const days = new Map<string, PlatformDay>();
   for (let back = range - 1; back >= 0; back -= 1) {
     const day = utcDay(now, back);
@@ -161,17 +236,6 @@ export async function readStaffStats(
   }
 
   // Today, from Analytics Engine, for pages that aren't deleted.
-  const kept = new Set(
-    (
-      await db
-        .prepare(`SELECT id FROM sites WHERE status != 'deleted'`)
-        .all<{ id: string }>()
-    ).results.map((r) => r.id)
-  );
-  const todayRows = await query(
-    config,
-    dailySql(config.dataset, 'all', today, tomorrow, { bySite: true })
-  );
   if (todayRows.ok) {
     const d = days.get(today)!;
     const active = new Set<string>();
@@ -186,53 +250,6 @@ export async function readStaffStats(
     d.activePages = active.size;
   }
 
-  // Pages live now, and FUNNEL.md's activation for pages first published
-  // in the range (counted once their 7 days are in D1 or under way).
-  const live = await db
-    .prepare(`SELECT COUNT(*) AS n FROM sites WHERE status = 'live'`)
-    .first<{ n: number }>();
-  const activation = await db
-    .prepare(
-      `WITH first AS (
-         SELECT v.site_id, substr(MIN(v.published_at), 1, 10) AS day
-         FROM versions v JOIN sites s ON s.id = v.site_id
-         WHERE s.status != 'deleted'
-         GROUP BY v.site_id
-         HAVING day >= ?1 AND day <= ?2
-       ),
-       used AS (
-         SELECT f.site_id,
-           SUM(CASE WHEN d.kind = 'view' THEN d.count ELSE 0 END) AS views,
-           SUM(CASE WHEN d.kind != 'view' THEN d.count ELSE 0 END) AS clicks
-         FROM first f JOIN page_stats_daily d
-           ON d.site_id = f.site_id AND d.dim = 'total'
-           AND d.day >= f.day AND d.day < date(f.day, '+${ACTIVATION.days} days')
-         GROUP BY f.site_id
-       )
-       SELECT (SELECT COUNT(*) FROM first) AS published,
-              (SELECT COUNT(*) FROM used WHERE views >= ?3 AND clicks >= ?4) AS activated`
-    )
-    .bind(from, today, ACTIVATION.views, ACTIVATION.clicks)
-    .first<{ published: number; activated: number }>();
-
-  // Growing pages: the last 7 full days against the 7 before.
-  const weekFrom = utcDay(now, 7);
-  const beforeFrom = utcDay(now, 14);
-  const { results: weekRows } = await db
-    .prepare(
-      `SELECT d.site_id AS siteId, h.handle AS handle,
-         SUM(CASE WHEN d.day >= ?1 THEN d.count ELSE 0 END) AS views,
-         SUM(CASE WHEN d.day < ?1 THEN d.count ELSE 0 END) AS before
-       FROM page_stats_daily d
-       JOIN sites s ON s.id = d.site_id AND s.status = 'live'
-       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
-       WHERE d.dim = 'total' AND d.kind = 'view' AND d.day >= ?2 AND d.day < ?3
-       GROUP BY d.site_id
-       ORDER BY views DESC
-       LIMIT 20`
-    )
-    .bind(weekFrom, beforeFrom, today)
-    .all<{ siteId: string; handle: string; views: number; before: number }>();
   const { results: topChannels } = weekRows.length
     ? await db
         .prepare(
@@ -258,7 +275,6 @@ export async function readStaffStats(
     };
   });
 
-  const links = await dimension(db, 'link', from, today);
   const isFooter = (key: string) => key.startsWith('footer.');
   return {
     range,
@@ -271,13 +287,9 @@ export async function readStaffStats(
     activated: num(activation?.activated),
     growing,
     channels: foldSmall(
-      mergeBlankChannels(await dimension(db, 'channel', from, today)).filter(
-        (one) => one.value !== 'self'
-      )
+      mergeBlankChannels(channels).filter((one) => one.value !== 'self')
     ),
-    referrers: foldSmall(
-      (await dimension(db, 'referrer', from, today)).filter((one) => one.value)
-    ),
+    referrers: foldSmall(referrers.filter((one) => one.value)),
     destinations: foldSmall(
       byPart(
         links.filter((one) => !isFooter(one.value.split(SEP)[0] ?? '')),

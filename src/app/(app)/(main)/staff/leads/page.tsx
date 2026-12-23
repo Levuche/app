@@ -22,6 +22,7 @@ import {
 import { LocalTime } from '@/components/local-time';
 import { buttonClasses } from '@/lib/button';
 import {
+  countLeads,
   LEAD_VIEWS,
   listBatches,
   type LeadFilter,
@@ -129,21 +130,22 @@ export default async function LeadsPage({ searchParams }: Props) {
         ? sort
         : 'created',
   };
-  const [shown, counts, viewCounts, batches] = await Promise.all([
-    listLeads(db, { ...filter, view }, query.page, PER_PAGE),
-    statusCounts(db, created),
-    Promise.all(
-      (Object.keys(LEAD_VIEWS) as LeadView[]).map(
-        async (key) =>
-          (await listLeads(db, { ...filter, view: key }, 1, 1)).total
-      )
-    ),
-    listBatches(db, 200),
-  ]);
+  const views = Object.keys(LEAD_VIEWS) as LeadView[];
+  const [shown, counts, [allCount, ...viewCounts], batches] = await Promise.all(
+    [
+      listLeads(db, { ...filter, view }, query.page, PER_PAGE),
+      statusCounts(db, created),
+      countLeads(db, [
+        filter,
+        ...views.map((key) => ({ ...filter, view: key })),
+      ]),
+      listBatches(db, 200),
+    ]
+  );
   const everyLead = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const filters: TableFilter[] = [
-    { key: '', label: 'All', count: (await listLeads(db, filter, 1, 1)).total },
-    ...(Object.keys(LEAD_VIEWS) as LeadView[]).map((key, i) => ({
+    { key: '', label: 'All', count: allCount },
+    ...views.map((key, i) => ({
       key,
       label: LEAD_VIEWS[key],
       count: viewCounts[i],

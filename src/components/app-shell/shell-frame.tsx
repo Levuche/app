@@ -25,6 +25,7 @@ import {
 import { useHelpPanel } from '@/components/help-panel';
 import { LevucheIcon, logoClasses } from '@/components/levuche-logo';
 import { LinkPending } from '@/components/link-pending';
+import { ScreenArea } from '@/components/screen-area';
 import { Tip } from '@/components/app-ui/tooltip';
 import {
   SiteSwitcher,
@@ -223,7 +224,7 @@ export function ShellFrame({
         <div className="flex flex-1 flex-col pb-[var(--shell-tabbar-h)]">
           <OfflineBanner />
           {account.guest ? <GuestBanner saveHref={account.saveHref} /> : null}
-          {children}
+          <ScreenArea>{children}</ScreenArea>
         </div>
       </div>
       <TabBar
