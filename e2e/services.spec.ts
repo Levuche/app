@@ -276,9 +276,70 @@ test('a buyer picks a package, answers the questions and pays the deposit’s or
     .fill('https://example.com/cat');
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Pay 90.00 USD' })
+    page.getByRole('heading', { name: 'Pay 45.00 USD' })
   ).toBeVisible();
   expect(answersKept(id)).toEqual(['A cat, asleep', 'https://example.com/cat']);
+
+  // Paid, the order page says how it's going, with the buyer's answers.
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/order\\?order=[a-f0-9]{24}&token=\\w+$`)
+  );
+  const orderUrl = page.url();
+  const orderId = new URL(orderUrl).searchParams.get('order')!;
+  const summary = page.locator('[data-checkout="order"]');
+  await expect(summary).toHaveAttribute('data-order-state', 'requested');
+  await expect(main).toContainText('$45 of $90 paid');
+  await expect(main).toContainText('$45 is left to pay.');
+  await expect(main).toContainText('once all of it is paid');
+  await expect(main).toContainText('A cat, asleep');
+  await expect(page.getByRole('button', { name: 'Pay the rest' })).toHaveCount(
+    0
+  );
+  await expectNoA11yViolations(page);
+
+  // The creator starts it, then asks for the rest, and the card is refused:
+  // the buyer pays it here.
+  d1(
+    `UPDATE service_orders SET started_at = '2026-12-01T10:00:00.000Z',
+       start_note = 'On it today' WHERE order_id = '${orderId}'`
+  );
+  await request.post(`${MOCK}/e2e/order`, {
+    data: { orderId, rest: 'failed' },
+  });
+  await page.goto(orderUrl);
+  await expect(summary).toHaveAttribute('data-order-state', 'in-progress');
+  await expect(main).toContainText('On it today');
+  await expect(main).toContainText('Your card was refused for the last $45.');
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Pay the rest' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Pay 45.00 USD' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page).toHaveURL(orderUrl);
+  await expect(page.getByRole('button', { name: 'Pay the rest' })).toHaveCount(
+    0
+  );
+  await expect(main).toContainText('$90');
+  await expect(main).not.toContainText('left to pay');
+
+  // Delivered, with a link and a note.
+  d1(
+    `UPDATE service_orders SET delivered_at = '2026-12-02T10:00:00.000Z',
+       delivery_note = 'Hope you like it',
+       delivery_link = 'https://example.com/portrait'
+       WHERE order_id = '${orderId}'`
+  );
+  await page.goto(orderUrl);
+  await expect(summary).toHaveAttribute('data-order-state', 'delivered');
+  await expect(main).toContainText('Hope you like it');
+  await expect(
+    main.locator('a[href="https://example.com/portrait"]')
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page);
 
   // They are never on the live page.
   await page.goto(`${SITES}/${handle}`);

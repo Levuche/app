@@ -841,6 +841,7 @@ export const render: Renderer = {
     link,
     consent,
     fileNote,
+    service,
     zone,
     change,
     callNote,
@@ -865,9 +866,13 @@ export const render: Renderer = {
         <OrderView
           order={order}
           link={link}
-          orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
+          orderPath={new URL(url).pathname.replace(
+            /\/(file|invoice|work|pay)$/,
+            ''
+          )}
           consent={consent}
           fileNote={fileNote}
+          service={service}
           zone={zone}
           change={change}
           callNote={callNote}

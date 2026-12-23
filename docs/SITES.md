@@ -797,6 +797,23 @@ visitor. A refund, a dispute or a payment that never finished is said in
 words. It is served even while the page is paused, and
 never kept, listed or sent on as a referrer.
 
+An order of custom work (#395, `sites/src/service-order.ts`) shows how it's
+going as well: requested, in progress, late (past its due day), delivered or
+refunded, with the buyer's own answers, the creator's note and the day it's
+due. The first look at a paid order, or one whose deposit is paid, starts
+the delivery time (`service_orders.paid_at`, `due_at`). A delivered link
+shows there, and a delivered file downloads from `<page>/order/work`: read
+from R2 only after Buildbase confirms the order's token on that very
+request, always saved and never opened, `no-store`, counted with the other
+downloads, and gone once the order is refunded in full.
+
+An order with a deposit says what's paid and what's left. The creator
+charges the rest to the card the buyer left; when that card is refused, the
+page has **Pay the rest**, a form that posts the order and its token to
+`<page>/order/pay`. Buildbase answers with a checkout page for that one part
+and the Worker sends the buyer there only when its host is in
+`CHECKOUT_HOSTS`. An address alone (a GET) pays nothing.
+
 A call's order shows its booking too (#371): when, in the zone from the
 link (`?tz=`) or else the creator's, with the creator's time beside it, how
 long, where to join and an entry for the buyer's own calendar. What the
