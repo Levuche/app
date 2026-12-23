@@ -366,6 +366,8 @@ export interface ForSale {
   minimum?: number | null;
   /** Pay what you want's most (#361): a Tip jar links only amounts within it. */
   maximum?: number | null;
+  /** A shipped product (#349): every size's price, for "From" the lowest. */
+  choices?: string | null;
   /** A call's confirmed length in minutes (#369). */
   minutes?: number | null;
 }
@@ -1930,6 +1932,7 @@ const forSale = (
               maximum: sale.maximum ?? null,
             }
           : {}),
+        ...(sale.choices ? { choices: sale.choices } : {}),
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
       },

@@ -65,6 +65,13 @@ test('a page has one policy of each suggested kind, and many others', async () =
     typeof (await store.create(site.id, 'terms', privacy)) === 'object'
   );
   assert.equal(await store.create(site.id, 'terms', privacy), 'kind');
+  // Shipping and returns (#349) is one of its own kind too, though the
+  // table keeps it as another page with a topic (migration 0066).
+  const shipping = { ...privacy, slug: 'sending' };
+  const made = await store.create(site.id, 'shipping', shipping);
+  assert.ok(made && typeof made === 'object');
+  assert.equal(await store.create(site.id, 'shipping', shipping), 'kind');
+  assert.equal((await store.get(site.id, made.id))?.kind, 'shipping');
   for (const slug of ['shipping', 'cookies'])
     assert.ok(
       typeof (await store.create(site.id, 'other', {
@@ -75,7 +82,7 @@ test('a page has one policy of each suggested kind, and many others', async () =
     );
   assert.deepEqual(
     (await store.list(site.id)).map((one) => one.kind),
-    ['terms', 'other', 'other']
+    ['terms', 'shipping', 'other', 'other']
   );
 });
 

@@ -15,6 +15,8 @@ import type {
   SaleCardMissing,
 } from '@/lib/selling/sale-card-load';
 import { site } from '@/lib/site';
+import { isShipped } from '@/lib/selling/shipped';
+import { countryName } from '@/lib/stats-words';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { readSaleCard } from './actions';
 
@@ -31,6 +33,8 @@ const MISSING: Record<SaleCardMissing, string> = {
   'no-fees': WORDS.missing.noFees,
   'no-terms': WORDS.missing.noTerms,
   'tip-amounts': WORDS.missing.tipAmounts,
+  'no-shipping': WORDS.missing.noShipping,
+  'no-weight': WORDS.missing.noWeight,
 };
 
 type Read =
@@ -133,6 +137,9 @@ export function SaleCard({
   const pwyw = card.shown.card.priceMode === 'pwyw';
   // A tip (#361): its own facts and Seller terms heading.
   const tip = card.shown.card.typeKey === TIP_TYPE;
+  // Something shipped (#349): its stock, where it goes and what sending it
+  // costs, and the fee lines at each different price of its sizes.
+  const shipped = isShipped(card.shown.card.typeKey);
   // A Free download (#365): "Free. No fee." in place of the four lines.
   const free = card.shown.card.priceMode === 'free';
   // A call (#369): its length, zone and the buyer's rules.
@@ -200,9 +207,11 @@ export function SaleCard({
       </p>
       {stale ? (
         <p className="m-0" role="alert" data-sale-card-stale>
-          {card.lengthChanged && minutes
-            ? WORDS.lengthChanged(lengthWords(minutes))
-            : WORDS.priceChanged(price)}
+          {shipped
+            ? WORDS.shipped.changed
+            : card.lengthChanged && minutes
+              ? WORDS.lengthChanged(lengthWords(minutes))
+              : WORDS.priceChanged(price)}
         </p>
       ) : null}
       {call && minutes ? (
@@ -216,7 +225,7 @@ export function SaleCard({
             .join(' ')}
         </p>
       ) : null}
-      {pwyw ? (
+      {pwyw || card.splits ? (
         <p className="m-0" data-sale-card-price>
           {price}
         </p>
@@ -224,6 +233,22 @@ export function SaleCard({
       {pwyw ? (
         <p className={hint} data-sale-card-split="least">
           {WORDS.atLeast(formatPrice(card.shown.card))}
+        </p>
+      ) : null}
+      {card.ships ? (
+        <p className={hint} data-sale-card-ships>
+          {card.ships.stock === null
+            ? ''
+            : `${WORDS.shipped.stock(card.ships.stock)} `}
+          {WORDS.shipped.ships(
+            card.ships.countries.map(countryName).join(', '),
+            card.ships.cheapest
+              ? formatPrice({
+                  amount: card.ships.cheapest,
+                  currency: card.shown.card.currency,
+                })
+              : null
+          )}
         </p>
       ) : null}
       {/* Folded once on sale (#1037); open while the box still asks the
@@ -238,7 +263,27 @@ export function SaleCard({
           {WORDS.howItSplits}
         </summary>
         <div className="mt-2 flex flex-col gap-2">
-          <SaleSplit split={{ ...card.split, free }} labels={labels} />
+          {card.splits ? (
+            card.splits.map((split) => (
+              <div
+                key={split.buyerPays}
+                className="flex flex-col gap-2"
+                data-sale-card-split={split.buyerPays}
+              >
+                <p className={hint}>
+                  {WORDS.shipped.at(
+                    formatPrice({
+                      amount: split.buyerPays,
+                      currency: split.currency,
+                    })
+                  )}
+                </p>
+                <SaleSplit split={{ ...split, free: false }} labels={labels} />
+              </div>
+            ))
+          ) : (
+            <SaleSplit split={{ ...card.split, free }} labels={labels} />
+          )}
           {pwyw && card.suggestedSplit && card.shown.card.suggested ? (
             <>
               <p className={hint} data-sale-card-split="suggested">
@@ -267,7 +312,9 @@ export function SaleCard({
         {WORDS.seeWhatBuyersSee}
       </a>
       {confirmed ? (
-        <p className={hint}>{WORDS.confirmAgain}</p>
+        <p className={hint}>
+          {shipped ? WORDS.shipped.confirmAgain : WORDS.confirmAgain}
+        </p>
       ) : (
         <>
           <p className="m-0 font-semibold">
@@ -277,7 +324,9 @@ export function SaleCard({
                 ? WORDS.free.termsHeading
                 : tip
                   ? WORDS.tipTermsHeading
-                  : WORDS.termsHeading}
+                  : shipped
+                    ? WORDS.shipped.termsHeading
+                    : WORDS.termsHeading}
           </p>
           <p className={hint}>
             {call
@@ -288,7 +337,9 @@ export function SaleCard({
                 ? WORDS.free.facts
                 : tip
                   ? WORDS.tipFacts
-                  : WORDS.downloadFacts}
+                  : shipped
+                    ? WORDS.shipped.facts
+                    : WORDS.downloadFacts}
           </p>
           <p className={hint}>
             {small.before}{' '}
@@ -315,9 +366,11 @@ export function SaleCard({
             data-sale-card-press
           >
             {stale
-              ? card.lengthChanged
-                ? WORDS.confirmNewLength
-                : WORDS.confirmNewPrice
+              ? shipped
+                ? WORDS.shipped.confirm
+                : card.lengthChanged
+                  ? WORDS.confirmNewLength
+                  : WORDS.confirmNewPrice
               : WORDS.putOnSale}
           </button>
         </>

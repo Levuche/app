@@ -747,7 +747,7 @@ export const render: Renderer = {
     // The page's own Terms, Refund and Privacy policies: a written one at
     // its address on the page, else the link the creator pasted.
     const linked = legalLinks(snapshot.legal, isSafeHref);
-    const policyHref = (kind: 'terms' | 'refund' | 'privacy') => {
+    const policyHref = (kind: 'terms' | 'refund' | 'privacy' | 'shipping') => {
       const written = policies.find((one) => one.kind === kind);
       if (written) return `${site.base}/${written.slug}`;
       return linked.find((one) => one.kind === kind)?.href;
@@ -781,6 +781,8 @@ export const render: Renderer = {
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}
+          ship={view.ship}
+          shippingHref={policyHref('shipping')}
           call={view.call}
           news={view.news}
           home={withRef(`${site.base}/`, refIn(view.action) ?? null)}
