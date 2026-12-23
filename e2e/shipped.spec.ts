@@ -354,3 +354,74 @@ test('a visitor picks a size and a country, pays, and follows the parcel', async
     main.getByRole('link', { name: 'Track with USPS' })
   ).toHaveAttribute('href', /^https:\/\/tools\.usps\.com\//);
 });
+
+test('the creator finds an order to ship, copies the address and sends it', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Orders to send');
+  const { blockId } = await shirtOnSale(request, id);
+  // A buyer pays, in a browser of their own.
+  const browser = page.context().browser();
+  if (!browser) throw new Error('No browser');
+  const buyer = await browser.newPage();
+  await buyer.goto(`${SITES}/${handle}/buy/${blockId}`);
+  await buyer.getByLabel('Your name').fill('Test Buyer');
+  await buyer.getByLabel('Large, $25').check();
+  await buyer.getByLabel('Country').selectOption('US');
+  await buyer.getByRole('button', { name: 'Update' }).click();
+  await buyer.getByLabel('Your email').fill('buyer@example.com');
+  await buyer.getByRole('button', { name: 'Continue to payment' }).click();
+  await buyer.getByRole('button', { name: 'Pay' }).click();
+  await expect(buyer.locator('main')).toContainText('Being prepared');
+
+  const orders = `${APP}/sites/${id}/selling/orders`;
+  await page.goto(`${orders}?state=to-ship`);
+  await expect(page.locator('[data-filter="to-ship"]')).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+  await expect(page.locator('[data-order-ship="to-ship"]')).toHaveCount(1);
+  await page.locator('[data-order-open]').click();
+  const sheet = page.locator('[data-sheet="order-sheet"]');
+  const shipping = sheet.locator('[data-order-shipping]');
+  await expect(sheet).toContainText('Size: Large');
+  await expect(shipping.locator('[data-order-address]')).toContainText(
+    '12 Made Up Street'
+  );
+  await expect(
+    shipping.getByRole('button', { name: 'Copy address' })
+  ).toBeVisible();
+  // Before it's sent, a refund says not to post it.
+  await sheet.locator('[data-order-refund-start]').click();
+  await expect(sheet.locator('[data-order-refund-confirm]')).toContainText(
+    'Don’t post the order'
+  );
+  await sheet.getByRole('button', { name: 'Keep the order' }).click();
+
+  await shipping.locator('[data-order-ship-start]').click();
+  await shipping.getByLabel('Carrier').selectOption('USPS');
+  await shipping.getByLabel('Tracking number').fill('9400');
+  await expectNoA11yViolations(page);
+  await shipping.locator('[data-order-ship-send]').click();
+  const parcel = shipping.locator('[data-order-parcel]');
+  await expect(parcel).toHaveAttribute('data-order-parcel', 'in_transit');
+  await expect(parcel).toContainText('USPS, 9400');
+  await buyer.reload();
+  await expect(buyer.locator('main')).toContainText('On its way');
+
+  await parcel.locator('[data-order-move="delivered"]').click();
+  await expect(parcel).toHaveAttribute('data-order-parcel', 'delivered');
+  await page.goto(`${orders}?state=delivered`);
+  await expect(page.locator('[data-order-ship="delivered"]')).toHaveCount(1);
+  await buyer.reload();
+  await expect(buyer.locator('main')).toContainText('Delivered');
+
+  // The download of the orders has no street address in it.
+  const csv = await page.request.get(`${APP}/api/sites/${id}/orders`);
+  expect(csv.status()).toBe(200);
+  expect(await csv.text()).not.toContain('Made Up Street');
+  await buyer.close();
+});

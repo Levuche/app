@@ -629,6 +629,13 @@ Featured product and Product in a list sell one, at fixed prices only.
   the city and country, and each parcel with a tracking link, never the
   street or name. An order to somewhere the seller doesn't ship is refunded
   by Buildbase, and the page says so.
+- **Orders to ship (#401)** are in Selling > Orders: To ship, Shipped and
+  Delivered filter by each line's fulfilment, which Buildbase's list of
+  sales carries (parcels come only when one order is opened). The sheet
+  shows the address, read live and never kept, logged or put in the CSV,
+  and makes and moves parcels by hand. Buildbase emails the buyer. Mark
+  shipped makes the parcel and moves it to on its way, two calls: when only
+  the first works, the parcel stays with Mark on its way beside it.
 - **What the owner sets up:** the `physical` type's countries leave out the
   EU and the UK (while Levuche's pages don't sell there, a type that lists
   one takes no orders), and the org key's API role reads

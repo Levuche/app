@@ -2671,6 +2671,15 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   shipped product show only once the owner has made the type in Buildbase.
   Never work out reach anywhere but `rateReach`/`shippingOptions`: a buyer
   can pick only a country every rate covers. e2e: `shipped.spec.ts`.
+- Orders to ship (#401): `order-shipping.tsx` in the order sheet of Selling >
+  Orders, on the SDK's `useSellerShipments`, as Refund is on
+  `useRefundSale`: from the browser as the person, checked by Buildbase, so
+  there is no server action, route or agent tool of ours to guard. Use our
+  own form (`src/lib/selling/parcel.ts`), not the SDK's `<ShipOrder>`: its
+  dialog opens in the page's body, under our sheet's native `<dialog>`, so
+  nobody could press it. `SaleDetail.ship` (`sales.ts`) says where an order
+  stands and holds the address: draw it only inside `data-clarity-mask`,
+  and keep it out of `orderTexts` and `ordersCsv`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`

@@ -8,6 +8,7 @@
  * Buyers' names and emails are personal data: they're read here only for
  * the screen of an owner or admin (`seeSales`), and never logged or kept.
  */
+import { countryName } from '../stats-words.ts';
 import { type OrderStanding, standingOf } from './order.ts';
 
 const HEX24 = /^[a-f0-9]{24}$/;
@@ -118,6 +119,35 @@ export interface SaleLine {
   /** What the buyer paid for the line, and what was refunded of it. */
   total: number;
   refunded: number;
+  /** Whether it goes out in a parcel (#401), and the options picked. */
+  ships: boolean;
+  options: string[];
+}
+
+/**
+ * Where an order that ships stands (#401), from Buildbase's list of sales,
+ * which carries each line's fulfilment but no parcels: nothing sent yet,
+ * something on its way, everything arrived. `closed` ships nothing more:
+ * refunded in full, disputed, sent back, or to an address it can't go to.
+ */
+export type ShipStanding = 'to-ship' | 'shipped' | 'delivered' | 'closed';
+
+/** What the seller needs to send an order (#401); null when none ships. */
+export interface SaleShip {
+  standing: ShipStanding;
+  /** The rate the buyer picked and what they paid for it. */
+  method: { name: string; amount: number } | null;
+  /** The buyer collects it, so there's no parcel. */
+  pickup: boolean;
+  /**
+   * The address as lines, the country's name last. Personal data: drawn
+   * for the owner and admins, never logged, kept or put in the CSV.
+   */
+  address: string[];
+  /** Paid from, or sent to, somewhere it can't go; Buildbase refunds it. */
+  refused: boolean;
+  /** Buildbase holds it until the seller confirms the address. */
+  held: boolean;
 }
 
 /** An order as its sheet shows it (#1036): the row, then the money. */
@@ -132,6 +162,55 @@ export interface SaleDetail extends SaleRow {
   refunds: { at: string; amount: number }[];
   /** Buildbase's shape of the sale; a seller refunds only a storefront's. */
   shape: string;
+  ship: SaleShip | null;
+}
+
+/** The shipped part of a sale (#401). */
+function readShip(
+  order: Record<string, unknown>,
+  lines: Record<string, unknown>[],
+  standing: OrderStanding
+): SaleShip | null {
+  const goods = lines.filter((line) => line.ships === true);
+  if (!goods.length) return null;
+  const refused =
+    order.shippingRefused === true || order.buyerCountryRefused === true;
+  // A line refunded in full isn't sent, whatever its fulfilment says.
+  const live = goods.filter(
+    (line) =>
+      count(line.total) === 0 || count(line.refunded) < count(line.total)
+  );
+  const some = (status: string) =>
+    live.some((line) => line.fulfilment === status);
+  const open = standing === 'paid' || standing === 'partly-refunded';
+  const rate = record(order.shippingRate);
+  const name = text(rate.name, 100);
+  const to = record(order.shippingAddress);
+  return {
+    standing:
+      !open || refused
+        ? 'closed'
+        : some('due')
+          ? 'to-ship'
+          : some('in_progress')
+            ? 'shipped'
+            : some('fulfilled')
+              ? 'delivered'
+              : 'closed',
+    method: name ? { name, amount: count(order.shipping) } : null,
+    pickup: rate.pickup === true,
+    address: [
+      text(to.name, 200),
+      text(to.line1, 200),
+      text(to.line2, 200),
+      [text(to.city, 100), text(to.state, 100), text(to.postalCode, 20)]
+        .filter(Boolean)
+        .join(', '),
+      text(to.country, 2) && countryName(text(to.country, 2)),
+    ].filter(Boolean),
+    refused,
+    held: order.shippingAddressHeld === true,
+  };
 }
 
 /** One SaleView as its sheet; null when it isn't one, or was never paid. */
@@ -139,17 +218,25 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
   const row = readSale(body);
   if (!row) return null;
   const order = record(body);
-  const lines = (Array.isArray(order.lines) ? order.lines : [])
-    .map(record)
-    .map((line, index) => ({
-      key: text(line.lineKey, 100) || String(index),
-      title: text(line.itemTitle, 200),
-      variant: text(line.variantLabel, 200) || null,
-      typeKey: text(line.typeKey, 100),
-      quantity: count(line.quantity) || 1,
-      total: count(line.total),
-      refunded: count(line.refunded),
-    }));
+  const sold = (Array.isArray(order.lines) ? order.lines : []).map(record);
+  const lines = sold.map((line, index) => ({
+    key: text(line.lineKey, 100) || String(index),
+    title: text(line.itemTitle, 200),
+    variant: text(line.variantLabel, 200) || null,
+    typeKey: text(line.typeKey, 100),
+    quantity: count(line.quantity) || 1,
+    total: count(line.total),
+    refunded: count(line.refunded),
+    ships: line.ships === true,
+    options: (Array.isArray(line.options) ? line.options : [])
+      .map(record)
+      .map((one) =>
+        [text(one.axisName, 60), text(one.valueLabel, 60)]
+          .filter(Boolean)
+          .join(': ')
+      )
+      .filter(Boolean),
+  }));
   const refunds = (Array.isArray(order.refunds) ? order.refunds : [])
     .map(record)
     .map((refund) => ({
@@ -165,5 +252,6 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     refundable: Math.max(row.total - row.refunded, 0),
     refunds,
     shape: text(order.shape, 40),
+    ship: readShip(order, sold, row.standing),
   };
 }

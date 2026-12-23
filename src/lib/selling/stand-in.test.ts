@@ -970,3 +970,54 @@ test('the Seller terms doc (#187): only with the org key, and its body is e2e.en
   assert.equal(shown.state, 'ready');
   assert.equal(shown.version, 'e2e-1');
 });
+
+test('a sale’s parcels are made and moved by its seller, and its line follows them (#401)', async () => {
+  const { id, workspaceId } = await shop({
+    title: 'Made-up shirt',
+    typeKey: 'physical',
+    content: 'none',
+    variants: [{ id: 'one', amount: 2100, stock: 3 }],
+  });
+  await call('POST', '/e2e/shipping', {
+    body: { workspaceId, rates: [{ name: 'Post', amount: 500 }] },
+  });
+  const bought = (await checkout(id, { variantId: 'one', buyerCountry: 'US' }))
+    .body as Checkout;
+  const sales = `/api/v1/public/workspaces/${workspaceId}/sales`;
+  const path = `${sales}/${bought.order._id}/shipments`;
+  assert.equal((await call('POST', path)).status, 422);
+  selling.finishCheckout(bought.order._id, true);
+  const listed = async () => {
+    const answer = await call('GET', sales);
+    fits('workspaces.sales.list', answer, 200);
+    const [order] = (
+      answer.body as {
+        docs: { shipments?: unknown; lines: { fulfilment: string }[] }[];
+      }
+    ).docs;
+    assert.equal(order.shipments, undefined);
+    return order.lines[0].fulfilment;
+  };
+  assert.equal(await listed(), 'due');
+  const made = await call('POST', path, {
+    body: { provider: 'manual', carrier: 'USPS', trackingNumber: null },
+  });
+  assert.equal(made.status, 201);
+  const { shipment } = made.body as {
+    shipment: { id: string; status: string };
+  };
+  assert.equal(shipment.status, 'label_created');
+  assert.equal(await listed(), 'due');
+  const move = (status: string) =>
+    call('POST', `${path}/${shipment.id}/status`, { body: { status } });
+  assert.equal((await move('in_transit')).status, 200);
+  assert.equal(await listed(), 'in_progress');
+  await move('delivered');
+  assert.equal(await listed(), 'fulfilled');
+  // Another page's order isn't there.
+  const other = await shop();
+  assert.equal(
+    (await call('GET', path.replace(workspaceId, other.workspaceId))).status,
+    404
+  );
+});

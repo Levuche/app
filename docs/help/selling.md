@@ -113,6 +113,23 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+### Send an order
+
+Orders with something to post are under **To ship**, and move to
+**Shipped** and **Delivered** as you go. Open one to see what to pack, the
+shipping the buyer picked and their address, with **Copy address**.
+
+1. Choose **Mark shipped** once you've posted it. Add the carrier and
+   tracking number if you have them. If only part of the order fits, say
+   how many are in this parcel and ship the rest later.
+2. The buyer gets an email, and their order page shows the tracking.
+3. When it arrives, choose **Mark delivered**. If it comes back to you,
+   choose **Mark returned**. That doesn't refund the buyer, so refund the
+   order too if they should get their money back.
+
+A refund doesn't stop a parcel or put stock back. If you refund an order
+you haven't posted yet, don't post it.
+
 ## Payouts
 
 **Payouts** shows your balance and every payout to your bank account.

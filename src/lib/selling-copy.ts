@@ -764,6 +764,10 @@ export const CREATOR_SELLING_WORDS = {
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
       disputed: 'Disputed',
+      /** Not on a board yet (#401): where an order that ships stands. */
+      'to-ship': 'To ship',
+      shipped: 'Shipped',
+      delivered: 'Delivered',
     },
     columns: {
       date: 'Date',
@@ -813,6 +817,11 @@ export const CREATOR_SELLING_WORDS = {
       refundAll: (amount: string) => `Refund ${amount}`,
       refundLead: (amount: string) =>
         `This sends ${amount} back to the buyer’s card, and their downloads from this order stop working. It can’t be undone.`,
+      /** Not on a board yet (#401): an order that ships, before and after. */
+      refundUnsent: (amount: string) =>
+        `This sends ${amount} back to the buyer’s card, shipping included. Don’t post the order after this. Your stock doesn’t go back up by itself. It can’t be undone.`,
+      refundSent: (amount: string) =>
+        `This sends ${amount} back to the buyer’s card, shipping included. The parcel has already gone, so ask for it back first if you want it. It can’t be undone.`,
       reason: 'Reason (optional, only you and Levuche see it)',
       cancel: 'Keep the order',
       refunding: 'Refunding…',
@@ -824,6 +833,69 @@ export const CREATOR_SELLING_WORDS = {
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
         'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
+    },
+    /** Not on a board yet (#401): sending an order, in its sheet. */
+    shipping: {
+      title: 'Shipping',
+      method: 'Buyer picked',
+      methodFacts: (name: string, amount: string | null) =>
+        `${name}, ${amount ?? 'free'}`,
+      address: 'Send to',
+      noAddress: 'No address came with this order.',
+      copyAddress: 'Copy address',
+      refused:
+        'This address is outside where you ship or sell to, so the buyer gets their money back. Don’t post it.',
+      closed: 'Nothing to send for this order.',
+      disputed:
+        'The buyer’s bank is looking into this payment, so hold it back.',
+      held: 'The address differs from the one shipping was priced for. Check it before you send.',
+      confirmAddress: 'I’ve checked the address',
+      loading: 'Loading its parcels…',
+      cantLoad: 'Can’t show its parcels right now.',
+      tryAgain: 'Try again',
+      parcel: (n: number) => `Parcel ${n}`,
+      units: (n: number) => (n === 1 ? '1 item' : `${n} items`),
+      status: {
+        label_created: 'Not sent yet',
+        in_transit: 'On its way',
+        out_for_delivery: 'Out for delivery',
+        delivered: 'Delivered',
+        returned: 'Returned',
+        failure: 'Couldn’t be delivered',
+        cancelled: 'Cancelled',
+      },
+      track: 'Track it',
+      start: 'Mark shipped',
+      startMore: 'Ship the rest',
+      lead: 'The buyer gets an email saying it’s on its way, with the tracking when you add it.',
+      carrier: 'Carrier',
+      otherCarrier: 'Other',
+      carrierName: 'Carrier’s name',
+      number: 'Tracking number',
+      link: 'Tracking page',
+      linkHint: 'The buyer sees it as text, so they can check where it goes.',
+      linkWrong: 'Use an address that starts with https://',
+      count: (left: number) => `How many in this parcel, up to ${left}`,
+      countWrong: (left: number) => `Use a number from 1 to ${left}`,
+      cancel: 'Not yet',
+      sending: 'Saving…',
+      moves: {
+        in_transit: 'Mark on its way',
+        delivered: 'Mark delivered',
+        returned: 'Mark returned',
+      },
+      returnedLead:
+        'Mark this parcel as returned? You can’t change it after. It doesn’t refund the buyer: do that below.',
+      returnedYes: 'Yes, it came back',
+      returnedNo: 'Keep it as it is',
+      pickup: 'The buyer collects this order.',
+      collected: 'Mark collected',
+      shippedToast: 'Marked shipped',
+      savedToast: 'Order updated',
+      failed: 'Couldn’t save that.',
+      /** When the parcel is made but not yet marked as on its way. */
+      half: 'The parcel is saved, but it isn’t marked as on its way yet. Choose Mark on its way.',
+      notYours: 'Only the owner and admins can ship orders.',
     },
   },
 
