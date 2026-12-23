@@ -1275,6 +1275,9 @@ export const BUYER_SELLING_WORDS = {
       /** The rest, before {seller} asks for it. */
       left: (left: Money, creator: string) =>
         `${left} is left to pay. ${creator} charges it to the card you used when your order is ready.`,
+      /** Buildbase sends the receipt once every part is paid. */
+      receiptLater: (order: string, email: string) =>
+        `Order ${order}. Your receipt goes to ${email} once all of it is paid.`,
       /** Above Pay the rest, when that card was refused. */
       refused: (left: Money) =>
         `Your card was refused for the last ${left}. Pay it here with any card.`,

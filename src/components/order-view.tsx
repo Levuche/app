@@ -31,7 +31,12 @@ const WORDS = BUYER_SELLING_WORDS.order;
 
 /** The order's number and where its receipt went. */
 const receiptLine = (order: Order) =>
-  order.email ? WORDS.paid.line(shortNumber(order.id), order.email) : undefined;
+  order.email
+    ? (order.standing === 'part-paid' ? SERVICE.receiptLater : WORDS.paid.line)(
+        shortNumber(order.id),
+        order.email
+      )
+    : undefined;
 
 /** The words a standing puts in place of thanks and the receipt line. */
 function standingWords(order: Order): { title?: string; line?: string } {

@@ -303,6 +303,7 @@ test('a buyer picks a package, answers the questions and pays the deposit’s or
   await expect(summary).toHaveAttribute('data-order-state', 'requested');
   await expect(main).toContainText('$45 of $90 paid');
   await expect(main).toContainText('$45 is left to pay.');
+  await expect(main).toContainText('once all of it is paid');
   await expect(main).toContainText('A cat, asleep');
   await expect(page.getByRole('button', { name: 'Pay the rest' })).toHaveCount(
     0
