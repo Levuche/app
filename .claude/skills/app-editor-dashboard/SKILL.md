@@ -167,6 +167,12 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   `src/app/layout.tsx`. `web-manifest.test.ts` checks every listed icon is
   there at its size; `e2e/app.spec.ts` reads it signed out. No service
   worker: the app doesn't work offline and says nothing that suggests it.
+- The sign-in screen's line under its heading is `SIGN_IN_LEAD` in
+  `src/lib/sign-in-words.ts` (#691): building is free and paying comes at
+  publish. It names no price, since a page's price is set in Buildbase.
+  The home page as Markdown (`agent-discovery.ts`) writes the same words
+  out, because `next.config.ts` loads that file and it imports nothing of
+  the app's; `agent-discovery.test.ts` fails if the two differ.
 - The sign-in screen's button (`sign-in.tsx`) is **never off** while the
   browser asks Buildbase about a session (#690: it sat dead for seconds):
   a press then is kept (`pending` ref) and signing in starts once the

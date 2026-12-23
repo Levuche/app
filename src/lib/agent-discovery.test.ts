@@ -14,6 +14,7 @@ import {
   signInCookieName,
   sitemapXml,
 } from './agent-discovery.ts';
+import { SIGN_IN_LEAD } from './sign-in-words.ts';
 import '../test/load-ui.ts';
 
 // The catalog reaches @levuche/ui, so it comes in after load-ui.ts.
@@ -85,6 +86,12 @@ test('llms.txt, auth.md and the home page name the server', () => {
 
   assert.match(homeMarkdown(site), /^# Sign in to Levuche$/m);
   assert.ok(homeMarkdown(site).includes(endpoint));
+  // The sign-in screen's own line (#691): free to build, paid at publish.
+  assert.equal(
+    SIGN_IN_LEAD,
+    'Build your page for free and pay once, when you publish.'
+  );
+  assert.ok(homeMarkdown(site).includes(SIGN_IN_LEAD));
 });
 
 test('the sitemap lists the public agent files', () => {
