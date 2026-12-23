@@ -1018,6 +1018,31 @@ test('a workspace’s sales list its own orders, with the buyer, newest first (#
   );
 });
 
+test('one order by its id, for the org’s key only (#279)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
+  const { order } = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(order._id, true);
+  const path = `/api/v1/server/commerce/orders/${order._id}`;
+  const key = { headers: { authorization: `Bearer ${API_TOKEN}` } };
+  const answer = await call('GET', path, key);
+  fits('server.commerce.orders.get', answer, 200);
+  const body = answer.body as {
+    paymentStatus: string;
+    buyer: { email: string };
+    seller: { subject: unknown };
+  };
+  assert.equal(body.paymentStatus, 'paid');
+  assert.equal(body.buyer.email, 'buyer@example.com');
+  assert.deepEqual(body.seller.subject, { type: 'workspace', id: workspaceId });
+
+  assert.equal((await call('GET', path, { headers: session })).status, 401);
+  fits(
+    'server.commerce.orders.get',
+    await call('GET', `/api/v1/server/commerce/orders/${'f'.repeat(24)}`, key),
+    404
+  );
+});
+
 test('recorded dev answers fit the contract and the stand-in matches them', () => {
   const dir = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures');
   const files = existsSync(dir)

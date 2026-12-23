@@ -1,3 +1,4 @@
+import { buyerEmailsOn } from '@/lib/selling/buyer-news';
 import { sellingVisible } from '@/lib/selling/switches';
 import { getSite } from '@/lib/sites';
 import { SellingMenu } from './selling-menu';
@@ -23,7 +24,10 @@ export default async function SellingLayout({
       data-selling-area
       className="font-app flex w-full min-w-0 flex-1 flex-col lg:flex-row"
     >
-      <SellingMenu workspaceId={workspaceId} />
+      <SellingMenu
+        workspaceId={workspaceId}
+        emails={buyerEmailsOn(process.env)}
+      />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );

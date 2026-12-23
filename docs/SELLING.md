@@ -116,6 +116,58 @@ Buildbase console; agents never change webhooks.
 
 Until the events are added, nothing is sent and nothing changes.
 
+## Emails to buyers (#279)
+
+The owner and admins write to buyers who said yes on `/buy`
+([SITES.md](SITES.md#emails-from-the-seller-279)), in **Selling > Emails**.
+All of it is off until `BUYER_EMAILS` is `on` in the app and the sites
+Worker ([DEPLOY.md](DEPLOY.md#emails-to-buyers-279)); the screen is then a
+404 and its menu item is hidden. The code is `src/lib/selling/buyer-emails.ts`
+(the rules and the message), `buyer-email-store.ts` (the tables, migration 0065) and `buyer-email-run.ts` (the sending).
+
+**Who gets one.** Someone with a `seller-news` yes on an order that is paid
+or refunded in part, who hasn't asked this page to stop since that yes. Once
+each, however often they bought, and at most 500 people an email, the latest
+yes first. An email can go to one product's buyers. Free claimers and buyers
+from before the box never get one. The screen shows counts, never names.
+
+**Sending.** Send only queues it. The sites Worker's five-minute Cron
+Trigger starts about 5 minutes later, so it can be cancelled whole; after
+that, stopping keeps the rest from going. A run sends 50 copies, one after
+another, so buying keeps its room under Buildbase's 300 calls a minute for
+the key. For each copy it reads the order again from Buildbase
+(`GET /api/v1/server/commerce/orders/{id}`), checks the seller, the refund
+and the stops, then sends with an idempotency key of the copy's own, so no
+retry sends twice. A send that breaks is tried three times. One Buildbase
+refuses for everyone (no sender, a limit, no permission) ends the run and is
+tried again by the next. An email not all sent after 3 days stops.
+
+**Limits.** Per page, one email in 24 hours and four in 30 days, checked in
+the same write that queues it; one cancelled before any copy went doesn't
+count. Over every page, `BUYER_EMAILS_PER_DAY`. Nothing goes while the page
+isn't live, staff turned selling off for it, or the kill switch is off.
+
+**What every copy has.** Why it came, a stop link, the seller's name, contact
+email and postal address (an email can't be sent without one in Seller
+details) and a report link. Buildbase sends it from Levuche's own sender and
+its API has no way to set the sender's name, a reply address or a
+List-Unsubscribe header, so the footer says where to write. Double braces are
+refused, since Buildbase reads them as merge tags.
+
+**Stopping.** `/stop-emails/<code>` in the app asks once, then keeps the stop
+in `buyer_email_stops`, for that page alone. Opening the link changes
+nothing, since mail apps open links to check them. It works with every switch
+off and whatever becomes of the page. A later yes, on a new purchase, starts
+them again. Buildbase's own suppression (bounces, complaints) is for the
+whole app and still applies on top.
+
+**No agent.** Nothing in `src/lib/agent/` reads or sends these; a person
+presses Send.
+
+Not built: emails to people who signed up without buying (they need a
+confirmed sign-up first, #29), a reminder about an unfinished checkout, and
+the box on free claims.
+
 ## Free downloads: one claim per buyer (#1279)
 
 A free download's variant carries Buildbase's per-buyer limit,

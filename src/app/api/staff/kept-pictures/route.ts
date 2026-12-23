@@ -1,9 +1,14 @@
 // Copies of the pictures from other sites on pages published before they
 // were copied at publish (kept-pictures.ts, keepLivePictures): a Levuche
-// admin only, by hand, a few sites at a time. POST { after?, limit?, run? }:
-// without `run: true` it only counts, fetching and writing nothing. Answers
-// what it did for each site and the `after` for the next call (null when
-// done).
+// admin only, by hand, a few sites at a time. POST { after?, limit?, run?,
+// check? }:
+// - neither: only counts, fetching and writing nothing;
+// - `check: true`: fetches each picture and lists those that couldn't be
+//   copied, with why, writing nothing;
+// - `run: true`: copies them. One that can't be copied stays on the live
+//   page as it was and is listed; running again tries only those.
+// Answers what it did for each site and the `after` for the next call
+// (null when done).
 import { answer, bodyOf, staffRequest } from '@/lib/lead-api';
 import { keepLivePictures } from '@/lib/kept-pictures';
 import { fileBucket } from '@/lib/sites';
@@ -19,6 +24,10 @@ export async function POST(request: Request) {
   if (!asked.actor.admin)
     return answer({ error: 'Only a Levuche admin can do this.' }, 403);
   const body = (await bodyOf(request)) ?? {};
+  const run = body.run === true;
+  const check = body.check === true;
+  if (run && check)
+    return answer({ error: 'Send run or check, not both.' }, 400);
   const after = typeof body.after === 'string' ? body.after : '';
   const limit =
     typeof body.limit === 'number' && Number.isInteger(body.limit)
@@ -28,7 +37,7 @@ export async function POST(request: Request) {
     by: asked.actor.userId,
     after,
     limit,
-    run: body.run === true,
+    mode: run ? 'run' : check ? 'check' : 'count',
   });
-  return answer({ run: body.run === true, ...done });
+  return answer({ run, check, ...done });
 }

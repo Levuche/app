@@ -14,6 +14,7 @@ export const SELLING_HELP: Record<
   products: { guide: 'selling', place: 'products' },
   orders: { guide: 'selling', place: 'orders-and-refunds' },
   bookings: { guide: 'selling', place: 'bookings' },
+  emails: { guide: 'selling', place: 'emails-to-buyers' },
   payouts: { guide: 'selling', place: 'payouts' },
   documents: { guide: 'selling', place: 'payouts' },
   bank: { guide: 'selling', place: 'payouts' },

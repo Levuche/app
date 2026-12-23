@@ -10,12 +10,21 @@
  * buildbase-provider.tsx). Their headers (next.config.ts) keep them out of
  * search engines and caches and send no referrer.
  *
+ * /stop-emails/<code> (#279) isn't a creator's page but the app's own: the
+ * link that ends a creator's emails to one buyer. Its address is that
+ * buyer's, so nothing there tracks either.
+ *
  * One exception: a permanent showcase, an example the Levuche team keeps
  * (public on levuche.page too), loads the app's tags and cookie banner, so
  * a visitor from an ad is counted (src/components/showcase-tags.tsx, owner,
  * 20 Dec 2026). Nothing else on this list changes for it.
  */
-export const PRIVATE_PATHS = ['/draft/', '/showcase/', '/view/'] as const;
+export const PRIVATE_PATHS = [
+  '/draft/',
+  '/showcase/',
+  '/view/',
+  '/stop-emails/',
+] as const;
 
 /** Whether an address of the app is one of those pages. */
 export const isPrivatePath = (pathname: string | null | undefined) =>

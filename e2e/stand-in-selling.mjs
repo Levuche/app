@@ -57,6 +57,9 @@
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
 //   pages them, by `paymentStatus` when asked (#438's Sales tab).
+// - GET /api/v1/server/commerce/orders/:id (server.commerce.orders.get, the
+//   org API key only): one order, as the sites Worker reads each buyer's
+//   before it emails them (#279). 404 ORDER_NOT_FOUND for no such order.
 // - GET and POST /api/v1/public/workspaces/:id/shipping-rates
 //   (workspaces.shippingRates.list, .create, #349): the workspace's shipping
 //   rates, as { docs }. GET /api/v1/public/item-types/physical
@@ -1813,6 +1816,17 @@ export function createSelling({
           totalPages,
         },
       };
+    }
+
+    const [, serverOrder] =
+      path.match(/^\/api\/v1\/server\/commerce\/orders\/([a-f0-9]{24})$/) ?? [];
+    if (serverOrder && method === 'GET') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      const kept = orders.get(serverOrder);
+      return kept
+        ? { status: 200, body: kept.order }
+        : refusal(404, 'ORDER_NOT_FOUND', 'No such order');
     }
 
     // A doc by its path (docs.path.get), as Start selling reads the Seller

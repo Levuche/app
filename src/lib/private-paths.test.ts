@@ -49,6 +49,7 @@ const PRIVATE = [
   '/showcase/name/code?frame=1',
   '/view/abc/draft',
   '/view/abc/12/privacy',
+  `/stop-emails/${'a'.repeat(32)}`,
 ];
 
 test('every page of a private link sends the private headers', () => {
