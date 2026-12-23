@@ -649,6 +649,16 @@ export async function keptFiles(
 }
 
 /**
+ * The kept versions' snapshots (KEPT_VERSIONS), picked before any of them is
+ * searched. MATERIALIZED, so that is done once: written as a condition
+ * inside the search, SQLite looked for each picture in every version ever
+ * published first, and only then asked whether the version was kept.
+ */
+const KEPT_SNAPSHOTS = `WITH kept AS MATERIALIZED (
+  SELECT v.snapshot FROM versions v WHERE v.site_id = ?1
+    AND ${KEPT_VERSION_SQL})`;
+
+/**
  * Removes a site's pictures that nothing uses: not its draft (on any page,
  * removed ones too, so a page brought back keeps its pictures), not one of
  * its last ten published versions or the live one (KEPT_VERSIONS, #1201),
@@ -658,6 +668,11 @@ export async function keptFiles(
  * one may be between upload and save. Also clears its spent upload
  * addresses and a discarded draft the draft has since moved on from.
  * Returns how many pictures went.
+ *
+ * Nobody waits for it: a route or a server action runs it with `after()`,
+ * once its answer is sent. Only an upload with no room left does
+ * (sweptIfFull). What to remove is found in one trip to the database, so it
+ * is settled before the browser's next save.
  */
 export async function sweepFiles(
   db: D1Database,
@@ -668,75 +683,70 @@ export async function sweepFiles(
   const before = new Date(
     Date.now() - KEEP_UNUSED_MINUTES * 60_000
   ).toISOString();
-  // A discarded draft is kept only until the draft changes again
-  // (siteStore.discarded): after that nothing can put it back.
-  await db
-    .prepare(
-      `DELETE FROM discarded_drafts WHERE site_id = ?1 AND draft_changed_at !=
-       (SELECT draft_changed_at FROM sites WHERE id = ?1)`
-    )
-    .bind(siteId)
-    .run();
-  const { results } = await db
-    .prepare(
-      `SELECT f.id FROM files f
-       WHERE f.site_id = ?1 AND f.created_at < ?2
-         AND NOT EXISTS (
-           SELECT 1 FROM blocks b JOIN pages p ON p.id = b.page_id
-           WHERE p.site_id = ?1 AND instr(b.props, f.id) > 0)
-         AND NOT EXISTS (
-           SELECT 1 FROM versions v
-           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0
-             AND ${KEPT_VERSION_SQL})
-         AND NOT EXISTS (
-           SELECT 1 FROM reports r
-           WHERE r.site_id = ?1 AND instr(r.snapshot, f.id) > 0)
-         AND NOT EXISTS (
-           SELECT 1 FROM discarded_drafts d
-           WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)
-         AND NOT EXISTS (
-           SELECT 1 FROM sites s WHERE s.id = ?1 AND (instr(s.theme, f.id) > 0
-             OR instr(coalesce(s.share_picture, ''), f.id) > 0
-             OR instr(coalesce(s.site_icon, ''), f.id) > 0))`
-    )
-    .bind(siteId, before)
-    .all<{ id: string }>();
-  await db
-    .prepare('DELETE FROM uploads WHERE site_id = ?1 AND expires_at <= ?2')
-    .bind(siteId, now)
-    .run();
-  // Fonts (C11) live only in the theme, the kept versions published with
-  // it, a report's copy and a discarded draft's theme.
-  const fonts = await db
-    .prepare(
-      `SELECT f.id FROM site_fonts f
-       WHERE f.site_id = ?1 AND f.created_at < ?2
-         AND NOT EXISTS (
-           SELECT 1 FROM versions v
-           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0
-             AND ${KEPT_VERSION_SQL})
-         AND NOT EXISTS (
-           SELECT 1 FROM reports r
-           WHERE r.site_id = ?1 AND instr(r.snapshot, f.id) > 0)
-         AND NOT EXISTS (
-           SELECT 1 FROM discarded_drafts d
-           WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)
-         AND NOT EXISTS (
-           SELECT 1 FROM sites s WHERE s.id = ?1 AND instr(s.theme, f.id) > 0)`
-    )
-    .bind(siteId, before)
-    .all<{ id: string }>();
-  // Font uploads (app#1144) count towards the hour's limit, then go after
-  // a day, with any file one left behind.
-  const spent = await db
-    .prepare(
-      'DELETE FROM font_uploads WHERE site_id = ?1 AND created_at < ?2 RETURNING id'
-    )
-    .bind(siteId, new Date(Date.now() - 86_400_000).toISOString())
-    .all<{ id: string }>();
+  const [, files, , fonts, spent] = await db.batch<{ id: string }>([
+    // A discarded draft is kept only until the draft changes again
+    // (siteStore.discarded): after that nothing can put it back.
+    db
+      .prepare(
+        `DELETE FROM discarded_drafts WHERE site_id = ?1 AND draft_changed_at !=
+         (SELECT draft_changed_at FROM sites WHERE id = ?1)`
+      )
+      .bind(siteId),
+    db
+      .prepare(
+        `${KEPT_SNAPSHOTS}
+         SELECT f.id FROM files f
+         WHERE f.site_id = ?1 AND f.created_at < ?2
+           AND NOT EXISTS (
+             SELECT 1 FROM blocks b JOIN pages p ON p.id = b.page_id
+             WHERE p.site_id = ?1 AND instr(b.props, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM kept WHERE instr(kept.snapshot, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM reports r
+             WHERE r.site_id = ?1 AND instr(r.snapshot, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM discarded_drafts d
+             WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM sites s WHERE s.id = ?1 AND (instr(s.theme, f.id) > 0
+               OR instr(coalesce(s.share_picture, ''), f.id) > 0
+               OR instr(coalesce(s.site_icon, ''), f.id) > 0))`
+      )
+      .bind(siteId, before),
+    db
+      .prepare('DELETE FROM uploads WHERE site_id = ?1 AND expires_at <= ?2')
+      .bind(siteId, now),
+    // Fonts (C11) live only in the theme, the kept versions published with
+    // it, a report's copy and a discarded draft's theme.
+    db
+      .prepare(
+        `${KEPT_SNAPSHOTS}
+         SELECT f.id FROM site_fonts f
+         WHERE f.site_id = ?1 AND f.created_at < ?2
+           AND NOT EXISTS (
+             SELECT 1 FROM kept WHERE instr(kept.snapshot, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM reports r
+             WHERE r.site_id = ?1 AND instr(r.snapshot, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM discarded_drafts d
+             WHERE d.site_id = ?1 AND instr(d.snapshot, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM sites s WHERE s.id = ?1 AND instr(s.theme, f.id) > 0)`
+      )
+      .bind(siteId, before),
+    // Font uploads (app#1144) count towards the hour's limit, then go after
+    // a day, with any file one left behind.
+    db
+      .prepare(
+        'DELETE FROM font_uploads WHERE site_id = ?1 AND created_at < ?2 RETURNING id'
+      )
+      .bind(siteId, new Date(Date.now() - 86_400_000).toISOString()),
+  ]);
   if (spent.results.length)
     await bucket.delete(spent.results.map((row) => fontUploadKey(row.id)));
-  const ids = results.map((row) => row.id);
+  const ids = files.results.map((row) => row.id);
   const fontIds = fonts.results.map((row) => row.id);
   if (ids.length === 0 && fontIds.length === 0) return 0;
   await bucket.delete([...ids.map(fileKey), ...fontIds.map(fontKey)]);
@@ -747,4 +757,25 @@ export async function sweepFiles(
     ),
   ]);
   return ids.length + fontIds.length;
+}
+
+/** The refusals that clearing out unused files can put right. */
+const NO_ROOM = ['full', 'too-many', 'too-many-families'];
+
+/**
+ * What `keep` answers, and, when it finds no room, what it answers once the
+ * site's unused files are gone (sweepFiles). `keep` must have written
+ * nothing when it answers an error.
+ */
+export async function sweptIfFull<T extends object>(
+  db: D1Database,
+  bucket: FileBucket,
+  siteId: string,
+  keep: () => Promise<T>
+): Promise<T> {
+  const first = await keep();
+  if (!('error' in first) || !NO_ROOM.includes(String(first.error)))
+    return first;
+  await sweepFiles(db, bucket, siteId);
+  return keep();
 }

@@ -1617,7 +1617,8 @@ pictures (CSS) and an `<img>` a block already gave a `srcset` are left as
 they are. The copies come from the picture route (`?w=`, docs/DEPLOY.md).
 
 Pictures nothing uses are removed after each upload and each publish
-(`sweepFiles` in `src/lib/files.ts`): one stays while the draft on any
+(`sweepFiles` in `src/lib/files.ts`), once the creator has their answer, so
+nobody waits for it: one stays while the draft on any
 page, any published version or the theme names it, and for its first hour
 in any case, so a picture being chosen isn't lost. Storage counts kept
 pictures and uploads still on their way.
