@@ -94,3 +94,37 @@ export async function pagesOfPrograms(
     .all<{ id: string; handle: string }>();
   return new Map(results.map(({ id, handle }) => [id, { handle }]));
 }
+
+/** A creator's page a fan shares through its owner's program. */
+export interface SharedPage {
+  programId: string;
+  handle: string;
+  /** The owner hasn't said yes yet. */
+  waiting: boolean;
+}
+
+/**
+ * The pages in a person's own affiliate rows (`GET /me/affiliates`): the
+ * active and waiting ones whose page is live. Levuche's own program has no
+ * page, so it's never here.
+ */
+export function sharedPagesFrom(
+  answer: unknown,
+  pages: ReadonlyMap<string, ProgramPage>
+): SharedPage[] {
+  const docs =
+    isRecord(answer) && Array.isArray(answer.docs) ? answer.docs : [];
+  return docs.flatMap((row): SharedPage[] => {
+    if (!isRecord(row) || !isProgramId(row.programId)) return [];
+    const page = pages.get(row.programId);
+    if (!page || (row.status !== 'active' && row.status !== 'pending'))
+      return [];
+    return [
+      {
+        programId: row.programId,
+        handle: page.handle,
+        waiting: row.status === 'pending',
+      },
+    ];
+  });
+}

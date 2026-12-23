@@ -6,6 +6,7 @@ import { refreshMyAffiliate } from '@/lib/my-affiliate';
 import { buildbase } from '@/lib/buildbase-config';
 import { websiteUrl } from '@/lib/site';
 import { AffiliateScreen } from './affiliate-screen';
+import { PagesYouShare } from './pages-you-share';
 
 export const metadata: Metadata = { title: 'Affiliate program' };
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,7 @@ export default async function AffiliatesPage() {
           The affiliate program isn’t open yet. Please come back soon.
         </p>
       )}
+      <PagesYouShare />
     </main>
   );
 }

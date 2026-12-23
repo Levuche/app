@@ -8,6 +8,7 @@ const {
   BUY_STATES,
   BUYER_SELLING_WORDS,
   CREATOR_SELLING_WORDS,
+  FAN_AFFILIATE_WORDS,
   SECTION_PACK_WORDS,
   SELL_STATES,
   SELLING_GATES,
@@ -62,6 +63,7 @@ const banned = (text: string, rules: [string, RegExp][]) =>
 const CREATOR_AND_BUYER = [
   ...strings(CREATOR_SELLING_WORDS, 'creator'),
   ...strings(BUYER_SELLING_WORDS, 'buyer'),
+  ...strings(FAN_AFFILIATE_WORDS, 'fan'),
 ];
 const PACK_WORDS = strings(SECTION_PACK_WORDS, 'pack');
 

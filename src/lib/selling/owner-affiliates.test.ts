@@ -14,6 +14,7 @@ import {
   keepOwnerPrograms,
   ownerProgramsFrom,
   pagesOfPrograms,
+  sharedPagesFrom,
 } from './owner-affiliates.ts';
 import { ownerAffiliatesOn } from './switches.ts';
 
@@ -90,4 +91,37 @@ test('a program names its page only while the page is live', async () => {
   await store.setOffline(site.id, true);
   assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'offline');
   assert.equal((await pagesOfPrograms(db, [])).size, 0);
+});
+
+test('a fan’s pages are the live ones they’re in or waiting for', () => {
+  const [on, off, waits] = ['1', '2', '3'].map((n) => n.repeat(24));
+  const pages = new Map([
+    [on, { handle: 'maya' }],
+    [waits, { handle: 'sam' }],
+  ]);
+  const row = (programId: unknown, status = 'active') => ({
+    programId,
+    status,
+  });
+  assert.deepEqual(
+    sharedPagesFrom(
+      {
+        docs: [
+          row(on),
+          row(waits, 'pending'),
+          // No live page, banned, and a row that isn't one.
+          row(off),
+          row(on, 'banned'),
+          row(7),
+          null,
+        ],
+      },
+      pages
+    ),
+    [
+      { programId: on, handle: 'maya', waiting: false },
+      { programId: waits, handle: 'sam', waiting: true },
+    ]
+  );
+  assert.deepEqual(sharedPagesFrom(null, pages), []);
 });

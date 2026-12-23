@@ -1363,3 +1363,20 @@ export const STAFF_SELLING_WORDS = {
       `Selling turned ${on ? 'on' : 'off'} for ${handle ?? 'a removed page'}`,
   },
 } as const;
+
+/**
+ * What a fan reads who joins a page owner's own affiliate program
+ * (app#1023), and on their list of pages they share.
+ */
+export const FAN_AFFILIATE_WORDS = {
+  title: 'Share a page and earn',
+  intro: 'Share this page. When someone buys through your link, you earn:',
+  closed:
+    'This link isn’t open right now. Ask the person who sent it for a new one.',
+  paid: 'How you’re paid',
+  tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
+  pages: {
+    title: 'Pages you share',
+    waiting: 'Waiting for the page’s owner to say yes.',
+  },
+} as const;
