@@ -101,6 +101,9 @@ test('a Booking section picks a call and goes on sale from its card', async ({
   // The call brings the price, length and link, so its own boxes go.
   await expect(settings.getByLabel('Booking page')).toHaveCount(0);
   await expect(settings.getByLabel('How long')).toHaveCount(0);
+  // The save's refresh swaps the head: checked mid-way, there's no title.
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveTitle(/\S/);
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoA11yViolations(page);
