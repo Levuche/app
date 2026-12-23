@@ -16,12 +16,14 @@ const { siteStore } = await import('./db.ts');
 const { fileUrl, sweepFiles } = await import('./files.ts');
 const { appUrl } = await import('./site.ts');
 const {
+  checkOutsidePictures,
   isOutsidePicture,
   keepLivePictures,
   keepOutsidePictures,
   MAX_NEW_COPIES,
   outsidePictures,
   unkeptPictures,
+  withCopiesShown,
   withKeptPictures,
 } = await import('./kept-pictures.ts');
 
@@ -267,7 +269,11 @@ test('a picture that can’t be fetched is left out of the live page, and counte
     snapshot: draft!,
     fetch: otherSites(() => true).fetch,
   });
-  assert.deepEqual(got, { kept: {}, missed: 1 });
+  assert.deepEqual(got, {
+    kept: {},
+    missed: 1,
+    left: [{ address: PHOTO, reason: 'refused', status: 503 }],
+  });
   const number = await store.publish(
     site.id,
     'creator-1',
@@ -379,6 +385,10 @@ test('one publish makes at most MAX_NEW_COPIES copies', async () => {
   assert.equal(sites.asked.length, MAX_NEW_COPIES);
   assert.equal(Object.keys(got.kept).length, MAX_NEW_COPIES);
   assert.equal(got.missed, 3);
+  assert.deepEqual(
+    got.left,
+    many.slice(MAX_NEW_COPIES).map((address) => ({ address, reason: 'later' }))
+  );
 });
 
 test('pages published before copying get their copies by hand: a dry run reads only', async () => {
@@ -396,7 +406,7 @@ test('pages published before copying get their copies by hand: a dry run reads o
         by: 'admin-1',
         after,
         limit: 2,
-        run,
+        mode: run ? 'run' : 'count',
         fetch: sites.fetch,
       });
       found.push(...page.sites);
@@ -412,6 +422,7 @@ test('pages published before copying get their copies by hand: a dry run reads o
     outside: 1,
     kept: 0,
     missed: 0,
+    left: [],
   });
   assert.deepEqual(sites.asked, []);
   assert.equal(objects.size, 0);
@@ -434,4 +445,317 @@ test('pages published before copying get their copies by hand: a dry run reads o
   // Run again, nothing is left to copy.
   const twice = (await sweep(true)).find((one) => one.siteId === site.id);
   assert.equal(twice?.outside, 0);
+});
+
+/** Other sites that answer each address as `answers` says, a JPEG else. */
+function pictureHosts(answers: Record<string, () => Response | never>) {
+  const asked: string[] = [];
+  const fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    asked.push(url);
+    const answer = answers[url];
+    if (answer) return answer();
+    return new Response(jpeg(), { headers: { 'content-type': 'image/jpeg' } });
+  }) as typeof globalThis.fetch;
+  return { fetch, asked };
+}
+
+/** A live site showing each of `avatars` in a header of its own. */
+async function liveSiteWith(handle: string, avatars: string[]) {
+  const store = siteStore(db, { workspaceId: `ws-${handle}` });
+  const site = await store.create(
+    handle,
+    avatars.map((avatar, at) => ({
+      type: 'creator-header',
+      props: { name: `Kept ${at}`, avatar },
+    }))
+  );
+  assert.ok(site);
+  // Published as before copying: the version shows the addresses.
+  const number = await store.publish(site.id, 'creator-1', null);
+  assert.ok(number);
+  return { store, site, number };
+}
+
+/** keepLivePictures over every live site, and this one's answer. */
+async function everyLiveSite(
+  siteId: string,
+  options: {
+    mode: 'count' | 'check' | 'run';
+    bucket: FileBucket;
+    fetch: typeof globalThis.fetch;
+  }
+) {
+  let after = '';
+  for (;;) {
+    const page = await keepLivePictures(db, options.bucket, {
+      by: 'admin-1',
+      after,
+      limit: 10,
+      mode: options.mode,
+      fetch: options.fetch,
+    });
+    const mine = page.sites.find((one) => one.siteId === siteId);
+    if (mine) return mine;
+    assert.ok(page.next, 'the site is live');
+    after = page.next;
+  }
+}
+
+const avatars = (snapshot: SiteSnapshot) =>
+  snapshot.pages[0].blocks.map((block) => block.props.avatar);
+
+const count = async (sql: string, siteId: string) =>
+  (await db.prepare(sql).bind(siteId).first<{ n: number }>())?.n ?? 0;
+
+/** Addresses on hosts no other test uses, each answered its own way. */
+const ODD = {
+  fine: 'https://fine.odd-pictures.net/a.jpg',
+  gif: 'https://gif.odd-pictures.net/a.gif',
+  svg: 'https://svg.odd-pictures.net/a.svg',
+  big: 'https://big.odd-pictures.net/a.jpg',
+  gone: 'https://gone.odd-pictures.net/a.jpg',
+  slow: 'https://slow.odd-pictures.net/a.jpg',
+  page: 'https://page.odd-pictures.net/a',
+};
+const GIF = new Uint8Array([...text('GIF89a'), 1, 0, 1, 0, 0, 0, 0]);
+const oddHosts = (slowAnswers = true) =>
+  pictureHosts({
+    [ODD.gif]: () =>
+      new Response(GIF, { headers: { 'content-type': 'image/gif' } }),
+    [ODD.svg]: () =>
+      new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', {
+        headers: { 'content-type': 'image/svg+xml' },
+      }),
+    [ODD.big]: () =>
+      new Response(jpeg(), {
+        headers: {
+          'content-type': 'image/jpeg',
+          'content-length': String(6 * 1024 * 1024),
+        },
+      }),
+    [ODD.gone]: () => new Response('gone', { status: 404 }),
+    ...(slowAnswers
+      ? {
+          [ODD.slow]: () => {
+            throw new DOMException('timed out', 'TimeoutError');
+          },
+        }
+      : {}),
+    [ODD.page]: () =>
+      new Response('<html></html>', {
+        headers: { 'content-type': 'text/html' },
+      }),
+  });
+
+test('the one-time run keeps a picture it can’t copy on the live page, and says why', async () => {
+  const all = Object.values(ODD);
+  const { store, site, number } = await liveSiteWith('kept-odd', all);
+  const { bucket, objects } = memoryBucket();
+
+  const ran = await everyLiveSite(site.id, {
+    mode: 'run',
+    bucket,
+    fetch: oddHosts().fetch,
+  });
+  assert.equal(ran.outside, all.length);
+  assert.equal(ran.kept, 1);
+  assert.equal(ran.missed, all.length - 1);
+  assert.deepEqual(
+    [...ran.left].sort((a, b) => a.address.localeCompare(b.address)),
+    [
+      { address: ODD.big, reason: 'too-big' },
+      { address: ODD.gif, reason: 'wrong-type' },
+      { address: ODD.gone, reason: 'refused', status: 404 },
+      { address: ODD.page, reason: 'not-a-picture' },
+      { address: ODD.slow, reason: 'unreachable' },
+      { address: ODD.svg, reason: 'wrong-type' },
+    ]
+  );
+  assert.equal(objects.size, 1);
+
+  // The same version: the copy shows, and every other picture is just as
+  // it was, not left out.
+  const live = await versionSnapshot(site.id, number);
+  const shown = avatars(live);
+  assert.match(String(shown[0]), new RegExp(`^${appUrl}/files/`));
+  assert.deepEqual(shown.slice(1), all.slice(1));
+  assert.equal(live.leftOut, undefined);
+  // Nothing for the creator to discard, and their draft untouched.
+  assert.deepEqual((await store.sinceLive(site.id))?.changes, []);
+  assert.deepEqual(avatars((await store.draft(site.id))!), all);
+});
+
+test('running again tries only what is still on another site', async () => {
+  const many = Array.from(
+    { length: MAX_NEW_COPIES + 2 },
+    (_, at) => `https://many.again-pictures.net/${at}.jpg`
+  );
+  const slow = 'https://slow.again-pictures.net/a.jpg';
+  const { site, number } = await liveSiteWith('kept-again', [slow, ...many]);
+  const { bucket } = memoryBucket();
+
+  const down = pictureHosts({
+    [slow]: () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    },
+  });
+  const first = await everyLiveSite(site.id, {
+    mode: 'run',
+    bucket,
+    fetch: down.fetch,
+  });
+  assert.equal(first.kept, MAX_NEW_COPIES - 1);
+  assert.deepEqual(first.left, [
+    { address: slow, reason: 'unreachable' },
+    { address: many[MAX_NEW_COPIES - 1], reason: 'later' },
+    { address: many[MAX_NEW_COPIES], reason: 'later' },
+    { address: many[MAX_NEW_COPIES + 1], reason: 'later' },
+  ]);
+  const between = avatars(await versionSnapshot(site.id, number));
+  assert.equal(between[0], slow);
+  assert.deepEqual(between.slice(-3), many.slice(-3));
+
+  // The host answers now: only the four still outside are asked for.
+  const up = pictureHosts({});
+  const second = await everyLiveSite(site.id, {
+    mode: 'run',
+    bucket,
+    fetch: up.fetch,
+  });
+  assert.equal(second.outside, 4);
+  assert.equal(second.kept, 4);
+  assert.deepEqual(second.left, []);
+  assert.deepEqual(
+    up.asked.filter((url) => url.includes('again-pictures')).sort(),
+    [slow, ...many.slice(-3)].sort()
+  );
+  const after = avatars(await versionSnapshot(site.id, number));
+  for (const shown of after)
+    assert.match(String(shown), new RegExp(`^${appUrl}/files/`));
+
+  // And a third run has nothing left to do.
+  const third = await everyLiveSite(site.id, {
+    mode: 'run',
+    bucket,
+    fetch: up.fetch,
+  });
+  assert.deepEqual(
+    { outside: third.outside, kept: third.kept, left: third.left },
+    { outside: 0, kept: 0, left: [] }
+  );
+});
+
+test('a check says which pictures couldn’t be copied, and writes nothing', async () => {
+  const all = Object.values(ODD);
+  const { site, number } = await liveSiteWith('kept-check', all);
+  const { bucket, objects } = memoryBucket();
+  const before = await versionSnapshot(site.id, number);
+  const hosts = oddHosts();
+
+  const checked = await everyLiveSite(site.id, {
+    mode: 'check',
+    bucket,
+    fetch: hosts.fetch,
+  });
+  assert.equal(checked.outside, all.length);
+  assert.equal(checked.kept, 1);
+  assert.deepEqual(checked.left.map((one) => one.reason).sort(), [
+    'not-a-picture',
+    'refused',
+    'too-big',
+    'unreachable',
+    'wrong-type',
+    'wrong-type',
+  ]);
+  // Each was fetched, yet nothing was kept or written.
+  for (const address of all) assert.ok(hosts.asked.includes(address));
+  assert.equal(objects.size, 0);
+  assert.equal(
+    await count('SELECT COUNT(*) AS n FROM files WHERE site_id = ?1', site.id),
+    0
+  );
+  assert.equal(
+    await count(
+      'SELECT COUNT(*) AS n FROM kept_pictures WHERE site_id = ?1',
+      site.id
+    ),
+    0
+  );
+  assert.deepEqual(await versionSnapshot(site.id, number), before);
+
+  // Counting only still fetches nothing.
+  const quiet = pictureHosts({});
+  const counted = await everyLiveSite(site.id, {
+    mode: 'count',
+    bucket,
+    fetch: quiet.fetch,
+  });
+  assert.deepEqual(
+    { kept: counted.kept, missed: counted.missed, left: counted.left },
+    { kept: 0, missed: 0, left: [] }
+  );
+  assert.deepEqual(quiet.asked, []);
+});
+
+test('a check counts a picture that already has a copy, and one past the site’s room as full', async () => {
+  const { site } = await liveSiteWith('kept-check-room', [ODD.fine]);
+  const pictures = withCopiesShown(
+    snapshotOf([
+      { id: 'a', type: 'creator-header', props: { avatar: ODD.fine } },
+    ]),
+    {}
+  );
+  // Copied once: the check finds the copy and fetches nothing.
+  await keepOutsidePictures(db, memoryBucket().bucket, {
+    siteId: site.id,
+    by: 'admin-1',
+    snapshot: pictures,
+    fetch: pictureHosts({}).fetch,
+  });
+  const quiet = pictureHosts({});
+  const copied = await checkOutsidePictures(db, {
+    siteId: site.id,
+    snapshot: pictures,
+    fetch: quiet.fetch,
+  });
+  assert.deepEqual(copied, { copyable: 1, left: [] });
+  assert.deepEqual(quiet.asked, []);
+
+  // A site with no room left.
+  const { site: full } = await liveSiteWith('kept-check-full', [ODD.fine]);
+  await db
+    .prepare(
+      `INSERT INTO files (id, site_id, type, bytes, width, height, uploaded_by)
+       VALUES (?1, ?2, 'image/jpeg', ?3, 1, 1, 'creator-1')`
+    )
+    .bind(crypto.randomUUID(), full.id, 1024 * 1024 * 1024)
+    .run();
+  const room = await checkOutsidePictures(db, {
+    siteId: full.id,
+    snapshot: pictures,
+    fetch: pictureHosts({}).fetch,
+  });
+  assert.deepEqual(room, {
+    copyable: 0,
+    left: [{ address: ODD.fine, reason: 'full' }],
+  });
+});
+
+test('the one-time run keeps what a version left out before, and only swaps copies', () => {
+  const leftOut = { blocks: { b: { avatar: PHOTO } } };
+  const snapshot = {
+    ...snapshotOf(
+      [
+        { id: 'a', type: 'creator-header', props: { avatar: COVER } },
+        { id: 'b', type: 'creator-header', props: { avatar: PHOTO } },
+      ],
+      { background: { type: 'image', src: BACK } }
+    ),
+    leftOut,
+  } as SiteSnapshot;
+  const shown = withCopiesShown(snapshot, { [COVER]: UPLOAD });
+  assert.deepEqual(avatars(shown), [UPLOAD, PHOTO]);
+  assert.deepEqual(shown.theme.background, { type: 'image', src: BACK });
+  assert.deepEqual(shown.leftOut, leftOut);
 });
