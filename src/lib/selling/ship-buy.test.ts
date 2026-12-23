@@ -16,6 +16,7 @@ import {
   type ShipFacts,
   type ShipPick,
   shipView,
+  seenHref,
 } from './ship-buy.ts';
 import { choicesOf, choicesText, readRates, type Shipping } from './shipped.ts';
 
@@ -408,4 +409,9 @@ test('the posted form reads as picks, and only the item’s own options', () => 
     seen: 2500,
   });
   assert.deepEqual(readShipPick(new FormData(), ship, 'x'), NOTHING_PICKED);
+});
+
+test('the price drawn goes beside an affiliate’s code, not over it (app#1018)', () => {
+  assert.equal(seenHref('/buy/a', '100'), '/buy/a?at=100');
+  assert.equal(seenHref('/buy/a?ref=FAN10', '100'), '/buy/a?ref=FAN10&at=100');
 });

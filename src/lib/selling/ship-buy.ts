@@ -158,6 +158,10 @@ export const NOTHING_PICKED: ShipPick = {
 /** The query that says which exact price the drawn form showed. */
 export const SEEN_PRICE = 'at';
 
+/** The form's address with the price drawn, kept beside an affiliate's code. */
+export const seenHref = (action: string, seen: string | number): string =>
+  `${action}${action.includes('?') ? '&' : '?'}${SEEN_PRICE}=${seen}`;
+
 /** The buyer's picks from the posted form, and its address's `at`. */
 export function readShipPick(
   form: FormData,
