@@ -12,6 +12,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import { pageTheme } from '@/lib/page-fonts';
+import { wordsForPage } from '@/lib/page-words';
 import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
 import {
@@ -81,6 +82,9 @@ export default async function DraftPreview({ params, searchParams }: Props) {
     site.websiteUrl
   );
 
+  const theme = pageTheme(readDesign(found.draft.theme), home.blocks);
+  const words = await wordsForPage(theme);
+
   return (
     <>
       <p
@@ -105,7 +109,8 @@ export default async function DraftPreview({ params, searchParams }: Props) {
         frame={home.frame}
         // The creator's own arrangement on each screen, as live.
         layouts={home.layouts as PageLayouts}
-        theme={pageTheme(readDesign(found.draft.theme), home.blocks)}
+        theme={theme}
+        words={words}
         footer={
           <SiteFooter
             legal={found.draft.legal}
