@@ -16,6 +16,7 @@ import {
   StoreIcon,
   TruckIcon,
   UserIcon,
+  UsersIcon,
 } from '@/components/app-icons';
 import { SubMenu } from '@/components/app-ui/sub-menu';
 import {
@@ -35,6 +36,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   orders: <BagIcon />,
   bookings: <CalendarIcon />,
   emails: <ChatIcon />,
+  affiliates: <UsersIcon />,
   payouts: <CardIcon />,
   documents: <PagesIcon />,
   details: <UserIcon />,
@@ -54,6 +56,7 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
       'orders',
       'bookings',
       'emails',
+      'affiliates',
       'payouts',
       'documents',
     ],
@@ -75,9 +78,12 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
 export function SellingMenu({
   workspaceId,
   emails,
+  affiliates,
 }: {
   workspaceId: string;
   emails: boolean;
+  /** Page owners' own affiliate programs are switched on (app#1018). */
+  affiliates: boolean;
 }) {
   const current = sellingTabAt(usePathname() ?? '');
   const { itemTypes } = useItemTypes();
@@ -91,6 +97,7 @@ export function SellingMenu({
       .filter((tab) => tab !== 'shipping' || ships)
       .filter((tab) => tab !== 'bookings' || calls)
       .filter((tab) => emails || tab !== 'emails')
+      .filter((tab) => affiliates || tab !== 'affiliates')
       .map((tab) => ({
         key: tab,
         label: AREA.screens[tab].name,

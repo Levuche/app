@@ -1,0 +1,93 @@
+// A page owner's own affiliate programs (app#1018): which page each is for.
+// Run with `npm test`.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import type { D1Database } from '@cloudflare/workers-types';
+import { getPlatformProxy } from 'wrangler';
+import { migratedD1 } from '../../test/d1.ts';
+import { siteStore } from '../db.ts';
+import {
+  joinProgramPath,
+  keepOwnerPrograms,
+  ownerProgramsFrom,
+  pagesOfPrograms,
+} from './owner-affiliates.ts';
+import { ownerAffiliatesOn } from './switches.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'levuche-owner-programs-'));
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+let db: D1Database;
+
+before(async () => {
+  migratedD1(dir);
+  proxy = await getPlatformProxy<{ DB: D1Database }>({
+    persist: { path: join(dir, 'v3') },
+  });
+  db = proxy.env.DB;
+});
+
+after(async () => {
+  await proxy?.dispose();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const ID = 'a'.repeat(24);
+const program = (over: Record<string, unknown> = {}) => ({
+  _id: ID,
+  owner: { type: 'seller', sellerId: 's1' },
+  name: 'Fans',
+  active: true,
+  ...over,
+});
+
+test('both switches must be on', () => {
+  assert.equal(ownerAffiliatesOn({ SELLING: 'on' }), false);
+  assert.equal(ownerAffiliatesOn({ OWNER_AFFILIATES: 'on' }), false);
+  assert.equal(
+    ownerAffiliatesOn({ SELLING: 'on', OWNER_AFFILIATES: 'on' }),
+    true
+  );
+});
+
+test('reads a workspace’s programs, and never the app’s own or a bad row', () => {
+  assert.deepEqual(
+    ownerProgramsFrom({
+      docs: [
+        program(),
+        program({ _id: 'b'.repeat(24), name: 7, active: false }),
+        program({ _id: '../../x' }),
+        program({ owner: { type: 'app' } }),
+        null,
+      ],
+    }),
+    [
+      { id: ID, name: 'Fans', active: true },
+      { id: 'b'.repeat(24), name: '', active: false },
+    ]
+  );
+  assert.deepEqual(ownerProgramsFrom({ message: 'no' }), []);
+  assert.equal(joinProgramPath(ID), `/affiliates/join/${ID}`);
+});
+
+test('a program names its page only while the page is live', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-owner-programs' });
+  const site = await store.create('fan-page');
+  assert.ok(site);
+  const [kept] = ownerProgramsFrom({ docs: [program()] });
+  await keepOwnerPrograms(db, site.id, [kept]);
+  // Again, as each look at the links does.
+  await keepOwnerPrograms(db, site.id, [kept]);
+  assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'not live yet');
+
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+  assert.deepEqual(
+    [...(await pagesOfPrograms(db, [ID, ID, 'f'.repeat(24), "x' OR 1=1"]))],
+    [[ID, { handle: 'fan-page' }]]
+  );
+  await store.setOffline(site.id, true);
+  assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'offline');
+  assert.equal((await pagesOfPrograms(db, [])).size, 0);
+});

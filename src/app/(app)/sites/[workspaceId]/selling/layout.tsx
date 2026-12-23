@@ -1,5 +1,5 @@
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
-import { sellingVisible } from '@/lib/selling/switches';
+import { ownerAffiliatesOn, sellingVisible } from '@/lib/selling/switches';
 import { getSite } from '@/lib/sites';
 import { SellingMenu } from './selling-menu';
 
@@ -27,6 +27,7 @@ export default async function SellingLayout({
       <SellingMenu
         workspaceId={workspaceId}
         emails={buyerEmailsOn(process.env)}
+        affiliates={ownerAffiliatesOn(process.env)}
       />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
