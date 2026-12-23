@@ -287,3 +287,73 @@ test('no move ticket lands on Your pages with the note', async ({ page }) => {
     'We couldn’t find that guest page.'
   );
 });
+
+test('a guest’s Seller details wait for their email, then open (#1275)', async ({
+  page,
+}) => {
+  const id = await guestPage(page);
+  await page.goto(`/sites/${id}/selling/details`);
+  const form = page.locator('form[data-seller-contact]');
+  const first = form.locator('[data-seller-contact-email-first]');
+  await expect(first).toContainText(
+    'Add your email first, then set up selling.'
+  );
+  await expect(
+    form.getByLabel('Email buyers write to', { exact: true })
+  ).toBeDisabled();
+  await expect(form.getByLabel(/^Address buyers see/)).toBeDisabled();
+  await expect(
+    form.getByRole('button', { name: 'Save contact details' })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // Save my page is the page's own email step.
+  await first.getByRole('link', { name: 'Save my page' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish\\?save=1$`));
+  await page.getByLabel('Email').fill('sells-later@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill('123456');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(page.getByRole('heading', { name: 'Pay $9.00' })).toBeVisible();
+
+  // An account now: the same form saves.
+  await page.goto(`/sites/${id}/selling/details`);
+  await expect(first).toHaveCount(0);
+  await form
+    .getByLabel('Email buyers write to', { exact: true })
+    .fill('shop@example.com');
+  await form.getByRole('button', { name: 'Save contact details' }).click();
+  await expect(form.locator('[data-seller-contact-status]')).toHaveText(
+    'Saved. Buyers see them once you publish.'
+  );
+});
+
+test('a guest’s Put on sale is refused on the server (#1275)', async ({
+  page,
+}) => {
+  const id = await guestPage(page);
+  const answer = await page.request.post(`/api/sites/${id}/sale-card`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { confirmed: true, blockId: 'any' },
+  });
+  expect(answer.status()).toBe(403);
+  expect(await answer.json()).toMatchObject({
+    error: 'email_needed',
+    message: 'Add your email first, then set up selling.',
+  });
+});
+
+test('Hide the badge asks a guest for their email, never a checkout (#1272)', async ({
+  page,
+}) => {
+  const id = await guestPage(page);
+  await page.goto(`/sites/${id}/settings?open=footer#footer`);
+  const badge = page.locator('[data-badge-setting]');
+  await expect(badge).toContainText('You add your email first, then pay');
+  await badge.getByRole('button', { name: /^Hide the badge for / }).click();
+  await expect(badge.locator('[data-guest-buy]')).toContainText(
+    'Where should we send your receipt and sign-in?'
+  );
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/settings`));
+  await expectNoA11yViolations(page);
+});

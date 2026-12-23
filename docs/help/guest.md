@@ -45,6 +45,9 @@ minutes of choosing the button.
   again for anyone.
 - **Nothing goes online until you buy.** You can design as much as you
   like as a guest; publishing comes after you add your email and buy.
+- **Selling waits for your email too.** You can look around **Selling**,
+  but your seller details and what's on sale can be changed only after you
+  add your email.
 
 ## If something goes wrong
 
