@@ -359,7 +359,7 @@ export const CREATOR_SELLING_WORDS = {
       firstProduct: {
         title: 'Add your first product',
         done: 'First product added',
-        body: 'Add what you’ll sell. Its price is set with the product, and your page always shows that price.',
+        body: 'Add what you’ll sell, then put it on sale. A draft doesn’t count yet. Its price is set with the product, and your page always shows that price.',
         button: 'Add a product',
       },
     },
@@ -657,8 +657,11 @@ export const CREATOR_SELLING_WORDS = {
         paid: 'A free download can’t have a price. To sell this, make a New product with a price.',
       },
       files: 'Files buyers download',
+      // The list is the page's whole file library (the seller's files),
+      // while a release is this product's own: seen on live, one product
+      // listing another's file, with nothing saying why.
       filesLead:
-        'Upload the files, then publish them. Buyers get them on their order page.',
+        'Upload the files, then publish them in a release. The list holds every file uploaded for your page. Buyers of this product get only the files in its releases, on their order page.',
       filesAfterSave: 'Save the product first, then add its files here.',
       aside: 'Where it shows and its files',
       noType: 'Can’t open the product form right now. Try again in a moment.',
@@ -696,7 +699,8 @@ export const CREATOR_SELLING_WORDS = {
   ordersTable: {
     label: 'Your orders',
     search: 'Search orders',
-    searchHint: 'Search by buyer, email or order number',
+    // Short enough to show whole in the search box (seen cut off on live).
+    searchHint: 'Buyer, email or order number',
     filtersLabel: 'Show orders',
     filters: {
       all: 'All',

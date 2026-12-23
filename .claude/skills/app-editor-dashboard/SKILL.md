@@ -2982,6 +2982,18 @@ counts and size buckets only, never page text, links, names or emails.
   in the file's top comment (Start selling step titles; Needs a fix for
   selling-off, holder-missing, sell-kind; payouts paused; can't check).
   Change it there when the owner answers.
+- Seen on the live selling screens (23 Dec 2026), and why the words are
+  as they are:
+  - A product's files list (Buildbase's `SellerFiles`) is the page's
+    whole file library, so one product lists another's file; only a
+    release is the product's own (`seriesFor`). The app can't filter that
+    list, so `productsTable.sheet.filesLead` and the Selling guide say it.
+  - The first product step is done only by a product on sale (published
+    or unlisted), so a page with drafts still reads "Add your first
+    product". Its body says a draft doesn't count; the title is one of
+    the owner's to change.
+  - A table's search hint must show whole in the search box: keep it no
+    longer than the products hint (the test checks the orders hint).
 
 ## @levuche/ui 0.12.0: what changed for the app
 

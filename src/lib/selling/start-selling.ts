@@ -9,7 +9,8 @@
  * 3. Set up payments with Stripe: the page's seller can sell (Buildbase's
  *    seller abilities), in Buildbase's embedded seller screen.
  * 4. Add your Terms, Refund and Privacy policies: linked or written.
- * 5. Add your first product: a published or unlisted item, made in
+ * 5. Add your first product: a published or unlisted item (a draft
+ *    doesn't count, and the step's body says so), made in
  *    Buildbase's embedded products screen.
  *
  * The step to do now is the first not done. Every read fails closed: if
