@@ -11,6 +11,7 @@ import { NewRelicUser } from '@/components/new-relic-user';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
 import { isPrivatePath } from '@/lib/private-paths';
+import { readSession } from '@/lib/read-session';
 import { appUrl, site } from '@/lib/site';
 
 const json = { 'Content-Type': 'application/json' };
@@ -132,12 +133,9 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
         clientId: buildbase.clientId,
         redirectUrl: buildbase.redirectUrl,
         callbacks: {
-          getSession: async () =>
-            (
-              (await (await fetch('/api/auth/session')).json()) as {
-                sessionId: string | null;
-              }
-            ).sessionId,
+          // Asked again when the ask fails: a page left half loaded must
+          // not count as signed out (src/lib/read-session.ts).
+          getSession: () => readSession(),
           handleAuthentication: async (code: string) => {
             const { sessionId } = await post('token', { code });
             if (!sessionId) throw new Error('Sign-in failed: no session');
