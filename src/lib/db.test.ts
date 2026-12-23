@@ -19,6 +19,7 @@ import {
   ownCopyOf,
   RESTORE_DAYS,
   restoreUntil,
+  sitesByWorkspace,
   siteStore,
   takenHandles,
 } from './db.ts';
@@ -43,6 +44,39 @@ before(async () => {
 after(async () => {
   await proxy?.dispose();
   rmSync(dir, { recursive: true, force: true });
+});
+
+test('many workspaces’ sites come in one read, each as current() has it', async () => {
+  const live = siteStore(db, { workspaceId: 'ws-many-1' });
+  const gone = siteStore(db, { workspaceId: 'ws-many-2' });
+  const other = siteStore(db, { workspaceId: 'ws-many-other' });
+  const first = await live.create('many-one');
+  const second = await gone.create('many-two');
+  assert.ok(first && second && (await other.create('many-other')));
+  // A deleted page is still listed, as it can be brought back (#26).
+  assert.ok(await gone.deleteSite(second.id));
+
+  let reads = 0;
+  const counted = {
+    prepare: (sql: string) => {
+      reads++;
+      return db.prepare(sql);
+    },
+  } as D1Database;
+  const found = await sitesByWorkspace(counted, [
+    'ws-many-1',
+    'ws-many-2',
+    'ws-many-none',
+  ]);
+  assert.equal(reads, 1);
+  // Only the workspaces asked for, and none for one with no site.
+  assert.deepEqual([...found.keys()].sort(), ['ws-many-1', 'ws-many-2']);
+  assert.deepEqual(found.get('ws-many-1'), await live.current());
+  assert.deepEqual(found.get('ws-many-2'), await gone.current());
+  assert.equal(found.get('ws-many-2')?.status, 'deleted');
+
+  assert.equal((await sitesByWorkspace(counted, [])).size, 0);
+  assert.equal(reads, 1);
 });
 
 test('a new site gets its handle and an empty home page', async () => {
