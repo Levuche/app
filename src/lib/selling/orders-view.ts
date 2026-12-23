@@ -41,6 +41,7 @@ export const ORDER_SORT: TableSort<OrderColumn> = { key: 'date', desc: true };
 /** The filters, in the order they show; Disputed only when there are some. */
 export const ORDER_STATES = [
   'paid',
+  'part-paid',
   'partly-refunded',
   'refunded',
   'disputed',

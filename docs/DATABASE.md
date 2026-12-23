@@ -245,11 +245,15 @@ answered (#395), because Buildbase's guest checkout has no field for it.
 package names, the delivery time the buyer was told, and the token that
 opens the buyer's own order page (for the "your order is ready" email, never
 shown or logged). `order_answers` has each question as it was asked and its
-answer, up to 2000 characters. The buy page writes both together, after
+answer, up to 2000 characters. `service_orders` also has how the work is
+going (0066): when it was paid, is due, started, delivered, turned down and
+refunded, the creator's notes, and the delivered link and file (its bytes
+are in R2 under `service-files/`). The buy page writes both together, after
 Buildbase answered the checkout and before the buyer pays. No name, email or
 address is kept, though a buyer may type one in an answer. Only someone who
-may see the page's sales (`seeSales`) may read them, and no agent tool does.
-Purging a deleted site deletes them.
+may see the page's sales (`seeSales`), and the buyer on their own order page,
+may read them, and no agent tool does. Purging a deleted site deletes them
+and the delivered files.
 
 `page_stats_daily` holds one row per site, UTC day, kind (`view`,
 `click`, `link`), dimension (`total`, or one of `DIMENSIONS` in

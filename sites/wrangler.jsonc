@@ -94,7 +94,9 @@
   ],
   // The app's pictures, for the nightly link-card refresh only (#5,
   // src/lib/link-card-refresh.ts): it keeps a link's new picture in the
-  // site's own pictures, as the editor does. Pages never read it.
+  // site's own pictures, as the editor does. Pages never read it; the order page
+  // gives a buyer the file delivered for custom work from here (#395,
+  // sites/src/service-order.ts), under service-files/.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "levuche-files" }],
   // A form section's sends (C7, sites/src/forms.ts): 5 a minute from one
   // visitor to one site, counted in memory by Cloudflare and never kept.

@@ -16,6 +16,7 @@ import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
 import { serviceOrderStore } from './selling/service-orders.ts';
+import { serviceFileKey } from './selling/service-progress.ts';
 import { tipMessageStore } from './selling/tips.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-delete-'));
@@ -137,6 +138,10 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     orderToken: 'made-up',
     answers: [{ key: 'brief', question: 'Brief?', answer: 'A cat' }],
   });
+  await db
+    .prepare('UPDATE service_orders SET file_id = ?2 WHERE site_id = ?1')
+    .bind(site.id, `work-${site.id}`)
+    .run();
   // A discarded draft, kept so it could be put back (app#1061).
   const [home] = await store.pages(site.id);
   await new Promise((resolve) => setTimeout(resolve, 5));
@@ -166,6 +171,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     fileKey(recent.fileId),
     fontKey(old.fontId),
     fontKey(recent.fontId),
+    serviceFileKey(`work-${old.site.id}`),
+    serviceFileKey(`work-${recent.site.id}`),
   ]);
 
   assert.equal(await purgeDeletedSites(db, bucket), 1);
@@ -173,6 +180,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   // The old one: content, picture and address gone; the row stays, emptied.
   assert.equal(objects.has(fileKey(old.fileId)), false);
   assert.equal(objects.has(fontKey(old.fontId)), false);
+  assert.equal(objects.has(serviceFileKey(`work-${old.site.id}`)), false);
   for (const table of [
     'pages',
     'versions',
@@ -197,6 +205,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   // The recent one is untouched and can still come back.
   assert.equal(objects.has(fileKey(recent.fileId)), true);
   assert.equal(objects.has(fontKey(recent.fontId)), true);
+  assert.equal(objects.has(serviceFileKey(`work-${recent.site.id}`)), true);
   assert.equal(await count('pages', recent.site.id), 1);
   assert.equal(await count('policies', recent.site.id), 1);
   assert.equal(await count('short_links', recent.site.id), 1);

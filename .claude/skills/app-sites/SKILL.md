@@ -481,6 +481,16 @@ held by `form-action`.
 - The answers are kept (`serviceOrderStore.start`) after the checkout
   answers and before the redirect; if they can't be, the buyer gets `busy`
   and never pays. Log only `error.name`.
+- The order page (`sites/src/service-order.ts`): `shownService` reads the
+  state (`serviceStateOf`: the money first, then the work) and sets
+  `paid_at`/`due_at` on the first look at a paid order. `/order/work` streams
+  the delivered file, as an octet-stream attachment, after the token is
+  checked again. `/order/pay` (POST only) pays a deposit's rest, which
+  Buildbase allows a guest only once the part is `failed`
+  (`order.parts.payNow`). The order page is `no-referrer`, so its form says
+  `Origin: null`: `Sec-Fetch-Site` and the token guard it.
+- A part-paid order is `part-paid` (`standingOf`), never `not-completed`;
+  only what came in is refundable (`orderPartsOf`).
 - Buildbase's field names are lower case with `_` or `-`; ui's question
   keys take no `-`, so `readService` turns it into `_`.
 

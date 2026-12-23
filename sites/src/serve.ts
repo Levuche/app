@@ -78,7 +78,9 @@ import type {
   OrderLink,
   OrderView,
 } from '../../src/lib/selling/order.ts';
+import { downloadAs } from '../../src/lib/selling/service-progress.ts';
 import type { OrderAnswer } from './order.ts';
+import type { ShownService } from './service-order.ts';
 import {
   formBlockId,
   SENT_QUERY,
@@ -148,8 +150,9 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   /** Cloudflare's API; set only by tests to a stand-in. */
   CF_API_BASE?: string;
   /**
-   * The app's pictures (R2), for the nightly link-card refresh only (#5).
-   * Missing in local dev and tests, where the refresh doesn't run.
+   * The app's files (R2): for the nightly link-card refresh (#5), and for
+   * the file delivered for custom work on the order page (#395). Missing in
+   * most tests, where neither runs.
    */
   FILES?: FileBucket;
   /**
@@ -313,6 +316,8 @@ export interface Renderer {
     consent: boolean;
     /** A download that wasn't given, said above the order. */
     fileNote?: FileNote;
+    /** Custom work (#395): how it's going, its answers and delivery. */
+    service?: ShownService | null;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -698,6 +703,15 @@ async function orderAnswer(
       status: 303,
       headers: init('text/plain', { Location: outcome.location }),
     });
+  if (outcome.kind === 'work')
+    // Always saved, never opened here: a creator may send any file type.
+    return new Response(head ? null : outcome.body, {
+      status: 200,
+      headers: init('application/octet-stream', {
+        'Content-Disposition': downloadAs(outcome.name),
+        'Content-Length': String(outcome.size),
+      }),
+    });
   if (outcome.kind === 'invoice')
     return new Response(head ? null : outcome.pdf, {
       status: 200,
@@ -749,13 +763,24 @@ async function orderAnswer(
     link: outcome.link,
     consent: outcome.consent,
     fileNote: outcome.fileNote,
+    service: outcome.service,
   });
+  const shown = init(
+    'text/html; charset=utf-8',
+    outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
+  );
+  // Pay the rest (#395) goes on to the checkout, as /buy does.
+  if (outcome.order?.parts?.payNow)
+    shown.set(
+      'Content-Security-Policy',
+      (shown.get('Content-Security-Policy') ?? '').replace(
+        "form-action 'self'",
+        `form-action ${buyFormAction(env.CHECKOUT_HOSTS)}`
+      )
+    );
   return new Response(head ? null : html, {
     status: outcome.status,
-    headers: init(
-      'text/html; charset=utf-8',
-      outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
-    ),
+    headers: shown,
   });
 }
 
@@ -790,7 +815,11 @@ export async function serve(
     request.method === 'POST' &&
     !post &&
     /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
-  if (request.method !== 'GET' && !head && !post && !buyPost)
+  // Pay the rest of a deposit (#395), from the order page.
+  const payPost =
+    request.method === 'POST' &&
+    /\/order\/pay$/.test(new URL(request.url).pathname);
+  if (request.method !== 'GET' && !head && !post && !buyPost && !payPost)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -1076,7 +1105,9 @@ export async function serve(
   if (
     site.path === 'order' ||
     site.path === 'order/file' ||
-    site.path === 'order/invoice'
+    site.path === 'order/invoice' ||
+    site.path === 'order/work' ||
+    site.path === 'order/pay'
   ) {
     if (state.kind !== 'site' || state.status === 'deleted')
       return missing(state.kind === 'site' ? 'removed' : state.kind);
@@ -1088,6 +1119,8 @@ export async function serve(
       siteId: state.siteId,
       file: site.path === 'order/file',
       invoice: site.path === 'order/invoice',
+      work: site.path === 'order/work',
+      pay: site.path === 'order/pay',
     });
     return orderAnswer(outcome, {
       env,

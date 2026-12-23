@@ -8,7 +8,7 @@
  * Buyers' names and emails are personal data: they're read here only for
  * the screen of an owner or admin (`seeSales`), and never logged or kept.
  */
-import { type OrderStanding, standingOf } from './order.ts';
+import { orderPartsOf, type OrderStanding, standingOf } from './order.ts';
 
 const HEX24 = /^[a-f0-9]{24}$/;
 
@@ -53,6 +53,7 @@ const record = (value: unknown): Record<string, unknown> =>
  */
 const SOLD: ReadonlySet<OrderStanding> = new Set([
   'paid',
+  'part-paid',
   'partly-refunded',
   'refunded',
   'disputed',
@@ -162,7 +163,11 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     lines,
     appFee: count(order.appFee),
     sellerAmount: count(order.sellerAmount),
-    refundable: Math.max(row.total - row.refunded, 0),
+    // Of a price in parts (#395), only what came in can go back.
+    refundable: Math.max(
+      (orderPartsOf(order)?.paid ?? row.total) - row.refunded,
+      0
+    ),
     refunds,
     shape: text(order.shape, 40),
   };

@@ -9,6 +9,7 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import type { AskedAnswer } from './service-buy.ts';
+import { dueAt, type ServiceOrder } from './service-progress.ts';
 
 /** Buildbase's order ids. */
 const ORDER_ID = /^[a-f0-9]{24}$/;
@@ -31,6 +32,41 @@ export interface NewServiceOrder {
 export interface KeptAnswer {
   question: string;
   answer: string;
+}
+
+/** The columns of an order, as ServiceOrder names them. */
+const ORDER = `order_id AS orderId, title, package,
+  delivery_days AS deliveryDays, created_at AS createdAt, paid_at AS paidAt,
+  due_at AS dueAt, started_at AS startedAt, start_note AS startNote,
+  delivered_at AS deliveredAt, delivery_note AS deliveryNote,
+  delivery_link AS deliveryLink, file_id AS fileId, file_name AS fileName,
+  file_type AS fileType, file_bytes AS fileBytes,
+  file_replaced_at AS fileReplacedAt, declined_at AS declinedAt,
+  decline_note AS declineNote, refunded_at AS refundedAt`;
+
+type Row = Omit<ServiceOrder, 'file' | 'fileReplaced'> & {
+  fileId: string | null;
+  fileName: string | null;
+  fileType: string | null;
+  fileBytes: number | null;
+  fileReplacedAt: string | null;
+};
+
+function orderOf(row: Row): ServiceOrder {
+  const { fileId, fileName, fileType, fileBytes, fileReplacedAt, ...rest } =
+    row;
+  return {
+    ...rest,
+    file: fileId
+      ? {
+          id: fileId,
+          name: fileName ?? 'file',
+          type: fileType ?? 'application/octet-stream',
+          bytes: fileBytes ?? 0,
+        }
+      : null,
+    fileReplaced: fileReplacedAt !== null,
+  };
 }
 
 export function serviceOrderStore(db: D1Database) {
@@ -81,6 +117,50 @@ export function serviceOrderStore(db: D1Database) {
             )
         ),
       ]);
+    },
+
+    /** One order of this page; null when it isn't one kept here. */
+    async read(siteId: string, orderId: string): Promise<ServiceOrder | null> {
+      if (!ORDER_ID.test(orderId)) return null;
+      const row = await db
+        .prepare(
+          `SELECT ${ORDER} FROM service_orders
+           WHERE site_id = ?1 AND order_id = ?2`
+        )
+        .bind(siteId, orderId)
+        .first<Row>();
+      return row && orderOf(row);
+    },
+
+    /**
+     * Notes that Buildbase says the order, or its deposit, is paid, and
+     * when it's due from then. True the first time only.
+     */
+    async paid(order: ServiceOrder, paidAt: Date): Promise<boolean> {
+      const { meta } = await db
+        .prepare(
+          `UPDATE service_orders SET paid_at = ?2, due_at = ?3
+           WHERE order_id = ?1 AND paid_at IS NULL`
+        )
+        .bind(
+          order.orderId,
+          paidAt.toISOString(),
+          dueAt(paidAt, order.deliveryDays).toISOString()
+        )
+        .run();
+      return meta.changes > 0;
+    },
+
+    /** Notes that all of it was refunded. True the first time only. */
+    async refunded(orderId: string, now = new Date()): Promise<boolean> {
+      const { meta } = await db
+        .prepare(
+          `UPDATE service_orders SET refunded_at = ?2
+           WHERE order_id = ?1 AND refunded_at IS NULL`
+        )
+        .bind(orderId, now.toISOString())
+        .run();
+      return meta.changes > 0;
     },
 
     /** An order's answers on this page, in the order they were asked. */

@@ -783,6 +783,7 @@ export const CREATOR_SELLING_WORDS = {
     filters: {
       all: 'All',
       paid: 'Paid',
+      'part-paid': 'Deposit paid',
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
       disputed: 'Disputed',
@@ -1154,6 +1155,7 @@ export const CREATOR_SELLING_WORDS = {
     noName: 'No name given',
     standing: {
       paid: 'Paid',
+      'part-paid': 'Deposit paid',
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
       disputed: 'Disputed with their bank',
@@ -1256,6 +1258,31 @@ export const BUYER_SELLING_WORDS = {
       /** Under the email box's hint. */
       declined: (creator: string) =>
         `${creator} may turn your request down. If so, you get a full refund.`,
+    },
+    /**
+     * The order page (#395). {seller} is filled in by ui. A request has no
+     * email when it's started, so none is promised.
+     */
+    order: {
+      requested: (day: string) =>
+        `{seller} has your request. It’s due by ${day}, and you’ll get an email when it’s ready.`,
+      inProgress: (day: string) =>
+        `It’s due by ${day}. You’ll get an email when it’s ready.`,
+      late: (day: string) =>
+        `It was due by ${day}. Write to {seller} to ask when it’ll be ready, or for a refund.`,
+      /** What was paid of a price in parts. */
+      paidOf: (paid: Money, total: Money) => `${paid} of ${total} paid`,
+      /** The rest, before {seller} asks for it. */
+      left: (left: Money, creator: string) =>
+        `${left} is left to pay. ${creator} charges it to the card you used when your order is ready.`,
+      /** Above Pay the rest, when that card was refused. */
+      refused: (left: Money) =>
+        `Your card was refused for the last ${left}. Pay it here with any card.`,
+      yourLink: 'Finished work',
+      declined: {
+        title: (creator: string) => `${creator} couldn’t take this request`,
+        body: 'You’ve been refunded in full.',
+      },
     },
   },
 
@@ -1386,6 +1413,8 @@ export const BUYER_SELLING_WORDS = {
       gone: 'That file isn’t part of this order any more. Ask the seller if you need it.',
       'no-invoice':
         'The invoice isn’t available right now. Ask the seller if you need it.',
+      'no-payment':
+        'There’s nothing to pay on this order right now. Nothing was charged.',
     },
   },
 } as const;

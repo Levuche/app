@@ -804,6 +804,7 @@ export const render: Renderer = {
     link,
     consent,
     fileNote,
+    service,
   }) {
     const home = snapshot?.pages.find((one) => one.path === '');
     const siteName = site
@@ -825,9 +826,13 @@ export const render: Renderer = {
         <OrderView
           order={order}
           link={link}
-          orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
+          orderPath={new URL(url).pathname.replace(
+            /\/(file|invoice|work|pay)$/,
+            ''
+          )}
           consent={consent}
           fileNote={fileNote}
+          service={service}
           contact={snapshot ? readSellerContact(snapshot.legal) : null}
           home={site ? `${site.base}/` : undefined}
           theme={snapshot ? designTheme(design) : undefined}

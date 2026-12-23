@@ -17,6 +17,7 @@ const PRODUCT: Record<string, ChipTone> = {
 
 const ORDER: Record<string, ChipTone> = {
   paid: 'ok',
+  'part-paid': 'info',
   'partly-refunded': 'info',
   refunded: 'plain',
   disputed: 'fix',

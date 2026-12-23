@@ -193,3 +193,35 @@ test('the invoice is at the order page’s /invoice, for a paid order not refund
   for (const standing of ['confirming', 'refunded', 'not-completed'] as const)
     assert.equal(hasInvoice({ standing }), false, standing);
 });
+
+test('a deposit is part-paid: what came in, what’s left, what its buyer can pay (#395)', () => {
+  const part = (index: number, status: string, paidAt: string | null) => ({
+    index,
+    amount: index ? 1500 : 500,
+    status,
+    paidAt,
+  });
+  const at = '2026-12-01T10:00:00.000Z';
+  const order = (rest: string) => ({
+    _id: 'a'.repeat(24),
+    checkout: 'complete',
+    paymentStatus: 'partially_paid',
+    currency: 'usd',
+    total: 2000,
+    paidAt: null,
+    parts: [part(0, 'paid', at), part(1, rest, null)],
+  });
+  const waiting = readOrderView(order('due'))!;
+  assert.equal(waiting.standing, 'part-paid');
+  assert.equal(waiting.paidAt, at);
+  assert.deepEqual(waiting.parts, { paid: 500, left: 1500, payNow: null });
+  // Only a card that was refused leaves the rest for the buyer to pay.
+  assert.deepEqual(readOrderView(order('failed'))!.parts?.payNow, {
+    index: 1,
+    amount: 1500,
+  });
+  assert.equal(readOrderView(order('charging'))!.parts?.payNow, null);
+  assert.equal(hasInvoice(waiting), false);
+  // A price paid whole has no parts.
+  assert.equal(readOrderView({ ...order('due'), parts: [] })!.parts, null);
+});
