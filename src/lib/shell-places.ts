@@ -18,6 +18,22 @@ export type PlaceMatch = {
   also?: readonly string[];
 };
 
+/**
+ * The name of the page that's open, for the switcher, or null away from a
+ * page: Buildbase's when its list has it (a new name shows there first),
+ * else the one the server drew the screen with. So the name is there at
+ * once, not after "Your pages" while the list loads, and never blank.
+ */
+export function openPageName(
+  open: string | null,
+  listed: { _id: string; name?: string | null } | null | undefined,
+  page: { workspaceId: string; name: string } | null
+): string | null {
+  if (!open) return null;
+  const buildbase = listed?._id === open ? listed.name?.trim() : '';
+  return buildbase || (page?.workspaceId === open ? page.name : null);
+}
+
 const clean = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
 
 /** Whether the screen at `pathname` is part of `place`. */

@@ -669,6 +669,10 @@ test('the site list and the switcher lead to each site', async ({ page }) => {
   // Exact names: the overview's example ideas (picked by the site's id) can
   // include "Little Ink Bookshop" or "Corner Crumb Bakery".
   await expect(siteSwitcher(page)).toContainText('Bookshop');
+  // The name is the server's until Buildbase's list has loaded.
+  await expect(
+    page.locator('[data-site-switcher] [aria-busy="true"]')
+  ).toHaveCount(0);
   await siteSwitcher(page).click();
   // Buildbase's switcher: the open site, then "Switch to" on each other one.
   const switcher = page.getByRole('dialog');
