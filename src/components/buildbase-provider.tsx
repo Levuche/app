@@ -1,15 +1,20 @@
 'use client';
 
 import { ApiVersion, type IWorkspace } from '@buildbase/sdk';
-import { CookieBanner, SaaSOSProvider } from '@buildbase/sdk/react';
+import {
+  CookieBanner,
+  SaaSOSProvider,
+  useSaaSAuth,
+} from '@buildbase/sdk/react';
 import { captureReferral } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
 import { loadConnectAndInitialize } from '@stripe/connect-js/pure';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { NewRelicUser } from '@/components/new-relic-user';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
+import { GUEST_HIDDEN_SCREENS, isGuest } from '@/lib/guest';
 import { isPrivatePath } from '@/lib/private-paths';
 import { appUrl, site } from '@/lib/site';
 
@@ -53,6 +58,26 @@ const ui = {
   behavior: { autoOpenPlanDialog: false },
 };
 
+/** The same for a guest, without the screens that wait for an email. */
+const guestUi = {
+  ...ui,
+  settings: {
+    ...ui.settings,
+    sections: { ...ui.settings.sections, ...GUEST_HIDDEN_SCREENS },
+  },
+};
+
+/**
+ * Tells the provider above it whether the signed-in person is a guest, by
+ * Buildbase's own profile, so its settings hide what a guest can't use yet
+ * (#1262, #1263, #1274). It changes back as soon as they give an email.
+ */
+function WatchGuest({ onChange }: { onChange: (guest: boolean) => void }) {
+  const guest = isGuest(useSaaSAuth().user);
+  useEffect(() => onChange(guest), [guest, onChange]);
+  return null;
+}
+
 /**
  * The agent server, for Connected agents' "Connect an agent" guide: the
  * address to paste into ChatGPT, Claude or another AI app, and our own help
@@ -94,6 +119,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
   // The private preview link and a showcase's share link (#565) load no
   // tags, cookie banner or referral: src/lib/private-paths.ts.
   const quiet = isPrivatePath(usePathname());
+  const [guest, setGuest] = useState(false);
   useEffect(() => {
     if (quiet) return;
     const orgId = buildbaseEnvironmentId(buildbase);
@@ -108,7 +134,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       version={ApiVersion.V1}
       orgId={buildbase.orgId}
       environment={buildbase.environment}
-      ui={ui}
+      ui={guest ? guestUi : ui}
       mcp={mcp}
       // Loads the tags attached to the app's sign-in client in the Buildbase
       // console (Settings > Tracking & tags): GA4, Google Ads, the Meta,
@@ -163,6 +189,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <WatchGuest onChange={setGuest} />
       <ConsentBanner />
       <NewRelicUser />
     </SaaSOSProvider>

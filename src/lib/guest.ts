@@ -13,9 +13,17 @@ export const GUEST_WORDS = {
     title: 'You’re trying Levuche as a guest',
     body: 'Add your email at Buy to keep this page.',
   },
+  /** The banner's line before a guest has made a page (#1261). */
+  noPage: 'Make a page, then add your email to keep it.',
   save: 'Save my page',
   /** Refused to an agent sign-in made as a guest (#1108). */
   agents: 'Save your page first, then connect an agent.',
+  /** In place of Settings > Team's invite button (#1273). */
+  team: 'Add your email first, then invite people to help.',
+  /** In place of Settings > Payment's receipts button (#1274). */
+  payment: 'Add your email to buy your page. Your receipts go there too.',
+  /** In place of joining the affiliate program (#1265). */
+  affiliates: 'Save your page with an email to join.',
 } as const;
 
 interface Person {
@@ -63,12 +71,39 @@ export function shownName(user: Person | null | undefined): string {
   return isGuest(user) ? GUEST_NAME : (user.name ?? '').trim();
 }
 
-/**
- * Where a guest keeps their page: the email step on the page's Publish
- * screen (#1111), or Your pages when no page is open.
- */
-export function savePageHref(workspaceId: string | null | undefined): string {
-  return workspaceId
-    ? `/sites/${encodeURIComponent(workspaceId)}/publish?save=1`
-    : '/';
+/** Where a guest keeps this page: the email step on its Publish screen (#1111). */
+export function savePageHref(workspaceId: string): string {
+  return `/sites/${encodeURIComponent(workspaceId)}/publish?save=1`;
 }
+
+/**
+ * The page Save my page keeps on a screen that isn't a page's own (#1261):
+ * the newest one the guest made, or null while they have none.
+ */
+export function newestOwnPage(
+  pages: readonly {
+    workspaceId: string;
+    isOwner: boolean;
+    createdAt: string;
+  }[]
+): string | null {
+  let newest: (typeof pages)[number] | null = null;
+  for (const page of pages)
+    if (page.isOwner && (!newest || page.createdAt > newest.createdAt))
+      newest = page;
+  return newest?.workspaceId ?? null;
+}
+
+/**
+ * Buildbase's settings screens a guest never sees (#1262, #1263, #1274):
+ * Members invites people and lists the guest's placeholder address, and the
+ * others buy or list what was bought. Each waits for an email. Their own
+ * Account and Security screens stay: Buildbase asks for the email there.
+ */
+export const GUEST_HIDDEN_SCREENS = {
+  users: false,
+  subscription: false,
+  billing: false,
+  credits: false,
+  'connected-agents': false,
+} as const;

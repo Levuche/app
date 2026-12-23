@@ -26,9 +26,11 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
 
   // The banner, with Save my page, on every screen of the app.
   const banner = page.locator('[data-guest-banner]');
+  // With no page yet there is nothing to save, so no button (#1261).
   await expect(banner).toContainText(
-    'Add your email at Buy to keep this page.'
+    'Make a page, then add your email to keep it.'
   );
+  await expect(page.locator('[data-guest-save]')).toHaveCount(0);
   // Its title shows again in the account menus, so read it in the banner.
   await expect(
     page
@@ -45,6 +47,9 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
   const id = page.url().split('/sites/')[1].split('/')[0];
 
   // On a page, Save my page opens that page's email step.
+  await expect(banner).toContainText(
+    'Add your email at Buy to keep this page.'
+  );
   await expect(page.locator('[data-guest-save]')).toHaveAttribute(
     'href',
     `/sites/${id}/publish?save=1`
@@ -60,6 +65,76 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
   await page.keyboard.press('Escape');
 
   // Buildbase's placeholder address shows nowhere.
+  expect(await page.content()).not.toContain('anonymous.invalid');
+});
+
+test('away from a page, Save my page keeps the newest page, and what waits for an email says so', async ({
+  page,
+}) => {
+  await signInAs(page, newGuest());
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Guest first');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  const save = `/sites/${id}/publish?save=1`;
+  const first = page.locator('[data-guest-first]');
+
+  // Screens that aren't a page's own (#1261).
+  for (const path of ['/', '/new', '/agents']) {
+    await page.goto(path);
+    await expect(page.locator('[data-guest-save]')).toHaveAttribute(
+      'href',
+      save
+    );
+  }
+
+  // AI agents (#1264): the reason and the way on, with no choices to make.
+  await expect(first).toContainText(
+    'Save your page first, then connect an agent.'
+  );
+  await expect(first.getByRole('link')).toHaveAttribute('href', save);
+  await expect(
+    page.getByRole('heading', { name: 'What agents may do' })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // The editor's Ask an AI agent says the same, with no address to copy.
+  await page.goto(`/sites/${id}/edit`);
+  await page.locator('[data-ask-agent-open]:visible').click();
+  await expect(page.locator('dialog#ask-agent')).toContainText(
+    'Save your page first, then connect an agent.'
+  );
+  await expect(page.locator('[data-ask-agent-mcp]')).toHaveCount(0);
+
+  // Settings > Team and Payment (#1273, #1274): no button into Buildbase.
+  for (const [row, words] of [
+    ['team', 'Add your email first, then invite people to help.'],
+    ['payment', 'Add your email to buy your page.'],
+  ]) {
+    await page.goto(`/sites/${id}/settings?open=${row}`);
+    await expect(first.filter({ visible: true })).toContainText(words);
+  }
+  await expect(page.locator('[data-site-setting="users"]')).toHaveCount(0);
+  await expect(page.locator('[data-site-setting="subscription"]')).toHaveCount(
+    0
+  );
+  await expectNoA11yViolations(page);
+
+  // Buildbase's account window (#1262, #1263): no Members, no Plan &
+  // Billing, and no placeholder address.
+  await (await accountButton(page, 'Guest')).click();
+  await page
+    .getByRole('button', { name: 'Account', exact: true })
+    .filter({ visible: true })
+    .click();
+  const account = page.getByRole('dialog').filter({ visible: true });
+  await expect(account).toBeVisible();
+  await expect(account.getByText('Members', { exact: true })).toHaveCount(0);
+  await expect(
+    account.getByText('Plan & Billing', { exact: true })
+  ).toHaveCount(0);
   expect(await page.content()).not.toContain('anonymous.invalid');
 });
 

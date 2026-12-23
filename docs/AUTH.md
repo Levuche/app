@@ -92,7 +92,13 @@ exchange and cookie as anyone.
    a guest is "Guest", and Buildbase's placeholder address
    (`@anonymous.invalid`) is never shown or emailed. A guest sees a banner
    and **Save my page** in place of Sign out, since signing out would lose
-   the guest for good (#1109).
+   the guest for good (#1109). Save my page opens the email step of the page
+   that's open, or of their newest page elsewhere (#1261,
+   `src/lib/guest-save-href.ts`). Where something waits for an email (Team,
+   Payment, AI agents, Affiliate program), `GuestFirst`
+   (`src/components/guest-first.tsx`) says so in its place, and Buildbase's
+   account window hides `GUEST_HIDDEN_SCREENS` (Members, Plan & Billing,
+   credits, Connected agents) from a guest (#1262, #1263, #1274).
 3. **Upgraded at Buy.** A guest can't reach a checkout: `checkBuy` refuses
    with `buyNeedsEmail`, and the Buy sheet (or Save my page) asks for an
    email and the 6-digit code Buildbase mails to it, with the SDK's

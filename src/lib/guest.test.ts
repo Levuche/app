@@ -4,6 +4,7 @@ import {
   GUEST_NAME,
   isGuest,
   isGuestGrant,
+  newestOwnPage,
   savePageHref,
   shownEmail,
   shownName,
@@ -34,10 +35,27 @@ test("a guest's placeholder email is never shown", () => {
   assert.equal(shownName(null), '');
 });
 
-test('Save my page opens the email step on the open page, or Your pages', () => {
+test('Save my page opens the email step on the page', () => {
   assert.equal(savePageHref('w1'), '/sites/w1/publish?save=1');
-  assert.equal(savePageHref(null), '/');
-  assert.equal(savePageHref(undefined), '/');
+});
+
+test('away from a page, Save my page keeps the newest page they made (#1261)', () => {
+  const page = (workspaceId: string, createdAt: string, isOwner = true) => ({
+    workspaceId,
+    createdAt,
+    isOwner,
+  });
+  assert.equal(newestOwnPage([]), null);
+  assert.equal(
+    newestOwnPage([
+      page('old', '2026-12-01 10:00:00'),
+      page('new', '2026-12-20 10:00:00'),
+      page('mid', '2026-12-10 10:00:00'),
+      page('theirs', '2026-12-22 10:00:00', false),
+    ]),
+    'new'
+  );
+  assert.equal(newestOwnPage([page('theirs', '2026-12-22', false)]), null);
 });
 
 test("an agent's sign-in is a guest's by isAnonymous or the placeholder", () => {
