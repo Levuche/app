@@ -285,9 +285,9 @@ test('a guest moves and cancels a booking by the creator’s rules (#371)', asyn
         })
       ).body
     )!.map((one) => one.start);
-  const [, , ...later] = await starts();
-  const slotStart = later.at(-1)!;
-  const to = later.at(-2)!;
+  // The last ones listed, two weeks out: the first ones are inside the 24
+  // hours to cancel for much of the day, and refused for that instead.
+  const [taken, to, slotStart] = (await starts()).slice(-3);
   const { order, token } = (await checkout(id, { slotStart })).body as Checkout;
   const ask = (path = '', body?: unknown, with_ = token) =>
     call(
@@ -316,8 +316,8 @@ test('a guest moves and cancels a booking by the creator’s rules (#371)', asyn
     problems: { code: string }[];
   };
   assert.equal(changeRefusal(code, problems), 'slot-taken');
-  await call('POST', '/e2e/take-slot', { body: { id, slotStart: later[0] } });
-  fits(move, await ask('/reschedule', { slotStart: later[0] }), 409);
+  await call('POST', '/e2e/take-slot', { body: { id, slotStart: taken } });
+  fits(move, await ask('/reschedule', { slotStart: taken }), 409);
   const moved = await ask('/reschedule', { slotStart: to });
   fits(move, moved, 200);
   assert.equal(readOrderCall(moved.body)?.start, to);
