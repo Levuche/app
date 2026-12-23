@@ -9,15 +9,17 @@ name: Deploy to Cloudflare
 #   levuche-app, https://app.levuche.com).
 #
 # Pull requests only run the checks in ci.yml; nothing deploys until a merge.
-# "Run workflow" on dev or main deploys that branch again by hand. On dev,
-# "Branch to put on the dev app" deploys another branch there instead, such
-# as a feature branch to try end to end before it merges (docs/DEPLOY.md).
-# It stays until the next deploy of dev. Production never takes a branch.
+# "Run workflow" on dev or main tests and deploys that branch again by hand.
+# To deploy the same commit again at once, open its run and re-run only its
+# deploy job. On dev, "Branch to put on the dev app" deploys another branch
+# there instead, such as a feature branch to try end to end before it merges
+# (docs/DEPLOY.md). It stays until the next deploy of dev. Production never
+# takes a branch.
 #
-# A push that is no longer the newest on its branch when its CI passes
-# doesn't deploy (#783): CI runs can finish out of order, and an older
-# commit deployed last would undo the newer one. A run by hand always
-# deploys what it was asked to.
+# A push that is no longer the newest on its branch doesn't deploy (#783):
+# a newer push cancels its tests, and "Still the newest push" stops one that
+# had just passed. An older commit deployed last would undo the newer one. A
+# run by hand always deploys what it was asked to.
 #
 # Repository secret: CLOUDFLARE_API_TOKEN. Repository variable:
 # CLOUDFLARE_ACCOUNT_ID (docs/DEPLOY.md). Runtime secrets live on each
@@ -39,37 +41,77 @@ permissions:
   contents: read
 
 jobs:
-  # Deploys only a commit whose CI passed. The push that starts this also
-  # starts CI (ci.yml) on the same commit, with the end-to-end tests; this
-  # job waits for that run and stops the deploy if it failed or was
-  # cancelled. If a rerun of CI passes, rerun this workflow's failed jobs.
+  # Deploys only a commit whose CI passed: the jobs below need this one, and
+  # hold no machine until it's done. A newer push cancels it, so merges close
+  # together end in one deploy, of the newest commit. If CI failed, "Re-run
+  # failed jobs" on this run tests again, then deploys.
   ci:
-    name: Wait for CI
+    name: CI
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.branch) }}
+    uses: ./.github/workflows/ci.yml
+    # The most ci.yml's jobs may ask for. Each still gets only its own: just
+    # the job for docs/ branches writes, and it never runs from here.
+    permissions:
+      actions: read
+      contents: write
+
+  # A newer push cancels the job above, but one that lands just as the tests
+  # pass, or an old push's run started again, would still deploy an older
+  # commit over a newer one. Here and not in the deploy jobs: a job that
+  # joins their queue cancels the one waiting in it, so an older run must
+  # never join it. If GitHub doesn't answer, the push deploys, as it always
+  # did.
+  newest:
+    name: Still the newest push
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      newest: ${{ steps.newest.outputs.newest }}
+    steps:
+      - name: Check this is still the newest push
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha || true)
+            if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+              newest=false
+              echo "::notice::$GITHUB_REF_NAME has moved on to $head, whose own run deploys it, so $GITHUB_SHA is not deployed. To deploy the branch now, use Run workflow."
+            fi
+          fi
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+
+  # Another branch on the dev app (a run by hand): that branch was tested by
+  # its pull request, so this waits for that run and stops the deploy if it
+  # failed or was cancelled. If a rerun of CI passes, rerun this workflow's
+  # failed jobs.
+  branch-ci:
+    name: Wait for the branch's CI
+    if: github.event_name == 'workflow_dispatch' && inputs.branch
     runs-on: ubuntu-24.04
     # Longer than CI's end-to-end limit (ci.yml), so this waits out a full run.
     timeout-minutes: 75
+    concurrency:
+      group: branch-on-dev-app
+      cancel-in-progress: true
     permissions:
       actions: read
       contents: read
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
-      newest: ${{ steps.newest.outputs.newest }}
     steps:
-      # The commit to deploy: this one, or the head of the branch asked for
-      # on a run from dev. A branch's CI usually ran on its pull request, so
-      # that run counts too.
+      # The commit to deploy: the head of the branch asked for, on a run
+      # from dev.
       - name: Pick the commit
         id: commit
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || '' }}
+          BRANCH: ${{ inputs.branch }}
         run: |
-          if [ -z "$BRANCH" ]; then
-            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-            echo "events=push workflow_dispatch" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           if [ "$GITHUB_REF" != refs/heads/dev ]; then
             echo "::error::Only a run from dev can put another branch on the dev app. Production deploys main only."
             exit 1
@@ -80,18 +122,16 @@ jobs:
           fi
           echo "Putting $BRANCH ($sha) on the dev app."
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-          echo "events=push workflow_dispatch pull_request" >> "$GITHUB_OUTPUT"
 
       # Only CI runs for this branch count: the same commit can also run CI
-      # on another branch (main after a promotion, or a branch made from
-      # dev), and the newest of those must not decide this deploy.
+      # on another branch (one made from it), and the newest of those must
+      # not decide this deploy.
       - name: Wait for CI on this commit
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.commit.outputs.sha }}
-          BRANCH: ${{ steps.commit.outputs.branch }}
-          EVENTS: ${{ steps.commit.outputs.events }}
+          BRANCH: ${{ inputs.branch }}
+          EVENTS: push workflow_dispatch pull_request
         run: |
           for i in $(seq 1 280); do
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=50" \
@@ -115,35 +155,21 @@ jobs:
           echo "::error::CI on $SHA took too long. Rerun this deploy once it passes."
           exit 1
 
-      # Here and not in the deploy jobs: a job that joins their queue
-      # cancels the one waiting in it, so an older run must never join it.
-      # If GitHub doesn't answer, the push deploys, as it always did.
-      - name: Check this is still the newest push
-        id: newest
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.commit.outputs.sha }}
-        run: |
-          newest=true
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha || true)
-            if [ -n "$head" ] && [ "$head" != "$SHA" ]; then
-              newest=false
-              echo "::notice::$GITHUB_REF_NAME has moved on to $head, whose own run deploys it, so $SHA is not deployed. To deploy the branch now, use Run workflow."
-            fi
-          fi
-          echo "newest=$newest" >> "$GITHUB_OUTPUT"
-
   deploy-dev:
     name: Deploy the dev app
-    needs: ci
-    if: github.ref == 'refs/heads/dev' && needs.ci.outputs.newest == 'true'
+    needs: [newest, branch-ci]
+    # One of the two passed (the other was skipped).
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/dev'
+      && (needs.newest.outputs.newest == 'true' || needs.branch-ci.result == 'success') }}
     runs-on: ubuntu-24.04
     # The deploy, then the browser checks after it.
     timeout-minutes: 30
     environment:
       name: development
       url: https://app-dev.levuche.com
+    # A deploy that has begun (database migrations, then two Workers) always
+    # finishes; the next one waits, and only the newest waits.
     concurrency:
       group: deploy-dev
       cancel-in-progress: false
@@ -182,11 +208,11 @@ jobs:
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
       # This commit, or the head of the branch asked for (above).
-      DEPLOY_SHA: ${{ needs.ci.outputs.sha }}
+      DEPLOY_SHA: ${{ needs.branch-ci.outputs.sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.ci.outputs.sha }}
+          ref: ${{ needs.branch-ci.outputs.sha || github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -316,14 +342,15 @@ jobs:
 
   deploy:
     name: Deploy app.levuche.com
-    needs: ci
-    if: github.ref == 'refs/heads/main' && needs.ci.outputs.newest == 'true'
+    needs: newest
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.newest.outputs.newest == 'true' }}
     runs-on: ubuntu-24.04
     # The deploy, then the browser checks after it.
     timeout-minutes: 30
     environment:
       name: production
       url: https://app.levuche.com
+    # As on dev: never stopped halfway, and only the newest waits.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -480,7 +507,9 @@ jobs:
     name: Copy the help guides to the dev docs
     needs: deploy-dev
     # Dev's own guides only: another branch on the dev app leaves them be.
-    if: github.ref == 'refs/heads/dev' && !(github.event_name == 'workflow_dispatch' && inputs.branch)
+    if: >-
+      ${{ !cancelled() && needs.deploy-dev.result == 'success'
+      && !(github.event_name == 'workflow_dispatch' && inputs.branch) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: development
@@ -515,7 +544,7 @@ jobs:
   help-docs:
     name: Copy the help guides to the docs
     needs: deploy
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production

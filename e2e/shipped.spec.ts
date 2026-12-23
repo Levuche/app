@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 import { MADE_UP_SHIPS_TO, SHIPPED_ITEM_TYPE } from './stand-in-selling.mjs';
 
@@ -197,15 +197,6 @@ test('Shipping says which countries every rate reaches', async ({
   await expect(page).toHaveTitle(/\S/);
   await expectNoA11yViolations(page);
 });
-
-/** Runs SQL on the app's local D1, as e2e/buy.spec.ts does. */
-function d1(sql: string) {
-  execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
-}
 
 /**
  * The shirt on sale on the live page, as a Put on sale press and a publish

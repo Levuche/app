@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
 import {
@@ -8,6 +7,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 
 // AI agents at /mcp (docs/AGENTS.md), against a local build: the sign-in
 // documents, the token check, and the tools acting as the creator behind
@@ -555,22 +555,9 @@ test('an agent reads the page’s stats, the same numbers as the Stats tab (#463
   const session = `e2e-agent-stats-${Date.now()}`;
   const siteId = await boughtSite(page, request, session);
   // The page's own id, which its stats are kept under.
-  const id = JSON.parse(
-    execFileSync(
-      'npx',
-      [
-        'wrangler',
-        'd1',
-        'execute',
-        'DB',
-        '--local',
-        '--json',
-        '--command',
-        `SELECT id FROM sites WHERE workspace_id = '${siteId}'`,
-      ],
-      { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-    ).toString()
-  )[0].results[0].id as string;
+  const [{ id }] = d1<{ id: string }>(
+    `SELECT id FROM sites WHERE workspace_id = '${siteId}'`
+  );
   const blobs = (channel: string) => {
     const all = Array.from({ length: 20 }, () => '');
     Object.assign(all, { 0: 'view', 1: '/', 3: 'phone', 11: channel, 19: '2' });

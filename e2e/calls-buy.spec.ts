@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 import { STAND_IN_ORG } from './stand-in-selling.mjs';
 
@@ -80,16 +80,7 @@ async function callOnSale(
     terms: 'https://seller.example/terms',
     refund: 'https://seller.example/refund',
   });
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--command',
-      `INSERT INTO versions (site_id, number, snapshot, published_by)
+  d1(`INSERT INTO versions (site_id, number, snapshot, published_by)
          SELECT site_id, 2,
            json_set(
              json_insert(snapshot, '$.pages[0].blocks[#]', json('${block}')),
@@ -109,10 +100,7 @@ async function callOnSale(
          VALUES (${site}, 2, '${confirmation}');
        UPDATE sites SET live_version = 2, selling_allowed = 1
          WHERE id = ${site};
-       UPDATE ops_flags SET value = 1 WHERE name = 'selling';`,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+       UPDATE ops_flags SET value = 1 WHERE name = 'selling';`);
   return { itemId: item._id, blockId };
 }
 

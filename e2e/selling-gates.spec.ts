@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, MOCK, newCreator, newHandle, signInAs } from './live-page';
 
 // The selling publish checks (#192) against the stand-in Buildbase server
@@ -30,18 +30,6 @@ const MADE_UP_AMOUNT = 4321;
 const REFUSED =
   'Nothing was published. Fix what’s listed under Needs a fix, then publish.';
 const CANT_CHECK = 'Can’t check selling right now, try again';
-
-/** Runs one statement on the app's local D1, as e2e/sites.spec.ts does. */
-function d1(sql: string) {
-  execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql],
-    {
-      env: { ...process.env, CI: '1' },
-      stdio: 'pipe',
-    }
-  );
-}
 
 const saved = (page: Page) =>
   expect(page.locator('[data-save]')).toHaveText('Saved');

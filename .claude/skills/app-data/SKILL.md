@@ -153,7 +153,11 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   and sets `deleted`; `restoreSite` gives it back within `RESTORE_DAYS`
   (30). Until purged the handle stays kind `site`, so `takenHandles` still
   counts it and the sites Worker shows "removed". `list()` leaves deleted
-  sites out; `current()` includes them (listSites and the overview use it).
+  sites out; `current()` includes them (the overview uses it).
+  `sitesByWorkspace(db, ids)` is `current()` for many workspaces in one
+  read: use it for a list, never `current()` in a loop. Each D1 trip took
+  about 0.24 s from Singapore (measured live, Dec 2026), so what a screen
+  waits for is how many trips run one after another, not how heavy each is.
   `getSite(id)` redirects a deleted site to its overview; only
   `getSite(id, true)` returns it. `purgeDeletedSites(db, bucket)` in
   `src/lib/delete-site.ts` empties sites past the window (5 per call, R2

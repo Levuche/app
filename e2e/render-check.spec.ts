@@ -1,9 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { d1 } from './database';
 import { SITES } from './live-page';
 import { SAMPLE_PAGES } from './render-check/samples';
 
@@ -29,22 +28,6 @@ test.skip(
 
 const DRAWINGS = join(__dirname, 'render-check', 'drawings');
 const UPDATE = Boolean(process.env.UPDATE_DRAWINGS);
-
-/** Runs SQL on the app's local D1, which the sites Worker reads. */
-function d1(sql: string) {
-  const dir = mkdtempSync(join(tmpdir(), 'render-check-'));
-  const file = join(dir, 'sample.sql');
-  writeFileSync(file, sql);
-  try {
-    execFileSync(
-      'npx',
-      ['wrangler', 'd1', 'execute', 'DB', '--local', '--file', file],
-      { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
 
 const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
 

@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, newCreator, signInAs, teamPage } from './live-page';
 
 // The Answers tab: search, a section, pages, Download CSV and deleting,
@@ -12,16 +12,6 @@ test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'needs the stand-in Buildbase server and a local database'
 );
-
-/** Runs SQL on the app's local D1 and answers the first statement's rows. */
-function d1<T>(sql: string): T[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
-}
 
 /** A page with a Contact form and 30 answers to it, plus one from a section since removed. */
 function seedAnswers(workspaceId: string) {

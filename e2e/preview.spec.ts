@@ -5,10 +5,10 @@
 // working. Settings makes them for a day or a week, and ends them; a new
 // one ends the one before. A preview is marked "Preview only" in a way the
 // page's own style can't hide, and an ended link shows nothing of it.
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import {
   APP,
   newCreator,
@@ -24,28 +24,9 @@ test.skip(
   'Needs the stand-in Buildbase server, the sites Worker and a local database.'
 );
 
-/** Runs SQL on the local database the app and the Worker share. */
-function sql<T>(command: string): T[] {
-  const out = execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--json',
-      '--command',
-      command,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as [{ results: T[] }])[0].results;
-}
-
 /** The page's preview link working now: its code, or null. */
 function previewCode(workspaceId: string): string | null {
-  const [row] = sql<{ code: string }>(
+  const [row] = d1<{ code: string }>(
     `SELECT l.code FROM preview_links l JOIN sites s ON s.id = l.site_id
      WHERE s.workspace_id = '${workspaceId}'
      AND l.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
@@ -296,7 +277,7 @@ test('the page’s own style can’t hide or cover “Preview only”', async ({
   // and lift every section over the rest of the screen.
   const css =
     '* { z-index: 2147483647 !important; position: relative !important } #lv-preview-badge, [data-preview-badge] { display: none !important } html, body { overflow: hidden !important; opacity: 0.2 !important }';
-  sql(
+  d1(
     `UPDATE sites SET theme = json_set(theme, '$.customCss', '${css}') WHERE workspace_id = '${id}'`
   );
   await page.goto(`${APP}/sites/${id}/edit`);
@@ -329,7 +310,7 @@ test('a private link shared before preview links works for its last days, with a
   // A token of its own each run: tokens are unique across pages.
   const token = randomUUID().replaceAll('-', '').padEnd(64, '0');
   const soon = new Date(Date.now() + 3 * 864e5).toISOString();
-  sql(
+  d1(
     `UPDATE sites SET preview_token = '${token}', preview_token_ends_at = '${soon}' WHERE workspace_id = '${id}'`
   );
   const old = await page.request.get(`${APP}/draft/${token}`);
@@ -341,7 +322,7 @@ test('a private link shared before preview links works for its last days, with a
   await expectNoA11yViolations(page);
 
   // Once it's past its end, it's gone, notice and all.
-  sql(
+  d1(
     `UPDATE sites SET preview_token_ends_at = '2020-01-01T00:00:00.000Z' WHERE workspace_id = '${id}'`
   );
   expect((await page.request.get(`${APP}/draft/${token}`)).status()).toBe(404);

@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# One run per branch: dev's checks dev, main's checks production.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     name: Check ${{ matrix.target }}

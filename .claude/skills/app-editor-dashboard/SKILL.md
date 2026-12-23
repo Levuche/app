@@ -795,7 +795,8 @@ not rebuilt (#435); the emailed link's screen is the SDK's own
 `InvitationLanding`, mounted by its provider. A card for a page someone
 else owns says their role (`[data-card-role]`) and "Shared with you", and
 its button says View when they can't change it (`listSites` gives `role`,
-`isOwner`, `canEdit`, #436). Each card
+`isOwner`, `canEdit`, #436; it asks Buildbase only about pages someone else
+made, `ownerMembership`, and reads every page's row at once). Each card
 (`[data-site-card=<workspaceId>]`, #25): the name linking to Home, the
 status badge (`SITE_STATUS`, "Deleted" for a deleted one, `[data-status]`),
 "Changes not live yet" when `hasDraftChanges` and a version is live, the
