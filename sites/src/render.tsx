@@ -779,6 +779,7 @@ export const render: Renderer = {
           tip={view.tip}
           ship={view.ship}
           shippingHref={policyHref('shipping')}
+          call={view.call}
           news={view.news}
           home={`${site.base}/`}
           theme={designTheme(design)}
@@ -815,6 +816,9 @@ export const render: Renderer = {
     link,
     consent,
     fileNote,
+    zone,
+    change,
+    callNote,
   }) {
     const home = snapshot?.pages.find((one) => one.path === '');
     const siteName = site
@@ -839,6 +843,9 @@ export const render: Renderer = {
           orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
           consent={consent}
           fileNote={fileNote}
+          zone={zone}
+          change={change}
+          callNote={callNote}
           contact={snapshot ? readSellerContact(snapshot.legal) : null}
           home={site ? `${site.base}/` : undefined}
           theme={snapshot ? designTheme(design) : undefined}

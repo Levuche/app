@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { readGuide } from '../help.ts';
+import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { SELLING_HELP } from './help-places.ts';
 import { SELLING_TABS } from './tabs.ts';
 
@@ -50,4 +51,13 @@ test('the selling guide names no fee number and promises no payout date', () => 
     /\bbeta\b/i,
   ])
     assert.doesNotMatch(body, banned);
+});
+
+test('the tax guide says what Tax at checkout does (#352)', () => {
+  const { body } = guide('selling-tax');
+  // The screen its Help button is on, and the choice that screen offers.
+  assert.ok(body.includes(CREATOR_SELLING_WORDS.area.screens.tax.name));
+  assert.match(body, /Stripe\s+Tax/);
+  // It said this while sellers could already turn tax on.
+  assert.doesNotMatch(body, /doesn't add tax/);
 });

@@ -199,6 +199,12 @@ export const TruckIcon = (p: IconProps) => (
     <circle cx="17" cy="18" r="2" />
   </Svg>
 );
+export const CalendarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M8 3v4M16 3v4" />
+  </Svg>
+);
 export const BagIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 8h14l-1 12H6z" />
