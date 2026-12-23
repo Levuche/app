@@ -37,6 +37,11 @@ export const PART = {
     what: `layout:${pageId}:${screen}`,
     thing: 'this screen’s arrangement',
   }),
+  page: (pageId: string): Part => ({
+    what: `page:${pageId}`,
+    thing: 'this page’s settings',
+  }),
+  pages: (): Part => ({ what: 'pages', thing: 'the list of pages' }),
   frame: (pageId: string): Part => ({
     what: `frame:${pageId}`,
     thing: 'the page layout',

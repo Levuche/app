@@ -260,10 +260,20 @@ draft changed' END)`. When someone saved meanwhile, `json()` raises
   draft and of `SiteSnapshot` goes into `draftChanges`, `liveAsDraft`,
   `withoutChanges` and `draftWrites`, with a line in `discard-draft.test.ts`
   and a line in `change-lines.ts` (its words on Publish).
+- A site's pages (#22): `pageStore(db, { workspaceId })`
+  (`src/lib/page-store.ts`) adds, copies, saves, moves and removes them;
+  `siteStore` keeps their sections, layouts and publishing. The rules for
+  names, addresses and the 10-page limit are in `src/lib/site-pages.ts`.
+  `removed` is a mark until the next publish deletes the row; a removed page
+  gives its address up (`~<id>`) when another wants it, since the address is
+  unique on a site, removed ones counted. `draftChanges` has `page-added`,
+  `page-removed` and `page-order` for them, and `draftWrites` frees every
+  address before it writes them, so two pages can swap. Compare pages by id,
+  never by place or address.
 - Discarding some of it (app#1062): `discardDraft(siteId, by, seen, keys)`
   takes `DraftChange` keys (`block:<id>`, `order:<page>`,
   `layout:<page>:<screen>`, `frame:<page>`, `page:<page>`,
-  `sharing:<page>`, `design`, `footer`, `policy-links`, `sharing-look`,
+  `sharing:<page>`, `pages`, `design`, `footer`, `policy-links`, `sharing-look`,
   `tag-links`) and writes `withoutChanges(draft, live, keys)`, the draft
   with just those parts as the live version has them, through the same
   `draftWrites` and guard. Keys the draft no longer differs in are

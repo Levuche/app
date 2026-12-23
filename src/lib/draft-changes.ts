@@ -19,7 +19,7 @@ import { sameJson } from './same-json.ts';
 
 /** One part of the draft that differs from the live version. */
 export interface DraftChange {
-  /** Picks the part out: `block:<id>`, `order:<page>`, `design`… */
+  /** Picks the part out: `block:<id>`, `order:<page>`, `pages`, `design`… */
   key: string;
   kind:
     | 'section-added'
@@ -29,6 +29,9 @@ export interface DraftChange {
     | 'arrangement'
     | 'frame'
     | 'page'
+    | 'page-added'
+    | 'page-removed'
+    | 'page-order'
     | 'design'
     | 'footer'
     | 'policy-links'
@@ -36,6 +39,8 @@ export interface DraftChange {
     | 'sharing-look'
     | 'tag-links';
   pageId?: string;
+  /** The page's name, for a change to the settings of one that isn't Home. */
+  page?: string;
   blockId?: string;
   /** The section's @levuche/ui type, for its name. */
   blockType?: string;
@@ -98,8 +103,8 @@ function withoutCopiedCover(
  *   to.
  * - The contact details buyers see stay the draft's: they're a selling
  *   setting with their own screen.
- * - A page the draft no longer has, or one the version never had, is left
- *   out; the caller checks the pages match before it writes anything.
+ * - A page the draft no longer has is there as the version holds it, and
+ *   one the version never had isn't (#22).
  */
 export function liveAsDraft(
   live: SiteSnapshot,
@@ -127,51 +132,45 @@ export function liveAsDraft(
             : {}),
         }
       : draft.settings,
-    pages: live.pages.flatMap((page) => {
+    pages: live.pages.map((page) => {
       const now = drafted.get(page.id);
-      if (!now) return [];
-      return [
-        {
-          id: page.id,
-          path: now.path,
-          title: page.title ?? now.title,
-          frame: page.frame ?? now.frame,
-          hidden: page.hidden ?? now.hidden,
-          shareTitle:
-            page.shareTitle === undefined
-              ? (now.shareTitle ?? null)
-              : page.shareTitle,
-          shareDescription:
-            page.shareDescription === undefined
-              ? (now.shareDescription ?? null)
-              : page.shareDescription,
-          blocks: page.blocks.map((block) =>
-            withoutCopiedCover(
-              isRecord(block.props) ? block : { ...block, props: {} },
-              covers
-            )
-          ),
-          layouts: page.layouts ?? {},
-        },
-      ];
+      return {
+        id: page.id,
+        path: page.path ?? now?.path ?? '',
+        title: page.title ?? now?.title ?? '',
+        frame: page.frame ?? now?.frame ?? 'beside',
+        hidden: page.hidden ?? now?.hidden ?? false,
+        shareTitle:
+          page.shareTitle === undefined
+            ? (now?.shareTitle ?? null)
+            : page.shareTitle,
+        shareDescription:
+          page.shareDescription === undefined
+            ? (now?.shareDescription ?? null)
+            : page.shareDescription,
+        blocks: page.blocks.map((block) =>
+          withoutCopiedCover(
+            isRecord(block.props) ? block : { ...block, props: {} },
+            covers
+          )
+        ),
+        layouts: page.layouts ?? {},
+      };
     }),
   };
 }
 
-/** Whether both hold the same pages, by id: only then can one be written over the other. */
-export function samePages(a: SiteSnapshot, b: SiteSnapshot) {
-  const ids = (snapshot: SiteSnapshot) =>
-    snapshot.pages
-      .map((page) => page.id)
-      .sort()
-      .join(' ');
-  return ids(a) === ids(b);
-}
+/** The ids both lists of pages have, in the order `pages` has them. */
+const shared = (pages: PageSnapshot[], others: PageSnapshot[]) => {
+  const there = new Set(others.map((page) => page.id));
+  return pages.flatMap((page) => (there.has(page.id) ? [page.id] : []));
+};
 
 /**
  * Every part of `draft` that differs from `live` (liveAsDraft's answer),
  * page by page in reading order, then the parts that belong to the whole
- * site. Empty when the two are the same.
+ * site. Empty when the two are the same. A page only one of them has is one
+ * change, whatever is on it.
  */
 export function draftChanges(
   draft: SiteSnapshot,
@@ -181,8 +180,11 @@ export function draftChanges(
   const lives = new Map(live.pages.map((page) => [page.id, page]));
   for (const page of draft.pages) {
     const was = lives.get(page.id);
-    if (!was) continue;
     const pageId = page.id;
+    if (!was) {
+      changes.push({ key: `page:${pageId}`, kind: 'page-added', pageId });
+      continue;
+    }
     const before = new Map(was.blocks.map((block) => [block.id, block]));
     const now = new Map(page.blocks.map((block) => [block.id, block]));
     for (const block of page.blocks) {
@@ -231,14 +233,36 @@ export function draftChanges(
         });
     if (page.frame !== was.frame)
       changes.push({ key: `frame:${pageId}`, kind: 'frame', pageId });
-    if (page.title !== was.title || page.hidden !== was.hidden)
-      changes.push({ key: `page:${pageId}`, kind: 'page', pageId });
+    if (
+      page.title !== was.title ||
+      page.hidden !== was.hidden ||
+      page.path !== was.path
+    )
+      changes.push({
+        key: `page:${pageId}`,
+        kind: 'page',
+        pageId,
+        ...(page.path ? { page: page.title } : {}),
+      });
     if (
       (page.shareTitle ?? null) !== (was.shareTitle ?? null) ||
       (page.shareDescription ?? null) !== (was.shareDescription ?? null)
     )
       changes.push({ key: `sharing:${pageId}`, kind: 'sharing', pageId });
   }
+  const drafted = new Set(draft.pages.map((page) => page.id));
+  for (const page of live.pages)
+    if (!drafted.has(page.id))
+      changes.push({
+        key: `page:${page.id}`,
+        kind: 'page-removed',
+        pageId: page.id,
+      });
+  if (
+    shared(draft.pages, live.pages).join() !==
+    shared(live.pages, draft.pages).join()
+  )
+    changes.push({ key: 'pages', kind: 'page-order' });
   if (!sameJson(draft.theme, live.theme))
     changes.push({ key: 'design', kind: 'design' });
   if (!sameJson(draft.legal?.footer ?? null, live.legal?.footer ?? null))
@@ -250,6 +274,30 @@ export function draftChanges(
   if (Boolean(draft.settings?.tagLinks) !== Boolean(live.settings?.tagLinks))
     changes.push({ key: 'tag-links', kind: 'tag-links' });
   return changes;
+}
+
+/**
+ * `pages` with an address each: one that would share another's keeps the
+ * address it has in `draft`, or takes the next free one (shop-2).
+ */
+function ownAddresses(
+  pages: PageSnapshot[],
+  draft: PageSnapshot[]
+): PageSnapshot[] {
+  const had = new Map(draft.map((page) => [page.id, page.path]));
+  // Whoever has its address in the draft already has the first claim to it.
+  const used = new Set(
+    pages.flatMap((page) => (had.get(page.id) === page.path ? page.path : []))
+  );
+  return pages.map((page) => {
+    if (had.get(page.id) === page.path) return page;
+    const now = had.get(page.id);
+    let path = page.path;
+    if (used.has(path) && now !== undefined && !used.has(now)) path = now;
+    for (let n = 2; used.has(path); n++) path = `${page.path}-${n}`;
+    used.add(path);
+    return path === page.path ? page : { ...page, path };
+  });
 }
 
 /**
@@ -266,6 +314,11 @@ export function draftChanges(
  * - The order puts the sections both have back in their live order, in the
  *   places those sections hold now, so an added section stays where it is.
  *
+ * The same goes for pages (#22): an added one is taken off, a removed one
+ * comes back after the nearest page before it, with everything on it, and
+ * their order is the live one again. An address another page of the draft
+ * has now stays with that page.
+ *
  * An arrangement may name a section that's gone or miss one that's back:
  * the page fits every arrangement before it's drawn (src/lib/arrange.ts).
  */
@@ -276,9 +329,9 @@ export function withoutChanges(
 ): SiteSnapshot {
   const picked = new Set(keys);
   const lives = new Map(live.pages.map((page) => [page.id, page]));
-  const pages = draft.pages.map((page) => {
+  let pages = draft.pages.flatMap((page): PageSnapshot[] => {
     const was = lives.get(page.id);
-    if (!was) return page;
+    if (!was) return picked.has(`page:${page.id}`) ? [] : [page];
     const before = new Map(was.blocks.map((block) => [block.id, block]));
     let blocks = page.blocks.flatMap((block) => {
       if (!picked.has(`block:${block.id}`)) return [block];
@@ -319,17 +372,43 @@ export function withoutChanges(
     }
     const whole = picked.has(`page:${page.id}`);
     const sharing = picked.has(`sharing:${page.id}`);
-    return {
-      ...page,
-      title: whole ? was.title : page.title,
-      hidden: whole ? was.hidden : page.hidden,
-      frame: picked.has(`frame:${page.id}`) ? was.frame : page.frame,
-      shareTitle: sharing ? was.shareTitle : page.shareTitle,
-      shareDescription: sharing ? was.shareDescription : page.shareDescription,
-      blocks,
-      layouts,
-    };
+    return [
+      {
+        ...page,
+        title: whole ? was.title : page.title,
+        path: whole ? was.path : page.path,
+        hidden: whole ? was.hidden : page.hidden,
+        frame: picked.has(`frame:${page.id}`) ? was.frame : page.frame,
+        shareTitle: sharing ? was.shareTitle : page.shareTitle,
+        shareDescription: sharing
+          ? was.shareDescription
+          : page.shareDescription,
+        blocks,
+        layouts,
+      },
+    ];
   });
+  live.pages.forEach((page, index) => {
+    if (!picked.has(`page:${page.id}`)) return;
+    if (pages.some((now) => now.id === page.id)) return;
+    const before = live.pages
+      .slice(0, index)
+      .findLast((earlier) => pages.some((now) => now.id === earlier.id));
+    pages.splice(
+      before ? pages.findIndex((now) => now.id === before.id) + 1 : 0,
+      0,
+      page
+    );
+  });
+  if (picked.has('pages')) {
+    const here = new Map(pages.map((page) => [page.id, page]));
+    const inLiveOrder = live.pages.flatMap((page) => here.get(page.id) ?? []);
+    let next = 0;
+    pages = pages.map((page) =>
+      lives.has(page.id) ? inLiveOrder[next++] : page
+    );
+  }
+  pages = ownAddresses(pages, draft.pages);
   let legal: LegalLinks | undefined = draft.legal;
   if (picked.has('policy-links')) {
     // The live links, with the draft's own footer and contact details.
@@ -367,8 +446,7 @@ export function withoutChanges(
 /**
  * The parts of the draft a write over these changes saves again, as
  * draft_saves names them (#437): a teammate whose open screen then saves
- * over one of them is refused, and told who changed it. A page's title has
- * no such part.
+ * over one of them is refused, and told who changed it.
  */
 export function changedParts(changes: readonly DraftChange[]): Part[] {
   const parts = new Map<string, Part>();
@@ -386,6 +464,12 @@ export function changedParts(changes: readonly DraftChange[]): Part[] {
       add(PART.arrangement(change.pageId, change.screen));
     if (change.kind === 'frame' && change.pageId)
       add(PART.frame(change.pageId));
+    if (
+      change.pageId &&
+      ['page', 'page-added', 'page-removed'].includes(change.kind)
+    )
+      add(PART.page(change.pageId));
+    if (change.kind === 'page-order') add(PART.pages());
     if (change.kind === 'design') add(PART.design());
     if (change.kind === 'footer') add(PART.footer());
     if (change.kind === 'policy-links') add(PART.policyLinks());
@@ -412,13 +496,26 @@ export function changesInWords(changes: readonly DraftChange[]): string {
   const sections = new Set(
     changes.flatMap((change) => (change.blockId ? [change.blockId] : []))
   ).size;
+  const pages = changes.filter(
+    (change) => change.kind === 'page-added' || change.kind === 'page-removed'
+  ).length;
+  const settings = changes.flatMap((change) => change.page ?? []);
   return listed(
     [
+      pages === 1 ? '1 page' : pages ? `${pages} pages` : '',
+      has('page-order') ? 'the order of pages' : '',
       sections === 1 ? '1 section' : sections ? `${sections} sections` : '',
       has('order') ? 'the order of sections' : '',
       has('arrangement') ? 'how sections are arranged' : '',
       has('frame') ? 'the page layout' : '',
-      has('page') ? 'the page’s name' : '',
+      changes.some((change) => change.kind === 'page' && !change.page)
+        ? 'the page’s name'
+        : '',
+      settings.length === 1
+        ? `the settings of ${settings[0]}`
+        : settings.length
+          ? `the settings of ${settings.length} pages`
+          : '',
       has('design') ? 'the design' : '',
       has('footer') ? 'the footer' : '',
       has('policy-links') ? 'the policy links' : '',

@@ -1,0 +1,563 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useId, useRef, useState, useTransition } from 'react';
+import {
+  ArrowLeftIcon,
+  CopyIcon,
+  DotsIcon,
+  EyeIcon,
+  GearIcon,
+  HomeIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@/components/app-icons';
+import {
+  Banner,
+  Button,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  Menu,
+  type MenuItem,
+  Radio,
+  StatusChip,
+  TextField,
+  useToast,
+} from '@/components/app-ui';
+import { LinkPending } from '@/components/link-pending';
+import type { ChipTone } from '@/lib/app-ui';
+import type { PageFields } from '@/lib/page-store';
+import {
+  freePagePath,
+  MAX_PAGE_TITLE,
+  MAX_PAGES,
+  PAGE_KINDS,
+  type PageCard,
+  type PageKind,
+  pagePathError,
+  pageState,
+  pageTitle,
+  pageTitleError,
+} from '@/lib/site-pages';
+import {
+  addPage,
+  copyPage,
+  movePage,
+  savePageSettings,
+  setPageRemoved,
+} from './page-actions';
+
+const TONES: Record<string, ChipTone> = {
+  Live: 'live',
+  Draft: 'draft',
+  Hidden: 'plain',
+};
+
+/** Where the editor opens a page; Home is the editor's own address. */
+export const pageHref = (workspaceId: string, page: PageCard) =>
+  `/sites/${workspaceId}/edit${page.isHome ? '' : `?page=${page.id}`}`;
+
+const fieldsOf = ({ title, path, hidden }: PageCard): PageFields => ({
+  title,
+  path,
+  hidden,
+});
+
+/**
+ * The site's pages in menu order, above the editor (#22): each opens its
+ * page there, the one that's open carries a menu of what can be done with
+ * it, and "Add a page" starts a new one. Everything here is the draft's:
+ * visitors see it after Publish. Someone who can't edit gets the links only.
+ */
+export function PageStrip({
+  workspaceId,
+  address,
+  pages,
+  openId,
+  taken,
+  canEdit,
+  canAdd,
+}: {
+  workspaceId: string;
+  /** The site's address, as "levuche.page/sam". */
+  address: string;
+  /** Every page of the draft, removed ones too, in menu order. */
+  pages: readonly PageCard[];
+  /** The page the editor shows. */
+  openId: string;
+  /** Addresses that are pages' or policies' already. */
+  taken: readonly string[];
+  canEdit: boolean;
+  /** Whether more pages may be added (sitePagesOn). */
+  canAdd: boolean;
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const [busy, startBusy] = useTransition();
+  const [said, setSaid] = useState('');
+  const [failed, setFailed] = useState('');
+  const adding = useRef<HTMLDialogElement>(null);
+  const settings = useRef<HTMLDialogElement>(null);
+  /** A new form each time a dialog opens, so it starts from what's saved. */
+  const [opened, setOpened] = useState(0);
+  const id = useId();
+
+  const shown = pages.filter((page) => !page.removed);
+  const removed = pages.filter((page) => page.removed);
+  const open = shown.find((page) => page.id === openId) ?? shown[0];
+  const at = shown.indexOf(open);
+  const full = shown.length >= MAX_PAGES;
+
+  /** Runs one change, says why it wasn't made, and shows the pages again. */
+  const run = <T,>(
+    change: Promise<{ ok: T } | { error: string }>,
+    then?: (value: T) => void
+  ) =>
+    startBusy(async () => {
+      setFailed('');
+      const done = await change.catch(() => ({
+        error: 'That didn’t save. Check your connection and try again.',
+      }));
+      if ('error' in done) {
+        setFailed(done.error);
+        return;
+      }
+      if (then) then(done.ok);
+      else router.refresh();
+    });
+
+  const openPage = (pageId: string) =>
+    router.push(`/sites/${workspaceId}/edit?page=${pageId}`);
+
+  const show = (dialog: typeof adding) => {
+    setFailed('');
+    setOpened((n) => n + 1);
+    dialog.current?.showModal();
+  };
+
+  const move = (to: number) =>
+    run(movePage(workspaceId, open.id, to), () => {
+      setSaid(`${open.title} is now ${to + 1} of ${shown.length}.`);
+      router.refresh();
+    });
+
+  const putBack = (page: PageCard) =>
+    run(setPageRemoved(workspaceId, page.id, false), () => {
+      toast.show(`${page.title} is back`);
+      openPage(page.id);
+    });
+
+  const items: MenuItem[] = [
+    {
+      label: 'Page settings',
+      icon: <GearIcon />,
+      onSelect: () => show(settings),
+    },
+    ...(open.isHome
+      ? []
+      : [
+          {
+            label: open.hidden ? 'Show in the menu' : 'Hide from the menu',
+            icon: <EyeIcon />,
+            onSelect: () =>
+              run(
+                savePageSettings(
+                  workspaceId,
+                  open.id,
+                  { ...fieldsOf(open), hidden: !open.hidden },
+                  fieldsOf(open)
+                ),
+                () => {
+                  toast.show(
+                    open.hidden
+                      ? `${open.title} is in the menu`
+                      : `${open.title} is hidden`,
+                    { tone: 'ok', detail: 'Visitors see it after you publish.' }
+                  );
+                  router.refresh();
+                }
+              ),
+          },
+          {
+            label: 'Move earlier',
+            icon: <ArrowLeftIcon />,
+            disabledReason: at <= 1 ? 'Home stays first.' : undefined,
+            onSelect: () => move(at - 1),
+          },
+          {
+            label: 'Move later',
+            icon: <ArrowLeftIcon className="-scale-x-100" />,
+            disabledReason:
+              at === shown.length - 1 ? 'It’s the last page.' : undefined,
+            onSelect: () => move(at + 1),
+          },
+        ]),
+    ...(canAdd
+      ? [
+          {
+            label: 'Copy page',
+            icon: <CopyIcon />,
+            disabledReason: full
+              ? `A site holds up to ${MAX_PAGES} pages.`
+              : undefined,
+            onSelect: () =>
+              run(copyPage(workspaceId, open.id), (copy) => {
+                toast.show(`${open.title} is copied`, {
+                  detail: 'The copy stays hidden until you show it.',
+                });
+                openPage(copy);
+              }),
+          },
+        ]
+      : []),
+    ...(open.isHome
+      ? []
+      : [
+          {
+            label: 'Remove page',
+            icon: <TrashIcon />,
+            destructive: true,
+            onSelect: () =>
+              run(setPageRemoved(workspaceId, open.id, true), () => {
+                toast.show(`${open.title} is removed`, {
+                  action: { label: 'Undo', run: () => putBack(open) },
+                });
+                router.push(`/sites/${workspaceId}/edit`);
+              }),
+          },
+        ]),
+  ];
+
+  return (
+    <div
+      data-page-strip
+      aria-busy={busy}
+      className="font-app flex flex-col gap-2"
+    >
+      <div className="flex items-center gap-2">
+        <nav aria-label="Pages on your site" className="min-w-0 flex-1">
+          <ul className="m-0 flex list-none gap-2 overflow-x-auto p-1">
+            {shown.map((page) => {
+              const state = pageState(page);
+              const here = page.id === open.id;
+              return (
+                <li key={page.id} className="shrink-0">
+                  <Link
+                    href={pageHref(workspaceId, page)}
+                    aria-current={here ? 'page' : undefined}
+                    data-page-card={page.id}
+                    className={`rounded-app-md text-lv-text flex min-h-11 items-center gap-2 border px-3 no-underline focus-visible:outline-offset-0 ${
+                      here
+                        ? 'border-lv-primary bg-lv-surface font-semibold'
+                        : 'border-lv-line bg-lv-surface-2 hover:bg-lv-surface'
+                    }`}
+                  >
+                    {page.isHome ? <HomeIcon /> : null}
+                    <span className="max-w-40 truncate">{page.title}</span>
+                    {page.isHome && state === 'Draft' ? null : (
+                      <StatusChip tone={TONES[state]}>{state}</StatusChip>
+                    )}
+                    <LinkPending />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        {canEdit ? (
+          <Menu
+            label={`Options for ${open.title}`}
+            trigger={<DotsIcon />}
+            iconOnly
+            items={items}
+          />
+        ) : null}
+        {canEdit && canAdd && !full ? (
+          <Button
+            icon={<PlusIcon />}
+            loading={busy}
+            data-add-page
+            onClick={() => show(adding)}
+          >
+            Add a page
+          </Button>
+        ) : null}
+      </div>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+      {canEdit && canAdd && full ? (
+        <p className="text-app-small text-lv-text-2 m-0">
+          {MAX_PAGES} of {MAX_PAGES} pages, the most a site holds.
+        </p>
+      ) : null}
+      {failed ? <Banner tone="err" title={failed} /> : null}
+      {removed.length ? (
+        <ul
+          data-removed-pages
+          className="text-app-small text-lv-text-2 m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0"
+        >
+          {removed.map((page) => (
+            <li key={page.id} className="flex items-center gap-1">
+              <span>{page.title} goes when you publish.</span>
+              {canEdit ? (
+                <Button
+                  look="ghost"
+                  disabled={busy || full}
+                  onClick={() => putBack(page)}
+                >
+                  Put back<span className="sr-only"> {page.title}</span>
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {canEdit && canAdd ? (
+        <Dialog
+          ref={adding}
+          id={`${id}-add`}
+          title="Add a page"
+          wide
+          onClose={() => setFailed('')}
+        >
+          <AddForm
+            key={`add-${opened}`}
+            address={address}
+            taken={taken}
+            busy={busy}
+            failed={failed}
+            onAdd={(kind, title, path) =>
+              run(addPage(workspaceId, kind, title, path), (page) => {
+                adding.current?.close();
+                toast.show(`${title} is added`, {
+                  detail: 'It stays hidden until you show it in the menu.',
+                });
+                openPage(page);
+              })
+            }
+          />
+        </Dialog>
+      ) : null}
+      {canEdit ? (
+        <Dialog
+          ref={settings}
+          id={`${id}-settings`}
+          title={`${open.title} settings`}
+          wide
+          onClose={() => setFailed('')}
+        >
+          <SettingsForm
+            key={`settings-${opened}-${open.id}`}
+            page={open}
+            address={address}
+            taken={taken.filter((path) => path !== open.path)}
+            busy={busy}
+            failed={failed}
+            onSave={(fields) =>
+              run(
+                savePageSettings(workspaceId, open.id, fields, fieldsOf(open)),
+                () => {
+                  settings.current?.close();
+                  toast.show('Page settings saved');
+                  router.refresh();
+                }
+              )
+            }
+          />
+        </Dialog>
+      ) : null}
+    </div>
+  );
+}
+
+/** A page's name and address, as both forms ask for them. */
+function NameFields({
+  address,
+  title,
+  path,
+  errors,
+  onTitle,
+  onPath,
+  home = false,
+}: {
+  address: string;
+  title: string;
+  path: string;
+  errors: { title?: string | null; path?: string | null };
+  onTitle: (title: string) => void;
+  onPath: (path: string) => void;
+  /** Home's address is the site's own, so there's none to ask for. */
+  home?: boolean;
+}) {
+  return (
+    <>
+      <TextField
+        label="Page name"
+        hint="Shown in the menu. One or two words fit best."
+        value={title}
+        maxLength={MAX_PAGE_TITLE}
+        error={errors.title}
+        onChange={(event) => onTitle(event.target.value)}
+      />
+      {home ? null : (
+        <TextField
+          label="Page address"
+          prefix={`${address}/`}
+          value={path}
+          error={errors.path}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => onPath(event.target.value.toLowerCase())}
+        />
+      )}
+    </>
+  );
+}
+
+/** Adding a page: what kind it is, then its name and address. */
+function AddForm({
+  address,
+  taken,
+  busy,
+  failed,
+  onAdd,
+}: {
+  address: string;
+  taken: readonly string[];
+  busy: boolean;
+  failed: string;
+  onAdd: (kind: PageKind, title: string, path: string) => void;
+}) {
+  const used = new Set(taken);
+  const [kind, setKind] = useState<PageKind>('shop');
+  // Null until the creator types their own: then it follows the kind, and
+  // the address follows the name.
+  const [typedTitle, setTitle] = useState<string | null>(null);
+  const [typedPath, setPath] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const title =
+    typedTitle ??
+    (kind === 'other'
+      ? ''
+      : (PAGE_KINDS.find((one) => one.id === kind)?.label ?? ''));
+  const name = pageTitle(title);
+  const path = typedPath ?? (name ? freePagePath(name, used) : '');
+  const errors = {
+    title: tried ? pageTitleError(name) : null,
+    path: tried || typedPath ? pagePathError(path, used) : null,
+  };
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setTried(true);
+        if (pageTitleError(name) || pagePathError(path, used)) return;
+        onAdd(kind, name, path);
+      }}
+    >
+      <fieldset className="m-0 grid gap-3 border-0 p-0 sm:grid-cols-2">
+        <legend className="text-app-label mb-2 p-0">What kind of page?</legend>
+        {PAGE_KINDS.map((one) => (
+          <Radio
+            key={one.id}
+            name="page-kind"
+            value={one.id}
+            checked={kind === one.id}
+            onChange={() => setKind(one.id)}
+            label={one.label}
+            hint={one.hint}
+          />
+        ))}
+      </fieldset>
+      <NameFields
+        address={address}
+        title={title}
+        path={path}
+        errors={errors}
+        onTitle={setTitle}
+        onPath={setPath}
+      />
+      {failed ? <Banner tone="err" title={failed} /> : null}
+      <DialogActions>
+        <Button type="submit" look="primary" loading={busy}>
+          Add page
+        </Button>
+      </DialogActions>
+    </form>
+  );
+}
+
+/** A page's own settings: its name, its address, and the menu. */
+function SettingsForm({
+  page,
+  address,
+  taken,
+  busy,
+  failed,
+  onSave,
+}: {
+  page: PageCard;
+  address: string;
+  taken: readonly string[];
+  busy: boolean;
+  failed: string;
+  onSave: (fields: PageFields) => void;
+}) {
+  const used = new Set(taken);
+  const [title, setTitle] = useState(page.title);
+  const [path, setPath] = useState(page.path);
+  const [inMenu, setInMenu] = useState(!page.hidden);
+  const errors = {
+    title: pageTitleError(pageTitle(title)),
+    path: page.isHome || path === page.path ? null : pagePathError(path, used),
+  };
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (errors.title || errors.path) return;
+        onSave({ title: pageTitle(title), path, hidden: !inMenu });
+      }}
+    >
+      <NameFields
+        address={address}
+        title={title}
+        path={path}
+        errors={errors}
+        onTitle={setTitle}
+        onPath={setPath}
+        home={page.isHome}
+      />
+      {!page.isHome && page.live && path !== page.path ? (
+        <Banner
+          tone="warn"
+          title={`Links to ${address}/${page.path} stop working when you publish`}
+        >
+          Change them where you shared them.
+        </Banner>
+      ) : null}
+      {page.isHome ? null : (
+        <Checkbox
+          checked={inMenu}
+          onChange={(event) => setInMenu(event.target.checked)}
+          label="Show in the menu"
+          hint="Off, only people with its address can open it, and search engines leave it out."
+        />
+      )}
+      {failed ? <Banner tone="err" title={failed} /> : null}
+      <DialogActions>
+        <Button type="submit" look="primary" loading={busy}>
+          Save
+        </Button>
+      </DialogActions>
+    </form>
+  );
+}

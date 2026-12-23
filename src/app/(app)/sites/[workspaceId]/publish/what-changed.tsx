@@ -80,7 +80,10 @@ export function WhatChanged({
                   </span>
                 ) : null}
               </span>
-              <span className="text-lv-text-2 text-app-small">{line.what}</span>
+              <span className="text-lv-text-2 text-app-small">
+                {line.what}
+                {line.page ? ` on ${line.page}` : ''}
+              </span>
             </span>
             <span className="flex shrink-0 items-center gap-x-3">
               {line.see ? (

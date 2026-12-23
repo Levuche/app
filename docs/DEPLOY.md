@@ -515,6 +515,14 @@ The dev app is behind Cloudflare Access, so a stop link from a dev email
 opens only for the team: on dev, email only the team's own addresses. In
 production `/stop-emails/*` must stay open to everyone.
 
+## Several pages on one site
+
+Off until the owner turns it on, on dev first (#22). Set the plain variable
+`SITE_PAGES` to `on` on the app's Worker, in the dashboard. It only lets
+people add and copy pages; a site that has several already serves and edits
+them either way. Leave it off in production until Buildbase sells the add-on
+that pays for more pages and the app checks it, or every page bought gets ten.
+
 ## Help guides on levuche.com
 
 After each deploy, the deploy workflow copies `docs/help/*.md` into

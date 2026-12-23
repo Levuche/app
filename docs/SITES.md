@@ -1462,8 +1462,18 @@ to delete or bring back.
 
 ## The page editor
 
-`/sites/<workspace id>/edit` edits the site's home page (#20), under the
-Page tab. On the left, the page's blocks ("sections" on screen) in reading
+`/sites/<workspace id>/edit` edits one of the site's pages (#20), under the
+Page tab: the one `?page=<id>` names, else the one the `?block=` section is
+on, else Home. A site with several pages (#22) has them in a strip above the
+editor (`edit/page-strip.tsx`), up to 10 with Home (`MAX_PAGES` in
+`src/lib/site-pages.ts`): add one of a few kinds, name it, give it an
+address, show or hide it in the menu, move, copy and remove it. A new page
+starts hidden: its address opens it, no menu lists it and search engines are
+told to leave it out. Home stays first, shown and at the site's own address.
+All of it is the draft's until Publish, which sends every page out together
+from the publish screen; a removed page can be put back until then. Adding
+and copying need `SITE_PAGES`
+([DEPLOY.md](DEPLOY.md#several-pages-on-one-site)). On the left, the page's blocks ("sections" on screen) in reading
 order, each opening in place with its settings, Up, Down, Duplicate and
 Remove (at once, with Undo), and one "Add a section" that opens a sidebar; on
 the right, the page as visitors will see it, on a phone, a tablet or a

@@ -24,13 +24,20 @@ export async function POST(
   if (!allows('publish') || site.showcaseFor)
     return Response.redirect(back, 303);
   const store = siteStore(await database(), { workspaceId });
+  const wanted = (await request.formData().catch(() => null))?.get('page');
   const link = await store.openPreview(site.id, userId);
   if (!link) return Response.redirect(back, 303);
+  // The page the editor shows (#22): one of this site's, else Home.
+  const page = wanted
+    ? (await store.pages(site.id)).find(
+        (one) => one.id === wanted && !one.removed
+      )
+    : null;
   return new Response(null, {
     status: 303,
     headers: {
       ...headers,
-      Location: previewAddress(site.handle, link.code),
+      Location: `${previewAddress(site.handle, link.code)}${page?.path ? `/${page.path}` : ''}`,
     },
   });
 }

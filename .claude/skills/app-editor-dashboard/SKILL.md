@@ -1112,6 +1112,16 @@ the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Several pages** (#22): `edit/page.tsx` picks the page (`?page=`, else the
+  `?block=` section's, else Home) and draws `PageStrip` above the editor when
+  the site has several or may add them (`sitePagesOn`, the deploy's
+  `SITE_PAGES`). `FreshEditor` is keyed by the page's id, so nothing of one
+  page stays in the next. The strip's changes are `edit/page-actions.ts`
+  (`siteAction('edit', …)` and `savePart` with `PART.page` or `PART.pages`),
+  then `router.refresh()`. With several pages the Publish sheet only sends
+  people to the publish screen: the sheet checks the page that's open, the
+  screen checks them all. A link into the editor for something that isn't a
+  section needs `?page=<id>`.
 - **Ask an AI agent** (user's ask, 17 Dec 2026): `edit/ask-agent.tsx` in
   the editor's bar, before Publish (`[data-ask-agent-open]`, an icon with a
   Tip under md, words from md up). A `side` Sheet (`#ask-agent`) of four

@@ -245,17 +245,25 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const hidden = <input type="hidden" name="workspaceId" value={workspaceId} />;
   const address = siteAddress(site.handle);
   const fixList = fixes.map((fix) => (
-    <li key={fix.blockId ?? fix.label} data-needs-fix>
+    <li key={fix.blockId ?? fix.page?.id ?? fix.label} data-needs-fix>
       <StatusChip tone="fix">Needs a fix</StatusChip>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-medium">{fix.label}</span>
+        <span className="font-medium">
+          {fix.label}
+          {fix.page && fix.blockId ? (
+            <span className="text-lv-text-2 font-normal">
+              {' '}
+              on {fix.page.title}
+            </span>
+          ) : null}
+        </span>
         <span className="text-lv-text-2 text-app-small">
           {fix.problems.join(' ')}
         </span>
       </span>
       <Link
         className={buttonClasses('outline', 'h-8 px-3')}
-        href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
+        href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.page ? `?page=${fix.page.id}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
       >
         Fix{' '}
         {fix.blockId || fix.label === DESIGN_FIX
