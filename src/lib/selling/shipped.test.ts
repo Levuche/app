@@ -343,3 +343,12 @@ test('the Shipping screen says where each currency’s rates reach', () => {
     ]
   );
 });
+
+test('a type that ships where Levuche’s pages don’t sell ships nothing (#400)', () => {
+  const type = (countries: string[]) =>
+    readTypeShipping({ definition: { shipping: { countries } } });
+  assert.deepEqual(type(['US', 'CA'])?.countries, ['US', 'CA']);
+  // The address is typed on the payment page, which would take one there.
+  for (const blocked of ['DE', 'GB', 'MC'])
+    assert.equal(type(['US', blocked]), null, blocked);
+});

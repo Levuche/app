@@ -161,6 +161,29 @@ test('a shipped product (#349) keeps its sizes, and its rates and type read as B
     body: { workspaceId, rates: [{ name: 'Post', amount: 500 }] },
   });
   fits('workspaces.shippingRates.list', await call('GET', path), 200);
+  // The server route answers the same rates, by the seller's own id.
+  const seller = (answer.body as { seller: { id: string } }).seller.id;
+  const server = (query: string, token = API_TOKEN) =>
+    call('GET', '/api/v1/server/commerce/shipping-rates', {
+      headers: { authorization: `Bearer ${token}` },
+      query,
+    });
+  const own = await server(`sellerId=${seller}`);
+  fits('server.commerce.shippingRates.list', own, 200);
+  assert.deepEqual(own.body, (await call('GET', path)).body);
+  fits('server.commerce.shippingRates.list', await server(''), 400);
+  assert.equal((await server(`sellerId=${seller}`, 'x:y')).status, 401);
+  // A rate reaches the US alone; a size sells only while it's in stock.
+  const buy = (over: Record<string, unknown>) =>
+    checkout(id, { variantId: 'small', buyerCountry: 'US', ...over });
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await buy({ buyerCountry: 'CA' }),
+    422
+  );
+  fits('server.commerce.guest.items.checkout.create', await buy({}), 200);
+  await call('POST', '/e2e/item', { body: { id, stocks: { small: 0 } } });
+  fits('server.commerce.guest.items.checkout.create', await buy({}), 409);
   fits(
     'itemTypes.get',
     await call('GET', '/api/v1/public/item-types/physical', {

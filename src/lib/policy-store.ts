@@ -70,7 +70,7 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /**
  * A policy's kind as the app has it: one kept as 'other' with a topic
- * (migration 0064) reads as that topic, 'shipping'.
+ * (migration 0066) reads as that topic, 'shipping'.
  */
 export const POLICY_KIND = 'coalesce(p.topic, p.kind)';
 

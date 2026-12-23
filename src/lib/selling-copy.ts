@@ -1516,6 +1516,39 @@ export const BUYER_SELLING_WORDS = {
       tooLong: (max: string) => `Keep your message to ${max} characters.`,
     },
     button: 'Continue to payment',
+    /**
+     * Something shipped (#349, #400): what ui's BuySummary doesn't word
+     * itself. Not on a board.
+     */
+    ship: {
+      option: 'Option',
+      priced: (label: string, price: Money) => `${label}, ${price}`,
+      several: (total: Money, quantity: number, each: Money) =>
+        `${total} (${quantity} × ${each})`,
+      from: PRICE.from,
+      note: {
+        combination: 'That combination isn’t sold. Pick another.',
+        'sold-out': 'That one is sold out. Pick another.',
+        'new-price':
+          'The price for what you picked is shown here. Check it, then continue.',
+      },
+      shippingFrom: (amount: Money) => `Shipping from ${amount}.`,
+      shippingFree: 'Shipping is free.',
+      way: (name: string, amount: Money, days: string | null) =>
+        days ? `${name} ${amount}, ${days}` : `${name} ${amount}`,
+      free: 'free',
+      days: (least: number, most: number) =>
+        most === 1
+          ? '1 business day'
+          : least === most
+            ? `${most} business days`
+            : `${least} to ${most} business days`,
+      ways: (list: string, several: boolean) =>
+        several
+          ? `Shipping: ${list}. You pick one when you pay.`
+          : `Shipping: ${list}.`,
+      policy: 'Shipping and returns policy',
+    },
     /** The seller's contact, above Levuche's small print. Not on a board yet. */
     contact: (creator: string) => ({
       before: `Questions? Write to ${creator} at`,
@@ -1592,6 +1625,19 @@ export const BUYER_SELLING_WORDS = {
     tip: {
       title: 'Thanks for your support',
       fromCreator: (creator: string) => `From ${creator}`,
+    },
+    /** Something shipped (#349, #400). Not on a board. */
+    shipped: {
+      title: 'Thanks for your order',
+      method: (name: string, amount: Money | null) =>
+        `${name}, ${amount ?? 'free'}`,
+      disputed: 'Your bank is looking into it.',
+      /** The address was outside where the seller ships or sells to. */
+      outside: {
+        title: 'This order can’t be sent there',
+        body: (creator: string, amount: Money) =>
+          `${creator} doesn’t ship to that address, so nothing is sent. ${amount} went back to how you paid.`,
+      },
     },
     /** Not on a board yet (#191, 5 Dec): said plainly, in place of thanks. */
     refunded: {

@@ -584,7 +584,10 @@ export const shippingRate: Schema = {
     amount: integer,
     currency: string,
     countries: { type: 'array', items: string },
-    basis: { type: 'string', enum: ['flat', 'weight', 'price'] },
+    basis: {
+      type: 'string',
+      enum: ['flat', 'weight', 'subtotal', 'items', 'carrier'],
+    },
     pickup: { type: 'boolean' },
   },
 };
@@ -944,6 +947,10 @@ export const OPERATIONS = {
   'workspaces.shippingRates.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/shipping-rates',
     answers: { 200: shippingRates },
+  },
+  'server.commerce.shippingRates.list': {
+    path: 'GET /api/v1/server/commerce/shipping-rates',
+    answers: { 200: shippingRates, 400: validationRefusal },
   },
   'itemTypes.get': {
     path: 'GET /api/v1/public/item-types/{key}',
