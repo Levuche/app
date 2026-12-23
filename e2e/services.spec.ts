@@ -219,15 +219,11 @@ test('a visitor sees the packages, deposit and delivery time on the live page', 
 
 /** The answers kept for the page (#395), in the order they were asked. */
 function answersKept(workspaceId: string) {
-  const out = d1(
+  return d1<{ answer: string }>(
     `SELECT order_answers.answer FROM order_answers
        JOIN sites ON sites.id = order_answers.site_id
        WHERE sites.workspace_id = '${workspaceId}' ORDER BY position`
-  );
-  const read = JSON.parse(out.slice(out.indexOf('['))) as {
-    results: { answer: string }[];
-  }[];
-  return read[0].results.map((one) => one.answer);
+  ).map((one) => one.answer);
 }
 
 test('a buyer picks a package, answers the questions and pays the deposit’s order', async ({
