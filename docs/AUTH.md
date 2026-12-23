@@ -52,7 +52,11 @@ handler and a page can load the module separately in one server, and a
 sign-out also stops an answer already on its way from being kept (auth.spec,
 "signing out ends the session on levuche.com too"). A guest is never remembered: they become an account the moment they give an email (#1111), and the checkout right after must see the account in whichever Worker answers. A role on a page is still asked every request
 (`getSite`). A busy answer from Buildbase (429, 502, 503, 504) is asked once
-more after a short wait (`src/lib/busy-retry.ts`).
+more after a short wait (`src/lib/busy-retry.ts`). A read that gets no answer
+is given up on after 8 seconds, not the SDK's 30 (`bb`), and the screen's
+error page offers Try again. Anything that makes, buys or removes goes
+through `bbWrites`, which keeps the 30 seconds, because a write given up on
+may still have happened.
 
 | Piece                                       | File                                                        |
 | ------------------------------------------- | ----------------------------------------------------------- |

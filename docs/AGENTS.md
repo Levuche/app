@@ -423,8 +423,10 @@ through two read-only tools named exactly `search` and `fetch`.
 (`results` of `id`, `title` and `url`; `id`, `title`, `text`, `url` and
 `metadata`), output schemas and read-only hints. Both need `sites:read`.
 
-- `search({ query })` reads every site `list_sites` would list, each
-  opened with `siteAccess` as `get_page` does (a deleted one is left out),
+- `search({ query })` reads every site `list_sites` would list that the
+  creator may open (`readableSites`: a page they made is theirs, and
+  Buildbase is asked for their role on each one shared with them; a deleted
+  one is left out), all their drafts at once (`readDrafts`),
   and looks for the query's words, in any case and without accents, in
   each page's and section's words: text, written-out text (the text
   block's marks taken out) and links, never pictures or settings like

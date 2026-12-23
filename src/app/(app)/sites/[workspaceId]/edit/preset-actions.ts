@@ -1,11 +1,13 @@
 'use server';
 
 import { savedProps, saveProblem } from '@/lib/blocks';
+import { bb } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
 import { draftSaveStore, PART } from '@/lib/draft-saves';
+import { siteAccess } from '@/lib/ops/access';
 import { savePart } from '@/lib/saved-part';
 import { fromFirst } from '@/lib/site-action';
-import { database, listSites, siteAction } from '@/lib/sites';
+import { database, listSites, SITE_EDIT, siteAction } from '@/lib/sites';
 import {
   type FollowedSection,
   stylePresetStore,
@@ -237,15 +239,16 @@ export const copyPreset = siteAction(
     const preset = await presets.get(String(presetId));
     if (!preset || preset.siteId !== access.site.id)
       return { error: NO_PRESET };
-    // The other page's edit permission, as Buildbase answers it for them.
-    const target = (await listSites()).find(
-      (site) =>
-        site.workspaceId === toWorkspaceId &&
-        site.canEdit &&
-        site.status !== 'deleted'
+    // The other page's edit permission, as Buildbase answers it for them:
+    // that one page's, not every page they have.
+    const to = await siteAccess(
+      { userId: access.userId, via: 'dashboard', workspace: bb.workspace },
+      await database(),
+      String(toWorkspaceId)
     );
-    if (!target)
+    if (!to.ok || !to.can(SITE_EDIT))
       return { error: 'You can only copy a preset to a page you can edit.' };
+    const target = to.site;
     const there = await stores(target.workspaceId);
     const taken = new Set(
       (await there.presets.list(target.id)).map((p) => p.name)

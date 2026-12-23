@@ -263,8 +263,9 @@ everyone who sees the list may export and delete it.
   Buildbase about the ones the person made: Buildbase's own list names who
   made each (`createdBy`), and that person is its owner
   (`ownerMembership`). Pages shared with them are still asked one by one.
-  It only decides what a card shows; opening or changing a page asks
-  `getSite()` as always.
+  It only decides what a card shows, which drafts an agent's `search` reads
+  and which pages carry the owner's affiliate code; opening or changing a
+  page asks `getSite()` or `siteAccess()` as always.
 - Every server function, route and agent tool checks before it reads or
   writes, whatever the screen showed. Hiding a button is not a check. A
   server action on a page is wrapped in `siteAction(action, …)`

@@ -25,12 +25,30 @@ async function sessionId() {
  */
 export const currentSessionId = sessionId;
 
-export const bb = BuildBase({
+const settings = {
   serverUrl: buildbase.serverUrl,
   orgId: buildbase.orgId,
   environment: buildbase.environment,
   getSessionId: sessionId,
-});
+};
+
+/**
+ * How long a read may take, in milliseconds, tries after a "busy" included.
+ * The SDK waits 30 seconds: with Buildbase slow, a creator looked at a blank
+ * screen for all of it. Now the read fails as an unreachable Buildbase does,
+ * and the screen's error page says so, with Try again.
+ */
+const READ_TIMEOUT_MS = 8_000;
+
+/** Buildbase for reads. For anything that makes, buys or removes: bbWrites. */
+export const bb = BuildBase({ ...settings, timeout: READ_TIMEOUT_MS });
+
+/**
+ * Buildbase for writes (a workspace made or removed, a purchase, someone
+ * leaving), with the SDK's own 30 seconds: one that is given up on may still
+ * have happened, so it is given time to answer.
+ */
+export const bbWrites = BuildBase(settings);
 
 /**
  * Who each session is, for a few seconds (src/lib/session-memo.ts). Never a

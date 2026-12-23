@@ -292,7 +292,7 @@ with their session (`src/lib/my-affiliate.ts`), never from the browser:
 when they join, open /affiliates, or open Home or Settings with a row older
 than six hours. `sites.badge_ref` is the copy the sites Worker reads: the
 workspace owner's code only, set on every page whose workspace Buildbase
-says they own (`setBadgeRef`), on a new page (`takeBadgeRef`) and on a
+says they own (`setBadgeRefs`), on a new page (`takeBadgeRef`) and on a
 claimed showcase; never on a showcase. NULL means the badge carries no
 `ref`.
 

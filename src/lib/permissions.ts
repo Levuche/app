@@ -119,7 +119,8 @@ export interface Membership {
  * so Your pages doesn't ask permissions/me once per page. The person who
  * made a page owns it (Buildbase's `isOwner`) and is an admin of it, which
  * holds every permission. Null for anyone else: ask Buildbase. Only for
- * what a list shows; a page itself is opened and changed through getSite.
+ * what goes over many pages: Your pages, an agent's search and the owner's
+ * affiliate code. A page itself is opened and changed through getSite.
  */
 export function ownerMembership(
   userId: string,

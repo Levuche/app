@@ -10,7 +10,7 @@ import { after, before, test } from 'node:test';
 import '../../src/test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
-import { siteStore } from '../../src/lib/db.ts';
+import { setBadgeRefs, siteStore } from '../../src/lib/db.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
@@ -889,7 +889,7 @@ test('the owner’s affiliate code rides on the badge at once, in the page’s o
 
   // The owner joined: no publish needed, and every visitor gets the same
   // copy with the code (never one per visitor).
-  await store.setBadgeRef('MAYA_K');
+  await setBadgeRefs(env.DB, ['ws-badge-ref'], 'MAYA_K');
   const coded = await get('https://badge-ref.levuche.page/', {}, cache);
   assert.equal(coded.headers.get('X-Levuche-Cache'), 'miss');
   assert.match(await coded.text(), / ref=MAYA_K$/);
@@ -910,7 +910,7 @@ test('the owner’s affiliate code rides on the badge at once, in the page’s o
   assert.ok(await store.setShowBadge(site.id, true));
 
   // They left the program: the plain copy comes back.
-  await store.setBadgeRef(null);
+  await setBadgeRefs(env.DB, ['ws-badge-ref'], null);
   const left = await get('https://badge-ref.levuche.page/', {}, cache);
   assert.equal(left.headers.get('X-Levuche-Cache'), 'hit');
   assert.equal(left.headers.get('ETag'), plain.headers.get('ETag'));

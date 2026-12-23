@@ -3,7 +3,7 @@
 // read a connected app. Built with the agent kit's defineSearchFetchTools,
 // which fixes their names, result shapes, output schemas and read-only
 // hints. They read the creator's own pages as the drafts have them, like
-// get_page, through actorSites and siteAccess, so someone else's site is
+// get_page, through readableSites and siteAccess, so someone else's site is
 // never found. Nothing here changes anything.
 import {
   defineMcpTool,
@@ -15,9 +15,9 @@ import {
 } from '@buildbase/sdk/mcp';
 import { richTextWords, type SettingField } from '@levuche/ui';
 import { blockPanel } from '../blocks.ts';
-import { hasDraftChanges, type PageSnapshot } from '../db.ts';
+import { hasDraftChanges, type PageSnapshot, readDrafts } from '../db.ts';
 import { siteAddress } from '../handle.ts';
-import { actorSites, type ActorSite, siteAccess } from '../ops/access.ts';
+import { type ActorSite, readableSites, siteAccess } from '../ops/access.ts';
 import { linkName } from '../publish.ts';
 import { appUrl } from '../site.ts';
 import { type AgentContext, agentActor, inputOf, SCOPES } from './tools.ts';
@@ -219,17 +219,14 @@ export async function searchPages(
 ): Promise<SearchResultItem[]> {
   const terms = queryTerms(query);
   if (!terms.length) return [];
-  const sites = (await actorSites(agentActor(ctx), ctx.custom.db)).filter(
-    (site) => site.status !== 'deleted'
-  );
-  const read = await Promise.all(
-    sites.map((site) => readSite(ctx, site.workspaceId))
+  const sites = await readableSites(agentActor(ctx), ctx.custom.db);
+  const drafts = await readDrafts(
+    ctx.custom.db,
+    sites.map((site) => site.id)
   );
   const found: (SearchResultItem & { found: number; bonus: number })[] = [];
-  for (const one of read) {
-    if (!one) continue;
-    const { site, pages } = one;
-    for (const page of pages) {
+  for (const site of sites) {
+    for (const page of drafts.get(site.id)?.pages ?? []) {
       const title = pageTitle(site, page);
       const sections = sectionsOf(page);
       const pageMatch = score(terms, title, pageText(sections));
