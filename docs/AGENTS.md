@@ -663,6 +663,9 @@ sameAs, no script). `SEARCH_GUIDANCE` (`prompts.ts`) asks agents for the
 creator's part: a tagline that says who they are and what they offer, links
 to their own profiles, sharing words, and paid or affiliate links marked
 next to the link (FTC in the US, consumer guidelines in India).
+`check_design` reports a link marked paid with no label (`sponsored:
+"hidden"`) whose own words don't say it is paid (#1252), in the six
+languages of Levuche's own words.
 
 Accessibility (WCAG 2.2 AA, 19 Dec 2026): `ACCESS_GUIDANCE` (`prompts.ts`)
 and the `levuche-page` agent skill ask agents for what no check can read:
