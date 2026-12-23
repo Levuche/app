@@ -339,7 +339,7 @@ export function SaleCard({
                   ? WORDS.tipFacts
                   : shipped
                     ? WORDS.shipped.facts
-                  : WORDS.downloadFacts}
+                    : WORDS.downloadFacts}
           </p>
           <p className={hint}>
             {small.before}{' '}
@@ -370,7 +370,7 @@ export function SaleCard({
                 ? WORDS.shipped.confirm
                 : card.lengthChanged
                   ? WORDS.confirmNewLength
-                : WORDS.confirmNewPrice
+                  : WORDS.confirmNewPrice
               : WORDS.putOnSale}
           </button>
         </>

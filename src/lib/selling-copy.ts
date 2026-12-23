@@ -244,6 +244,7 @@ const NEEDS_A_FIX: Readonly<
     line: (section) =>
       `${section}: its product’s options or prices changed. Confirm them to put it back on sale.`,
     fix: () => 'Confirm the changes',
+  },
   'length-changed': {
     line: (section, newLength) =>
       `${section}: its length changed to ${newLength}. Confirm the new length to put it back on sale.`,
@@ -714,7 +715,6 @@ export const CREATOR_SELLING_WORDS = {
     newFree: 'New free download',
     /** Shown when the page's selling has a shipped product type (#349). */
     newShipped: 'New shipped product',
-  },
     /** Shown when the page's selling has a call type (#369). */
     newCall: 'New call',
     filtersLabel: 'Show products',

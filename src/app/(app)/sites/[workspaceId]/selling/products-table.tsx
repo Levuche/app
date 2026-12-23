@@ -78,13 +78,7 @@ const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
 type Open =
-  | string
-  | 'new'
-  | 'new-tip'
-  | 'new-free'
-  | 'new-shipped'
-  | 'new-call'
-  | null;
+  string | 'new' | 'new-tip' | 'new-free' | 'new-shipped' | 'new-call' | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
@@ -527,9 +521,9 @@ function ProductSheet({
         ? SHIPPED_TYPE
         : newCall
           ? CALL_TYPE
-        : isNew
-          ? DOWNLOAD_TYPE
-          : item?.typeKey;
+          : isNew
+            ? DOWNLOAD_TYPE
+            : item?.typeKey;
   // A new tip or free download takes only its own type: never another in
   // its place.
   const found =
@@ -585,7 +579,7 @@ function ProductSheet({
           ? WORDS.sheet.newShippedTitle
           : newCall
             ? WORDS.sheet.newCallTitle
-          : WORDS.sheet.newTitle
+            : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
