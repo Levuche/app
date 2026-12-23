@@ -5,13 +5,18 @@ name: Stop old runs
 # closed. (A newer push to the same branch needs nothing here: each
 # workflow's own `concurrency` cancels the older run.)
 #
-# Both events read this file from the default branch, dev, so a change here
-# works once it is merged into dev. It never checks out or runs code from
-# the pull request; it only lists runs and cancels them.
+# GitHub reads this file for a deleted branch from the default branch, dev,
+# so a change here works once it is merged into dev. It checks out and runs
+# no code from the pull request; it only lists runs and cancels them.
+#
+# Not `pull_request_target`: GitHub blocks it in public repositories since
+# December 2026. So a pull request closed while it has a conflict starts
+# nothing here (deleting its branch does), and for one from a fork only its
+# CI run is cancelled.
 
 on:
   delete:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 permissions: {}
@@ -29,7 +34,7 @@ concurrency:
 jobs:
   stop:
     name: Stop old runs
-    if: github.event_name == 'pull_request_target' || github.event.ref_type == 'branch'
+    if: github.event_name == 'pull_request' || github.event.ref_type == 'branch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
