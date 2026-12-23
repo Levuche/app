@@ -4,9 +4,9 @@
 // and the live one can be opened; older ones stay listed, their pictures
 // cleared. Go back to this version is there for those who may publish. The
 // page is drawn in a sandboxed frame only the app may frame.
-import { execFileSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import {
   APP,
   livePage,
@@ -21,28 +21,9 @@ test.skip(
   'Needs the stand-in Buildbase server, the sites Worker and a local database.'
 );
 
-/** Runs SQL on the local database the app and the Worker share. */
-function sql<T>(command: string): T[] {
-  const out = execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--json',
-      '--command',
-      command,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as [{ results: T[] }])[0].results;
-}
-
 /** Renames the page in its draft: its first section's name. */
 function rename(workspaceId: string, name: string) {
-  sql(
+  d1(
     `UPDATE blocks SET props = json_set(props, '$.name', '${name}')
      WHERE id = (SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
        JOIN sites s ON s.id = p.site_id
@@ -237,7 +218,7 @@ test('a version past the last ten stays listed, but its pictures are cleared', a
   await signInAs(page, newCreator());
   const { id } = await livePage(page, request, 'Old look');
   // Eleven more versions after the first, the newest live.
-  sql(
+  d1(
     `WITH RECURSIVE n(x) AS (SELECT 2 UNION ALL SELECT x + 1 FROM n WHERE x < 12)
      INSERT INTO versions (site_id, number, snapshot, note, published_by,
        published_at, ui_version)
@@ -246,7 +227,7 @@ test('a version past the last ten stays listed, but its pictures are cleared', a
      FROM versions v JOIN sites s ON s.id = v.site_id, n
      WHERE s.workspace_id = '${id}' AND v.number = 1`
   );
-  sql(`UPDATE sites SET live_version = 12 WHERE workspace_id = '${id}'`);
+  d1(`UPDATE sites SET live_version = 12 WHERE workspace_id = '${id}'`);
 
   await page.goto(`${APP}/sites/${id}/view?show=1`);
   await expect(page.locator('[data-view-none]')).toContainText(

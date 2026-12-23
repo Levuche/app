@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 
 // Emails to buyers (#279): a creator writes to those who said yes on the
@@ -14,15 +14,6 @@ test.skip(
 );
 
 const ORG_KEY = '000000000000000000000e2e:e2e-not-a-key';
-
-/** Runs SQL on the app's local D1, as e2e/buy.spec.ts does. */
-function d1(sql: string) {
-  execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
-}
 
 type Sent = { to: { email: string }; subject: string; text: string };
 

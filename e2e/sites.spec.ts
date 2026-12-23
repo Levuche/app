@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { expectHere, pageMenu, pagePlace, siteSwitcher } from './shell';
 
 // Sites against the stand-in Buildbase server (e2e/mock-buildbase.mjs) and a
@@ -313,18 +313,8 @@ test('the link is copied with the keyboard, and said each time', async ({
  * blocks to publish (e2e/publish.spec.ts publishes for real).
  */
 function makeLive(handle: string) {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--command',
-      `UPDATE sites SET status = 'live', live_version = 1 WHERE id = (SELECT site_id FROM handles WHERE handle = '${handle}')`,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  d1(
+    `UPDATE sites SET status = 'live', live_version = 1 WHERE id = (SELECT site_id FROM handles WHERE handle = '${handle}')`
   );
 }
 
