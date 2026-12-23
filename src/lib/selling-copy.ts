@@ -617,6 +617,14 @@ export const CREATOR_SELLING_WORDS = {
       showLinks: 'Show links to join',
       readAgain: 'Refresh links',
       cantLoad: 'Can’t show your links right now. Please try again.',
+      /** Before the Seller terms with the section on it are agreed to. */
+      terms: {
+        'to-agree':
+          'The Seller terms now cover affiliate programs. Once the page’s owner agrees to them, you can start one here.',
+        'not-published':
+          'Affiliate programs aren’t open yet. The Seller terms for them are on the way.',
+        button: 'See the new terms',
+      },
     },
     /** Selling > Shipping (#349). */
     shipping: {
@@ -1904,6 +1912,21 @@ export const FAN_AFFILIATE_WORDS = {
   intro: 'Share this page. When someone buys through your link, you earn:',
   closed:
     'This link isn’t open right now. Ask the person who sent it for a new one.',
+  /** Agreed to once for each program, before the Join button shows. */
+  terms: {
+    title: 'First, agree to the terms',
+    lead: 'They say what you earn, when you’re paid and how you may share this page.',
+    summary: 'Read the terms',
+    version: (version: string) => `Version ${version}`,
+    box: 'I’m 18 or older and I agree to the terms for sharing a creator’s page.',
+    button: 'Agree and continue',
+    outcome: {
+      'not-ticked': 'Tick the box to agree.',
+      changed:
+        'The terms changed while you were reading. Please read them again.',
+      failed: 'That didn’t save. Please try again.',
+    },
+  },
   paid: 'How you’re paid',
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
   pages: {
