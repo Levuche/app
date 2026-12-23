@@ -1236,7 +1236,9 @@ screen at `/staff/showcases`.
 - **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
   `<handle>.levuche.page` home answers 200 with its draft, drawn by the
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
-  never cached, `X-Robots-Tag: noindex`, no tracking, left-out sections
+  kept in the data centre for each state of the draft (the cache key holds
+  `draft_changed_at` and `updated_at`, so an edit shows at once) but never by
+  a browser, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
   opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
   handle as well as a token). Only the home path; other paths 404. A
