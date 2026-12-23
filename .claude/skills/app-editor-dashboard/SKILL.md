@@ -154,6 +154,15 @@ size, run `npm run e2e:build` and add up its `entryJSFiles` in
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
   screens) is `components/levuche-logo.tsx`, never the word typed alone
   (`levuche-brand`).
+- Loading: from 300 ms after a link with `<LinkPending />` is pressed, the
+  shell shows a grey outline (`components/screen-area.tsx`,
+  `[data-screen-loading]`) in place of the old screen, until the new one is
+  ready; `src/lib/opening.ts` carries it from the link to the shell. Don't
+  add a `loading.tsx` or a `<Suspense>` around a whole screen for this: it
+  also cuts the first screen of a visit in two parts, React drew that one
+  twice for a moment and lost a press made in it, and a `notFound()` or
+  `redirect()` below it is no longer a real 404 or 307. A new link to a
+  screen that takes a while gets a `<LinkPending />` inside.
 - The app shell (app#839, `components/app-shell/`): `(app)/layout.tsx`
   holds the help panel only; `(app)/(main)/layout.tsx` (Your pages, Make
   a page, AI agents, Affiliate program, the team's screens) and
@@ -876,7 +885,8 @@ condition inside it.
   the first section after the header), not the profile, and counts as done
   only when something is typed in (`filled` looks inside lists and groups,
   so a link added and left empty doesn't count).
-- A Link that opens a slow screen (the shell's places, first steps) holds
+- A Link that opens a slow screen (the shell's places, first steps, a page
+  in Your pages) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
 - Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,

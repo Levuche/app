@@ -473,6 +473,44 @@ test('a site is not found by anyone outside it', async ({ page }) => {
   await expect(page.getByText('Private')).toHaveCount(0);
 });
 
+test('a slow screen shows an outline inside the menu until it’s ready', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Slow');
+  // With one page, / goes straight to it.
+  await makeSite(page, 'Other');
+  const outline = page.locator('[data-screen-loading]');
+  // The first screen of a visit comes whole, not after an outline.
+  expect(await (await page.request.get(`/sites/${id}`)).text()).not.toContain(
+    'data-screen-loading'
+  );
+
+  // The answers to a press wait until the test lets them go.
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route(
+    (url) => url.origin === APP && url.searchParams.has('_rsc'),
+    async (route) => {
+      await held;
+      await route.continue();
+    }
+  );
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Slow', exact: true }).click();
+  await expect(outline).toBeVisible();
+  // The old screen gives its place, and the menu stays.
+  await expect(page.getByRole('main')).toHaveCount(0);
+  await expect(page.locator('[data-app-shell]')).toBeVisible();
+
+  letGo();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}$`));
+  await expect(
+    page.getByRole('heading', { name: 'Slow', level: 1 })
+  ).toBeVisible();
+  await expect(outline).toHaveCount(0);
+});
+
 test('a viewer can look at a site but not change it', async ({
   page,
   request,
