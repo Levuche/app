@@ -82,7 +82,7 @@ export default async function EditPage({ params, searchParams }: Props) {
       : wanted;
   // A page that's gone, or an address typed wrong, opens Home.
   const open = shownPages.find((page) => page.id === blockPage) ?? home;
-  const canAddPages = sitePagesOn(process.env) && !site.showcaseFor;
+  const canAddPages = sitePagesOn(process.env);
   const strip = pages.length > 1 || (canAddPages && can(SITE_EDIT));
   // Prices for the locks in Add a section (#196), only for packs the page
   // can still buy; none when what it owns can't be read (fail closed).

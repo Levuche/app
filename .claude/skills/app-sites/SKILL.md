@@ -791,7 +791,9 @@ true` writes the live version over in place, showing each copy
   `null` and `refuseCrossSiteFormPost` refuses it; the page itself is an
   `<iframe sandbox>` (`SHOWCASE_FRAME` in showcase-view.tsx) of the same
   address with `?frame=1`, which sends the page alone, sandboxed, with
-  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. The site's
+  other pages are the same address with `&page=<path>` too, which the menu
+  inside the frame links (#6).
   `privatePageHeaderRules({ policy, enforced })` writes them: Next.js keeps
   only the last header of a name, so where the app's CSP is enforced the
   sandbox is added to it, never sent beside it. Build files send

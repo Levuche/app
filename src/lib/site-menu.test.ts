@@ -28,6 +28,16 @@ test('a site with only Home to show has no menu', () => {
   );
 });
 
+test('a page’s address can be made another way, as a showcase’s frame does', () => {
+  const menu = siteMenu([home, page('shop', 'Shop')], {
+    ...where,
+    at: '',
+    href: (path) => `?frame=1${path && `&page=${path}`}`,
+  });
+  assert.equal(menu?.home.href, '?frame=1');
+  assert.equal(menu?.pages[0].href, '?frame=1&page=shop');
+});
+
 test('the menu lists every page that isn’t hidden, and marks the open one', () => {
   const pages = [
     home,

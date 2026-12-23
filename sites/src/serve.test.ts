@@ -11,6 +11,7 @@ import '../../src/test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { setBadgeRefs, siteStore } from '../../src/lib/db.ts';
+import { pageStore } from '../../src/lib/page-store.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
@@ -4285,11 +4286,27 @@ test('a permanent showcase shows its draft at its address as an example, never i
   assert.match(text, / nobadge example$/);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
-  // Only its home page.
+  // Its other pages too (#6), each without what a showcase leaves out.
   assert.equal(
     (await get('https://our-example.levuche.page/more')).status,
     404
   );
+  assert.ok(
+    'id' in
+      ((await pageStore(env.DB, { workspaceId: 'ws-example' }).add(
+        site.id,
+        { title: 'More', path: 'more' },
+        [
+          { type: 'section-heading', props: { title: 'More' } },
+          { type: 'form-section', props: {} },
+        ]
+      )) as object)
+  );
+  const more = await get('https://our-example.levuche.page/more');
+  assert.equal(more.status, 200);
+  const moreText = await more.text();
+  assert.match(moreText, /page our-example\/more blocks=1 noindex=true/);
+  assert.match(moreText, / nobadge example$/);
   // Removed by the creator before: shows nothing.
   await env.DB.prepare(
     `UPDATE sites SET showcase_removed_at = '2026-01-01T00:00:00.000Z' WHERE id = ?1`

@@ -1,10 +1,13 @@
+import { createHash } from 'node:crypto';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { expectCleanLayout } from './layout';
 import {
   APP,
   livePage,
   newCreator,
+  newHandle,
   signInAs,
   SITES,
   teamPage,
@@ -236,4 +239,72 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   });
   expect(old.status()).toBe(301);
   expect(old.headers().location).toMatch(/\/free-recipes$/);
+});
+
+test('an example with several pages shows them, and a copy brings them (#6)', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await signInAs(page, newCreator());
+  const handle = newHandle();
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill('Rise Bakery');
+  await page.getByLabel('Address').fill(handle);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await addPage(page, 'Shop');
+  await option(page, 'Shop', 'Show in the menu');
+  await expect(card(page, 'Shop')).toContainText('Draft');
+  // The team makes it a permanent showcase, with a link to share.
+  const code = Array.from(
+    { length: 12 },
+    () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]
+  ).join('');
+  const hash = createHash('sha256').update(code).digest('hex');
+  d1(
+    `UPDATE sites SET showcase_for = 'instagram:rise', showcase_by = 'staff',
+     showcase_ends_at = '9999-12-31T00:00:00.000Z', showcase_permanent = 1
+     WHERE workspace_id = '${id}'`
+  );
+  d1(
+    `INSERT INTO showcase_links (token_hash, site_id, made_by, ends_at, token)
+     SELECT '${hash}', id, 'staff', '9999-12-31T00:00:00.000Z', '${code}'
+     FROM sites WHERE workspace_id = '${id}'`
+  );
+
+  // At its own address, with the menu between its pages.
+  await page.goto(`${SITES}/${handle}`);
+  const menu = page.getByRole('navigation', { name: 'Pages' });
+  await menu.getByRole('link', { name: 'Shop' }).click();
+  await expect(page).toHaveURL(`${SITES}/${handle}/shop`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop');
+
+  // At its share link, inside the frame.
+  await page.goto(`${APP}/showcase/${handle}/${code}`);
+  const frame = page.frameLocator('[data-showcase-frame]');
+  await frame
+    .getByRole('navigation', { name: 'Pages' })
+    .getByRole('link', { name: 'Shop' })
+    .click();
+  await expect(frame.getByRole('heading', { level: 1 })).toHaveText('Shop');
+  await testInfo.attach('showcase-shop', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+
+  // Someone else's copy of it has the page too.
+  await signInAs(page, newCreator());
+  await page.goto(`${APP}/new?showcase=${code}`);
+  await expect(page.getByTestId('showcase-choice')).toContainText(
+    'It has more pages: Shop.'
+  );
+  await page.getByLabel('Page name').fill('My bakery');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/(?!new)[^/]+\//);
+  const copy = page.url().split('/sites/')[1].split(/[/?]/)[0];
+  await page.goto(`${APP}/sites/${copy}/edit`);
+  await expect(card(page, 'Shop')).toContainText('Draft');
 });

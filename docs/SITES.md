@@ -1287,7 +1287,8 @@ screen at `/staff/showcases`.
   Levuche as an example for @name…", and instead of Claim and Remove it
   offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
   exact copy of its home page, sections, words, look, frame and
-  arrangement, with its pictures and fonts copied into the new page
+  arrangement, with its pictures and fonts copied into the new page, and
+  its other pages where `SITE_PAGES` is on (#6)
   (`src/lib/showcase-copy.ts`, four pictures at a time), left-out sections
   still out. With `quick=1`
   (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
@@ -1311,7 +1312,9 @@ screen at `/staff/showcases`.
   a browser, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
   opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
-  handle as well as a token). Only the home path; other paths 404. A
+  handle as well as a token). Its other pages answer at their own paths,
+  with the menu between them, as they do at its share link (`?page=<path>`,
+  inside the frame) (#6); any other path 404s. A
   showcase that isn't permanent, or a removed one, still 404s there. The
   share picture and site icon of a page that isn't live may not serve
   (known, minor). The owner chose permanent ones only.

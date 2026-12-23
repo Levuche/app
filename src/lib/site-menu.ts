@@ -102,12 +102,15 @@ export function siteMenu(
     at,
     handle,
     now = new Date(),
+    href = (path) => `${base}/${path}`,
   }: {
     /** The site's address here, no slash at the end. */
     base: string;
     at: string;
     handle: string;
     now?: Date;
+    /** A page's address, where it isn't `base` and its path. */
+    href?: (path: string) => string;
   }
 ): SiteMenuContent | null {
   const home = pages.find((page) => page.path === '');
@@ -119,13 +122,13 @@ export function siteMenu(
     photo,
     home: {
       title: home.title,
-      href: `${base}/`,
+      href: href(''),
       fact: null,
       current: at === '',
     },
     pages: shown.map((page) => ({
       title: page.title,
-      href: `${base}/${page.path}`,
+      href: href(page.path),
       fact: pageFact(page, now),
       current: page.path === at,
     })),

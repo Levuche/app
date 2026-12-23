@@ -32,6 +32,7 @@ import {
   claimableShowcase,
   showcaseCandidates,
 } from './showcase-store.ts';
+import { pageStore } from './page-store.ts';
 import { copyableShowcase, copyShowcase } from './showcase-copy.ts';
 import { keepPicture, type FileBucket } from './files.ts';
 import {
@@ -573,6 +574,84 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
     (layouts.desktop as { i: string }[]).map((one) => one.i),
     [blocks[1].id]
   );
+});
+
+test('a copy brings the example’s other pages only where a site may have several (#6)', async () => {
+  const bucket = memoryBucket();
+  const { store, site } = await page('ws-pagesfrom', 'pagesfrom');
+  const kept = await keepPicture(db, bucket, {
+    siteId: site.id,
+    by: 'staff1',
+    bytes: png(),
+  });
+  assert.ok('file' in kept);
+  const theirs = pageStore(db, { workspaceId: 'ws-pagesfrom' });
+  const shop = await theirs.add(site.id, { title: 'Shop', path: 'shop' }, [
+    { type: 'section-heading', props: { title: 'Shop' } },
+    { type: 'form-section', props: {} },
+    { type: 'image-block', props: { src: `/files/${kept.file.id}`, alt: 'A' } },
+  ]);
+  assert.ok(shop && typeof shop === 'object');
+  const picture = (await store.blocks(shop.id))[2];
+  await store.setFrame(shop.id, 'column', 'beside');
+  await store.saveLayout(shop.id, 'desktop', [
+    { i: picture.id, x: 1, y: 0, w: 2, h: 2 },
+  ]);
+  const settings = { title: 'Shop', path: 'shop' };
+  assert.equal(
+    await theirs.save(
+      shop.id,
+      { ...settings, hidden: false },
+      { ...settings, hidden: true }
+    ),
+    true
+  );
+  await theirs.add(site.id, { title: 'Prices', path: 'prices' }, []);
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  await setShowcasePermanent(db, site.id, true);
+  const source = await copyableShowcase(db, 'pagesfrom');
+  assert.ok(source);
+
+  // One page to a site: its home page alone, as before.
+  const one = siteStore(db, { workspaceId: 'ws-onecopy' });
+  const first = await one.create('onecopy');
+  assert.ok(first);
+  await copyShowcase(db, bucket, one, {
+    source,
+    siteId: first.id,
+    by: 'u1',
+  });
+  assert.equal((await one.pages(first.id)).length, 1);
+
+  const mine = siteStore(db, { workspaceId: 'ws-pagescopy' });
+  const copy = await mine.create('pagescopy');
+  assert.ok(copy);
+  await copyShowcase(db, bucket, mine, {
+    source,
+    siteId: copy.id,
+    by: 'u1',
+    pages: pageStore(db, { workspaceId: 'ws-pagescopy' }),
+  });
+  const pages = await mine.pages(copy.id);
+  assert.deepEqual(
+    pages.map((each) => [each.title, each.path, each.hidden]),
+    [
+      [pages[0].title, '', false],
+      ['Shop', 'shop', false],
+      ['Prices', 'prices', true],
+    ]
+  );
+  assert.equal(pages[1].frame, 'column');
+  // Without the form, with its own picture, where the example has it.
+  const blocks = await mine.blocks(pages[1].id);
+  assert.deepEqual(
+    blocks.map((block) => block.type),
+    ['section-heading', 'image-block']
+  );
+  assert.notEqual(blocks[1].props.src, `/files/${kept.file.id}`);
+  assert.deepEqual((await mine.layouts(pages[1].id)).desktop, [
+    { i: blocks[1].id, x: 1, y: 0, w: 2, h: 2 },
+  ]);
 });
 
 test('a copy’s pictures are copied a few at a time, and one that is gone is left out', async () => {

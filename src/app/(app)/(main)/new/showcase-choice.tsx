@@ -5,7 +5,8 @@ import { siteAddress } from '@/lib/handle';
 import { inspiredName } from '@/lib/inspired';
 import { isShowcaseLinkToken, showcaseLinkPath } from '@/lib/showcase';
 import { isSellingBlock } from '@/lib/blocks';
-import { copiedBlocks, showcaseHome } from '@/lib/showcase-copy';
+import { copiedBlocks, otherPages, showcaseHome } from '@/lib/showcase-copy';
+import { sitePagesOn } from '@/lib/site-pages';
 import type { SharedShowcase } from '@/lib/showcase-store';
 
 const link =
@@ -34,6 +35,9 @@ export function ShowcaseChoice({
       )
     ),
   ];
+  const pages = sitePagesOn(process.env)
+    ? otherPages(showcase.draft).map((page) => page.title)
+    : [];
   return (
     <section
       aria-labelledby="showcase-choice"
@@ -61,6 +65,7 @@ export function ShowcaseChoice({
         <p className="text-lv-text-2 text-app-small m-0">
           Your page starts as a copy of it: its sections, words, pictures and
           look, ready for you to change. {sections.join(', ')}.
+          {pages.length ? ` It has more pages: ${pages.join(', ')}.` : ''}
         </p>
         <p className="text-app-small m-0 flex flex-wrap gap-x-4 gap-y-2">
           <a
