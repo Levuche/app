@@ -511,6 +511,10 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Calls people booked on your page. Move one, cancel it with a full refund, or mark who came.',
       },
+      emails: {
+        name: 'Emails',
+        intro: 'Write to the buyers who said yes to your news.',
+      },
       payouts: {
         name: 'Payouts',
         intro: 'Your balance, and every payout to your bank account.',
@@ -558,6 +562,8 @@ export const CREATOR_SELLING_WORDS = {
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
         bookings: 'Booked calls show here once your page can sell them.',
+        emails:
+          'You can write to buyers here once your page can sell and a buyer says yes to your news.',
         payouts: 'Your balance and payouts show here once payments are set up.',
         documents:
           'Tax forms and statements show here once payments are set up.',
@@ -638,6 +644,90 @@ export const CREATOR_SELLING_WORDS = {
       event: (title: string, buyer: string) =>
         [title || 'Booked call', buyer].filter(Boolean).join(' with '),
     },
+  },
+
+  /** Selling > Emails (#279): writing to buyers. Not on a board. */
+  buyerEmails: {
+    write: 'Write an email',
+    who: 'Who gets it',
+    everyone: (people: number) => `Everyone who said yes (${people})`,
+    product: (title: string, people: number) =>
+      `Bought ${title || 'a product'} (${people})`,
+    whoHint: (max: number) =>
+      `Only buyers who ticked “Email me news” when they bought, and haven’t stopped since. One email goes to ${max} people at most, the latest first.`,
+    olderOrders: (max: number) =>
+      `Only your latest ${max} orders are counted here.`,
+    subject: 'Subject',
+    body: 'Message',
+    bodyHint:
+      'Plain text. Web addresses become links. We add your contact details and a link to stop these emails.',
+    test: 'Send me a test',
+    testing: 'Sending…',
+    tested: (email: string) => `Test sent to ${email}.`,
+    send: 'Send email',
+    confirm: {
+      title: 'Send this email?',
+      people: (people: number) =>
+        people === 1 ? 'It goes to 1 buyer.' : `It goes to ${people} buyers.`,
+      undo: 'Sending starts in about 5 minutes. Until then you can cancel it.',
+      limit: (day: number, month: number) =>
+        `You can send ${day} email a day, and ${month} in 30 days.`,
+      button: 'Send email',
+      cancel: 'Keep writing',
+    },
+    queued:
+      'Your email starts sending in about 5 minutes. You can cancel it below until then.',
+    problems: {
+      empty: 'Write something here.',
+      'too-long': 'Make this shorter.',
+      'one-line': 'Keep the subject on one line.',
+      'double-braces': 'Take out {{ and }}: they don’t arrive as typed.',
+    },
+    refused: {
+      day: 'You’ve sent an email in the last day. Try again tomorrow.',
+      month:
+        'You’ve sent as many emails as you can in 30 days. Try again later.',
+      nobody: 'Nobody would get this email yet.',
+      changed:
+        'Who gets this email changed while you were writing. Check the number, then send it.',
+      failed: 'That didn’t go through. Try again.',
+      testFailed: 'The test didn’t go. Try again in a few minutes.',
+      fix: 'Nothing was sent. Fix what’s marked.',
+      notNow: 'Emails can’t be sent from this page right now.',
+    },
+    nobody: {
+      title: 'Nobody to write to yet',
+      body: 'The buy page asks each buyer whether you may email them. Those who say yes show here. Anyone who bought before isn’t included, and neither are free downloads.',
+    },
+    needsLive: 'Publish your page first: emails go out only while it’s live.',
+    address: {
+      title: 'Add your address first',
+      body: 'Emails like these need your business or postal address in them, so buyers know who’s writing. Buyers see it at checkout too.',
+      button: 'Add your address',
+    },
+    cantLoad: 'Can’t show your buyers right now. Try again in a minute.',
+    sentTitle: 'Your emails',
+    none: 'No emails yet.',
+    status: {
+      queued: 'Starts soon',
+      sending: 'Sending',
+      sent: 'Sent',
+      cancelled: 'Cancelled',
+      stopped: 'Stopped',
+    },
+    progress: (sent: number, people: number) =>
+      `Sent to ${sent} of ${people} buyers`,
+    progressNote:
+      'A buyer who was refunded, stopped your emails or can’t be reached is left out.',
+    cancel: 'Cancel email',
+    stop: 'Stop sending',
+    stopTitle: 'Stop this email?',
+    stopBody:
+      'Buyers who haven’t got it yet won’t. Copies already sent can’t be taken back.',
+    stopKeep: 'Keep sending',
+    stopped: 'Stopped. Nobody else gets that email.',
+    stopLate: 'That email had already finished.',
+    showBody: 'Read the message',
   },
 
   /**
@@ -1478,6 +1568,30 @@ export const BUYER_SELLING_WORDS = {
     /** Shown only when the waiver is turned on (after the pilot). */
     waiver:
       'I want to download now and understand I lose my 14-day right to cancel.',
+  },
+
+  /**
+   * The foot of an email a creator writes to their buyers (#279), and the
+   * page its stop link opens. Not on a board.
+   */
+  newsEmail: {
+    why: (seller: string) =>
+      `You get this because you bought from ${seller} and said yes to their news.`,
+    stop: 'Stop these emails',
+    write: (seller: string, email: string) => `Write to ${seller}: ${email}`,
+    sentWith: 'Sent with Levuche.',
+    report: 'Report this email',
+    page: {
+      ask: (seller: string) => `Stop emails from ${seller}?`,
+      body: 'You’ll still get receipts and anything about your orders.',
+      button: 'Stop these emails',
+      done: (seller: string) => `You won’t get news from ${seller} any more.`,
+      doneBody:
+        'An email already on its way may still arrive. To hear from them again, tick the box the next time you buy.',
+      test: 'This is a test email’s link, so there’s nothing to stop. In a real email it stops them for that buyer.',
+      unknown:
+        'This link doesn’t work. Open it again from the email, whole. If it still doesn’t, write to the seller: their address is at the end of the email.',
+    },
   },
 
   /** The order page, themed as the creator. */

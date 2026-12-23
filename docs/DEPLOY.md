@@ -218,7 +218,8 @@ API roles are per environment, so give the dev key's role the same.
 - **Emails** (report alerts, billing, team, form answers, own-domain
   reminders): create `emails_api_sends`, read `workspaces` and `users`.
 - **Selling**: create `marketplace_orders` (guest checkout, #350) and read
-  them (a creator's bookings in their own calendar, #372), admin
+  them (a creator's bookings in their own calendar, #372; emails to buyers,
+  #279), admin
   rights on marketplace sellers (the staff pause), `docs:read` (Seller
   terms), and a session from `token.exchange`.
 - **Help guides** (#469): create, read and update `docs`, `docs_folders`,
@@ -474,6 +475,27 @@ address (`NEXT_PUBLIC_APP_URL`), both inlined at build
 (`agreementsSkipped`, `src/lib/selling/switches.ts`). Never set it on
 production; Stripe onboarding, the section's product and Put on sale are
 still needed.
+
+### Emails to buyers (#279)
+
+Off until the owner turns it on, on dev first. How it works:
+[SELLING.md](SELLING.md#emails-to-buyers-279).
+
+1. In Buildbase's console, have a working sender on a verified domain, and
+   give the API key's role **read** on `marketplace_orders` (it already
+   creates `emails_api_sends`). Without the read, each run logs
+   `buyer-emails-ended orders-401` and nothing goes.
+2. Set the plain variable `BUYER_EMAILS` to `on` on both Workers, the app
+   and the sites one, in the dashboard. On the app alone creators could
+   queue emails nobody sends; on the sites Worker alone buyers are asked and
+   nobody can write to them.
+3. Optional: `BUYER_EMAILS_PER_DAY` on the sites Worker (1000 unless set).
+   Keep it under Buildbase's own daily limit for the plan, which receipts
+   and sign-in emails may need too.
+
+The dev app is behind Cloudflare Access, so a stop link from a dev email
+opens only for the team: on dev, email only the team's own addresses. In
+production `/stop-emails/*` must stay open to everyone.
 
 ## Help guides on levuche.com
 

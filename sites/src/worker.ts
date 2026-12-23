@@ -2,12 +2,16 @@
 // <handle>.levuche.page, apart from the app (docs/SITES.md, "Serving
 // sites"). It reads the app's database, and writes only a short link's
 // click count, the answers a form section takes (C7), the nightly
-// page stats totals and the link-card refresh's drafts (#5).
+// page stats totals, the link-card refresh's drafts (#5) and how far the
+// emails to buyers got (#279).
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
 import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
+import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
+import { appPerDay } from '../../src/lib/selling/buyer-emails';
+import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
 import { finish } from './visitor';
@@ -94,6 +98,24 @@ async function linkCardNight(env: SitesEnv) {
   console.log(JSON.stringify({ message: 'Link-card refresh', ...cards }));
 }
 
+/**
+ * Emails to buyers (#279), every five minutes: up to RUN_MAX copies of the
+ * emails creators sent (src/lib/selling/buyer-email-run.ts). Quiet when
+ * nothing went, so the logs aren't full of empty runs.
+ */
+const BUYER_EMAIL_CRON = '*/5 * * * *';
+
+async function buyerEmails(env: SitesEnv) {
+  const result = await runBuyerEmails(env.DB, {
+    on: buyerEmailsOn(env) && env.SELLING === 'on',
+    config: mailConfig(env),
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    perDay: appPerDay(env.BUYER_EMAILS_PER_DAY),
+  });
+  if (result.sent || result.skipped || result.failed)
+    console.log(JSON.stringify({ message: 'Emails to buyers', ...result }));
+}
+
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
 
 /** The org API key and server for emails, or null when they're off. */
@@ -148,7 +170,11 @@ const worker = {
     context: { waitUntil(promise: Promise<unknown>): void }
   ) {
     context.waitUntil(
-      controller.cron === LINK_CARD_CRON ? linkCardNight(env) : nightly(env)
+      controller.cron === BUYER_EMAIL_CRON
+        ? buyerEmails(env)
+        : controller.cron === LINK_CARD_CRON
+          ? linkCardNight(env)
+          : nightly(env)
     );
   },
 };

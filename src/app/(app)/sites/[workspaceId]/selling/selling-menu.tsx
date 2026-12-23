@@ -9,6 +9,7 @@ import {
   CardIcon,
   ChartIcon,
   BulletListIcon,
+  ChatIcon,
   CheckIcon,
   LockIcon,
   PagesIcon,
@@ -33,6 +34,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   products: <StoreIcon />,
   orders: <BagIcon />,
   bookings: <CalendarIcon />,
+  emails: <ChatIcon />,
   payouts: <CardIcon />,
   documents: <PagesIcon />,
   details: <UserIcon />,
@@ -51,6 +53,7 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
       'products',
       'orders',
       'bookings',
+      'emails',
       'payouts',
       'documents',
     ],
@@ -66,9 +69,16 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
  * from 1024 px, and a row of links that scrolls sideways above it on
  * smaller screens. The screen open now is lit. Shipping (#349) and Bookings
  * (#372) show only where pages can sell them, once Buildbase has the type,
- * as New shipped product and New call do.
+ * as New shipped product and New call do. Emails shows only
+ * where the deploy has it on (`emails`, #279).
  */
-export function SellingMenu({ workspaceId }: { workspaceId: string }) {
+export function SellingMenu({
+  workspaceId,
+  emails,
+}: {
+  workspaceId: string;
+  emails: boolean;
+}) {
   const current = sellingTabAt(usePathname() ?? '');
   const { itemTypes } = useItemTypes();
   const ships =
@@ -80,6 +90,7 @@ export function SellingMenu({ workspaceId }: { workspaceId: string }) {
     items: group.tabs
       .filter((tab) => tab !== 'shipping' || ships)
       .filter((tab) => tab !== 'bookings' || calls)
+      .filter((tab) => emails || tab !== 'emails')
       .map((tab) => ({
         key: tab,
         label: AREA.screens[tab].name,
