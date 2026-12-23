@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import {
   APP,
   COOKIE,
@@ -30,15 +30,6 @@ function device() {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } =
     test.info().project.use;
   return { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch };
-}
-
-function d1<T>(sql: string): T[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
 }
 
 /** The make form folds away once there are showcases: open it. */

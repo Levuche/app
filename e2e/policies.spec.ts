@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 
 // A creator's own policies (#10): linked or written, in Settings, against the stand-in Buildbase server
 // and a local D1 database: skipped on a deployed preview.
@@ -290,16 +290,6 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
   ).toBe(true);
   await expectNoA11yViolations(visitor);
 });
-
-/** Runs SQL on the local D1 database the app uses in these tests. */
-function d1<T>(sql: string): T[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
-}
 
 test('a form and a newsletter sign-up link the creator’s Privacy policy, else Levuche’s', async ({
   page,

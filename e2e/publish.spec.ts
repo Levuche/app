@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { SITES } from './live-page';
 
 // Publishing (#21) against the stand-in Buildbase server and a local D1
@@ -1196,18 +1196,8 @@ test('a picture from another site that can’t be copied is left out of the live
   await removeEmptyBlocks(page, id);
   // A profile picture on a site nobody answers for: it can't be fetched.
   const outside = 'https://pictures.levuche-e2e-nowhere.net/me.jpg';
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--command',
-      `UPDATE blocks SET props = json_set(props, '$.avatar', '${outside}') WHERE type = 'creator-header' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  d1(
+    `UPDATE blocks SET props = json_set(props, '$.avatar', '${outside}') WHERE type = 'creator-header' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`
   );
   await markPaid(request, id);
   await publish(page, id);
@@ -1223,19 +1213,8 @@ test('a picture from another site that can’t be copied is left out of the live
   const html = await (await request.get(`${SITES}/${handle}`)).text();
   expect(html).toContain('Borrowed picture');
   expect(html).not.toContain('levuche-e2e-nowhere');
-  const draft = execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--json',
-      '--command',
-      `SELECT b.props FROM blocks b JOIN pages p ON p.id = b.page_id JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}' AND b.type = 'creator-header'`,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  expect(draft).toContain(outside);
+  const [draft] = d1<{ props: string }>(
+    `SELECT b.props FROM blocks b JOIN pages p ON p.id = b.page_id JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}' AND b.type = 'creator-header'`
+  );
+  expect(draft.props).toContain(outside);
 });

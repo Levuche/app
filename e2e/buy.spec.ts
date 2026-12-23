@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 import { pageMenu, pagePlace } from './shell';
 
@@ -20,15 +20,6 @@ test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
-
-/** Runs SQL on the app's local D1, as e2e/selling-gates.spec.ts does. */
-function d1(sql: string) {
-  return execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-}
 
 /**
  * Puts a Featured product on sale on the live page, as a Put on sale press
@@ -113,13 +104,11 @@ const press = async (page: Page) => {
 
 /** How many buyers' yeses to the seller's emails the page keeps (#279). */
 function newsKept(workspaceId: string) {
-  const answer = JSON.parse(
-    d1(
-      `SELECT count(*) AS n FROM buyer_consents WHERE kind = 'seller-news'
-         AND site_id = (SELECT id FROM sites WHERE workspace_id = '${workspaceId}')`
-    )
-  ) as { results: { n: number }[] }[];
-  return answer[0].results[0].n;
+  const [{ n }] = d1<{ n: number }>(
+    `SELECT count(*) AS n FROM buyer_consents WHERE kind = 'seller-news'
+       AND site_id = (SELECT id FROM sites WHERE workspace_id = '${workspaceId}')`
+  );
+  return n;
 }
 
 test('a visitor buys from a section on sale, at its confirmed price', async ({

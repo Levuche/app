@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import {
   APP,
   livePage,
@@ -28,15 +28,6 @@ test.skip(
 
 /** Made up: the tip's least, suggested and most, in cents. */
 const TIP = { minimum: 300, suggested: 500, maximum: 5000 };
-
-/** Runs SQL on the app's local D1, as e2e/buy.spec.ts does. */
-function d1(sql: string) {
-  return execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-}
 
 /** A ready seller and a tip product (typeKey tip, a message, pay what you want). */
 async function tipProduct(request: APIRequestContext, workspaceId: string) {
@@ -123,13 +114,11 @@ function tipJarOnSale(
 
 /** How many fans' messages the page keeps. */
 function messagesKept(workspaceId: string) {
-  const answer = JSON.parse(
-    d1(
-      `SELECT count(*) AS n FROM tip_messages WHERE site_id =
-         (SELECT id FROM sites WHERE workspace_id = '${workspaceId}')`
-    )
-  ) as { results: { n: number }[] }[];
-  return answer[0].results[0].n;
+  const [{ n }] = d1<{ n: number }>(
+    `SELECT count(*) AS n FROM tip_messages WHERE site_id =
+       (SELECT id FROM sites WHERE workspace_id = '${workspaceId}')`
+  );
+  return n;
 }
 
 /** The checkouts the stand-in was asked to start for the page. */
