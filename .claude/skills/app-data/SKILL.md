@@ -397,6 +397,10 @@ The checker Worker (`fonts-checker/src/worker.ts`) reads the same D1 and
 `CHECK_TRIES` failed container runs. Its Python is tested with `python3 -m
 unittest discover fonts-checker/container`. Doc: `docs/DEPLOY.md`,
 "Checking uploaded fonts".
+Its deploy bundles that `src/lib` code (and `@levuche/ui`), so a change to
+the font code reaches production uploads only once the **Font checker**
+workflow runs for production from `main` after the release: DEPLOY.md,
+"Redeploy the checker when the app's font code changes".
 
 Free catalogue fonts (#1134, #1136) are a separate thing: not uploads, no D1
 rows, not counted toward storage. `scripts/fonts/build.py` cuts the families
