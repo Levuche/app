@@ -15,6 +15,7 @@ const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
 const words = {
   payWhatYouWant: (least: string) => `Pay what you want, from ${least}`,
   free: 'Free',
+  from: (least: string) => `From ${least}`,
 };
 
 const item = (id: string, extra: Record<string, unknown> = {}) => ({

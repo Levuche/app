@@ -183,7 +183,8 @@ function typedChoice(form: FormData) {
 /**
  * A policy's card in Settings (#10): for one of the four kinds (`slot` is
  * its name), a page of the creator's own linked elsewhere (`page:<id>`) or
- * a new page (`new`, with a title). `intent=link` uses the creator's own
+ * a new page (`new`, with a title), or the Shipping and returns policy
+ * (`shipping`, #349), which is only ever written here. `intent=link` uses the creator's own
  * page elsewhere: it saves the link into the draft, for the next publish.
  * `intent=remove` takes that link off. `intent=write` starts one written
  * in Levuche and opens it in the editor.
@@ -210,7 +211,8 @@ export const policyChoice = siteAction(
     const kind = isLegalKind(slot) ? slot : null;
     const pageId = slot.startsWith('page:') ? slot.slice(5) : null;
     const isNew = slot === 'new';
-    if (!kind && !pageId && !isNew)
+    const shipping = slot === 'shipping' && intent === 'write';
+    if (!kind && !pageId && !isNew && !shipping)
       return { ...typed, failed: 'That didn’t work. Reload the page.' };
     if ((isNew || pageId) && intent !== 'remove') {
       const error = !title
@@ -230,7 +232,12 @@ export const policyChoice = siteAction(
     if (intent === 'write') {
       if (pageId)
         return { ...typed, failed: 'That didn’t work. Reload the page.' };
-      const started = await startPolicy(store, site.id, kind ?? 'other', title);
+      const started = await startPolicy(
+        store,
+        site.id,
+        shipping ? 'shipping' : (kind ?? 'other'),
+        title
+      );
       if ('failed' in started) return { ...typed, failed: started.failed };
       back(workspaceId, started.id, 'created');
     }

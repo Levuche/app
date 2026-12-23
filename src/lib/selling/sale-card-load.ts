@@ -8,7 +8,12 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SellingSources } from '../selling.ts';
 import { versionInEffect } from './current.ts';
-import { feeRuleHash, feeSplitForNow, stripeEstimateFor } from './fees.ts';
+import {
+  feeRuleHash,
+  type FeeSplit,
+  feeSplitForNow,
+  stripeEstimateFor,
+} from './fees.ts';
 import {
   itemSellOf,
   pageProduct,
@@ -16,6 +21,12 @@ import {
   SECTION_PRICE_MODES,
 } from './products.ts';
 import { sellingRecords } from './records.ts';
+import {
+  distinctPrices,
+  isShipped,
+  shippingCheck,
+  stockTotal,
+} from './shipped.ts';
 import { presetAmounts, presetsFit, TIP_JAR } from './tips.ts';
 import {
   cardOf,
@@ -29,7 +40,10 @@ export interface SaleCardLoad {
   workspaceId: string;
   siteId: string;
   block: { id: string; type: string; props: Record<string, unknown> };
-  sources: Pick<SellingSources, 'item' | 'feeRule' | 'termsVersions'>;
+  sources: Pick<
+    SellingSources,
+    'item' | 'feeRule' | 'termsVersions' | 'shipping'
+  >;
   /**
    * Whether the workspace's item is still a draft, read as its seller
    * (#787: an agent may pick a draft product). Left out, a product buyers
@@ -50,6 +64,8 @@ export interface SaleCardLoad {
  * - `no-fees`: the fee lines can't be worked out honestly.
  * - `no-terms`: no Seller terms version is in effect.
  * - `tip-amounts`: a Tip jar's amounts don't all fit its price (#361).
+ * - `no-shipping`: no rate can send a shipped product (#349).
+ * - `no-weight`: a rate goes by weight and one of its sizes has none.
  */
 export type SaleCardMissing =
   | 'no-product'
@@ -58,7 +74,9 @@ export type SaleCardMissing =
   | 'cant-check'
   | 'no-fees'
   | 'no-terms'
-  | 'tip-amounts';
+  | 'tip-amounts'
+  | 'no-shipping'
+  | 'no-weight';
 
 export type SaleCardLoaded =
   { ok: SaleCardView } | { missing: SaleCardMissing };
@@ -98,6 +116,25 @@ export async function loadSaleCard(
   // A Tip jar goes on sale only with amounts its buy page takes (#361).
   if (block.type === TIP_JAR && !presetsFit(presetAmounts(block.props), card))
     return { missing: 'tip-amounts' };
+  // Something shipped (#349): what the card says about sending it, and the
+  // fee lines at each different price of its sizes.
+  let ships: SaleCardView['ships'];
+  if (isShipped(card.typeKey)) {
+    let shipping;
+    try {
+      shipping = await load.sources.shipping(workspaceId);
+    } catch {
+      return { missing: 'cant-check' };
+    }
+    const found = shipping
+      ? shippingCheck(shipping, item, card.currency)
+      : ({ problem: 'no-rate' } as const);
+    if ('problem' in found)
+      return {
+        missing: found.problem === 'no-weight' ? 'no-weight' : 'no-shipping',
+      };
+    ships = { ...found.ok, stock: stockTotal(item) };
+  }
   // A free claim has no fee and no card fee (#343, decision 4), so it
   // needs no Stripe estimate.
   const split =
@@ -116,6 +153,19 @@ export async function loadSaleCard(
           stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
         );
   if (!split) return { missing: 'no-fees' };
+  const prices = distinctPrices(card.choices);
+  const splits: FeeSplit[] = [];
+  if (prices.length > 1)
+    for (const amount of prices) {
+      const one = feeSplitForNow(
+        amount,
+        card.currency,
+        rule,
+        stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
+      );
+      if (!one) return { missing: 'no-fees' };
+      splits.push(one);
+    }
   // Pay what you want: the lines at the suggested amount too (#357).
   const suggestedSplit =
     card.priceMode === 'pwyw' &&
@@ -140,6 +190,8 @@ export async function loadSaleCard(
       title: item.title,
       split,
       ...(suggestedSplit ? { suggestedSplit } : {}),
+      ...(splits.length ? { splits } : {}),
+      ...(ships ? { ships } : {}),
       feePercent: feePercentWords(rule),
       shown: {
         card,

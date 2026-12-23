@@ -658,6 +658,7 @@ test('pick_product shows a draft product in a draft selling section, not on sale
       item: async () => null,
       feeRule: async () => null,
       termsVersions: () => [],
+      shipping: async () => null,
     },
     isDraft: async (itemId) =>
       (await seller.api.get(MINE, itemId))?.status === 'draft',

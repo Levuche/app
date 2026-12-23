@@ -443,6 +443,51 @@ export const workspaceSelling: Schema = {
   },
 };
 
+/** One shipping rate (#349): ShippingRateView in @buildbase/sdk. */
+export const shippingRate: Schema = {
+  type: 'object',
+  required: ['id', 'name', 'amount', 'currency', 'countries', 'basis'],
+  properties: {
+    id: id24,
+    name: string,
+    amount: integer,
+    currency: string,
+    countries: { type: 'array', items: string },
+    basis: { type: 'string', enum: ['flat', 'weight', 'price'] },
+    pickup: { type: 'boolean' },
+  },
+};
+
+/** workspaces.shippingRates.list, 200: the workspace's own rates. */
+export const shippingRates: Schema = {
+  type: 'object',
+  required: ['docs'],
+  properties: { docs: { type: 'array', items: shippingRate } },
+};
+
+/**
+ * itemTypes.get, 200: one item type as its app set it up. A type of
+ * something shipped says in `definition.shipping` where it may go (#349).
+ */
+export const itemType: Schema = {
+  type: 'object',
+  required: ['key', 'name', 'version', 'definition'],
+  properties: {
+    key: string,
+    name: string,
+    version: integer,
+    definition: {
+      type: 'object',
+      properties: {
+        shipping: {
+          type: ['object', 'null'],
+          properties: { countries: { type: 'array', items: string } },
+        },
+      },
+    },
+  },
+};
+
 /**
  * workspaces.items.list, 200: a page of the workspace's own items, each as
  * items.get answers it, with the page's counts (#188's product picker).
@@ -721,6 +766,14 @@ export const OPERATIONS = {
       400: validationRefusal,
       404: commerceRefusal('ITEM_NOT_FOUND'),
     },
+  },
+  'workspaces.shippingRates.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/shipping-rates',
+    answers: { 200: shippingRates },
+  },
+  'itemTypes.get': {
+    path: 'GET /api/v1/public/item-types/{key}',
+    answers: { 200: itemType },
   },
   'workspaces.releases.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/releases',

@@ -1,5 +1,6 @@
 'use client';
 
+import { useItemTypes } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -11,6 +12,7 @@ import {
   LockIcon,
   PagesIcon,
   StoreIcon,
+  TruckIcon,
   UserIcon,
 } from '@/components/app-icons';
 import { SubMenu } from '@/components/app-ui/sub-menu';
@@ -19,6 +21,7 @@ import {
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
+import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const AREA = CREATOR_SELLING_WORDS.area;
@@ -32,6 +35,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   details: <UserIcon />,
   bank: <LockIcon />,
   tax: <BulletListIcon />,
+  shipping: <TruckIcon />,
   setup: <CheckIcon />,
 };
 
@@ -41,24 +45,33 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
     title: AREA.groups.selling,
     tabs: ['overview', 'products', 'orders', 'payouts', 'documents'],
   },
-  { title: AREA.groups.setUp, tabs: ['setup', 'details', 'bank', 'tax'] },
+  {
+    title: AREA.groups.setUp,
+    tabs: ['setup', 'details', 'bank', 'tax', 'shipping'],
+  },
 ];
 
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
- * smaller screens. The screen open now is lit.
+ * smaller screens. The screen open now is lit. Shipping (#349) is listed
+ * only once the page's selling has a shipped product type.
  */
 export function SellingMenu({ workspaceId }: { workspaceId: string }) {
   const current = sellingTabAt(usePathname() ?? '');
+  const { itemTypes } = useItemTypes();
+  const ships =
+    current === 'shipping' || itemTypes.some((one) => one.key === SHIPPED_TYPE);
   const groups = GROUPS.map((group) => ({
     title: group.title,
-    items: group.tabs.map((tab) => ({
-      key: tab,
-      label: AREA.screens[tab].name,
-      href: sellingTabPath(workspaceId, tab),
-      icon: ICONS[tab],
-    })),
+    items: group.tabs
+      .filter((tab) => tab !== 'shipping' || ships)
+      .map((tab) => ({
+        key: tab,
+        label: AREA.screens[tab].name,
+        href: sellingTabPath(workspaceId, tab),
+        icon: ICONS[tab],
+      })),
   }));
   return (
     <>

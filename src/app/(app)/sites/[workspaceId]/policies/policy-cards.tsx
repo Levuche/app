@@ -9,6 +9,7 @@ import {
   MAX_CUSTOM_TITLE,
   MAX_LEGAL_HREF,
 } from '@/lib/legal';
+import { POLICY_SUGGESTIONS } from '@/lib/policies';
 import { policyChoice, type PolicyChoiceState } from './policy-actions';
 
 const field =
@@ -365,6 +366,37 @@ function LinkedPageView({
 }
 
 /**
+ * The Shipping and returns policy (#349), offered on a page that can sell
+ * until it has one: a page that ships what it sells needs it to publish.
+ */
+function AddShipping({ workspaceId }: { workspaceId: string }) {
+  const [state, action, pending] = useActionState(policyChoice, {});
+  const { title, hint } = POLICY_SUGGESTIONS.shipping;
+  return (
+    <form
+      action={action}
+      noValidate
+      aria-label={title}
+      className={card}
+      data-policy-shipping
+    >
+      <div className="flex flex-col gap-1">
+        <h4 className="text-app-body m-0 font-semibold">{title}</h4>
+        <p className="text-lv-text-2 text-app-small m-0">{hint}</p>
+      </div>
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="slot" value="shipping" />
+      <div>
+        <Choice intent="write" look="outline" pending={pending}>
+          Write one here
+        </Choice>
+      </div>
+      <Outcome state={state} pending={pending} />
+    </form>
+  );
+}
+
+/**
  * Another page: a title, then the same choice as the four kinds, link to
  * one the creator has or write one here.
  */
@@ -428,6 +460,7 @@ export function PolicyCards({
   full,
   kinds,
   pages,
+  shipping = false,
 }: {
   workspaceId: string;
   editable: boolean;
@@ -435,6 +468,8 @@ export function PolicyCards({
   full: boolean;
   kinds: KindCard[];
   pages: PageCard[];
+  /** Offer the Shipping and returns policy: the page can sell and has none. */
+  shipping?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -487,7 +522,10 @@ export function PolicyCards({
             add another.
           </p>
         ) : (
-          <AddPage workspaceId={workspaceId} />
+          <>
+            {shipping ? <AddShipping workspaceId={workspaceId} /> : null}
+            <AddPage workspaceId={workspaceId} />
+          </>
         )
       ) : null}
     </div>

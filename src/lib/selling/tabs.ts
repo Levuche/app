@@ -6,6 +6,7 @@
  * (#1034, `?open=selling&tab=…`) and the Sales tab redirect here.
  * Payouts keeps the balance and payouts; Documents, Bank account and Tax
  * at checkout are screens of their own, so each table has the room.
+ * Shipping (#349) is in the menu only where products can be shipped.
  */
 export const SELLING_TABS = [
   'overview',
@@ -16,6 +17,7 @@ export const SELLING_TABS = [
   'details',
   'bank',
   'tax',
+  'shipping',
   'setup',
 ] as const;
 

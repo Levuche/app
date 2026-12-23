@@ -360,6 +360,8 @@ export interface ForSale {
   minimum?: number | null;
   /** Pay what you want's most (#361): a Tip jar links only amounts within it. */
   maximum?: number | null;
+  /** A shipped product (#349): every size's price, for "From" the lowest. */
+  choices?: string | null;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -1893,6 +1895,7 @@ const forSale = (
               maximum: sale.maximum ?? null,
             }
           : {}),
+        ...(sale.choices ? { choices: sale.choices } : {}),
       },
     ])
   );

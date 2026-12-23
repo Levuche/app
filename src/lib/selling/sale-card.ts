@@ -14,6 +14,7 @@ import { cardCurrent, type SaleCard } from './current.ts';
 import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
 import type { LiveItem } from './gates.ts';
 import { cardFor, priceTerms, type PriceMode } from './price-terms.ts';
+import { isShipped, readChoices } from './shipped.ts';
 
 /** What a Put on sale press agrees to, as the card showed it. */
 export interface SaleCardShown {
@@ -42,6 +43,20 @@ export interface SaleCardView {
   split: FeeSplit;
   /** Pay what you want with a suggested amount: the lines at it (#357). */
   suggestedSplit?: FeeSplit;
+  /**
+   * A shipped product whose sizes differ in price (#349): the fee lines at
+   * each different price, lowest first. Left out when there's one price.
+   */
+  splits?: FeeSplit[];
+  /** A shipped product: what the card says about sending it (#349). */
+  ships?: {
+    /** The cheapest shipping for one, in the sale's currency. */
+    cheapest: number;
+    /** Where it can go, as country codes. */
+    countries: string[];
+    /** How many are in stock over every size; null when not counted. */
+    stock: number | null;
+  };
   /** Levuche's fee as a percent, in words: "5", "4.5". */
   feePercent: string;
   shown: SaleCardShown;
@@ -125,7 +140,11 @@ export function readShown(value: unknown): SaleCardShown | null {
       !free) ||
     (free && card.amount !== 0) ||
     ![card.minimum, card.suggested, card.maximum].every(amountOrNull) ||
-    (pwyw && typeof card.minimum !== 'number')
+    (pwyw && typeof card.minimum !== 'number') ||
+    // A shipped product's press always names every price it showed (#349),
+    // and nothing else's does.
+    isShipped(card.typeKey) !== (typeof card.choices === 'string') ||
+    (typeof card.choices === 'string' && !readChoices(card.choices))
   )
     return null;
   if (
@@ -156,6 +175,7 @@ export function readShown(value: unknown): SaleCardShown | null {
       minimum: pwyw ? (card.minimum as number) : null,
       suggested: pwyw ? ((card.suggested as number | null) ?? null) : null,
       maximum: pwyw ? ((card.maximum as number | null) ?? null) : null,
+      ...(typeof card.choices === 'string' ? { choices: card.choices } : {}),
     },
     feeRuleHash: value.feeRuleHash,
     termsVersion: value.termsVersion,

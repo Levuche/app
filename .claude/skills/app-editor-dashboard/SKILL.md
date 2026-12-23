@@ -2659,6 +2659,18 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nothing is loaded, no hidden `sellingSeen`, no lines, no summary, and the
   button keeps its word. The e2e test `selling-gates.spec.ts` guards it,
   with the stand-in's `/e2e/reads` showing no seller or item read.
+- Shipped products (#349, `src/lib/selling/shipped.ts`): Buildbase type
+  `physical` in Featured product and Product in a list, fixed prices only.
+  A press keeps every variant's price (`SaleCard.choices`), so
+  `choices-changed` holds a page whose sizes changed since, and
+  `shipping-missing` one no rate can send. `loadSellingContext` reads
+  `context.shipping` (the type's countries and the creator's rates) only
+  when something on the page ships, and then `policies-missing` asks for the
+  Shipping and returns policy too (`AddShipping` in `policy-cards.tsx`,
+  `data-policy-shipping`). Selling > Shipping (`selling/shipping/`) and New
+  shipped product show only once the owner has made the type in Buildbase.
+  Never work out reach anywhere but `rateReach`/`shippingOptions`: a buyer
+  can pick only a country every rate covers. e2e: `shipped.spec.ts`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`

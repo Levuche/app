@@ -111,8 +111,11 @@ AI agent's change to the site's own footer has a kind of its own,
 `footer`, and no longer counts as a policy link change (#1171), and
 `0055_selling_events.sql` for `selling_events`, Buildbase's order, payout
 and seller events (#351, `src/lib/selling-events.ts`, [SELLING.md](SELLING.md)),
-and `0056_tip_messages.sql` for `tip_messages`, a fan's optional private
-message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`):
+`0056_tip_messages.sql` for `tip_messages`, a fan's optional private
+message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`),
+and `0066_shipped_products.sql` for `sale_confirmations.choices`, every
+price a shipped product's Put on sale press showed (`variant:price:amount`,
+sorted; null for anything not shipped), and `policies.topic` (#349, #399):
 
 | Table                | One row per                                                                                                                                                                                                                                                                                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -149,7 +152,7 @@ message with a tip (#361, #342 decision 2.a; `src/lib/selling/tips.ts`):
 | `agent_requests`     | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                                                                                                                                                       |
 | `agent_settings`     | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`           | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
-| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type), fee rule hash, the agent's request it came from (0043); insert-only                                                                                                                                                                       |
+| `sale_confirmations` | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043); insert-only                                                                                                                         |
 | `version_sales`      | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`     | buyer's consent on /buy (the digital-content waiver): order, section, wording version; once per order; no buyer details                                                                                                                                                                                                                  |
 | `tip_messages`       | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
@@ -189,7 +192,10 @@ change to it after that ("Start a new version" copies it into a draft).
 Title, description, address and text are on each version, so a page
 version that pins one shows exactly what was published. The text is
 @levuche/ui's rich text format with headings, never HTML. A page has at
-most 30 policies and one each of privacy, terms, refund and notice. A
+most 30 policies and one each of privacy, terms, refund and notice, and
+one Shipping and returns policy, kept as kind `other` with the topic
+`shipping` (`0066_shipped_products.sql`) and read as the kind `shipping`
+(`POLICY_KIND` in `src/lib/policy-store.ts`). A
 removed policy goes for good unless an older page version pins it; then it
 stays, hidden, for going back to that version.
 

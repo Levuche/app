@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import type { SellingGateCode } from '../lib/selling-copy.ts';
 import type { DraftBlock, SellingContext } from '../lib/selling/gates.ts';
+import type { ShippingRate } from '../lib/selling/shipped.ts';
 
 /** Made up: no real price or fee is ever written down. */
 export const MADE_UP_AMOUNT = 4321;
@@ -64,6 +65,59 @@ export function clear(): SellingContext {
   };
 }
 
+/** A made-up shipping rate: flat, for one country. */
+export const madeUpRate = (over: Partial<ShippingRate> = {}): ShippingRate => ({
+  id: 'r1',
+  name: 'Standard',
+  amount: 321,
+  currency: 'usd',
+  countries: ['US'],
+  minDays: 3,
+  maxDays: 7,
+  freeOver: null,
+  pickup: false,
+  basis: 'flat',
+  brackets: [],
+  perItem: 0,
+  fallback: null,
+  ...over,
+});
+
+/**
+ * Turns the clear context's product into a shipped one (#349) in two sizes
+ * at two prices, put on sale, with a rate and a shipping policy: still
+ * every check clear.
+ */
+export function shipped(context: SellingContext) {
+  const item = context.items.item1;
+  assert.ok(item);
+  item.typeKey = 'physical';
+  item.ships = { countries: [], packagingGrams: 0 };
+  item.variants = [
+    {
+      id: 'v1',
+      prices: [{ id: 'p1', currency: 'usd', amount: MADE_UP_AMOUNT }],
+    },
+    {
+      id: 'v2',
+      prices: [{ id: 'p2', currency: 'usd', amount: MADE_UP_NEW_AMOUNT }],
+    },
+  ];
+  context.confirmations = {
+    b1: {
+      ...context.confirmations.b1,
+      typeKey: 'physical',
+      choices: `v1:p1:${MADE_UP_AMOUNT},v2:p2:${MADE_UP_NEW_AMOUNT}`,
+    },
+  };
+  context.shipping = {
+    countries: ['US', 'CA'],
+    packagingGrams: 0,
+    rates: [madeUpRate()],
+  };
+  context.policies = { ...context.policies, shipping: true };
+}
+
 /**
  * One way to turn on each code with everything else clear, and only that
  * code: the contract test (publish-gates.test.ts) reuses the same list.
@@ -101,6 +155,21 @@ export const ONLY: Record<
     assert.ok(item);
     item.variants[0].prices[0].amount = MADE_UP_NEW_AMOUNT;
     return draftOf(sellingBlock());
+  },
+  'choices-changed': (context) => {
+    // A shipped product (#349) whose second size costs more than its press.
+    shipped(context);
+    const item = context.items.item1;
+    assert.ok(item);
+    item.variants[1].prices[0].amount = MADE_UP_NEW_AMOUNT + 1;
+    return draftOf({ id: 'b1', type: 'featured-pack', props: { sell } });
+  },
+  'shipping-missing': (context) => {
+    // A shipped product with no rate that reaches a buyer.
+    shipped(context);
+    assert.ok(context.shipping);
+    context.shipping.rates = [];
+    return draftOf({ id: 'b1', type: 'featured-pack', props: { sell } });
   },
   'product-gone': (context) => {
     context.items = { item1: null };

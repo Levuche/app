@@ -26,6 +26,7 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import { isShipped } from './shipped.ts';
 
 /** A section id as the address holds it (ui's ids, and the editor's). */
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -57,6 +58,7 @@ export function previewSales(
     priceMode?: 'pwyw';
     minimum?: number | null;
     maximum?: number | null;
+    choices?: string | null;
   }
 > {
   return Object.fromEntries(
@@ -73,6 +75,7 @@ export function previewSales(
               maximum: sale.maximum ?? null,
             }
           : {}),
+        ...(sale.choices ? { choices: sale.choices } : {}),
       },
     ])
   );
@@ -145,6 +148,9 @@ export function buyState({
 }): 'open' | BuyStateCode {
   if (!open) return 'not-taking-orders';
   if (!sale || !section) return 'not-on-sale';
+  // Something shipped (#349) needs its size, quantity and country picked
+  // here first, which the buy page doesn't ask yet (#400).
+  if (isShipped(sale.typeKey)) return 'not-taking-orders';
   const sell = itemSellOf((section.props as Record<string, unknown>)?.sell);
   if (
     !sell ||

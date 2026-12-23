@@ -1,6 +1,7 @@
 # Selling from your page
 
-Sell a download, take tips or give a file away from your Levuche page.
+Sell a download or something you ship, take tips or give a file away from
+your Levuche page.
 You're the seller: taxes, refunds and disputes are yours, and Levuche
 takes a small fee on each sale, only when you sell. Everything about
 selling is under **Selling** in your page's menu.
@@ -33,8 +34,8 @@ under **Still to set up**, and each line opens **Start selling**.
 ## Products
 
 What your page sells. **New product** makes a download sold for a price.
-Where your page offers them, **New free download** and **New tip** make
-the other two kinds; a product can't switch kinds later. See
+Where your page offers them, **New free download**, **New tip** and **New
+shipped product** make the other kinds; a product can't switch kinds later. See
 [Free downloads](free-downloads.md) for giving a file away.
 
 Open a product to change it. Its price is set here, and your page always
@@ -58,12 +59,30 @@ The list of files holds every file uploaded for your page, so a product
 can list another product's file. Buyers of a product get only the files
 in its own releases.
 
+### Products you ship
+
+**New shipped product** makes something you send by post, such as a print
+or a shirt. In its sheet, add the options buyers pick from, such as size
+or color. Each one can have its own price, how many you have, and weight.
+Your page shows **From** and the lowest price when the options cost
+different amounts.
+
+**Shipping** holds what you charge to send it. Add a rate for the
+countries you ship to, in the currency your products are priced in. The
+line under your rates says which countries buyers can order from: the
+ones every rate covers. Buyers pay shipping on top of the price.
+
+You post each order yourself, and customs charges in the buyer's country
+are theirs to pay. Before a page with a shipped product can be published,
+add a **Shipping and returns policy** under **Settings**, **Policies**,
+saying when you post orders and who pays to send something back.
+
 ## Put a product on sale on your page
 
 A product reaches buyers through a section of your page.
 
 1. In the editor, choose **Add a section**, then **Featured product** or
-   **Product in a list** for a download, **Free download** for a free
+   **Product in a list** for a download or something you ship, **Free download** for a free
    one, or **Tip jar** for tips.
 2. Open the section and pick your product. If it's still a draft,
    publish it in **Selling**, under **Products**, first.
@@ -118,7 +137,8 @@ For the taxes on your sales, see [Taxes when you sell](selling-tax.md).
   Try again in a minute.
 - **Publish lists something to fix.** Each line opens the place that
   fixes it: a section that isn't confirmed, a price that changed, a
-  product that's no longer on sale, a missing policy or contact email.
+  product that's no longer on sale, a missing policy or contact email, or
+  a shipped product that no shipping rate can send yet.
 - **A section says its product isn't published any more, or has no
   price.** Publish the product again under **Selling**, **Products**, or
   pick another.

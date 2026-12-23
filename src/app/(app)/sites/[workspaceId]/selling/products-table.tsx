@@ -44,6 +44,8 @@ import {
   givesFiles,
   priceModesOf,
 } from '@/lib/selling/download-files';
+import { SHIPPED_TYPE } from '@/lib/selling/shipped';
+import { sellingTabPath } from '@/lib/selling/tabs';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import { productChange } from '@/lib/selling/product-toast';
@@ -68,7 +70,7 @@ const PRICE = CREATOR_SELLING_WORDS.price;
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
-type Open = string | 'new' | 'new-tip' | 'new-free' | null;
+type Open = string | 'new' | 'new-tip' | 'new-free' | 'new-shipped' | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
@@ -79,6 +81,8 @@ const NEW_TIP = 'new-tip';
  * item's type can't change and the download type never takes free here.
  */
 const NEW_FREE = 'new-free';
+/** Something the creator posts (#349), once the org has its type (#402). */
+const NEW_SHIPPED = 'new-shipped';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -226,6 +230,16 @@ export function ProductsTable({
                 data-products-new-free
               >
                 {WORDS.newFree}
+              </button>
+            ) : null}
+            {itemTypes.some((one) => one.key === SHIPPED_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_SHIPPED)}
+                className={buttonClasses('outline')}
+                data-products-new-shipped
+              >
+                {WORDS.newShipped}
               </button>
             ) : null}
             {itemTypes.some((one) => one.key === TIP_TYPE) ? (
@@ -426,9 +440,14 @@ function ProductSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
-  const isNew = open === NEW || open === NEW_TIP || open === NEW_FREE;
+  const isNew =
+    open === NEW ||
+    open === NEW_TIP ||
+    open === NEW_FREE ||
+    open === NEW_SHIPPED;
   const newTip = open === NEW_TIP;
   const newFree = open === NEW_FREE;
+  const newShipped = open === NEW_SHIPPED;
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
   const { itemTypes, loading: typesLoading } = useItemTypes();
@@ -465,9 +484,11 @@ function ProductSheet({
     ? TIP_TYPE
     : newFree
       ? FREE_DOWNLOAD_TYPE
-      : isNew
-        ? DOWNLOAD_TYPE
-        : item?.typeKey;
+      : newShipped
+        ? SHIPPED_TYPE
+        : isNew
+          ? DOWNLOAD_TYPE
+          : item?.typeKey;
   // A new tip or free download takes only its own type: never another in
   // its place.
   const found =
@@ -519,7 +540,9 @@ function ProductSheet({
       ? WORDS.sheet.newTipTitle
       : newFree
         ? WORDS.sheet.newFreeTitle
-        : WORDS.sheet.newTitle
+        : newShipped
+          ? WORDS.sheet.newShippedTitle
+          : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
@@ -583,8 +606,24 @@ function ProductSheet({
             className="xl:border-lv-line flex min-w-0 flex-col gap-6 xl:sticky xl:top-0 xl:border-s xl:ps-8"
             aria-label={WORDS.sheet.aside}
           >
+            {kind === 'shipped' ? (
+              <section className="flex flex-col gap-2" data-product-shipping>
+                <h3 className="text-app-body m-0 font-semibold">
+                  {WORDS.sheet.shipping}
+                </h3>
+                <p className={hint}>{WORDS.sheet.shippingLead}</p>
+                <Link
+                  href={sellingTabPath(workspaceId, 'shipping')}
+                  className={buttonClasses('outline', 'self-start')}
+                >
+                  {WORDS.sheet.openShipping}
+                </Link>
+              </section>
+            ) : null}
             {isNew ? (
-              <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
+              kind === 'shipped' ? null : (
+                <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
+              )
             ) : (
               <>
                 <section className="flex flex-col gap-2" data-product-on-page>
