@@ -7,6 +7,7 @@
  * runner loads it.
  */
 import type { DraftLike } from './gates.ts';
+import { CALL_TYPE } from './calls.ts';
 import { sellingSections } from './gates.ts';
 import { livePriceWords, readLivePrice } from './price-terms.ts';
 import { itemSellOf } from './products.ts';
@@ -22,14 +23,15 @@ import {
 
 /**
  * The kind of product an item type is, for the words of its sheet (#1280):
- * a free download, a tip or (any other) a download. Each kind has its own
+ * a free download, a tip, a call (#369) or (any other) a download. Each kind has its own
  * sections on the page.
  */
-export type ProductKind = 'download' | 'free' | 'tip';
+export type ProductKind = 'download' | 'free' | 'tip' | 'call';
 
 export function productKind(typeKey: string | undefined): ProductKind {
   if (typeKey === 'free-download') return 'free';
   if (typeKey === 'tip') return 'tip';
+  if (typeKey === CALL_TYPE) return 'call';
   return 'download';
 }
 
@@ -112,6 +114,21 @@ export function soldByItem(
     sold[row.itemId] = (sold[row.itemId] ?? 0) + row.units;
   return sold;
 }
+
+/**
+ * Whether the products are still on their way: until the first answer, no
+ * "No products yet" (#1280). Buildbase's hook isn't `loading` yet while its
+ * session loads, and has no products and no error either, so a list that
+ * never started loading is a wait too, not an empty one.
+ */
+export const productsWaiting = (read: {
+  loading: boolean;
+  /** Whether it has been loading at least once. */
+  started: boolean;
+  error: unknown;
+  count: number;
+}): boolean =>
+  read.count === 0 && !read.error && (read.loading || !read.started);
 
 /**
  * The table's rows, in Buildbase's order. `sold` is null when the sales

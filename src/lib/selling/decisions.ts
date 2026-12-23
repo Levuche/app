@@ -13,6 +13,7 @@
  * fee (D2, read from Buildbase's fee rule, never written here). The values
  * below are the plan's proposals, marked OPEN, until decided.
  */
+import { CALL_TYPE } from './calls.ts';
 
 /**
  * Who sells on a page: its Buildbase workspace, with a pinned account
@@ -60,6 +61,9 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   // (website), so until then the link opens the Seller terms at the top
   // of the page, as a browser does for an anchor it can't find.
   tip: 'tips',
+  // Calls (#369), free ones included: `#bookings` is still to be written
+  // on levuche.com too, so the link opens the top of the page until then.
+  call: 'bookings',
 };
 
 /**
@@ -73,7 +77,8 @@ export function sellerTermsHref(
   priceMode?: string
 ): string {
   const page = `${websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
-  const key = priceMode === 'free' ? 'free' : typeKey;
+  // A free call is still a booking, with the bookings section's rules.
+  const key = priceMode === 'free' && typeKey !== CALL_TYPE ? 'free' : typeKey;
   const section =
     key && Object.hasOwn(SELLER_TERMS_SECTIONS, key)
       ? SELLER_TERMS_SECTIONS[key]

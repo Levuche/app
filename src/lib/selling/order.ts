@@ -9,6 +9,9 @@
  * writes it anywhere.
  */
 
+import { CALL_TYPE } from './calls.ts';
+import { type OrderCall, readOrderCall } from './booking.ts';
+
 const HEX24 = /^[a-f0-9]{24}$/;
 /** Buildbase's order tokens are short hex or base64url strings. */
 const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
@@ -60,6 +63,13 @@ export interface OrderView {
   itemId: string | null;
   /** That item's type, as "download" or "tip" (#361); '' when not given. */
   typeKey: string;
+  /** Its variant, for the free times a call can move to (#371). */
+  variantId: string | null;
+  /**
+   * The time a call booked (#371): from the order's line, then as its buyer
+   * reads it (sites/src/order.ts). Null for anything else.
+   */
+  call: OrderCall | null;
   /** What the buyer paid, in the order's currency's minor units. */
   total: { amount: number; currency: string };
   /** What was refunded so far, in the same currency. */
@@ -178,6 +188,9 @@ export function readOrderView(body: unknown): OrderView | null {
     title: text(lines[0]?.itemTitle, 200),
     itemId: text(lines[0]?.itemId, 64) || null,
     typeKey: text(lines[0]?.typeKey, 100),
+    variantId: text(lines[0]?.variantId, 64) || null,
+    call:
+      lines[0]?.typeKey === CALL_TYPE ? readOrderCall(lines[0].booking) : null,
     total: { amount: count(order.total), currency },
     refunded: { amount: count(order.refunded), currency },
     seller: text(seller.displayName, 200),
