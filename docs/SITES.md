@@ -645,8 +645,21 @@ Featured product and Product in a list sell one, at fixed prices only.
   `no-weight`) or publish (`shipping-missing`).
 - **Policy.** A page that ships needs a Shipping and returns policy, written
   in Levuche, beside the other three (`policies-missing`).
-- **Not taking orders yet.** `buyState` answers `not-taking-orders` for a
-  shipped product until its buy page (#400) is in.
+- **The buy page (#400)** asks for the options, how many and the country,
+  with an Update button that draws the form again for what's picked (no
+  script, and no checkout started). It says what shipping costs; the buyer
+  picks the rate and types the address on the payment page, so Levuche is
+  never sent the street. The size, price, number and country are each checked
+  again on the press (`src/lib/selling/ship-buy.ts`). A size that sold out
+  meanwhile is turned off and the buyer picks another.
+- **The order page** shows what was bought with its options, how it ships,
+  the city and country, and each parcel with a tracking link, never the
+  street or name. An order to somewhere the seller doesn't ship is refunded
+  by Buildbase, and the page says so.
+- **What the owner sets up:** the `physical` type's countries leave out the
+  EU and the UK (while Levuche's pages don't sell there, a type that lists
+  one takes no orders), and the org key's API role reads
+  `marketplace_items`, for the rates.
 
 ### Calls and sessions
 

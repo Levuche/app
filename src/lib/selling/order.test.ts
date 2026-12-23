@@ -193,3 +193,99 @@ test('the invoice is at the order page’s /invoice, for a paid order not refund
   for (const standing of ['confirming', 'refunded', 'not-completed'] as const)
     assert.equal(hasInvoice({ standing }), false, standing);
 });
+
+test('a shipped order: lines, method and parcels, with the city and country alone (#400)', () => {
+  const line = {
+    lineKey: '1',
+    itemId: 'item-1',
+    itemTitle: 'Made-up shirt',
+    typeKey: 'physical',
+    variantLabel: 'Large',
+    options: [{ axisName: 'Size', valueLabel: 'Large' }],
+    quantity: 2,
+    subtotal: 5000,
+    ships: true,
+  };
+  const at = (extra: Record<string, unknown> = {}) =>
+    readOrderView(
+      order({
+        lines: [line],
+        holdings: [],
+        shipping: 500,
+        shippingRate: { name: 'Standard', amount: 500 },
+        shippingAddress: {
+          name: 'Made-up Buyer',
+          line1: '12 Made Up Street',
+          city: 'Testville',
+          postalCode: '97000',
+          country: 'us',
+        },
+        shipments: [],
+        ...extra,
+      })
+    )!;
+  const paid = at();
+  assert.deepEqual(paid.shipped?.items, [
+    {
+      name: 'Made-up shirt',
+      options: ['Size: Large'],
+      quantity: 2,
+      amount: 5000,
+    },
+  ]);
+  assert.deepEqual(paid.shipped?.method, { name: 'Standard', amount: 500 });
+  assert.deepEqual(paid.shipped?.to, { city: 'Testville', country: 'US' });
+  assert.deepEqual(
+    paid.shipped?.parcels.map((one) => one.status),
+    ['preparing']
+  );
+  assert.doesNotMatch(
+    JSON.stringify(paid),
+    /Made Up Street|97000|Made-up Buyer/
+  );
+
+  const parcel = (extra: Record<string, unknown>) => ({
+    lines: [{ lineKey: '1', quantity: 1 }],
+    status: 'in_transit',
+    carrier: 'USPS',
+    trackingNumber: '9400',
+    trackingUrl: 'https://carrier.example/9400',
+    trackingLinkable: true,
+    ...extra,
+  });
+  const parcels = (...given: Record<string, unknown>[]) =>
+    at({ shipments: given.map(parcel) }).shipped!.parcels;
+  // Only a page Buildbase vouches for is a link; the number stays as text.
+  assert.equal(parcels({})[0].trackingHref, 'https://carrier.example/9400');
+  assert.equal(parcels({ trackingLinkable: false })[0].trackingHref, null);
+  assert.equal(
+    parcels({ trackingUrl: 'javascript:alert(1)' })[0].trackingHref,
+    null
+  );
+  // Two parcels say what's in each; a cancelled label, a parcel sent back
+  // and a return's own label aren't on their way.
+  assert.deepEqual(
+    parcels(
+      { status: 'delivered' },
+      { status: 'label_created' },
+      { status: 'cancelled' },
+      { status: 'returned' },
+      { direction: 'return' }
+    ).map((one) => [one.status, one.items]),
+    [
+      ['delivered', ['Made-up shirt, Large × 1']],
+      ['preparing', ['Made-up shirt, Large × 1']],
+    ]
+  );
+  // Refunded before it went out, and refunded for where it was going.
+  const back = at({
+    paymentStatus: 'refunded',
+    refunded: 5500,
+    shippingRefused: true,
+  });
+  assert.equal(back.shipped?.parcels[0].status, 'refunded');
+  assert.equal(back.shipped?.outside, true);
+  assert.equal(at({ buyerCountryRefused: true }).shipped?.outside, true);
+  // Nothing ships: no parcel part at all.
+  assert.equal(readOrderView(order())?.shipped, null);
+});

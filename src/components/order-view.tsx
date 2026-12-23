@@ -31,12 +31,19 @@ import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, SLOT_FIELD, timesHref } from '@/lib/selling/times';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import { TIP_TYPE } from '@/lib/selling/tips';
+import { countryName } from '@/lib/stats-words';
 
 const WORDS = BUYER_SELLING_WORDS.order;
 
 /** The words a standing puts in place of thanks and the receipt line. */
 function standingWords(order: Order): { title?: string; line?: string } {
   const refunded = formatPrice(order.refunded);
+  // Paid for, but to somewhere the seller doesn't ship or sell to (#400).
+  if (order.shipped?.outside)
+    return {
+      title: WORDS.shipped.outside.title,
+      line: WORDS.shipped.outside.body(order.seller, refunded),
+    };
   switch (order.standing) {
     case 'refunded':
       return {
@@ -49,7 +56,10 @@ function standingWords(order: Order): { title?: string; line?: string } {
         line: WORDS.partlyRefunded.body(refunded),
       };
     case 'disputed':
-      return { title: WORDS.disputed.title, line: WORDS.disputed.body };
+      return {
+        title: WORDS.disputed.title,
+        line: order.shipped ? WORDS.shipped.disputed : WORDS.disputed.body,
+      };
     default:
       return {
         line: order.email
@@ -61,6 +71,48 @@ function standingWords(order: Order): { title?: string; line?: string } {
 
 /** The order's number as the buyer reads it: the end of its id. */
 const shortNumber = (id: string) => id.slice(-8).toUpperCase();
+
+/**
+ * What ui's OrderSummary draws of a shipped order (#400): each line with
+ * its options, how it ships, the city and country, and the parcels.
+ */
+function shippedParts(order: Order) {
+  const { shipped } = order;
+  if (!shipped) return {};
+  const money = (amount: number) =>
+    formatPrice({ amount, currency: order.total.currency });
+  return {
+    items: shipped.items.map((item) => ({
+      name: item.name,
+      options: item.options,
+      quantity: item.quantity,
+      price: money(item.amount),
+    })),
+    shippingMethod: shipped.method
+      ? WORDS.shipped.method(
+          shipped.method.name,
+          shipped.method.amount ? money(shipped.method.amount) : null
+        )
+      : undefined,
+    shipsTo:
+      shipped.to && !shipped.outside
+        ? {
+            city: shipped.to.city || undefined,
+            country: countryName(shipped.to.country),
+          }
+        : undefined,
+    shipments: shipped.parcels.map((parcel) => ({
+      status: parcel.status,
+      // The number shows with the carrier when there's no page to link.
+      carrier: parcel.trackingHref
+        ? parcel.carrier || undefined
+        : [parcel.carrier, parcel.trackingNumber].filter(Boolean).join(' ') ||
+          undefined,
+      trackingHref: parcel.trackingHref ?? undefined,
+      items: parcel.items.length ? parcel.items : undefined,
+    })),
+  };
+}
 
 /**
  * A booked call as ui draws it (#371): its time in the buyer's zone with
@@ -389,6 +441,7 @@ export function OrderView({
             href: orderFilePath(orderPath, link, file),
           }))}
           consentLine={consent ? WORDS.paid.waiverGiven : undefined}
+          {...shippedParts(order)}
           backHref={home}
           labels={{
             confirming: WORDS.confirming.title,
@@ -399,7 +452,9 @@ export function OrderView({
                 ? WORDS.tip.title
                 : call
                   ? WORDS.call.title
-                  : WORDS.paid.title),
+                  : order.shipped
+                    ? WORDS.shipped.title
+                    : WORDS.paid.title),
             refunded: call ? WORDS.call.cancelled.title : WORDS.refunded.title,
             refundedHint: said.line ?? '',
             cancelled: WORDS.call.cancelled.title,

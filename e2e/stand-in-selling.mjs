@@ -63,6 +63,11 @@
 //   (itemTypes.get): the item type of something shipped, with the countries
 //   it may go to (MADE_UP_SHIPS_TO). The list of every type isn't answered,
 //   so the app offers no product kind the tests don't ask for.
+// - GET /api/v1/server/commerce/shipping-rates?sellerId= with the org API key
+//   (server.commerce.shippingRates.list, #400): the same rates, as the sites
+//   Worker reads them for /buy. A checkout of a shipped product is refused
+//   when no rate reaches `buyerCountry` (shipping_no_rate); paid, the order
+//   has its shipping, a made-up address and its shipments.
 // - GET /api/docs/path?path=legal/seller-terms with the org API key: the
 //   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
 //   them (#187).
@@ -94,7 +99,8 @@
 //   A shipped product (#349) is typeKey physical with sizes: options
 //   ([{ id, name, values: [{ id, label }] }]) and variants ([{ id, label,
 //   optionValues, amount, stock?, weightGrams? }]), each with its own price.
-//   Sent again with an id, variants take the place of the ones it had.
+//   Sent again with an id, variants take the place of the ones it had;
+//   stocks ({ variantId: left }) changes only how many are left.
 //   booking gives a call (#369, typeKey call) its hours and rules, as
 //   Buildbase's item has them.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
@@ -102,6 +108,9 @@
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
+// - POST /e2e/shipment { orderId, status, carrier?, trackingNumber?,
+//   trackingUrl?, linkable? }: a parcel of a paid shipped order (#400), or
+//   its newest one moved to another status.
 // - POST /e2e/shipping { workspaceId, rates }: the workspace's shipping
 //   rates (#349), in place of the ones it had. Each takes what Buildbase's
 //   does (name, amount, currency, countries and the rest).
@@ -187,6 +196,16 @@ export const MADE_UP_SELLER_TERMS = [
 
 /** MADE UP: where the stand-in's shipped products may go (#349). */
 export const MADE_UP_SHIPS_TO = ['US', 'CA', 'AU'];
+
+/** MADE UP: where every paid shipped order goes (#400). */
+export const MADE_UP_ADDRESS = {
+  name: 'Test Buyer',
+  line1: '12 Made Up Street',
+  line2: null,
+  city: 'Testville',
+  state: 'OR',
+  postalCode: '97000',
+};
 
 /** The item type of something shipped, as its creator's app reads it. */
 export const SHIPPED_ITEM_TYPE = {
@@ -630,6 +649,10 @@ export function createSelling({
     if (given.options !== undefined) item.options = given.options;
     if (given.variants !== undefined)
       item.variants = sizesOf(given.variants, given.currency ?? 'usd');
+    for (const [id, left] of Object.entries(given.stocks ?? {})) {
+      const one = item.variants.find((each) => each.id === id);
+      if (one) one.stock = { mode: 'counted', available: left };
+    }
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
@@ -840,6 +863,7 @@ export function createSelling({
     const at = now();
     const free = chosen.mode === 'free';
     const subtotal = amount * quantity;
+    const ships = entry.item.typeKey === SHIPPED_ITEM_TYPE.key;
     return {
       _id: hex24(`order:${randomBytes(8).toString('hex')}`),
       checkout: free ? 'complete' : 'open',
@@ -852,6 +876,7 @@ export function createSelling({
       discount: 0,
       tax: 0,
       total: subtotal,
+      ...(ships ? { shipping: 0, shippingRate: null, shipments: [] } : {}),
       coupon: null,
       lines: [
         {
@@ -874,6 +899,19 @@ export function createSelling({
           refunded: 0,
           fulfilledAt: null,
           fulfilmentNote: null,
+          ...(ships ? { ships: true } : {}),
+          ...(entry.item.options && variant.optionValues
+            ? {
+                options: entry.item.options.map((axis) => ({
+                  axisId: axis.id,
+                  axisName: axis.name,
+                  valueId: variant.optionValues[axis.id],
+                  valueLabel: axis.values.find(
+                    (one) => one.id === variant.optionValues[axis.id]
+                  )?.label,
+                })),
+              }
+            : {}),
         },
       ],
       refunded: 0,
@@ -964,6 +1002,23 @@ export function createSelling({
       (counted && variant.stock.available < quantity)
     )
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
+    const ships = entry.item.typeKey === SHIPPED_ITEM_TYPE.key;
+    const rate = ships
+      ? (rates.get(entry.workspaceId) ?? []).find(
+          (one) =>
+            one.currency === chosen.currency &&
+            one.countries.includes(body.buyerCountry)
+        )
+      : null;
+    if (ships && !rate)
+      return refusal(422, 'CHECKOUT_REFUSED', 'Nothing ships there', [
+        { path: 'items', code: 'shipping_no_rate', message: 'No rate fits' },
+      ]);
+    const most = variant.quantity?.max ?? 1;
+    if (ships && quantity > most)
+      return refusal(422, 'CHECKOUT_REFUSED', 'Too many', [
+        { path: 'quantity', code: 'invalid_quantity', message: 'Too many' },
+      ]);
     const claim =
       chosen.mode === 'free'
         ? `${id}:${variant.id}:${createHash('sha256')
@@ -1011,6 +1066,8 @@ export function createSelling({
       successUrl: body.successUrl,
       cancelUrl: body.cancelUrl,
       quantity,
+      rate,
+      country: body.buyerCountry,
       run: slot.run ?? null,
     });
     const page = new URL('/item-checkout', host);
@@ -1019,6 +1076,50 @@ export function createSelling({
       status: 200,
       body: { order, url: order.checkout === 'open' ? page.href : null, token },
     };
+  }
+
+  /** Adds a parcel to an order, or moves its newest one (#400, #401). */
+  function shipmentOf(kept, given) {
+    const at = iso();
+    const parcels = kept.order.shipments;
+    let parcel = given.id
+      ? parcels.find((one) => one.id === given.id)
+      : given.carrier === undefined
+        ? parcels.at(-1)
+        : undefined;
+    if (!parcel) {
+      parcel = {
+        id: hex24(`parcel:${randomBytes(8).toString('hex')}`),
+        orderId: kept.order._id,
+        lines: kept.order.lines.map(({ lineKey, quantity }) => ({
+          lineKey,
+          quantity,
+        })),
+        provider: 'manual',
+        carrier: given.carrier ?? null,
+        service: null,
+        trackingNumber: given.trackingNumber ?? null,
+        trackingUrl: given.trackingUrl ?? null,
+        trackingLinkable: Boolean(given.linkable ?? given.trackingUrl),
+        hasLabel: false,
+        status: 'in_transit',
+        events: [],
+        cost: null,
+        currency: null,
+        direction: 'outbound',
+        returnId: null,
+        shippedAt: at,
+        deliveredAt: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      parcels.push(parcel);
+    }
+    if (given.status) parcel.status = given.status;
+    if (given.status === 'delivered') parcel.deliveredAt = at;
+    parcel.updatedAt = at;
+    kept.order.updatedAt = at;
+    return parcel;
   }
 
   /** What the stand-in's /item-checkout page needs to show an order. */
@@ -1044,6 +1145,16 @@ export function createSelling({
       kept.order.checkout = 'complete';
       kept.order.paymentStatus = 'paid';
       kept.order.paidAt = at;
+      if (kept.rate) {
+        const { id, name, amount } = kept.rate;
+        kept.order.shippingRate = { rateId: id, name, amount };
+        kept.order.shipping = amount;
+        kept.order.total += amount;
+        kept.order.shippingAddress = {
+          ...MADE_UP_ADDRESS,
+          country: kept.country,
+        };
+      }
     } else {
       kept.order.checkout = 'expired';
       const entry = items.get(kept.order.lines[0].itemId);
@@ -1126,6 +1237,13 @@ export function createSelling({
       }
       changeItem(entry, given);
       return { status: 200, body: { id: entry.item._id, item: entry.item } };
+    }
+    if (method === 'POST' && path === '/e2e/shipment') {
+      const given = await read();
+      const kept = orders.get(given.orderId);
+      if (!kept?.order.shipments || kept.order.paymentStatus !== 'paid')
+        return { status: 400, body: { message: 'A paid shipped order' } };
+      return { status: 200, body: shipmentOf(kept, given) };
     }
     if (method === 'POST' && path === '/e2e/shipping') {
       const { workspaceId, rates: given } = await read();
@@ -1463,6 +1581,15 @@ export function createSelling({
       if (!headers['x-session-id'] && !headers.authorization)
         return { status: 401, body: 'Unauthorized' };
       return { status: 200, body: SHIPPED_ITEM_TYPE };
+    }
+
+    if (method === 'GET' && path === '/api/v1/server/commerce/shipping-rates') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      const wanted = params.get('sellerId') ?? '';
+      if (!isHex24(wanted)) return invalid('sellerId', 'Not a valid id');
+      const own = [...rates].find(([id]) => sellerId(id) === wanted);
+      return { status: 200, body: { docs: own?.[1] ?? [] } };
     }
 
     const [, ratesWorkspace] =

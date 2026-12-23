@@ -27,7 +27,8 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
-import { isShipped } from './shipped.ts';
+import { readShipItem, type ShipItem } from './ship-buy.ts';
+import { isShipped, readItemShipping, shippedVariant } from './shipped.ts';
 
 /** A section id as the address holds it (ui's ids, and the editor's). */
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -126,8 +127,15 @@ export interface BuyItem {
   buyerCountries: readonly string[];
   /** Units left of the pinned variant; null when stock isn't counted. */
   available: number | null;
-  /** Whether the item is sold out as a whole. */
+  /**
+   * Whether the item is sold out as a whole. A shipped product's sizes sell
+   * out one by one (ship-buy.ts allSoldOut), so it's false for one.
+   */
   soldOut: boolean;
+  /** A shipped product (#400): its options and limits; null otherwise. */
+  ship: ShipItem | null;
+  /** The seller's id in Buildbase, for its shipping rates; null when none. */
+  sellerId: string | null;
 }
 
 /**
@@ -152,9 +160,6 @@ export function buyState({
 }): 'open' | BuyStateCode {
   if (!open) return 'not-taking-orders';
   if (!sale || !section) return 'not-on-sale';
-  // Something shipped (#349) needs its size, quantity and country picked
-  // here first, which the buy page doesn't ask yet (#400).
-  if (isShipped(sale.typeKey)) return 'not-taking-orders';
   const sell = itemSellOf((section.props as Record<string, unknown>)?.sell);
   if (
     !sell ||
@@ -266,6 +271,8 @@ export type CheckoutRefusal =
   | 'slot-taken'
   /** The email didn't pass Buildbase's check: draw the form again. */
   | 'email'
+  /** No way to send it to the picked country (#400): draw it again. */
+  | 'no-shipping'
   /** Anything else: a busy-style answer with a way to try again. */
   | 'failed';
 
@@ -295,6 +302,13 @@ const NOT_TAKING = new Set([
   'LIVE_SELLING_NOT_ALLOWED',
   'OWN_STORE_NOT_READY',
 ]);
+
+/** The problem codes that say no rate can send the order (#400). */
+const NO_SHIPPING = [
+  'shipping_no_rate',
+  'shipping_no_common_country',
+  'shipping_quote_required',
+];
 
 /**
  * Buildbase's guest checkout refusals ({ code, problems }), as the buyer's
@@ -328,6 +342,9 @@ export function checkoutRefusal(
     return 'claimed-already';
   if (code === 'CHECKOUT_REFUSED' || status === 400) {
     const named = (want: string) => problems.some((one) => one.code === want);
+    if (NO_SHIPPING.some(named)) return 'no-shipping';
+    // A rate by weight and a size with none: the seller's to put right.
+    if (named('shipping_weight_missing')) return 'not-taking-orders';
     if (named('buyer_country_outside') || named('buyer_country_unknown'))
       return 'not-sold-here';
     if (named('tax_not_ready')) return 'not-taking-orders';
@@ -422,10 +439,12 @@ export function readBuyItem(
   const variants = (Array.isArray(body.variants) ? body.variants : []).filter(
     isRecord
   );
+  const typeKey = typeof body.typeKey === 'string' ? body.typeKey : '';
+  const shipped = isShipped(typeKey);
   const live: LiveItem = {
     id: body._id,
     title: typeof body.title === 'string' ? body.title : '',
-    typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
+    typeKey,
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
     // A call's times (#369), for its length, zone and rules.
     ...(callOf(body) ? { call: callOf(body) } : {}),
@@ -436,7 +455,9 @@ export function readBuyItem(
         .filter(isRecord)
         .filter((price) => price.retired !== true)
         .map(readLivePrice),
+      ...(shipped ? shippedVariant(variant) : {}),
     })),
+    ...(shipped ? { ships: readItemShipping(body) } : {}),
   };
   const stock = variants.find((one) => one.id === variantId)?.stock;
   const available =
@@ -464,7 +485,12 @@ export function readBuyItem(
         typeof body.refundPolicy === 'string' ? body.refundPolicy.trim() : '',
       buyerCountries: countries,
       available,
-      soldOut: available !== null && available < 1,
+      soldOut: !shipped && available !== null && available < 1,
+      ship: shipped ? readShipItem(body) : null,
+      sellerId:
+        typeof seller.id === 'string' && /^[a-f0-9]{24}$/.test(seller.id)
+          ? seller.id
+          : null,
     },
   };
 }

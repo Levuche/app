@@ -66,7 +66,7 @@ test('a page has one policy of each suggested kind, and many others', async () =
   );
   assert.equal(await store.create(site.id, 'terms', privacy), 'kind');
   // Shipping and returns (#349) is one of its own kind too, though the
-  // table keeps it as another page with a topic (migration 0064).
+  // table keeps it as another page with a topic (migration 0066).
   const shipping = { ...privacy, slug: 'sending' };
   const made = await store.create(site.id, 'shipping', shipping);
   assert.ok(made && typeof made === 'object');
