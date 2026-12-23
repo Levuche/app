@@ -71,6 +71,9 @@
 //   Worker reads them for /buy. A checkout of a shipped product is refused
 //   when no rate reaches `buyerCountry` (shipping_no_rate); paid, the order
 //   has its shipping, a made-up address and its shipments.
+// - GET, POST /api/v1/public/workspaces/:id/sales/:orderId/shipments and
+//   POST .../shipments/:shipmentId/status: a sale's parcels, as its seller
+//   makes and moves them (#401).
 // - GET /api/docs/path?path=legal/seller-terms with the org API key: the
 //   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
 //   them (#187).
@@ -898,7 +901,7 @@ export function createSelling({
           discount: 0,
           tax: 0,
           total: subtotal,
-          fulfilment: 'not_required',
+          fulfilment: ships ? 'due' : 'not_required',
           refunded: 0,
           fulfilledAt: null,
           fulfilmentNote: null,
@@ -1081,6 +1084,15 @@ export function createSelling({
     };
   }
 
+  /** An order as its seller reads it: with the app's fee and their share. */
+  function saleOf(kept) {
+    const { percentBps } =
+      MADE_UP_FEE_RULES[feeRules.get(kept.workspaceId) ?? 'now'] ??
+      MADE_UP_FEE_RULES.now;
+    const appFee = Math.round((kept.order.total * percentBps) / 10000);
+    return { ...kept.order, appFee, sellerAmount: kept.order.total - appFee };
+  }
+
   /** Adds a parcel to an order, or moves its newest one (#400, #401). */
   function shipmentOf(kept, given) {
     const at = iso();
@@ -1094,10 +1106,12 @@ export function createSelling({
       parcel = {
         id: hex24(`parcel:${randomBytes(8).toString('hex')}`),
         orderId: kept.order._id,
-        lines: kept.order.lines.map(({ lineKey, quantity }) => ({
-          lineKey,
-          quantity,
-        })),
+        lines:
+          given.lines ??
+          kept.order.lines.map(({ lineKey, quantity }) => ({
+            lineKey,
+            quantity,
+          })),
         provider: 'manual',
         carrier: given.carrier ?? null,
         service: null,
@@ -1120,6 +1134,24 @@ export function createSelling({
     }
     if (given.status) parcel.status = given.status;
     if (given.status === 'delivered') parcel.deliveredAt = at;
+    // The order follows its parcels, as Buildbase moves it: on its way with
+    // the first one sent or given a number, fulfilled once all arrived.
+    for (const line of kept.order.lines) {
+      const carried = (statuses) =>
+        parcels
+          .filter((one) => statuses(one.status))
+          .flatMap((one) => one.lines)
+          .filter((one) => one.lineKey === line.lineKey)
+          .reduce((sum, one) => sum + one.quantity, 0);
+      if (carried((status) => status === 'delivered') >= line.quantity)
+        line.fulfilment = 'fulfilled';
+      else if (
+        line.fulfilment === 'due' &&
+        (parcel.trackingNumber || parcel.status !== 'label_created')
+      )
+        line.fulfilment = 'in_progress';
+      line.shipped = carried((status) => status !== 'cancelled');
+    }
     parcel.updatedAt = at;
     kept.order.updatedAt = at;
     return parcel;
@@ -1780,10 +1812,6 @@ export function createSelling({
       if (!Number.isInteger(page) || page < 1 || page > 10000)
         return invalid('page', 'page must be 1 to 10000');
       const status = params.get('paymentStatus');
-      const percentBps = (
-        MADE_UP_FEE_RULES[feeRules.get(salesWorkspace) ?? 'now'] ??
-        MADE_UP_FEE_RULES.now
-      ).percentBps;
       const all = [...orders.values()]
         .filter(
           (kept) =>
@@ -1792,12 +1820,10 @@ export function createSelling({
         )
         .reverse()
         .map((kept) => {
-          const appFee = Math.round((kept.order.total * percentBps) / 10000);
-          return {
-            ...kept.order,
-            appFee,
-            sellerAmount: kept.order.total - appFee,
-          };
+          // A list carries no parcels: only a read of one order does.
+          const listed = saleOf(kept);
+          delete listed.shipments;
+          return listed;
         });
       const docs = all.slice((page - 1) * limit, page * limit);
       const totalPages = Math.max(Math.ceil(all.length / limit), 1);
@@ -1816,6 +1842,51 @@ export function createSelling({
           totalPages,
         },
       };
+    }
+
+    // A sale's parcels, as its seller reads, makes and moves them (#401).
+    const [, shipWorkspace, shipOrder, parcelId] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/([^/]+)\/shipments(?:\/([^/]+)\/status)?$/
+      ) ?? [];
+    if (shipWorkspace) {
+      const refused = member?.(shipWorkspace);
+      if (refused) return refused;
+      const kept = orders.get(shipOrder);
+      if (kept?.workspaceId !== shipWorkspace)
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      const parcels = kept.order.shipments ?? [];
+      if (method === 'GET' && !parcelId)
+        return { status: 200, body: { docs: parcels } };
+      if (method === 'POST') {
+        const given = await read();
+        const parcel = parcels.find((one) => one.id === parcelId);
+        if (parcelId && !parcel)
+          return refusal(404, 'SHIPMENT_NOT_FOUND', 'No such shipment');
+        if (!parcelId && kept.order.paymentStatus !== 'paid')
+          return refusal(422, 'SHIPMENT_REFUSED', 'Nothing to ship', [
+            {
+              path: 'lines',
+              code: 'nothing_to_ship',
+              message: 'Nothing to ship',
+            },
+          ]);
+        const shipment = shipmentOf(
+          kept,
+          parcelId
+            ? { id: parcelId, status: given.status }
+            : {
+                ...given,
+                carrier: given.carrier ?? null,
+                status: 'label_created',
+                linkable: false,
+              }
+        );
+        return {
+          status: parcelId ? 200 : 201,
+          body: { order: saleOf(kept), shipment },
+        };
+      }
     }
 
     const [, serverOrder] =

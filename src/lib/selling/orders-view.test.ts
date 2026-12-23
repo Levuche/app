@@ -6,7 +6,7 @@ import {
   ordersShown,
   orderTexts,
 } from './orders-view.ts';
-import type { SaleDetail } from './sales.ts';
+import type { SaleDetail, ShipStanding } from './sales.ts';
 
 /** An order as the screen reads it; made up. */
 const order = (n: number, over: Partial<SaleDetail> = {}): SaleDetail => ({
@@ -28,6 +28,8 @@ const order = (n: number, over: Partial<SaleDetail> = {}): SaleDetail => ({
       quantity: 1,
       total: n * 100,
       refunded: 0,
+      ships: false,
+      options: [],
     },
   ],
   appFee: n * 4,
@@ -37,6 +39,7 @@ const order = (n: number, over: Partial<SaleDetail> = {}): SaleDetail => ({
   items: [],
   refunds: [],
   shape: 'storefront',
+  ship: null,
   ...over,
 });
 
@@ -76,6 +79,8 @@ const orders = [
         quantity: 2,
         total: 300,
         refunded: 0,
+        ships: false,
+        options: [],
       },
     ],
   }),
@@ -125,7 +130,7 @@ test('newest first, filtered by standing, counted from the search, and any colum
   assert.equal(refunded.counts.refunded, 1);
   assert.equal(refunded.counts.disputed, 0);
   assert.equal(
-    ordersShown(orders, query({ state: 'shipped' }), words).state,
+    ordersShown(orders, query({ state: 'nonsense' }), words).state,
     ''
   );
   assert.deepEqual(
@@ -162,4 +167,39 @@ test('the CSV has a row an order, with its lines, buyer and money', () => {
     lines[1],
     `${orders[2].id},2026-12-03T04:00:00.000Z,"Presets, Large × 2",Buyer 3,buyer3@example.com,Paid,USD,$3.00,$0.00,$2.88`
   );
+});
+
+test('orders that ship filter by what is left to send, and the CSV leaves the address out (#401)', () => {
+  const ship = (n: number, standing: ShipStanding) =>
+    order(n, {
+      ship: {
+        standing,
+        method: { name: 'Post', amount: 500 },
+        pickup: false,
+        address: ['Test Buyer', '12 Made Up Street', 'Canada'],
+        refused: false,
+        held: false,
+      },
+    });
+  const shirts = [
+    ship(1, 'to-ship'),
+    ship(2, 'shipped'),
+    ship(3, 'delivered'),
+    ship(4, 'closed'),
+    order(5),
+  ];
+  const waiting = ordersShown(shirts, query({ state: 'to-ship' }), words);
+  assert.deepEqual(ids(waiting), ['1']);
+  assert.equal(waiting.state, 'to-ship');
+  assert.deepEqual(
+    [
+      waiting.counts['to-ship'],
+      waiting.counts.shipped,
+      waiting.counts.delivered,
+      waiting.counts.paid,
+    ],
+    [1, 1, 1, 5]
+  );
+  assert.doesNotMatch(ordersCsv(shirts, words), /Made Up Street/);
+  assert.doesNotMatch(orderTexts(shirts[0], words).join(' '), /Made Up/);
 });
