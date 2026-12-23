@@ -6,10 +6,10 @@
 // `workspace:selling:manage` again on every call. The kill switch doesn't
 // stop these: a creator can always finish or refund what was paid for.
 // The work itself is in src/lib/selling/request-actions.ts.
-import { refuseCrossSiteAuthPost } from '@buildbase/sdk';
 import { after, type NextRequest } from 'next/server';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
+import { refuseCrossSiteFormPost } from '@/lib/same-origin';
 import { refuseAgentRequest } from '@/lib/selling/person-only';
 import { handleRequestAction } from '@/lib/selling/request-actions';
 import { serviceMail } from '@/lib/selling/service-mail-settings';
@@ -22,7 +22,7 @@ export async function POST(
   { params }: { params: Promise<{ workspaceId: string; orderId: string }> }
 ) {
   const refused =
-    refuseAgentRequest(request) ?? refuseCrossSiteAuthPost(request);
+    refuseAgentRequest(request) ?? refuseCrossSiteFormPost(request);
   if (refused) return refused;
   const { workspaceId, orderId } = await params;
   const { site, allows } = await getSite(workspaceId);

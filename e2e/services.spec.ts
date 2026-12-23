@@ -416,7 +416,9 @@ test('the creator starts, charges, delivers a file, and turns one down', async (
   await expect(part('charge')).toHaveCount(0);
 
   // Deliver: nothing yet is said, then a file.
-  await part('deliver').getByRole('button').click();
+  await part('deliver')
+    .getByRole('button', { name: 'Deliver to the buyer' })
+    .click();
   await expect(part('deliver')).toContainText('Add a file, a link or a note');
   await part('deliver')
     .getByLabel('File')
@@ -425,7 +427,9 @@ test('the creator starts, charges, delivers a file, and turns one down', async (
       mimeType: 'image/png',
       buffer: Buffer.from('made-up picture'),
     });
-  await part('deliver').getByRole('button').click();
+  await part('deliver')
+    .getByRole('button', { name: 'Deliver to the buyer' })
+    .click();
   await expect(
     detail.locator('[data-request-group="delivered"]')
   ).toBeVisible();

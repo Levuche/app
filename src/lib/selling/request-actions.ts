@@ -4,11 +4,12 @@
  * with a full refund. The route `/api/sites/[workspaceId]/requests/
  * [orderId]` passes each POST here once it has the page and who is asking.
  *
- * In this order: an AI agent is refused (S13), then anyone who can't change
- * what's on sale (`sell`), then a request that isn't this page's. The order
- * is read from Buildbase every time, so a press on an old screen never acts
- * on what it no longer says. Buildbase is asked first and Levuche's own row
- * is written after: a press that stopped between the two can be made again.
+ * In this order: an AI agent is refused (S13), then a form another site
+ * sent, then anyone who can't change what's on sale (`sell`), then a request
+ * that isn't this page's. The order is read from Buildbase every time, so a
+ * press on an old screen never acts on what it no longer says. Buildbase is
+ * asked first and Levuche's own row is written after: a press that stopped
+ * between the two can be made again.
  *
  * Nothing here logs an answer, a note, an address or a token.
  */
@@ -16,6 +17,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { FileBucket } from '../files.ts';
 import { megabytes } from '../pictures.ts';
 import { readBodyUpTo } from '../read-body.ts';
+import { refuseCrossSiteFormPost } from '../same-origin.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import {
   DELIVERY_KINDS,
@@ -180,6 +182,9 @@ export async function handleRequestAction(
   const { request, siteId, orderId, db, work, now = new Date() } = input;
   const agent = refuseAgentRequest(request);
   if (agent) return agent;
+  // A form with a file, so the check for forms: the SDK's takes only JSON.
+  const elsewhere = refuseCrossSiteFormPost(request);
+  if (elsewhere) return elsewhere;
   if (!input.allowed) return refusedAnswer('not-allowed');
 
   const sent = await readBodyUpTo(request, FORM_BYTES);

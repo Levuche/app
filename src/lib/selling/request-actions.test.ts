@@ -194,7 +194,11 @@ async function act(
     allowed = true,
     site = siteId,
     headers = {},
-  }: { allowed?: boolean; site?: string; headers?: HeadersInit } = {}
+  }: {
+    allowed?: boolean;
+    site?: string;
+    headers?: Record<string, string>;
+  } = {}
 ) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -203,7 +207,8 @@ async function act(
     request: new Request('https://app.example/api', {
       method: 'POST',
       body: form,
-      headers,
+      // As a browser sends it from the app's own page.
+      headers: { Origin: 'https://app.example', ...headers },
     }),
     allowed,
     siteId: site,
@@ -230,7 +235,7 @@ const posts = () => calls.filter((one) => one.path !== ORDER);
 const png = (bytes = 'made-up picture', name = 'cat.png') =>
   new File([bytes], name, { type: 'image/png' });
 
-test('an AI agent, and anyone who can’t sell, does nothing at all', async () => {
+test('an AI agent, another site’s form, and anyone who can’t sell do nothing at all', async () => {
   for (const action of REQUEST_ACTIONS) {
     const fields = { action, note: 'x', confirmed: 'true' };
     const agent = await act(fields, {
@@ -238,6 +243,11 @@ test('an AI agent, and anyone who can’t sell, does nothing at all', async () =
     });
     assert.equal(agent.status, 403, action);
     assert.equal(agent.body.error, 'agent_refused', action);
+    // The browser sends the cookie with another site's form too.
+    const elsewhere = await act(fields, {
+      headers: { Origin: 'https://other.example' },
+    });
+    assert.equal(elsewhere.status, 403, action);
     const editor = await act(fields, { allowed: false });
     assert.equal(editor.status, 403, action);
     // Another page's owner can't reach it by its id either.
