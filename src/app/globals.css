@@ -338,6 +338,13 @@ main[tabindex='-1']:focus-visible {
     background-position: -100% 0;
   }
 }
+/* A loading screen that stays away for its first moments (ScreenLoading). */
+@keyframes lv-appear {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes lv-indet {
   0% {
     transform: translateX(-100%);

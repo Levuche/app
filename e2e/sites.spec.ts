@@ -473,6 +473,28 @@ test('a site is not found by anyone outside it', async ({ page }) => {
   await expect(page.getByText('Private')).toHaveCount(0);
 });
 
+test('a screen says it’s loading before it’s ready, and not found still is', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Quick');
+  // The first part of the answer is the shell with a loading screen in it;
+  // the screen itself follows in the same answer.
+  for (const path of [`/sites/${id}`, `/sites/${id}/settings`, '/agents']) {
+    const html = await (await page.request.get(path)).text();
+    const waiting = html.indexOf('data-screen-loading');
+    expect(waiting, path).toBeGreaterThan(-1);
+    await page.goto(path);
+    await expect(page.locator('main')).toHaveCount(1);
+    await expect(page.locator('[data-screen-loading]')).toHaveCount(0);
+  }
+
+  // A page that isn't theirs is told apart before any of that is sent.
+  await signInAs(page, newCreator());
+  for (const path of [`/sites/${id}`, `/sites/${id}/settings`])
+    expect((await page.request.get(path)).status(), path).toBe(404);
+});
+
 test('a viewer can look at a site but not change it', async ({
   page,
   request,

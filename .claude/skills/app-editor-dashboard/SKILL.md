@@ -138,6 +138,19 @@ covers the card, and tests find cards with `getByRole`, which skips it.
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
   screens) is `components/levuche-logo.tsx`, never the word typed alone
   (`levuche-brand`).
+- Loading: a press on a place shows `ScreenLoading`
+  (`components/screen-loading.tsx`, `[data-screen-loading]`, nothing for
+  the first 300 ms) in the shell until the screen is ready, from
+  `loading.tsx` in `sites/[workspaceId]` and its `selling`. Once a
+  `loading.tsx` starts the answer, its status can't change: a `notFound()`
+  or `redirect()` in the screen below becomes a 200 that the browser acts
+  on. So the site layout asks `getSite` itself, which keeps the 404 for a
+  page that isn't theirs (`sites/not-found.tsx` draws it), and AI agents and
+  the Affiliate program use a `<Suspense>` after their checks instead.
+  Don't put one over `/` (it redirects) or the team's screens (404 for
+  anyone else). A link to a page from outside it has `prefetch={false}`:
+  with a loading screen there, a prefetch would draw that page's shell, two
+  questions to Buildbase for each card on the list.
 - The app shell (app#839, `components/app-shell/`): `(app)/layout.tsx`
   holds the help panel only; `(app)/(main)/layout.tsx` (Your pages, Make
   a page, AI agents, Affiliate program, the team's screens) and

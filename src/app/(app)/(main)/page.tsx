@@ -44,6 +44,7 @@ import { isGuest } from '@/lib/guest';
 import { MOVE_COOKIE, movedNote } from '@/lib/move-ticket';
 import { cookies } from 'next/headers';
 import { hasInvitationsWaiting, listSites } from '@/lib/sites';
+import { LinkPending } from '@/components/link-pending';
 import { WaitingCount } from '@/components/waiting-requests';
 import { countsByPage, waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
@@ -324,9 +325,11 @@ function PageCards({ rows }: { rows: Row[] }) {
                 <h2 className="text-app-body-strong m-0 font-semibold break-words">
                   <Link
                     href={`/sites/${site.workspaceId}`}
-                    className="text-lv-text underline-offset-4 hover:underline"
+                    prefetch={false}
+                    className="text-lv-text inline-flex max-w-full items-center gap-2 underline-offset-4 hover:underline"
                   >
-                    {site.name}
+                    <span className="min-w-0 break-words">{site.name}</span>
+                    <LinkPending />
                   </Link>
                 </h2>
                 <p className="text-app-small m-0 break-all">
@@ -379,9 +382,11 @@ function PagesTable({ rows }: { rows: Row[] }) {
                   <div className="flex min-w-0 flex-col">
                     <Link
                       href={`/sites/${site.workspaceId}`}
-                      className="text-lv-text font-semibold break-words underline-offset-4 hover:underline"
+                      prefetch={false}
+                      className="text-lv-text inline-flex max-w-full items-center gap-2 font-semibold underline-offset-4 hover:underline"
                     >
-                      {site.name}
+                      <span className="min-w-0 break-words">{site.name}</span>
+                      <LinkPending />
                     </Link>
                     <span className="text-app-small break-all">
                       <Address site={site} />

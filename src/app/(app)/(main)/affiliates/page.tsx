@@ -1,7 +1,9 @@
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { GuestFirst } from '@/components/guest-first';
 import { readAffiliateProgram } from '@/lib/affiliate-program';
+import { ScreenLoading } from '@/components/screen-loading';
 import { requireUser } from '@/lib/buildbase';
 import { GUEST_WORDS, isGuest } from '@/lib/guest';
 import { guestSaveHref } from '@/lib/guest-save-href';
@@ -28,6 +30,15 @@ export const dynamic = 'force-dynamic';
  * whose "Sign in to join" asks for what they can't do (#1265).
  */
 export default async function AffiliatesPage() {
+  await requireUser();
+  return (
+    <Suspense fallback={<ScreenLoading />}>
+      <Affiliates />
+    </Suspense>
+  );
+}
+
+async function Affiliates() {
   const guest = isGuest(await requireUser());
   const [program] = await Promise.all([
     readAffiliateProgram({
