@@ -493,6 +493,18 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   font list or a `g:` reference; `add_section` and `update_section` refuse
   one that would give the page more than 20 free font families
   (`checkFontLimit`, `fontLimitProblem` in `src/lib/page-fonts.ts`).
+  The page's own uploaded fonts go everywhere a font does
+  (`src/lib/own-font-refs.ts`, Dec 2026 stress test): a section's `font`
+  and `headingFont` save the font's list (`siteFontStack(name)`), a text
+  style's `family` (a section's `textStyles`, the page's `type_scale`) and
+  a rich text font mark save `u:<name>` (ui's `ownFontRefName`). An agent
+  sends the bare name or `u:<name>` and `withOwnFontsNamed` (in `checked`
+  and in set_design's `type_scale`) saves the right form;
+  `ownFontProblems` refuses a font the page hasn't got and a font mark
+  that names no font, with the page's fonts in the words, where before
+  such a mark was saved and then drawn in the words' own font without a
+  word. `remove_font` takes an own font out of the draft design by name,
+  or one file by `weight` and `italic` (`withoutOwnFont`).
   Rich text (app#1151): a `rich` field takes markdown or a rich document
   (JSON text, or the object, saved as JSON by `richDocsAsText` in
   `checked`); `settingsProblems` refuses one in another field and passes on

@@ -2,7 +2,9 @@
  * Pages of the app that show a creator's page to people who aren't
  * signed in and haven't been asked about cookies: the private preview link
  * (/draft/<token>, #21) and a showcase's share link (/showcase/<token>,
- * #565). They load nothing that tracks or reports a visitor: no Buildbase
+ * #565). The Preview screen's frame (/view/<id>/..., src/lib/page-view.ts)
+ * is drawn for the page's own team, signed in, but it's the creator's page
+ * too, so it's treated the same way. They load nothing that tracks or reports a visitor: no Buildbase
  * tags or cookie banner, no affiliate referral, no New Relic and no
  * WebMCP tools (src/components/not-on-private-pages.tsx and
  * buildbase-provider.tsx). Their headers (next.config.ts) keep them out of
@@ -13,7 +15,7 @@
  * a visitor from an ad is counted (src/components/showcase-tags.tsx, owner,
  * 20 Dec 2026). Nothing else on this list changes for it.
  */
-export const PRIVATE_PATHS = ['/draft/', '/showcase/'] as const;
+export const PRIVATE_PATHS = ['/draft/', '/showcase/', '/view/'] as const;
 
 /** Whether an address of the app is one of those pages. */
 export const isPrivatePath = (pathname: string | null | undefined) =>
@@ -47,6 +49,15 @@ export const PRIVATE_PAGE_HEADERS = [
  */
 export const PRIVATE_PAGE_SANDBOX =
   'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads';
+
+/**
+ * The Preview screen's frame (src/lib/page-view.ts, VIEW_FRAME_SANDBOX):
+ * an origin of its own, as above, but no form sends and no download
+ * starts. It's shown to the page's team, who may change the page; nothing
+ * on it is for them to send.
+ */
+export const VIEW_PAGE_SANDBOX =
+  'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox';
 
 /**
  * The app's build files, fonts included, for a sandboxed page: fonts load
@@ -103,6 +114,28 @@ export function privatePageHeaderRules({
       headers: PRIVATE_PAGE_HEADERS,
     })),
     { source: '/draft/:path*', headers: sandboxed(policy) },
+    // The Preview screen's frame: framed by the app alone, and with no
+    // forms (VIEW_FRAME_SANDBOX).
+    {
+      source: '/view/:path*',
+      headers: [
+        ...(enforced
+          ? [
+              {
+                key: 'Content-Security-Policy',
+                value: `${framable}; ${VIEW_PAGE_SANDBOX}`,
+              },
+            ]
+          : [
+              {
+                key: 'Content-Security-Policy',
+                value: `${VIEW_PAGE_SANDBOX}; frame-ancestors 'self'`,
+              },
+              { key: 'Content-Security-Policy-Report-Only', value: framable },
+            ]),
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      ],
+    },
     {
       source: '/showcase/:path*',
       has: [{ type: 'query', key: 'frame', value: '1' }],

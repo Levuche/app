@@ -38,8 +38,6 @@ import { changeLines } from '@/lib/change-lines';
 import { changesInWords } from '@/lib/draft-changes';
 import { exampleLeftovers } from '@/lib/example-leftovers';
 import { ago } from '@/lib/draft-saves';
-import { readDesign } from '@/lib/design';
-import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
@@ -54,9 +52,6 @@ import {
   publishProblems,
 } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
-import { isSellingBlock } from '@/lib/blocks';
-import { previewSales } from '@/lib/selling/buy';
-import { sellingRecords } from '@/lib/selling/records';
 import {
   needsSellingCheck,
   salesSeen,
@@ -69,7 +64,8 @@ import { ownVisitHref } from '@/lib/visit-marks';
 import { BuyForm } from '../buy-form';
 import { GuestSave } from '../guest-save';
 import { PreviewButton } from '@/components/preview-button';
-import { PagePreview } from '../page-preview';
+import { viewFramePath, viewPath } from '@/lib/page-view';
+import { BeforeAfter } from './before-after';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
 import { WhatChanged } from './what-changed';
@@ -188,24 +184,11 @@ export default async function PublishPage({ params, searchParams }: Props) {
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
-  // A small look at the draft beside the screen (#686), as Home shows it:
-  // its home page, when it has a section to show.
+  // Before and after beside the screen (#686): shown when the draft's home
+  // page has a section to show.
   const front =
     draft?.pages.find((page) => page.path === '') ?? draft?.pages[0];
   const look = front?.blocks.length ? front : null;
-  // Its selling sections at the prices the live version sells them for
-  // (#1280); any other reads "Not on sale yet". Read only for a page whose
-  // preview has one.
-  const lookSales =
-    look &&
-    site.liveVersion !== null &&
-    look.blocks.some((block) => isSellingBlock(block.type))
-      ? previewSales(
-          await sellingRecords(db, site.workspaceId)
-            .pinnedSales(site.id, site.liveVersion)
-            .catch(() => [])
-        )
-      : undefined;
   // Made-up links and sample pictures an example left (#583): a warning
   // for everyone on the team, never a fix that stops publishing.
   const leftovers = draft ? exampleLeftovers(draft) : [];
@@ -386,7 +369,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
         <div
           className={cn(
             'grid items-start gap-4',
-            look && 'xl:grid-cols-[minmax(0,1fr)_340px]'
+            look && 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]'
           )}
         >
           <div className="flex min-w-0 flex-col gap-4">
@@ -706,29 +689,62 @@ export default async function PublishPage({ params, searchParams }: Props) {
             ) : null}
           </div>
           {look ? (
-            <aside
-              aria-labelledby="publish-preview"
-              data-publish-preview
-              className="bg-lv-surface border-lv-line rounded-app-lg hidden flex-col items-center gap-3 border p-4 xl:sticky xl:top-4 xl:flex"
+            // Before and after: the live version beside the draft, beside
+            // What changed and Publish (src/lib/page-view.ts).
+            <section
+              aria-labelledby="before-after"
+              data-before-after
+              className="bg-lv-surface border-lv-line rounded-app-lg p-card flex min-w-0 flex-col gap-3 border xl:sticky xl:top-4"
             >
-              <h2
-                id="publish-preview"
-                className="text-app-heading text-lv-text m-0 self-stretch"
-              >
-                Your page
-              </h2>
-              <PagePreview
-                blocks={look.blocks}
-                frame={look.frame}
-                theme={pageTheme(readDesign(draft?.theme ?? {}), look.blocks)}
-                sales={lookSales}
-              />
-              <p className="text-lv-text-2 text-app-small m-0 text-center">
-                {changed || site.liveVersion === null
-                  ? 'Your draft, as it looks on a phone. Visitors see this once you publish.'
-                  : 'Your page as visitors see it on a phone.'}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h2
+                  id="before-after"
+                  className="text-app-heading text-lv-text m-0"
+                >
+                  {site.liveVersion === null ? 'Your page' : 'Before and after'}
+                </h2>
+                <a
+                  href={viewPath(workspaceId)}
+                  data-publish-view
+                  className="text-lv-link text-app-small font-semibold underline-offset-4 hover:underline"
+                >
+                  Earlier versions
+                </a>
+              </div>
+              <p className="text-lv-text-2 text-app-small m-0">
+                {site.liveVersion === null ? (
+                  'Nothing is live yet, so there’s no before: this is your page once you publish.'
+                ) : changed ? (
+                  // Side by side from sm; below it, one at a time with
+                  // the Before / After switch (before-after.tsx).
+                  <>
+                    <span data-side-by-side className="max-sm:hidden">
+                      What visitors see now, version {site.liveVersion}, beside
+                      your draft. They scroll together.
+                    </span>
+                    <span data-one-at-a-time className="sm:hidden">
+                      Switch between what visitors see now, version{' '}
+                      {site.liveVersion}, and your draft.
+                    </span>
+                  </>
+                ) : (
+                  `Nothing has changed since version ${site.liveVersion}, the one visitors see.`
+                )}
               </p>
-            </aside>
+              <BeforeAfter
+                before={
+                  site.liveVersion === null
+                    ? null
+                    : viewFramePath(workspaceId, 'live')
+                }
+                after={viewFramePath(workspaceId, 'draft')}
+                beforeLabel={
+                  site.status === 'offline'
+                    ? `Ready, version ${site.liveVersion}`
+                    : `Live now, version ${site.liveVersion}`
+                }
+              />
+            </section>
           ) : null}
         </div>
       </main>

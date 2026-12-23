@@ -22,6 +22,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                             | checks, buy, publish, the live link to share (Page tab)               |
 | `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                                | **Settings tab**: every setting, one row each, More closed            |
 | `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                          | **Stats tab** (#461): views, sources, link clicks, CSV                |
+| `/sites/[workspaceId]/view`                 | `view/{page,view-frame}.tsx`, `lib/page-view.ts`                   | **Preview screen**: draft, live, earlier versions, sizes, go back     |
 | `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                           | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
 | `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`                 | **Start selling** (#187): the five-step checklist, owner agrees       |
 | `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`                  | redirects to Settings `?open=policies`; cards and action live here    |
@@ -438,6 +439,20 @@ checkout opens `selling-tax`. The guide says only what the app's own words
 say (`selling-copy.ts`): no fee or price number, no payout date, and none
 of the words selling copy bans; the same test checks that. A new guide
 also joins `GUIDES` in `e2e/help.spec.ts`, in the Help screen's order.
+A new guide is also published outside the app the moment it merges: the
+deploy copies it into Buildbase Docs as a published doc (dev on a merge
+into `dev`, production on the release to `main` when production's copy is
+set to write; see "On levuche.com too" below). So its words are public
+with the release, read on a screen or not. Say so in the pull request, and
+never write that levuche.com's docs have no page for it: `guides/selling`
+was created in the dev docs by the merge of app#1360, whose description
+said the opposite (Dec 2026). Production's copy does write: the release
+of 22 Dec 2026 published `guides/selling` there. But a later change to a
+guide does not follow: the copy only updates docs tagged `synced`, the
+docs it made read back with no tags, and every deploy since 7 Dec 2026 has
+skipped each existing guide as "written by hand" (cause not found yet).
+Until that is fixed, a guide's words on levuche.com are the ones it was
+first published with.
 
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
@@ -900,6 +915,33 @@ so Home still draws when stats can't be read.
 - Not yet: a single pack layout (packs, #32), a shop that sells (#28) and
   per-screen layouts (#9). The agents' `create_site` still uses the default
   layout.
+
+## Preview screen (`/sites/[workspaceId]/view`)
+
+- The draft, the live version and each earlier one, as visitors would see
+  them, for every role (membership). `?show=draft|live|<n>` and
+  `?screen=phone|tablet|desktop` (`readShown`, `readScreen` in
+  `src/lib/page-view.ts`); `store.shown()` reads it: `too-old` for a
+  version past the last ten (KEPT_VERSIONS), `none` when nothing is live
+  or there's no such number.
+- The page is an `<iframe sandbox>` (`VIEW_FRAME_SANDBOX`: scripts and
+  popups, no forms, no same origin, no top navigation) of
+  `/view/<id>/<shown>/<page or policy slug>` (`src/app/view/…`), drawn at
+  390, 820 or 1200 px and scaled down to fit. That address is under
+  `PRIVATE_PATHS`, so it loads no tags, and sends `VIEW_PAGE_SANDBOX`,
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. It still
+  calls `getSite`, so only the page's team can open it.
+- A version draws with `pinnedPolicies` and its own `pinnedSales`, as it
+  would go live again; the draft with `newestPolicies`, the live version's
+  prices and every selling section (`preview: true`), as Publish's look.
+- The picker is a list from 1024 px and a select (`#view-show`, "Show")
+  below it. Its label sits beside the select, not around it: a `<label>`
+  around a `<select>` takes in the option text, so its name isn't "Show".
+- Go back to this version posts `rollbackSite` with `from=view`, which
+  sends the answer back to `viewPath(id, n)`. Ways in: Earlier versions'
+  "Look at your draft and each version" and each row's "Look at it", and
+  Publish's look at the page.
+- A preview link (the sites Worker) never shows this screen or a version.
 
 ## Settings (`/sites/[workspaceId]/settings`)
 
@@ -1478,6 +1520,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   closes on Escape, Close or a backdrop tap. Never put `flex` on the
   dialog itself (it would show while closed); lay out the inner div, or use
   `open:flex` as the `side` variant and the help panel do.
+  Its surface carries `z-[var(--lv-z-dialog)]`: the top layer already puts
+  it over the phone's fixed tab bar (`--lv-z-sheet`), but the accessibility
+  check's target-size rule ranks by z-index, and without it calls a
+  sheet's bottom button "partially obscured" whenever the page behind is
+  scrolled part way (it showed when Publish grew taller, with Before and
+  after).
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
     with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),
@@ -2438,12 +2486,26 @@ line under a form links Levuche Privacy instead (`formPrivacyLink`, #662).
 ## Publish (`/sites/[workspaceId]/publish`)
 
 Under the Page tab; h1 always "Publish". From `xl` the screen is two
-columns like Home (`xl:grid-cols-[minmax(0,1fr)_340px]`, `main` widened to
-`max-w-app-content`): the aside `[data-publish-preview]` "Your page" draws
-the draft's home page with Home's `PagePreview` (#686), whenever it has a
-section. Below `xl` it's hidden and the screen keeps its one `max-w-180`
-column. The preview is inert and hidden from screen readers, but its words
-are in the page, so scope an e2e text locator to its section, not `page`.
+columns (`xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]`, `main` widened to
+`max-w-app-content`); below `xl` the second one sits under the first. It's
+`[data-before-after]` "Before and after" (`publish/before-after.tsx`),
+shown whenever the draft's home page has a section: the live version
+(`[data-before]`, frame `/view/<id>/live`) on the left and the draft
+(`[data-after]`, `/view/<id>/draft`) on the right, each a sandboxed Preview
+frame (see Preview screen) at Phone, Tablet or Computer width scaled to fit.
+They scroll together: `ScrollTogether` in the frame posts
+`{type: SCROLLED, share}` (0..1) to its parent and follows `SCROLL_TO`;
+`BeforeAfter` passes one frame's share to the other, matched by
+`event.source`. Only a number crosses (`readScrollMessage` clamps it,
+`src/lib/page-view.ts`). Below `sm` a "Before or after" switch shows one at
+a time; the other stays laid out under it, `invisible` and `absolute`, never
+`display: none`, so it keeps scrolling with the one shown (a hidden frame has no
+height to scroll, and a switch can beat the last scroll message). The line under
+the heading follows the same width: "…beside your draft. They scroll together."
+(`[data-side-by-side]`) from `sm`, "Switch between what visitors see now,
+version N, and your draft." (`[data-one-at-a-time]`) below it. With nothing live yet the heading is "Your page" and only the draft
+shows. The words are inside frames: reach them with
+`frameLocator('[data-after] iframe')`, never `page`.
 `publishProblems(draft, kept)`
 (`src/lib/publish.ts`) lists "Needs a fix" items linking to
 `edit?block=<id>`; Publish shows only when none. `blockProblems` names
@@ -2929,6 +2991,18 @@ counts and size buckets only, never page text, links, names or emails.
   in the file's top comment (Start selling step titles; Needs a fix for
   selling-off, holder-missing, sell-kind; payouts paused; can't check).
   Change it there when the owner answers.
+- Seen on the live selling screens (23 Dec 2026), and why the words are
+  as they are:
+  - A product's files list (Buildbase's `SellerFiles`) is the page's
+    whole file library, so one product lists another's file; only a
+    release is the product's own (`seriesFor`). The app can't filter that
+    list, so `productsTable.sheet.filesLead` and the Selling guide say it.
+  - The first product step is done only by a product on sale (published
+    or unlisted), so a page with drafts still reads "Add your first
+    product". Its body says a draft doesn't count; the title is one of
+    the owner's to change.
+  - A table's search hint must show whole in the search box: keep it no
+    longer than the products hint (the test checks the orders hint).
 
 ## @levuche/ui 0.12.0: what changed for the app
 

@@ -1,9 +1,14 @@
 'use client';
 
-import { SITE_FONTS } from '@levuche/ui';
+import { ownFontRefName, SITE_FONTS } from '@levuche/ui';
 import { createContext, useContext, useId, useState } from 'react';
 import { FontPicker } from '@/components/font-picker';
 import { catalogueFontOf } from '@/lib/design';
+import {
+  ownFontRef,
+  ownFontStack,
+  ownFontStackName,
+} from '@/lib/own-font-refs';
 import { FieldRow, describedBy, partIds, type ControlProps } from './parts';
 import { Segments } from './segments';
 
@@ -14,7 +19,10 @@ import { Segments } from './segments';
  */
 export type PageFontInfo = {
   used: readonly string[];
-  /** The page's own uploaded fonts, by name, for rich text (app#1151). */
+  /**
+   * The page's own uploaded fonts, by name: for rich text (app#1151), a
+   * section's own font and a text style's font.
+   */
   own?: readonly string[];
   /** The colour words sit on, for rich text's colour warnings. */
   fill?: string;
@@ -36,25 +44,40 @@ export const isSectionFontField = (
 
 /**
  * A section's saved font as a picker choice: a device font's list as its
- * id, a free font's `g:` reference as it is; anything else as none.
+ * id, a free font's `g:` reference as it is, one of the page's `own`
+ * uploaded fonts (saved as its list) as its name; anything else as none.
  */
-export function sectionFontChoice(value: unknown): string | null {
+export function sectionFontChoice(
+  value: unknown,
+  own: readonly string[] = []
+): string | null {
   if (typeof value !== 'string' || !value) return null;
   if (catalogueFontOf(value)) return value;
-  return SITE_FONTS.find((font) => font.stack === value)?.id ?? null;
-}
-
-/** What a section saves for a picker choice: a device font as its list. */
-export function sectionFontValue(choice: string | null): string | undefined {
-  if (!choice) return undefined;
-  if (catalogueFontOf(choice)) return choice;
-  return SITE_FONTS.find((font) => font.id === choice)?.stack;
+  const listed = SITE_FONTS.find((font) => font.stack === value)?.id;
+  if (listed) return listed;
+  const name = ownFontStackName(value);
+  return name && own.includes(name) ? name : null;
 }
 
 /**
- * A section's own font or heading font (app#1138), as the font picker:
- * device fonts and the free catalogue, with an empty choice that keeps the
- * page's font.
+ * What a section saves for a picker choice: a device font or one of the
+ * page's `own` fonts as its list.
+ */
+export function sectionFontValue(
+  choice: string | null,
+  own: readonly string[] = []
+): string | undefined {
+  if (!choice) return undefined;
+  if (catalogueFontOf(choice)) return choice;
+  const listed = SITE_FONTS.find((font) => font.id === choice)?.stack;
+  if (listed) return listed;
+  return own.includes(choice) ? ownFontStack(choice) : undefined;
+}
+
+/**
+ * A section's own font or heading font (app#1138), as the font picker: the
+ * page's own uploaded fonts, device fonts and the free catalogue, with an
+ * empty choice that keeps the page's font.
  */
 export function FontControl({
   field,
@@ -65,11 +88,13 @@ export function FontControl({
 }: ControlProps) {
   const id = useId();
   const page = useContext(PageFonts);
+  const own = page?.own ?? [];
   return (
     <FieldRow id={id} field={field} layout="stacked">
       <FontPicker
         label={field.label}
-        value={sectionFontChoice(value)}
+        value={sectionFontChoice(value, own)}
+        own={own}
         used={page?.used ?? []}
         emptyLabel={
           unsetLabel ??
@@ -79,7 +104,7 @@ export function FontControl({
         }
         disabled={disabled}
         describedBy={describedBy(id, field)}
-        onChange={(choice) => onChange(sectionFontValue(choice))}
+        onChange={(choice) => onChange(sectionFontValue(choice, own))}
       />
     </FieldRow>
   );
@@ -87,8 +112,9 @@ export function FontControl({
 
 /**
  * Whether a setting is a text style's font (ui#465, app#1142): the page's
- * heading or words font, a device font by its id, or a free font. Drawn
- * as TextStyleFontControl.
+ * heading or words font, a device font by its id, a free font, or one of
+ * the page's own uploaded fonts as "u:<name>". Drawn as
+ * TextStyleFontControl.
  */
 export const isTextStyleFontField = (field: ControlProps['field']) =>
   field.name === 'family' &&
@@ -102,15 +128,29 @@ export function textStyleFontKind(
 ): '' | 'heading' | 'text' | 'other' {
   if (value === 'heading' || value === 'text') return value;
   if (typeof value !== 'string' || !value) return '';
-  return catalogueFontOf(value) || SITE_FONTS.some((font) => font.id === value)
+  return catalogueFontOf(value) ||
+    SITE_FONTS.some((font) => font.id === value) ||
+    ownFontRefName(value)
     ? 'other'
     : '';
 }
 
+/** A text style's saved font as a picker choice: an own font as its name. */
+export const textStyleFontChoice = (value: unknown): string | null =>
+  typeof value === 'string' && value ? (ownFontRefName(value) ?? value) : null;
+
+/** What a text style saves for a picker choice: an own font as "u:<name>". */
+export const textStyleFontValue = (
+  choice: string | null,
+  own: readonly string[] = []
+): string | undefined =>
+  !choice ? undefined : own.includes(choice) ? ownFontRef(choice) : choice;
+
 /**
  * A text style's font (app#1142): as the words have it, the page's heading
- * or words font (which take the creator's uploaded fonts too), or another
- * font from the picker, device or free, which stops at the page's limit.
+ * or words font, or another font from the picker: one of the creator's
+ * uploaded fonts, a device font or a free one, which stops at the page's
+ * limit.
  */
 export function TextStyleFontControl({
   field,
@@ -120,6 +160,7 @@ export function TextStyleFontControl({
 }: ControlProps) {
   const id = useId();
   const page = useContext(PageFonts);
+  const own = page?.own ?? [];
   const kind = textStyleFontKind(value);
   const [another, setAnother] = useState(kind === 'other');
   const shown = kind === 'other' || (another && kind === '') ? 'other' : kind;
@@ -138,7 +179,11 @@ export function TextStyleFontControl({
               title: 'The page’s heading font',
             },
             { key: 'text', name: 'Words', title: 'The page’s font for words' },
-            { key: 'other', name: 'Another', title: 'A device or free font' },
+            {
+              key: 'other',
+              name: 'Another',
+              title: 'One of your fonts, a device font or a free font',
+            },
           ]}
           picked={shown}
           disabled={disabled}
@@ -151,10 +196,11 @@ export function TextStyleFontControl({
         {shown === 'other' ? (
           <FontPicker
             label={field.label}
-            value={kind === 'other' ? (value as string) : null}
+            value={kind === 'other' ? textStyleFontChoice(value) : null}
+            own={own}
             used={page?.used ?? []}
             disabled={disabled}
-            onChange={(choice) => onChange(choice ?? undefined)}
+            onChange={(choice) => onChange(textStyleFontValue(choice, own))}
           />
         ) : null}
       </div>

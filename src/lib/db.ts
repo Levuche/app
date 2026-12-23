@@ -1546,6 +1546,47 @@ export function siteStore(
     },
 
     /**
+     * What the Preview screen shows (src/lib/page-view.ts): the draft, the
+     * live version, or version `shown` when it's one that keeps its
+     * pictures (KEPT_VERSIONS, #1201), as it would go live again. `none`
+     * when nothing is live yet or there's no such version, `too-old` for a
+     * version whose pictures are cleared. Null for another's site.
+     */
+    async shown(
+      siteId: string,
+      shown: 'draft' | 'live' | number
+    ): Promise<
+      | null
+      | { kind: 'none' | 'too-old' }
+      | { kind: 'shown'; snapshot: SiteSnapshot; version: number | null }
+    > {
+      const site = await get(siteId);
+      if (!site || site.status === 'deleted') return null;
+      if (shown === 'draft') {
+        const snapshot = await readDraft(db, siteId);
+        return snapshot
+          ? { kind: 'shown', snapshot, version: null }
+          : { kind: 'none' };
+      }
+      const number = shown === 'live' ? site.liveVersion : shown;
+      if (number === null) return { kind: 'none' };
+      const row = await db
+        .prepare(
+          `SELECT v.snapshot, ${KEPT_VERSION_SQL} AS kept FROM versions v
+           WHERE v.site_id = ?1 AND v.number = ?2`
+        )
+        .bind(siteId, number)
+        .first<{ snapshot: string; kept: number }>();
+      if (!row) return { kind: 'none' };
+      if (!row.kept) return { kind: 'too-old' };
+      return {
+        kind: 'shown',
+        snapshot: JSON.parse(row.snapshot) as SiteSnapshot,
+        version: number,
+      };
+    },
+
+    /**
      * Makes an older (or newer) version the live one. The draft stays as it
      * is. False when there's no such version, it is too old to keep its
      * pictures (KEPT_VERSIONS, #1201), or the site can't change.

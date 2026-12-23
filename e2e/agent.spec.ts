@@ -311,6 +311,7 @@ test("an agent lists its tools and the creator's pages", async ({
       'list_fonts',
       'set_design',
       'upload_font',
+      'remove_font',
       'set_page_layout',
       'arrange_sections',
       'set_sharing',
