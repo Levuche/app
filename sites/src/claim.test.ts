@@ -265,6 +265,13 @@ test('the claim page: Free, no amount box, the hidden field, never kept', async 
     assert.equal(view.amount, undefined);
     assert.equal(bb.checkouts().length, 0);
 
+    // Never the box for the seller's emails (#279), even where buyers get
+    // it: nothing proves the email typed here is the claimer's.
+    const asked = await viewOf(
+      await serve(visit(at), claimEnv({ BUYER_EMAILS: 'on' }), renderer)
+    );
+    assert.equal('news' in asked, false);
+
     // The live page draws the section with its claim page's address.
     const live = await serve(
       visit('https://claimpage.levuche.page/'),

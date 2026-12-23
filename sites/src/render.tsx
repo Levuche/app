@@ -21,6 +21,8 @@ import {
   type PageDesign,
 } from '../../src/lib/design';
 import { pageTheme } from '../../src/lib/page-fonts';
+import { wordsForPage } from '../../src/lib/page-words';
+import { visitorWords } from '../../src/lib/visitor-words';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
 import {
@@ -96,7 +98,9 @@ function document({
   const imageType = image?.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
   const body = renderToStaticMarkup(
     <>
-      {inApp ? <OpenInBrowser inApp={inApp} url={url} /> : null}
+      {inApp ? (
+        <OpenInBrowser inApp={inApp} url={url} language={design.language} />
+      ) : null}
       {children}
     </>
   );
@@ -196,10 +200,14 @@ function document({
 function OpenInBrowser({
   inApp,
   url,
+  language,
 }: {
   inApp: Exclude<InApp, null>;
   url: string;
+  /** The page's language (#1335); Levuche's own pages have none: English. */
+  language?: string;
 }) {
+  const { openInBrowser, openHow } = visitorWords(language);
   return (
     <p
       data-open-in-browser
@@ -210,13 +218,12 @@ function OpenInBrowser({
           href={androidOpenUrl(url)}
           className="text-lv-link font-semibold underline underline-offset-4"
         >
-          Open in your browser
+          {openInBrowser}
         </a>
       ) : (
         <>
-          For the full page, tap <span aria-hidden="true">•••</span>
-          <span className="sr-only">the menu button</span> and choose Open in
-          browser.
+          {openHow.before} <span aria-hidden="true">•••</span>
+          <span className="sr-only">{openHow.menu}</span> {openHow.after}
         </>
       )}
     </p>
@@ -563,7 +570,7 @@ export const render: Renderer = {
       children: <Intro app={app} website={website} price={price} />,
     });
   },
-  page({
+  async page({
     site,
     page,
     snapshot,
@@ -643,6 +650,7 @@ export const render: Renderer = {
           })}
           frame={page.frame}
           theme={pageTheme(design, blocks)}
+          words={await wordsForPage(design)}
           layouts={page.layouts as PageLayouts}
           badge={
             example ? (
@@ -667,7 +675,7 @@ export const render: Renderer = {
       ),
     });
   },
-  policy({
+  async policy({
     site,
     policy,
     snapshot,
@@ -702,6 +710,7 @@ export const render: Renderer = {
         <PolicyView
           policy={policy}
           theme={designTheme(design)}
+          words={await wordsForPage(design)}
           pageName={siteName}
           home={`${site.base}/`}
           badge={
@@ -744,7 +753,7 @@ export const render: Renderer = {
     // The page's own Terms, Refund and Privacy policies: a written one at
     // its address on the page, else the link the creator pasted.
     const linked = legalLinks(snapshot.legal, isSafeHref);
-    const policyHref = (kind: 'terms' | 'refund' | 'privacy') => {
+    const policyHref = (kind: 'terms' | 'refund' | 'privacy' | 'shipping') => {
       const written = policies.find((one) => one.kind === kind);
       if (written) return `${site.base}/${written.slug}`;
       return linked.find((one) => one.kind === kind)?.href;
@@ -776,6 +785,10 @@ export const render: Renderer = {
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}
+          ship={view.ship}
+          shippingHref={policyHref('shipping')}
+          call={view.call}
+          news={view.news}
           home={`${site.base}/`}
           theme={designTheme(design)}
           footer={
@@ -811,6 +824,9 @@ export const render: Renderer = {
     link,
     consent,
     fileNote,
+    zone,
+    change,
+    callNote,
   }) {
     const home = snapshot?.pages.find((one) => one.path === '');
     const siteName = site
@@ -835,6 +851,9 @@ export const render: Renderer = {
           orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
           consent={consent}
           fileNote={fileNote}
+          zone={zone}
+          change={change}
+          callNote={callNote}
           contact={snapshot ? readSellerContact(snapshot.legal) : null}
           home={site ? `${site.base}/` : undefined}
           theme={snapshot ? designTheme(design) : undefined}

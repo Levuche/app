@@ -518,7 +518,9 @@ What an agent may do:
   picker in Levuche), on a page whose selling is visible. `list_products`
   and `get_product` read the workspace's downloads and free downloads
   (`FILE_TYPES`, one list a type, newest first), drafts included, each
-  with its `kind` (`download` or `free_download`).
+  with its `kind` (`download` or `free_download`). A release's file count is
+  read from the `files` Buildbase answers with; it takes `fileIds` but never
+  gives them back (#1039).
   `save_product` creates an item as a draft (`workspaces.items.create`:
   one variant, no stock limit, a fixed price, a buyer-chosen one in cents
   or free, checked with `priceTerms` so a page can show it): of type
@@ -562,9 +564,15 @@ Featured product, Product in a list or Free download, pick a product in
 it (a free one only in a Free download, never one limited to some
 countries, #365) and read the status; the creator does the rest in
 Levuche.
+The product tools draft, list and pick downloads only: a shipped product
+(#349) and its shipping rates are the creator's, in Levuche. An agent may
+draft a Shipping and returns policy (`create_policy` with kind `shipping`).
 A Tip jar (#361) an agent may add, never fill: the product tools draft and
 list downloads only, so `pick_product` refuses a Tip jar
 (`invalid_arguments`) and the creator picks its tip product in Levuche.
+A Booking section (#369) an agent may add and fill with the creator's own
+booking link; `pick_product` refuses it too, since a call is the creator's to
+pick, and once one is picked its price, length and link are refused.
 Fans' private messages with tips (`tip_messages`) are never read by any
 agent tool; `tips.test.ts` fails if a file under `src/lib/agent/` names the
 table or its store.

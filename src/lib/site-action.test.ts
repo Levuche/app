@@ -4,6 +4,7 @@
 // action's own refusal in WHO_CAN's words. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { emailFirst, GUEST_WORDS } from './guest.ts';
 import { meets, type Membership, type Need, WHO_CAN } from './permissions.ts';
 import {
   fromFirst,
@@ -217,4 +218,68 @@ test('the save limit is only asked of someone who may take the action', async ()
     message: WHO_CAN.edit,
   });
   assert.equal(asked, 0);
+});
+
+test('a guest is told to give an email first, and nothing is saved (#1275)', async () => {
+  // The guard as the dashboard binds it, for an owner who is a guest or not.
+  const guardFor = (guest: boolean) =>
+    guardWith(
+      async (workspaceId: string) => ({
+        workspaceId,
+        guest,
+        may: (need: Need) =>
+          meets({ role: 'admin', isOwner: true, permissions: [] }, need),
+      }),
+      { needsEmail: emailFirst }
+    );
+  let ran = 0;
+  const save = (guest: boolean, action: 'sell' | 'connectPayouts' | 'edit') =>
+    guardFor(guest)(
+      action,
+      { workspace: fromForm, refused: refusedAsMessage },
+      async (access, data: FormData): Promise<Saved> => {
+        ran += 1;
+        return { ok: true, message: `${access.workspaceId}${data}` };
+      }
+    )(form('a'));
+  // Seller details, a product's pick, the Seller terms: refused, not run.
+  for (const action of ['sell', 'connectPayouts'] as const)
+    assert.deepEqual(await save(true, action), {
+      ok: false,
+      message: GUEST_WORDS.selling,
+    });
+  assert.equal(ran, 0);
+  // A guest still edits their page, and an owner with an email still sells.
+  assert.equal((await save(true, 'edit')).ok, true);
+  assert.equal((await save(false, 'sell')).ok, true);
+  assert.equal(ran, 2);
+});
+
+test('an action that only reads can let a guest through (#1275)', async () => {
+  const read = guardWith(
+    async (workspaceId: string) => ({
+      workspaceId,
+      guest: true,
+      may: () => true,
+    }),
+    { needsEmail: emailFirst }
+  )(
+    'sell',
+    { workspace: fromFirst, refused: (error) => error, guest: 'may' },
+    async (access, workspaceId: string): Promise<string> =>
+      access.workspaceId === workspaceId ? 'read' : 'wrong page'
+  );
+  assert.equal(await read('a'), 'read');
+});
+
+test('someone whose role can’t sell hears that, not about an email (#1275)', async () => {
+  const save = guardWith(async () => ({ guest: true, may: () => false }), {
+    needsEmail: emailFirst,
+  })(
+    'sell',
+    { workspace: fromFirst, refused: (error) => error },
+    async (access, workspaceId: string): Promise<string> =>
+      `saved ${access.guest} ${workspaceId}`
+  );
+  assert.equal(await save('a'), WHO_CAN.sell);
 });

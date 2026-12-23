@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  emailFirst,
   GUEST_NAME,
+  GUEST_WORDS,
   isGuest,
   isGuestGrant,
   newestOwnPage,
@@ -9,6 +11,7 @@ import {
   shownEmail,
   shownName,
 } from './guest.ts';
+import { ACTIONS, type Action } from './permissions.ts';
 
 test('only isAnonymous true is a guest', () => {
   assert.equal(isGuest({ isAnonymous: true }), true);
@@ -66,4 +69,15 @@ test("an agent's sign-in is a guest's by isAnonymous or the placeholder", () => 
   assert.equal(isGuestGrant({ isAnonymous: 'true', email: 7 }), false);
   assert.equal(isGuestGrant({}), false);
   assert.equal(isGuestGrant(null), false);
+});
+
+test('a guest gives an email before anything that sets up selling (#1275)', () => {
+  const waits = (Object.keys(ACTIONS) as Action[]).filter(
+    (action) => emailFirst({ guest: true }, action) !== null
+  );
+  assert.deepEqual(waits.sort(), ['connectPayouts', 'sell']);
+  assert.equal(emailFirst({ guest: true }, 'sell'), GUEST_WORDS.selling);
+  // Someone with an email is never asked for one, whatever the action.
+  for (const action of Object.keys(ACTIONS) as Action[])
+    assert.equal(emailFirst({ guest: false }, action), null, action);
 });

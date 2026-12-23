@@ -95,19 +95,23 @@ test('@deployed search engines may read a live page, and get its sitemap (#683)'
     request.get(at, { headers: SITES_ACCESS_HEADERS });
   const live = await get(address);
   expect(live.status()).toBe(200);
-  // Test hosts, and a page its creator hides from search, say noindex.
   const listed =
     !/<meta name="robots" content="noindex"/.test(await live.text()) &&
     !live.headers()['x-robots-tag']?.includes('noindex');
-  if (TARGET === 'production') expect(listed).toBe(true);
+  // Only levuche.page is for search engines: dev and a local run keep
+  // every page out, in the page itself and in robots.txt.
+  expect(listed).toBe(TARGET === 'production');
 
   const robots = await get(`${address}/robots.txt`);
   expect(robots.status()).toBe(200);
   const rules = await robots.text();
+  if (!listed) {
+    expect(rules).toMatch(/^Disallow: \/$/m);
+    return;
+  }
   expect(rules).toMatch(/^Allow: \/$/m);
   expect(rules).not.toMatch(/^Disallow: \/$/m);
   const sitemap = /^Sitemap: (\S+)$/m.exec(rules)?.[1];
-  if (!listed) return;
   expect(sitemap).toBeTruthy();
   const map = await get(sitemap!);
   expect(map.status()).toBe(200);

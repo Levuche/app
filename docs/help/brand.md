@@ -128,6 +128,12 @@ Choose the language your words are in under **Page language**, at the top of
 the Fonts group. Screen readers then read the page in that language, and the
 font picker and warnings know which letters you need.
 
+The words Levuche writes for you, like a form's button, its messages and the
+foot of your page, change to that language too, in Hindi, Spanish, German,
+French and Portuguese. In other languages they stay in English. Words you
+typed yourself never change, and the pages where people pay are in English
+for now.
+
 If a free font you picked doesn't have the letters of your page's language,
 a line under it says so, and those words show in another font.
 

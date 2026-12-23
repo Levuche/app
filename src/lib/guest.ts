@@ -1,5 +1,6 @@
 // Guests (#1108): people who tapped Continue as guest on Buildbase's sign-in
 // and design a page before they give an email. Server and browser alike.
+import type { Action } from './permissions.ts';
 
 /** What Buildbase gives a guest for an email: a placeholder, never shown. */
 export const GUEST_EMAIL_DOMAIN = 'anonymous.invalid';
@@ -24,7 +25,33 @@ export const GUEST_WORDS = {
   affiliates: 'Save your page with an email to join.',
   /** Refused to an agent sign-in made as a guest (#1108). */
   agents: 'Save your page first, then connect an agent.',
+  /** Refused to a guest who changes anything about selling (#1275). */
+  selling: 'Add your email first, then set up selling.',
 } as const;
+
+/**
+ * What a guest may not do on their page until they give an email, by
+ * permissions.ts's action, with what they're told (#1275): everything that
+ * sets up selling or puts something on sale. Buying has its own email step
+ * (buyNeedsEmail in guest-upgrade.ts), so it isn't here.
+ */
+const EMAIL_FIRST: Readonly<Partial<Record<Action, string>>> = {
+  sell: GUEST_WORDS.selling,
+  connectPayouts: GUEST_WORDS.selling,
+};
+
+/**
+ * Why this person can't take `action` before they give an email, or null
+ * when they can. `guest` is Buildbase's profile for this request (getSite),
+ * never anything the browser sent. Whether their role lets them is asked
+ * apart (permissions.ts).
+ */
+export function emailFirst(
+  access: { guest: boolean },
+  action: Action
+): string | null {
+  return access.guest === true ? (EMAIL_FIRST[action] ?? null) : null;
+}
 
 interface Person {
   isAnonymous?: boolean | null;

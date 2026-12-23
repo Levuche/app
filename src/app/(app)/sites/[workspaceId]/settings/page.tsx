@@ -37,6 +37,7 @@ import { domainState } from '@/lib/domains';
 import { domainOffer, domainsAreOpen } from '@/lib/site-domain';
 import { priceWords } from '@/lib/billing';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
+import { sellingVisible } from '@/lib/selling/switches';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { badgeOutcome, badgeShown } from '@/lib/badge';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
@@ -336,7 +337,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   });
   const pages: PageCard[] = [
     ...written
-      .filter((one) => one.kind === 'other')
+      .filter((one) => one.kind === 'other' || one.kind === 'shipping')
       .map((one) => ({ written: writtenCard(one) })),
     ...(saved.custom ?? []).map((link) => ({ link })),
   ];
@@ -569,6 +570,10 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   }
                   kinds={kinds}
                   pages={pages}
+                  shipping={
+                    sellingVisible(site, process.env) &&
+                    !written.some((one) => one.kind === 'shipping')
+                  }
                 />
               </SettingRow>
 
@@ -598,6 +603,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   showBadge={site.showBadge}
                   shown={badge}
                   canBuy={allows('buy')}
+                  guest={access.guest}
                   inspired={inspired}
                 />
               </SettingRow>

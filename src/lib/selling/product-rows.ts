@@ -7,8 +7,15 @@
  * runner loads it.
  */
 import type { DraftLike } from './gates.ts';
+import { CALL_TYPE } from './calls.ts';
 import { sellingSections } from './gates.ts';
-import { livePriceWords, readLivePrice } from './price-terms.ts';
+import {
+  livePriceWords,
+  type PriceInWords,
+  priceWords,
+  readLivePrice,
+} from './price-terms.ts';
+import { choicesOf, choicesText, isShipped } from './shipped.ts';
 import { itemSellOf } from './products.ts';
 import {
   matchesSearch,
@@ -22,14 +29,16 @@ import {
 
 /**
  * The kind of product an item type is, for the words of its sheet (#1280):
- * a free download, a tip or (any other) a download. Each kind has its own
- * sections on the page.
+ * a free download, a tip, something shipped (#349), a call (#369) or (any
+ * other) a download. Each kind has its own sections on the page.
  */
-export type ProductKind = 'download' | 'free' | 'tip';
+export type ProductKind = 'download' | 'free' | 'tip' | 'shipped' | 'call';
 
 export function productKind(typeKey: string | undefined): ProductKind {
   if (typeKey === 'free-download') return 'free';
   if (typeKey === 'tip') return 'tip';
+  if (isShipped(typeKey)) return 'shipped';
+  if (typeKey === CALL_TYPE) return 'call';
   return 'download';
 }
 
@@ -79,6 +88,19 @@ const firstPrice = (item: Record<string, unknown>): unknown => {
   return null;
 };
 
+/** An item's variants with every price it still sells at, for choicesOf. */
+const allPrices = (item: Record<string, unknown>) => ({
+  variants: (Array.isArray(item.variants) ? item.variants : [])
+    .filter(isRecord)
+    .map((variant) => ({
+      id: String(variant.id ?? ''),
+      prices: (Array.isArray(variant.prices) ? variant.prices : [])
+        .filter(isRecord)
+        .filter((one) => one.retired !== true)
+        .map(readLivePrice),
+    })),
+});
+
 /**
  * The section names of the draft that pick each item, by item id: what
  * "On your page" says. A section with no product picked names none.
@@ -114,6 +136,21 @@ export function soldByItem(
 }
 
 /**
+ * Whether the products are still on their way: until the first answer, no
+ * "No products yet" (#1280). Buildbase's hook isn't `loading` yet while its
+ * session loads, and has no products and no error either, so a list that
+ * never started loading is a wait too, not an empty one.
+ */
+export const productsWaiting = (read: {
+  loading: boolean;
+  /** Whether it has been loading at least once. */
+  started: boolean;
+  error: unknown;
+  count: number;
+}): boolean =>
+  read.count === 0 && !read.error && (read.loading || !read.started);
+
+/**
  * The table's rows, in Buildbase's order. `sold` is null when the sales
  * figures didn't load: then every row says it doesn't know, never 0.
  */
@@ -126,7 +163,7 @@ export function productRows(
   }: {
     onPage: Readonly<Record<string, readonly PageSection[]>>;
     sold: Readonly<Record<string, number>> | null;
-    words: { payWhatYouWant: (least: string) => string; free: string };
+    words: PriceInWords;
   }
 ): ProductRow[] {
   return items.flatMap((item) => {
@@ -134,6 +171,11 @@ export function productRows(
     const id = item._id;
     const price = firstPrice(item);
     const live = price ? readLivePrice(price) : null;
+    // A shipped product's sizes may differ in price (#349): "From $12.00".
+    const choices =
+      live && isShipped(item.typeKey)
+        ? choicesText(choicesOf(allPrices(item), live.currency))
+        : '';
     return [
       {
         id,
@@ -144,7 +186,16 @@ export function productRows(
           live && live.currency && (live.amount !== null || live.mode)
             ? live.mode === 'free'
               ? words.free
-              : livePriceWords(live, words)
+              : choices
+                ? priceWords(
+                    {
+                      amount: live.amount ?? 0,
+                      currency: live.currency,
+                      choices,
+                    },
+                    words
+                  )
+                : livePriceWords(live, words)
             : '',
         amount: live
           ? live.mode === 'free'

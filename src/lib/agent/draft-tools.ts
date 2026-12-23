@@ -24,6 +24,7 @@ import {
   emptyHides,
   isEditorBlock,
   isSellingBlock,
+  sellsHere,
   keepsEmpty,
   isPlayerBlock,
   LINK_BLOCKS,
@@ -342,7 +343,7 @@ function sectionAnswer(block: Block) {
     // a picked product isn't a sale: only the selling checks know whether
     // it sells, so with one picked the answer says so and names the tool
     // that reads them, never `on_sale: true` (#1039).
-    ...(isSellingBlock(block.type)
+    ...(sellsHere(block)
       ? sellOf(block.props) === undefined
         ? { on_sale: false }
         : { product_picked: true, sale: PICKED_NOT_CHECKED }

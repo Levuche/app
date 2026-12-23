@@ -4,6 +4,7 @@
 // never here. These helpers take no Buildbase client, so they can be tested
 // on their own; src/lib/sites.ts and the publish actions call Buildbase.
 import type { IAddOnOffer, IWorkspace } from '@buildbase/sdk';
+import { minorDigits } from './currency.ts';
 
 /** Buy (owner and admins) and receipts (owner and admins): permissions.ts. */
 export { BILLING_MANAGE, BILLING_VIEW } from './permissions.ts';
@@ -70,24 +71,25 @@ export function addOnOffer(offers: readonly IAddOnOffer[], feature: string) {
 export const siteOffer = (offers: readonly IAddOnOffer[]) =>
   addOnOffer(offers, SITE_FEATURE);
 
-/** A price in a currency's smallest unit (cents), as people read it. */
+/**
+ * A price in a currency's smallest unit (cents), as people read it, with
+ * the digits it's charged in (currency.ts, #1216).
+ */
 export function formatPrice(price: { amount: number; currency: string }) {
   const currency = price.currency.toUpperCase();
+  const digits = minorDigits(currency);
+  const amount = price.amount / 10 ** digits;
+  // "$9", not "$9.00", when the price is whole; "$12.50" stays as it is.
+  const shown = Number.isInteger(amount) ? 0 : digits;
   try {
-    const format = new Intl.NumberFormat('en', { style: 'currency', currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    const amount = price.amount / 10 ** digits;
-    // "$9", not "$9.00", when the price is whole; "$12.50" stays as it is.
-    return Number.isInteger(amount)
-      ? new Intl.NumberFormat('en', {
-          style: 'currency',
-          currency,
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 0,
-        }).format(amount)
-      : format.format(amount);
+    return new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: shown,
+      maximumFractionDigits: shown,
+    }).format(amount);
   } catch {
-    return `${(price.amount / 100).toFixed(2)} ${currency}`;
+    return `${amount.toFixed(digits)} ${currency}`;
   }
 }
 
@@ -96,16 +98,7 @@ export function formatPrice(price: { amount: number; currency: string }) {
  * 900 yen. Two decimals when the currency isn't known.
  */
 export function priceValue(price: { amount: number; currency: string }) {
-  try {
-    const format = new Intl.NumberFormat('en', {
-      style: 'currency',
-      currency: price.currency.toUpperCase(),
-    });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return price.amount / 10 ** digits;
-  } catch {
-    return price.amount / 100;
-  }
+  return price.amount / 10 ** minorDigits(price.currency);
 }
 
 /** Why an add-on can't be bought now, in words for the creator. */

@@ -3090,6 +3090,115 @@ test('a product in a list sells like a featured product: buy link, page and chec
   }
 });
 
+test('the box for the seller’s emails (#279): off unless switched on, unticked is a no, and a tick is kept by order only', async () => {
+  const { site, blockId } = await sellingSite('buyasks');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  const on = { ...buyEnv(), BUYER_EMAILS: 'on' };
+  const order = (id: string) => {
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: id },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_news',
+        token: 'tok',
+      },
+    });
+  };
+  const kept = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT * FROM buyer_consents WHERE site_id = ?1 AND kind = 'seller-news'`
+      )
+        .bind(site.id)
+        .all<Record<string, string>>()
+    ).results;
+  const asha = { name: 'Asha', email: 'asha@example.com' };
+  const pressed = (fields: Record<string, string>, worker: SitesEnv) =>
+    press(at, fields, undefined, undefined, undefined, worker);
+  const at = `https://buyasks.levuche.page/buy/${blockId}`;
+  const drawn = async (worker: SitesEnv) =>
+    (await buyView(await serve(buyer(at), worker, renderer))) as {
+      news?: boolean;
+    };
+  try {
+    // Off (production until the owner turns it on): no box, and a tick
+    // posted anyway keeps nothing.
+    assert.equal((await drawn(buyEnv())).news, undefined);
+    assert.equal((await drawn({ ...on, BUYER_EMAILS: 'yes' })).news, undefined);
+    order('a'.repeat(24));
+    assert.equal(
+      (await pressed({ ...asha, newsConsent: 'yes' }, buyEnv())).status,
+      303
+    );
+    assert.deepEqual(await kept(), []);
+
+    // On: the box shows. Left empty, or with any other value, it's a no.
+    assert.equal((await drawn(on)).news, true);
+    order('b'.repeat(24));
+    assert.equal((await pressed(asha, on)).status, 303);
+    order('c'.repeat(24));
+    await pressed({ ...asha, newsConsent: 'on' }, on);
+    // A tick on a form drawn again, or on a checkout that didn't start.
+    await pressed({ name: 'Asha', email: 'nope', newsConsent: 'yes' }, on);
+    bb.now.checkout = () => ({
+      status: 409,
+      body: { code: 'SELLER_CANNOT_SELL' },
+    });
+    await pressed({ ...asha, newsConsent: 'yes' }, on);
+    assert.deepEqual(await kept(), []);
+
+    // Ticked: kept by order, with the words' version and no buyer details;
+    // Buildbase is told nothing about it.
+    order('d'.repeat(24));
+    assert.equal(
+      (await pressed({ ...asha, newsConsent: 'yes' }, on)).status,
+      303
+    );
+    const [row, ...more] = await kept();
+    assert.equal(more.length, 0);
+    assert.equal(row.order_id, 'd'.repeat(24));
+    assert.equal(row.block_id, blockId);
+    assert.equal(row.wording_version, '1');
+    assert.doesNotMatch(JSON.stringify(row), /asha/i);
+    assert.doesNotMatch(
+      JSON.stringify(bb.checkouts().at(-1)?.body),
+      /news|consent/i
+    );
+
+    // A yes that can't be kept never stops the sale.
+    const error = console.error;
+    const logged: string[] = [];
+    console.error = (...args: unknown[]) => void logged.push(args.join(' '));
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        const value = Reflect.get(target, key) as unknown;
+        if (key === 'prepare')
+          return (sql: string) => {
+            if (sql.includes('INTO buyer_consents'))
+              throw new TypeError('down');
+            return target.prepare(sql);
+          };
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    order('e'.repeat(24));
+    const through = await pressed(
+      { ...asha, newsConsent: 'yes' },
+      { ...on, DB }
+    ).finally(() => {
+      console.error = error;
+    });
+    assert.equal(through.status, 303);
+    assert.equal((await kept()).length, 1);
+    assert.ok(logged.some((line) => line.includes('was not kept (TypeError)')));
+    assert.ok(logged.every((line) => !line.includes('asha')));
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
 test('a tip (#361): ?amount= only prefills, the press checks it again, and the message is kept once the checkout starts', async () => {
   const { site, blockId } = await tipSite('buytip');
   const bb = standInBuildbase();

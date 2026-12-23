@@ -1,9 +1,11 @@
 'use client';
 
+import { useItemTypes } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BagIcon,
+  CalendarIcon,
   CardIcon,
   ChartIcon,
   BulletListIcon,
@@ -11,6 +13,7 @@ import {
   LockIcon,
   PagesIcon,
   StoreIcon,
+  TruckIcon,
   UserIcon,
 } from '@/components/app-icons';
 import { SubMenu } from '@/components/app-ui/sub-menu';
@@ -19,6 +22,8 @@ import {
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
+import { SHIPPED_TYPE } from '@/lib/selling/shipped';
+import { CALL_TYPE } from '@/lib/selling/calls';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const AREA = CREATOR_SELLING_WORDS.area;
@@ -27,11 +32,13 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   overview: <ChartIcon />,
   products: <StoreIcon />,
   orders: <BagIcon />,
+  bookings: <CalendarIcon />,
   payouts: <CardIcon />,
   documents: <PagesIcon />,
   details: <UserIcon />,
   bank: <LockIcon />,
   tax: <BulletListIcon />,
+  shipping: <TruckIcon />,
   setup: <CheckIcon />,
 };
 
@@ -39,26 +46,46 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
 const GROUPS: { title: string; tabs: SellingTab[] }[] = [
   {
     title: AREA.groups.selling,
-    tabs: ['overview', 'products', 'orders', 'payouts', 'documents'],
+    tabs: [
+      'overview',
+      'products',
+      'orders',
+      'bookings',
+      'payouts',
+      'documents',
+    ],
   },
-  { title: AREA.groups.setUp, tabs: ['setup', 'details', 'bank', 'tax'] },
+  {
+    title: AREA.groups.setUp,
+    tabs: ['setup', 'details', 'bank', 'tax', 'shipping'],
+  },
 ];
 
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
- * smaller screens. The screen open now is lit.
+ * smaller screens. The screen open now is lit. Shipping (#349) and Bookings
+ * (#372) show only where pages can sell them, once Buildbase has the type,
+ * as New shipped product and New call do.
  */
 export function SellingMenu({ workspaceId }: { workspaceId: string }) {
   const current = sellingTabAt(usePathname() ?? '');
+  const { itemTypes } = useItemTypes();
+  const ships =
+    current === 'shipping' || itemTypes.some((one) => one.key === SHIPPED_TYPE);
+  const calls =
+    current === 'bookings' || itemTypes.some((one) => one.key === CALL_TYPE);
   const groups = GROUPS.map((group) => ({
     title: group.title,
-    items: group.tabs.map((tab) => ({
-      key: tab,
-      label: AREA.screens[tab].name,
-      href: sellingTabPath(workspaceId, tab),
-      icon: ICONS[tab],
-    })),
+    items: group.tabs
+      .filter((tab) => tab !== 'shipping' || ships)
+      .filter((tab) => tab !== 'bookings' || calls)
+      .map((tab) => ({
+        key: tab,
+        label: AREA.screens[tab].name,
+        href: sellingTabPath(workspaceId, tab),
+        icon: ICONS[tab],
+      })),
   }));
   return (
     <>

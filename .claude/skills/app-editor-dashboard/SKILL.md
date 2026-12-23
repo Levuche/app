@@ -199,7 +199,13 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   and Save my page in place of Sign out (`guest-banner.tsx`,
   `account-menu.tsx`); a new screen that names the person uses
   `shownName`/`shownEmail`, and a new way to buy keeps the email step
-  first. The creator guide is docs/help/guest.md.
+  first. The creator guide is docs/help/guest.md. Selling waits for the
+  email too (#1275): `siteAction('sell' | 'connectPayouts', …)` refuses a
+  guest with `GUEST_WORDS.selling` (`emailFirst` in `src/lib/guest.ts`), and
+  the sale-card route asks the same. A `sell` action that only reads passes
+  `guest: 'may'`; a selling form takes `saveFirst` (`savePageHref`) and
+  turns its fields off. A new action that waits for an email is one line in
+  `EMAIL_FIRST`.
 - On a phone (below `sm`) the account button is a person mark (`UserIcon`)
   with the name kept for screen readers (`max-sm:sr-only`), and the
   header's right side is `shrink-0`: a name beside the switcher overlapped
@@ -968,6 +974,11 @@ so Home still draws when stats can't be read.
   (`SellerProducts`, `sell`), Files buyers download (`DownloadFiles`,
   `sell`, see below) and Orders and refunds (`SellerOrders`, `sell`), from
   `selling/seller-screens.tsx`; Buildbase checks each again),
+  Selling > Bookings (#372, `selling/bookings/page.tsx`): Buildbase's
+  `SellerBookings` in `SellerCalls`, with our line over it for overbooked
+  ones still to come, then the private calendar address (`setBookingFeed`,
+  `sell`, refuses an agent's token). Its menu row shows only once Buildbase
+  has the `call` type,
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -1634,6 +1645,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `retired-sections.test.ts` keeps `EVER_SAVED`, every type ever saved, and
   fails when one loses its panel; add a new type there when it's first
   offered. ui must keep drawing a retired type too.
+- **An amount's digits come from `minorDigits` in `src/lib/currency.ts`**
+  (#1216), never from `Intl`: `Intl` shows COP, HUF and IDR with no
+  decimals, Stripe charges them in hundredths. `formatPrice`, `priceValue`,
+  the amount box and tip presets all use it, and `currency.test.ts` holds it
+  to `@levuche/ui`'s table for every currency Buildbase prices in.
+  Buildbase's own product form still reads those three with `Intl` (SDK
+  1.21.0), so a price typed there can be saved a hundred times too small.
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (46 on 18 Dec
   2026, #1193; count the list, not this number; in panel order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
@@ -1674,6 +1692,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   name, line ("One product with a Buy button", PackLockFlow) and group
   label come from `src/lib/selling-copy.ts` (below). The kill switch never
   hides them; it only stops orders.
+  Booking (`booking-card`, #369) is not in `SELLING_BLOCKS`: it is a free
+  card with a link that sells once a `call` is picked
+  (`LINK_OR_SELL_BLOCKS`). Ask `sellsHere(block)`, not `isSellingBlock(type)`,
+  wherever the section's props are at hand, and `takesProduct(type)` for "can a
+  product be picked here". `CallPanel` shows its picker above the settings,
+  and nothing when there's no call to pick or make; `panelSettings` hides the
+  price, length and link the call brings. `new-call.tsx` is the first step of
+  New call: the creator picks the time zone, then `ItemEditor` opens on the
+  draft made with `newCallTimes`.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
@@ -1706,7 +1733,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   with `perBuyerLimit: 1` after each create or save (`withFreeLimit`,
   `useSaveItem`; docs/SELLING.md, #1279); one made before gets it on its
   next Save. The table shows only loading rows before its first answer:
-  `TablePagination loading` hides "No products" under them (#1280). Selling > Orders shows a fan's
+  `TablePagination loading` hides "No products" under them (#1280), and a
+  list that hasn't started loading yet is a wait too (`productsWaiting`):
+  Buildbase's hooks aren't `loading` while their session loads. Selling > Orders shows a fan's
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
@@ -2657,6 +2686,18 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nothing is loaded, no hidden `sellingSeen`, no lines, no summary, and the
   button keeps its word. The e2e test `selling-gates.spec.ts` guards it,
   with the stand-in's `/e2e/reads` showing no seller or item read.
+- Shipped products (#349, `src/lib/selling/shipped.ts`): Buildbase type
+  `physical` in Featured product and Product in a list, fixed prices only.
+  A press keeps every variant's price (`SaleCard.choices`), so
+  `choices-changed` holds a page whose sizes changed since, and
+  `shipping-missing` one no rate can send. `loadSellingContext` reads
+  `context.shipping` (the type's countries and the creator's rates) only
+  when something on the page ships, and then `policies-missing` asks for the
+  Shipping and returns policy too (`AddShipping` in `policy-cards.tsx`,
+  `data-policy-shipping`). Selling > Shipping (`selling/shipping/`) and New
+  shipped product show only once the owner has made the type in Buildbase.
+  Never work out reach anywhere but `rateReach`/`shippingOptions`: a buyer
+  can pick only a country every rate covers. e2e: `shipped.spec.ts`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`

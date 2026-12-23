@@ -112,8 +112,9 @@ exchange and cookie as anyone.
    already has an account (`email_unavailable`). The sheet then offers
    **Sign in and keep this page**: the guest's session writes a one-time
    move ticket (30 minutes, its secret in the httpOnly `lv-move` cookie,
-   only its SHA-256 in D1), signs out and opens sign-in. `/move` takes the
-   ticket once as the real account and moves the page into a new
+   only its SHA-256 in D1), signs out and opens sign-in, with the address
+   they typed filled in (`signIn('/move', { loginHint })`, #1126). `/move`
+   takes the ticket once as the real account and moves the page into a new
    workspace of theirs, address and all (#1112, `src/lib/move-ticket.ts`).
 5. **Removed when idle.** Buildbase removes a guest who never gave an
    email after 30 idle days and sends `user.deleted` (`by: guest_expired`)
