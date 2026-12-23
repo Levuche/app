@@ -1,0 +1,170 @@
+name: Trial deploy shape
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: >-
+          Branch to put on the dev app (run from dev only; empty deploys dev
+          itself)
+        required: false
+        default: ''
+  push:
+    branches: [ci/trial-deploy-shape]
+
+permissions:
+  contents: read
+
+jobs:
+  # Deploys only a commit whose CI passed: the jobs below need this one, and
+  # hold no machine until it's done. A newer push cancels it, so merges close
+  # together end in one deploy, of the newest commit. If CI failed, "Re-run
+  # failed jobs" on this run tests again, then deploys.
+  ci:
+    name: CI
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.branch) }}
+    uses: ./.github/workflows/ci.yml
+    # The most ci.yml's jobs may ask for. Each still gets only its own: just
+    # the job for docs/ branches writes, and it never runs from here.
+    permissions:
+      actions: read
+      contents: write
+
+  # A newer push cancels the job above, but one that lands just as the tests
+  # pass, or an old push's run started again, would still deploy an older
+  # commit over a newer one. Here and not in the deploy jobs: a job that
+  # joins their queue cancels the one waiting in it, so an older run must
+  # never join it. If GitHub doesn't answer, the push deploys, as it always
+  # did.
+  newest:
+    name: Still the newest push
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      newest: ${{ steps.newest.outputs.newest }}
+    steps:
+      - name: Check this is still the newest push
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha || true)
+            if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+              newest=false
+              echo "::notice::$GITHUB_REF_NAME has moved on to $head, whose own run deploys it, so $GITHUB_SHA is not deployed. To deploy the branch now, use Run workflow."
+            fi
+          fi
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+
+  # Another branch on the dev app (a run by hand): that branch was tested by
+  # its pull request, so this waits for that run and stops the deploy if it
+  # failed or was cancelled. If a rerun of CI passes, rerun this workflow's
+  # failed jobs.
+  branch-ci:
+    name: Wait for the branch's CI
+    if: github.event_name == 'workflow_dispatch' && inputs.branch
+    runs-on: ubuntu-24.04
+    # Longer than CI's end-to-end limit (ci.yml), so this waits out a full run.
+    timeout-minutes: 75
+    concurrency:
+      group: branch-on-dev-app
+      cancel-in-progress: true
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      # The commit to deploy: the head of the branch asked for, on a run
+      # from dev.
+      - name: Pick the commit
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/dev ]; then
+            echo "::error::Only a run from dev can put another branch on the dev app. Production deploys main only."
+            exit 1
+          fi
+          if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/$(jq -rn --arg b "$BRANCH" '$b|@uri')" --jq .commit.sha); then
+            echo "::error::No branch called $BRANCH."
+            exit 1
+          fi
+          echo "Putting $BRANCH ($sha) on the dev app."
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # Only CI runs for this branch count: the same commit can also run CI
+      # on another branch (one made from it), and the newest of those must
+      # not decide this deploy.
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          BRANCH: ${{ inputs.branch }}
+          EVENTS: push workflow_dispatch pull_request
+        run: |
+          for i in $(seq 1 280); do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=50" \
+              --jq '[.workflow_runs[] | select(.head_branch == $ENV.BRANCH) | select(.event as $e | $ENV.EVENTS | split(" ") | index($e))] | sort_by(.created_at) | last // empty | "\(.status) \(.conclusion) \(.html_url)"')
+            if [ -z "$run" ]; then
+              if [ "$i" -gt 12 ]; then
+                echo "::error::No CI run for $SHA. Start one (Actions > CI > Run workflow on this branch), then rerun this deploy."
+                exit 1
+              fi
+            else
+              read -r status conclusion url <<<"$run"
+              echo "CI: $status $conclusion $url"
+              if [ "$status" = "completed" ]; then
+                if [ "$conclusion" = "success" ]; then exit 0; fi
+                echo "::error::CI did not pass on $SHA ($conclusion): $url. Nothing was deployed."
+                exit 1
+              fi
+            fi
+            sleep 15
+          done
+          echo "::error::CI on $SHA took too long. Rerun this deploy once it passes."
+          exit 1
+
+  deploy-dev:
+    name: Deploy the dev app
+    needs: [newest, branch-ci]
+    # One of the two passed (the other was skipped).
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/ci/trial-deploy-shape'
+      && (needs.newest.outputs.newest == 'true' || needs.branch-ci.result == 'success') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo trial
+
+  deploy:
+    name: Deploy app.levuche.com
+    needs: newest
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.newest.outputs.newest == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo trial
+
+  help-docs-dev:
+    name: Copy the help guides to the dev docs
+    needs: deploy-dev
+    # Dev's own guides only: another branch on the dev app leaves them be.
+    if: >-
+      ${{ !cancelled() && needs.deploy-dev.result == 'success'
+      && !(github.event_name == 'workflow_dispatch' && inputs.branch) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo trial
+
+  help-docs:
+    name: Copy the help guides to the docs
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo trial
+
