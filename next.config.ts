@@ -9,6 +9,7 @@ import {
 import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
 import { CATALOGUE_FONT_ORIGIN } from './src/lib/font-origin.ts';
 import { EDITOR_PLAYER_ORIGINS } from './src/lib/editor-players.ts';
+import { previewOrigin } from './src/lib/preview-link.ts';
 import { privatePageHeaderRules } from './src/lib/private-paths.ts';
 import {
   NEW_RELIC_CONNECT_ORIGINS,
@@ -128,7 +129,10 @@ const contentSecurityPolicy = [
   `frame-src 'self' ${EDITOR_PLAYER_ORIGINS.join(' ')} ${stripe.frame}`,
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  // The Preview button posts to the app, which answers with a redirect to
+  // the page's preview link on the sites Worker. A browser holds that
+  // redirect to this list too, so without its host the new tab stays blank.
+  `form-action 'self' ${new URL(previewOrigin()).origin}`,
   "frame-ancestors 'none'",
   // Where browsers report what the policy blocks (src/app/api/csp-report).
   // report-to is the current way; report-uri is for browsers without it.

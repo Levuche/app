@@ -88,6 +88,57 @@ test('Preview beside Publish opens the draft at a preview link, made once for a 
   expect(previewCode(id)).toBe(code);
 });
 
+test('the app’s security policy lets the Preview button go on to the preview', async ({
+  request,
+}) => {
+  // Only app.levuche.com enforces it, so a missing host shows nowhere else:
+  // there, the button's new tab stays blank.
+  const headers = (await request.get(APP)).headers();
+  const policy =
+    headers['content-security-policy'] ??
+    headers['content-security-policy-report-only'] ??
+    '';
+  const allowed = /form-action ([^;]+)/.exec(policy)?.[1].split(' ');
+  expect(allowed).toEqual(["'self'", new URL(SITES).origin]);
+});
+
+test('a tap that changes the page changes the preview too, with a way to start over', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Tap to change');
+  // The name shows until "baker" is on, as a creator sets in the editor.
+  sql(
+    `UPDATE blocks SET props = json_set(props, '$.showWhen', json('{"state":"baker","show":"before"}'))
+     WHERE type = 'creator-header' AND page_id IN (
+       SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id
+       WHERE s.workspace_id = '${id}')`
+  );
+  await page.goto(`${APP}/sites/${id}/edit`);
+  const tab = await opened(page, () =>
+    page.getByRole('button', { name: 'Preview (opens in a new tab)' }).click()
+  );
+  const address = tab.url();
+  const header = tab.locator('[data-block="creator-header"]');
+  const startOver = tab.getByRole('link', {
+    name: 'Start over as a new visitor',
+  });
+  await expect(header).toBeVisible();
+  await expect(startOver).toHaveCount(0);
+
+  await tab.goto(`${address}?state=baker`);
+  expect(tab.url()).toBe(address);
+  await expect(header).toHaveCount(0);
+  await expectNoA11yViolations(tab);
+  // Kept while they look around, and gone again with Start over.
+  await tab.reload();
+  await expect(header).toHaveCount(0);
+  await startOver.click();
+  await expect(header).toBeVisible();
+  await expect(startOver).toHaveCount(0);
+  expect(tab.url()).toBe(address);
+});
+
 test('before paying, Publish offers the free preview first, in the sheet and on its screen', async ({
   page,
 }) => {

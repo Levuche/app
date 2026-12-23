@@ -76,7 +76,7 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
   buy({ site, view }) {
     renderer.drawn += 1;
@@ -4173,6 +4173,88 @@ test('a preview link draws the draft at levuche.page/preview, uncounted and unse
     (await get(`https://levuche.page/preview/peek-at-me/${next.code}`)).status,
     200
   );
+});
+
+test('a preview link follows the page’s own state links, for that link alone (C14)', async () => {
+  const store = siteStore(env.DB, { workspaceId: 'ws-preview-states' });
+  const site = await store.create('tap-me', [
+    ...starterBlocks('Tap me'),
+    {
+      type: 'form-section',
+      props: { ...QUESTIONS, showWhen: { state: 'baker' }, setsState: 'sent' },
+    },
+  ]);
+  assert.ok(site);
+  const link = await store.makePreviewLink(site.id, { days: 1, by: 'u' });
+  assert.ok(link);
+  const address = `https://levuche.page/preview/tap-me/${link.code}`;
+  // As a new visitor sees it: no states, nothing to start over from.
+  const fresh = await (await get(address)).text();
+  assert.doesNotMatch(fresh, /states=|start-over=/);
+
+  // A tap keeps the state, for this preview's own address and no longer
+  // than the link works, then goes on to the page.
+  const tap = await get(`${address}?state=baker&x=1`);
+  assert.equal(tap.status, 303);
+  assert.equal(tap.headers.get('Location'), `${address}?x=1`);
+  assert.equal(tap.headers.get('Cache-Control'), 'no-store');
+  assert.match(tap.headers.get('X-Robots-Tag') ?? '', /noindex/);
+  assert.equal(tap.headers.get('Referrer-Policy'), 'no-referrer');
+  const cookie = tap.headers.get('Set-Cookie') ?? '';
+  const kept =
+    /^page_state=baker; Path=([^;]+); Max-Age=(\d+); Secure; HttpOnly; SameSite=Lax$/.exec(
+      cookie
+    );
+  assert.ok(kept, cookie);
+  assert.equal(kept[1], `/preview/tap-me/${link.code}`);
+  assert.ok(Number(kept[2]) > 0 && Number(kept[2]) <= 24 * 60 * 60);
+
+  const on = { headers: { Cookie: 'page_state=baker' } };
+  const shown = await get(address, on);
+  assert.equal(shown.headers.get('Cache-Control'), 'no-store');
+  assert.match(
+    await shown.text(),
+    / states=baker .* start-over=\?state=-baker$/
+  );
+  // A second tap adds to the first; Start over clears every one.
+  assert.match(
+    (await get(`${address}?state=sent`, on)).headers.get('Set-Cookie') ?? '',
+    /^page_state=baker\.sent;/
+  );
+  const over = await get(`${address}?state=-baker,-sent`, {
+    headers: { Cookie: 'page_state=baker.sent' },
+  });
+  assert.equal(over.status, 303);
+  assert.match(
+    over.headers.get('Set-Cookie') ?? '',
+    /^page_state=; Path=[^;]+; Max-Age=0;/
+  );
+
+  // A state the draft doesn't use, or a HEAD, keeps nothing, and a cookie
+  // naming one draws the page as a new visitor sees it.
+  const made = await get(`${address}?state=made-up`);
+  assert.equal(made.status, 303);
+  assert.equal(made.headers.get('Set-Cookie'), null);
+  const peek = await get(`${address}?state=baker`, { method: 'HEAD' });
+  assert.equal(peek.status, 303);
+  assert.equal(peek.headers.get('Set-Cookie'), null);
+  assert.equal(
+    await (
+      await get(address, { headers: { Cookie: 'page_state=made-up' } })
+    ).text(),
+    fresh
+  );
+
+  // A wrong or ended link says so, and keeps nothing.
+  const wrong = await get(
+    `https://levuche.page/preview/tap-me/${'0'.repeat(32)}?state=baker`
+  );
+  assert.equal(wrong.status, 404);
+  assert.equal(wrong.headers.get('Set-Cookie'), null);
+  await store.makePreviewLink(site.id, { days: 1, by: 'u' });
+  const ended = await get(`${address}?state=baker`, on);
+  assert.equal(ended.status, 410);
+  assert.equal(ended.headers.get('Set-Cookie'), null);
 });
 
 test('a preview link works on the dev host the same way', async () => {

@@ -1104,6 +1104,12 @@ things watch for that:
   the policy has no `script-src`, so nothing runs, and without it
   Playwright can't read the page (its locators and the accessibility
   check hang).
+- Page states (C14) work there as on a live page: `drawPreview` answers a
+  `?state=` link with a 303 and the `page_state` cookie, `Path` the link's
+  own address and `Max-Age` what's left of the link. `startOver` on the
+  preview badge is the note's "Start over as a new visitor", drawn only
+  while a state is on. Any change to state links on live pages needs the
+  same in `drawPreview`.
 - Footer and policy links under a preview are full addresses, so
   `SiteLink` opens them in a new tab, as on a live page: a test that
   follows one waits for the new page.
