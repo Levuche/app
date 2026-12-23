@@ -2995,8 +2995,13 @@ or page address.
   `e2e/help.spec.ts` (such as "older version", which expects one guide).
 - **Help opens in place** (owner, 30 Nov 2026: "moving to other pages for
   help is not a good idea"). `HelpPanelProvider` (`src/components/
-help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
-  guides, sent once) and draws one `<dialog data-help-panel>`. From
+help-panel.tsx`) wraps the `(app)` layout with `GUIDE_TITLES` (slugs and
+  titles only: whatever this layout passes is sent with every screen) and
+  draws one `<dialog data-help-panel>`. The guides themselves come from
+  `/help/guides.json` when the panel first opens, or when a pointer reaches
+  a Help link (`fetchGuides`), and stay for the visit; meanwhile
+  `[data-help-waiting]`, and an alert with "Try again" when they don't
+  load. From
   Tailwind's `lg` (64rem) it's a side panel at the right under the header,
   opened with `show()` so the screen beside it still works; below `lg` a
   full-screen sheet opened with `showModal()`. Both close with "Close help"
