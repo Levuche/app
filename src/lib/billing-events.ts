@@ -38,7 +38,11 @@ import {
   type GuestPages,
 } from './guest-cleanup.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
-import { isSellingEvent, takeSellingEvent } from './selling-events.ts';
+import {
+  isSellingEvent,
+  readSellingEvent,
+  takeSellingEvent,
+} from './selling-events.ts';
 
 /** The events that do something here; any other is logged as `ignored`. */
 export const BILLING_EVENTS = [
@@ -138,6 +142,16 @@ export interface WebhookInput {
    * `onTakenOffline`; what it misses goes with the next purge.
    */
   onFreed?: () => Promise<unknown>;
+  /**
+   * Called for each order.paid of a page's order, repeats included: custom
+   * work's delivery time starts and its creator is told (#395,
+   * ./selling/service-paid.ts, which does each once). Best-effort: the order
+   * page and the daily job do the same.
+   */
+  onOrderPaid?: (paid: {
+    orderId: string;
+    at: string | null;
+  }) => Promise<unknown>;
 }
 
 /** A live page this event took offline, for the creator's email. */
@@ -505,7 +519,17 @@ export async function handleBuildbaseWebhook(
     return answer(400, { error: 'id-mismatch' });
   // A sale, refund, dispute, delivery, payout or seller change (#351): its
   // own log and replay check, after the same signature and body checks.
-  if (isSellingEvent(event.name)) return takeSellingEvent(input.db, parsed);
+  if (isSellingEvent(event.name)) {
+    const taken = await takeSellingEvent(input.db, parsed);
+    const paid = event.name === 'order.paid' ? readSellingEvent(parsed) : null;
+    if (paid?.orderId && taken.status === 200 && input.onOrderPaid)
+      try {
+        await input.onOrderPaid({ orderId: paid.orderId, at: paid.at });
+      } catch {
+        console.error('service-paid-failed', 'hook');
+      }
+    return taken;
+  }
 
   const seen = await input.db
     .prepare('SELECT 1 AS seen FROM billing_events WHERE event_id = ?1')

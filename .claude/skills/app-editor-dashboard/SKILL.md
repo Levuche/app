@@ -1713,6 +1713,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   price, length and link the call brings. `new-call.tsx` is the first step of
   New call: the creator picks the time zone, then `ItemEditor` opens on the
   draft made with `newCallTimes`.
+  Service (`service-card`, #348, `CREATOR_SELLING_WORDS.section.service`)
+  takes only a `service` item that `readService` can read. The editor
+  draws its packages through `PRODUCT_SERVICE_SHOWN` (kept by
+  `page-overlays.ts`), and its sale card lists every package, the delivery
+  time and the questions. Buildbase's product form shows neither deposit
+  nor questions, so the product sheet has its own panel for both
+  (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
+  gives the item the `manual` benefit an order needs to be marked
+  delivered. "New service" shows only where Buildbase has the type.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
@@ -1751,6 +1760,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
+  Selling > Requests (#395, `requests/page.tsx`, `requests/[orderId]`) lists
+  custom work (`requestOf`: Buildbase's sale joined with `service_orders`)
+  in six groups. One request is a page of its own, not a sheet, with the
+  answers as plain text and `RequestWork`'s forms, which post to
+  `/api/sites/<id>/requests/<order id>` (`handleRequestAction`: agents 403,
+  then `sell`, then this page's order). A new action goes in
+  `REQUEST_ACTIONS`, whose tests post each one as an agent and an editor.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
   old price, saving line, checkout elsewhere). At its top, `SellingPanel`

@@ -12,6 +12,7 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import { storedMode, type Acceptance, type SaleCard } from './current.ts';
+import { readServiceText, SERVICE_TYPE } from './services.ts';
 import { readChoices } from './shipped.ts';
 import {
   CREATOR_AGREEMENTS,
@@ -116,7 +117,7 @@ const CONSENT = `SELECT id, user_id AS userId, kind, doc_slug AS docSlug,
 const CONFIRMATION = `SELECT id, block_id AS blockId, item_id AS itemId,
   variant_id AS variantId, price_id AS priceId, amount, currency,
   type_key AS typeKey, price_mode AS priceMode, minimum, suggested,
-  maximum, choices, minutes, fee_rule_hash AS feeRuleHash,
+  maximum, choices, minutes, service, fee_rule_hash AS feeRuleHash,
   terms_version AS termsVersion, user_id AS userId,
   confirmed_at AS confirmedAt, request_id AS requestId,
   agent_name AS agentName FROM sale_confirmations`;
@@ -245,7 +246,11 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
             one !== undefined &&
             one !== null &&
             (!Number.isInteger(one) || one < 0)
-        )
+        ) ||
+        // Custom work keeps its details; nothing else has any (#348).
+        (card.typeKey === SERVICE_TYPE
+          ? !readServiceText(card.service)
+          : Boolean(card.service))
       )
         return null;
       const id = crypto.randomUUID();
@@ -256,9 +261,9 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
            (id, site_id, block_id, item_id, variant_id, price_id, amount,
             currency, type_key, fee_rule_hash, terms_version, user_id,
             price_mode, minimum, suggested, maximum, request_id, agent_name,
-            choices, minutes)
+            choices, minutes, service)
            SELECT ?3, s.id, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-            ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21
+            ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22
            FROM sites s WHERE s.id = ?2 AND s.workspace_id = ?1
            AND s.status != 'deleted'`
         )
@@ -284,7 +289,8 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           from.requestId,
           from.agentName,
           card.choices ?? null,
-          card.minutes ?? null
+          card.minutes ?? null,
+          card.service ?? null
         )
         .run();
       return meta.changes > 0 ? id : null;
@@ -327,6 +333,7 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
              c.variant_id AS variantId, c.price_id AS priceId, c.amount,
              c.currency, c.type_key AS typeKey, c.price_mode AS priceMode,
              c.minimum, c.suggested, c.maximum, c.choices, c.minutes,
+             c.service,
              c.fee_rule_hash AS feeRuleHash, c.terms_version AS termsVersion,
              c.user_id AS userId, c.confirmed_at AS confirmedAt
              FROM version_sales p

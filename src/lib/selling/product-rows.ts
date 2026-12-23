@@ -17,6 +17,7 @@ import {
 } from './price-terms.ts';
 import { choicesOf, choicesText, isShipped } from './shipped.ts';
 import { itemSellOf } from './products.ts';
+import { SERVICE_TYPE } from './services.ts';
 import {
   matchesSearch,
   pageOf,
@@ -29,16 +30,19 @@ import {
 
 /**
  * The kind of product an item type is, for the words of its sheet (#1280):
- * a free download, a tip, something shipped (#349), a call (#369) or (any
- * other) a download. Each kind has its own sections on the page.
+ * a free download, a tip, something shipped (#349), a call (#369), custom
+ * work (#348) or (any other) a download. Each kind has its own sections on
+ * the page.
  */
-export type ProductKind = 'download' | 'free' | 'tip' | 'shipped' | 'call';
+export type ProductKind =
+  'download' | 'free' | 'tip' | 'shipped' | 'call' | 'service';
 
 export function productKind(typeKey: string | undefined): ProductKind {
   if (typeKey === 'free-download') return 'free';
   if (typeKey === 'tip') return 'tip';
   if (isShipped(typeKey)) return 'shipped';
   if (typeKey === CALL_TYPE) return 'call';
+  if (typeKey === SERVICE_TYPE) return 'service';
   return 'download';
 }
 

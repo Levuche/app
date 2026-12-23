@@ -42,12 +42,13 @@ export interface OrderFile {
 
 /**
  * Where an order stands, for the buyer: still being paid (`confirming`),
- * `paid`, refunded in full or in part, disputed with their bank, or never
+ * `paid`, `part-paid` (a deposit came in, the rest hasn't, #395), refunded in full or in part, disputed with their bank, or never
  * paid (`not-completed`: the checkout ran out or was left).
  */
 export type OrderStanding =
   | 'confirming'
   | 'paid'
+  | 'part-paid'
   | 'partly-refunded'
   | 'refunded'
   | 'disputed'
@@ -111,6 +112,10 @@ export interface OrderView {
   call: OrderCall | null;
   /** What the buyer paid, in the order's currency's minor units. */
   total: { amount: number; currency: string };
+  /** When it was paid, or its first part was; ISO, null before. */
+  paidAt: string | null;
+  /** A price in parts (#395): what's paid, what's left; null for others. */
+  parts: OrderParts | null;
   /** What was refunded so far, in the same currency. */
   refunded: { amount: number; currency: string };
   /** The seller's name, as Buildbase has it. */
@@ -125,6 +130,33 @@ export interface OrderView {
   notes: { kind: 'link' | 'message' | 'manual'; title: string; text: string }[];
   /** Something posted (#400); null for an order that ships nothing. */
   shipped: OrderShipped | null;
+}
+
+/** An order paid in parts, as a deposit and the rest. Minor units. */
+export interface OrderParts {
+  paid: number;
+  left: number;
+  /** The part whose card was refused, which its buyer can pay now. */
+  payNow: { index: number; amount: number } | null;
+}
+
+/** The parts of an order Buildbase takes in parts; null for any other. */
+export function orderPartsOf(order: { parts?: unknown }): OrderParts | null {
+  if (!Array.isArray(order.parts) || !order.parts.length) return null;
+  const parts = order.parts.map(record);
+  const sum = (statuses: string[]) =>
+    parts
+      .filter((part) => statuses.includes(String(part.status)))
+      .reduce((all, part) => all + count(part.amount), 0);
+  const failed = parts.find((part) => part.status === 'failed');
+  return {
+    paid: sum(['paid']),
+    left: sum(['due', 'charging', 'failed']),
+    payNow:
+      failed && count(failed.index) > 0
+        ? { index: count(failed.index), amount: count(failed.amount) }
+        : null,
+  };
 }
 
 const text = (value: unknown, max = 500) =>
@@ -152,12 +184,22 @@ export function standingOf(order: {
   switch (order.paymentStatus) {
     case 'paid':
       return 'paid';
+    case 'partially_paid':
+      return 'part-paid';
     case 'partially_refunded':
       return 'partly-refunded';
     case 'refunded':
       return 'refunded';
   }
   return order.checkout === 'open' ? 'confirming' : 'not-completed';
+}
+
+/** When the order, or the first of its parts, was paid; ISO, or null. */
+export function paidAtOf(order: { paidAt?: unknown; parts?: unknown }) {
+  const first = Array.isArray(order.parts) ? record(order.parts[0]) : {};
+  for (const at of [text(first.paidAt, 40), text(order.paidAt, 40)])
+    if (at && !Number.isNaN(Date.parse(at))) return new Date(at).toISOString();
+  return null;
 }
 
 /** Buildbase's shipment statuses, as the buyer reads them. */
@@ -330,6 +372,8 @@ export function readOrderView(body: unknown): OrderView | null {
     call:
       lines[0]?.typeKey === CALL_TYPE ? readOrderCall(lines[0].booking) : null,
     total: { amount: count(order.total), currency },
+    paidAt: paidAtOf(order),
+    parts: orderPartsOf(order),
     refunded: { amount: count(order.refunded), currency },
     seller: text(seller.displayName, 200),
     workspaceId:
@@ -346,9 +390,9 @@ export function readOrderView(body: unknown): OrderView | null {
 /**
  * Why a download wasn't given, said on the order page (#357): every
  * download of the file used, the order no longer gives it, or Buildbase
- * gave no invoice.
+ * gave no invoice; or the rest of a deposit can't be paid now (#395).
  */
-export type FileNote = 'used-up' | 'gone' | 'no-invoice';
+export type FileNote = 'used-up' | 'gone' | 'no-invoice' | 'no-payment';
 
 /** The address of one file's download on the order page, a path. */
 export function orderFilePath(
@@ -363,6 +407,12 @@ export function orderFilePath(
     file: file.fileId,
   });
   return `${orderPath}/file?${query}`;
+}
+
+/** The address of what a creator delivered (#395), a path. */
+export function orderWorkPath(orderPath: string, link: OrderLink) {
+  const query = new URLSearchParams({ order: link.orderId, token: link.token });
+  return `${orderPath}/work?${query}`;
 }
 
 /** The address of the order's invoice on the order page, a path. */

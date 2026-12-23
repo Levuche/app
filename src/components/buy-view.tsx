@@ -13,6 +13,11 @@ import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import type {
+  ServiceInvalid,
+  ServiceSummary,
+  ServiceValues,
+} from '@/lib/selling/service-buy';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, timesHref } from '@/lib/selling/times';
@@ -74,6 +79,7 @@ export function BuyView({
   shippingHref,
   call,
   news = false,
+  service,
   home,
   theme,
   footer,
@@ -98,7 +104,12 @@ export function BuyView({
   privacyHref?: string;
   /** The form's address, a path on this site such as "/buy/b1". */
   action: string;
-  values?: { name?: string; email?: string; message?: string };
+  values?: {
+    name?: string;
+    email?: string;
+    message?: string;
+    service?: ServiceValues;
+  };
   invalid?: {
     name?: boolean;
     email?: boolean;
@@ -107,9 +118,15 @@ export function BuyView({
     message?: boolean;
     /** A group session's places, more than the time has left. */
     places?: boolean;
+    service?: ServiceInvalid;
   };
   /** A call (#370): its free times, or the time picked. */
   call?: CallView;
+  /**
+   * Custom work (#395): its packages, deposit, delivery time and the
+   * creator's questions.
+   */
+  service?: ServiceSummary;
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
   /**
@@ -236,8 +253,8 @@ export function BuyView({
                     }
                   : (ship?.quantity ?? undefined)
               }
-              left={ship?.left ?? undefined}
-              deliveryLine={rules ?? ship?.line}
+              left={ship?.left ?? service?.left}
+              deliveryLine={rules ?? ship?.line ?? service?.deliveryLine}
               country={
                 ship
                   ? {
@@ -263,6 +280,7 @@ export function BuyView({
                 ...(tip && values?.message
                   ? { answers: { message: values.message } }
                   : {}),
+                ...(service ? { answers: values?.service?.answers } : {}),
               }}
               invalid={{
                 name: invalid?.name,
@@ -273,7 +291,10 @@ export function BuyView({
                 ...(tip && invalid?.message
                   ? { answers: { message: true } }
                   : {}),
+                ...(service ? invalid?.service : {}),
               }}
+              choices={service?.choices}
+              deposit={service?.deposit}
               questions={
                 tip && state === 'open'
                   ? [
@@ -285,7 +306,9 @@ export function BuyView({
                         maxLength: TIP_MESSAGE_MAX,
                       },
                     ]
-                  : undefined
+                  : state === 'open'
+                    ? service?.questions
+                    : undefined
               }
               newsConsent={
                 news && !claim
@@ -298,12 +321,19 @@ export function BuyView({
                       questions: message.legend(seller),
                       answerError: message.tooLong(String(TIP_MESSAGE_MAX)),
                     }
-                  : undefined
+                  : service
+                    ? { deposit: BUYER_SELLING_WORDS.service.buy.depositLine }
+                    : undefined
               }
               backHref={home}
               retryHref={action}
               smallPrint={
                 <span className="flex flex-col gap-2">
+                  {service ? (
+                    <span>
+                      {BUYER_SELLING_WORDS.service.buy.declined(seller)}
+                    </span>
+                  ) : null}
                   {contact ? (
                     <CheckoutContact seller={seller} contact={contact} />
                   ) : null}

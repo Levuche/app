@@ -214,6 +214,7 @@ test("Buildbase's item is read for the buy page, stock and all", () => {
     buyerCountries: ['US'],
     available: 0,
     soldOut: true,
+    stock: { default: 0 },
     ship: null,
     sellerId: null,
   });

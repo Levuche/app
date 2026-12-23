@@ -1,7 +1,7 @@
 # Selling from your page
 
-Sell a download, a call or something you ship, take tips or give a file
-away from your Levuche page.
+Sell a download, a call, something you ship or your work, take tips or
+give a file away from your Levuche page.
 You're the seller: taxes, refunds and disputes are yours, and Levuche
 takes a small fee on each sale, only when you sell. Everything about
 selling is under **Selling** in your page's menu.
@@ -35,8 +35,8 @@ under **Still to set up**, and each line opens **Start selling**.
 
 What your page sells. **New product** makes a download sold for a price.
 Where your page offers them, **New free download**, **New tip**, **New
-call** and **New shipped product** make the other kinds; a product can't
-switch kinds later. See
+call**, **New shipped product** and **New service** make the other kinds; a
+product can't switch kinds later. See
 [Free downloads](free-downloads.md) for giving a file away.
 
 Open a product to change it. Its price is set here, and your page always
@@ -94,15 +94,30 @@ are theirs to pay. Before a page with a shipped product can be published,
 add a **Shipping and returns policy** under **Settings**, **Policies**,
 saying when you post orders and who pays to send something back.
 
+### A service
+
+A service is work you do for one buyer after they pay, such as a review or
+a portrait. Give it one to three packages, each with a fixed price, and a
+delivery time of 1 to 60 days. Save it, then under **Deposit and
+questions**:
+
+- **Take a deposit** asks buyers for part of the price now. You choose the
+  share, and ask for the rest when the work is ready.
+- **Add a question** asks the buyer something before they pay, up to 5
+  questions: a short or long answer, one of your choices, or a link.
+
+Changing a package, the deposit, the delivery time or a question asks you
+to confirm the section again.
+
 ## Put a product on sale on your page
 
 A product reaches buyers through a section of your page.
 
 1. In the editor, choose **Add a section**, then **Featured product** or
    **Product in a list** for a download or something you ship, **Free
-   download** for a free one, **Tip jar** for tips, or **Booking** for a
-   call. A Booking section can also link to a booking page you have
-   elsewhere; then it sells nothing here.
+   download** for a free one, **Tip jar** for tips, **Service** for work you
+   do, or **Booking** for a call. A Booking section can also link to a
+   booking page you have elsewhere; then it sells nothing here.
 2. Open the section and pick your product. If it's still a draft,
    publish it in **Selling**, under **Products**, first.
 3. Read the card under it. **How the price splits** shows what the buyer
@@ -132,6 +147,28 @@ fees.
 To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
+
+## Requests
+
+When a buyer orders a service, it shows in **Requests**, the soonest due
+first, and you get an email. Open one to see what the buyer asked for,
+their name and email, and when it's due.
+
+- **Start** tells the buyer you're working on it, with a note if you like.
+- **Deliver** sends your work: one file, a link, a note, or some of them.
+  The buyer gets an email with a link to their order page. You can replace
+  the file once.
+- **The rest to pay** charges what's left of a deposit to the card the
+  buyer used. If the card is refused, the buyer gets an email and can pay
+  on their order page.
+- **Turn down and refund** gives the buyer all their money back and emails
+  them, with your note. It can't be undone.
+
+You get an email before a request is due, and one when it's late. A late
+request isn't refunded by itself.
+
+What buyers answered is only for the owner and admins. It's deleted 180
+days after you deliver or refund.
 
 ### Send an order
 

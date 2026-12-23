@@ -79,14 +79,20 @@ import type {
   OrderView,
 } from '../../src/lib/selling/order.ts';
 import type { CallNote } from '../../src/lib/selling/booking.ts';
+import { downloadAs } from '../../src/lib/selling/service-progress.ts';
 import type { OrderAnswer, OrderChange } from './order.ts';
+import type { ShownService } from './service-order.ts';
 import {
   formBlockId,
   SENT_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
-import { buyBlockId, buyPath } from '../../src/lib/selling/buy.ts';
+import {
+  buyBlockId,
+  buyPath,
+  pinnedService,
+} from '../../src/lib/selling/buy.ts';
 import {
   type BuyEnv,
   buyFormAction,
@@ -146,8 +152,9 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   /** Cloudflare's API; set only by tests to a stand-in. */
   CF_API_BASE?: string;
   /**
-   * The app's pictures (R2), for the nightly link-card refresh only (#5).
-   * Missing in local dev and tests, where the refresh doesn't run.
+   * The app's files (R2): for the nightly link-card refresh (#5), and for
+   * the file delivered for custom work on the order page (#395). Missing in
+   * most tests, where neither runs.
    */
   FILES?: FileBucket;
   /**
@@ -316,6 +323,8 @@ export interface Renderer {
     consent: boolean;
     /** A download that wasn't given, said above the order. */
     fileNote?: FileNote;
+    /** Custom work (#395): how it's going, its answers and delivery. */
+    service?: ShownService | null;
     /** A call's zone, its move or cancel page, or why not (#371). */
     zone?: string;
     change?: OrderChange;
@@ -715,6 +724,15 @@ async function orderAnswer(
       status: 303,
       headers: init('text/plain', { Location: outcome.location }),
     });
+  if (outcome.kind === 'work')
+    // Always saved, never opened here: a creator may send any file type.
+    return new Response(head ? null : outcome.body, {
+      status: 200,
+      headers: init('application/octet-stream', {
+        'Content-Disposition': downloadAs(outcome.name),
+        'Content-Length': String(outcome.size),
+      }),
+    });
   if (outcome.kind === 'invoice')
     return new Response(head ? null : outcome.pdf, {
       status: 200,
@@ -766,16 +784,27 @@ async function orderAnswer(
     link: outcome.link,
     consent: outcome.consent,
     fileNote: outcome.fileNote,
+    service: outcome.service,
     zone: outcome.zone,
     change: outcome.change,
     callNote: outcome.callNote,
   });
+  const shown = init(
+    'text/html; charset=utf-8',
+    outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
+  );
+  // Pay the rest (#395) goes on to the checkout, as /buy does.
+  if (outcome.order?.parts?.payNow)
+    shown.set(
+      'Content-Security-Policy',
+      (shown.get('Content-Security-Policy') ?? '').replace(
+        "form-action 'self'",
+        `form-action ${buyFormAction(env.CHECKOUT_HOSTS)}`
+      )
+    );
   return new Response(head ? null : html, {
     status: outcome.status,
-    headers: init(
-      'text/html; charset=utf-8',
-      outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
-    ),
+    headers: shown,
   });
 }
 
@@ -810,12 +839,13 @@ export async function serve(
     request.method === 'POST' &&
     !post &&
     /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
-  // A booking's move or cancel (#371), at /order/move and /order/cancel.
-  const changePost =
+  // A booking's move or cancel (#371), at /order/move and /order/cancel, and
+  // paying the rest of a deposit (#395), at /order/pay.
+  const orderPost =
     request.method === 'POST' &&
     !post &&
-    /\/order\/(move|cancel)$/.test(new URL(request.url).pathname);
-  if (request.method !== 'GET' && !head && !post && !buyPost && !changePost)
+    /\/order\/(move|cancel|pay)$/.test(new URL(request.url).pathname);
+  if (request.method !== 'GET' && !head && !post && !buyPost && !orderPost)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -1114,6 +1144,8 @@ export async function serve(
     site.path === 'order' ||
     site.path === 'order/file' ||
     site.path === 'order/invoice' ||
+    site.path === 'order/work' ||
+    site.path === 'order/pay' ||
     site.path === 'order/move' ||
     site.path === 'order/cancel'
   ) {
@@ -1127,6 +1159,9 @@ export async function serve(
       siteId: state.siteId,
       file: site.path === 'order/file',
       invoice: site.path === 'order/invoice',
+      work: site.path === 'order/work',
+      pay: site.path === 'order/pay',
+      later,
       change:
         site.path === 'order/move'
           ? 'move'
@@ -1986,6 +2021,7 @@ const forSale = (
         ...(sale.choices ? { choices: sale.choices } : {}),
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
+        ...pinnedService(sale),
       },
     ])
   );

@@ -18,6 +18,11 @@
 // first download, passed on as it is. It is guarded and counted as a
 // download is, and only a paid order that isn't refunded in full has one.
 //
+// Custom work (#395, service-order.ts): /order/work is the file its creator
+// delivered, kept by Levuche and given only with the order's token, guarded
+// and counted as a download is. /order/pay is a press: the buyer whose card
+// was refused for the rest of a deposit goes on to pay it.
+//
 // A call's order (#371) shows its booking, read by the same token, and
 // what its buyer may do with it now is Buildbase's to say. /order/cancel
 // and /order/move ask first (GET), then a plain form posts back: only from
@@ -66,20 +71,21 @@ import {
 } from './buy.ts';
 import type { RateLimit } from './forms.ts';
 import { withoutQueries } from './log.ts';
+import {
+  deliveredFile,
+  payTheRest,
+  type ServiceEnv,
+  type ShownService,
+  shownService,
+} from './service-order.ts';
 
 const TIMEOUT_MS = 8000;
 
-export type OrderEnv = Pick<
-  BuyEnv,
-  | 'DB'
-  | 'BUILDBASE_API_TOKEN'
-  | 'BUILDBASE_SERVER_URL'
-  | 'BUY_ITEM_CACHE_SECONDS'
-  | 'BUY_LIMITER'
-> & {
-  /** Downloads from one visitor: missing in local dev and tests. */
-  DOWNLOAD_LIMITER?: RateLimit;
-};
+export type OrderEnv = ServiceEnv &
+  Pick<BuyEnv, 'BUY_ITEM_CACHE_SECONDS' | 'BUY_LIMITER'> & {
+    /** Downloads from one visitor: missing in local dev and tests. */
+    DOWNLOAD_LIMITER?: RateLimit;
+  };
 
 /** A booking's cancel or move page (#371), drawn in place of the order. */
 export type OrderChange =
@@ -103,6 +109,8 @@ export type OrderAnswer =
       consent: boolean;
       /** A download that wasn't given, and why. */
       fileNote?: FileNote;
+      /** Custom work (#395): how it's going. */
+      service?: ShownService | null;
       /** A call's zone to show (#371): the link's, else the creator's. */
       zone?: string;
       /** Its cancel or move page. */
@@ -114,6 +122,8 @@ export type OrderAnswer =
   | { kind: 'busy' }
   /** Too many downloads from this visitor: try again in a minute. */
   | { kind: 'slow' }
+  /** The file a creator delivered (#395). */
+  | { kind: 'work'; name: string; size: number; body: ReadableStream }
   /** The order's invoice, a PDF. */
   | { kind: 'invoice'; pdf: ArrayBuffer }
   /** Refused before anything was read: a status and nothing drawn. */
@@ -130,8 +140,8 @@ const none = (status = 404): OrderAnswer => ({
 });
 
 /** The guest order, read by its token; null when there's no such order. */
-async function readOrder(
-  env: OrderEnv,
+export async function readOrder(
+  env: ServiceEnv,
   link: OrderLink,
   ip: string
 ): Promise<OrderView | null | 'busy'> {
@@ -279,6 +289,9 @@ export async function serveOrder({
   siteId,
   file,
   invoice = false,
+  work = false,
+  pay = false,
+  later,
   change = null,
   orderPath = '/order',
 }: {
@@ -290,6 +303,12 @@ export async function serveOrder({
   file: boolean;
   /** /order/invoice: the order's invoice, not the page. */
   invoice?: boolean;
+  /** /order/work: the file delivered for custom work (#395). */
+  work?: boolean;
+  /** /order/pay: the rest of a deposit, a POST with the order's link. */
+  pay?: boolean;
+  /** Work to finish after the answer: telling the creator (#395). */
+  later?: (work: Promise<unknown>) => void;
   /** /order/cancel or /order/move (#371): a booking's change. */
   change?: CallChange | null;
   /** The order page's own path on this address. */
@@ -297,7 +316,8 @@ export async function serveOrder({
 }): Promise<OrderAnswer> {
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   const post = request.method === 'POST';
-  if (post) {
+  if (pay && !post) return { kind: 'refused', status: 405 };
+  if (post && !pay) {
     if (!change || !fromThisSite(request, url))
       return { kind: 'refused', status: 403 };
     if (
@@ -306,11 +326,15 @@ export async function serveOrder({
     )
       return { kind: 'slow' };
   }
-  if (file || invoice) {
+  if (file || invoice || work || pay) {
     // Only from the order page itself, or typed or opened from a mail.
     const site = request.headers.get('Sec-Fetch-Site');
     const origin = request.headers.get('Origin');
-    if (site === 'cross-site' || (origin !== null && origin !== url.origin))
+    // The order page sends no referrer, so its own form says Origin: null.
+    if (
+      site === 'cross-site' ||
+      (origin !== null && origin !== url.origin && !(pay && origin === 'null'))
+    )
       return { kind: 'refused', status: 403 };
     if (
       env.DOWNLOAD_LIMITER &&
@@ -318,7 +342,7 @@ export async function serveOrder({
     )
       return { kind: 'slow' };
   }
-  const link = orderLinkOf(url);
+  const link = pay ? await postedLink(request) : orderLinkOf(url);
   if (!link) return none();
   const [order, workspaceId] = await Promise.all([
     readOrder(env, link, ip),
@@ -327,6 +351,42 @@ export async function serveOrder({
   if (order === 'busy') return { kind: 'busy' };
   if (!order || !workspaceId || order.workspaceId !== workspaceId)
     return none();
+
+  if (work) {
+    const found = await deliveredFile(env, siteId, order);
+    return found
+      ? {
+          kind: 'work',
+          name: found.file.name,
+          size: found.size,
+          body: found.body,
+        }
+      : {
+          kind: 'page',
+          status: 404,
+          order,
+          link,
+          consent: false,
+          fileNote: 'gone',
+          service: await shownService(env, siteId, order, later),
+        };
+  }
+
+  if (pay) {
+    const location = await payTheRest(env, link, order, ip);
+    if (location === 'busy') return { kind: 'busy' };
+    return location
+      ? { kind: 'go', location }
+      : {
+          kind: 'page',
+          status: 409,
+          order,
+          link,
+          consent: false,
+          fileNote: 'no-payment',
+          service: await shownService(env, siteId, order, later),
+        };
+  }
 
   // A call's booking, with what its buyer may do now. The order still
   // shows its time, from its line, when the booking can't be read.
@@ -359,6 +419,7 @@ export async function serveOrder({
       link,
       consent: await consented(env.DB, siteId, order.id),
       fileNote: 'no-invoice',
+      service: await shownService(env, siteId, order, later),
     };
   }
 
@@ -385,14 +446,37 @@ export async function serveOrder({
     return location ? { kind: 'go', location } : none();
   }
 
+  const [consent, service] = await Promise.all([
+    consented(env.DB, siteId, order.id),
+    shownService(env, siteId, order, later),
+  ]);
   return {
     kind: 'page',
     status: 200,
     order,
     link,
-    consent: await consented(env.DB, siteId, order.id),
+    consent,
+    service,
     ...(order.call ? { zone: zoneOf(url, order.call) } : {}),
   };
+}
+
+/** The most a posted link takes: an order id and its token. */
+const PAY_FORM_BYTES = 2048;
+
+/** The order and token a Pay the rest press posts; null when it has none. */
+async function postedLink(request: Request): Promise<OrderLink | null> {
+  const length = Number(request.headers.get('Content-Length') ?? 0);
+  const type = request.headers.get('Content-Type') ?? '';
+  if (
+    length > PAY_FORM_BYTES ||
+    !type.startsWith('application/x-www-form-urlencoded')
+  )
+    return null;
+  const text = await request.text().catch(() => '');
+  if (text.length > PAY_FORM_BYTES) return null;
+  // Read as the page's own address gives them, with the same checks.
+  return orderLinkOf(new URL(`https://levuche.page/order?${text}`));
 }
 
 /** The zone a booking shows in: the link's, else the creator's. */
