@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   readScreen,
+  readScrollMessage,
   readShown,
+  SCROLL_TO,
+  SCROLLED,
+  scrollShare,
+  scrollTopFor,
   VIEW_FRAME_SANDBOX,
   viewFramePath,
   viewPath,
@@ -39,4 +44,34 @@ test('the screen size is the phone unless a tablet or computer is asked', () => 
   assert.equal(readScreen('tablet'), 'tablet');
   assert.equal(readScreen('desktop'), 'desktop');
   assert.equal(readScreen('huge'), 'phone');
+});
+
+test('two frames scroll together by the share of the way down', () => {
+  assert.equal(scrollShare(0, 2000, 600), 0);
+  assert.equal(scrollShare(700, 2000, 600), 0.5);
+  assert.equal(scrollShare(5000, 2000, 600), 1);
+  assert.equal(scrollShare(10, 500, 600), 0, 'a page that can’t scroll');
+  // Half way down a longer page is further, in pixels.
+  assert.equal(scrollTopFor(0.5, 3600, 600), 1500);
+  assert.equal(scrollTopFor(1, 500, 600), 0);
+});
+
+test('a scroll message is only a number from 0 to 1, of the kind asked', () => {
+  assert.equal(
+    readScrollMessage({ type: SCROLLED, share: 0.25 }, SCROLLED),
+    0.25
+  );
+  assert.equal(readScrollMessage({ type: SCROLLED, share: 3 }, SCROLLED), 1);
+  assert.equal(
+    readScrollMessage({ type: SCROLL_TO, share: 0.5 }, SCROLLED),
+    null
+  );
+  for (const bad of [
+    null,
+    'scrolled',
+    { type: SCROLLED },
+    { type: SCROLLED, share: '0.5' },
+    { type: SCROLLED, share: Number.NaN },
+  ])
+    assert.equal(readScrollMessage(bad, SCROLLED), null);
 });

@@ -64,3 +64,43 @@ export function readScreen(value: string | string[] | undefined): ViewScreen {
   const one = Array.isArray(value) ? value[0] : value;
   return one === 'tablet' || one === 'desktop' ? one : 'phone';
 }
+
+/*
+ * Before and after (Publish): the live version and the draft side by side,
+ * each in its frame, scrolling together. A frame has an origin of its own,
+ * so the screen can't read its scroll: each frame says how far down it is,
+ * as a share of the way, and moves when told to (ScrollTogether, in the
+ * frame). Only a number passes, never anything of the page.
+ */
+
+/** What a frame says when it's scrolled: how far down, 0 to 1. */
+export const SCROLLED = 'levuche:view-scrolled';
+/** What the screen tells the other frame: go this far down, 0 to 1. */
+export const SCROLL_TO = 'levuche:view-scroll-to';
+
+/** How far down a page is, 0 (top) to 1 (bottom); 0 when it can't scroll. */
+export function scrollShare(top: number, height: number, seen: number) {
+  const room = height - seen;
+  if (!(room > 0)) return 0;
+  return Math.min(1, Math.max(0, top / room));
+}
+
+/** Where to scroll to, for a share of the way down. */
+export function scrollTopFor(share: number, height: number, seen: number) {
+  return Math.round(Math.max(0, height - seen) * share);
+}
+
+/**
+ * A scroll message read back: its share, clamped to 0..1, or null for
+ * anything else (another kind of message, or not a number).
+ */
+export function readScrollMessage(
+  data: unknown,
+  type: typeof SCROLLED | typeof SCROLL_TO
+): number | null {
+  if (!data || typeof data !== 'object') return null;
+  const { type: kind, share } = data as { type?: unknown; share?: unknown };
+  if (kind !== type || typeof share !== 'number' || !Number.isFinite(share))
+    return null;
+  return Math.min(1, Math.max(0, share));
+}
