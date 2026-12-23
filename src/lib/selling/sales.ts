@@ -161,6 +161,8 @@ export interface SaleDetail extends SaleRow {
   /** The app's fee and what the seller keeps, before Stripe's fees. */
   appFee: number;
   sellerAmount: number;
+  /** What came in: less than `total` while a deposit's rest is unpaid. */
+  paid: number;
   /** What is left to refund. */
   refundable: number;
   /** Each refund made, newest last. */
@@ -249,6 +251,7 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
       amount: count(refund.amount),
     }))
     .filter((refund) => refund.amount > 0);
+  const paid = orderPartsOf(order)?.paid ?? row.total;
   return {
     ...row,
     seller: text(record(order.seller).displayName, 200) || null,
@@ -262,11 +265,9 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     lines,
     appFee: count(order.appFee),
     sellerAmount: count(order.sellerAmount),
+    paid,
     // Of a price in parts (#395), only what came in can go back.
-    refundable: Math.max(
-      (orderPartsOf(order)?.paid ?? row.total) - row.refunded,
-      0
-    ),
+    refundable: Math.max(paid - row.refunded, 0),
     refunds,
     shape: text(order.shape, 40),
     ship: readShip(order, sold, row.standing),

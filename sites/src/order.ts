@@ -140,8 +140,8 @@ const none = (status = 404): OrderAnswer => ({
 });
 
 /** The guest order, read by its token; null when there's no such order. */
-async function readOrder(
-  env: OrderEnv,
+export async function readOrder(
+  env: ServiceEnv,
   link: OrderLink,
   ip: string
 ): Promise<OrderView | null | 'busy'> {
@@ -291,6 +291,7 @@ export async function serveOrder({
   invoice = false,
   work = false,
   pay = false,
+  later,
   change = null,
   orderPath = '/order',
 }: {
@@ -306,6 +307,8 @@ export async function serveOrder({
   work?: boolean;
   /** /order/pay: the rest of a deposit, a POST with the order's link. */
   pay?: boolean;
+  /** Work to finish after the answer: telling the creator (#395). */
+  later?: (work: Promise<unknown>) => void;
   /** /order/cancel or /order/move (#371): a booking's change. */
   change?: CallChange | null;
   /** The order page's own path on this address. */
@@ -365,7 +368,7 @@ export async function serveOrder({
           link,
           consent: false,
           fileNote: 'gone',
-          service: await shownService(env, siteId, order),
+          service: await shownService(env, siteId, order, later),
         };
   }
 
@@ -381,7 +384,7 @@ export async function serveOrder({
           link,
           consent: false,
           fileNote: 'no-payment',
-          service: await shownService(env, siteId, order),
+          service: await shownService(env, siteId, order, later),
         };
   }
 
@@ -416,7 +419,7 @@ export async function serveOrder({
       link,
       consent: await consented(env.DB, siteId, order.id),
       fileNote: 'no-invoice',
-      service: await shownService(env, siteId, order),
+      service: await shownService(env, siteId, order, later),
     };
   }
 
@@ -445,7 +448,7 @@ export async function serveOrder({
 
   const [consent, service] = await Promise.all([
     consented(env.DB, siteId, order.id),
-    shownService(env, siteId, order),
+    shownService(env, siteId, order, later),
   ]);
   return {
     kind: 'page',

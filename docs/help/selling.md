@@ -148,6 +148,28 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+## Requests
+
+When a buyer orders a service, it shows in **Requests**, the soonest due
+first, and you get an email. Open one to see what the buyer asked for,
+their name and email, and when it's due.
+
+- **Start** tells the buyer you're working on it, with a note if you like.
+- **Deliver** sends your work: one file, a link, a note, or some of them.
+  The buyer gets an email with a link to their order page. You can replace
+  the file once.
+- **The rest to pay** charges what's left of a deposit to the card the
+  buyer used. If the card is refused, the buyer gets an email and can pay
+  on their order page.
+- **Turn down and refund** gives the buyer all their money back and emails
+  them, with your note. It can't be undone.
+
+You get an email before a request is due, and one when it's late. A late
+request isn't refunded by itself.
+
+What buyers answered is only for the owner and admins. It's deleted 180
+days after you deliver or refund.
+
 ### Send an order
 
 Orders with something to post are under **To ship**, and move to

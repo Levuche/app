@@ -1754,6 +1754,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
+  Selling > Requests (#395, `requests/page.tsx`, `requests/[orderId]`) lists
+  custom work (`requestOf`: Buildbase's sale joined with `service_orders`)
+  in six groups. One request is a page of its own, not a sheet, with the
+  answers as plain text and `RequestWork`'s forms, which post to
+  `/api/sites/<id>/requests/<order id>` (`handleRequestAction`: agents 403,
+  then `sell`, then this page's order). A new action goes in
+  `REQUEST_ACTIONS`, whose tests post each one as an agent and an editor.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
   old price, saving line, checkout elsewhere). At its top, `SellingPanel`

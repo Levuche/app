@@ -3,6 +3,7 @@
 // deposit. The order itself is read by order.ts with the buyer's token;
 // nothing here is reached without it, and neither the token nor an answer
 // is ever logged.
+import { pageLinkOf } from '../../src/lib/domain-reminders.ts';
 import type { FileBucket } from '../../src/lib/files.ts';
 import { allowedCheckout, checkoutHosts } from '../../src/lib/selling/buy.ts';
 import type { OrderLink, OrderView } from '../../src/lib/selling/order.ts';
@@ -10,6 +11,11 @@ import {
   type KeptAnswer,
   serviceOrderStore,
 } from '../../src/lib/selling/service-orders.ts';
+import {
+  type MailSettings,
+  tellBuyer,
+  tellCreator,
+} from '../../src/lib/selling/service-mails.ts';
 import {
   type DeliveredFile,
   isHeld,
@@ -29,6 +35,24 @@ export type ServiceEnv = Pick<
 > & {
   /** The delivered files (R2). */
   FILES?: FileBucket;
+  APP_URL?: string;
+  SITES_PATH_HOST?: string;
+};
+
+/** How this Worker sends an order's emails; `config` null when they're off. */
+export const serviceMailOf = (env: ServiceEnv): MailSettings => {
+  const key = orgOf(env);
+  return {
+    config: key
+      ? { serverUrl: key.server, token: env.BUILDBASE_API_TOKEN!.trim() }
+      : null,
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    pageAddress: (handle) =>
+      pageLinkOf(
+        handle,
+        env.SITES_PATH_HOST?.trim().toLowerCase() || undefined
+      ),
+  };
 };
 
 /** What the order page adds for custom work. */
@@ -47,6 +71,7 @@ export async function shownService(
   env: ServiceEnv,
   siteId: string,
   order: OrderView,
+  later: (work: Promise<unknown>) => void = () => undefined,
   now = new Date()
 ): Promise<ShownService | null> {
   if (order.typeKey !== SERVICE_TYPE) return null;
@@ -55,9 +80,19 @@ export async function shownService(
     let kept = await store.read(siteId, order.id);
     if (!kept) return null;
     if (!kept.paidAt && isHeld(order.standing)) {
-      await store.paid(kept, new Date(order.paidAt ?? now));
+      const fresh = await store.paid(kept, new Date(order.paidAt ?? now));
       kept = (await store.read(siteId, order.id)) ?? kept;
+      if (fresh)
+        later(tellCreator(env.DB, serviceMailOf(env), siteId, kept, 'new'));
     }
+    // A deposit gets no receipt from Buildbase until all of it is paid, so
+    // its buyer gets this page's address from Levuche, once.
+    if (order.standing === 'part-paid')
+      later(
+        tellBuyer(env.DB, serviceMailOf(env), siteId, kept, order, {
+          kind: 'requested',
+        })
+      );
     if (order.standing === 'refunded' && !kept.refundedAt)
       await store.refunded(order.id, now);
     const state = serviceStateOf(order.standing, kept, now);

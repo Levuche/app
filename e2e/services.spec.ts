@@ -3,7 +3,15 @@ import { type APIRequestContext, expect, test } from '@playwright/test';
 import { serviceText } from '../src/lib/selling/services';
 import { expectNoA11yViolations } from './a11y';
 import { d1 } from './database';
-import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
+import {
+  APP,
+  livePage,
+  MOCK,
+  newCreator,
+  setRole,
+  signInAs,
+  SITES,
+} from './live-page';
 
 // Custom work (#348): a Service section picks a service product and goes on
 // sale with a sale card that lists its packages, deposit, delivery time and
@@ -344,4 +352,135 @@ test('a buyer picks a package, answers the questions and pays the deposit’s or
   // They are never on the live page.
   await page.goto(`${SITES}/${handle}`);
   await expect(page.locator('main')).not.toContainText('A cat, asleep');
+});
+
+test('the creator starts, charges, delivers a file, and turns one down', async ({
+  page,
+  browser,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Services to do');
+  const { id: itemId } = await serviceProduct(request, id);
+  const blockId = serviceOnSale(id, itemId);
+
+  /** A buyer orders the small package and pays its deposit. */
+  const buyer = await (await browser.newContext()).newPage();
+  const order = async (brief: string) => {
+    await buyer.goto(`${SITES}/${handle}/buy/${blockId}`);
+    await buyer.getByRole('radio', { name: /Small/ }).check();
+    await buyer.getByLabel('Your name').fill('Test Buyer');
+    await buyer.getByLabel('Your email').fill('buyer@example.com');
+    await buyer.getByLabel('What do you need?').fill(brief);
+    await buyer.getByRole('button', { name: 'Continue to payment' }).click();
+    await buyer.getByRole('button', { name: 'Pay' }).click();
+    await expect(buyer.locator('[data-order-state="requested"]')).toBeVisible();
+    return new URL(buyer.url());
+  };
+  const first = await order('A cat, asleep');
+  const firstId = first.searchParams.get('order')!;
+
+  // The request is there with the answers, as text only.
+  await page.goto(`${APP}/sites/${id}/selling/requests`);
+  const row = page.locator(`[data-request="${firstId}"]`);
+  await expect(row).toContainText('Test Buyer');
+  await expect(row.locator('[data-request-group="new"]')).toHaveText('New');
+  await expectNoA11yViolations(page);
+  await row.locator('[data-request-open]').click();
+  const detail = page.locator('[data-request-detail]');
+  await expect(detail).toContainText('A cat, asleep');
+  await expect(detail).toContainText('buyer@example.com');
+  await expectNoA11yViolations(page);
+
+  // Start.
+  const part = (action: string) =>
+    page.locator(`[data-request-action="${action}"]`);
+  await part('start').getByLabel('Note to the buyer').fill('On it');
+  await part('start').getByRole('button').click();
+  await expect(
+    detail.locator('[data-request-group="in-progress"]')
+  ).toBeVisible();
+
+  // The rest is refused, then taken.
+  await request.post(`${MOCK}/e2e/order`, {
+    data: { orderId: firstId, refuseCharge: true },
+  });
+  await part('charge').getByRole('button', { name: 'Charge $20' }).click();
+  await expect(part('charge')).toContainText('The buyer will be asked to pay.');
+  await request.post(`${MOCK}/e2e/order`, {
+    data: { orderId: firstId, refuseCharge: false },
+  });
+  await part('charge').getByRole('button').click();
+  await expect(part('charge')).toHaveCount(0);
+
+  // Deliver: nothing yet is said, then a file.
+  await part('deliver').getByRole('button').click();
+  await expect(part('deliver')).toContainText('Add a file, a link or a note');
+  await part('deliver')
+    .getByLabel('File')
+    .setInputFiles({
+      name: 'cat.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('made-up picture'),
+    });
+  await part('deliver').getByRole('button').click();
+  await expect(
+    detail.locator('[data-request-group="delivered"]')
+  ).toBeVisible();
+  await expect(detail.locator('[data-request-file]')).toHaveText('cat.png');
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The buyer's order page gives the file, and only with their token.
+  await buyer.goto(first.href);
+  await expect(buyer.locator('[data-order-state="delivered"]')).toBeVisible();
+  const download = buyer.waitForEvent('download');
+  await buyer.getByRole('link', { name: 'Download cat.png' }).click();
+  expect((await download).suggestedFilename()).toBe('cat.png');
+  const wrong = await request.get(
+    `${SITES}/${handle}/order/work?order=${firstId}&token=not-the-token`
+  );
+  expect(wrong.status()).toBe(404);
+
+  // An AI agent's token is refused, and an editor can't reach any of it.
+  const agent = await request.post(
+    `${APP}/api/sites/${id}/requests/${firstId}`,
+    {
+      headers: { Authorization: 'Bearer made-up-agent-token' },
+      multipart: { action: 'deliver', note: 'x' },
+    }
+  );
+  expect(agent.status()).toBe(403);
+
+  // Another one is turned down: all of it goes back.
+  const second = await order('A very large mural');
+  const secondId = second.searchParams.get('order')!;
+  await page.goto(`${APP}/sites/${id}/selling/requests/${secondId}`);
+  await page.locator('[data-request-decline]').click();
+  await expect(part('decline')).toContainText('all of their $20 back');
+  await part('decline').getByLabel('Note to the buyer').fill('Fully booked');
+  await expectNoA11yViolations(page);
+  await part('decline')
+    .getByRole('button', { name: 'Yes, refund $20' })
+    .click();
+  await expect(detail.locator('[data-request-group="refunded"]')).toBeVisible();
+  await expect(page.locator('[data-request-work]')).toHaveCount(0);
+  await buyer.goto(second.href);
+  await expect(buyer.locator('main')).toContainText(
+    'couldn’t take this request'
+  );
+  await expect(buyer.locator('main')).toContainText('Fully booked');
+  await expectNoA11yViolations(buyer);
+
+  const editor = newCreator();
+  await setRole(request, id, editor, 'editor');
+  await signInAs(page, editor);
+  await page.goto(`${APP}/sites/${id}/selling/requests/${firstId}`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup$`));
+  await expect(page.locator('main')).not.toContainText('A cat, asleep');
+  await buyer.context().close();
 });

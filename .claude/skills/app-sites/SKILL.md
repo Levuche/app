@@ -540,6 +540,9 @@ held by `form-action`.
   Buildbase allows a guest only once the part is `failed`
   (`order.parts.payNow`). The order page is `no-referrer`, so its form says
   `Origin: null`: `Sec-Fetch-Site` and the token guard it.
+- `runServiceNight` (`service-night.ts`, in `nightly`): emails not sent yet,
+  payments nothing noticed, unpaid checkouts and old answers. It reads each
+  order again with its token before telling anyone. docs/SELLING.md.
 - A part-paid order is `part-paid` (`standingOf`), never `not-completed`;
   only what came in is refundable (`orderPartsOf`).
 - Buildbase's field names are lower case with `_` or `-`; ui's question

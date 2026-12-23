@@ -265,7 +265,10 @@ Buildbase answered the checkout and before the buyer pays. No name, email or
 address is kept, though a buyer may type one in an answer. Only someone who
 may see the page's sales (`seeSales`), and the buyer on their own order page,
 may read them, and no agent tool does. Purging a deleted site deletes them
-and the delivered files.
+and the delivered files. The daily job deletes answers 180 days after
+delivery or a refund, and the whole row of a checkout nobody paid after 2
+days. `service_mails` (0071) says which email went for which order, and
+nothing else.
 
 `buyer_emails`, `buyer_email_recipients` and `buyer_email_stops` (0065) hold
 no buyer's address or name: a copy names an order, and the address is read
