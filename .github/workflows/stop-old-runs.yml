@@ -1,0 +1,91 @@
+name: Stop old runs
+
+# Cancels what is still waiting or running for a branch once nobody needs
+# it: when the branch is deleted, and when its pull request is merged or
+# closed. (A newer push to the same branch needs nothing here: each
+# workflow's own `concurrency` cancels the older run.)
+#
+# Both events read this file from the default branch, dev, so a change here
+# works once it is merged into dev. It never checks out or runs code from
+# the pull request; it only lists runs and cancels them.
+
+on:
+  delete:
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+# The group is the one the branch's or pull request's CI run is in (ci.yml).
+# GitHub cancels that run the moment this one is created, so the biggest one
+# stops even while every machine is busy and the job below is still waiting.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'delete'
+    && format('refs/{0}/{1}', github.event.ref_type == 'branch' && 'heads' || 'tags', github.event.ref)
+    || format('refs/pull/{0}/merge', github.event.pull_request.number) }}
+  cancel-in-progress: true
+
+jobs:
+  stop:
+    name: Stop old runs
+    if: github.event_name == 'pull_request_target' || github.event.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the branch's waiting and running runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref }}
+          HEAD_REPO: ${{ github.event_name == 'delete' && github.repository || github.event.pull_request.head.repo.full_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+
+          # dev and main are never cleaned up as a deleted branch. A release
+          # pull request (dev into main) still is, as a pull request: only
+          # its own checks stop, never dev's tests or deploy.
+          if [ -z "$PR" ] && { [ "$BRANCH" = dev ] || [ "$BRANCH" = main ]; }; then
+            echo "$BRANCH is a long-lived branch: nothing to stop."
+            exit 0
+          fi
+
+          # Only runs from before this one, so a reopened pull request or a
+          # new branch with the same name keeps its own.
+          before=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          export before
+
+          # A run started by hand that has begun may be changing something
+          # live, so it finishes; CI only tests, so it doesn't.
+          list() {
+            for status in queued pending waiting requested in_progress; do
+              gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" \
+                -f branch="$1" -f status="$status" -f per_page=100 --jq '
+                  .workflow_runs[]
+                  | select((.id | tostring) != $ENV.GITHUB_RUN_ID and .created_at <= $ENV.before)
+                  | select(.path != ".github/workflows/stop-old-runs.yml")
+                  | select((.event == "workflow_dispatch" and .status == "in_progress" and .path != ".github/workflows/ci.yml") | not)
+                  | select($ENV.PR == "" or .head_branch == "refs/pull/\($ENV.PR)/head"
+                      or ((.event | startswith("pull_request"))
+                        and .head_repository.full_name == $ENV.HEAD_REPO
+                        and ([.pull_requests[].number] | length == 0 or index($ENV.PR | tonumber) != null)))
+                  | "\(.id) \(.name) (\(.status)) \(.html_url)"'
+            done
+          }
+
+          {
+            if [ -z "$PR" ] || [ -n "$HEAD_REPO" ]; then list "$BRANCH"; fi
+            # GitHub's own code scanning names its runs after the pull request.
+            if [ -n "$PR" ]; then list "refs/pull/$PR/head"; fi
+          } | sort -u > runs.txt
+
+          echo "$(wc -l < runs.txt) run(s) to stop for ${PR:+pull request #$PR, }branch $BRANCH."
+          while read -r id rest; do
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" --silent; then
+              echo "Cancelled $id $rest"
+            else
+              echo "::notice::Couldn't cancel $id $rest (it may have just finished)."
+            fi
+          done < runs.txt
