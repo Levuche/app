@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { serviceText } from '../src/lib/selling/services';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 
 // Custom work (#348): a Service section picks a service product and goes on
@@ -33,15 +33,6 @@ const SERVICE = {
     { slug: 'photo', title: 'A link to your photo', type: 'link' },
   ],
 };
-
-/** Runs SQL on the app's local D1, as e2e/tips.spec.ts does. */
-function d1(sql: string) {
-  return execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-}
 
 /** A ready seller and a service on sale. */
 async function serviceProduct(request: APIRequestContext, workspaceId: string) {
@@ -228,15 +219,11 @@ test('a visitor sees the packages, deposit and delivery time on the live page', 
 
 /** The answers kept for the page (#395), in the order they were asked. */
 function answersKept(workspaceId: string) {
-  const out = d1(
+  return d1<{ answer: string }>(
     `SELECT order_answers.answer FROM order_answers
        JOIN sites ON sites.id = order_answers.site_id
        WHERE sites.workspace_id = '${workspaceId}' ORDER BY position`
-  );
-  const read = JSON.parse(out.slice(out.indexOf('['))) as {
-    results: { answer: string }[];
-  }[];
-  return read[0].results.map((one) => one.answer);
+  ).map((one) => one.answer);
 }
 
 test('a buyer picks a package, answers the questions and pays the deposit’s order', async ({
