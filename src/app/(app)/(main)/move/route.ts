@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { bb, getUser } from '@/lib/buildbase';
+import { bbWrites, getUser } from '@/lib/buildbase';
 import { isGuest } from '@/lib/guest';
 import {
   MOVE_COOKIE,
@@ -42,7 +42,7 @@ async function newWorkspace(handle: string): Promise<string | null> {
     `${handle} ${Date.now() % 10000}`,
   ]) {
     try {
-      return (await bb.workspace.create({ name }))._id;
+      return (await bbWrites.workspace.create({ name }))._id;
     } catch (error) {
       const { status } = error as { status?: number };
       if (status === 402 || status === 403) {
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
   }
   const outcome = await moveGuestSite(db, ticket, workspaceId, user.id);
   if (outcome === 'gone') {
-    await bb.workspace.delete(workspaceId).catch(() => undefined);
+    await bbWrites.workspace.delete(workspaceId).catch(() => undefined);
     return to(url, '/?moved=missing', true);
   }
   // The page is in the account now; Publish is where they buy it.

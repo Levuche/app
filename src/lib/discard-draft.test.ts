@@ -360,7 +360,8 @@ test('a draft that keeps changing leaves the discard undone, and says so', async
       }
       return async (statements: unknown[]) => {
         // Only the write batch is long: it starts with the UNCHANGED guard.
-        if (statements.length > 3)
+        // Reading the draft is a batch of four (readDraft).
+        if (statements.length > 4)
           await target
             .prepare(
               `UPDATE sites SET draft_changed_at =

@@ -16,7 +16,7 @@ import { cache } from 'react';
 import { refresh } from 'next/cache';
 import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, isPaid } from '@/lib/billing';
-import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
+import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { emailFirst, isGuest } from '@/lib/guest';
 import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
@@ -170,7 +170,7 @@ export const listSites = cache(async () => {
         };
       }
       if (await siteStore(db, { workspaceId: workspace._id }).purged())
-        await bb.workspace.delete(workspace._id).catch(() => {
+        await bbWrites.workspace.delete(workspace._id).catch(() => {
           // Not an admin, or Buildbase is busy: the next admin visit tries again.
         });
       return undefined;

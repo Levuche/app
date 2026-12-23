@@ -10,6 +10,7 @@
 // workspace they own, never one they only help with, so the sites Worker
 // can put it on the badge.
 import { AffiliatesApi, ApiVersion, referralLink } from '@buildbase/sdk';
+import { cache } from 'react';
 import {
   codeFromAffiliates,
   isFresh,
@@ -19,7 +20,8 @@ import {
 import { readAffiliateProgram } from '@/lib/affiliate-program';
 import { bb, currentSessionId, getUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
-import { siteStore } from '@/lib/db';
+import { setBadgeRefs } from '@/lib/db';
+import { ownerMembership } from '@/lib/permissions';
 import { websiteUrl } from '@/lib/site';
 import {
   pagesOfPrograms,
@@ -37,6 +39,19 @@ export function affiliateProgramId(): string | null {
   const id = process.env.NEXT_PUBLIC_AFFILIATE_PROGRAM_ID?.trim() ?? '';
   return /^[a-f0-9]{24}$/.test(id) ? id : null;
 }
+
+/**
+ * The app's own program, asked of Buildbase once per request: /affiliates
+ * shows it, and what someone who hasn't joined is offered comes from it too.
+ */
+export const levucheProgram = cache(() =>
+  readAffiliateProgram({
+    serverUrl: buildbase.serverUrl,
+    orgId: buildbase.orgId,
+    environment: buildbase.environment,
+    programId: affiliateProgramId() ?? undefined,
+  })
+);
 
 /** The person in the program, as the app shows it. */
 export type MyAffiliate =
@@ -90,20 +105,20 @@ async function codeFromBuildbase(
  * Puts the code on every page whose workspace this person owns, as
  * Buildbase says (`isOwner`, the one check for the owner, docs/ROLES.md),
  * or takes it off with null. Pages they're an admin, editor or viewer of
- * keep their own owner's code.
+ * keep their own owner's code. Buildbase's list names who made each page,
+ * which is its owner (ownerMembership); only the rest are asked one by one.
  */
-async function codeOnOwnPages(code: string | null) {
-  const db = await database();
-  const workspaces = await bb.workspace.list();
-  await Promise.all(
+async function codeOnOwnPages(userId: string, code: string | null) {
+  const [db, workspaces] = await Promise.all([database(), bb.workspace.list()]);
+  const own = await Promise.all(
     workspaces.map(async (workspace) => {
-      const me = await bb.workspace
-        .permissions(workspace._id)
-        .catch(() => null);
-      if (me?.isOwner === true)
-        await siteStore(db, { workspaceId: workspace._id }).setBadgeRef(code);
+      const me =
+        ownerMembership(userId, workspace.createdBy) ??
+        (await bb.workspace.permissions(workspace._id).catch(() => null));
+      return me?.isOwner === true ? [workspace._id] : [];
     })
   );
+  await setBadgeRefs(db, own.flat(), code);
 }
 
 async function shown(code: string | null): Promise<MyAffiliate | null> {
@@ -112,12 +127,7 @@ async function shown(code: string | null): Promise<MyAffiliate | null> {
     return link ? { joined: true, code, link } : null;
   }
   // Someone who hasn't joined is offered it only while the program is open.
-  const program = await readAffiliateProgram({
-    serverUrl: buildbase.serverUrl,
-    orgId: buildbase.orgId,
-    environment: buildbase.environment,
-    programId: affiliateProgramId() ?? undefined,
-  });
+  const program = await levucheProgram();
   return program ? { joined: false, percent: program.percent } : null;
 }
 
@@ -137,7 +147,7 @@ export async function refreshMyAffiliate({
   if (code === undefined) return null;
   const changed = await keepCode(await database(), user.id, code);
   if (changed || pages === 'always')
-    await codeOnOwnPages(code).catch((error: unknown) =>
+    await codeOnOwnPages(user.id, code).catch((error: unknown) =>
       console.error(
         JSON.stringify({
           message: 'The affiliate code was not put on the pages',

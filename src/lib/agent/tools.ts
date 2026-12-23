@@ -16,8 +16,8 @@ import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
 import type { FontQueue } from '../font-uploads.ts';
 import { siteAddress } from '../handle.ts';
-import { domainStore } from '../domain-store.ts';
-import { domainState } from '../domains.ts';
+import { domainsOf } from '../domain-store.ts';
+import { type DomainRow, domainState } from '../domains.ts';
 import type { Shooter } from '../page-screenshots.ts';
 import type { SellingSources } from '../selling.ts';
 import type { SellerItemsApi } from '../selling/seller-items.ts';
@@ -198,6 +198,17 @@ export async function findPage(access: OpenSite, path: unknown): Promise<Page> {
   return page;
 }
 
+/** A page's own domain as an agent is told it, or null. */
+const ownDomain = (row: DomainRow | undefined) =>
+  row
+    ? {
+        domain: row.hostname,
+        // checking, pointing (setting up), live, or lapsed (the year
+        // ended: it sends visitors to the levuche.page address).
+        state: domainState(row),
+      }
+    : null;
+
 export const listSites = defineMcpTool<never, AgentContext>({
   name: 'list_sites',
   title: 'List my pages',
@@ -210,22 +221,16 @@ export const listSites = defineMcpTool<never, AgentContext>({
     inputOf(input, []);
     const sites = await actorSites(agentActor(ctx), ctx.custom.db);
     // Each page's own domain (#591), read only.
-    const domains = await Promise.all(
-      sites.map((site) => domainStore(ctx.custom.db, site.id).get())
+    const domains = await domainsOf(
+      ctx.custom.db,
+      sites.map((site) => site.id)
     );
     return {
-      sites: sites.map((site, i) => ({
+      sites: sites.map((site) => ({
         site_id: site.workspaceId,
         name: site.name,
         address: `https://${siteAddress(site.handle)}`,
-        own_domain: domains[i]
-          ? {
-              domain: domains[i].hostname,
-              // checking, pointing (setting up), live, or lapsed (the year
-              // ended: it sends visitors to the levuche.page address).
-              state: domainState(domains[i]),
-            }
-          : null,
+        own_domain: ownDomain(domains.get(site.id)),
         status: site.status,
         has_unpublished_changes: hasDraftChanges(site),
       })),

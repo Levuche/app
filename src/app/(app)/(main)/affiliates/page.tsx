@@ -1,12 +1,10 @@
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { Metadata } from 'next';
 import { GuestFirst } from '@/components/guest-first';
-import { readAffiliateProgram } from '@/lib/affiliate-program';
 import { requireUser } from '@/lib/buildbase';
 import { GUEST_WORDS, isGuest } from '@/lib/guest';
 import { guestSaveHref } from '@/lib/guest-save-href';
-import { refreshMyAffiliate } from '@/lib/my-affiliate';
-import { buildbase } from '@/lib/buildbase-config';
+import { levucheProgram, refreshMyAffiliate } from '@/lib/my-affiliate';
 import { websiteUrl } from '@/lib/site';
 import { AffiliateScreen } from './affiliate-screen';
 import { PagesYouShare } from './pages-you-share';
@@ -30,12 +28,7 @@ export const dynamic = 'force-dynamic';
 export default async function AffiliatesPage() {
   const guest = isGuest(await requireUser());
   const [program] = await Promise.all([
-    readAffiliateProgram({
-      serverUrl: buildbase.serverUrl,
-      orgId: buildbase.orgId,
-      environment: buildbase.environment,
-      programId: process.env.NEXT_PUBLIC_AFFILIATE_PROGRAM_ID,
-    }),
+    levucheProgram(),
     // Their own code as Buildbase has it now, on every page they own, so a
     // new code (or leaving) reaches their pages' badges when they look here.
     refreshMyAffiliate({ pages: 'always' }),

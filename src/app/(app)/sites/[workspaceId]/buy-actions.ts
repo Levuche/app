@@ -10,7 +10,7 @@ import {
 } from '@/lib/billing';
 import { badgePath } from '@/lib/badge';
 import { DOMAIN_FEATURE } from '@/lib/domains';
-import { bb } from '@/lib/buildbase';
+import { bbWrites } from '@/lib/buildbase';
 import { fromForm } from '@/lib/site-action';
 import {
   isAddOnFeature,
@@ -148,7 +148,7 @@ export const buyAddOn = siteAction(
     let next: string;
     let why: string | null = null;
     try {
-      const answer = await bb.addOns.purchase(
+      const answer = await bbWrites.addOns.purchase(
         workspaceId,
         purchaseOf(workspaceId, slug, offer)
       );

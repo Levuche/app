@@ -7,10 +7,10 @@
 import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { isPaid } from '../billing.ts';
-import { holds, meets, type Need } from '../permissions.ts';
+import { holds, meets, type Need, ownerMembership } from '../permissions.ts';
 import { ownedPacks } from '../owned-packs.ts';
 import type { OwnedPacks } from '../packs.ts';
-import { type Site, siteStore } from '../db.ts';
+import { type Site, sitesByWorkspace, siteStore } from '../db.ts';
 
 /** Changing, publishing and managing a page: the one list is permissions.ts. */
 export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '../permissions.ts';
@@ -66,16 +66,49 @@ export async function actorSites(
   actor: Actor,
   db: D1Database
 ): Promise<ActorSite[]> {
+  return (await listed(actor, db)).map(({ site }) => site);
+}
+
+/** Those sites with their workspaces, read from the database at once. */
+async function listed(actor: Actor, db: D1Database) {
   const workspaces = await actor.workspace.list();
-  const sites = await Promise.all(
-    workspaces.map(async (workspace) => {
-      const site = await siteStore(db, {
-        workspaceId: workspace._id,
-      }).current();
-      return site ? withWorkspace(site, workspace) : undefined;
+  const sites = await sitesByWorkspace(
+    db,
+    workspaces.map((workspace) => workspace._id)
+  );
+  return workspaces.flatMap((workspace) => {
+    const site = sites.get(workspace._id);
+    return site ? [{ site: withWorkspace(site, workspace), workspace }] : [];
+  });
+}
+
+/**
+ * The sites whose drafts the actor may read, deleted ones left out: the ones
+ * siteAccess lets in, without asking Buildbase twice about each. A page the
+ * actor made is theirs (ownerMembership); their role on a page shared with
+ * them is still asked.
+ */
+export async function readableSites(
+  actor: Actor,
+  db: D1Database
+): Promise<ActorSite[]> {
+  const found = (await listed(actor, db)).filter(
+    ({ site }) => site.status !== 'deleted'
+  );
+  const roles = await Promise.all(
+    found.map(async ({ workspace }) => {
+      const owner = ownerMembership(actor.userId, workspace.createdBy);
+      if (owner) return owner.role;
+      try {
+        return (await actor.workspace.permissions(workspace._id)).role;
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        if (status === 403 || status === 404) return null;
+        throw error;
+      }
     })
   );
-  return sites.filter((site) => site !== undefined);
+  return found.flatMap(({ site }, at) => (roles[at] ? [site] : []));
 }
 
 export type SiteAccess =

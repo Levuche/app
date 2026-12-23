@@ -16,6 +16,7 @@ import {
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
+import { domainStore } from '../domain-store.ts';
 import { type Actor, actorSites, siteAccess } from '../ops/access.ts';
 import { agentRevocations, isAgentId, revokeReason } from './revocations.ts';
 import { getPage, listSites } from './tools.ts';
@@ -122,6 +123,36 @@ test('list_sites answers with ids and addresses, never other sites', async () =>
     [
       [MINE, 'https://maya.levuche.page'],
       [DELETED, 'https://oldmaya.levuche.page'],
+    ]
+  );
+});
+
+test('list_sites reads every page and its own domain in two trips', async () => {
+  const mine = await siteAccess(actor, db, MINE);
+  assert.ok(mine.ok);
+  await domainStore(db, mine.site.id).connect(
+    'maya.example',
+    'c'.repeat(32),
+    null
+  );
+  let trips = 0;
+  const counted = {
+    prepare: (sql: string) => {
+      trips++;
+      return db.prepare(sql);
+    },
+  } as D1Database;
+  const answer = (await listSites.execute(
+    {} as never,
+    { ...(ctx() as object), custom: { db: counted } } as never
+  )) as { sites: { site_id: string; own_domain: unknown }[] };
+  await db.prepare('DELETE FROM site_domains').run();
+  assert.equal(trips, 2);
+  assert.deepEqual(
+    answer.sites.map(({ site_id, own_domain }) => [site_id, own_domain]),
+    [
+      [MINE, { domain: 'maya.example', state: 'checking' }],
+      [DELETED, null],
     ]
   );
 });

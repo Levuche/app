@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { GRID_SCREENS } from '@levuche/ui';
 import { referralFrom } from '@/lib/affiliate-referral';
-import { bb, requireUser } from '@/lib/buildbase';
+import { bbWrites, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { isGuest } from '@/lib/guest';
 import { markGuestPage } from '@/lib/guest-cleanup';
@@ -99,7 +99,7 @@ async function makeSite(
 
   let workspaceId: string;
   try {
-    workspaceId = (await bb.workspace.create({ name }))._id;
+    workspaceId = (await bbWrites.workspace.create({ name }))._id;
   } catch (error) {
     const { status, code } = error as { status?: number; code?: string };
     if (status === 402 || status === 403) logWorkspaceRefusal('new', error);
@@ -137,11 +137,11 @@ async function makeSite(
   const site = await store
     .create(handle, start.blocks)
     .catch(async (error: unknown) => {
-      await bb.workspace.delete(workspaceId);
+      await bbWrites.workspace.delete(workspaceId);
       throw error;
     });
   if (!site) {
-    await bb.workspace.delete(workspaceId);
+    await bbWrites.workspace.delete(workspaceId);
     return {
       ...typed,
       error: `${siteAddress(handle)} is taken. Try another.`,

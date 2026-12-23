@@ -2,7 +2,7 @@
 // docs/DATABASE.md). Every read and change goes through siteStore, which
 // only ever sees one Buildbase workspace's rows, so one creator can't read
 // or change another's.
-import type { D1Database } from '@cloudflare/workers-types';
+import type { D1Database, D1Result } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
 import { sameLook, type ShareWords, type SharingLook } from './sharing.ts';
@@ -213,6 +213,28 @@ export async function sitesByWorkspace(
   return sites;
 }
 
+/**
+ * Puts one person's affiliate code on the pages of every workspace they own
+ * (`sites.badge_ref`), or takes it off with null, in one write. Only for
+ * the owner's code, which the caller read from Buildbase, and workspaces it
+ * checked are theirs (src/lib/my-affiliate.ts); showcases never carry one.
+ */
+export async function setBadgeRefs(
+  db: D1Database,
+  workspaceIds: readonly string[],
+  code: string | null
+) {
+  if (workspaceIds.length === 0) return;
+  await db
+    .prepare(
+      `UPDATE sites SET badge_ref = ?2
+       WHERE workspace_id IN (SELECT value FROM json_each(?1))
+         AND showcase_for IS NULL AND badge_ref IS NOT ?2`
+    )
+    .bind(JSON.stringify(workspaceIds), code)
+    .run();
+}
+
 /** The most blocks one page can hold. */
 export const MAX_BLOCKS = 60;
 
@@ -416,23 +438,52 @@ export async function readDraft(
   db: D1Database,
   siteId: string
 ): Promise<SiteSnapshot | null> {
-  const site = await db
-    .prepare(
-      `SELECT theme, legal, tag_links AS tagLinks,
-       share_picture AS sharePicture, bar_color AS barColor,
-       site_icon AS siteIcon FROM sites WHERE id = ?1`
-    )
-    .bind(siteId)
-    .first<{
-      theme: string;
-      legal: string;
-      tagLinks: 0 | 1;
-      sharePicture: string | null;
-      barColor: string | null;
-      siteIcon: string | null;
-    }>();
-  if (!site) return null;
-  const [pages, blocks, layouts] = await db.batch<Record<string, unknown>>([
+  return draftOf(
+    await db.batch<Record<string, unknown>>(draftReads(db, siteId))
+  );
+}
+
+/** How many sites' drafts go in one trip to the database. */
+const DRAFTS_A_TRIP = 25;
+
+/**
+ * Many sites' drafts, each as readDraft answers it, without a trip to the
+ * database for each. A site that isn't there isn't in the map. Only for
+ * sites the caller checked are the person's to read.
+ */
+export async function readDrafts(
+  db: D1Database,
+  siteIds: readonly string[]
+): Promise<Map<string, SiteSnapshot>> {
+  const drafts = new Map<string, SiteSnapshot>();
+  const trips: string[][] = [];
+  for (let at = 0; at < siteIds.length; at += DRAFTS_A_TRIP)
+    trips.push(siteIds.slice(at, at + DRAFTS_A_TRIP));
+  await Promise.all(
+    trips.map(async (ids) => {
+      const reads = ids.map((id) => draftReads(db, id));
+      const answers = await db.batch<Record<string, unknown>>(reads.flat());
+      let next = 0;
+      for (const [at, id] of ids.entries()) {
+        const draft = draftOf(answers.slice(next, next + reads[at].length));
+        next += reads[at].length;
+        if (draft) drafts.set(id, draft);
+      }
+    })
+  );
+  return drafts;
+}
+
+/** What a draft is made of: the site, its pages, blocks and layouts. */
+function draftReads(db: D1Database, siteId: string) {
+  return [
+    db
+      .prepare(
+        `SELECT theme, legal, tag_links AS tagLinks,
+         share_picture AS sharePicture, bar_color AS barColor,
+         site_icon AS siteIcon FROM sites WHERE id = ?1`
+      )
+      .bind(siteId),
     db
       .prepare(
         `SELECT id, path, title, frame, hidden, share_title AS shareTitle,
@@ -454,7 +505,24 @@ export async function readDraft(
          JOIN pages p ON p.id = l.page_id WHERE p.site_id = ?1`
       )
       .bind(siteId),
-  ]);
+  ];
+}
+
+/** The draft from what draftReads answered, in its order. */
+function draftOf([sites, pages, blocks, layouts]: D1Result<
+  Record<string, unknown>
+>[]): SiteSnapshot | null {
+  const site = sites.results[0] as
+    | {
+        theme: string;
+        legal: string;
+        tagLinks: 0 | 1;
+        sharePicture: string | null;
+        barColor: string | null;
+        siteIcon: string | null;
+      }
+    | undefined;
+  if (!site) return null;
   return {
     theme: JSON.parse(site.theme),
     legal: JSON.parse(site.legal),
@@ -2376,25 +2444,6 @@ export function siteStore(
            WHERE id = ?2 AND workspace_id = ?1 AND referral_code IS NULL`
         )
         .bind(workspaceId, siteId, referral.code, referral.clickedAt)
-        .run();
-    },
-
-    /**
-     * Puts the workspace owner's affiliate code on every page of this
-     * workspace (`sites.badge_ref`), or takes it off with null, so the live
-     * badge and "Made with Levuche" carry it at once. Only for the owner's
-     * code, which the caller read from Buildbase and checked is the
-     * workspace's owner (src/lib/my-affiliate.ts); showcases never carry
-     * one.
-     */
-    async setBadgeRef(code: string | null) {
-      await db
-        .prepare(
-          `UPDATE sites SET badge_ref = ?2
-           WHERE workspace_id = ?1 AND showcase_for IS NULL
-           AND badge_ref IS NOT ?2`
-        )
-        .bind(workspaceId, code)
         .run();
     },
 
