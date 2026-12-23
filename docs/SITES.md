@@ -389,6 +389,15 @@ Page views and clicks also go to Analytics Engine
   creator's colours: the creator's own small links, copyright line and
   credits when they wrote some, the creator's own policy links, then
   Levuche's in small print ([Policies](#policies)).
+- **Built-in words (#1335).** `CreatorPage` takes `words`, ui's word set in
+  the page's language: `wordsForPage` (`src/lib/page-words.ts`) on a server
+  and in this Worker, `usePageLanguageWords` in the editor and the small
+  previews, which download only that language. Lines the app writes itself
+  (the line under a form, "Back to top", the badge, "Open in your browser")
+  are in `src/lib/visitor-words.ts`, in the same languages. English, and any
+  language ui has no set for, draws as before. Still English on every page:
+  the buy and order pages, a sale card's price words, and the pages for an
+  address with nothing to show.
 - **States.** A handle nobody has says it's free, with the same intro as
   `levuche.page` and Make it yours, which opens the app with the name
   filled in. A name kept for Levuche, or an address no handle

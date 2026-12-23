@@ -505,6 +505,12 @@ writes the Buildbase dev environment, `main` writes production. It only
 changes docs tagged `synced`, never deletes, and leaves out the AI agents
 guide where agents are off.
 
+It finds its own docs by asking Buildbase for the docs that carry the
+`synced` tag: a doc read by itself comes back without that tag, as it
+isn't public. If the job's log says "skip ...: it isn't tagged synced, so
+it was written by hand" for a guide the copy made, that lookup is where to
+look.
+
 To turn it on (the owner):
 
 1. Save each environment's `BUILDBASE_API_TOKEN` as a secret of this
@@ -1003,3 +1009,30 @@ the queue, or uploads wait on a checker that isn't there.
 On a computer without the checker (`npm run dev`, the browser tests'
 `e2e/e2e.env`), set `FONT_CHECKS=worker` so the app checks fonts itself;
 deploys leave it unset.
+
+### Redeploy the checker when the app's font code changes
+
+The checker isn't code of its own: `fonts-checker/src/worker.ts` checks
+each font with the app's `processFontUpload`, and its deploy bundles that
+code as it is at that moment. So a release that changes any of these
+leaves production checking fonts the old way until the checker is
+deployed again:
+
+- `src/lib/font-uploads.ts`, `files.ts`, `font-meta.ts`, `font-faces.ts`,
+  `fonts.ts`, `font-origin.ts`, `pictures.ts`, `background-pictures.ts`,
+  `clips.ts`, `site.ts` and `versions-kept.ts` (what `worker.ts` imports,
+  and what they import);
+- `@levuche/ui`'s version in `package.json`, which they import;
+- `fonts-checker/` itself.
+
+After such a release reaches `main` and the app has deployed, run the
+**Font checker** workflow for `production` from `main`. Do the same for
+`dev` from `dev` after such a change merges there. Nothing breaks in
+between, since the tables and the queue's messages stay the same, but
+uploads skip the new checks.
+
+This is the other half of the rule above. Before the first app deploy that
+binds the queue, the checker must already be running. After that, it
+follows the app: redeploy it after any app release that changes its code.
+A change that also needs a migration, or a new message on the queue, needs
+both sides in step: plan that in its pull request.
