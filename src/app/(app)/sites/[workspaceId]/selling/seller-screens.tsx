@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  SellerBookings,
   SELLER_STATUS_DISPLAY,
   SellerHome,
   SellerStats,
@@ -10,9 +11,11 @@ import {
   sellerAbilities,
   sellerDisplayStatus,
   sellerPayoutsOff,
+  useSellerBookings,
   useSellerTax,
   useSelling,
 } from '@buildbase/sdk/react';
+import { useState } from 'react';
 import { Button, ButtonLink } from '@/components/app-ui/button';
 import { Card } from '@/components/app-ui/card';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -185,6 +188,43 @@ const STRIPE_SCREENS = {
   bank: { component: 'account-management', section: 'management' },
   documents: { component: 'documents', section: 'documents' },
 } as const;
+
+/**
+ * Selling > Bookings (#372): Buildbase's own list of the page's bookings,
+ * with cancel, move and who came. Over it, a word on any booking that took
+ * a time already full (paid after its hold ran out), and what to do.
+ */
+export function SellerCalls({
+  workspaceId,
+  canManage,
+}: {
+  workspaceId: string;
+  canManage: boolean;
+}) {
+  // From when the screen opened: a booking that's over has nothing to do.
+  const [from] = useState(() => new Date().toISOString());
+  const { data } = useSellerBookings(workspaceId, {
+    status: 'confirmed',
+    from,
+    limit: 100,
+  });
+  const over = data.filter((one) => one.overbooked).length;
+  return (
+    <div data-seller-bookings className="flex min-w-0 flex-col gap-4">
+      {over ? (
+        <p role="status" className="m-0 font-semibold" data-bookings-overbooked>
+          {CREATOR_SELLING_WORDS.bookings.overbooked(over)}
+        </p>
+      ) : null}
+      <SellerBookings
+        subject={workspaceId}
+        canManage={canManage}
+        title={null}
+        description={null}
+      />
+    </div>
+  );
+}
 
 /** Selling > Tax at checkout: Buildbase's own tax choice. */
 export function SellerTax({

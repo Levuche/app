@@ -32,7 +32,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { sellingRecords } from '@/lib/selling/records';
 import { previewSales } from '@/lib/selling/buy';
-import { isSellingBlock } from '@/lib/blocks';
+import { sellsHere } from '@/lib/blocks';
 import { sellingNotices } from '@/lib/selling-events';
 import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
@@ -175,8 +175,7 @@ export default async function SitePage({ params, searchParams }: Props) {
   ]);
   // The preview's selling sections at the live version's prices (#1280).
   const previewSold =
-    site.liveVersion !== null &&
-    blocks.some((block) => isSellingBlock(block.type))
+    site.liveVersion !== null && blocks.some((block) => sellsHere(block))
       ? previewSales(
           await sellingRecords(db, workspaceId)
             .pinnedSales(site.id, site.liveVersion)

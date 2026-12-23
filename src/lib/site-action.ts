@@ -31,6 +31,12 @@ export interface Guard<Args extends unknown[], R> {
    * goes back to the page with a fixed outcome) or that only reads.
    */
   limited?: false;
+  /**
+   * Set 'may' for an action that only reads, which a guest may take although
+   * the others under the same permission wait for an email (`needsEmail`,
+   * #1275).
+   */
+  guest?: 'may';
 }
 
 /** What else happens when the guard says no, whatever the action. */
@@ -58,6 +64,16 @@ export interface TooFast<S> {
   tooFast?: (access: S) => Promise<boolean>;
 }
 
+/** How the guard knows an action waits for the person's email (#1275). */
+export interface NeedsEmail<S> {
+  /**
+   * What a guest is told instead of taking the action, or null when it
+   * doesn't wait for an email (emailFirst in guest.ts, in the dashboard).
+   * Asked only of an action their role lets them take; nothing is saved.
+   */
+  needsEmail?: (access: S, action: Action) => string | null;
+}
+
 /**
  * A guard bound to how a page's access is loaded. `guard(action, how, run)`
  * is a higher-order function: it returns the server action itself, with
@@ -66,18 +82,29 @@ export interface TooFast<S> {
  */
 export function guardWith<S extends Access>(
   load: (workspaceId: string) => Promise<S>,
-  { onRefused, tooFast }: OnRefusal & TooFast<S> = {}
+  {
+    onRefused,
+    tooFast,
+    needsEmail,
+  }: OnRefusal & TooFast<S> & NeedsEmail<S> = {}
 ) {
   return function guard<
     F extends (access: S, ...args: never[]) => Promise<unknown>,
   >(
     action: Action,
-    { workspace, refused, limited }: Guard<Rest<F>, Awaited<ReturnType<F>>>,
+    {
+      workspace,
+      refused,
+      limited,
+      guest,
+    }: Guard<Rest<F>, Awaited<ReturnType<F>>>,
     run: F
   ): (...args: Rest<F>) => ReturnType<F> {
     const guarded = async (...args: Rest<F>) => {
       const access = await load(workspace(...args));
       if (access.may(ACTIONS[action])) {
+        const email = guest === 'may' ? null : needsEmail?.(access, action);
+        if (email) return refused(email, ...args);
         // Only an action that answers its refusal in words is limited: one
         // that can only throw (publish, the Seller terms) would show an
         // error page, and those are rare, deliberate presses anyway.

@@ -4,6 +4,7 @@ import { pageBlocks } from '@/components/page-blocks';
 import { isSellingBlock } from '@/lib/blocks';
 import { readDesign } from '@/lib/design';
 import { pageTheme } from '@/lib/page-fonts';
+import { wordsForPage } from '@/lib/page-words';
 import type { InspiredSource } from '@/lib/inspired';
 import { leftOutOfShowcase } from '@/lib/showcase';
 
@@ -17,7 +18,7 @@ const PHONE_WIDTH = 390;
  * page in words. Sections that would collect or sell for that creator are
  * left out, as on a showcase.
  */
-export function InspiredPreview({
+export async function InspiredPreview({
   source,
   width,
   height,
@@ -31,6 +32,7 @@ export function InspiredPreview({
     (block) => !leftOutOfShowcase(block.type) && !isSellingBlock(block.type)
   );
   const theme = pageTheme(readDesign(source.theme), blocks);
+  const words = await wordsForPage(theme);
   return (
     <div
       aria-hidden
@@ -59,6 +61,7 @@ export function InspiredPreview({
             blocks={pageBlocks(blocks, undefined, { forVisitors: true })}
             frame={source.home.frame}
             theme={theme}
+            words={words}
           />
         </PreviewMode>
       </div>
