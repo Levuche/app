@@ -438,6 +438,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
       },
+      affiliates: {
+        name: 'Affiliates',
+        intro:
+          'Let fans earn a share of the sales they bring to your page. You choose how much, and who may join.',
+      },
       payouts: {
         name: 'Payouts',
         intro: 'Your balance, and every payout to your bank account.',
@@ -480,6 +485,8 @@ export const CREATOR_SELLING_WORDS = {
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
+        affiliates:
+          'You can start an affiliate program once your page can sell.',
         payouts: 'Your balance and payouts show here once payments are set up.',
         documents:
           'Tax forms and statements show here once payments are set up.',
@@ -508,6 +515,23 @@ export const CREATOR_SELLING_WORDS = {
       setOn:
         'Tax is worked out and added at checkout for every sale. There’s nothing to choose here for now.',
       cantLoad: 'Can’t show your tax choice right now.',
+    },
+    /** Selling > Affiliates (app#1022): the page's own programs. */
+    affiliates: {
+      how: [
+        'Fans join your program and share a link to your page.',
+        'When someone buys through it, the fan’s share comes out of what you’d get. Levuche’s fee stays the same.',
+        'The share is held for the days you set, so a refund can take it back, then it’s paid to the fan.',
+      ],
+      join: 'Invite fans to join',
+      joinHint:
+        'Send this link to fans, or put it on your page. They sign in and get their own link to share.',
+      copyJoin: 'Copy link to join',
+      paused: 'Paused: nobody can join right now.',
+      noneYet: 'Make a program first, then its link to join shows here.',
+      showLinks: 'Show links to join',
+      readAgain: 'Refresh links',
+      cantLoad: 'Can’t show your links right now. Please try again.',
     },
     /** Bank account and Documents are the owner's (connectPayouts). */
     ownerOnly: {

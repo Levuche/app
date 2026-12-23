@@ -12,6 +12,7 @@ import {
   PagesIcon,
   StoreIcon,
   UserIcon,
+  UsersIcon,
 } from '@/components/app-icons';
 import { SubMenu } from '@/components/app-ui/sub-menu';
 import {
@@ -27,6 +28,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   overview: <ChartIcon />,
   products: <StoreIcon />,
   orders: <BagIcon />,
+  affiliates: <UsersIcon />,
   payouts: <CardIcon />,
   documents: <PagesIcon />,
   details: <UserIcon />,
@@ -39,7 +41,14 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
 const GROUPS: { title: string; tabs: SellingTab[] }[] = [
   {
     title: AREA.groups.selling,
-    tabs: ['overview', 'products', 'orders', 'payouts', 'documents'],
+    tabs: [
+      'overview',
+      'products',
+      'orders',
+      'affiliates',
+      'payouts',
+      'documents',
+    ],
   },
   { title: AREA.groups.setUp, tabs: ['setup', 'details', 'bank', 'tax'] },
 ];
@@ -49,16 +58,25 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
  * from 1024 px, and a row of links that scrolls sideways above it on
  * smaller screens. The screen open now is lit.
  */
-export function SellingMenu({ workspaceId }: { workspaceId: string }) {
+export function SellingMenu({
+  workspaceId,
+  affiliates,
+}: {
+  workspaceId: string;
+  /** Page owners' own affiliate programs are switched on (app#1018). */
+  affiliates: boolean;
+}) {
   const current = sellingTabAt(usePathname() ?? '');
   const groups = GROUPS.map((group) => ({
     title: group.title,
-    items: group.tabs.map((tab) => ({
-      key: tab,
-      label: AREA.screens[tab].name,
-      href: sellingTabPath(workspaceId, tab),
-      icon: ICONS[tab],
-    })),
+    items: group.tabs
+      .filter((tab) => affiliates || tab !== 'affiliates')
+      .map((tab) => ({
+        key: tab,
+        label: AREA.screens[tab].name,
+        href: sellingTabPath(workspaceId, tab),
+        icon: ICONS[tab],
+      })),
   }));
   return (
     <>

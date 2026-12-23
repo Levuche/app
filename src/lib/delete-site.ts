@@ -72,6 +72,8 @@ export async function purgeDeletedSites(
       // Fans' messages with tips (#361) aren't records: they go too.
       db.prepare('DELETE FROM tip_messages WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
+      // Which page an owner's affiliate program was for (app#1018).
+      db.prepare('DELETE FROM owner_programs WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
