@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
 import { expectNoA11yViolations } from '../a11y';
 import { livePage, newCreator, signInAs } from '../live-page';
 import {
@@ -68,6 +73,51 @@ test('@deployed the intro and an unknown address answer with pages', async ({
   expect(problems).toEqual([]);
 });
 
+/** The team's page to look at, or on a local run one made as a creator would. */
+async function liveAddress(page: Page, request: APIRequestContext) {
+  if (LIVE_PAGE) return LIVE_PAGE;
+  await signInAs(page, newCreator());
+  const { handle } = await livePage(page, request, 'Checked after deploy');
+  await page.context().clearCookies();
+  return `${SITES_URL!}/${handle}`;
+}
+
+test('@deployed search engines may read a live page, and get its sitemap (#683)', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    DEPLOYED && !LIVE_PAGE,
+    'Set E2E_LIVE_PAGE (a repository variable) to a page the team keeps.'
+  );
+  const address = (await liveAddress(page, request)).replace(/\/+$/, '');
+  const get = (at: string) =>
+    request.get(at, { headers: SITES_ACCESS_HEADERS });
+  const live = await get(address);
+  expect(live.status()).toBe(200);
+  const listed =
+    !/<meta name="robots" content="noindex"/.test(await live.text()) &&
+    !live.headers()['x-robots-tag']?.includes('noindex');
+  // Only levuche.page is for search engines: dev and a local run keep
+  // every page out, in the page itself and in robots.txt.
+  expect(listed).toBe(TARGET === 'production');
+
+  const robots = await get(`${address}/robots.txt`);
+  expect(robots.status()).toBe(200);
+  const rules = await robots.text();
+  if (!listed) {
+    expect(rules).toMatch(/^Disallow: \/$/m);
+    return;
+  }
+  expect(rules).toMatch(/^Allow: \/$/m);
+  expect(rules).not.toMatch(/^Disallow: \/$/m);
+  const sitemap = /^Sitemap: (\S+)$/m.exec(rules)?.[1];
+  expect(sitemap).toBeTruthy();
+  const map = await get(sitemap!);
+  expect(map.status()).toBe(200);
+  expect(await map.text()).toMatch(/<loc>https:\/\/[^<]+<\/loc>/);
+});
+
 test('@deployed a live page draws its sections, and a section on sale opens its buy page', async ({
   page,
   request,
@@ -76,14 +126,7 @@ test('@deployed a live page draws its sections, and a section on sale opens its 
     DEPLOYED && !LIVE_PAGE,
     'Set E2E_LIVE_PAGE (a repository variable) to a page the team keeps.'
   );
-  let address = LIVE_PAGE;
-  if (!address) {
-    // Local run: make a page as a creator would.
-    await signInAs(page, newCreator());
-    const { handle } = await livePage(page, request, 'Checked after deploy');
-    await page.context().clearCookies();
-    address = `${SITES_URL!}/${handle}`;
-  }
+  const address = await liveAddress(page, request);
   await passSitesAccess(page);
   const problems = watchForBreakage(page);
   const response = await page.goto(address);
