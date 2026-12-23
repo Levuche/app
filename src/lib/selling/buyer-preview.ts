@@ -14,7 +14,7 @@ export interface PreviewPolicy {
   newest: object | null;
 }
 
-export type PreviewPolicyKind = 'terms' | 'refund' | 'privacy';
+export type PreviewPolicyKind = 'terms' | 'refund' | 'privacy' | 'shipping';
 
 /**
  * The page's Terms, Refund and Privacy policy addresses, as the buy page
@@ -31,7 +31,7 @@ export function previewPolicyHrefs(
 ): Partial<Record<PreviewPolicyKind, string>> {
   const linked = legalLinks(legal, isSafe);
   const hrefs: Partial<Record<PreviewPolicyKind, string>> = {};
-  for (const kind of ['terms', 'refund', 'privacy'] as const) {
+  for (const kind of ['terms', 'refund', 'privacy', 'shipping'] as const) {
     const own = written.find(
       (one) => one.kind === kind && one.newest !== null && one.slug
     );

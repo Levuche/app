@@ -23,7 +23,9 @@ import {
 import { sellingPaths } from '@/lib/selling/gates';
 import { buildbaseSellerItems, draftCheck } from '@/lib/selling/seller-items';
 import { sellingVisible } from '@/lib/selling/switches';
-import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { NOTHING_PICKED, shipView } from '@/lib/selling/ship-buy';
+import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { countryName } from '@/lib/stats-words';
 import { shareText } from '@/lib/sharing';
 import { database, getSite } from '@/lib/sites';
 
@@ -73,12 +75,16 @@ export default async function BuyersPage({ params }: Props) {
   const props = (block.props ?? {}) as Record<string, unknown>;
 
   const sessionId = await currentSessionId();
+  const sources = sellingSources({
+    serverUrl: buildbase.serverUrl,
+    sessionId,
+  });
   const card = await loadSaleCard({
     db,
     workspaceId,
     siteId: site.id,
     block: { id: block.id, type: block.type, props },
-    sources: sellingSources({ serverUrl: buildbase.serverUrl, sessionId }),
+    sources,
     isDraft: draftCheck(
       buildbaseSellerItems({ serverUrl: buildbase.serverUrl, sessionId }),
       workspaceId
@@ -95,6 +101,30 @@ export default async function BuyersPage({ params }: Props) {
           variantId: sell.variantId,
         }).catch(() => null)
       : null;
+
+  // Something shipped (#400): the form a buyer meets first, with its options,
+  // the countries the creator's rates reach and what shipping costs.
+  const shown = 'ok' in card ? card.ok.shown.card : null;
+  const shipping =
+    shown && item?.ship
+      ? await sources.shipping(workspaceId).catch(() => null)
+      : null;
+  const ship =
+    shown && item?.ship && shipping
+      ? shipView(
+          {
+            live: item.live,
+            ship: item.ship,
+            sale: shown,
+            shipping,
+            buyerCountries: item.buyerCountries,
+            here: null,
+          },
+          NOTHING_PICKED,
+          BUYER_SELLING_WORDS.checkout.ship,
+          countryName
+        )
+      : undefined;
 
   const base = `https://${siteAddress(site.handle)}`;
   const home = draft.pages.find((one) => one.path === '');
@@ -116,10 +146,12 @@ export default async function BuyersPage({ params }: Props) {
               block={{ id: block.id, type: block.type, props }}
               theme={pageTheme(readDesign(draft.theme), [{ props }])}
               product={card.ok.title}
-              price={formatPrice(card.ok.shown.card)}
+              price={ship?.priceLine ?? formatPrice(card.ok.shown.card)}
+              ship={ship}
               amount={{
                 amount: card.ok.shown.card.amount,
                 currency: card.ok.shown.card.currency,
+                choices: card.ok.shown.card.choices,
               }}
               buyAmount={buyAmount(card.ok.shown.card)}
               claim={card.ok.shown.card.priceMode === 'free'}

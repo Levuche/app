@@ -9,6 +9,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { SEEN_PRICE, type ShipView } from '@/lib/selling/ship-buy';
 import { TIP_MESSAGE_MAX } from '@/lib/selling/tips';
 
 /** What a buyer can't do, beyond the states every buy page has (#190). */
@@ -54,6 +55,8 @@ export function BuyView({
   values,
   invalid,
   tip = false,
+  ship: shipping,
+  shippingHref,
   home,
   theme,
   footer,
@@ -88,6 +91,13 @@ export function BuyView({
   };
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
+  /**
+   * Something shipped (#400): its options, how many, the country and what
+   * shipping costs, from shipView. Its price is `ship.priceLine`.
+   */
+  ship?: ShipView;
+  /** The seller's Shipping and returns policy. */
+  shippingHref?: string;
   /** The creator's page, for Back to the page. */
   home: string;
   theme?: SiteTheme;
@@ -119,6 +129,7 @@ export function BuyView({
   const note = isNote(given) ? given : null;
   const state: BuyViewState = note ? 'not-on-sale' : (given as BuyViewState);
   const message = BUYER_SELLING_WORDS.checkout.message;
+  const ship = state === 'open' ? shipping : undefined;
   return (
     <CreatorPage
       frame="column"
@@ -133,7 +144,9 @@ export function BuyView({
               title={title}
               detail={detail ?? undefined}
               image={image ?? undefined}
-              price={claim ? undefined : (price ?? undefined)}
+              price={
+                claim ? undefined : (ship?.priceLine ?? price ?? undefined)
+              }
               amount={state === 'open' && !claim ? amount : undefined}
               mode={claim ? 'claim' : 'pay'}
               honeypot={claim?.honeypot}
@@ -143,7 +156,34 @@ export function BuyView({
               privacyHref={privacyHref}
               refundText={refundText || undefined}
               state={state}
-              action={action}
+              // The exact price drawn goes along, so a press at another one
+              // is drawn again first (ship-buy.ts checkShipPress).
+              action={
+                ship?.seen ? `${action}?${SEEN_PRICE}=${ship.seen}` : action
+              }
+              axes={ship?.axes}
+              quantity={ship?.quantity ?? undefined}
+              left={ship?.left ?? undefined}
+              deliveryLine={ship?.line}
+              country={
+                ship
+                  ? {
+                      options: ship.countries,
+                      selected: ship.country ?? undefined,
+                    }
+                  : undefined
+              }
+              shipping={ship?.noShipping ? { none: true } : undefined}
+              policies={
+                shipping && shippingHref
+                  ? [
+                      {
+                        label: BUYER_SELLING_WORDS.checkout.ship.policy,
+                        href: shippingHref,
+                      },
+                    ]
+                  : undefined
+              }
               values={{
                 name: values?.name,
                 email: values?.email,
@@ -155,6 +195,7 @@ export function BuyView({
                 name: invalid?.name,
                 email: invalid?.email,
                 amount: invalid?.amount,
+                ...(ship?.invalid ?? {}),
                 ...(tip && invalid?.message
                   ? { answers: { message: true } }
                   : {}),

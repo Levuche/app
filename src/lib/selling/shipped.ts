@@ -12,9 +12,10 @@
  * shipped.test.ts holds the two together), so Publish and the buy page
  * never promise shipping the checkout then refuses.
  *
- * Plain data and functions with only type imports, so the app, the sites
+ * Plain data and functions with no ui code, so the app, the sites
  * Worker and node's test runner share them. No address is ever read here.
  */
+import { BLOCKED_BUYER_COUNTRIES } from './buyer-countries.ts';
 import type { LiveItem, LivePrice } from './gates.ts';
 
 /** Buildbase's item type for something shipped (made by the owner, #402). */
@@ -188,6 +189,10 @@ export function readRates(body: unknown): ShippingRate[] | null {
 /**
  * The shipping rules of the `physical` item type (Buildbase's public item
  * types, `{ definition }` of one). Null when it has none: nothing ships.
+ * Null too when it lists a country Levuche's pages don't sell to (the EU
+ * and the UK, BLOCKED_BUYER_COUNTRIES): the buyer types the address on the
+ * payment page, which would take one there, so nothing is sold until the
+ * type leaves them out.
  */
 export function readTypeShipping(
   body: unknown
@@ -196,7 +201,8 @@ export function readTypeShipping(
   const rules = isRecord(definition) ? definition.shipping : null;
   if (!isRecord(rules)) return null;
   const countries = countriesOf(rules.countries);
-  return countries.length
+  return countries.length &&
+    !countries.some((one) => BLOCKED_BUYER_COUNTRIES.has(one))
     ? {
         countries,
         packagingGrams: whole(rules.packagingGrams) ? rules.packagingGrams : 0,

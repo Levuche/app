@@ -50,6 +50,45 @@ export type OrderStanding =
   | 'disputed'
   | 'not-completed';
 
+/** One parcel, as the buyer follows it. */
+export interface OrderParcel {
+  status: 'preparing' | 'shipped' | 'delivered' | 'refunded';
+  carrier: string;
+  trackingNumber: string;
+  /**
+   * The carrier's own tracking page; null for one the seller typed that
+   * Buildbase doesn't vouch for, which is never made a link.
+   */
+  trackingHref: string | null;
+  /** What's in it, when the order goes out in more than one. */
+  items: string[];
+}
+
+/** A shipped order (#400): what was bought and how it's getting there. */
+export interface OrderShipped {
+  items: {
+    name: string;
+    options: string[];
+    quantity: number;
+    /** The line without shipping, in minor units. */
+    amount: number;
+  }[];
+  /** The rate the buyer picked, and what it cost; null when not known. */
+  method: { name: string; amount: number } | null;
+  /**
+   * The city and country only. The street, the name and the postal code are
+   * in Buildbase's answer and are left there: anyone with the receipt's
+   * link can open this page.
+   */
+  to: { city: string; country: string } | null;
+  parcels: OrderParcel[];
+  /**
+   * The address was somewhere the seller doesn't ship or sell to, so
+   * Buildbase gave all the money back and nothing is sent.
+   */
+  outside: boolean;
+}
+
 /** What the order page shows of one order. */
 export interface OrderView {
   id: string;
@@ -74,6 +113,8 @@ export interface OrderView {
   files: OrderFile[];
   /** Links and messages the order delivers, available now. */
   notes: { kind: 'link' | 'message' | 'manual'; title: string; text: string }[];
+  /** Something posted (#400); null for an order that ships nothing. */
+  shipped: OrderShipped | null;
 }
 
 const text = (value: unknown, max = 500) =>
@@ -107,6 +148,103 @@ export function standingOf(order: {
       return 'refunded';
   }
   return order.checkout === 'open' ? 'confirming' : 'not-completed';
+}
+
+/** Buildbase's shipment statuses, as the buyer reads them. */
+const PARCEL: Record<string, OrderParcel['status']> = {
+  label_created: 'preparing',
+  in_transit: 'shipped',
+  out_for_delivery: 'shipped',
+  // The carrier couldn't deliver it yet: it's still on its way.
+  failure: 'shipped',
+  delivered: 'delivered',
+};
+
+/** The shipped part of a guest order; null when no line ships. */
+function readShipped(
+  order: Record<string, unknown>,
+  lines: Record<string, unknown>[],
+  standing: OrderStanding
+): OrderShipped | null {
+  const goods = lines.filter((one) => one.ships === true);
+  if (!goods.length) return null;
+  const nameOf = (line: Record<string, unknown>) =>
+    [text(line.itemTitle, 200), text(line.variantLabel, 100)]
+      .filter(Boolean)
+      .join(', ');
+  const refunded = standing === 'refunded';
+  const sent = (Array.isArray(order.shipments) ? order.shipments : [])
+    .map(record)
+    // A return's way back, a cancelled label and a parcel sent back aren't
+    // on their way to the buyer.
+    .filter(
+      (one) =>
+        one.direction !== 'return' && Object.hasOwn(PARCEL, text(one.status))
+    );
+  const parcels: OrderParcel[] = sent.map((one) => {
+    const url = text(one.trackingUrl, 2000);
+    return {
+      status: PARCEL[text(one.status)],
+      carrier: text(one.carrier, 60),
+      trackingNumber: text(one.trackingNumber, 60),
+      trackingHref:
+        one.trackingLinkable === true && /^https:\/\//.test(url) ? url : null,
+      items:
+        sent.length > 1
+          ? (Array.isArray(one.lines) ? one.lines : [])
+              .map(record)
+              .flatMap((part) => {
+                const line = goods.find(
+                  (each) => each.lineKey === part.lineKey
+                );
+                return line
+                  ? [`${nameOf(line)} × ${count(part.quantity) || 1}`]
+                  : [];
+              })
+          : [],
+    };
+  });
+  const rate = record(order.shippingRate);
+  const address = record(order.shippingAddress);
+  const country = text(address.country, 2).toUpperCase();
+  return {
+    items: goods.map((line) => ({
+      name: text(line.itemTitle, 200),
+      options: Array.isArray(line.options)
+        ? line.options
+            .map(record)
+            .map((one) =>
+              [text(one.axisName, 60), text(one.valueLabel, 60)]
+                .filter(Boolean)
+                .join(': ')
+            )
+            .filter(Boolean)
+        : text(line.variantLabel, 100)
+          ? [text(line.variantLabel, 100)]
+          : [],
+      quantity: count(line.quantity) || 1,
+      amount: count(line.subtotal),
+    })),
+    method: text(rate.name, 100)
+      ? { name: text(rate.name, 100), amount: count(order.shipping) }
+      : null,
+    to: /^[A-Z]{2}$/.test(country)
+      ? { city: text(address.city, 100), country }
+      : null,
+    parcels: parcels.length
+      ? parcels
+      : [
+          {
+            status: refunded ? 'refunded' : 'preparing',
+            carrier: '',
+            trackingNumber: '',
+            trackingHref: null,
+            items: [],
+          },
+        ],
+    outside:
+      order.shippingRefused === true || order.buyerCountryRefused === true,
+  };
 }
 
 /**
@@ -188,6 +326,7 @@ export function readOrderView(body: unknown): OrderView | null {
     email: text(buyer.email, 254) || null,
     files,
     notes,
+    shipped: readShipped(order, lines, standing),
   };
 }
 

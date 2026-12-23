@@ -395,7 +395,7 @@ export async function readItemForBuyers({
   itemId: string;
   variantId: string;
   fetchFn?: typeof fetch;
-}): Promise<BuyItem | null> {
+}): Promise<(BuyItem & { live: LiveItem }) | null> {
   if (!sessionId) throw new SellingUnreadable('an item', 'no session');
   const answer = await fetchFn(
     `${serverUrl.replace(/\/+$/, '')}/api/v1/public/items/${encodeURIComponent(itemId)}`,
@@ -406,7 +406,8 @@ export async function readItemForBuyers({
   );
   if (answer.status === 404) return null;
   if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
-  return readBuyItem(await answer.json(), variantId)?.buy ?? null;
+  const read = readBuyItem(await answer.json(), variantId);
+  return read && { ...read.buy, live: read.live };
 }
 
 /**

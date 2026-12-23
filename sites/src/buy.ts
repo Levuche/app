@@ -11,6 +11,12 @@
 // fan's optional private message: kept in tip_messages by order id only
 // once Buildbase started the checkout, never with their name or email.
 //
+// Something shipped (#400) asks for its options, how many and the country
+// first (src/lib/selling/ship-buy.ts), with the seller's own rates read
+// beside the item. Update posts `refresh=1`, which only draws the form
+// again. The street address is typed on the payment page: this Worker is
+// never sent one.
+//
 // A Free download's section (#365) makes the same page a claim page: no
 // price, "Get it free", a hidden field bots fill (a claim with it filled
 // gets the check-your-email page and never reaches Buildbase), our per-IP
@@ -57,6 +63,26 @@ import {
   priceWords,
   termsOf,
 } from '../../src/lib/selling/price-terms.ts';
+import {
+  allSoldOut,
+  canShip,
+  checkShipPress,
+  NOTHING_PICKED,
+  readShipPick,
+  SEEN_PRICE,
+  type ShipFacts,
+  type ShipOrder,
+  type ShipPick,
+  type ShipView,
+  shipView,
+} from '../../src/lib/selling/ship-buy.ts';
+import {
+  isShipped,
+  readRates,
+  readTypeShipping,
+  SHIPPED_TYPE,
+  type Shipping,
+} from '../../src/lib/selling/shipped.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import {
   cleanTipMessage,
@@ -70,6 +96,7 @@ import {
   type BuyStateCode,
 } from '../../src/lib/selling-copy.ts';
 import { shareText } from '../../src/lib/sharing.ts';
+import { countryName } from '../../src/lib/stats-words.ts';
 import type { RateLimit } from './forms.ts';
 import type { Located } from './locate.ts';
 import { withoutQueries } from './log.ts';
@@ -162,6 +189,8 @@ export interface BuyView {
   };
   /** The section sells a tip (#361): "Your tip" and the message box. */
   tip?: boolean;
+  /** Something shipped (#400): its options, how many, country and shipping. */
+  ship?: ShipView;
 }
 
 /** What serve.ts answers with. */
@@ -266,10 +295,76 @@ const items = new Map<
   { until: number; read: { live: LiveItem; buy: BuyItem } | null }
 >();
 
+/** Sellers' shipping (#400), kept as long as an item read. */
+const shippings = new Map<string, { until: number; read: Shipping | null }>();
+
 /** Forgets what this isolate keeps: for tests. */
 export function forgetBuyReads() {
   session = null;
   items.clear();
+  shippings.clear();
+}
+
+/** How long a read is kept, in milliseconds. */
+function keepFor(env: BuyEnv) {
+  const seconds = Number(env.BUY_ITEM_CACHE_SECONDS ?? 60);
+  return Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 60000;
+}
+
+/** A read with the key's session; one that ended early is made again once. */
+async function withSession(
+  key: NonNullable<ReturnType<typeof orgKey>>,
+  path: string,
+  retry = true
+): Promise<Response> {
+  const answer = await fetch(`${key.server}${path}`, {
+    headers: {
+      'x-session-id': await sessionFor(key),
+      accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (answer.status !== 401 || !retry) return answer;
+  session = null;
+  return withSession(key, path, false);
+}
+
+/**
+ * Where and how a seller ships (#400): the countries the item type allows
+ * and the seller's own rates, which the server route answers for the org
+ * key (its API role reads marketplace_items). Null when the type is gone
+ * or ships somewhere Levuche's pages don't sell to (readTypeShipping).
+ */
+async function readShipping(
+  env: BuyEnv,
+  key: NonNullable<ReturnType<typeof orgKey>>,
+  sellerId: string
+): Promise<Shipping | null> {
+  const keep = keepFor(env);
+  const kept = shippings.get(sellerId);
+  if (keep && kept && kept.until > Date.now()) return kept.read;
+  const [type, rates] = await Promise.all([
+    withSession(key, `/api/v1/public/item-types/${SHIPPED_TYPE}`),
+    fetch(
+      `${key.server}/api/v1/server/commerce/shipping-rates?sellerId=${sellerId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${key.token}`,
+          accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    ),
+  ]);
+  if (!type.ok && type.status !== 404)
+    throw new Error(`Buildbase item type (${type.status})`);
+  if (!rates.ok) throw new Error(`Buildbase shipping rates (${rates.status})`);
+  const rules = type.ok ? readTypeShipping(await type.json()) : null;
+  const list = readRates(await rates.json());
+  if (!list) throw new Error('Buildbase shipping rates (shape)');
+  const read = rules ? { ...rules, rates: list } : null;
+  if (keep) shippings.set(sellerId, { until: Date.now() + keep, read });
+  return read;
 }
 
 /** The item as Buildbase has it now; null when gone or not buyable. */
@@ -280,29 +375,13 @@ async function readItem(
   /** A press reads the item afresh (#361, #365), once its form and limits pass. */
   fresh = false
 ) {
-  const seconds = Number(env.BUY_ITEM_CACHE_SECONDS ?? 60);
-  const keep = Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 60000;
+  const keep = keepFor(env);
   const kept = items.get(sale.itemId);
   if (!fresh && keep && kept && kept.until > Date.now()) return kept.read;
-  const get = async (retry: boolean): Promise<Response> => {
-    const answer = await fetch(
-      `${key.server}/api/v1/public/items/${encodeURIComponent(sale.itemId)}`,
-      {
-        headers: {
-          'x-session-id': await sessionFor(key),
-          accept: 'application/json',
-        },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
-    // A session that ended early: exchange the key again, once.
-    if (answer.status === 401 && retry) {
-      session = null;
-      return get(false);
-    }
-    return answer;
-  };
-  const answer = await get(true);
+  const answer = await withSession(
+    key,
+    `/api/v1/public/items/${encodeURIComponent(sale.itemId)}`
+  );
   let read: { live: LiveItem; buy: BuyItem } | null = null;
   if (answer.ok) read = readBuyItem(await answer.json(), sale.variantId);
   else if (answer.status !== 404)
@@ -507,6 +586,55 @@ export async function serveBuy({
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
+  // Something shipped (#400): what it can be sent with, and a page that
+  // ships says how in its own Shipping and returns policy.
+  const shipped = isShipped(sale.typeKey);
+  let shipping: Shipping | null = null;
+  if (shipped) {
+    if (!policies.some((one) => one.kind === 'shipping'))
+      return page('not-taking-orders', read);
+    try {
+      shipping = read!.buy.sellerId
+        ? await readShipping(env, key, read!.buy.sellerId)
+        : null;
+    } catch (error) {
+      console.error(
+        'The buy page could not read how its seller ships',
+        withoutQueries(String(error))
+      );
+      return page('busy', read, 503);
+    }
+  }
+  const shipFacts = (gone: string | null = null): ShipFacts => ({
+    live: read!.live,
+    ship: read!.buy.ship!,
+    sale,
+    shipping: shipping!,
+    buyerCountries: read!.buy.buyerCountries,
+    here: buyerCountry,
+    gone,
+  });
+  if (shipped) {
+    if (!shipping || !canShip(shipFacts()))
+      return page('not-taking-orders', read);
+    if (allSoldOut(shipFacts())) return page('sold-out', read);
+  }
+  const drawShip = (
+    pick: ShipPick,
+    problem: Parameters<typeof shipView>[4] = {},
+    gone: string | null = null
+  ) =>
+    shipped
+      ? {
+          ship: shipView(
+            shipFacts(gone),
+            pick,
+            BUYER_SELLING_WORDS.checkout.ship,
+            countryName,
+            problem
+          ),
+        }
+      : {};
   // A preset's link (`?amount=`, #361) only fills the box in: the press
   // posts what the box holds, and that is checked again below.
   if (!post) {
@@ -517,12 +645,10 @@ export async function serveBuy({
             currency: sale.currency,
           })
         : undefined;
-    return page(
-      'open',
-      read,
-      200,
-      prefill ? { values: { amount: prefill } } : {}
-    );
+    return page('open', read, 200, {
+      ...(prefill ? { values: { amount: prefill } } : {}),
+      ...drawShip(NOTHING_PICKED),
+    });
   }
 
   // The press: the buyer's name and email, and nothing else from the form.
@@ -534,6 +660,16 @@ export async function serveBuy({
   // done, and nothing is counted, kept or sent to Buildbase.
   if (claim && honeypotFilled(form)) return { kind: 'pay', location: claimed };
   const buyer = buyerOf(form);
+  const pick = shipped
+    ? readShipPick(form, read!.buy.ship!, url.searchParams.get(SEEN_PRICE))
+    : NOTHING_PICKED;
+  // Update (#400): the form again for what's picked now. Nothing is
+  // checked, counted or sent to Buildbase's checkout.
+  if (shipped && form.get('refresh') === '1')
+    return page('open', read, 200, {
+      values: buyer.values,
+      ...drawShip(pick),
+    });
   // Pay what you want: the buyer's own amount, checked against the card's
   // least and most, which buyState found current against Buildbase.
   const typed = form.get('amount');
@@ -564,8 +700,26 @@ export async function serveBuy({
         ...('invalid' in amount ? { amount: amount.invalid } : {}),
         ...('invalid' in message ? { message: true } : {}),
       },
+      ...(shipped
+        ? drawShip(pick, shipProblem(checkShipPress(shipFacts(), pick)))
+        : {}),
     });
   const kept = 'message' in message ? message.message : null;
+  // The same checks for a shipped product (#400), again after the fresh
+  // read below: a size may have sold out in between.
+  const checkShip = (): { order: ShipOrder | null } | BuyAnswer => {
+    if (!shipped) return { order: null };
+    const checked = checkShipPress(shipFacts(), pick);
+    return 'order' in checked
+      ? checked
+      : page('open', read, 422, {
+          values: buyer.values,
+          ...drawShip(pick, checked),
+        });
+  };
+  const checked = checkShip();
+  if ('kind' in checked) return checked;
+  let { order: ordered } = checked;
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   if (
@@ -626,6 +780,10 @@ export async function serveBuy({
     }
     const fresh = buyState({ open, sale, section, item: read?.live ?? null });
     if (fresh !== 'open') return page(fresh, read);
+    if (shipped && allSoldOut(shipFacts())) return page('sold-out', read);
+    const again = checkShip();
+    if ('kind' in again) return again;
+    ordered = again.order;
   }
 
   let answer: Response;
@@ -641,17 +799,19 @@ export async function serveBuy({
           Authorization: `Bearer ${key.token}`,
         },
         body: JSON.stringify({
-          variantId: sale.variantId,
-          priceId: sale.priceId,
-          quantity: 1,
+          variantId: ordered?.variantId ?? sale.variantId,
+          priceId: ordered?.priceId ?? sale.priceId,
+          quantity: ordered?.quantity ?? 1,
           // In minor units: the price, or the buyer's own for pay what
           // you want. A free claim sends none: its price is free.
-          ...(claim ? {} : { amount: amount.amount }),
+          // A shipped product's is one unit's price, as confirmed.
+          ...(claim ? {} : { amount: ordered?.amount ?? amount.amount }),
           successUrl: `${url.origin}${orderPath}`,
           cancelUrl: `${url.origin}${action}`,
           name: buyer.values.name,
           email: buyer.values.email,
-          buyerCountry,
+          // Where a shipped order goes, else where the buyer is.
+          buyerCountry: ordered?.country ?? buyerCountry,
           buyerIp: ip,
           ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
         }),
@@ -688,7 +848,30 @@ export async function serveBuy({
       return page('open', read, 422, {
         values: { ...buyer.values, ...amountBack, ...messageBack },
         invalid: { email: true },
+        ...drawShip(pick),
       });
+    // This size went first, or nothing ships it there (#400): the form
+    // again, so the buyer can pick another.
+    if (
+      ordered &&
+      (refusal === 'sold-out' ||
+        refusal === 'no-shipping' ||
+        refusal === 'not-sold-here')
+    ) {
+      const gone = refusal === 'sold-out' ? ordered.variantId : null;
+      items.delete(sale.itemId);
+      if (gone && allSoldOut(shipFacts(gone)))
+        return page('sold-out', read, 409);
+      return page('open', read, 409, {
+        values: buyer.values,
+        ...drawShip(
+          pick,
+          gone ? { note: 'sold-out' } : { noShipping: true },
+          gone
+        ),
+      });
+    }
+    if (refusal === 'no-shipping') return page('not-taking-orders', read, 409);
     if (refusal === 'failed') return page('busy', read, 502);
     return page(refusal, read, answer.status === 429 ? 429 : 409);
   }
@@ -744,6 +927,10 @@ export async function serveBuy({
   await keep();
   return { kind: 'pay', location };
 }
+
+/** What a checked press says to draw again; nothing when it was fine. */
+const shipProblem = (checked: ReturnType<typeof checkShipPress>) =>
+  'order' in checked ? {} : checked;
 
 /** How a claim is delivered here: the owner's setting, or a local test's. */
 function claimDelivery(env: BuyEnv, url: URL): FreeClaimDelivery {
