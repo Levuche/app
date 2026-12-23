@@ -5,13 +5,20 @@ import {
   emptyItemDraft,
   type ItemView,
   itemSlugFromTitle,
+  minorAmountFromInput,
   type PublishedItemType,
   useSaveItem,
 } from '@buildbase/sdk/react';
 import { type FormEvent, useId, useMemo, useState } from 'react';
 import { control } from '@/components/settings/parts';
 import { buttonClasses } from '@/lib/button';
-import { allZones, isZone, newCallTimes, zoneNow } from '@/lib/selling/calls';
+import {
+  allZones,
+  isZone,
+  newCallTimes,
+  withCallPrice,
+  zoneNow,
+} from '@/lib/selling/calls';
 import { PRODUCT_LIMITS } from '@/lib/selling/seller-items';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
@@ -19,12 +26,13 @@ const WORDS = CREATOR_SELLING_WORDS.productsTable.sheet.call;
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /**
- * A new call's first step (#369): its name and the time zone its hours are
- * in. The zone starts empty and the creator picks it, or presses the
+ * A new call's first step (#369): its name, its price and the time zone its
+ * hours are in. The price is asked here because Buildbase saves no call
+ * without one, not even a draft (withCallPrice). The zone starts empty and the creator picks it, or presses the
  * button that names this device's: hours set in the wrong zone would sell
  * the wrong times. Then the call is made as a draft with Levuche's
  * starting hours and rules (newCallTimes), and Buildbase's own form opens
- * on it for the hours, the price and the meeting link.
+ * on it for the hours and the meeting link.
  */
 export function NewCall({
   workspaceId,
@@ -38,8 +46,9 @@ export function NewCall({
   onMade: (item: ItemView) => void;
 }) {
   const id = useId();
-  const { save, saving, error } = useSaveItem(workspaceId);
+  const { save, saving, error, problems } = useSaveItem(workspaceId);
   const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
   const [zone, setZone] = useState('');
   const [tried, setTried] = useState(false);
   const device = useMemo(() => zoneNow(browserTimeZone()), []);
@@ -48,16 +57,30 @@ export function NewCall({
     [device]
   );
 
+  const draft = useMemo(() => emptyItemDraft(type), [type]);
+  const currency = draft.variants[0]?.prices[0]?.currency ?? 'usd';
+  const takesFree = type.definition.pricing.modes.includes('free');
+  const amount = minorAmountFromInput(price, currency);
+  const priceProblem =
+    amount === null
+      ? WORDS.priceProblem
+      : amount === 0 && !takesFree
+        ? WORDS.priceNotFree
+        : null;
+
   const noName = tried && !name.trim();
+  const noPrice = tried && priceProblem !== null;
   const noZone = tried && !isZone(zone);
 
   const make = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
     const title = name.trim();
-    if (!title || !isZone(zone) || saving || !canManage) return;
+    if (!title || amount === null || priceProblem || !isZone(zone)) return;
+    if (saving || !canManage) return;
     const made = await save({
-      ...emptyItemDraft(type),
+      ...draft,
+      variants: withCallPrice(draft.variants, amount),
       typeKey: type.key,
       title,
       slug: itemSlugFromTitle(title),
@@ -90,6 +113,26 @@ export function NewCall({
         />
         <p id={`${id}-name-hint`} className={hint}>
           {noName ? WORDS.nameProblem : WORDS.nameHint}
+        </p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`${id}-price`} className="font-semibold">
+          {WORDS.price(currency.toUpperCase())}
+        </label>
+        <input
+          id={`${id}-price`}
+          className={control}
+          inputMode="decimal"
+          autoComplete="off"
+          value={price}
+          aria-invalid={noPrice || undefined}
+          aria-describedby={`${id}-price-hint`}
+          onChange={(event) => setPrice(event.target.value)}
+          data-new-call-price
+        />
+        <p id={`${id}-price-hint`} className={hint}>
+          {noPrice ? priceProblem : WORDS.priceHint}
+          {takesFree ? ` ${WORDS.priceFree}` : null}
         </p>
       </div>
       <div className="flex flex-col gap-1">
@@ -131,7 +174,9 @@ export function NewCall({
       </div>
       {error ? (
         <p role="alert" className="m-0" data-new-call-failed>
-          {WORDS.failed}
+          {[WORDS.failed, error, ...problems.map((one) => one.message)].join(
+            ' '
+          )}
         </p>
       ) : null}
       <button

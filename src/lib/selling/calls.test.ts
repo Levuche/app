@@ -15,6 +15,7 @@ import {
   newCallTimes,
   readCallTimes,
   spanWords,
+  withCallPrice,
 } from './calls.ts';
 import type { LiveItem } from './gates.ts';
 
@@ -99,6 +100,25 @@ test('a booking’s length counts its slots and the gaps between them', () => {
   assert.equal(spanWords(2880), '2 days');
   assert.equal(spanWords(60), '1 hour');
   assert.equal(spanWords(45), '45 minutes');
+});
+
+test('a new call is saved with the price typed, and 0 makes it free', () => {
+  // Buildbase's empty draft: a fixed price with no amount, which it refuses.
+  const empty: {
+    id: string;
+    prices: { id: string; currency: string; mode: string; amount?: number }[];
+  }[] = [
+    { id: 'one', prices: [{ id: 'usd', currency: 'usd', mode: 'fixed' }] },
+  ];
+  assert.deepEqual(withCallPrice(empty, 4200), [
+    {
+      id: 'one',
+      prices: [{ id: 'usd', currency: 'usd', mode: 'fixed', amount: 4200 }],
+    },
+  ]);
+  assert.deepEqual(withCallPrice(withCallPrice(empty, 4200), 0), [
+    { id: 'one', prices: [{ id: 'usd', currency: 'usd', mode: 'free' }] },
+  ]);
 });
 
 test('a new call starts with rules the app can read, in the zone given', () => {
