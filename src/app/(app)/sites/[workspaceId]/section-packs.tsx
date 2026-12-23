@@ -1,4 +1,5 @@
 import { LockIcon } from '@/components/app-icons';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { packFeature, type PackShown } from '@/lib/packs';
 import { packSections } from '@/lib/section-menu';
@@ -86,12 +87,12 @@ export function SectionPacks({
                       name="workspaceId"
                       value={workspaceId}
                     />
-                    <button
-                      type="submit"
+                    <PressOnce
+                      busy="Opening checkout…"
                       className={buttonClasses('outline', 'self-start')}
                     >
                       Buy the {one.name} for {one.price}
-                    </button>
+                    </PressOnce>
                   </BuyForm>
                 ) : (
                   <p className="text-app-small m-0">

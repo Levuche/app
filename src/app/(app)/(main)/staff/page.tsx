@@ -15,6 +15,7 @@ import {
   TableRow,
   TableSearch,
 } from '@/components/data-table';
+import { PressOnce } from '@/components/press-once';
 import {
   matchesSearch,
   pageOf,
@@ -283,15 +284,15 @@ export default async function StaffPage({ searchParams }: Props) {
                     className={field}
                   />
                 </div>
-                <button
-                  type="submit"
+                <PressOnce
+                  busy="Pausing…"
                   className={buttonClasses(
                     'primary',
                     cn('self-start', namedButton)
                   )}
                 >
                   Pause {site.handle}
-                </button>
+                </PressOnce>
               </form>
               <form action={close} className="flex flex-col gap-3">
                 <input type="hidden" name="siteId" value={site.siteId} />
@@ -309,12 +310,12 @@ export default async function StaffPage({ searchParams }: Props) {
                     className={field}
                   />
                 </div>
-                <button
-                  type="submit"
+                <PressOnce
+                  busy="Closing…"
                   className={buttonClasses('outline', 'self-start')}
                 >
                   Close reports, keep it up
-                </button>
+                </PressOnce>
               </form>
             </article>
           ))
@@ -373,15 +374,15 @@ export default async function StaffPage({ searchParams }: Props) {
                     className={field}
                   />
                 </div>
-                <button
-                  type="submit"
+                <PressOnce
+                  busy="Unpausing…"
                   className={buttonClasses(
                     'outline',
                     cn('self-start', namedButton)
                   )}
                 >
                   Unpause {site.handle}
-                </button>
+                </PressOnce>
               </form>
             </article>
           ))
@@ -406,15 +407,15 @@ export default async function StaffPage({ searchParams }: Props) {
             {SELLING.killSwitch.about}
           </p>
           <input type="hidden" name="on" value={sellingOn ? '0' : '1'} />
-          <button
-            type="submit"
+          <PressOnce
+            busy="Saving…"
             className={buttonClasses(
               sellingOn ? 'primary' : 'outline',
               'self-start'
             )}
           >
             {sellingOn ? SELLING.killSwitch.turnOff : SELLING.killSwitch.turnOn}
-          </button>
+          </PressOnce>
         </form>
         <div className={card}>
           <h3 className="text-app-heading m-0 font-semibold">
@@ -439,12 +440,12 @@ export default async function StaffPage({ searchParams }: Props) {
                     </span>
                     <input type="hidden" name="siteId" value={site.id} />
                     <input type="hidden" name="allowed" value="1" />
-                    <button
-                      type="submit"
+                    <PressOnce
+                      busy="Saving…"
                       className={buttonClasses('outline', namedButton)}
                     >
                       {SELLING.off.turnOn(site.handle)}
-                    </button>
+                    </PressOnce>
                   </form>
                 </li>
               ))}
@@ -464,12 +465,12 @@ export default async function StaffPage({ searchParams }: Props) {
                 className={field}
               />
             </div>
-            <button
-              type="submit"
+            <PressOnce
+              busy="Saving…"
               className={buttonClasses('outline', 'self-start')}
             >
               {SELLING.off.add}
-            </button>
+            </PressOnce>
           </form>
         </div>
         {flips.length === 0 ? null : (

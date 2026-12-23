@@ -25,6 +25,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { site as levuche } from '@/lib/site';
 import { addOnFor, getSite } from '@/lib/sites';
 import { WaitingRequests } from '@/components/waiting-requests';
+import { PressOnce } from '@/components/press-once';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { BuyForm } from '../../buy-form';
 import { agreeOnStart } from '../actions';
@@ -408,12 +409,12 @@ export default async function StartSellingPage({
                       </a>
                     </span>
                   </label>
-                  <button
-                    type="submit"
+                  <PressOnce
+                    busy="Saving…"
                     className={buttonClasses('primary', 'self-start')}
                   >
                     {STEP.sellerTerms.button}
-                  </button>
+                  </PressOnce>
                 </form>
               ) : null}
             </>

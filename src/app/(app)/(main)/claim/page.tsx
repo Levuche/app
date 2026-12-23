@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
+import { PressOnce } from '@/components/press-once';
 import { whyNoCheckout } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { requireUser } from '@/lib/buildbase';
@@ -109,9 +110,12 @@ export default async function ClaimPage({ searchParams }: Props) {
           <div className="flex flex-wrap items-center gap-3">
             {heldUntil ? null : (
               <form action={claimShowcase}>
-                <button type="submit" className={buttonClasses('primary')}>
+                <PressOnce
+                  busy="Opening checkout…"
+                  className={buttonClasses('primary')}
+                >
                   Pay and claim
-                </button>
+                </PressOnce>
               </form>
             )}
             {/* Lets the claim go, so Your pages stops opening it. */}

@@ -243,7 +243,8 @@ size, run `npm run e2e:build` and add up its `entryJSFiles` in
   there is a page to switch to: before the list loads only an open page
   says so, after it the list does. It used to show "Your pages" for a
   moment and then go, and the side menu moved up (#688). Don't return
-  null there again. Tests run in parallel and in any order, so a
+  null there again. On a page it names that page from the server at once
+  (`openPageName`), and Buildbase's name takes over when its list has one. Tests run in parallel and in any order, so a
   test that needs the switcher makes its own creator and page
   (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
   from another test (the side-menu fold test failed this way in Dec 2026).
@@ -889,6 +890,13 @@ condition inside it.
   in Your pages) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
+- **A button that sends a server action is `PressOnce`**
+  (`src/components/press-once.tsx`; `TrackedSubmit` and `BuyButton` are the
+  same with an event), never a plain `<button type="submit">`: it says
+  `busy` ("Deleting…") at once and holds until the answer, so a slow answer
+  never looks like a press that did nothing and a second press sends
+  nothing. In a form with `useActionState`, hold it on that `pending`.
+  `src/lib/press-once.test.ts` fails on a plain one.
 - Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,
   owner and admins only (`allows('seeSales')`; money notices, docs/ROLES.md):
   `section[data-selling-notice="dispute"]` "A buyer disputed an order"
