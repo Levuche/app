@@ -97,6 +97,7 @@ import type { PictureSize } from '@/lib/picture-sizes';
 import { sizedProps } from '@/lib/sized-pictures';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
+import type { FormPrivacy } from '@/lib/policy-pins';
 import { packRowProps } from '@/lib/selling/pack-row';
 
 /** Social icons with a name beside a globe grow from round icons to pills. */
@@ -505,7 +506,7 @@ function drawReady(
 }
 
 /** The page's Privacy policy, or Levuche's (formPrivacyLink). */
-type PrivacyLink = { label: string; href: string; levuche?: boolean };
+type PrivacyLink = FormPrivacy;
 
 /**
  * A section's own custom style (C19), when it's drawn as written:
