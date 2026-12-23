@@ -2486,7 +2486,10 @@ They scroll together: `ScrollTogether` in the frame posts
 `src/lib/page-view.ts`). Below `sm` a "Before or after" switch shows one at
 a time; the other stays laid out under it, `invisible` and `absolute`, never
 `display: none`, so it keeps scrolling with the one shown (a hidden frame has no
-height to scroll, and a switch can beat the last scroll message). With nothing live yet the heading is "Your page" and only the draft
+height to scroll, and a switch can beat the last scroll message). The line under
+the heading follows the same width: "…beside your draft. They scroll together."
+(`[data-side-by-side]`) from `sm`, "Switch between what visitors see now,
+version N, and your draft." (`[data-one-at-a-time]`) below it. With nothing live yet the heading is "Your page" and only the draft
 shows. The words are inside frames: reach them with
 `frameLocator('[data-after] iframe')`, never `page`.
 `publishProblems(draft, kept)`

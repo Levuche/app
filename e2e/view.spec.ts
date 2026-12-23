@@ -296,6 +296,20 @@ test('Publish shows the live version beside the draft, scrolling together', asyn
 
   // On a phone one shows at a time, with a switch; else side by side.
   const phone = (page.viewportSize()?.width ?? 0) < 640;
+  // The line above says which: side by side, or one at a time.
+  await expect(look.locator('[data-side-by-side]')).toBeVisible({
+    visible: !phone,
+  });
+  await expect(look.locator('[data-one-at-a-time]')).toBeVisible({
+    visible: phone,
+  });
+  await expect(
+    look.locator(phone ? '[data-one-at-a-time]' : '[data-side-by-side]')
+  ).toHaveText(
+    phone
+      ? 'Switch between what visitors see now, version 1, and your draft.'
+      : 'What visitors see now, version 1, beside your draft. They scroll together.'
+  );
   const switcher = look.getByRole('group', { name: 'Before or after' });
   await expect(switcher).toBeVisible({ visible: phone });
   await expect(look.locator('[data-before]')).toBeVisible({ visible: !phone });
