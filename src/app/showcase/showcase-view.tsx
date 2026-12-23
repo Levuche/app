@@ -13,6 +13,7 @@ import { isSellingBlock } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import { readDesign } from '@/lib/design';
 import { pageTheme } from '@/lib/page-fonts';
+import { wordsForPage } from '@/lib/page-words';
 import {
   isShowcaseLinkToken,
   leftOutOfShowcase,
@@ -292,6 +293,8 @@ export async function ShowcaseView({
   if (query[SHOWCASE_FRAME.query] === '1') {
     // Each uploaded picture's size and smaller copies, as live (#1202).
     const pictures = await pagePictureSizes(await database(), blocks);
+    const theme = pageTheme(readDesign(found.draft.theme), blocks);
+    const words = await wordsForPage(theme);
     return (
       <CreatorPage
         blocks={pageBlocks(blocks, undefined, { forVisitors: true, pictures })}
@@ -299,7 +302,8 @@ export async function ShowcaseView({
         frame={home.frame}
         // Where each section sits on each screen, as on the live page.
         layouts={home.layouts as PageLayouts}
-        theme={pageTheme(readDesign(found.draft.theme), blocks)}
+        theme={theme}
+        words={words}
         footer={
           <>
             <SiteFooter legal={found.draft.legal} />

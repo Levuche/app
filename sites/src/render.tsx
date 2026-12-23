@@ -21,6 +21,8 @@ import {
   type PageDesign,
 } from '../../src/lib/design';
 import { pageTheme } from '../../src/lib/page-fonts';
+import { wordsForPage } from '../../src/lib/page-words';
+import { visitorWords } from '../../src/lib/visitor-words';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
 import {
@@ -37,7 +39,9 @@ import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
 import {
   levucheLink,
+  refIn,
   SHARE_PICTURE,
+  searchTitle,
   shareText,
   tagOutboundLinks,
 } from '../../src/lib/sharing';
@@ -48,12 +52,14 @@ import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
 import { timeLeft } from '../../src/lib/preview-link.ts';
 import type { InApp, Missing, PageLook, PreviewBadge, Renderer } from './serve';
+import { withRef } from './owner-affiliates';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
 import { creatorJsonLd } from './structured-data';
 
 function document({
   title,
+  shareTitle = title,
   description,
   url,
   image,
@@ -67,6 +73,8 @@ function document({
   children,
 }: {
   title: string;
+  /** The title on a shared link's card; the page's own when left out. */
+  shareTitle?: string;
   description?: string | null;
   url: string;
   image?: string | null;
@@ -92,7 +100,9 @@ function document({
   const imageType = image?.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
   const body = renderToStaticMarkup(
     <>
-      {inApp ? <OpenInBrowser inApp={inApp} url={url} /> : null}
+      {inApp ? (
+        <OpenInBrowser inApp={inApp} url={url} language={design.language} />
+      ) : null}
       {children}
     </>
   );
@@ -145,7 +155,7 @@ function document({
         <meta name="theme-color" content={look.barColor} />
       ) : null}
       <meta property="og:type" content="profile" />
-      <meta property="og:title" content={title} />
+      <meta property="og:title" content={shareTitle} />
       <meta property="og:url" content={url} />
       {description ? (
         <meta property="og:description" content={description} />
@@ -192,10 +202,14 @@ function document({
 function OpenInBrowser({
   inApp,
   url,
+  language,
 }: {
   inApp: Exclude<InApp, null>;
   url: string;
+  /** The page's language (#1335); Levuche's own pages have none: English. */
+  language?: string;
 }) {
+  const { openInBrowser, openHow } = visitorWords(language);
   return (
     <p
       data-open-in-browser
@@ -206,13 +220,12 @@ function OpenInBrowser({
           href={androidOpenUrl(url)}
           className="text-lv-link font-semibold underline underline-offset-4"
         >
-          Open in your browser
+          {openInBrowser}
         </a>
       ) : (
         <>
-          For the full page, tap <span aria-hidden="true">•••</span>
-          <span className="sr-only">the menu button</span> and choose Open in
-          browser.
+          {openHow.before} <span aria-hidden="true">•••</span>
+          <span className="sr-only">{openHow.menu}</span> {openHow.after}
         </>
       )}
     </p>
@@ -559,7 +572,7 @@ export const render: Renderer = {
       children: <Intro app={app} website={website} price={price} />,
     });
   },
-  page({
+  async page({
     site,
     page,
     snapshot,
@@ -582,6 +595,8 @@ export const render: Renderer = {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
     const { title: siteName } = shareText(home, site.handle);
+    const shared =
+      page.path && !page.shareTitle ? `${page.title} | ${title}` : title;
     // Tagging links to other sites (#7) is the creator's choice, published
     // with the page (on for new pages, #459); links to this site itself are
     // never tagged. Each carries the handle and its section's type.
@@ -604,7 +619,9 @@ export const render: Renderer = {
       website
     );
     return document({
-      title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
+      // The home page's title says what the creator does too (#682).
+      title: page.path ? shared : searchTitle(page, site.handle),
+      shareTitle: shared,
       description,
       url: page.path ? `${site.base}/${page.path}` : `${site.base}/`,
       image: sharePicture,
@@ -635,6 +652,7 @@ export const render: Renderer = {
           })}
           frame={page.frame}
           theme={pageTheme(design, blocks)}
+          words={await wordsForPage(design)}
           layouts={page.layouts as PageLayouts}
           badge={
             example ? (
@@ -659,7 +677,7 @@ export const render: Renderer = {
       ),
     });
   },
-  policy({
+  async policy({
     site,
     policy,
     snapshot,
@@ -694,6 +712,7 @@ export const render: Renderer = {
         <PolicyView
           policy={policy}
           theme={designTheme(design)}
+          words={await wordsForPage(design)}
           pageName={siteName}
           home={`${site.base}/`}
           badge={
@@ -736,15 +755,17 @@ export const render: Renderer = {
     // The page's own Terms, Refund and Privacy policies: a written one at
     // its address on the page, else the link the creator pasted.
     const linked = legalLinks(snapshot.legal, isSafeHref);
-    const policyHref = (kind: 'terms' | 'refund' | 'privacy') => {
+    const policyHref = (kind: 'terms' | 'refund' | 'privacy' | 'shipping') => {
       const written = policies.find((one) => one.kind === kind);
       if (written) return `${site.base}/${written.slug}`;
       return linked.find((one) => one.kind === kind)?.href;
     };
     const origin = new URL(site.base).origin;
+    const buyAddress = view.action.split('?')[0];
     return document({
       title: `${view.title} | ${siteName}`,
-      url: `${origin}${view.action}`,
+      // Without an affiliate's code: never in the page's own address.
+      url: `${origin}${buyAddress}`,
       noindex: true,
       inApp,
       design,
@@ -768,7 +789,11 @@ export const render: Renderer = {
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}
-          home={`${site.base}/`}
+          ship={view.ship}
+          shippingHref={policyHref('shipping')}
+          call={view.call}
+          news={view.news}
+          home={withRef(`${site.base}/`, refIn(view.action) ?? null)}
           theme={designTheme(design)}
           footer={
             <SiteFooter
@@ -778,7 +803,7 @@ export const render: Renderer = {
               report={reportUrl(
                 app,
                 site.handle,
-                view.action.replace(/^\/+/, '')
+                buyAddress.replace(/^\/+/, '')
               )}
               handle={site.handle}
               website={website}
@@ -803,6 +828,9 @@ export const render: Renderer = {
     link,
     consent,
     fileNote,
+    zone,
+    change,
+    callNote,
   }) {
     const home = snapshot?.pages.find((one) => one.path === '');
     const siteName = site
@@ -827,6 +855,9 @@ export const render: Renderer = {
           orderPath={new URL(url).pathname.replace(/\/(file|invoice)$/, '')}
           consent={consent}
           fileNote={fileNote}
+          zone={zone}
+          change={change}
+          callNote={callNote}
           contact={snapshot ? readSellerContact(snapshot.legal) : null}
           home={site ? `${site.base}/` : undefined}
           theme={snapshot ? designTheme(design) : undefined}

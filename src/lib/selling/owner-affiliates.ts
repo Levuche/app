@@ -1,0 +1,130 @@
+/*
+ * A page owner's own affiliate programs (app#1018): the links fans join
+ * them with, and which page each program is for. The programs live in
+ * Buildbase, owned by the page's workspace. Plain functions and SQL, no
+ * Buildbase client, so node's test runner loads them; the reads are in
+ * selling/affiliates/actions.ts.
+ */
+import type { D1Database } from '@cloudflare/workers-types';
+
+const PROGRAM_ID = /^[a-f0-9]{24}$/;
+
+export const isProgramId = (value: unknown): value is string =>
+  typeof value === 'string' && PROGRAM_ID.test(value);
+
+/** Where a fan joins a program, in the app. */
+export const joinProgramPath = (programId: string) =>
+  `/affiliates/join/${programId}`;
+
+/** A program as its link to join needs it. */
+export interface OwnerProgram {
+  id: string;
+  name: string;
+  /** Off: nobody can join right now. */
+  active: boolean;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The programs in Buildbase's list for a workspace; bad rows left out. */
+export function ownerProgramsFrom(answer: unknown): OwnerProgram[] {
+  const docs =
+    isRecord(answer) && Array.isArray(answer.docs) ? answer.docs : [];
+  return docs.flatMap((row): OwnerProgram[] =>
+    isRecord(row) &&
+    isProgramId(row._id) &&
+    isRecord(row.owner) &&
+    row.owner.type === 'seller'
+      ? [
+          {
+            id: row._id,
+            name: typeof row.name === 'string' ? row.name : '',
+            active: row.active === true,
+          },
+        ]
+      : []
+  );
+}
+
+/** Keeps which page these programs are for, as Buildbase just listed them. */
+export async function keepOwnerPrograms(
+  db: D1Database,
+  siteId: string,
+  programs: readonly OwnerProgram[]
+): Promise<void> {
+  if (!programs.length) return;
+  await db.batch(
+    programs.map((program) =>
+      db
+        .prepare(
+          `INSERT INTO owner_programs (program_id, site_id) VALUES (?1, ?2)
+           ON CONFLICT (program_id) DO UPDATE SET site_id = ?2,
+             seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+        )
+        .bind(program.id, siteId)
+    )
+  );
+}
+
+/** The live page a program is for, as anyone may see it. */
+export interface ProgramPage {
+  handle: string;
+}
+
+/**
+ * The page a program is for, by program id, only while it is live: null
+ * for one nobody shared yet, or whose page is offline, paused or deleted.
+ */
+export async function pagesOfPrograms(
+  db: D1Database,
+  programIds: readonly string[]
+): Promise<Map<string, ProgramPage>> {
+  const ids = [...new Set(programIds.filter(isProgramId))].slice(0, 50);
+  if (!ids.length) return new Map();
+  const { results } = await db
+    .prepare(
+      `SELECT p.program_id AS id, h.handle
+       FROM owner_programs p
+       JOIN sites s ON s.id = p.site_id AND s.status = 'live'
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE p.program_id IN (${ids.map((_, at) => `?${at + 1}`).join(', ')})`
+    )
+    .bind(...ids)
+    .all<{ id: string; handle: string }>();
+  return new Map(results.map(({ id, handle }) => [id, { handle }]));
+}
+
+/** A creator's page a fan shares through its owner's program. */
+export interface SharedPage {
+  programId: string;
+  handle: string;
+  /** The owner hasn't said yes yet. */
+  waiting: boolean;
+}
+
+/**
+ * The pages in a person's own affiliate rows (`GET /me/affiliates`): the
+ * active and waiting ones whose page is live. Levuche's own program has no
+ * page, so it's never here.
+ */
+export function sharedPagesFrom(
+  answer: unknown,
+  pages: ReadonlyMap<string, ProgramPage>
+): SharedPage[] {
+  const docs =
+    isRecord(answer) && Array.isArray(answer.docs) ? answer.docs : [];
+  return docs.flatMap((row): SharedPage[] => {
+    if (!isRecord(row) || !isProgramId(row.programId)) return [];
+    const page = pages.get(row.programId);
+    if (!page || (row.status !== 'active' && row.status !== 'pending'))
+      return [];
+    return [
+      {
+        programId: row.programId,
+        handle: page.handle,
+        waiting: row.status === 'pending',
+      },
+    ];
+  });
+}

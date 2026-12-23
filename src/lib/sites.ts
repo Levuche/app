@@ -18,7 +18,7 @@ import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, isPaid } from '@/lib/billing';
 import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
-import { isGuest } from '@/lib/guest';
+import { emailFirst, isGuest } from '@/lib/guest';
 import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
 import { keepGuestPages } from '@/lib/guest-cleanup';
@@ -339,4 +339,6 @@ export const siteAction = guardWith(getSite, {
   onRefused: refresh,
   // Saves a minute per person (SAVE_LIMITER): a stuck script is refused.
   tooFast: (access) => savesUsedUp(access.userId),
+  // A guest gives an email before they set up selling (#1275).
+  needsEmail: emailFirst,
 });

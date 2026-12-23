@@ -58,6 +58,16 @@
  *   .message), the tip order page (order.tip), the message in an order's
  *   sheet (ordersTable.sheet.message) and New tip (productsTable.newTip).
  *   Copy says tip and support, never the words banned in the test.
+ * - Not on a board, added for shipped products (#349): the sale card's lines
+ *   for one (saleCard.shipped), the choices-changed and shipping-missing
+ *   gates, policies-missing's shipping line, New shipped product
+ *   (productsTable.newShipped) and Selling > Shipping (area.shipping).
+ * - Not on a board, added for calls (#369): the sale card's call lines
+ *   (saleCard.call, lengthChanged, picker.noCalls), the length-changed and
+ *   call-place gates, sell-kind's line for a product of another kind, and
+ *   New call with its time zone step (productsTable.newCall, sheet.call).
+ * - Not on a board, added for emails to buyers (#279): the buy page's box
+ *   (BUYER_SELLING_WORDS.checkout.news).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -66,6 +76,7 @@
  */
 
 import type { SellState } from '@levuche/ui';
+import { type CallTimes, lengthWords, spanWords } from './selling/calls.ts';
 
 /** Money already written for people (the product's price, or a feeSplit line). */
 type Money = string;
@@ -92,6 +103,8 @@ export const BUY_STATES = [
   'not-on-sale',
   'not-taking-orders',
   'busy',
+  // A call with no free time on any date (#370).
+  'no-times',
 ] as const;
 
 export type BuyStateCode = (typeof BUY_STATES)[number];
@@ -109,10 +122,14 @@ export const SELLING_GATES = [
   'terms-stale',
   'section-unconfirmed',
   'price-changed',
+  'choices-changed',
+  'length-changed',
   'product-gone',
   'product-empty',
+  'call-place',
   'free-countries',
   'tip-amounts',
+  'shipping-missing',
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
@@ -146,7 +163,30 @@ const PRICE = {
   payWhatYouWant: (least: Money) => `Pay what you want, from ${least}`,
   /** A free claim (#365), in place of a price. */
   free: 'Free',
+  /** A shipped product whose sizes differ in price (#349). */
+  from: (least: Money) => `From ${least}`,
 };
+
+/** A call's cancel and move rules, as its creator reads them (#369). */
+function callRules(call: Pick<CallTimes, 'cancel' | 'move'>): string {
+  const cancel = call.cancel
+    ? `Buyers can cancel until ${spanWords(call.cancel.minutesBefore)} before${
+        call.cancel.refund === 'full'
+          ? ' and get all their money back'
+          : ', with no refund'
+      }.`
+    : 'Buyers can’t cancel on their own.';
+  const times =
+    call.move?.maxTimes === 1
+      ? 'once'
+      : call.move?.maxTimes === 2
+        ? 'twice'
+        : `${call.move?.maxTimes} times`;
+  const move = call.move
+    ? `They can move it until ${spanWords(call.move.minutesBefore)} before, ${times}.`
+    : 'They can’t move it to another time.';
+  return `${cancel} ${move}`;
+}
 
 const SALE_SPLIT = {
   buyerPays: 'Buyer pays',
@@ -198,6 +238,18 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     fix: () => 'Confirm new price',
   },
+  // A shipped product (#349): a size or colour was added, taken off or
+  // priced again, so no one new price can be named.
+  'choices-changed': {
+    line: (section) =>
+      `${section}: its product’s options or prices changed. Confirm them to put it back on sale.`,
+    fix: () => 'Confirm the changes',
+  },
+  'length-changed': {
+    line: (section, newLength) =>
+      `${section}: its length changed to ${newLength}. Confirm the new length to put it back on sale.`,
+    fix: () => 'Confirm new length',
+  },
   'product-gone': {
     // True for a product taken off sale and for one never put on sale,
     // such as a draft an agent picked (#1039).
@@ -210,6 +262,11 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its product has nothing for buyers to get yet. Add a file, link or message to it.`,
     fix: () => 'Open your products',
   },
+  'call-place': {
+    line: (section) =>
+      `${section}: buyers can’t tell where the call is yet. Add a meeting link, or a message with the place, to its product.`,
+    fix: () => 'Open your products',
+  },
   'free-countries': {
     line: (section) =>
       `${section}: its free product is limited to some countries, and a free product can’t be. Take the country list off it.`,
@@ -220,9 +277,17 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its amounts must fit its product’s least and most price. Change them to fit.`,
     fix: () => 'Open the section',
   },
+  'shipping-missing': {
+    line: (section) =>
+      `${section}: no shipping rate can send its product yet. Add a rate in its currency for the countries you ship to.`,
+    fix: () => 'Set up shipping',
+  },
   'policies-missing': {
-    line: () =>
-      'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
+    // `ships`: something on the page is shipped (#349).
+    line: (_section, ships) =>
+      ships
+        ? 'Your page sells something you ship, so it needs your Terms, Refund policy, Privacy policy, and Shipping and returns policy.'
+        : 'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
     fix: () => 'Write them',
   },
   'seller-contact-missing': {
@@ -231,7 +296,10 @@ const NEEDS_A_FIX: Readonly<
     fix: () => 'Add your contact details',
   },
   'sell-kind': {
-    line: (section) => `${section}: it can only sell a product from this page.`,
+    // Another page's product, or one of the wrong kind, as a download in a
+    // Booking section (#369).
+    line: (section) =>
+      `${section}: it can’t sell that product. Pick one of this page’s products that fits it.`,
     fix: () => 'Pick a product',
   },
 };
@@ -438,6 +506,20 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
       },
+      bookings: {
+        name: 'Bookings',
+        intro:
+          'Calls people booked on your page. Move one, cancel it with a full refund, or mark who came.',
+      },
+      emails: {
+        name: 'Emails',
+        intro: 'Write to the buyers who said yes to your news.',
+      },
+      affiliates: {
+        name: 'Affiliates',
+        intro:
+          'Let fans earn a share of the sales they bring to your page. You choose how much, and who may join.',
+      },
       payouts: {
         name: 'Payouts',
         intro: 'Your balance, and every payout to your bank account.',
@@ -461,6 +543,10 @@ export const CREATOR_SELLING_WORDS = {
         name: 'Tax at checkout',
         intro: 'Whether tax is worked out and added when a buyer pays.',
       },
+      shipping: {
+        name: 'Shipping',
+        intro: 'Where you send what you sell, and what buyers pay for it.',
+      },
       setup: {
         name: 'Start selling',
         intro: 'The steps before your page can sell.',
@@ -480,11 +566,17 @@ export const CREATOR_SELLING_WORDS = {
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
+        bookings: 'Booked calls show here once your page can sell them.',
+        emails:
+          'You can write to buyers here once your page can sell and a buyer says yes to your news.',
+        affiliates:
+          'You can start an affiliate program once your page can sell.',
         payouts: 'Your balance and payouts show here once payments are set up.',
         documents:
           'Tax forms and statements show here once payments are set up.',
         bank: 'Your account and bank details show here once payments are set up.',
         tax: 'You choose how tax is added at checkout once payments are set up.',
+        shipping: 'You add your shipping rates once payments are set up.',
       },
       progress: (done: number, of: number) => `${done} of ${of} steps done.`,
       next: (step: string) => `Next: ${step}.`,
@@ -509,6 +601,38 @@ export const CREATOR_SELLING_WORDS = {
         'Tax is worked out and added at checkout for every sale. There’s nothing to choose here for now.',
       cantLoad: 'Can’t show your tax choice right now.',
     },
+    /** Selling > Affiliates (app#1022): the page's own programs. */
+    affiliates: {
+      how: [
+        'Fans join your program and share a link to your page.',
+        'When someone buys through it, the fan’s share comes out of what you’d get. Levuche’s fee stays the same.',
+        'The share is held for the days you set, so a refund can take it back, then it’s paid to the fan.',
+      ],
+      join: 'Invite fans to join',
+      joinHint:
+        'Send this link to fans, or put it on your page. They sign in and get their own link to share.',
+      copyJoin: 'Copy link to join',
+      paused: 'Paused: nobody can join right now.',
+      noneYet: 'Make a program first, then its link to join shows here.',
+      showLinks: 'Show links to join',
+      readAgain: 'Refresh links',
+      cantLoad: 'Can’t show your links right now. Please try again.',
+    },
+    /** Selling > Shipping (#349). */
+    shipping: {
+      notOffered: 'Your page doesn’t sell shipped products yet.',
+      /** Over the rates: what decides where a product can go. */
+      lead: 'Add up to 5 rates. A buyer picks one when they pay, and can only pick a country that every rate covers. So give each rate the same countries: “Standard” and “Express” work side by side, but one rate for your country and another for abroad would leave no country both cover.',
+      duties:
+        'Orders to another country may be charged import duties when they arrive. The buyer pays them.',
+      countries: (list: string) => `Buyers can order from: ${list}.`,
+      none: 'Your rates share no country, so nobody can order. Give each rate the same countries.',
+      addFirst: 'Add a rate to start selling products you ship.',
+      /** Before a line, when the rates are in more than one currency. */
+      inCurrency: (currency: string) => `For products priced in ${currency}:`,
+      cantLoad: 'Can’t check where your rates reach right now.',
+      readOnly: 'Only the owner and admins can change shipping.',
+    },
     /** Bank account and Documents are the owner's (connectPayouts). */
     ownerOnly: {
       bank: 'Only the page’s owner can see and change the bank account.',
@@ -521,6 +645,113 @@ export const CREATOR_SELLING_WORDS = {
       none: 'No orders yet. They show here as soon as a buyer pays.',
       cantLoad: 'Can’t show your latest orders right now.',
     },
+  },
+
+  /** Selling > Bookings (#372). Not on a board; the list is Buildbase's. */
+  bookings: {
+    /** Paid after their hold ran out, when the time was full. */
+    overbooked: (count: number) =>
+      count === 1
+        ? 'One booking took a time that was already full. Move it or cancel it: the buyer is told by email.'
+        : `${count} bookings took a time that was already full. Move or cancel them: each buyer is told by email.`,
+    feed: {
+      title: 'Add your bookings to your calendar',
+      lead: 'Your calendar app can read your bookings from a private address: the time, the call’s name and the buyer’s first name. In the app, choose to add a calendar by its address or URL and paste it. Most apps look for changes every few hours.',
+      keepPrivate:
+        'Keep it to yourself: anyone with this address can see these bookings. A new address ends this one.',
+      make: 'Make an address',
+      again: 'Make a new address',
+      end: 'Turn it off',
+      /** The calendar's name in the app, by the page's address. */
+      calendar: (page: string) =>
+        page ? `Levuche bookings: ${page}` : 'Levuche bookings',
+      event: (title: string, buyer: string) =>
+        [title || 'Booked call', buyer].filter(Boolean).join(' with '),
+    },
+  },
+
+  /** Selling > Emails (#279): writing to buyers. Not on a board. */
+  buyerEmails: {
+    write: 'Write an email',
+    who: 'Who gets it',
+    everyone: (people: number) => `Everyone who said yes (${people})`,
+    product: (title: string, people: number) =>
+      `Bought ${title || 'a product'} (${people})`,
+    whoHint: (max: number) =>
+      `Only buyers who ticked “Email me news” when they bought, and haven’t stopped since. One email goes to ${max} people at most, the latest first.`,
+    olderOrders: (max: number) =>
+      `Only your latest ${max} orders are counted here.`,
+    subject: 'Subject',
+    body: 'Message',
+    bodyHint:
+      'Plain text. Web addresses become links. We add your contact details and a link to stop these emails.',
+    test: 'Send me a test',
+    testing: 'Sending…',
+    tested: (email: string) => `Test sent to ${email}.`,
+    send: 'Send email',
+    confirm: {
+      title: 'Send this email?',
+      people: (people: number) =>
+        people === 1 ? 'It goes to 1 buyer.' : `It goes to ${people} buyers.`,
+      undo: 'Sending starts in about 5 minutes. Until then you can cancel it.',
+      limit: (day: number, month: number) =>
+        `You can send ${day} email a day, and ${month} in 30 days.`,
+      button: 'Send email',
+      cancel: 'Keep writing',
+    },
+    queued:
+      'Your email starts sending in about 5 minutes. You can cancel it below until then.',
+    problems: {
+      empty: 'Write something here.',
+      'too-long': 'Make this shorter.',
+      'one-line': 'Keep the subject on one line.',
+      'double-braces': 'Take out {{ and }}: they don’t arrive as typed.',
+    },
+    refused: {
+      day: 'You’ve sent an email in the last day. Try again tomorrow.',
+      month:
+        'You’ve sent as many emails as you can in 30 days. Try again later.',
+      nobody: 'Nobody would get this email yet.',
+      changed:
+        'Who gets this email changed while you were writing. Check the number, then send it.',
+      failed: 'That didn’t go through. Try again.',
+      testFailed: 'The test didn’t go. Try again in a few minutes.',
+      fix: 'Nothing was sent. Fix what’s marked.',
+      notNow: 'Emails can’t be sent from this page right now.',
+    },
+    nobody: {
+      title: 'Nobody to write to yet',
+      body: 'The buy page asks each buyer whether you may email them. Those who say yes show here. Anyone who bought before isn’t included, and neither are free downloads.',
+    },
+    needsLive: 'Publish your page first: emails go out only while it’s live.',
+    address: {
+      title: 'Add your address first',
+      body: 'Emails like these need your business or postal address in them, so buyers know who’s writing. Buyers see it at checkout too.',
+      button: 'Add your address',
+    },
+    cantLoad: 'Can’t show your buyers right now. Try again in a minute.',
+    sentTitle: 'Your emails',
+    none: 'No emails yet.',
+    status: {
+      queued: 'Starts soon',
+      sending: 'Sending',
+      sent: 'Sent',
+      cancelled: 'Cancelled',
+      stopped: 'Stopped',
+    },
+    progress: (sent: number, people: number) =>
+      `Sent to ${sent} of ${people} buyers`,
+    progressNote:
+      'A buyer who was refunded, stopped your emails or can’t be reached is left out.',
+    cancel: 'Cancel email',
+    stop: 'Stop sending',
+    stopTitle: 'Stop this email?',
+    stopBody:
+      'Buyers who haven’t got it yet won’t. Copies already sent can’t be taken back.',
+    stopKeep: 'Keep sending',
+    stopped: 'Stopped. Nobody else gets that email.',
+    stopLate: 'That email had already finished.',
+    showBody: 'Read the message',
   },
 
   /**
@@ -596,6 +827,10 @@ export const CREATOR_SELLING_WORDS = {
     newTip: 'New tip',
     /** Shown when the page's selling has a free download type (#365). */
     newFree: 'New free download',
+    /** Shown when the page's selling has a shipped product type (#349). */
+    newShipped: 'New shipped product',
+    /** Shown when the page's selling has a call type (#369). */
+    newCall: 'New call',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -639,6 +874,30 @@ export const CREATOR_SELLING_WORDS = {
       newTitle: 'New product',
       newTipTitle: 'New tip',
       newFreeTitle: 'New free download',
+      newShippedTitle: 'New shipped product',
+      newCallTitle: 'New call',
+      /**
+       * The first step of a new call (#369): its name and the time zone its
+       * hours are in, which the creator picks themselves.
+       */
+      call: {
+        lead: 'A call or session buyers book by picking a time. Name it and choose your time zone; next you set its hours, price and where you meet.',
+        name: 'Name',
+        nameHint: 'What buyers read, like “Portfolio review”.',
+        nameProblem: 'Give it a name.',
+        zone: 'Your time zone',
+        zoneHint: 'Your hours are in this time zone. Buyers see theirs.',
+        zoneChoose: 'Choose your time zone',
+        zoneProblem: 'Choose the time zone your hours are in.',
+        takeZone: (zone: string) => `Use ${zone}`,
+        thisDevice: (zone: string) => `This device is set to ${zone}.`,
+        next: 'Next: hours and price',
+        saving: 'Making it…',
+        failed: 'Couldn’t make the call. Try again.',
+        /** What it starts with, said before it's made. */
+        starts: (rules: string) =>
+          `It starts as a draft: half an hour long, weekdays 9 to 5. ${rules} You can change all of it next.`,
+      },
       /**
        * What kind of product the sheet holds (#365): a download and a free
        * download are kinds of their own, and one never becomes the other.
@@ -647,8 +906,13 @@ export const CREATOR_SELLING_WORDS = {
         download:
           'Sold for a price. To give a download away for a name and email, make a New free download instead: a product can’t switch between the two later.',
         free: 'Given away for a name and email, in a Free download section of your page. A free download stays free: to sell one, make a New product.',
+        /** A call (#369): where the place goes, since the form has no name for it. */
+        call: 'Buyers pick a time from your hours in a Booking section of your page. Under “What a buyer gets”, add the meeting link, or a message with the place: only people who book see it.',
         /** A tip (#1280): what fans see, as New free download has its line. */
         tip: 'Fans choose what to pay, with an optional private message, in a Tip jar section of your page.',
+        /** Something the creator posts (#349). */
+        shipped:
+          'Something you post yourself, like a shirt or a print. Add sizes or colours under options, each with its own price and how many you have.',
       },
       /** A price its kind of product can't take (#365), and what to do. */
       crossed: {
@@ -664,6 +928,11 @@ export const CREATOR_SELLING_WORDS = {
         'Upload the files, then publish them in a release. The list holds every file uploaded for your page. Buyers of this product get only the files in its releases, on their order page.',
       filesAfterSave: 'Save the product first, then add its files here.',
       aside: 'Where it shows and its files',
+      /** A shipped product's side of the sheet (#349). */
+      shipping: 'Shipping',
+      shippingLead:
+        'Your rates say where it goes and what sending it costs. They’re the same for everything you ship.',
+      openShipping: 'Open Shipping',
       noType: 'Can’t open the product form right now. Try again in a moment.',
       loading: 'Loading…',
       cantLoad: 'Can’t show this product right now. Try again in a moment.',
@@ -677,6 +946,9 @@ export const CREATOR_SELLING_WORDS = {
           'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
         free: 'Not on your page yet. Add a Free download section in the editor and pick it there.',
         tip: 'Not on your page yet. Add a Tip jar section in the editor and pick it there.',
+        shipped:
+          'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
+        call: 'Not on your page yet. Add a Booking section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
       /**
@@ -708,6 +980,10 @@ export const CREATOR_SELLING_WORDS = {
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
       disputed: 'Disputed',
+      /** Not on a board yet (#401): where an order that ships stands. */
+      'to-ship': 'To ship',
+      shipped: 'Shipped',
+      delivered: 'Delivered',
     },
     columns: {
       date: 'Date',
@@ -757,6 +1033,11 @@ export const CREATOR_SELLING_WORDS = {
       refundAll: (amount: string) => `Refund ${amount}`,
       refundLead: (amount: string) =>
         `This sends ${amount} back to the buyer’s card, and their downloads from this order stop working. It can’t be undone.`,
+      /** Not on a board yet (#401): an order that ships, before and after. */
+      refundUnsent: (amount: string) =>
+        `This sends ${amount} back to the buyer’s card, shipping included. Don’t post the order after this. Your stock doesn’t go back up by itself. It can’t be undone.`,
+      refundSent: (amount: string) =>
+        `This sends ${amount} back to the buyer’s card, shipping included. The parcel has already gone, so ask for it back first if you want it. It can’t be undone.`,
       reason: 'Reason (optional, only you and Levuche see it)',
       cancel: 'Keep the order',
       refunding: 'Refunding…',
@@ -768,6 +1049,69 @@ export const CREATOR_SELLING_WORDS = {
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
         'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
+    },
+    /** Not on a board yet (#401): sending an order, in its sheet. */
+    shipping: {
+      title: 'Shipping',
+      method: 'Buyer picked',
+      methodFacts: (name: string, amount: string | null) =>
+        `${name}, ${amount ?? 'free'}`,
+      address: 'Send to',
+      noAddress: 'No address came with this order.',
+      copyAddress: 'Copy address',
+      refused:
+        'This address is outside where you ship or sell to, so the buyer gets their money back. Don’t post it.',
+      closed: 'Nothing to send for this order.',
+      disputed:
+        'The buyer’s bank is looking into this payment, so hold it back.',
+      held: 'The address differs from the one shipping was priced for. Check it before you send.',
+      confirmAddress: 'I’ve checked the address',
+      loading: 'Loading its parcels…',
+      cantLoad: 'Can’t show its parcels right now.',
+      tryAgain: 'Try again',
+      parcel: (n: number) => `Parcel ${n}`,
+      units: (n: number) => (n === 1 ? '1 item' : `${n} items`),
+      status: {
+        label_created: 'Not sent yet',
+        in_transit: 'On its way',
+        out_for_delivery: 'Out for delivery',
+        delivered: 'Delivered',
+        returned: 'Returned',
+        failure: 'Couldn’t be delivered',
+        cancelled: 'Cancelled',
+      },
+      track: 'Track it',
+      start: 'Mark shipped',
+      startMore: 'Ship the rest',
+      lead: 'The buyer gets an email saying it’s on its way, with the tracking when you add it.',
+      carrier: 'Carrier',
+      otherCarrier: 'Other',
+      carrierName: 'Carrier’s name',
+      number: 'Tracking number',
+      link: 'Tracking page',
+      linkHint: 'The buyer sees it as text, so they can check where it goes.',
+      linkWrong: 'Use an address that starts with https://',
+      count: (left: number) => `How many in this parcel, up to ${left}`,
+      countWrong: (left: number) => `Use a number from 1 to ${left}`,
+      cancel: 'Not yet',
+      sending: 'Saving…',
+      moves: {
+        in_transit: 'Mark on its way',
+        delivered: 'Mark delivered',
+        returned: 'Mark returned',
+      },
+      returnedLead:
+        'Mark this parcel as returned? You can’t change it after. It doesn’t refund the buyer: do that below.',
+      returnedYes: 'Yes, it came back',
+      returnedNo: 'Keep it as it is',
+      pickup: 'The buyer collects this order.',
+      collected: 'Mark collected',
+      shippedToast: 'Marked shipped',
+      savedToast: 'Order updated',
+      failed: 'Couldn’t save that.',
+      /** When the parcel is made but not yet marked as on its way. */
+      half: 'The parcel is saved, but it isn’t marked as on its way yet. Choose Mark on its way.',
+      notYours: 'Only the owner and admins can ship orders.',
     },
   },
 
@@ -809,6 +1153,40 @@ export const CREATOR_SELLING_WORDS = {
     tipFacts:
       'Taking tips: fans choose what to pay, you’re the seller and handle refunds.',
     tipTermsHeading: 'Seller terms: tips',
+    /** A shipped product (#349). Not on a board. */
+    shipped: {
+      facts:
+        'Selling something you ship: you’re the seller, you send each order yourself, and handle returns and refunds. Goods are often taxed; Selling, under Tax at checkout, says whether tax is added.',
+      termsHeading: 'Seller terms: shipped products',
+      stock: (count: number) =>
+        count === 1 ? '1 in stock.' : `${count} in stock.`,
+      /** "Ships to United States and Canada. Shipping from $5.00 is added." */
+      ships: (countries: string, cheapest: Money | null) =>
+        cheapest
+          ? `Ships to ${countries}. Shipping from ${cheapest} is added when they pay, and it’s all yours less Stripe’s card fee.`
+          : `Ships to ${countries}, free.`,
+      at: (price: Money) => `When a buyer pays ${price}`,
+      changed:
+        'Its options or prices changed. Check them and confirm to put it back on sale.',
+      confirm: 'Confirm the changes',
+      confirmAgain:
+        'Changing the product, its options or any price asks you to confirm again.',
+    },
+    /** A call or session (#369). Not on a board. */
+    call: {
+      facts:
+        'Selling a call: buyers pick a time from your hours, you’re the seller and handle refunds.',
+      freeFacts:
+        'Giving away a call: people give their name and email and pick a time from your hours.',
+      termsHeading: 'Seller terms: bookings',
+      /** "30 min each, in Europe/London time". */
+      length: (minutes: number, zone: string) =>
+        `${lengthWords(minutes)} each. Your hours are in ${zone.replaceAll('_', ' ')} time.`,
+      /** A group session: more than one person to a time. */
+      seats: (seats: number) => `Up to ${seats} people can book the same time.`,
+      /** The buyer's cancel and move rules, in one or two sentences. */
+      rules: callRules,
+    },
     /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
     smallPrint: (feePercent: string) => ({
       before:
@@ -827,6 +1205,10 @@ export const CREATOR_SELLING_WORDS = {
     priceChanged: (newPrice: Money) =>
       `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     confirmNewPrice: 'Confirm new price',
+    /** A call's new length (#369). */
+    lengthChanged: (newLength: string) =>
+      `Its length changed to ${newLength}. Confirm it to put it back on sale.`,
+    confirmNewLength: 'Confirm new length',
     onSale: 'On sale',
     /** Pay what you want (#357), above each SaleSplit. Not on a board. */
     atLeast: (least: Money) => `When a buyer pays the least, ${least}`,
@@ -855,6 +1237,11 @@ export const CREATOR_SELLING_WORDS = {
       /** A Tip jar whose amounts don't fit its product (#361). */
       tipAmounts:
         'Some amounts in this section are outside the product’s least and most price. Change them under Amounts.',
+      /** A shipped product (#349) nothing can send, or with no weight. */
+      noShipping:
+        'No shipping rate can send this product yet. Add one in Selling, under Shipping, in its currency.',
+      noWeight:
+        'One of your shipping rates goes by weight, and this product has an option with no weight. Add its weight in Selling, under Products.',
     },
     /**
      * The product picker in a selling section's settings (#188). Not on a
@@ -864,6 +1251,13 @@ export const CREATOR_SELLING_WORDS = {
     cardLoading: 'Checking this product…',
     picker: {
       choose: 'Pick a product',
+      /** A Booking section (#369): a call to sell, or its own link. */
+      call: 'Call to sell',
+      chooseCall: 'None: use my own booking page',
+      callHint:
+        'Pick a call and buyers choose a time and pay on your page. Or leave it and link to your own booking page below.',
+      noCalls: 'To take bookings and payment on your page,',
+      makeCall: 'make a call in Products',
       loading: 'Getting your products…',
       cantCheck: 'Can’t check your products right now.',
       tryAgain: 'Try again',
@@ -1107,6 +1501,8 @@ export const BUYER_SELLING_WORDS = {
       body: () => 'Try again in a minute.',
       button: 'Try again',
     },
+    /** A call with nothing free (#370). Not on a board. */
+    'no-times': { title: 'No free times right now. Check back soon.' },
   } satisfies Record<
     BuyStateCode,
     { title: string; body?: (creator: string) => string; button?: string }
@@ -1128,6 +1524,38 @@ export const BUYER_SELLING_WORDS = {
   claim: {
     hosted: (creator: string) =>
       `${creator} gives this away through Levuche, which hosts the page.`,
+  },
+  /**
+   * A call or session (#370). Not on a board. ui's BuyTimes and BuySummary
+   * word the rest: Pick a time, Change time, the zones and the length.
+   */
+  call: {
+    /** The time a buyer picked, or pressed for, was taken meanwhile. */
+    taken: 'That time isn’t free any more. Pick another.',
+    /** A group session's price is for each place. */
+    each: (price: string) => `${price} each`,
+    places: 'Places',
+    rules: (
+      call: Pick<CallTimes, 'cancel' | 'move'>,
+      seller: string,
+      free: boolean
+    ) => {
+      if (!call.cancel && !call.move)
+        return `Need to cancel or move it? Ask ${seller}.`;
+      const cancel = call.cancel
+        ? `You can cancel until ${spanWords(call.cancel.minutesBefore)} before${
+            free
+              ? ''
+              : call.cancel.refund === 'full'
+                ? ' for a full refund'
+                : ', with no refund'
+          }.`
+        : `To cancel, ask ${seller}.`;
+      const move = call.move
+        ? `You can move it until ${spanWords(call.move.minutesBefore)} before.`
+        : `To move it, ask ${seller}.`;
+      return `${cancel} ${move}`;
+    },
   },
   backToPage: 'Back to the page',
 
@@ -1184,6 +1612,39 @@ export const BUYER_SELLING_WORDS = {
       tooLong: (max: string) => `Keep your message to ${max} characters.`,
     },
     button: 'Continue to payment',
+    /**
+     * Something shipped (#349, #400): what ui's BuySummary doesn't word
+     * itself. Not on a board.
+     */
+    ship: {
+      option: 'Option',
+      priced: (label: string, price: Money) => `${label}, ${price}`,
+      several: (total: Money, quantity: number, each: Money) =>
+        `${total} (${quantity} × ${each})`,
+      from: PRICE.from,
+      note: {
+        combination: 'That combination isn’t sold. Pick another.',
+        'sold-out': 'That one is sold out. Pick another.',
+        'new-price':
+          'The price for what you picked is shown here. Check it, then continue.',
+      },
+      shippingFrom: (amount: Money) => `Shipping from ${amount}.`,
+      shippingFree: 'Shipping is free.',
+      way: (name: string, amount: Money, days: string | null) =>
+        days ? `${name} ${amount}, ${days}` : `${name} ${amount}`,
+      free: 'free',
+      days: (least: number, most: number) =>
+        most === 1
+          ? '1 business day'
+          : least === most
+            ? `${most} business days`
+            : `${least} to ${most} business days`,
+      ways: (list: string, several: boolean) =>
+        several
+          ? `Shipping: ${list}. You pick one when you pay.`
+          : `Shipping: ${list}.`,
+      policy: 'Shipping and returns policy',
+    },
     /** The seller's contact, above Levuche's small print. Not on a board yet. */
     contact: (creator: string) => ({
       before: `Questions? Write to ${creator} at`,
@@ -1194,9 +1655,39 @@ export const BUYER_SELLING_WORDS = {
       line: `${creator} sells this through Levuche, which hosts the page.`,
       link: 'Buying from a creator',
     }),
+    /**
+     * The unticked box for the seller's emails (#279). Not on a board.
+     * Changing it raises NEWS_WORDING_VERSION (selling/buyer-news.ts).
+     */
+    news: (creator: string) =>
+      `Email me news from ${creator}. I can stop it any time.`,
     /** Shown only when the waiver is turned on (after the pilot). */
     waiver:
       'I want to download now and understand I lose my 14-day right to cancel.',
+  },
+
+  /**
+   * The foot of an email a creator writes to their buyers (#279), and the
+   * page its stop link opens. Not on a board.
+   */
+  newsEmail: {
+    why: (seller: string) =>
+      `You get this because you bought from ${seller} and said yes to their news.`,
+    stop: 'Stop these emails',
+    write: (seller: string, email: string) => `Write to ${seller}: ${email}`,
+    sentWith: 'Sent with Levuche.',
+    report: 'Report this email',
+    page: {
+      ask: (seller: string) => `Stop emails from ${seller}?`,
+      body: 'You’ll still get receipts and anything about your orders.',
+      button: 'Stop these emails',
+      done: (seller: string) => `You won’t get news from ${seller} any more.`,
+      doneBody:
+        'An email already on its way may still arrive. To hear from them again, tick the box the next time you buy.',
+      test: 'This is a test email’s link, so there’s nothing to stop. In a real email it stops them for that buyer.',
+      unknown:
+        'This link doesn’t work. Open it again from the email, whole. If it still doesn’t, write to the seller: their address is at the end of the email.',
+    },
   },
 
   /** The order page, themed as the creator. */
@@ -1231,6 +1722,19 @@ export const BUYER_SELLING_WORDS = {
       title: 'Thanks for your support',
       fromCreator: (creator: string) => `From ${creator}`,
     },
+    /** Something shipped (#349, #400). Not on a board. */
+    shipped: {
+      title: 'Thanks for your order',
+      method: (name: string, amount: Money | null) =>
+        `${name}, ${amount ?? 'free'}`,
+      disputed: 'Your bank is looking into it.',
+      /** The address was outside where the seller ships or sells to. */
+      outside: {
+        title: 'This order can’t be sent there',
+        body: (creator: string, amount: Money) =>
+          `${creator} doesn’t ship to that address, so nothing is sent. ${amount} went back to how you paid.`,
+      },
+    },
     /** Not on a board yet (#191, 5 Dec): said plainly, in place of thanks. */
     refunded: {
       title: 'This order was refunded',
@@ -1251,6 +1755,50 @@ export const BUYER_SELLING_WORDS = {
     notFound: {
       title: 'We can’t find that order',
       body: 'Open the link in your receipt again, or ask the seller.',
+    },
+    /** A booked call (#371). Not on a board; ui words the rest. */
+    call: {
+      title: 'You’re booked',
+      freeLine: (order: string, email: string) =>
+        `Order ${order}. The details are on their way to ${email}.`,
+      places: (places: number) => `${places} places`,
+      cancelled: {
+        title: 'This booking is cancelled',
+        body: (seller: string) => `Questions? Ask ${seller}.`,
+      },
+      /** What the buyer may still do, by the creator's rules. */
+      rule: (
+        can: { cancel: boolean; move: boolean; refund: 'full' | 'none' | null },
+        seller: string
+      ) =>
+        can.cancel
+          ? can.refund === 'full'
+            ? 'You can still cancel for a full refund.'
+            : can.refund === 'none'
+              ? 'You can still cancel, with no refund.'
+              : 'You can still cancel.'
+          : can.move
+            ? `You can still move it. To cancel, ask ${seller}.`
+            : `Can’t make it? Ask ${seller}.`,
+      refund: {
+        full: (amount: Money) => `You get ${amount} back to how you paid.`,
+        none: 'You don’t get money back if you cancel now.',
+      },
+      /** Above the new times, when the one picked can't be had. */
+      tooSoon: 'That time is too soon to move to. Pick a later one.',
+      note: {
+        'cancel-closed': (seller: string) =>
+          `This booking can’t be cancelled here any more. Ask ${seller}.`,
+        'move-closed': (seller: string) =>
+          `This booking can’t be moved here any more. Ask ${seller}.`,
+        'move-limit': (seller: string) =>
+          `You’ve moved this booking as often as you can. Ask ${seller}.`,
+        started: () => 'This booking has already started.',
+        'not-active': () => 'This booking isn’t active any more.',
+        changed: () => 'This booking changed a moment ago. Look again below.',
+        'refund-failed': (seller: string) =>
+          `Your booking is cancelled, but your money didn’t go back by itself. Ask ${seller} for your refund.`,
+      },
     },
     /** Not on a board yet (#357): under the order, once it's paid. */
     invoice: 'Download the invoice',
@@ -1337,5 +1885,22 @@ export const STAFF_SELLING_WORDS = {
     selling: (on: boolean) => `Selling turned ${on ? 'on' : 'off'}`,
     page: (handle: string | null, on: boolean) =>
       `Selling turned ${on ? 'on' : 'off'} for ${handle ?? 'a removed page'}`,
+  },
+} as const;
+
+/**
+ * What a fan reads who joins a page owner's own affiliate program
+ * (app#1023), and on their list of pages they share.
+ */
+export const FAN_AFFILIATE_WORDS = {
+  title: 'Share a page and earn',
+  intro: 'Share this page. When someone buys through your link, you earn:',
+  closed:
+    'This link isn’t open right now. Ask the person who sent it for a new one.',
+  paid: 'How you’re paid',
+  tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
+  pages: {
+    title: 'Pages you share',
+    waiting: 'Waiting for the page’s owner to say yes.',
   },
 } as const;

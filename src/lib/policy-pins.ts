@@ -24,7 +24,7 @@ export interface ShownPolicy {
   publishedAt: string | null;
 }
 
-const SHOWN = `p.id AS policyId, p.kind, pv.title, pv.description, pv.slug,
+const SHOWN = `p.id AS policyId, coalesce(p.topic, p.kind) AS kind, pv.title, pv.description, pv.slug,
   pv.body, pv.number, pv.published_at AS publishedAt`;
 
 /** The policy versions a page version shows, in footer order. */
@@ -143,6 +143,11 @@ export function footerPolicyLinks(
 export interface FormPrivacy extends FooterLink {
   /** True when it's Levuche's policy, because the page has none. */
   levuche?: boolean;
+  /**
+   * True for the creator's link to a policy kept elsewhere: it has no title
+   * of its own, so it's named in the page's language (#1335).
+   */
+  linked?: boolean;
 }
 
 /**
@@ -152,7 +157,7 @@ export interface FormPrivacy extends FooterLink {
  * notice at all. Publishing is never stopped for it.
  */
 export function formPrivacyLink(
-  own: FooterLink | null,
+  own: FormPrivacy | null,
   website: string
 ): FormPrivacy {
   return (
@@ -173,11 +178,13 @@ export function privacyPolicyLink(
   shown: Pick<ShownPolicy, 'kind' | 'title' | 'slug'>[],
   linked: { kind: string; label: string; href: string }[],
   base: string
-): FooterLink | null {
+): FormPrivacy | null {
+  const written = shown.some((one) => one.kind === 'privacy');
   const [link] = footerPolicyLinks(
     shown.filter((one) => one.kind === 'privacy'),
     linked.filter((one) => one.kind === 'privacy'),
     base
   );
-  return link ?? null;
+  if (!link) return null;
+  return written ? link : { ...link, linked: true };
 }

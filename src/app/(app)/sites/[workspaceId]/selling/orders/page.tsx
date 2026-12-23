@@ -17,6 +17,7 @@ import {
   ORDERS_READ_MAX,
   type OrderColumn,
   ordersShown,
+  SHIP_STATES,
 } from '@/lib/selling/orders-view';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
 import type { SaleDetail } from '@/lib/selling/sales';
@@ -121,6 +122,14 @@ export default async function SellingOrders({ params, searchParams }: Props) {
   ]);
   const filters: TableFilter[] = [
     { key: '', label: WORDS.filters.all, count: shown.counts[''] },
+    // Orders to send (#401), once the page has sold something that ships.
+    ...(read.orders.some((order) => order.ship)
+      ? SHIP_STATES.map((state) => ({
+          key: state,
+          label: WORDS.filters[state],
+          count: shown.counts[state],
+        }))
+      : []),
     ...ORDER_STATES.filter(
       (state) => state !== 'disputed' || shown.counts.disputed > 0
     ).map((state) => ({

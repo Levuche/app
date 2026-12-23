@@ -77,7 +77,7 @@ async function sellingReads(request: APIRequestContext, id: string) {
 }
 
 /**
- * Puts a booking card that sells a made-up product on the page's home, as
+ * Puts a Featured product that sells a made-up download on the page's home, as
  * the sale card (#189) will save it: straight into the draft, since no
  * screen sets a `sell` yet.
  */
@@ -95,17 +95,20 @@ async function addSellingSection(
   };
   const props = JSON.stringify({
     title: 'Made-up guide',
-    duration: '30 min',
-    price: 'Made-up price',
     sell: {
       itemId: item._id,
       variantId: item.variants[0].id,
       priceId: item.variants[0].prices[0].id,
     },
   });
+  // The kill switch on: a new database has it off, which adds a line of its
+  // own ("selling is off") to what's listed. Without this the count below
+  // held only when another spec had turned it on first, in the same part of
+  // the run.
+  d1(`UPDATE ops_flags SET value = 1 WHERE name = 'selling'`);
   d1(
     `INSERT INTO blocks (id, page_id, type, props, position)
-     SELECT '${randomUUID()}', p.id, 'booking-card', '${props}', 50
+     SELECT '${randomUUID()}', p.id, 'featured-pack', '${props}', 50
      FROM pages p JOIN handles h ON h.site_id = p.site_id
      WHERE h.handle = '${handle}' AND p.is_home = 1`
   );
@@ -324,11 +327,9 @@ async function sellingVersion(
   };
   const block = JSON.stringify({
     id: randomUUID(),
-    type: 'booking-card',
+    type: 'featured-pack',
     props: {
       title: 'Made-up guide',
-      duration: '30 min',
-      price: 'Made-up price',
       sell: {
         itemId: item._id,
         variantId: item.variants[0].id,

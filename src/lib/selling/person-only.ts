@@ -16,3 +16,8 @@ export function refuseAgentRequest(request: Request): Response | null {
     { status: 403, headers: { 'Cache-Control': 'no-store' } }
   );
 }
+
+/** The same refusal in a server action, which throws instead of answering. */
+export function refuseAgentHeaders(headers: Pick<Headers, 'has'>): void {
+  if (headers.has('authorization')) throw new AgentRefused();
+}

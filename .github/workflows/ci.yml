@@ -4,27 +4,32 @@ name: CI
 # to a throwaway local D1), the OpenNext build, a Wrangler dry run and the
 # end-to-end tests on every pull request and every push to dev and main. No
 # secrets.
+#
+# A push to dev or main runs this from deploy.yml (its "CI" job), so the
+# deploy starts when the tests pass and no machine waits for them.
 
 on:
   workflow_dispatch:
-  # Work branches are checked once, by their pull request. A push runs only
-  # on dev and main (after a merge), and on docs/ branches, whose push makes
-  # the help guides' pictures (see the last job).
+  # From deploy.yml, for a push to dev or main (after a merge).
+  workflow_call:
+  # Work branches are checked once, by their pull request. A push runs this
+  # by itself only on docs/ branches, to make the help guides' pictures (see
+  # the last job).
   push:
-    branches: [dev, main, 'docs/**']
+    branches: ['docs/**']
   pull_request:
     branches: [dev, main]
 
 permissions:
   contents: read
 
-# A new push to a pull request cancels its older run. On dev and main each
-# commit gets its own group, so every merged commit is tested to the end and
-# the deploy can wait for its result.
+# One run per branch or pull request: a newer push cancels the older run,
+# on dev and main too, where the newest commit holds everything merged
+# before it. When deploy.yml runs this, only the tests are in this group, so
+# a deploy that has begun is never cancelled. stop-old-runs.yml uses the
+# same group name.
 concurrency:
-  group: >-
-    ci-${{ (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
-    && github.sha || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -21,6 +21,12 @@ import { bb, currentSessionId, getUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
 import { websiteUrl } from '@/lib/site';
+import {
+  pagesOfPrograms,
+  type SharedPage,
+  sharedPagesFrom,
+} from '@/lib/selling/owner-affiliates';
+import { ownerAffiliatesOn } from '@/lib/selling/switches';
 import { database } from '@/lib/sites';
 
 /** How long Buildbase may take before a screen goes on without the answer. */
@@ -164,5 +170,36 @@ export async function myAffiliate(): Promise<MyAffiliate | null> {
       })
     );
     return null;
+  }
+}
+
+/**
+ * The creators' pages the signed-in person shares through those creators'
+ * own programs (app#1023), from Buildbase with their own session. Empty
+ * while page owners' programs are off, for someone in none, and when
+ * Buildbase didn't answer.
+ */
+export async function pagesYouShare(): Promise<SharedPage[]> {
+  if (!ownerAffiliatesOn(process.env)) return [];
+  const sessionId = await currentSessionId();
+  if (!sessionId) return [];
+  try {
+    const api = new AffiliatesApi({
+      serverUrl: buildbase.serverUrl,
+      version: ApiVersion.V1,
+      sessionId,
+    });
+    const rows = await api.mine({ limit: 50 }, AbortSignal.timeout(TIMEOUT_MS));
+    const ids = rows.docs.map((row) => row.programId);
+    return sharedPagesFrom(rows, await pagesOfPrograms(await database(), ids));
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: 'The pages someone shares were not read',
+        status: (error as { status?: number }).status ?? null,
+        error: error instanceof Error ? error.name : 'unknown',
+      })
+    );
+    return [];
   }
 }

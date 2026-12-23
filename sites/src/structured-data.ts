@@ -8,6 +8,7 @@ import { readyProps } from '../../src/lib/blocks.ts';
 import type { PageSnapshot } from '../../src/lib/db.ts';
 import { isPaidLink, profile, shareText } from '../../src/lib/sharing.ts';
 import type { Located } from './locate.ts';
+import { openingHours } from './opening-hours.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,6 +63,46 @@ export function socialAccounts(
   return accounts;
 }
 
+const words = (value: unknown) =>
+  typeof value === 'string' ? value.trim() : '';
+
+/**
+ * The places a page's Map cards name (#1000), as the live page draws them
+ * (`readyProps`, so an unfinished one is left out): the name, the address as
+ * the creator wrote it, the pin when both numbers are set, and the opening
+ * hours that read cleanly. A place with an address and hours is a business
+ * people can visit; any other is only a Place, since nothing on the page
+ * says it is one.
+ */
+export function mapPlaces(
+  blocks: PageSnapshot['blocks'],
+  base: string
+): Record<string, unknown>[] {
+  return blocks.flatMap((block) => {
+    if (block.type !== 'map-card') return [];
+    const { props, missing } = readyProps(block.type, block.props);
+    const name = words(props.place);
+    if (missing.length || !name) return [];
+    const address = words(props.address);
+    const { lat, lng } = props;
+    const hours = openingHours(props.hours);
+    return [
+      {
+        '@type': address && hours.length ? 'LocalBusiness' : 'Place',
+        '@id': `${base}/#place-${block.id}`,
+        name,
+        ...(address ? { address } : {}),
+        ...(Number.isFinite(lat) && Number.isFinite(lng)
+          ? {
+              geo: { '@type': 'GeoCoordinates', latitude: lat, longitude: lng },
+            }
+          : {}),
+        ...(hours.length ? { openingHoursSpecification: hours } : {}),
+      },
+    ];
+  });
+}
+
 /**
  * JSON-LD as a script element, escaped so no words in it (a name with
  * `</script>` in it, say) can end the element or start another: every `<`,
@@ -80,11 +121,13 @@ export function jsonLdScript(data: unknown): string {
  * whose main entity is the creator (the name, tagline and photo of the
  * page's profile section, or of the home page's when it has none, the
  * site's address, and their social accounts on this page), and on the home
- * page the site too (WebSite, with the name its title shows). Nothing on a
+ * page the site too (WebSite, with the name its title shows), and the places
+ * its Map cards name (`mapPlaces`), which the page mentions. Nothing on a
  * page that asks not to be listed (`noindex`: a page kept to its link, or a
  * site hidden from search), so it's empty there.
  *
- * Always a Person: nothing a page holds yet says it's a business.
+ * The creator is always a Person: nothing a page holds yet says they are a
+ * business, a map card's place included.
  */
 export function creatorJsonLd({
   site,
@@ -112,11 +155,15 @@ export function creatorJsonLd({
     url: homeUrl,
     ...(sameAs.length ? { sameAs } : {}),
   };
+  const places = mapPlaces(page.blocks, site.base);
   const graph: Record<string, unknown>[] = [
     {
       '@type': 'ProfilePage',
       url: page.path ? `${site.base}/${page.path}` : homeUrl,
       mainEntity: creator,
+      ...(places.length
+        ? { mentions: places.map((place) => ({ '@id': place['@id'] })) }
+        : {}),
     },
   ];
   if (!page.path)
@@ -126,5 +173,6 @@ export function creatorJsonLd({
       name: shareText(home, site.handle).title,
       url: homeUrl,
     });
+  graph.push(...places);
   return jsonLdScript({ '@context': 'https://schema.org', '@graph': graph });
 }

@@ -22,8 +22,20 @@ const ORDER: Record<string, ChipTone> = {
   disputed: 'fix',
 };
 
+const PARCEL: Record<string, ChipTone> = {
+  label_created: 'draft',
+  in_transit: 'info',
+  out_for_delivery: 'info',
+  delivered: 'ok',
+  failure: 'fix',
+};
+
 export const productTone = (status: string): ChipTone =>
   PRODUCT[status] ?? 'plain';
 
 export const orderTone = (standing: string): ChipTone =>
   ORDER[standing] ?? 'plain';
+
+/** A parcel's status (#401), in the order's sheet. */
+export const parcelTone = (status: string): ChipTone =>
+  PARCEL[status] ?? 'plain';

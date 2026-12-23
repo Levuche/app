@@ -162,6 +162,8 @@ export default defineConfig({
             '--var TEST_BUYER_COUNTRY:US',
             '--var BUILDBASE_API_TOKEN:000000000000000000000e2e:e2e-not-a-key',
             '--var CHECKOUT_HOSTS:localhost --var BUY_ITEM_CACHE_SECONDS:0',
+            // Buyers are asked about the seller's emails (#279).
+            '--var BUYER_EMAILS:on',
           ].join(' '),
           // The icons answer at the root of every host, whatever its state.
           url: `http://localhost:${sitesPort}/favicon.ico`,
