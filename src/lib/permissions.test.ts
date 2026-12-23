@@ -15,6 +15,7 @@ import {
   meets,
   NOT_OWNER,
   OWNER,
+  ownerMembership,
   ROLE_GRANTS,
   aRole,
   roleName,
@@ -207,4 +208,18 @@ test('docs/ROLES.md matches the list and what Buildbase grants each role', () =>
       rows.some((row) => needsOf(row.checkedBy).includes(need)),
       `${need} has a row in docs/ROLES.md`
     );
+});
+
+test('who made a page is its owner, and nobody else is told without asking', () => {
+  // Buildbase names the maker by id, or as the person.
+  for (const createdBy of ['u1', { _id: 'u1' }, { id: 'u1', _id: 'row' }]) {
+    const me = ownerMembership('u1', createdBy);
+    assert.ok(me);
+    for (const action of Object.keys(ACTIONS) as Action[])
+      assert.equal(allowed(me, action), allowed(PEOPLE.owner, action), action);
+  }
+  // Someone else's page, or no maker named: Buildbase is asked.
+  for (const createdBy of ['u2', { _id: 'u2' }, {}, '', null, undefined])
+    assert.equal(ownerMembership('u1', createdBy), null);
+  assert.equal(ownerMembership('', ''), null);
 });

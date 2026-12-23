@@ -33,6 +33,7 @@ import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
 import { orderNumber } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { OrderShipping } from './order-shipping';
 
 const WORDS = CREATOR_SELLING_WORDS.ordersTable;
 const STANDING = CREATOR_SELLING_WORDS.sales.standing;
@@ -201,6 +202,14 @@ export function OrdersTable({
                               )}
                             </span>
                           ) : null}
+                          {row.ship && row.ship.standing !== 'closed' ? (
+                            <span
+                              className="text-lv-text-2 text-app-small mt-1 block"
+                              data-order-ship={row.ship.standing}
+                            >
+                              {WORDS.filters[row.ship.standing]}
+                            </span>
+                          ) : null}
                         </TableCell>
                       </OpenRow>
                     );
@@ -245,8 +254,9 @@ function OrderSheet({
   onClose: () => void;
   onRefunded: () => void;
 }) {
+  const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  // After a refund, the order as Buildbase answered it, until the screen
+  // After a refund or a parcel, the order as Buildbase answered it, until the screen
   // reads them all again.
   const [kept, setKept] = useState<SaleDetail | null>(null);
   const detail = kept && kept.id === id ? kept : listed;
@@ -289,6 +299,11 @@ function OrderSheet({
             if (read) setKept(read);
             onRefunded();
           }}
+          onChanged={(next) => {
+            const read = readSaleDetail(next);
+            if (read) setKept(read);
+            router.refresh();
+          }}
         />
       )}
     </Sheet>
@@ -301,12 +316,15 @@ function OrderDetail({
   detail,
   message,
   onRefunded,
+  onChanged,
 }: {
   workspaceId: string;
   canRefund: boolean;
   detail: SaleDetail;
   message: string | null;
   onRefunded: (sale: SaleView) => void;
+  /** A parcel was made or moved (#401): the order as it now stands. */
+  onChanged: (sale: SaleView) => void;
 }) {
   const toast = useToast();
   const { refund, refunding, error } = useRefundSale(workspaceId);
@@ -363,6 +381,9 @@ function OrderDetail({
                   </span>
                   <span className="tabular-nums">{money(line.total, cur)}</span>
                 </span>
+                {line.ships && line.options.length ? (
+                  <span className={hint}>{line.options.join(', ')}</span>
+                ) : null}
                 {givesFiles(line.typeKey) ? (
                   <span className={hint}>{WORDS.sheet.download}</span>
                 ) : null}
@@ -421,6 +442,16 @@ function OrderDetail({
       </div>
 
       <div className="flex min-w-0 flex-col gap-8">
+        {detail.ship ? (
+          <OrderShipping
+            workspaceId={workspaceId}
+            canManage={canRefund}
+            detail={detail}
+            ship={detail.ship}
+            onChanged={onChanged}
+          />
+        ) : null}
+
         <section className={section}>
           <h3 className={head}>{WORDS.sheet.buyerTitle}</h3>
           <dl className={facts}>
@@ -467,7 +498,13 @@ function OrderDetail({
             </button>
           ) : (
             <div className="flex flex-col gap-3" data-order-refund-confirm>
-              <p className="m-0">{WORDS.sheet.refundLead(left)}</p>
+              <p className="m-0">
+                {!detail.ship
+                  ? WORDS.sheet.refundLead(left)
+                  : detail.ship.standing === 'to-ship'
+                    ? WORDS.sheet.refundUnsent(left)
+                    : WORDS.sheet.refundSent(left)}
+              </p>
               <label className="flex flex-col gap-1">
                 <span>{WORDS.sheet.reason}</span>
                 <textarea

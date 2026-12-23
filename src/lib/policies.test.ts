@@ -53,7 +53,13 @@ test('an address has to be free and well formed', () => {
 });
 
 test('every suggested policy has a free address and starting text', () => {
-  assert.deepEqual(SUGGESTED_KINDS, ['privacy', 'terms', 'refund', 'notice']);
+  assert.deepEqual(SUGGESTED_KINDS, [
+    'privacy',
+    'terms',
+    'refund',
+    'notice',
+    'shipping',
+  ]);
   for (const kind of SUGGESTED_KINDS) {
     const suggestion = POLICY_SUGGESTIONS[kind];
     assert.equal(slugError(suggestion.slug), null, kind);

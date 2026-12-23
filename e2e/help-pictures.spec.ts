@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
@@ -8,6 +7,7 @@ import {
   sourceOf,
   targetParts,
 } from '../sites/src/stats';
+import { d1 } from './database';
 import {
   livePage,
   newCreator,
@@ -321,16 +321,6 @@ test('pictures of the own-domain screens, for its guide', async ({
   await page.getByRole('button', { name: `Remove ${host}` }).click();
   await expect(page.getByText(/^Domain removed\./)).toBeVisible();
 });
-
-/** Runs SQL on the app's local D1 and answers the first statement's rows. */
-function d1<T>(sql: string): T[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
-}
 
 const dayAgo = (days: number) =>
   new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   type APIRequestContext,
   expect,
@@ -13,6 +12,7 @@ import {
   type StatKind,
 } from '../sites/src/stats';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, livePage, MOCK, newCreator, signInAs } from './live-page';
 import { pagePlace } from './shell';
 
@@ -27,16 +27,6 @@ test.skip(
 );
 
 const DATASET = 'levuche_page_stats_e2e';
-
-/** Runs one statement on the app's local D1 and answers its rows. */
-function d1<T>(sql: string): T[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
-}
 
 /** The page's own id (a uuid), which stats are kept under. */
 const siteIdOf = (workspaceId: string) =>

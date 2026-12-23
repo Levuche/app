@@ -4,6 +4,26 @@ Each time you publish, Levuche keeps that version of your page, with who
 published it, when, and your note. You can look at any of your last 10
 versions, then make one live again.
 
+## What the words mean
+
+- **Draft**: the page you're working on. Only your team sees it.
+- **Live**: the version visitors see.
+- **Ready**: the version visitors will see once your page is put back
+  online. It shows only while your page is taken down.
+- **Too old to go back to**: a version older than your last 10. It stays in
+  the list, but its pictures are cleared.
+
+## Add a note to a version
+
+A note helps you tell versions apart later, such as "New prices" or "Summer
+look".
+
+1. Choose **Publish**.
+2. Type a few words in the note box, above the **Publish** button.
+3. Publish. The note shows beside that version in the list.
+
+A note can't be changed once the version is published.
+
 ## See your versions
 
 In your page's **Settings**, open **More**. The list is under **Earlier
@@ -52,9 +72,13 @@ To put your draft back to the live version as well, see
 
 ## If something goes wrong
 
-- **There's no Go back to this one button**: you're a viewer, your page is paused, or the version is older than your last 10.
-- **A version can't be shown**: it's older than your last 10, so its pictures are cleared.
-- **Storage is still full after you took pictures out**: a picture stays while one of your last 10 versions uses it. It's freed once 10 newer versions are published.
+- **There's no Go back to this one button**: you're a viewer, your page is
+  paused, or the version is older than your last 10.
+- **A version can't be shown**: it's older than your last 10, so its
+  pictures are cleared.
+- **Storage is still full after you took pictures out**: a picture stays
+  while one of your last 10 versions uses it. It's freed once 10 newer
+  versions are published.
 - **"That version didn't go live."**: reload the page and try again.
 - **A version is marked Ready, not Live**: your page is taken down.
   Visitors see that version once an admin chooses **Put back online**.

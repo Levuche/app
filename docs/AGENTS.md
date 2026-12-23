@@ -121,7 +121,7 @@ never reads the dashboard's cookie.
 | `search`                     | `sites:read`    | The creator's pages and sections whose words match: id, title, address                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `fetch`                      | `sites:read`    | One page or section from `search` as plain text, with its details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `list_sections`              | `sites:read`    | The sections a page can hold: type, name, what each shows; with a `site_id`, also that page's selling sections (added never on sale)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `get_section_schema`         | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui) and the parts it draws, by the names custom style reaches; a selling section's needs its `site_id`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `get_section_schema`         | `sites:read`    | One section's settings as JSON Schema (from @levuche/ui) the parts it draws, by the names custom style reaches, and `help_url`, its help page on levuche.com (#471); a selling section's needs its `site_id`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `get_section_catalog`        | `sites:read`    | Every section with all its settings and parts, in one call; `site_id` as `list_sections`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `add_section`                | `sites:edit`    | Adds a section to a page of the draft, at the end or a place                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `update_section`             | `sites:edit`    | Changes some settings of a section; `null` empties one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -518,7 +518,9 @@ What an agent may do:
   picker in Levuche), on a page whose selling is visible. `list_products`
   and `get_product` read the workspace's downloads and free downloads
   (`FILE_TYPES`, one list a type, newest first), drafts included, each
-  with its `kind` (`download` or `free_download`).
+  with its `kind` (`download` or `free_download`). A release's file count is
+  read from the `files` Buildbase answers with; it takes `fileIds` but never
+  gives them back (#1039).
   `save_product` creates an item as a draft (`workspaces.items.create`:
   one variant, no stock limit, a fixed price, a buyer-chosen one in cents
   or free, checked with `priceTerms` so a page can show it): of type
@@ -562,9 +564,15 @@ Featured product, Product in a list or Free download, pick a product in
 it (a free one only in a Free download, never one limited to some
 countries, #365) and read the status; the creator does the rest in
 Levuche.
+The product tools draft, list and pick downloads only: a shipped product
+(#349) and its shipping rates are the creator's, in Levuche. An agent may
+draft a Shipping and returns policy (`create_policy` with kind `shipping`).
 A Tip jar (#361) an agent may add, never fill: the product tools draft and
 list downloads only, so `pick_product` refuses a Tip jar
 (`invalid_arguments`) and the creator picks its tip product in Levuche.
+A Booking section (#369) an agent may add and fill with the creator's own
+booking link; `pick_product` refuses it too, since a call is the creator's to
+pick, and once one is picked its price, length and link are refused.
 Fans' private messages with tips (`tip_messages`) are never read by any
 agent tool; `tips.test.ts` fails if a file under `src/lib/agent/` names the
 table or its store.
@@ -663,6 +671,9 @@ sameAs, no script). `SEARCH_GUIDANCE` (`prompts.ts`) asks agents for the
 creator's part: a tagline that says who they are and what they offer, links
 to their own profiles, sharing words, and paid or affiliate links marked
 next to the link (FTC in the US, consumer guidelines in India).
+`check_design` reports a link marked paid with no label (`sponsored:
+"hidden"`) whose own words don't say it is paid (#1252), in the six
+languages of Levuche's own words.
 
 Accessibility (WCAG 2.2 AA, 19 Dec 2026): `ACCESS_GUIDANCE` (`prompts.ts`)
 and the `levuche-page` agent skill ask agents for what no check can read:

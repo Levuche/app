@@ -11,6 +11,8 @@ import { expectNoA11yViolations } from './a11y';
 
 const GUIDES = [
   'Signing in to Levuche',
+  'Getting started',
+  'Moving from another link-in-bio tool',
   'Trying Levuche as a guest',
   'Your pages',
   'Working as a team',

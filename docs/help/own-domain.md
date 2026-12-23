@@ -6,9 +6,12 @@ visitors to your domain, so links and QR codes you already shared don't
 break. Your page, its sections, stats and short links stay the same.
 
 An own domain is a yearly extra for one page. You pay once a year, and we
-set up HTTPS for you. You need a page that has been bought, and a domain
-from any registrar, such as Namecheap, GoDaddy or Cloudflare. Only the
-owner and admins of the page can add or connect a domain.
+set up HTTPS for you. You need two things:
+
+- a page you've [bought](publishing.md#buy-your-page), so it can go live;
+- a domain from any registrar, such as Namecheap, GoDaddy or Cloudflare.
+
+Only the page's owner and admins can add or connect a domain.
 
 ## Add your own domain
 
@@ -21,7 +24,7 @@ owner and admins of the page can add or connect a domain.
 2. Choose **Add your own domain**. You pay for a year on a secure checkout
    page, then come back here.
 
-The price is shown before you pay.
+The checkout page shows the year's price before you pay.
 
 ## Connect your domain
 
@@ -32,7 +35,8 @@ The price is shown before you pay.
 
 2. Two records appear. Add both where your domain's DNS is managed, which
    is often your registrar:
-   - a **TXT** record, which proves the domain is yours;
+   - a **TXT** record, which proves the domain is yours. Its value starts
+     with `levuche-verify=`, then a code made for your page;
    - a **CNAME** record pointing to domains.levuche.page, which sends
      visitors to your page.
 
@@ -42,7 +46,12 @@ The price is shown before you pay.
 
 ![The TXT and CNAME records for www.yourname.com, each with a copy button, marked 3, above the three checks and Check again](pictures/domain-records.png)
 
-3. Choose **Check again**. Each check turns to **Done** once it's seen.
+3. Choose **Check again**. There are three checks, and each turns to
+   **Done** once it's seen:
+   - **You own the domain (TXT)**: we found the TXT record.
+   - **It points to Levuche (CNAME)**: the CNAME record sends visitors here.
+   - **HTTPS**: your domain has its certificate, so browsers show it as
+     secure.
 
 The TXT record usually shows within minutes. HTTPS can take a few
 minutes, and up to a day at some registrars. We keep checking for you for
@@ -53,11 +62,32 @@ Copy link, your QR codes and search engines use it.
 
 ![www.yourname.com live with all three checks Done, and the Renewal box, marked 4, with the date the year ends and Keep your domain another year](pictures/domain-live.png)
 
+## Where to add the records
+
+Your records go where your domain's DNS is managed. These are the usual
+places. If a menu has moved, look for **DNS**.
+
+- **Cloudflare**: open your domain, then **DNS**, and choose **Add record**.
+  Set the CNAME's proxy to **DNS only**, so it isn't proxied.
+- **GoDaddy**: open your domain in your Domain Portfolio, choose the **DNS**
+  tab, then **Add New Record**.
+- **Namecheap**: choose **Domain List**, then **Manage** beside your domain.
+  Open **Advanced DNS** and choose **Add New Record**.
+- **Porkbun**: in **Domain Management**, choose **DNS** under your domain, then
+  **Add Record**.
+- **Squarespace**: open your domain, then **DNS**, and add a record there.
+
+If there's already a record named `www`, such as a parking page, remove it
+first. Two records with the same name get in each other's way.
+
 ## A bare domain (yourname.com)
 
 Most registrars can't put a CNAME on a bare domain such as yourname.com.
 Use www.yourname.com instead, and set your registrar to forward
-yourname.com to it. If your DNS host supports CNAME flattening, ALIAS or
+yourname.com to it. Look for **Forwarding** or **Redirect** in your
+registrar's settings for the domain, send yourname.com to
+https://www.yourname.com, and pick a permanent (301) redirect if it asks. If
+your DNS host supports CNAME flattening, ALIAS or
 ANAME records (Cloudflare does), a bare domain works too.
 
 ## Renew
@@ -97,7 +127,8 @@ your registrar afterwards.
 - **"Own domains aren't open on this address yet."** You see this in a
   copy of Levuche that isn't set up for own domains, such as a test copy.
   On app.levuche.com, the owner and admins of any page that has been bought
-  can add one. If you see this message there, write to us.
+  can add one. If you see this message there,
+  [contact us](https://levuche.com/contact).
 
 ## Who can do what
 

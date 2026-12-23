@@ -16,7 +16,8 @@ import { agentsOn } from '@/lib/buildbase-config';
 import { openReportCount } from '@/lib/moderation';
 import { TEAM_PLACES } from '@/lib/shell-places';
 import { database } from '@/lib/sites';
-import { isGuest, savePageHref, shownEmail, shownName } from '@/lib/guest';
+import { isGuest, shownEmail, shownName } from '@/lib/guest';
+import { guestSaveHref } from '@/lib/guest-save-href';
 import { isStaff } from '@/lib/staff';
 import { MENU_COOKIE } from './menu-cookie';
 import { type ShellItem, ShellFrame } from './shell-frame';
@@ -110,7 +111,7 @@ export async function AppShell({
         email: shownEmail(user),
         // A guest (#1109): the banner, and Save my page for Sign out.
         guest: isGuest(user),
-        saveHref: savePageHref(page ? workspaceId : null),
+        saveHref: await guestSaveHref(page ? workspaceId : null),
       }}
     >
       {/* Every screen of a page notes that it was open here, so a removed

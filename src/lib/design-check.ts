@@ -17,6 +17,7 @@ import {
   languageScript,
   missingScripts,
   parseFontRef,
+  socialCardHref,
   TEXT_SCRIPT_LABELS,
   textScripts,
   TYPE_ROLES,
@@ -247,6 +248,25 @@ const VAGUE_LINK =
 /** Alt text that is a file name or a stand-in, not a description (1.1.1). */
 const FILE_LIKE_ALT =
   /(\.(jpe?g|png|webp|gif|heic|avif|svg)$)|^(img|image|photo|picture|pic|dsc|screenshot|untitled)[\s_-]*\d*$/i;
+/**
+ * Words that tell a reader a link is paid for (#1252), whole words only, in
+ * English and in each of the languages Levuche's own words come in. A page
+ * in another language isn't checked: its words can't be judged here.
+ */
+const PAID_WORDS: Record<string, string> = {
+  en: 'paid|ads?|advert|advertisement|sponsor(?:ed|s)?|sponsorship|gifted|affiliates?|commissions?|partners?|partnership',
+  hi: 'विज्ञापन|प्रायोजित|एफ़?िलिएट|अफ़?िलिएट|कमीशन|पेड|भुगतान|पार्टनर|साझेदारी',
+  es: 'anuncio|publicidad|patrocinad[oa]s?|afiliad[oa]s?|comisi[oó]n(?:es)?|pagad[oa]s?|regalad[oa]s?|colaboraci[oó]n',
+  de: 'anzeige|werbung|gesponsert|affiliate-?links?|provision|bezahlt|geschenkt|partner|partnerlink|partnerschaft',
+  fr: 'publicit[eé]|pub|annonce|sponsoris[eé]e?s?|affili[eé]e?s?|affiliation|r[eé]mun[eé]r[eé]e?s?|pay[eé]e?s?|offerte?s?|partenaires?|partenariat',
+  pt: 'an[uú]ncio|publicidade|patrocinad[oa]s?|afiliad[oa]s?|comiss[aã]o|comiss[oõ]es|pag[oa]s?|parceri?as?|parceir[oa]s?',
+};
+const saysPaid = (words: string, language: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{M}\\p{N}])(?:${PAID_WORDS.en}|${PAID_WORDS[language]})(?![\\p{L}\\p{M}\\p{N}])`,
+    'iu'
+  ).test(words.normalize('NFC'));
+
 /** Letters in scripts other than Latin, to catch a page in the wrong language. */
 const NOT_LATIN =
   /[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/gu;
@@ -329,6 +349,40 @@ function contentFindings(block: CheckedBlock, path: string): DesignFinding[] {
   return found;
 }
 
+/**
+ * Links marked paid with no label (`sponsored: "hidden"`, #1252): that
+ * choice is for a link whose own words say it, as advertising rules in the
+ * US and India ask for the disclosure beside the link.
+ */
+function paidLinkFindings(
+  block: CheckedBlock,
+  path: string,
+  language: string
+): DesignFinding[] {
+  if (!Object.hasOwn(PAID_WORDS, language)) return [];
+  const found: DesignFinding[] = [];
+  for (const { at, one } of objectsIn(block.props)) {
+    if (one.sponsored !== 'hidden' || !text(one.href).trim()) continue;
+    // The link's own words, not those of other links it holds.
+    const words = Object.entries(one)
+      .filter(([key]) => !/^(href|src|icon|id)$/i.test(key))
+      .map(([, value]) => text(value));
+    if (saysPaid(words.join(' \n '), language)) continue;
+    const name = text(one.label).trim() || text(one.title).trim();
+    const setting = at ? `${at}.sponsored` : 'sponsored';
+    found.push({
+      path,
+      section_id: block.id,
+      section_type: block.type,
+      kind: 'paid-link-unlabelled',
+      severity: 'medium',
+      what: `${name ? `The link "${name}"` : 'A link'} is marked paid with no label, and its own words don't say so: visitors can't tell it is paid, which advertising rules in the US and India ask for.`,
+      fix: `update_section with ${setting} true (shows "Ad") or "affiliate", or say in the link's own words that it is paid.`,
+    });
+  }
+  return found;
+}
+
 function languageFinding(
   design: PageDesign,
   pages: readonly CheckedPage[]
@@ -406,6 +460,7 @@ function fontScriptFindings(
 /** Every finding for a site's draft, the worst first. */
 export function checkDesign(input: DesignCheckInput): DesignFinding[] {
   const found: DesignFinding[] = [...colourFindings(input.design)];
+  const language = pageLanguage(input.design).toLowerCase().split('-')[0];
   for (const page of input.pages)
     for (const block of page.blocks) {
       if (block.type === 'creator-header')
@@ -414,16 +469,19 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
         );
       found.push(...badgeFinding(block, page.path));
       found.push(...contentFindings(block, page.path));
+      found.push(...paidLinkFindings(block, page.path, language));
     }
   found.push(...languageFinding(input.design, input.pages));
   found.push(...fontScriptFindings(input.design, input.pages));
   // The creator's own profiles become the page's sameAs, which ties it to
-  // them in search and AI answers (sites/src/structured-data.ts).
+  // them in search and AI answers (sites/src/structured-data.ts), from its
+  // social icons and its social cards alike (#1237).
   const hasProfiles = input.pages.some((page) =>
-    page.blocks.some(
-      (block) =>
-        block.type === 'social-icons' &&
-        [...objectsIn(block.props)].some(({ one }) => text(one.href).trim())
+    page.blocks.some(({ type, props }) =>
+      type === 'social-card'
+        ? socialCardHref(props.platform, props.handle, props.href) !== null
+        : type === 'social-icons' &&
+          [...objectsIn(props)].some(({ one }) => text(one.href).trim())
     )
   );
   if (input.pages.length && !hasProfiles)
@@ -434,7 +492,16 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
       what: 'The page links to none of the creator’s own profiles, so search engines and AI answers can’t tie it to their Instagram or YouTube.',
       fix: 'add_section social-icons with the creator’s own profile links.',
     });
-  if (!input.design.look)
+  // Colours or fonts of its own are a look too, picked or not (#1237).
+  const { look, colors, darkColors, font, headingFont, displayFont } =
+    input.design;
+  const styled =
+    look ||
+    font ||
+    headingFont ||
+    displayFont ||
+    Object.values({ ...colors, ...darkColors }).some(Boolean);
+  if (!styled)
     found.push({
       kind: 'starting-look',
       severity: 'low',

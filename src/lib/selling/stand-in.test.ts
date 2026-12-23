@@ -25,12 +25,15 @@ import {
   SELLING_STATES,
   STAND_IN_ORG,
 } from '../../../e2e/stand-in-selling.mjs';
-import { CLAIMED_AGAIN_PROBLEMS, checkoutRefusal } from './buy.ts';
+import { CLAIMED_AGAIN_PROBLEMS, checkoutRefusal, readBuyItem } from './buy.ts';
+import { changeRefusal, readOrderCall } from './booking.ts';
+import { newCallTimes, withCallPrice } from './calls.ts';
 import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
 import { sellerTermsDoc, shownTerms } from './seller-terms-text.ts';
+import { readFreeTimes } from './times.ts';
 
 type Answer = { status: number; body: unknown };
 type Item = {
@@ -123,6 +126,267 @@ test('an item on sale reads as Buildbase answers it', async () => {
   };
   assert.equal(item.title, 'Wallpaper pack');
   assert.deepEqual(item.seller.subject, { type: 'workspace', id: workspaceId });
+});
+
+test('a shipped product (#349) keeps its sizes, and its rates and type read as Buildbase answers them', async () => {
+  const { id, workspaceId } = await shop({
+    title: 'Made-up shirt',
+    typeKey: 'physical',
+    content: 'none',
+    options: [
+      {
+        id: 'size',
+        name: 'Size',
+        values: [
+          { id: 's', label: 'Small' },
+          { id: 'l', label: 'Large' },
+        ],
+      },
+    ],
+    variants: [
+      { id: 'small', optionValues: { size: 's' }, amount: 2100, stock: 3 },
+      { id: 'large', optionValues: { size: 'l' }, amount: 2500 },
+    ],
+  });
+  const answer = await getItem(id);
+  fits('items.get', answer, 200);
+  const item = answer.body as Item;
+  assert.deepEqual(
+    item.variants.map((one) => one.prices[0].amount),
+    [2100, 2500]
+  );
+  const path = `/api/v1/public/workspaces/${workspaceId}/shipping-rates`;
+  assert.deepEqual((await call('GET', path)).body, { docs: [] });
+  await call('POST', '/e2e/shipping', {
+    body: { workspaceId, rates: [{ name: 'Post', amount: 500 }] },
+  });
+  fits('workspaces.shippingRates.list', await call('GET', path), 200);
+  // The server route answers the same rates, by the seller's own id.
+  const seller = (answer.body as { seller: { id: string } }).seller.id;
+  const server = (query: string, token = API_TOKEN) =>
+    call('GET', '/api/v1/server/commerce/shipping-rates', {
+      headers: { authorization: `Bearer ${token}` },
+      query,
+    });
+  const own = await server(`sellerId=${seller}`);
+  fits('server.commerce.shippingRates.list', own, 200);
+  assert.deepEqual(own.body, (await call('GET', path)).body);
+  fits('server.commerce.shippingRates.list', await server(''), 400);
+  assert.equal((await server(`sellerId=${seller}`, 'x:y')).status, 401);
+  // A rate reaches the US alone; a size sells only while it's in stock.
+  const buy = (over: Record<string, unknown>) =>
+    checkout(id, { variantId: 'small', buyerCountry: 'US', ...over });
+  fits(
+    'server.commerce.guest.items.checkout.create',
+    await buy({ buyerCountry: 'CA' }),
+    422
+  );
+  fits('server.commerce.guest.items.checkout.create', await buy({}), 200);
+  await call('POST', '/e2e/item', { body: { id, stocks: { small: 0 } } });
+  fits('server.commerce.guest.items.checkout.create', await buy({}), 409);
+  fits(
+    'itemTypes.get',
+    await call('GET', '/api/v1/public/item-types/physical', {
+      headers: session,
+    }),
+    200
+  );
+});
+
+test('a new call is refused without a price, and a draft with one (#369)', async () => {
+  const { workspaceId } = await shop();
+  const path = `/api/v1/public/workspaces/${workspaceId}/items`;
+  const prices: { id: string; currency: string; mode: string }[] = [
+    { id: 'usd', currency: 'usd', mode: 'fixed' },
+  ];
+  const variants = [{ id: 'one', prices, stock: { mode: 'none' }, data: {} }];
+  const create = (given: unknown) =>
+    call('POST', path, {
+      headers: session,
+      body: {
+        typeKey: 'call',
+        title: 'A call',
+        slug: 'a-call',
+        booking: newCallTimes('Europe/London'),
+        variants: given,
+      },
+    });
+  const refused = await create(variants);
+  fits('workspaces.items.create', refused, 422);
+  assert.equal(
+    (refused.body as { problems: { path: string }[] }).problems[0].path,
+    'variants.one.prices.usd'
+  );
+  for (const amount of [4200, 0]) {
+    const made = await create(withCallPrice(variants, amount));
+    fits('workspaces.items.create', made, 201);
+    const { _id, status } = made.body as { _id: string; status: string };
+    assert.equal(status, 'draft');
+    assert.equal((await getItem(_id)).status, 404, 'buyers can’t read a draft');
+    fits(
+      'workspaces.items.get',
+      await call('GET', `${path}/${_id}`, { headers: session }),
+      200
+    );
+  }
+});
+
+test('a call reads with its hours, zone and rules, and no stock count (#369)', async () => {
+  const booking = newCallTimes('Europe/London');
+  const { id } = await shop({ title: 'A call', typeKey: 'call', booking });
+  const answer = await getItem(id);
+  fits('items.get', answer, 200);
+  const read = readBuyItem(answer.body, 'default');
+  assert.equal(read?.live.call?.timeZone, 'Europe/London');
+  assert.equal(read?.live.call?.slotMinutes, 30);
+  assert.equal(read?.buy.available, null);
+});
+
+test('a call’s free times, held while a buyer pays and given back after (#370)', async () => {
+  const booking = {
+    ...newCallTimes('Europe/London'),
+    weekly: Object.fromEntries(
+      ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [
+        day,
+        [{ from: '09:00', to: '17:00' }],
+      ])
+    ),
+  };
+  const { id } = await shop({ typeKey: 'call', booking, amount: 2000 });
+  const times = async (query = '') =>
+    call('GET', `/api/v1/public/items/${id}/slots`, {
+      headers: session,
+      query,
+    });
+  const starts = async () =>
+    readFreeTimes((await times('variantId=default')).body)!.map(
+      (one) => one.start
+    );
+  const listed = await times('variantId=default');
+  fits('items.slots.list', listed, 200);
+  const [slotStart, next] = await starts();
+  assert.ok(next > slotStart);
+
+  // No time, or one off the hours, is refused; so is a time on a download.
+  const pay = 'server.commerce.guest.items.checkout.create';
+  for (const [body, code] of [
+    [{}, 'slot_required'],
+    [{ slotStart: '2099-01-01T03:07:00.000Z' }, 'slot_invalid'],
+  ] as const) {
+    const refused = await checkout(id, body);
+    fits(pay, refused, 422);
+    const { problems } = refused.body as { problems: { code: string }[] };
+    assert.equal(problems[0].code, code);
+    assert.equal(
+      checkoutRefusal(422, 'CHECKOUT_REFUSED', problems),
+      'slot-taken'
+    );
+  }
+  const other = await shop();
+  fits(pay, await checkout(other.id, { slotStart }), 422);
+  fits(
+    'items.slots.list',
+    await call('GET', `/api/v1/public/items/${other.id}/slots`, {
+      headers: session,
+    }),
+    422
+  );
+
+  // Held while Stripe's page is open: nobody else gets it.
+  const held = await checkout(id, { slotStart });
+  fits(pay, held, 200);
+  assert.ok(!(await starts()).includes(slotStart));
+  const second = await checkout(id, { slotStart });
+  fits(pay, second, 409);
+  assert.equal((second.body as { code: string }).code, 'SLOT_UNAVAILABLE');
+  // Left unpaid, it's free again; paid, it stays taken.
+  selling.finishCheckout((held.body as Checkout).order._id, false);
+  assert.ok((await starts()).includes(slotStart));
+  const paid = await checkout(id, { slotStart });
+  selling.finishCheckout((paid.body as Checkout).order._id, true);
+  assert.ok(!(await starts()).includes(slotStart));
+  await call('POST', '/e2e/take-slot', { body: { id, slotStart: next } });
+  assert.ok(!(await starts()).includes(next));
+});
+
+test('a guest moves and cancels a booking by the creator’s rules (#371)', async () => {
+  const { id } = await shop({
+    typeKey: 'call',
+    booking: newCallTimes('Europe/London'),
+    amount: 2000,
+  });
+  const starts = async () =>
+    readFreeTimes(
+      (
+        await call('GET', `/api/v1/public/items/${id}/slots`, {
+          headers: session,
+        })
+      ).body
+    )!.map((one) => one.start);
+  const [, , ...later] = await starts();
+  const slotStart = later.at(-1)!;
+  const to = later.at(-2)!;
+  const { order, token } = (await checkout(id, { slotStart })).body as Checkout;
+  const ask = (path = '', body?: unknown, with_ = token) =>
+    call(
+      path ? 'POST' : 'GET',
+      `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}/booking${path}`,
+      { headers: { 'x-order-token': with_ }, body }
+    );
+  // Nothing to read until it's paid, and never with another token.
+  fits('storefront.orders.booking.list', await ask(), 404);
+  selling.finishCheckout(order._id, true);
+  fits('storefront.orders.booking.list', await ask('', undefined, 'no'), 404);
+  const booked = await ask();
+  fits('storefront.orders.booking.list', booked, 200);
+  const read = readOrderCall(booked.body)!;
+  assert.equal(read.start, slotStart);
+  assert.deepEqual(
+    [read.canCancel, read.canMove, read.refund, read.moved],
+    [true, true, 'full', false]
+  );
+
+  const move = 'storefront.orders.booking.reschedule.create';
+  const off = await ask('/reschedule', { slotStart: '2099-01-01T00:07:00Z' });
+  fits(move, off, 422);
+  const { code, problems } = off.body as {
+    code: string;
+    problems: { code: string }[];
+  };
+  assert.equal(changeRefusal(code, problems), 'slot-taken');
+  // A far-off time: an early one can start inside the 24-hour cancel window,
+  // depending on the hour the test runs, and is then refused for that instead.
+  const taken = later.at(-3)!;
+  await call('POST', '/e2e/take-slot', { body: { id, slotStart: taken } });
+  fits(move, await ask('/reschedule', { slotStart: taken }), 409);
+  const moved = await ask('/reschedule', { slotStart: to });
+  fits(move, moved, 200);
+  assert.equal(readOrderCall(moved.body)?.start, to);
+  assert.ok((await starts()).includes(slotStart), 'its old time is free');
+
+  const cancel = 'storefront.orders.booking.cancel.create';
+  await call('POST', '/e2e/booking-soon', {
+    body: { orderId: order._id, minutes: 300 },
+  });
+  const late = await ask('/cancel', {});
+  fits(cancel, late, 422);
+  assert.equal(
+    changeRefusal(
+      'BOOKING_CHANGE_REFUSED',
+      (late.body as { problems: { code: string }[] }).problems
+    ),
+    'cancel-closed'
+  );
+  await call('POST', '/e2e/booking-soon', {
+    body: { orderId: order._id, minutes: 3000 },
+  });
+  const cancelled = await ask('/cancel', {});
+  fits(cancel, cancelled, 200);
+  assert.equal(
+    (cancelled.body as { refund: { amount: number } }).refund.amount,
+    2000
+  );
+  assert.equal(readOrderCall((await ask()).body)?.status, 'cancelled');
 });
 
 test('an item read without a credential is refused, as Buildbase does', async () => {
@@ -795,6 +1059,31 @@ test('a workspace’s sales list its own orders, with the buyer, newest first (#
   );
 });
 
+test('one order by its id, for the org’s key only (#279)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
+  const { order } = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(order._id, true);
+  const path = `/api/v1/server/commerce/orders/${order._id}`;
+  const key = { headers: { authorization: `Bearer ${API_TOKEN}` } };
+  const answer = await call('GET', path, key);
+  fits('server.commerce.orders.get', answer, 200);
+  const body = answer.body as {
+    paymentStatus: string;
+    buyer: { email: string };
+    seller: { subject: unknown };
+  };
+  assert.equal(body.paymentStatus, 'paid');
+  assert.equal(body.buyer.email, 'buyer@example.com');
+  assert.deepEqual(body.seller.subject, { type: 'workspace', id: workspaceId });
+
+  assert.equal((await call('GET', path, { headers: session })).status, 401);
+  fits(
+    'server.commerce.orders.get',
+    await call('GET', `/api/v1/server/commerce/orders/${'f'.repeat(24)}`, key),
+    404
+  );
+});
+
 test('recorded dev answers fit the contract and the stand-in matches them', () => {
   const dir = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures');
   const files = existsSync(dir)
@@ -904,4 +1193,55 @@ test('the Seller terms doc (#187): only with the org key, and its body is e2e.en
   );
   assert.equal(shown.state, 'ready');
   assert.equal(shown.version, 'e2e-1');
+});
+
+test('a sale’s parcels are made and moved by its seller, and its line follows them (#401)', async () => {
+  const { id, workspaceId } = await shop({
+    title: 'Made-up shirt',
+    typeKey: 'physical',
+    content: 'none',
+    variants: [{ id: 'one', amount: 2100, stock: 3 }],
+  });
+  await call('POST', '/e2e/shipping', {
+    body: { workspaceId, rates: [{ name: 'Post', amount: 500 }] },
+  });
+  const bought = (await checkout(id, { variantId: 'one', buyerCountry: 'US' }))
+    .body as Checkout;
+  const sales = `/api/v1/public/workspaces/${workspaceId}/sales`;
+  const path = `${sales}/${bought.order._id}/shipments`;
+  assert.equal((await call('POST', path)).status, 422);
+  selling.finishCheckout(bought.order._id, true);
+  const listed = async () => {
+    const answer = await call('GET', sales);
+    fits('workspaces.sales.list', answer, 200);
+    const [order] = (
+      answer.body as {
+        docs: { shipments?: unknown; lines: { fulfilment: string }[] }[];
+      }
+    ).docs;
+    assert.equal(order.shipments, undefined);
+    return order.lines[0].fulfilment;
+  };
+  assert.equal(await listed(), 'due');
+  const made = await call('POST', path, {
+    body: { provider: 'manual', carrier: 'USPS', trackingNumber: null },
+  });
+  assert.equal(made.status, 201);
+  const { shipment } = made.body as {
+    shipment: { id: string; status: string };
+  };
+  assert.equal(shipment.status, 'label_created');
+  assert.equal(await listed(), 'due');
+  const move = (status: string) =>
+    call('POST', `${path}/${shipment.id}/status`, { body: { status } });
+  assert.equal((await move('in_transit')).status, 200);
+  assert.equal(await listed(), 'in_progress');
+  await move('delivered');
+  assert.equal(await listed(), 'fulfilled');
+  // Another page's order isn't there.
+  const other = await shop();
+  assert.equal(
+    (await call('GET', path.replace(workspaceId, other.workspaceId))).status,
+    404
+  );
 });

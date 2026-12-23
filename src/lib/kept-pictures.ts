@@ -10,15 +10,28 @@
  * live page, and Publish says so. The same as YouTube's covers
  * (video-covers.ts), and kept in kept_pictures for the next publish.
  *
- * keepLivePictures does the same for pages published before this, once,
- * by hand (src/app/api/staff/kept-pictures).
+ * keepLivePictures copies them for pages published before this, by hand
+ * (src/app/api/staff/kept-pictures), but never takes a picture away: one
+ * it can't copy stays on the live page as it was, is listed with why, and
+ * is tried again by the next run. checkOutsidePictures says beforehand
+ * which ones couldn't be copied, writing nothing.
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import { blockPanel } from './blocks.ts';
 import type { SiteSnapshot } from './db.ts';
-import { type FileBucket, fileUrl, keepPicture } from './files.ts';
-import { fetchLinkPicture, type FetchOptions } from './link-details.ts';
-import { MAX_PICTURE_BYTES } from './pictures.ts';
+import {
+  type FileBucket,
+  fileUrl,
+  keepPicture,
+  pictureToKeep,
+  storageUsed,
+} from './files.ts';
+import {
+  type FetchOptions,
+  type PictureFetchProblem,
+  readLinkPicture,
+} from './link-details.ts';
+import { MAX_PICTURE_BYTES, SITE_STORAGE_BYTES } from './pictures.ts';
 import { appUrl } from './site.ts';
 import {
   type KeptPictures,
@@ -209,11 +222,68 @@ async function inTurns<T>(
   );
 }
 
+/** Why a picture on another site has no copy. */
+export type PictureProblem =
+  | PictureFetchProblem
+  /** Not a JPEG, PNG or WebP (a GIF or an SVG, say). */
+  | 'wrong-type'
+  /** Wider or taller than a kept picture may be. */
+  | 'too-large'
+  /** Its bytes don't read as the picture they say they are. */
+  | 'broken'
+  /** The site has no room left for it. */
+  | 'full'
+  /** Past MAX_NEW_COPIES on this page: the next run tries it. */
+  | 'later';
+
+/** A picture on another site with no copy, and why. */
+export interface LeftPicture {
+  address: string;
+  reason: PictureProblem;
+  /** The error its site answered with, for `refused`. */
+  status?: number;
+}
+
+/** The copies `siteId` already has of `wanted`, by address. */
+async function copiesOf(db: D1Database, siteId: string, wanted: string[]) {
+  // The join drops a copy that was swept since.
+  const { results } = await db
+    .prepare(
+      `SELECT k.source, k.file_id AS file FROM kept_pictures k
+       JOIN files f ON f.id = k.file_id AND f.site_id = k.site_id
+       WHERE k.site_id = ?1 AND k.source IN (SELECT value FROM json_each(?2))`
+    )
+    .bind(siteId, JSON.stringify(wanted))
+    .all<{ source: string; file: string }>();
+  return new Map(results.map((row) => [row.source, row.file]));
+}
+
+/** The picture at `src`, read and checked as keepPicture would, or why not. */
+async function readToKeep(
+  src: string,
+  fetch: FetchOptions['fetch']
+): Promise<
+  { bytes: Uint8Array; clean: number } | Omit<LeftPicture, 'address'>
+> {
+  const got = await readLinkPicture(src, MAX_PICTURE_BYTES, {
+    fetch,
+    timeoutMs: PICTURE_MS,
+  }).catch(() => ({ problem: 'unreachable' as const }));
+  if (!('bytes' in got))
+    return {
+      reason: got.problem,
+      ...('status' in got && got.status ? { status: got.status } : {}),
+    };
+  const ready = pictureToKeep(got.bytes);
+  if ('error' in ready) return { reason: ready.error };
+  return { bytes: got.bytes, clean: ready.clean.length };
+}
+
 /**
  * A copy of each picture on another site that `snapshot` shows, for
- * store.publish: the copy an earlier publish kept, while the site still
- * has it, or a new one. What can't be fetched or kept is left out, and
- * `missed` counts it.
+ * store.publish and keepLivePictures: the copy an earlier publish kept,
+ * while the site still has it, or a new one. What can't be fetched or
+ * kept has none: `missed` counts it, and `left` says why for each.
  */
 export async function keepOutsidePictures(
   db: D1Database,
@@ -231,30 +301,24 @@ export async function keepOutsidePictures(
     fetch?: FetchOptions['fetch'];
     app?: string;
   }
-): Promise<{ kept: KeptPictures; missed: number }> {
+): Promise<{ kept: KeptPictures; missed: number; left: LeftPicture[] }> {
   const wanted = outsidePictures(snapshot, app);
-  if (wanted.length === 0) return { kept: {}, missed: 0 };
-  // The join drops a copy that was swept since.
-  const { results } = await db
-    .prepare(
-      `SELECT k.source, k.file_id AS file FROM kept_pictures k
-       JOIN files f ON f.id = k.file_id AND f.site_id = k.site_id
-       WHERE k.site_id = ?1 AND k.source IN (SELECT value FROM json_each(?2))`
-    )
-    .bind(siteId, JSON.stringify(wanted))
-    .all<{ source: string; file: string }>();
-  const files = new Map(results.map((row) => [row.source, row.file]));
+  if (wanted.length === 0) return { kept: {}, missed: 0, left: [] };
+  const files = await copiesOf(db, siteId, wanted);
   const fresh = wanted
     .filter((src) => !files.has(src))
     .slice(0, MAX_NEW_COPIES);
+  const why = new Map<string, Omit<LeftPicture, 'address'>>();
   await inTurns(fresh, AT_ONCE, async (src) => {
-    const bytes = await fetchLinkPicture(src, MAX_PICTURE_BYTES, {
-      fetch,
-      timeoutMs: PICTURE_MS,
-    }).catch(() => null);
-    if (!bytes) return;
-    const kept = await keepPicture(db, bucket, { siteId, by, bytes });
-    if (!('file' in kept)) return;
+    const read = await readToKeep(src, fetch);
+    if (!('bytes' in read)) return void why.set(src, read);
+    const kept = await keepPicture(db, bucket, {
+      siteId,
+      by,
+      bytes: read.bytes,
+    });
+    if (!('file' in kept))
+      return void why.set(src, { reason: kept.error as PictureProblem });
     await db
       .prepare(
         `INSERT INTO kept_pictures (site_id, source, file_id)
@@ -272,7 +336,78 @@ export async function keepOutsidePictures(
       return file ? [[src, fileUrl(app, file)]] : [];
     })
   );
-  return { kept, missed: wanted.length - Object.keys(kept).length };
+  const left = wanted
+    .filter((src) => !files.has(src))
+    .map((address) => ({
+      address,
+      ...(why.get(address) ?? { reason: 'later' as const }),
+    }));
+  return { kept, missed: left.length, left };
+}
+
+/**
+ * Which pictures on other sites that `snapshot` shows couldn't be copied
+ * now, and why, writing nothing: each is fetched and read as
+ * keepOutsidePictures would, against the room the site has left. One with
+ * a copy already counts as copied. As there, at most MAX_NEW_COPIES are
+ * fetched; the rest are `later`.
+ */
+export async function checkOutsidePictures(
+  db: D1Database,
+  {
+    siteId,
+    snapshot,
+    fetch,
+    app = appUrl,
+  }: {
+    siteId: string;
+    snapshot: SiteSnapshot;
+    fetch?: FetchOptions['fetch'];
+    app?: string;
+  }
+): Promise<{ copyable: number; left: LeftPicture[] }> {
+  const wanted = outsidePictures(snapshot, app);
+  if (wanted.length === 0) return { copyable: 0, left: [] };
+  const files = await copiesOf(db, siteId, wanted);
+  const fresh = wanted
+    .filter((src) => !files.has(src))
+    .slice(0, MAX_NEW_COPIES);
+  const read = new Map<string, Awaited<ReturnType<typeof readToKeep>>>();
+  await inTurns(fresh, AT_ONCE, async (src) => {
+    read.set(src, await readToKeep(src, fetch));
+  });
+  let room = SITE_STORAGE_BYTES - (await storageUsed(db, siteId));
+  let copyable = files.size;
+  const left: LeftPicture[] = [];
+  // In the page's order, as a run would fill the site's room.
+  for (const address of wanted) {
+    if (files.has(address)) continue;
+    const got = read.get(address);
+    if (!got) left.push({ address, reason: 'later' });
+    else if (!('bytes' in got)) left.push({ address, ...got });
+    else if (got.clean > room) left.push({ address, reason: 'full' });
+    else {
+      room -= got.clean;
+      copyable += 1;
+    }
+  }
+  return { copyable, left };
+}
+
+/**
+ * `snapshot` with each picture on another site that has a copy in `kept`
+ * showing it, and every other picture just as it was: for pages published
+ * before copying, which keep a picture that can't be copied rather than
+ * lose it (publish leaves one out instead: withKeptPictures).
+ */
+export function withCopiesShown(
+  snapshot: SiteSnapshot,
+  kept: KeptPictures,
+  app: string = appUrl
+): SiteSnapshot {
+  return swapPictures(snapshot, (src) =>
+    isOutsidePicture(src, app) ? (kept[src] ?? src) : src
+  );
 }
 
 /** What keepLivePictures did, or would do, for one site. */
@@ -281,20 +416,35 @@ export interface LiveSitePictures {
   version: number;
   /** Pictures on other sites its live version shows. */
   outside: number;
-  /** How many got a copy (0 on a dry run). */
+  /**
+   * How many got a copy (a run), or could get one (a check); 0 when only
+   * counting.
+   */
   kept: number;
-  /** How many couldn't be copied and were left out (0 on a dry run). */
+  /**
+   * How many have no copy, and stay on the live page as they were (a run),
+   * or would (a check); 0 when only counting.
+   */
   missed: number;
+  /** Each of those, with why. Empty when only counting. */
+  left: LeftPicture[];
 }
 
 /**
  * For pages published before pictures were copied at publish: each live
- * site's live version, after `after` by id, `limit` sites at a time, gets
- * a copy of every picture on another site and shows it, as a publish now
- * does. Its version is written over in place: the same version, with the
- * copies. A dry run reads only, fetching and writing nothing. Pages are
- * kept by version and build in the sites Worker's cache, so a page shows
- * its copies from the next deploy.
+ * site's live version, after `after` by id, `limit` sites at a time.
+ *
+ * - `mode: 'count'` (the default) reads only: how many pictures on other
+ *   sites each shows, fetching and writing nothing.
+ * - `mode: 'check'` fetches them and says which couldn't be copied, and
+ *   why (checkOutsidePictures), writing nothing.
+ * - `mode: 'run'` copies them and writes the live version over in place,
+ *   the same version, showing each copy. A picture that can't be copied
+ *   stays on the page as it was and is listed in `left`; a later run
+ *   tries again only what is still on another site.
+ *
+ * Pages are kept by version and build in the sites Worker's cache, so a
+ * page shows its copies from the next deploy.
  */
 export async function keepLivePictures(
   db: D1Database,
@@ -303,14 +453,14 @@ export async function keepLivePictures(
     by,
     after = '',
     limit = 10,
-    run = false,
+    mode = 'count',
     fetch,
     app = appUrl,
   }: {
     by: string;
     after?: string;
     limit?: number;
-    run?: boolean;
+    mode?: 'count' | 'check' | 'run';
     fetch?: FetchOptions['fetch'];
     app?: string;
   }
@@ -334,27 +484,41 @@ export async function keepLivePictures(
       outside,
       kept: 0,
       missed: 0,
+      left: [],
     };
-    if (run && outside > 0) {
-      const { kept, missed } = await keepOutsidePictures(db, bucket, {
+    if (mode === 'check' && outside > 0) {
+      const { copyable, left } = await checkOutsidePictures(db, {
+        siteId: row.id,
+        snapshot,
+        fetch,
+        app,
+      });
+      done.kept = copyable;
+      done.missed = left.length;
+      done.left = left;
+    }
+    if (mode === 'run' && outside > 0) {
+      const { kept, left } = await keepOutsidePictures(db, bucket, {
         siteId: row.id,
         by,
         snapshot,
         fetch,
         app,
       });
-      await db
-        .prepare(
-          'UPDATE versions SET snapshot = ?3 WHERE site_id = ?1 AND number = ?2'
-        )
-        .bind(
-          row.id,
-          row.version,
-          JSON.stringify(withKeptPictures(snapshot, kept, app))
-        )
-        .run();
+      if (Object.keys(kept).length > 0)
+        await db
+          .prepare(
+            'UPDATE versions SET snapshot = ?3 WHERE site_id = ?1 AND number = ?2'
+          )
+          .bind(
+            row.id,
+            row.version,
+            JSON.stringify(withCopiesShown(snapshot, kept, app))
+          )
+          .run();
       done.kept = Object.keys(kept).length;
-      done.missed = missed;
+      done.missed = left.length;
+      done.left = left;
     }
     sites.push(done);
   }

@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
+import { d1 } from './database';
 import {
   APP,
   livePage,
@@ -216,18 +216,8 @@ test('links to other sites carry the page’s tags, with its handle and section 
     { label: 'Paid', href: 'https://partner.example/', sponsored: true },
     { label: 'Mail', href: 'mailto:someone@example.com' },
   ];
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--command',
-      `UPDATE blocks SET props = '${JSON.stringify({ links })}' WHERE type = 'link-list' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  d1(
+    `UPDATE blocks SET props = '${JSON.stringify({ links })}' WHERE type = 'link-list' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`
   );
   expect(
     (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()

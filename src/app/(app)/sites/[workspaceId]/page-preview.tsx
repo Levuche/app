@@ -3,6 +3,7 @@
 import { PreviewMode, type SiteTheme } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, type SectionSale } from '@/components/page-blocks';
+import { usePageLanguageWords } from '@/hooks/use-page-language-words';
 import type { Block } from '@/lib/db';
 import type { PageFrame } from '@/lib/page-layout';
 
@@ -38,6 +39,7 @@ export function PagePreview({
    */
   sales?: Readonly<Record<string, SectionSale>>;
 }) {
+  const words = usePageLanguageWords(theme?.language);
   return (
     <div
       aria-hidden
@@ -58,6 +60,7 @@ export function PagePreview({
             blocks={pageBlocks(blocks, undefined, { preview: true, sales })}
             frame={frame}
             theme={theme}
+            words={words}
             preview
           />
         </PreviewMode>

@@ -32,6 +32,16 @@ export function sellingVisible(
   return sellingBuilt(env) && site.sellingAllowed;
 }
 
+/**
+ * Whether page owners may run their own affiliate programs (app#1018): the
+ * deploy's `OWNER_AFFILIATES`, "on" only where Buildbase's sellers' programs
+ * are on with their limits set (docs/DEPLOY.md). Off, the screen isn't in
+ * the menu, its address leads to Selling, and a `?ref=` on a page does
+ * nothing (sites/src/owner-affiliates.ts reads the same setting).
+ */
+export const ownerAffiliatesOn = (env: SellingEnv): boolean =>
+  sellingBuilt(env) && env.OWNER_AFFILIATES === 'on';
+
 /** Production's app address: the dev-only skip below never applies there. */
 const PRODUCTION_APP_URL = 'https://app.levuche.com';
 

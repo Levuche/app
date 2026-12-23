@@ -4,9 +4,9 @@
 // and the live one can be opened; older ones stay listed, their pictures
 // cleared. Go back to this version is there for those who may publish. The
 // page is drawn in a sandboxed frame only the app may frame.
-import { execFileSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import {
   APP,
   livePage,
@@ -21,28 +21,9 @@ test.skip(
   'Needs the stand-in Buildbase server, the sites Worker and a local database.'
 );
 
-/** Runs SQL on the local database the app and the Worker share. */
-function sql<T>(command: string): T[] {
-  const out = execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--json',
-      '--command',
-      command,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as [{ results: T[] }])[0].results;
-}
-
 /** Renames the page in its draft: its first section's name. */
 function rename(workspaceId: string, name: string) {
-  sql(
+  d1(
     `UPDATE blocks SET props = json_set(props, '$.name', '${name}')
      WHERE id = (SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
        JOIN sites s ON s.id = p.site_id
@@ -215,10 +196,19 @@ test('a viewer looks, without going back; someone off the page sees nothing', as
   await page.locator('[data-view-version="1"]').click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/view\\?show=1$`));
 
+  // Someone else, in the same browser, while the screen above is still
+  // loading. Left as it is on purpose: a page left half loaded used to be
+  // kept as the place to come back to, and the next page was sent there
+  // (src/lib/read-session.ts), which cut the second address below off on
+  // a phone. Don't wait for the screen first: this is what catches it.
   await signInAs(page, stranger);
-  expect((await page.goto(`${APP}/sites/${id}/view`))?.status()).toBe(404);
-  expect((await page.goto(`${APP}/view/${id}/draft`))?.status()).toBe(404);
-  expect((await page.goto(`${APP}/view/${id}/1`))?.status()).toBe(404);
+  for (const path of [`sites/${id}/view`, `view/${id}/draft`, `view/${id}/1`]) {
+    expect((await page.goto(`${APP}/${path}`))?.status(), path).toBe(404);
+    // Leave the app before the next: a page still open can move by itself
+    // once Buildbase answers, which aborted the next page.goto, as in
+    // report.spec.ts's signInAs.
+    await page.goto('about:blank');
+  }
 });
 
 test('a version past the last ten stays listed, but its pictures are cleared', async ({
@@ -228,7 +218,7 @@ test('a version past the last ten stays listed, but its pictures are cleared', a
   await signInAs(page, newCreator());
   const { id } = await livePage(page, request, 'Old look');
   // Eleven more versions after the first, the newest live.
-  sql(
+  d1(
     `WITH RECURSIVE n(x) AS (SELECT 2 UNION ALL SELECT x + 1 FROM n WHERE x < 12)
      INSERT INTO versions (site_id, number, snapshot, note, published_by,
        published_at, ui_version)
@@ -237,7 +227,7 @@ test('a version past the last ten stays listed, but its pictures are cleared', a
      FROM versions v JOIN sites s ON s.id = v.site_id, n
      WHERE s.workspace_id = '${id}' AND v.number = 1`
   );
-  sql(`UPDATE sites SET live_version = 12 WHERE workspace_id = '${id}'`);
+  d1(`UPDATE sites SET live_version = 12 WHERE workspace_id = '${id}'`);
 
   await page.goto(`${APP}/sites/${id}/view?show=1`);
   await expect(page.locator('[data-view-none]')).toContainText(

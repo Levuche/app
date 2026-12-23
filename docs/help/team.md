@@ -61,8 +61,9 @@ no page of your own yet, you can still make one afterwards.
 ## Change a role or remove someone
 
 The owner and admins can do this from **Teammates and invitations**. A
-change counts straight away: someone made a viewer sees the page read-only
-the next time they act on it, and someone removed can no longer open it.
+change counts straight away. If you make someone a viewer, they can look at
+the page but no longer change it. If you remove someone, they can no longer
+open it.
 Nobody can change the owner's role or remove the owner.
 
 ## Leave a page

@@ -26,9 +26,11 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
 
   // The banner, with Save my page, on every screen of the app.
   const banner = page.locator('[data-guest-banner]');
+  // With no page yet there is nothing to save, so no button (#1261).
   await expect(banner).toContainText(
-    'Add your email at Buy to keep this page.'
+    'Make a page, then add your email to keep it.'
   );
+  await expect(page.locator('[data-guest-save]')).toHaveCount(0);
   // Its title shows again in the account menus, so read it in the banner.
   await expect(
     page
@@ -45,6 +47,9 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
   const id = page.url().split('/sites/')[1].split('/')[0];
 
   // On a page, Save my page opens that page's email step.
+  await expect(banner).toContainText(
+    'Add your email at Buy to keep this page.'
+  );
   await expect(page.locator('[data-guest-save]')).toHaveAttribute(
     'href',
     `/sites/${id}/publish?save=1`
@@ -60,6 +65,76 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
   await page.keyboard.press('Escape');
 
   // Buildbase's placeholder address shows nowhere.
+  expect(await page.content()).not.toContain('anonymous.invalid');
+});
+
+test('away from a page, Save my page keeps the newest page, and what waits for an email says so', async ({
+  page,
+}) => {
+  await signInAs(page, newGuest());
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Guest first');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  const save = `/sites/${id}/publish?save=1`;
+  const first = page.locator('[data-guest-first]');
+
+  // Screens that aren't a page's own (#1261).
+  for (const path of ['/', '/new', '/agents']) {
+    await page.goto(path);
+    await expect(page.locator('[data-guest-save]')).toHaveAttribute(
+      'href',
+      save
+    );
+  }
+
+  // AI agents (#1264): the reason and the way on, with no choices to make.
+  await expect(first).toContainText(
+    'Save your page first, then connect an agent.'
+  );
+  await expect(first.getByRole('link')).toHaveAttribute('href', save);
+  await expect(
+    page.getByRole('heading', { name: 'What agents may do' })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // The editor's Ask an AI agent says the same, with no address to copy.
+  await page.goto(`/sites/${id}/edit`);
+  await page.locator('[data-ask-agent-open]:visible').click();
+  await expect(page.locator('dialog#ask-agent')).toContainText(
+    'Save your page first, then connect an agent.'
+  );
+  await expect(page.locator('[data-ask-agent-mcp]')).toHaveCount(0);
+
+  // Settings > Team and Payment (#1273, #1274): no button into Buildbase.
+  for (const [row, words] of [
+    ['team', 'Add your email first, then invite people to help.'],
+    ['payment', 'Add your email to buy your page.'],
+  ]) {
+    await page.goto(`/sites/${id}/settings?open=${row}`);
+    await expect(first.filter({ visible: true })).toContainText(words);
+  }
+  await expect(page.locator('[data-site-setting="users"]')).toHaveCount(0);
+  await expect(page.locator('[data-site-setting="subscription"]')).toHaveCount(
+    0
+  );
+  await expectNoA11yViolations(page);
+
+  // Buildbase's account window (#1262, #1263): no Members, no Plan &
+  // Billing, and no placeholder address.
+  await (await accountButton(page, 'Guest')).click();
+  await page
+    .getByRole('button', { name: 'Account', exact: true })
+    .filter({ visible: true })
+    .click();
+  const account = page.getByRole('dialog').filter({ visible: true });
+  await expect(account).toBeVisible();
+  await expect(account.getByText('Members', { exact: true })).toHaveCount(0);
+  await expect(
+    account.getByText('Plan & Billing', { exact: true })
+  ).toHaveCount(0);
   expect(await page.content()).not.toContain('anonymous.invalid');
 });
 
@@ -224,11 +299,21 @@ test('a guest whose email has an account signs in and keeps the page', async ({
     route.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>' })
   );
   const signedOut = page.waitForResponse('**/api/auth/signout');
+  const asked = page.waitForRequest(
+    (one) =>
+      one.method() === 'POST' && one.url().endsWith('/api/v1/auth/request')
+  );
   await page
     .getByRole('button', { name: 'Sign in and keep this page' })
     .click();
   await signedOut;
+  // Buildbase is told the address they typed, so its page starts with it
+  // (#1126); the address is in the request's body, never in a link.
+  expect((await asked).postDataJSON()).toMatchObject({
+    loginHint: 'taken@example.com',
+  });
   await page.waitForURL(`${MOCK}/hosted**`);
+  expect(page.url()).not.toContain('taken');
   const ticket = (await context.cookies()).find(
     (one) => one.name === 'lv-move'
   );
@@ -286,4 +371,74 @@ test('no move ticket lands on Your pages with the note', async ({ page }) => {
   await expect(page.locator('[data-moved-note]')).toContainText(
     'We couldn’t find that guest page.'
   );
+});
+
+test('a guest’s Seller details wait for their email, then open (#1275)', async ({
+  page,
+}) => {
+  const id = await guestPage(page);
+  await page.goto(`/sites/${id}/selling/details`);
+  const form = page.locator('form[data-seller-contact]');
+  const first = form.locator('[data-seller-contact-email-first]');
+  await expect(first).toContainText(
+    'Add your email first, then set up selling.'
+  );
+  await expect(
+    form.getByLabel('Email buyers write to', { exact: true })
+  ).toBeDisabled();
+  await expect(form.getByLabel(/^Address buyers see/)).toBeDisabled();
+  await expect(
+    form.getByRole('button', { name: 'Save contact details' })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // Save my page is the page's own email step.
+  await first.getByRole('link', { name: 'Save my page' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/publish\\?save=1$`));
+  await page.getByLabel('Email').fill('sells-later@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill('123456');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(page.getByRole('heading', { name: 'Pay $9.00' })).toBeVisible();
+
+  // An account now: the same form saves.
+  await page.goto(`/sites/${id}/selling/details`);
+  await expect(first).toHaveCount(0);
+  await form
+    .getByLabel('Email buyers write to', { exact: true })
+    .fill('shop@example.com');
+  await form.getByRole('button', { name: 'Save contact details' }).click();
+  await expect(form.locator('[data-seller-contact-status]')).toHaveText(
+    'Saved. Buyers see them once you publish.'
+  );
+});
+
+test('a guest’s Put on sale is refused on the server (#1275)', async ({
+  page,
+}) => {
+  const id = await guestPage(page);
+  const answer = await page.request.post(`/api/sites/${id}/sale-card`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { confirmed: true, blockId: 'any' },
+  });
+  expect(answer.status()).toBe(403);
+  expect(await answer.json()).toMatchObject({
+    error: 'email_needed',
+    message: 'Add your email first, then set up selling.',
+  });
+});
+
+test('Hide the badge asks a guest for their email, never a checkout (#1272)', async ({
+  page,
+}) => {
+  const id = await guestPage(page);
+  await page.goto(`/sites/${id}/settings?open=footer#footer`);
+  const badge = page.locator('[data-badge-setting]');
+  await expect(badge).toContainText('You add your email first, then pay');
+  await badge.getByRole('button', { name: /^Hide the badge for / }).click();
+  await expect(badge.locator('[data-guest-buy]')).toContainText(
+    'Where should we send your receipt and sign-in?'
+  );
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/settings`));
+  await expectNoA11yViolations(page);
 });
