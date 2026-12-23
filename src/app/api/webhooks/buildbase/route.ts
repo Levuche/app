@@ -8,6 +8,8 @@ import {
 } from '@/lib/billing-events';
 import { buildbase } from '@/lib/buildbase-config';
 import { purgeDeletedSites } from '@/lib/delete-site';
+import { serviceMail } from '@/lib/selling/service-mail-settings';
+import { servicePaid } from '@/lib/selling/service-paid';
 import { appUrl } from '@/lib/site';
 import { database, fileBucket } from '@/lib/sites';
 import { emailConfig } from '@/lib/transactional-email';
@@ -88,6 +90,10 @@ export async function POST(request: Request) {
           );
         }
       }),
+    onOrderPaid: async ({ orderId, at }) =>
+      after(() =>
+        servicePaid(db, serviceMail(), orderId, new Date(at ?? Date.now()))
+      ),
   });
   return json(answer.body, answer.status);
 }

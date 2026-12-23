@@ -530,6 +530,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
       },
+      requests: {
+        name: 'Requests',
+        intro:
+          'Services buyers paid for: what they asked, when it’s due, and where you deliver it.',
+      },
       bookings: {
         name: 'Bookings',
         intro:
@@ -590,6 +595,8 @@ export const CREATOR_SELLING_WORDS = {
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
+        requests:
+          'Requests show here once your page can sell and a buyer orders a service.',
         bookings: 'Booked calls show here once your page can sell them.',
         emails:
           'You can write to buyers here once your page can sell and a buyer says yes to your news.',
@@ -1058,6 +1065,152 @@ export const CREATOR_SELLING_WORDS = {
     },
   },
 
+  /**
+   * Selling > Requests (#395): custom work buyers paid for, for the owner
+   * and admins. Not on a board yet.
+   */
+  requests: {
+    label: 'Your requests',
+    filtersLabel: 'Show requests',
+    all: 'All',
+    groups: {
+      new: 'New',
+      'in-progress': 'In progress',
+      'due-soon': 'Due soon',
+      late: 'Late',
+      delivered: 'Delivered',
+      refunded: 'Refunded',
+    },
+    columns: {
+      due: 'Due',
+      service: 'Service',
+      buyer: 'Buyer',
+      paid: 'Buyer paid',
+      status: 'Status',
+    },
+    none: 'No requests yet',
+    noneLead: 'When a buyer orders a service, what they asked for shows here.',
+    noneHere: 'Nothing here right now',
+    noun: 'requests',
+    cantLoad: 'We can’t read your requests right now.',
+    tryAgain: 'Try again',
+    more: (count: number) =>
+      `Showing requests among your ${count} latest orders. Older ones are in Orders.`,
+    open: (title: string) => `Open ${title}`,
+    back: 'All requests',
+    gone: 'We can’t find that request on this page.',
+    paidOf: (paid: Money, total: Money) => `${paid} of ${total}`,
+    detail: {
+      answers: 'What they asked for',
+      noAnswers: 'You asked no questions, or the answers were deleted.',
+      answersKept:
+        'Only you and your admins see these. They’re deleted 180 days after you deliver or refund.',
+      buyer: 'Buyer',
+      email: 'Email',
+      package: 'Package',
+      paidOn: 'Paid on',
+      due: 'Due by',
+      started: 'Started',
+      delivered: 'Delivered',
+      yourNote: 'Your note',
+      yourLink: 'Your link',
+      yourFile: 'Your file',
+      disputed:
+        'This buyer’s bank is looking into the payment. The money may go back.',
+      partlyRefunded: (amount: Money) =>
+        `You refunded ${amount} of this order.`,
+      notYours: 'Only the owner and admins can work on requests.',
+    },
+    start: {
+      title: 'Start',
+      lead: 'The buyer’s order page then says you’re working on it.',
+      note: 'Note to the buyer (optional)',
+      button: 'Start this request',
+      done: 'Started',
+    },
+    deliver: {
+      title: 'Deliver',
+      lead: 'Add a file, a link or a note. The buyer gets an email with a link to their order page, where it all is.',
+      file: 'File',
+      fileHint: (size: string, types: string) =>
+        `One file, up to ${size}: ${types}. For anything bigger, share a link.`,
+      link: 'Link',
+      linkHint: 'Starts with https://. Make sure the buyer can open it.',
+      note: 'Note to the buyer (optional)',
+      restFirst: (left: Money) =>
+        `${left} is still to pay. Charge it first if you want it before the buyer gets your work.`,
+      button: 'Deliver to the buyer',
+      done: 'Delivered',
+    },
+    replace: {
+      title: 'Replace the file',
+      lead: 'You can do this once. The buyer’s order page then gives the new file. No email is sent.',
+      button: 'Replace the file',
+      done: 'File replaced',
+      used: 'You already replaced this file once.',
+    },
+    charge: {
+      title: 'The rest to pay',
+      lead: (left: Money) =>
+        `${left} is left to pay. It’s charged to the card the buyer used.`,
+      failedLead: (left: Money) =>
+        `The buyer’s card was refused for the last ${left}. They can pay it on their order page, or you can try the card again.`,
+      button: (left: Money) => `Charge ${left}`,
+      again: 'Try the card again',
+      paid: 'The rest is paid',
+      failed: 'The card was refused. The buyer will be asked to pay.',
+      pending: 'The bank is still working on it. Look again in a few minutes.',
+    },
+    decline: {
+      title: 'Can’t do it?',
+      lead: (amount: Money) =>
+        `The buyer gets all of their ${amount} back. This can’t be undone.`,
+      start: 'Turn down and refund',
+      note: 'Note to the buyer (optional)',
+      confirm: (amount: Money) => `Yes, refund ${amount}`,
+      cancel: 'Keep the request',
+      done: 'Refunded in full',
+    },
+    /** Why a press did nothing. Each says what to do next. */
+    problems: {
+      gone: 'We can’t find that request. Go back to all requests and open it again.',
+      changed: 'This request changed since you opened it. Look at it again.',
+      'not-allowed': 'Only the owner and admins can work on requests.',
+      unavailable: 'That didn’t go through. Try again in a moment.',
+      refused: 'That can’t be done on this order now. Look at it again.',
+      'some-refunded':
+        'Only part of the money went back. Press refund again to send the rest.',
+      'note-long': 'Keep your note to 500 characters.',
+      'nothing-to-deliver': 'Add a file, a link or a note first.',
+      'bad-link': 'Use a link that starts with https://.',
+      'bad-file': (types: string) =>
+        `That file type can’t be sent. Use ${types}.`,
+      'big-file': (size: string) =>
+        `That file is too big. Use one up to ${size}, or share a link.`,
+      'empty-file': 'That file is empty. Choose another.',
+      confirm: 'Confirm the refund first.',
+    },
+    /** Emails to the owner and admins. Plain text. */
+    email: {
+      new: {
+        subject: (title: string) => `New request: ${title}`,
+        body: (title: string, day: string) =>
+          `A buyer paid for ${title}. It’s due by ${day}.`,
+        asked: 'What they asked for:',
+      },
+      due: {
+        subject: (title: string, day: string) => `Due ${day}: ${title}`,
+        body: (title: string, day: string) =>
+          `${title} is due by ${day}, and it isn’t delivered yet.`,
+      },
+      late: {
+        subject: (title: string) => `Late: ${title}`,
+        body: (title: string, day: string) =>
+          `${title} was due by ${day}, and it isn’t delivered yet. The buyer’s order page says it’s late and how to write to you.`,
+      },
+      open: 'Open the request:',
+    },
+  },
   /** The orders table, on Sales and the Orders tab, and an order's sheet (#1036). */
   ordersTable: {
     label: 'Your orders',
@@ -1727,6 +1880,45 @@ export const BUYER_SELLING_WORDS = {
         title: (creator: string) => `${creator} couldn’t take this request`,
         body: 'You’ve been refunded in full.',
       },
+    },
+    /**
+     * Emails to the buyer (#395), from Levuche for the creator. Plain text.
+     * The receipt is Buildbase's; it sends nothing for a refund, a refused
+     * card or work marked done.
+     */
+    email: {
+      /** A deposit only: its receipt comes once all of it is paid. */
+      requested: {
+        subject: (creator: string) => `${creator} has your request`,
+        body: (title: string, creator: string, day: string) =>
+          `${creator} has your request: ${title}. It’s due by ${day}. We’ll email you when it’s ready.`,
+        open: 'Follow it on your order page:',
+      },
+      declined: {
+        subject: (creator: string) => `${creator} couldn’t take your request`,
+        body: (title: string, creator: string) =>
+          `${creator} couldn’t take this request: ${title}. You’ve been refunded in full.`,
+        open: 'Your order page:',
+      },
+      ready: {
+        subject: (creator: string) => `Your order from ${creator} is ready`,
+        body: (title: string, creator: string) =>
+          `${creator} finished your order: ${title}.`,
+        open: 'See it on your order page:',
+      },
+      /** Above the creator's own note, in any of these. */
+      note: (creator: string) => `A note from ${creator}:`,
+      rest: {
+        subject: (creator: string) =>
+          `Pay the rest of your order from ${creator}`,
+        body: (left: Money, title: string) =>
+          `Your card was refused for the last ${left} of your order: ${title}. Nothing was charged.`,
+        open: 'Pay it on your order page, with any card:',
+      },
+      /** When the page's own link can't be given any more. */
+      earlier: 'Open the order page from your receipt or an earlier email.',
+      questions: (creator: string) =>
+        `This link is only for you. For questions, write to ${creator}. Their contact is on that page.`,
     },
   },
 

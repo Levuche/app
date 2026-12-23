@@ -34,6 +34,18 @@ const PARCEL: Record<string, ChipTone> = {
 export const productTone = (status: string): ChipTone =>
   PRODUCT[status] ?? 'plain';
 
+const REQUEST: Record<string, ChipTone> = {
+  new: 'info',
+  'in-progress': 'info',
+  'due-soon': 'draft',
+  late: 'fix',
+  delivered: 'ok',
+};
+
+/** A request's group (#395). */
+export const requestTone = (group: string): ChipTone =>
+  REQUEST[group] ?? 'plain';
+
 export const orderTone = (standing: string): ChipTone =>
   ORDER[standing] ?? 'plain';
 

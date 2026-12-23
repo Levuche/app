@@ -22,15 +22,15 @@ events as before.
 
 ## Events taken
 
-| Event                   | What the app keeps and does                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `order.paid`            | Kept: the order counts as a sale of the page (`sellingCounts`).                                                                |
-| `order.refunded`        | Kept with `full` or `partial` (Buildbase's `paymentStatus` `refunded` or not). A full refund counts as refunded.               |
-| `order.disputed`        | Sent at open (`dispute.outcome` null: kept as `open`) and at close (`won` or `lost`). An open one shows its notice on Home.    |
-| `order.fulfilled`       | Kept only (a line the seller delivers was marked sent). Nothing on screen yet.                                                 |
-| `payout.failed`         | Kept as `failed`: Home shows "Stripe couldn't pay you out" until a later payout is paid.                                       |
-| `payout.paid`           | Kept as `paid`: clears an earlier failed payout's notice.                                                                      |
-| `seller.status_changed` | Kept with the new status, for the page whose seller id is kept in `sites.seller_ref`. Nothing else yet (see "Seller changes"). |
+| Event                   | What the app keeps and does                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `order.paid`            | Kept: the order counts as a sale of the page (`sellingCounts`). For custom work, its delivery time starts and the owner and admins are told (`servicePaid`, below). |
+| `order.refunded`        | Kept with `full` or `partial` (Buildbase's `paymentStatus` `refunded` or not). A full refund counts as refunded.                                                    |
+| `order.disputed`        | Sent at open (`dispute.outcome` null: kept as `open`) and at close (`won` or `lost`). An open one shows its notice on Home.                                         |
+| `order.fulfilled`       | Kept only (a line the seller delivers was marked sent). Nothing on screen yet.                                                                                      |
+| `payout.failed`         | Kept as `failed`: Home shows "Stripe couldn't pay you out" until a later payout is paid.                                                                            |
+| `payout.paid`           | Kept as `paid`: clears an earlier failed payout's notice.                                                                                                           |
+| `seller.status_changed` | Kept with the new status, for the page whose seller id is kept in `sites.seller_ref`. Nothing else yet (see "Seller changes").                                      |
 
 Each event is one row of `selling_events` (migration
 `0055_selling_events.sql`): the event id as key, the event, Buildbase's
@@ -200,3 +200,55 @@ again: on dev, one guest email made two complete free orders.
 - The stand-in (`e2e/stand-in-selling.mjs`) refuses a claim only past the
   variant's `perBuyerLimit`, as Buildbase does; a new free download made
   there has 1, and `perBuyerLimit: null` on `/e2e/item` takes it off.
+
+## Custom work: orders, emails and the daily job (#395)
+
+Buildbase has the order, the buyer and the money. Levuche keeps what
+Buildbase has no field for: the buyer's answers, when the work is due, the
+delivered link and file, and which emails went (`service_orders`,
+`order_answers`, `service_mails`; docs/DATABASE.md).
+
+**When the delivery time starts.** Whichever sees the payment first starts
+it, once: the webhook's `order.paid`, the order page the buyer lands on
+after paying, the creator's first action, or the daily job. A deposit fires
+`order.part_paid`, which the webhook doesn't take, so for a deposit it's one
+of the last three.
+
+**What the creator does** goes to
+`POST /api/sites/<id>/requests/<order id>` (`request-actions.ts`), a form
+with `action`: `start`, `deliver`, `replace`, `charge` or `decline`. It
+refuses an AI agent's token first (`refuseAgentRequest`), then anyone
+without `sell`, then an order that isn't this page's. The order is read from
+Buildbase again on every press, Buildbase is asked first (`service-work.ts`:
+fulfil the line, charge the part, refund each payment) and Levuche's own row
+is written after, so a press that stopped halfway can be made again. The
+kill switch doesn't stop any of it.
+
+**A delivered file** is one file of up to `DELIVERY_MAX_BYTES`, of the kinds
+in `delivery-file.ts`, in R2 under `service-files/`. Only the buyer's order
+page gives it (docs/SITES.md).
+
+**Emails** (`service-mails.ts`), plain text, each once for each order:
+
+| Email               | To               | When                                                        |
+| ------------------- | ---------------- | ----------------------------------------------------------- |
+| New request         | owner and admins | the delivery time starts; it has the answers                |
+| Has your request    | the buyer        | only a deposit is paid; it has the link to their order page |
+| Couldn't take it    | the buyer        | turned down and refunded; it has the creator's note         |
+| Your order is ready | the buyer        | delivered; it has the link to their own order page          |
+| Pay the rest        | the buyer        | the card for the rest of a deposit was refused              |
+| Due                 | owner and admins | 2 to 3 days before it's due, for work of more than 3 days   |
+| Late                | owner and admins | past its due day and not delivered                          |
+
+Buildbase sends its receipt once all of an order is paid, and nothing for a
+deposit, a refund, a refused card or work marked done, so these say it.
+Addresses are read from Buildbase when an email goes and never kept. Emails
+need `BUILDBASE_API_TOKEN` on both Workers, as the others do.
+
+**The daily job** (`sites/src/service-night.ts`, in the 03:00 UTC run) sends
+what's due and what didn't go, starts payments nothing noticed, forgets
+checkouts nobody paid after 2 days, deletes answers 180 days after delivery
+or a refund, and empties order tokens 30 days after delivery or a week
+after a refund. It reads each
+order from Buildbase again first, so a request refunded elsewhere gets no
+reminder. Its log line, "Service orders", has counts only.
