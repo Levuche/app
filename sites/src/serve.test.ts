@@ -133,6 +133,21 @@ function memoryCache() {
 const get = (url: string, init: RequestInit = {}, cache?: Cache) =>
   serve(new Request(url, init), env, renderer, cache);
 
+/** `serve`, once its work after the answer (waitUntil) is done too. */
+async function served(
+  request: Request,
+  env: SitesEnv,
+  render: Renderer,
+  cache?: Cache
+) {
+  const work: Promise<unknown>[] = [];
+  const response = await serve(request, env, render, cache, (one) =>
+    work.push(one)
+  );
+  await Promise.all(work);
+  return response;
+}
+
 async function liveSite(workspaceId: string, handle: string) {
   const store = siteStore(env.DB, { workspaceId });
   const site = await store.create(handle, starterBlocks(handle));
@@ -1159,6 +1174,90 @@ test('production hands a domain it does not know to the dev Worker', async () =>
   assert.equal(handed.length, 1);
 });
 
+/** Connects `hostname` to a site, ready and paid for most of a year. */
+async function readyDomain(siteId: string, hostname: string) {
+  const domains = domainStore(env.DB, siteId);
+  const year = new Date(Date.now() + 86_400_000 * 300).toISOString();
+  assert.equal(await domains.connect(hostname, 'f'.repeat(24), year), true);
+  await domains.verified();
+  await domains.cloudflare({
+    id: `cf-${hostname}`,
+    status: 'active',
+    sslStatus: 'active',
+    problem: null,
+  });
+}
+
+test('an own domain is looked up once, and its last copy answers while the database is out of reach', async () => {
+  const { site } = await liveSite('ws-domain-once', 'own-once');
+  await readyDomain(site.id, 'www.once-example.com');
+  const cache = memoryCache();
+  const work: Promise<unknown>[] = [];
+  let lookups = 0;
+  const handed: string[] = [];
+  // As production is set up: a host it doesn't know goes to dev.
+  const prod = {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        if (sql.includes('WHERE d.hostname = ?1')) lookups += 1;
+        return env.DB.prepare(sql);
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database,
+    DEV_SITES: {
+      async fetch(request: Request) {
+        handed.push(request.url);
+        return new Response('from dev');
+      },
+    },
+  };
+  const at = (url: string, over: Partial<SitesEnv> = {}, init = {}) =>
+    serve(
+      new Request(url, init),
+      { ...prod, ...over },
+      renderer,
+      cache,
+      (one) => work.push(one)
+    );
+  const first = await at('https://www.once-example.com/');
+  assert.equal(first.status, 200);
+  const page = await first.text();
+  assert.match(page, /^page own-once\//);
+  assert.equal(lookups, 1);
+  await Promise.all(work);
+
+  const down = {
+    DB: {
+      prepare() {
+        throw new Error('D1 is down');
+      },
+    } as unknown as D1Database,
+  };
+  const fallback = await at('https://www.once-example.com/?ref=bio', down);
+  assert.equal(fallback.status, 200);
+  assert.equal(fallback.headers.get('X-Levuche-Cache'), 'fallback');
+  assert.equal(fallback.headers.get('Cache-Control'), 'no-store');
+  assert.equal(await fallback.text(), page);
+  // Another domain gets no other page's copy, a form is never taken, and
+  // nobody is handed to dev: the error reaches the Worker as before.
+  await assert.rejects(
+    at('https://www.other-example.com/', down),
+    /D1 is down/
+  );
+  await assert.rejects(
+    at('https://www.once-example.com/?form=f1', down, { method: 'POST' }),
+    /D1 is down/
+  );
+  assert.deepEqual(handed, []);
+  // A link's ping is still answered 204, never an error.
+  const ping = await at('https://www.once-example.com/_c/1/links.0', down, {
+    method: 'POST',
+    body: 'PING',
+  });
+  assert.equal(ping.status, 204);
+});
+
 test('a short link sends the visitor straight on, tagged, and counts it', async () => {
   const { store, site } = await liveSite('ws-go', 'goes-places');
   const links = shortLinkStore(env.DB, { workspaceId: 'ws-go' });
@@ -1181,10 +1280,13 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
     },
   };
 
-  const response = await get(
-    'https://goes-places.levuche.page/go/spring',
-    phone
-  );
+  const visit = (init: RequestInit) =>
+    served(
+      new Request('https://goes-places.levuche.page/go/spring', init),
+      env,
+      renderer
+    );
+  const response = await visit(phone);
   assert.equal(response.status, 302);
   assert.equal(
     response.headers.get('Location'),
@@ -1194,13 +1296,8 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
   assert.equal(response.headers.get('X-Robots-Tag'), 'noindex');
 
   // A link preview's robot and a HEAD go on too, but aren't counted.
-  await get('https://goes-places.levuche.page/go/spring', {
-    headers: { 'User-Agent': 'facebookexternalhit/1.1' },
-  });
-  await get('https://goes-places.levuche.page/go/spring', {
-    ...phone,
-    method: 'HEAD',
-  });
+  await visit({ headers: { 'User-Agent': 'facebookexternalhit/1.1' } });
+  await visit({ ...phone, method: 'HEAD' });
   assert.equal((await links.list(site.id))[0]?.clicks, 1);
 
   // A name with no link, or a deeper address, is the page's not-found.
@@ -1212,7 +1309,7 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
     );
 
   // On the dev host the handle comes first.
-  const dev = await serve(
+  const dev = await served(
     new Request('https://sites-dev.levuche.com/goes-places/go/spring', phone),
     { ...env, SITES_PATH_HOST: 'sites-dev.levuche.com' },
     renderer
@@ -1221,10 +1318,73 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
 
   // Taken down, the link stops with the page.
   await store.setOffline(site.id, true);
-  const off = await get('https://goes-places.levuche.page/go/spring', phone);
+  const off = await visit(phone);
   assert.equal(off.status, 404);
   assert.equal(await off.text(), 'missing offline');
   assert.equal((await links.list(site.id))[0]?.clicks, 2);
+});
+
+test('a short link sends the visitor on before its count is written, and when that fails (#30)', async () => {
+  const { site } = await liveSite('ws-go-wait', 'goes-at-once');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-go-wait' });
+  await links.create(
+    site.id,
+    {
+      name: 'spring',
+      target: 'https://shop.example.com/sale',
+      source: '',
+      medium: '',
+      campaign: '',
+    },
+    'user-1'
+  );
+  // A database whose count waits until it's let go, then does as told.
+  let write: (ok: boolean) => void = () => undefined;
+  const slow = {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        if (!sql.includes('UPDATE short_links')) return env.DB.prepare(sql);
+        return {
+          bind: (...values: unknown[]) => ({
+            run: () =>
+              new Promise((done, fail) => {
+                write = (ok) =>
+                  ok
+                    ? done(
+                        env.DB.prepare(sql)
+                          .bind(...values)
+                          .run()
+                      )
+                    : fail(new Error('D1 is down'));
+              }),
+          }),
+        };
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database,
+  };
+  for (const [ok, clicks] of [
+    [true, 1],
+    [false, 1],
+  ] as const) {
+    const work: Promise<unknown>[] = [];
+    // Answered while the count still waits.
+    const response = await serve(
+      new Request('https://goes-at-once.levuche.page/go/spring', {
+        headers: { 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile/15E148' },
+      }),
+      slow,
+      renderer,
+      undefined,
+      (one) => work.push(one)
+    );
+    assert.equal(response.status, 302);
+    assert.equal(work.length, 1);
+    write(ok);
+    await Promise.all(work);
+    assert.equal((await links.list(site.id))[0]?.clicks, clicks);
+  }
 });
 
 /** An Analytics Engine stand-in that keeps every point written. */
@@ -1432,7 +1592,7 @@ test('a short link writes a click point, beside its count', async () => {
   const stats = statsDataset();
   const withStats = { ...env, PAGE_STATS: stats };
   const go = (init: RequestInit) =>
-    serve(
+    served(
       visitor('https://clicks-here.levuche.page/go/spring?ref=bio', init, 'US'),
       withStats,
       renderer
@@ -1644,7 +1804,7 @@ test('a short link says where its click came from, and a QR scan is told apart (
   const stats = statsDataset();
   const withStats = { ...env, PAGE_STATS: stats };
   const go = (query: string, headers: Record<string, string>) =>
-    serve(
+    served(
       visitor(`https://qr-here.levuche.page/go/spring${query}`, { headers }),
       withStats,
       renderer
@@ -1849,6 +2009,78 @@ test('a ping is counted once, with the link’s fields, and always answered 204'
   );
   assert.equal(fresh.status, 204);
   assert.equal(linking.drawn, drawnBefore + 1);
+  assert.equal(stats.points.length, 2);
+});
+
+test('a ping on an own domain counts for the page it shows, and only while it shows it', async () => {
+  const { store, site } = await liveSite('ws-ping-own', 'press-own');
+  await readyDomain(site.id, 'www.press-example.com');
+  const other = await liveSite('ws-ping-own-2', 'press-other');
+  await readyDomain(other.site.id, 'www.press-other.com');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const cache = memoryCache();
+  const home = 'https://www.press-example.com/';
+  const html = await (
+    await serve(
+      visitor(home, { headers: { 'User-Agent': IPHONE } }),
+      withStats,
+      linking,
+      cache
+    )
+  ).text();
+  const first = /ping="([^"]*)"/.exec(html)![1];
+  assert.match(first, /^\/_c\/1\//);
+  stats.points.length = 0;
+  const ping = (at: string, from: string) =>
+    serve(
+      visitor(new URL(first, at).href, {
+        method: 'POST',
+        body: 'PING',
+        headers: { 'User-Agent': IPHONE, 'Ping-From': from },
+      }),
+      withStats,
+      linking,
+      cache
+    );
+
+  assert.equal((await ping(home, home)).status, 204);
+  assert.equal(stats.points.length, 1);
+  assert.deepEqual(stats.points[0].indexes, [site.id]);
+  assert.equal(stats.points[0].blobs![1], '/');
+  assert.equal(stats.points[0].blobs![13], first.split('/').at(-1));
+
+  // From any other address, even one of Levuche's or another own domain,
+  // to another page's domain, or at a host nobody connected: nothing.
+  for (const [at, from] of [
+    [home, 'https://evil.example/'],
+    [home, 'https://press-own.levuche.page/'],
+    [home, 'https://www.press-other.com/'],
+    ['https://press-own.levuche.page/', home],
+    ['https://www.press-other.com/', 'https://www.press-other.com/'],
+    ['https://nobody-example.org/', 'https://nobody-example.org/'],
+  ]) {
+    assert.equal((await ping(at, from)).status, 204, `${at} from ${from}`);
+    assert.equal(stats.points.length, 1, `${at} from ${from}`);
+  }
+
+  // The year ends, or the page is taken offline: the domain shows nothing.
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2000-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  await ping(home, home);
+  assert.equal(stats.points.length, 1);
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2999-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  await ping(home, home);
+  assert.equal(stats.points.length, 2);
+  await store.setOffline(site.id, true);
+  await ping(home, home);
   assert.equal(stats.points.length, 2);
 });
 

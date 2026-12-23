@@ -429,6 +429,18 @@ type SiteState =
       draftAt: string;
     };
 
+/** An own domain's row, as `byHostname` reads it. */
+type OwnDomain = NonNullable<Awaited<ReturnType<typeof byHostname>>>;
+
+/**
+ * The page an own domain's address shows (#593), or null while the domain
+ * isn't ready or its year isn't paid.
+ */
+const shownAtDomain = (url: URL, own: OwnDomain | null): Located | null =>
+  own?.handle && domainReady(own) && domainPaid(own)
+    ? atOwnDomain(url, own.handle)
+    : null;
+
 /** A handle's site and its state, in one read. */
 export async function findSite(
   db: Pick<D1Database, 'prepare'>,
@@ -828,33 +840,37 @@ export async function serve(
   later: (work: Promise<unknown>) => void = () => undefined
 ): Promise<Response> {
   const head = request.method === 'HEAD';
-  // A domain this database doesn't know, on production, may be one
-  // connected on app-dev: dev answers it, pings and forms included.
-  if (env.DEV_SITES) {
-    const own = new URL(request.url);
-    if (
-      !isOurHost(own, env) &&
-      !(await byHostname(env.DB, own.hostname.toLowerCase()))
-    )
-      return env.DEV_SITES.fetch(request);
+  const url = new URL(request.url);
+  // A creator's own domain (#593): any host that isn't Levuche's reaches
+  // here through Cloudflare for SaaS. Its row is read once, for all that
+  // follows. When the database is out of reach, `lost` keeps why, so the
+  // page's last copy can still answer below.
+  let own: OwnDomain | null = null;
+  let lost: { error: unknown } | null = null;
+  if (!isOurHost(url, env)) {
+    try {
+      own = await byHostname(env.DB, url.hostname.toLowerCase());
+    } catch (error) {
+      lost = { error };
+    }
+    // A domain this database doesn't know, on production, may be one
+    // connected on app-dev: dev answers it, pings and forms included.
+    if (env.DEV_SITES && !own && !lost) return env.DEV_SITES.fetch(request);
   }
   // A link's ping (#457) always gets 204; a form section's send (C7) is
   // the only other POST a site takes.
   if (request.method === 'POST' && isPingAddress(request.url))
-    return countPing(request, env, render, cache);
-  const post =
-    request.method === 'POST' && formBlockId(new URL(request.url)) !== null;
+    return countPing(request, env, render, own, cache);
+  const post = request.method === 'POST' && formBlockId(url) !== null;
   // The buy page's press (#190), at /buy/<section id>.
   const buyPost =
-    request.method === 'POST' &&
-    !post &&
-    /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
+    request.method === 'POST' && !post && /\/buy\/[^/]+$/.test(url.pathname);
   // A booking's move or cancel (#371), at /order/move and /order/cancel, and
   // paying the rest of a deposit (#395), at /order/pay.
   const orderPost =
     request.method === 'POST' &&
     !post &&
-    /\/order\/(move|cancel|pay)$/.test(new URL(request.url).pathname);
+    /\/order\/(move|cancel|pay)$/.test(url.pathname);
   if (request.method !== 'GET' && !head && !post && !buyPost && !orderPost)
     return new Response(null, {
       status: 405,
@@ -863,7 +879,6 @@ export async function serve(
   const answer = (body: BodyInit | null, status: number, init: Headers) =>
     new Response(head ? null : body, { status, headers: init });
 
-  const url = new URL(request.url);
   const noindex = env.SITES_NOINDEX === 'true';
   const inApp = inAppBrowser(request.headers.get('User-Agent'));
   const app = appUrl(env);
@@ -994,27 +1009,55 @@ export async function serve(
       })
     );
   }
+  // The page's last copy in this data centre, for when the database is out
+  // of reach; with none, the error goes on to the error page.
+  const lastCopy = async (at: Located, error: unknown) => {
+    const last =
+      post || buyPost
+        ? undefined
+        : await cache
+            ?.match(
+              lastKey(
+                at,
+                inApp ?? 'web',
+                pingOff(env.STATS_PING_OFF, countryOf(request)),
+                env.BUILD_ID ?? 'dev'
+              )
+            )
+            .catch(() => undefined);
+    if (!last) throw error;
+    const robots = last.headers.get('X-Robots-Tag');
+    return answer(
+      await last.text(),
+      200,
+      headers(env, 'text/html; charset=utf-8', {
+        ...NO_CACHE,
+        ...(robots && !noindex ? { 'X-Robots-Tag': robots } : {}),
+        'X-Levuche-Cache': 'fallback',
+      })
+    );
+  };
+
   let site = locate(url, env);
-  // A creator's own domain (#593): any host that isn't Levuche's reaches
-  // here through Cloudflare for SaaS. Ready and paid, it shows the page
-  // with the domain as its address; set up but unpaid (the year ended or
-  // was refunded), it sends visitors to the same path at the levuche.page
-  // address, never with a lasting redirect, so renewing brings it back.
+  // An own domain, ready and paid, shows the page with the domain as its
+  // address; set up but unpaid (the year ended or was refunded), it sends
+  // visitors to the same path at the levuche.page address, never with a
+  // lasting redirect, so renewing brings it back.
   let ownDomain = false;
-  if (!site && !isOurHost(url, env)) {
-    const found = await byHostname(env.DB, url.hostname.toLowerCase());
-    if (found?.handle) {
-      if (!domainReady(found) || !domainPaid(found))
-        return new Response(null, {
-          status: 302,
-          headers: headers(env, 'text/plain', {
-            Location: lapsedTarget(handleBase(found.handle, env), url),
-            'Cache-Control': 'public, max-age=300',
-          }),
-        });
-      site = atOwnDomain(url, found.handle);
-      ownDomain = true;
-    }
+  // With no row, whose page it is isn't known, but its copy is kept by
+  // address.
+  if (lost) return lastCopy(atOwnDomain(url, ''), lost.error);
+  if (own?.handle) {
+    site = shownAtDomain(url, own);
+    if (!site)
+      return new Response(null, {
+        status: 302,
+        headers: headers(env, 'text/plain', {
+          Location: lapsedTarget(handleBase(own.handle, env), url),
+          'Cache-Control': 'public, max-age=300',
+        }),
+      });
+    ownDomain = true;
   }
   if (!site) {
     if (url.pathname === '/robots.txt')
@@ -1054,30 +1097,7 @@ export async function serve(
   } catch (error) {
     // The database is out of reach: the page's last copy in this data
     // centre answers, if there is one, rather than an error page.
-    const last =
-      post || buyPost
-        ? undefined
-        : await cache
-            ?.match(
-              lastKey(
-                site,
-                inApp ?? 'web',
-                pingOff(env.STATS_PING_OFF, countryOf(request)),
-                env.BUILD_ID ?? 'dev'
-              )
-            )
-            .catch(() => undefined);
-    if (!last) throw error;
-    const robots = last.headers.get('X-Robots-Tag');
-    return answer(
-      await last.text(),
-      200,
-      headers(env, 'text/html; charset=utf-8', {
-        ...NO_CACHE,
-        ...(robots && !noindex ? { 'X-Robots-Tag': robots } : {}),
-        'X-Levuche-Cache': 'fallback',
-      })
-    );
+    return lastCopy(site, error);
   }
 
   // The site's old handle (#31): the same page at its new address, for as
@@ -1462,9 +1482,10 @@ export async function serve(
     const target = link && shortLinkTarget(link);
     if (!link || !target) return missing('no-page');
     if (person)
-      // A count that fails mustn't stop the visitor. The total in D1 counts
+      // Counted after the visitor is sent on, so they don't wait on the
+      // write, and one that fails doesn't stop them. The total in D1 counts
       // every person, as it always has; only the point needs consent (#458).
-      await countClick(env.DB, link.id).catch(() => undefined);
+      later(countClick(env.DB, link.id).catch(() => undefined));
     if (counted)
       record(env.PAGE_STATS, 'click', request, visit, {
         by: 'redirect',
@@ -2064,7 +2085,9 @@ const forSale = (
 
 /**
  * Where a page's last copy is kept, whatever its version: what answers
- * while the database is out of reach.
+ * while the database is out of reach. Kept by the page's address alone,
+ * since nothing says then whose page an own domain is (`_last` is no
+ * handle, so it's never a page's own key).
  */
 const lastKey = (
   site: Located,
@@ -2073,7 +2096,7 @@ const lastKey = (
   build: string
 ) =>
   new Request(
-    `https://cache.levuche.invalid/${site.handle}/last/${site.path}?b=${browser}${noPings ? '&np=1' : ''}&build=${build}&base=${encodeURIComponent(site.base)}`
+    `https://cache.levuche.invalid/_last/${site.path}?b=${browser}${noPings ? '&np=1' : ''}&build=${build}&base=${encodeURIComponent(site.base)}`
   );
 
 /** Where a version's link table for one page is kept, beside the page. */
@@ -2132,13 +2155,16 @@ const pinged = (env: SitesEnv) =>
  * `POST /_c/<version>/<key>`, a link's ping (#457). Counted only when the
  * body is PING, Ping-From is a page on the same host, the site is live,
  * the key is in that version's link table, and the visitor counts (a
- * person, not opted out, not from a country where pings are off). The
- * answer is always 204 with no-store: never an error page or a redirect.
+ * person, not opted out, not from a country where pings are off). On a
+ * creator's own domain (`own`, the host's row) the page is the one that
+ * domain shows, and only while it shows it. The answer is always 204 with
+ * no-store: never an error page or a redirect.
  */
 async function countPing(
   request: Request,
   env: SitesEnv,
   render: Renderer,
+  own: OwnDomain | null,
   cache?: Cache
 ): Promise<Response> {
   try {
@@ -2158,8 +2184,10 @@ async function countPing(
       return pinged(env);
     }
     if (from.host !== url.host) return pinged(env);
-    const site = locate(from, env);
-    const here = locate(url, env);
+    const pageAt = (at: URL) =>
+      isOurHost(at, env) ? locate(at, env) : shownAtDomain(at, own);
+    const site = pageAt(from);
+    const here = pageAt(url);
     if (!site || !here || site.handle !== here.handle) return pinged(env);
     const state = await findSite(env.DB, site.handle);
     if (

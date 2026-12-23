@@ -91,7 +91,9 @@ to now by a refund's `addon.revoked`).
    address answers 301 to the domain (an hour). Not ready or not paid: a 302
    to the same path at the handle address (five minutes), so links never
    break and renewing brings it straight back. Unknown hosts: "No page
-   here".
+   here". The host's row is read once per visit. While the database is out
+   of reach, the domain's last copy in that data centre answers, as at a
+   handle address.
 
 Dev and production share the one levuche.page zone, its custom hostnames
 and its one `*/*` route, which belongs to the production Worker. So
@@ -453,7 +455,8 @@ Page views and clicks also go to Analytics Engine
 - **Short links.** `/go/<name>` on a live site answers 302 to the link's
   target with its tracking tags (`utm_source`, `utm_medium`,
   `utm_campaign`) added, with `no-store`, so a change works at once (#30).
-  A GET from a person adds one to its clicks; a HEAD and the robots apps
+  A GET from a person adds one to its clicks, written after they're sent on
+  so they never wait on it; a HEAD and the robots apps
   send to preview a link don't (`isCountedVisit`); the same GET writes a
   click to [Page stats](#page-stats). A name with no link is
   the site's not-found page, and a site that isn't live says why, as for
@@ -1027,7 +1030,8 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   in the Cache API beside the page, and drawn again on a miss. The browser
   posts `PING` to that address when the link is followed; the Worker writes
   one `link` point only when `Ping-From` is a page of the same site on the
-  same host, the site is live, the version is published and the key is in
+  same host (a handle address, or an own domain that is ready and paid), the
+  site is live, the version is published and the key is in
   its table, and the visitor counts (`isCounted`, and their country isn't
   in `STATS_PING_OFF`). Every answer is `204` with `no-store`. The CSP
   gains `connect-src 'self'` for it; there is still no `script-src`.
