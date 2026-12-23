@@ -623,6 +623,31 @@ once only for a `free` price (and a coupon of 100%), not for pay what you
 want at 0, so `priceTerms` keeps refusing a minimum of 0 until that is
 checked on dev (#342 2.c).
 
+### Shipped products (#349)
+
+A shipped product is a Buildbase item of type `physical` (`SHIPPED_TYPE` in
+`src/lib/selling/shipped.ts`, where every reading and rule below lives). The
+owner sets the type up in Buildbase, with the countries it may go to; until
+it exists, Products has no New shipped product and Selling has no Shipping.
+Featured product and Product in a list sell one, at fixed prices only.
+
+- **Every size is confirmed.** The sale card shows each different price's
+  split, and Put on sale keeps every variant's price as `choices`
+  (`choicesText`). A size added, removed or repriced since needs a new press
+  (the `choices-changed` gate). The live page shows "From" and the lowest
+  price when the sizes differ.
+- **Rates.** Selling > Shipping is Buildbase's own rates editor. The buyer
+  picks a rate on the payment page, so an order can only go to a country
+  **every** rate in the product's currency covers (`shippingOptions`, the
+  same sum as Buildbase's `shippingForSeller`, which `shipped.test.ts`
+  compares it with). A product no rate can send, or one with a rate by
+  weight and a size with no weight, can't go on sale (`no-shipping`,
+  `no-weight`) or publish (`shipping-missing`).
+- **Policy.** A page that ships needs a Shipping and returns policy, written
+  in Levuche, beside the other three (`policies-missing`).
+- **Not taking orders yet.** `buyState` answers `not-taking-orders` for a
+  shipped product until its buy page (#400) is in.
+
 ### Calls and sessions
 
 A Booking section (ui's `booking-card`) is a free card with a link of the

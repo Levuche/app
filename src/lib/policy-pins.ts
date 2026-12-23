@@ -24,7 +24,7 @@ export interface ShownPolicy {
   publishedAt: string | null;
 }
 
-const SHOWN = `p.id AS policyId, p.kind, pv.title, pv.description, pv.slug,
+const SHOWN = `p.id AS policyId, coalesce(p.topic, p.kind) AS kind, pv.title, pv.description, pv.slug,
   pv.body, pv.number, pv.published_at AS publishedAt`;
 
 /** The policy versions a page version shows, in footer order. */

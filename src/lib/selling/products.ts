@@ -24,6 +24,7 @@ import {
   type PriceTerms,
   priceTerms,
 } from './price-terms.ts';
+import { choicesOf, choicesText, isShipped, readChoices } from './shipped.ts';
 
 /** An id ui's cleanItemSell takes (system/sell.ts in @levuche/ui). */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -72,8 +73,9 @@ export const PRODUCT_LENGTH_SHOWN = 'productLengthShown';
 export const SECTION_ITEM_TYPES: Readonly<
   Record<ProductBlockType, readonly string[]>
 > = {
-  'featured-pack': ['download'],
-  'pack-row': ['download'],
+  // Something shipped (#349) sells in the same two sections (P13).
+  'featured-pack': ['download', 'physical'],
+  'pack-row': ['download', 'physical'],
   'lead-magnet': ['free-download', 'download'],
   // A Tip jar sells a tip (#361), which is pay what you want only.
   'tip-jar': ['tip'],
@@ -147,6 +149,8 @@ export interface PageProduct {
   minimum?: number | null;
   suggested?: number | null;
   maximum?: number | null;
+  /** A shipped product (#349): every size's price (shipped.ts). */
+  choices?: string;
   /** A call's times and one booking's slots (#369); none otherwise. */
   call?: CallTimes;
   bookingSlots?: number;
@@ -179,7 +183,9 @@ export function pageProduct(
     return (
       terms !== null &&
       modes.includes(terms.priceMode) &&
-      (!buyerChooses || terms.priceMode === 'pwyw')
+      (!buyerChooses || terms.priceMode === 'pwyw') &&
+      // Something shipped sells at a fixed price only (#349).
+      (!isShipped(item.typeKey) || terms.priceMode === 'fixed')
     );
   };
   for (const variant of item.variants) {
@@ -194,6 +200,9 @@ export function pageProduct(
       priceId: price.id,
       currency: price.currency,
       ...terms,
+      ...(isShipped(item.typeKey)
+        ? { choices: choicesText(choicesOf(item, price.currency)) }
+        : {}),
       ...(item.call ? { call: item.call } : {}),
       ...(variant.bookingSlots ? { bookingSlots: variant.bookingSlots } : {}),
     };
@@ -254,14 +263,22 @@ export function pickedItem(props: Record<string, unknown>): string | null {
 export function pickedPrice(
   props: Record<string, unknown>,
   item: LiveItem | null | undefined
-): (PriceTerms & { currency: string }) | null {
+): (PriceTerms & { currency: string; choices?: string }) | null {
   const sell = itemSellOf(props.sell);
   if (!sell || !item || item.id !== sell.itemId) return null;
   const price = item.variants
     .find((one) => one.id === sell.variantId)
     ?.prices.find((one) => one.id === sell.priceId);
   const terms = price && priceTerms(price);
-  return terms ? { ...terms, currency: price.currency } : null;
+  return terms
+    ? {
+        ...terms,
+        currency: price.currency,
+        ...(isShipped(item.typeKey)
+          ? { choices: choicesText(choicesOf(item, price.currency)) }
+          : {}),
+      }
+    : null;
 }
 
 /**
@@ -317,5 +334,15 @@ export const productItem = (
               },
       ],
     },
+    // A shipped product's other sizes (#349), so its price still reads
+    // "From" the lowest.
+    ...(readChoices(product.choices) ?? [])
+      .filter((one) => one.variantId !== product.variantId)
+      .map((one) => ({
+        id: one.variantId,
+        prices: [
+          { id: one.priceId, currency: product.currency, amount: one.amount },
+        ],
+      })),
   ],
 });

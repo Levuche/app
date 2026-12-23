@@ -57,6 +57,12 @@
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
 //   pages them, by `paymentStatus` when asked (#438's Sales tab).
+// - GET and POST /api/v1/public/workspaces/:id/shipping-rates
+//   (workspaces.shippingRates.list, .create, #349): the workspace's shipping
+//   rates, as { docs }. GET /api/v1/public/item-types/physical
+//   (itemTypes.get): the item type of something shipped, with the countries
+//   it may go to (MADE_UP_SHIPS_TO). The list of every type isn't answered,
+//   so the app offers no product kind the tests don't ask for.
 // - GET /api/docs/path?path=legal/seller-terms with the org API key: the
 //   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
 //   them (#187).
@@ -85,6 +91,10 @@
 //   draft-file (a release not yet published), link, message or none.
 //   pwyw { minimum, suggested?, maximum? } makes the price pay what you
 //   want instead (#357), and retires the old one as a new amount does.
+//   A shipped product (#349) is typeKey physical with sizes: options
+//   ([{ id, name, values: [{ id, label }] }]) and variants ([{ id, label,
+//   optionValues, amount, stock?, weightGrams? }]), each with its own price.
+//   Sent again with an id, variants take the place of the ones it had.
 //   booking gives a call (#369, typeKey call) its hours and rules, as
 //   Buildbase's item has them.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
@@ -92,6 +102,9 @@
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
+// - POST /e2e/shipping { workspaceId, rates }: the workspace's shipping
+//   rates (#349), in place of the ones it had. Each takes what Buildbase's
+//   does (name, amount, currency, countries and the rest).
 // - POST /e2e/take-slot { id, slotStart }: someone else takes every place
 //   on a call's time (#370), as a buyer paying meanwhile does.
 // - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
@@ -171,6 +184,36 @@ export const MADE_UP_SELLER_TERMS = [
   '- Refunds are yours.',
   '',
 ].join('\n');
+
+/** MADE UP: where the stand-in's shipped products may go (#349). */
+export const MADE_UP_SHIPS_TO = ['US', 'CA', 'AU'];
+
+/** The item type of something shipped, as its creator's app reads it. */
+export const SHIPPED_ITEM_TYPE = {
+  key: 'physical',
+  name: 'Physical product',
+  description: '',
+  version: 1,
+  definition: {
+    key: 'physical',
+    name: 'Physical product',
+    sellers: ['workspace'],
+    pricing: { modes: ['fixed'] },
+    maxVariants: 60,
+    optionAxes: true,
+    stock: { modes: ['none', 'single', 'counted'], perBuyerLimit: true },
+    benefits: [],
+    fields: [],
+    variantFields: [],
+    questions: [],
+    sellerQuestions: false,
+    questionsPer: 'order',
+    review: 'none',
+    checkoutMode: 'buy',
+    shipping: { countries: MADE_UP_SHIPS_TO },
+    afterRefund: 'keep',
+  },
+};
 
 export const MADE_UP_FEE_RULES = {
   now: { percentBps: 400, fixed: [], minimum: [], maximum: [] },
@@ -309,6 +352,8 @@ export function createSelling({
   const orders = new Map();
   /** Each workspace seller's invoice details (#799), as last saved. */
   const invoicing = new Map();
+  /** Workspace id -> its shipping rates (#349), oldest first. */
+  const rates = new Map();
   /** Checkout and pause calls, oldest first. */
   const calls = [];
   /** Seller and item reads (the app's publish checks), oldest first. */
@@ -501,6 +546,39 @@ export function createSelling({
       : { id: `${currency}-${amount}`, currency, mode: 'fixed', amount };
   }
 
+  /** One shipping rate as Buildbase answers it (ShippingRateView). */
+  const rateView = (workspaceId, given) => ({
+    id: given.id ?? hex24(`rate:${randomBytes(8).toString('hex')}`),
+    sellerId: sellerId(workspaceId),
+    name: given.name,
+    amount: given.amount,
+    currency: (given.currency ?? 'usd').toLowerCase(),
+    countries: given.countries ?? ['US'],
+    minDays: given.minDays ?? null,
+    maxDays: given.maxDays ?? null,
+    freeOver: given.freeOver ?? null,
+    pickup: given.pickup ?? false,
+    basis: given.basis ?? 'flat',
+    brackets: given.brackets ?? null,
+    perItem: given.perItem ?? null,
+  });
+
+  /** A shipped product's sizes (#349), each a variant with its own price. */
+  const sizesOf = (given, currency) =>
+    given.map((one) => ({
+      id: one.id,
+      label: one.label ?? one.id,
+      ...(one.optionValues ? { optionValues: one.optionValues } : {}),
+      ...(one.weightGrams ? { weightGrams: one.weightGrams } : {}),
+      prices: [price(one.amount, currency)],
+      stock:
+        one.stock === undefined
+          ? { mode: 'none' }
+          : { mode: 'counted', available: one.stock },
+      ...(one.quantity ? { quantity: one.quantity } : {}),
+      data: {},
+    }));
+
   function makeItem(workspaceId, given) {
     const id = isHex24(given.id)
       ? given.id
@@ -549,6 +627,9 @@ export function createSelling({
   /** Changes an item as POST /e2e/item asks. */
   function changeItem(entry, given) {
     const { item } = entry;
+    if (given.options !== undefined) item.options = given.options;
+    if (given.variants !== undefined)
+      item.variants = sizesOf(given.variants, given.currency ?? 'usd');
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
@@ -1046,6 +1127,16 @@ export function createSelling({
       changeItem(entry, given);
       return { status: 200, body: { id: entry.item._id, item: entry.item } };
     }
+    if (method === 'POST' && path === '/e2e/shipping') {
+      const { workspaceId, rates: given } = await read();
+      if (!workspaceId || !Array.isArray(given))
+        return { status: 400, body: { message: 'workspaceId and rates' } };
+      rates.set(
+        workspaceId,
+        given.map((one) => rateView(workspaceId, one))
+      );
+      return { status: 200, body: { docs: rates.get(workspaceId) } };
+    }
     if (method === 'POST' && path === '/e2e/take-slot') {
       const { id, slotStart } = await read();
       const booking = items.get(id)?.item.booking;
@@ -1363,6 +1454,35 @@ export function createSelling({
         status: 200,
         body: { invoiceIssuer, issuedBy: 'seller', ready: !!invoiceIssuer },
       };
+    }
+
+    if (
+      method === 'GET' &&
+      path === `/api/v1/public/item-types/${SHIPPED_ITEM_TYPE.key}`
+    ) {
+      if (!headers['x-session-id'] && !headers.authorization)
+        return { status: 401, body: 'Unauthorized' };
+      return { status: 200, body: SHIPPED_ITEM_TYPE };
+    }
+
+    const [, ratesWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/shipping-rates$/) ??
+      [];
+    if (ratesWorkspace && (method === 'GET' || method === 'POST')) {
+      const refused = member?.(ratesWorkspace);
+      if (refused) return refused;
+      const own = rates.get(ratesWorkspace) ?? [];
+      if (method === 'GET') {
+        reads.push({
+          at: iso(),
+          kind: 'shipping',
+          workspaceId: ratesWorkspace,
+        });
+        return { status: 200, body: { docs: own } };
+      }
+      const made = rateView(ratesWorkspace, await read());
+      rates.set(ratesWorkspace, [...own, made]);
+      return { status: 201, body: made };
     }
 
     const [, ownWorkspace, ownItem] =

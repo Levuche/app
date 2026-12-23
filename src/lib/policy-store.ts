@@ -68,6 +68,12 @@ export const policiesChanged = (policies: PolicySummary[]) =>
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
+/**
+ * A policy's kind as the app has it: one kept as 'other' with a topic
+ * (migration 0064) reads as that topic, 'shipping'.
+ */
+export const POLICY_KIND = 'coalesce(p.topic, p.kind)';
+
 /** A site of the workspace (?1) that isn't deleted. */
 const OWN_SITE = `SELECT id FROM sites WHERE workspace_id = ?1 AND status != 'deleted'`;
 
@@ -100,7 +106,7 @@ export function policyStore(
     async list(siteId: string): Promise<PolicySummary[]> {
       const { results } = await db
         .prepare(
-          `SELECT p.id, p.kind, n.title, n.slug, n.description,
+          `SELECT p.id, ${POLICY_KIND} AS kind, n.title, n.slug, n.description,
            EXISTS (SELECT 1 FROM policy_versions d WHERE d.policy_id = p.id
              AND d.status = 'draft') AS draft,
            (SELECT max(number) FROM policy_versions WHERE policy_id = p.id)
@@ -156,7 +162,8 @@ export function policyStore(
     async get(siteId: string, policyId: string) {
       const policy = await db
         .prepare(
-          `SELECT p.id, p.kind, s.live_version AS liveVersion FROM policies p
+          `SELECT p.id, ${POLICY_KIND} AS kind, s.live_version AS liveVersion
+           FROM policies p
            JOIN sites s ON s.id = p.site_id
            WHERE p.id = ?3 AND s.id = ?2 AND s.workspace_id = ?1
            AND p.removed_at IS NULL`
@@ -260,8 +267,9 @@ export function policyStore(
           `SELECT
            (SELECT count(*) FROM policies WHERE site_id = s.id
              AND removed_at IS NULL) AS count,
-           (SELECT count(*) FROM policies WHERE site_id = s.id
-             AND removed_at IS NULL AND kind = ?3 AND kind != 'other') AS same
+           (SELECT count(*) FROM policies p WHERE p.site_id = s.id
+             AND p.removed_at IS NULL AND ${POLICY_KIND} = ?3
+             AND ?3 != 'other') AS same
            FROM sites s WHERE s.workspace_id = ?1 AND s.id = ?2
            AND s.status != 'deleted'`
         )
@@ -275,11 +283,16 @@ export function policyStore(
         await db.batch([
           db
             .prepare(
-              `INSERT INTO policies (id, site_id, kind, position)
-               SELECT ?2, ?1, ?3, coalesce(max(position) + 1, 0)
+              `INSERT INTO policies (id, site_id, kind, topic, position)
+               SELECT ?2, ?1, ?3, ?4, coalesce(max(position) + 1, 0)
                FROM policies WHERE site_id = ?1 AND removed_at IS NULL`
             )
-            .bind(siteId, id, kind),
+            .bind(
+              siteId,
+              id,
+              kind === 'shipping' ? 'other' : kind,
+              kind === 'shipping' ? kind : null
+            ),
           db
             .prepare(
               `INSERT INTO policy_versions
