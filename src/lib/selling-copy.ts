@@ -65,7 +65,7 @@
  * - Not on a board, added for calls (#369): the sale card's call lines
  *   (saleCard.call, lengthChanged, picker.noCalls), the length-changed and
  *   call-place gates, sell-kind's line for a product of another kind, and
- *   New call with its time zone step (productsTable.newCall, sheet.call).
+ *   New call with its price and time zone step (productsTable.newCall, sheet.call).
  * - Not on a board, added for emails to buyers (#279): the buy page's box
  *   (BUYER_SELLING_WORDS.checkout.news).
  * - Not on a board, added for a new Seller terms or fee version (#198):
@@ -877,23 +877,30 @@ export const CREATOR_SELLING_WORDS = {
       newShippedTitle: 'New shipped product',
       newCallTitle: 'New call',
       /**
-       * The first step of a new call (#369): its name and the time zone its
-       * hours are in, which the creator picks themselves.
+       * The first step of a new call (#369): its name, its price and the time
+       * zone its hours are in, which the creator picks themselves.
        */
       call: {
-        lead: 'A call or session buyers book by picking a time. Name it and choose your time zone; next you set its hours, price and where you meet.',
+        lead: 'A call or session buyers book by picking a time. Name it, set its price and choose your time zone; next you set its hours and where you meet.',
         name: 'Name',
         nameHint: 'What buyers read, like “Portfolio review”.',
         nameProblem: 'Give it a name.',
+        /** The price (#369): Buildbase saves no call without one. */
+        price: (currency: string) => `Price in ${currency}`,
+        priceHint: 'What a buyer pays for one call. You can change it next.',
+        priceFree: 'Type 0 for a free call.',
+        priceProblem: 'Type the price as a number.',
+        priceNotFree: 'Type a price above 0.',
         zone: 'Your time zone',
         zoneHint: 'Your hours are in this time zone. Buyers see theirs.',
         zoneChoose: 'Choose your time zone',
         zoneProblem: 'Choose the time zone your hours are in.',
         takeZone: (zone: string) => `Use ${zone}`,
         thisDevice: (zone: string) => `This device is set to ${zone}.`,
-        next: 'Next: hours and price',
+        next: 'Next: hours and place',
         saving: 'Making it…',
-        failed: 'Couldn’t make the call. Try again.',
+        /** Followed by Buildbase's own reason. */
+        failed: 'Couldn’t make the call.',
         /** What it starts with, said before it's made. */
         starts: (rules: string) =>
           `It starts as a draft: half an hour long, weekdays 9 to 5. ${rules} You can change all of it next.`,

@@ -27,7 +27,7 @@ import {
 } from '../../../e2e/stand-in-selling.mjs';
 import { CLAIMED_AGAIN_PROBLEMS, checkoutRefusal, readBuyItem } from './buy.ts';
 import { changeRefusal, readOrderCall } from './booking.ts';
-import { newCallTimes } from './calls.ts';
+import { newCallTimes, withCallPrice } from './calls.ts';
 import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
@@ -191,6 +191,44 @@ test('a shipped product (#349) keeps its sizes, and its rates and type read as B
     }),
     200
   );
+});
+
+test('a new call is refused without a price, and a draft with one (#369)', async () => {
+  const { workspaceId } = await shop();
+  const path = `/api/v1/public/workspaces/${workspaceId}/items`;
+  const prices: { id: string; currency: string; mode: string }[] = [
+    { id: 'usd', currency: 'usd', mode: 'fixed' },
+  ];
+  const variants = [{ id: 'one', prices, stock: { mode: 'none' }, data: {} }];
+  const create = (given: unknown) =>
+    call('POST', path, {
+      headers: session,
+      body: {
+        typeKey: 'call',
+        title: 'A call',
+        slug: 'a-call',
+        booking: newCallTimes('Europe/London'),
+        variants: given,
+      },
+    });
+  const refused = await create(variants);
+  fits('workspaces.items.create', refused, 422);
+  assert.equal(
+    (refused.body as { problems: { path: string }[] }).problems[0].path,
+    'variants.one.prices.usd'
+  );
+  for (const amount of [4200, 0]) {
+    const made = await create(withCallPrice(variants, amount));
+    fits('workspaces.items.create', made, 201);
+    const { _id, status } = made.body as { _id: string; status: string };
+    assert.equal(status, 'draft');
+    assert.equal((await getItem(_id)).status, 404, 'buyers can’t read a draft');
+    fits(
+      'workspaces.items.get',
+      await call('GET', `${path}/${_id}`, { headers: session }),
+      200
+    );
+  }
 });
 
 test('a call reads with its hours, zone and rules, and no stock count (#369)', async () => {
