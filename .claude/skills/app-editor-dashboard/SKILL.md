@@ -406,6 +406,9 @@ group. Plain text fields and long text type with `dir="auto"` (links,
 addresses and numbers don't), the rich text editor sets Tiptap's
 `textDirection: 'auto'`, and the live page's `<html>` gets `dir="rtl"`
 from `pageDirection` for a right-to-left language.
+The rich text editor calls Tiptap's `setEditable(…, false)`: without the
+`false` Tiptap fires `onUpdate`, and only opening a section saved it and
+marked the draft changed.
 
 Dialogs and toasts (app#841): `Dialog` is `Sheet`, 420 px in the middle
 (`wide` for 560), a bottom sheet on a phone; `side` is the 400 px sheet.
