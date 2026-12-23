@@ -252,7 +252,7 @@ deletes its rows. A buyer's erasure request is handled by hand for now, by
 deleting their row by order id, because Buildbase's guest erasure doesn't
 say which orders it erased.
 
-`service_orders` and `order_answers` (0069) keep what a buyer of custom work
+`service_orders` and `order_answers` (0081) keep what a buyer of custom work
 answered (#395), because Buildbase's guest checkout has no field for it.
 `service_orders` has the Buildbase order id, page, section, service and
 package names, the delivery time the buyer was told, and the token that
