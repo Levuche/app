@@ -376,7 +376,8 @@ function AddShipping({ workspaceId }: { workspaceId: string }) {
     <form
       action={action}
       noValidate
-      aria-label={title}
+      // Not the title alone: a page of the creator's own may have that name.
+      aria-label={`Add ${title}`}
       className={card}
       data-policy-shipping
     >

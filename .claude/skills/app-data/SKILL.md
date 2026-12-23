@@ -396,6 +396,10 @@ The checker Worker (`fonts-checker/src/worker.ts`) reads the same D1 and
 `CHECK_TRIES` failed container runs. Its Python is tested with `python3 -m
 unittest discover fonts-checker/container`. Doc: `docs/DEPLOY.md`,
 "Checking uploaded fonts".
+Its deploy bundles that `src/lib` code (and `@levuche/ui`), so a change to
+the font code reaches production uploads only once the **Font checker**
+workflow runs for production from `main` after the release: DEPLOY.md,
+"Redeploy the checker when the app's font code changes".
 
 Free catalogue fonts (#1134, #1136) are a separate thing: not uploads, no D1
 rows, not counted toward storage. `scripts/fonts/build.py` cuts the families
@@ -549,7 +553,10 @@ id AND workspace_id AND status != 'deleted'`, so another workspace's
   `dashboard` as a second guard. Agents never accept terms or press Put on
   sale.
 - `recordBuyerConsent` (the /buy side) is outside the store, keyed by order,
-  INSERT OR IGNORE: the first answer for an order stands.
+  INSERT OR IGNORE: the first answer for an order stands. Kinds are in
+  `BUYER_CONSENTS`; `seller-news` (#279, `selling/buyer-news.ts`) is the
+  buyer's tick for the seller's emails, asked only where `BUYER_EMAILS` is
+  `on` and never on a free claim. No tick, no email, ever.
 - Never store an IP address or a buyer's email, name or address. The
   country on a consent is two capital letters or NULL.
 - `tip_messages` (#361) is the one place a buyer's own words are kept:

@@ -79,6 +79,7 @@ export function BuyerPreview({
   feePercent,
   claim = false,
   ship,
+  news = false,
 }: {
   /** The selling section as the draft has it. */
   block: Pick<Block, 'id' | 'type' | 'props'>;
@@ -107,6 +108,8 @@ export function BuyerPreview({
   claim?: boolean;
   /** Something shipped (#400): the buy page's options, country and shipping. */
   ship?: ShipView;
+  /** Buyers are asked whether the seller may email them (#279). */
+  news?: boolean;
 }) {
   const buyPath = `/buy/${block.id}`;
   const shownPrice = claim ? BUYER_SELLING_WORDS.price.free : price;
@@ -150,6 +153,7 @@ export function BuyerPreview({
               ship={ship}
               shippingHref={policies.shipping}
               action={buyPath}
+              news={news}
               home={liveHref}
               theme={theme}
             />
