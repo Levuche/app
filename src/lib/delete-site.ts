@@ -71,6 +71,13 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM version_sales WHERE site_id = ?1').bind(id),
       // Fans' messages with tips (#361) aren't records: they go too.
       db.prepare('DELETE FROM tip_messages WHERE site_id = ?1').bind(id),
+      // Emails to buyers (#279) and who asked them to stop go too; the
+      // yeses are buyer_consents, which are records and stay.
+      db
+        .prepare('DELETE FROM buyer_email_recipients WHERE site_id = ?1')
+        .bind(id),
+      db.prepare('DELETE FROM buyer_emails WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM buyer_email_stops WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),

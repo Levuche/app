@@ -188,6 +188,11 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   `FILES` R2 binding (the app's picture bucket) on the sites Worker and
   logs `skipped: 'no-bucket'` without it. Don't export a non-class value
   from `worker.ts`: Cloudflare reads named exports as entrypoints.
+- Emails to buyers (#279, `src/lib/selling/buyer-email-run.ts`) have a
+  Cron Trigger of their own, every five minutes (`BUYER_EMAIL_CRON`): any
+  new cron goes in both `triggers` in `sites/wrangler.jsonc` and in
+  `scheduled`, or it runs the nightly job. Locally, run one with
+  `curl "localhost:<port>/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"`.
 - Renewal reminders (#590) run in the nightly `scheduled` job, not in a
   Buildbase workflow: workflows have no add-on trigger and a wait is
   cleared after 30 days. `sendDomainReminders`
