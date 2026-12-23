@@ -1719,7 +1719,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   with `perBuyerLimit: 1` after each create or save (`withFreeLimit`,
   `useSaveItem`; docs/SELLING.md, #1279); one made before gets it on its
   next Save. The table shows only loading rows before its first answer:
-  `TablePagination loading` hides "No products" under them (#1280). Selling > Orders shows a fan's
+  `TablePagination loading` hides "No products" under them (#1280), and a
+  list that hasn't started loading yet is a wait too (`productsWaiting`):
+  Buildbase's hooks aren't `loading` while their session loads. Selling > Orders shows a fan's
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.

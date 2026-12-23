@@ -13,7 +13,7 @@ import {
 } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import { OpenRow } from '@/components/data-table/open-row';
@@ -55,6 +55,7 @@ import {
   productKind,
   productRows,
   productsShown,
+  productsWaiting,
   soldByItem,
   soldSince,
 } from '@/lib/selling/product-rows';
@@ -259,7 +260,14 @@ export function ProductsTable({
   );
 
   // Before the first answer: loading rows only, no "No products" (#1280).
-  const firstLoad = loading && rows.length === 0;
+  const [started, setStarted] = useState(loading);
+  if (loading && !started) setStarted(true);
+  const firstLoad = productsWaiting({
+    loading,
+    started,
+    error,
+    count: rows.length,
+  });
 
   const footer = (
     <div className="flex flex-col gap-1">
@@ -300,7 +308,11 @@ export function ProductsTable({
             </TableRow>
           </TableHeader>
           {firstLoad ? (
-            <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            // In a body of its own: the server draws these rows, and a browser
+            // puts bare rows in one, which React then finds changed.
+            <TableBody>
+              <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            </TableBody>
           ) : (
             <TableBody>
               {error ? (

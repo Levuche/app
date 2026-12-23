@@ -518,7 +518,9 @@ What an agent may do:
   picker in Levuche), on a page whose selling is visible. `list_products`
   and `get_product` read the workspace's downloads and free downloads
   (`FILE_TYPES`, one list a type, newest first), drafts included, each
-  with its `kind` (`download` or `free_download`).
+  with its `kind` (`download` or `free_download`). A release's file count is
+  read from the `files` Buildbase answers with; it takes `fileIds` but never
+  gives them back (#1039).
   `save_product` creates an item as a draft (`workspaces.items.create`:
   one variant, no stock limit, a fixed price, a buyer-chosen one in cents
   or free, checked with `priceTerms` so a page can show it): of type
