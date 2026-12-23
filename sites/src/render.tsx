@@ -30,6 +30,12 @@ import {
   logoClasses,
 } from '../../src/components/levuche-logo';
 import { PolicyView } from '../../src/components/policy-view';
+import {
+  PROGRAM_PATH,
+  PROGRAM_TERMS_PATH,
+  PROGRAM_WORDS,
+  ProgramView,
+} from '../../src/components/program-view';
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
 import { legalLinks } from '../../src/lib/legal';
@@ -602,6 +608,7 @@ export const render: Renderer = {
     badge,
     example,
     affiliate,
+    program,
     preview,
   }) {
     const { title, description } = shareText(page, site.handle);
@@ -683,6 +690,7 @@ export const render: Renderer = {
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
               affiliate={affiliate}
+              program={program}
             />
           }
         />
@@ -702,6 +710,7 @@ export const render: Renderer = {
     look,
     badge,
     affiliate,
+    program,
     preview,
   }) {
     const home = snapshot.pages.find((one) => one.path === '');
@@ -742,6 +751,96 @@ export const render: Renderer = {
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
               affiliate={affiliate}
+              program={program}
+            />
+          }
+        />
+      ),
+    });
+  },
+  async program({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    noindex,
+    sharePicture,
+    policies,
+    look,
+    badge,
+    affiliate,
+    program,
+    programs,
+    joinHref,
+    termsHref,
+    terms,
+  }) {
+    // The terms read like one of the page's policies, with their version.
+    if (terms)
+      return render.policy({
+        site,
+        policy: {
+          policyId: PROGRAM_TERMS_PATH,
+          kind: 'terms',
+          title: PROGRAM_WORDS.termsTitle,
+          description: PROGRAM_WORDS.version(terms.version),
+          slug: PROGRAM_TERMS_PATH,
+          body: terms.body,
+          number: 1,
+          publishedAt: terms.effectiveAt,
+        },
+        snapshot,
+        inApp,
+        app,
+        website,
+        noindex,
+        sharePicture,
+        policies,
+        look,
+        badge,
+        affiliate,
+        program,
+      });
+    const home = snapshot.pages.find((one) => one.path === '');
+    const { title: siteName } = home
+      ? shareText(home, site.handle)
+      : { title: site.handle };
+    const design = readDesign(snapshot.theme);
+    return document({
+      title: `${PROGRAM_WORDS.link} | ${siteName}`,
+      description: PROGRAM_WORDS.lead,
+      url: program,
+      image: sharePicture,
+      imageAlt: siteName,
+      noindex,
+      inApp,
+      design,
+      look,
+      children: (
+        <ProgramView
+          programs={programs}
+          pageName={siteName}
+          home={`${site.base}/`}
+          joinHref={joinHref}
+          termsHref={termsHref}
+          theme={designTheme(design)}
+          badge={
+            badge ? (
+              <PageBadge app={app} handle={site.handle} affiliate={affiliate} />
+            ) : null
+          }
+          footer={
+            <SiteFooter
+              legal={snapshot.legal}
+              policies={policies}
+              base={site.base}
+              report={reportUrl(app, site.handle, PROGRAM_PATH)}
+              handle={site.handle}
+              website={website}
+              tagLinks={snapshot.settings?.tagLinks}
+              affiliate={affiliate}
+              program={program}
             />
           }
         />

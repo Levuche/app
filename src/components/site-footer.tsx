@@ -7,6 +7,7 @@ import {
   levucheLegal,
 } from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
+import { PROGRAM_PAGE_WORDS } from '@/lib/selling-copy';
 import {
   levucheLink,
   tagFooterLinks,
@@ -56,6 +57,7 @@ export function SiteFooter({
   website = site.websiteUrl,
   tagLinks = false,
   affiliate,
+  program,
 }: {
   /** The site's saved policy links (SiteSnapshot.legal). */
   legal: unknown;
@@ -87,6 +89,11 @@ export function SiteFooter({
    * Levuche's policies and Report this page never do.
    */
   affiliate?: string | null;
+  /**
+   * Where the page's own affiliate program is (app#1018), while one is
+   * open: a link after the page's policies.
+   */
+  program?: string | null;
 }) {
   const own = (href: string, slot: LevucheLinkSlot) =>
     handle
@@ -101,14 +108,17 @@ export function SiteFooter({
     <CreatorFooter
       {...footer}
       {...(footer.menu ? { menu: tag(footer.menu) } : {})}
-      links={tag(
-        footerPolicyLinks(
-          policies,
-          inPageLanguage(legalLinks(legal, isSafeHref), words),
-          base,
-          customLinks(legal, isSafeHref)
-        )
-      )}
+      links={[
+        ...tag(
+          footerPolicyLinks(
+            policies,
+            inPageLanguage(legalLinks(legal, isSafeHref), words),
+            base,
+            customLinks(legal, isSafeHref)
+          )
+        ),
+        ...(program ? [{ label: PROGRAM_PAGE_WORDS.link, href: program }] : []),
+      ]}
       credit={
         <span className="flex flex-wrap items-center gap-x-3">
           <a href={own(website, 'made_with')} className={small}>

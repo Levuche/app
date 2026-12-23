@@ -17,6 +17,11 @@ import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { forgetBuyReads } from './buy.ts';
 import { locate, movedTo } from './locate.ts';
+import { legalTextHash } from '../../src/lib/selling/seller-terms-text.ts';
+import {
+  keepOwnerPrograms,
+  type OwnerProgram,
+} from '../../src/lib/selling/owner-affiliates.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
 import { deviceClass, referrerHost, type StatsDataset } from './stats.ts';
 import {
@@ -70,13 +75,14 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     badge,
     example,
     affiliate,
+    program,
     preview,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
   buy({ site, view }) {
     renderer.drawn += 1;
@@ -89,6 +95,10 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
   policy({ site, policy, noindex, policies, badge, affiliate, preview }) {
     renderer.drawn += 1;
     return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${preview ? ' preview' : ''}`;
+  },
+  program({ site, noindex, programs, termsHref, joinHref, terms, program }) {
+    renderer.drawn += 1;
+    return `program ${site.handle} ${JSON.stringify({ at: program, programs, termsHref, join: programs?.map((one) => joinHref(one.id)), terms, noindex })} <a href="/buy/b1">Buy</a>`;
   },
   async share({ card }) {
     renderer.pictures += 1;
@@ -500,6 +510,7 @@ test('when answering fails, the visitor gets the error page', async () => {
     policy: () => '',
     buy: () => '',
     order: () => '',
+    program: () => '',
     share: async () => new ArrayBuffer(0),
     picture: async () => null,
     intro: () => '',
@@ -3394,6 +3405,185 @@ test("an affiliate's visit gets its own copy of a page, never kept (app#1024)", 
   const off = await at('https://fanpage.levuche.page/?ref=fan10', env);
   assert.ok(off.headers.get('ETag'));
   assert.doesNotMatch(await off.text(), /[?&;]ref=/);
+});
+
+const PROGRAM_ID = 'a1'.repeat(12);
+
+/** Buildbase's public answer for a program, and its Docs, made up. */
+function standInPrograms() {
+  const real = globalThis.fetch;
+  const asked: { path: string; auth: string | null }[] = [];
+  const now = {
+    program: (): { status: number; body: unknown } => ({
+      status: 200,
+      body: {
+        _id: PROGRAM_ID,
+        owner: { type: 'seller', sellerId: 's1' },
+        name: 'Fans',
+        description: null,
+        kind: 'percent',
+        percentBps: 2000,
+        fixedAmount: null,
+        currency: null,
+        holdDays: 30,
+        join: 'approval',
+        payoutMethods: ['transfer'],
+        active: true,
+        tiers: [],
+      },
+    }),
+    doc: '',
+  };
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    asked.push({
+      path: url.pathname,
+      auth: new Headers(init?.headers).get('Authorization'),
+    });
+    if (url.pathname === '/api/docs/path')
+      return Response.json({ content: now.doc });
+    const { status, body } = now.program();
+    return Response.json(body, { status });
+  }) as typeof fetch;
+  return { now, asked, restore: () => void (globalThis.fetch = real) };
+}
+
+test("a page's own affiliate program is public on its address (app#1018)", async () => {
+  const { site } = await liveSite('ws-program', 'program-page');
+  const bb = standInPrograms();
+  const body = '## What you earn\n\nA share of each sale.';
+  bb.now.doc = `---\nversion: 1.0\n---\n${body}`;
+  const versions = JSON.stringify([
+    {
+      version: '1.0',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      textHash: await legalTextHash(body),
+    },
+  ]);
+  const on: SitesEnv = {
+    ...buyEnv(),
+    OWNER_AFFILIATES: 'on',
+    FAN_TERMS_VERSIONS: versions,
+  } as SitesEnv;
+  const home = 'https://program-page.levuche.page';
+  const at = (path: string, worker = on, cache?: Cache) =>
+    serve(visitor(`${home}/${path}`), worker, renderer, cache);
+  const cache = memoryCache();
+  const keep = (over: Partial<OwnerProgram> = {}) =>
+    keepOwnerPrograms(env.DB, site.id, [
+      { id: PROGRAM_ID, name: 'Fans', active: true, open: true, ...over },
+    ]);
+  try {
+    // No program: no page, and no link to one.
+    assert.equal((await at('affiliates')).status, 404);
+    const before = await at('', on, cache);
+    assert.doesNotMatch(await before.text(), / program=/);
+
+    // One open: linked from the page at once, kept copy or not.
+    await keep();
+    const linked = await at('', on, cache);
+    assert.match(
+      await linked.text(),
+      new RegExp(` program=${home}/affiliates`)
+    );
+    assert.notEqual(linked.headers.get('ETag'), before.headers.get('ETag'));
+
+    const answer = await at('affiliates');
+    assert.equal(answer.status, 200);
+    assert.equal(answer.headers.get('Cache-Control'), 'no-store');
+    const html = await answer.text();
+    assert.match(html, /"pays":"20% of each sale"/);
+    assert.match(html, /"holdDays":30/);
+    assert.ok(html.includes(`"termsHref":"${home}/affiliates/terms"`));
+    assert.ok(html.includes(`/affiliates/join/${PROGRAM_ID}`));
+    // Asked as anyone would, without the org key.
+    assert.deepEqual(bb.asked.at(-1), {
+      path: `/api/v1/guest/org1/affiliate-programs/${PROGRAM_ID}`,
+      auth: null,
+    });
+    // An affiliate's visit keeps its code on the way back to the page.
+    assert.match(
+      await (await at('affiliates?ref=fan10')).text(),
+      /href="\/buy\/b1\?ref=FAN10"/
+    );
+    assert.match(
+      await (await at('sitemap.xml')).text(),
+      /program-page\.levuche\.page\/affiliates</
+    );
+
+    // The terms, as published; changed text is never shown.
+    const terms = await at('affiliates/terms');
+    assert.equal(terms.status, 200);
+    assert.match(await terms.text(), /"version":"1.0".*A share of each sale/);
+    bb.now.doc += ' More.';
+    const changed = await at('affiliates/terms');
+    assert.equal(changed.status, 503);
+    assert.doesNotMatch(await changed.text(), /More\./);
+
+    // Paused a moment ago, another owner's, or Buildbase down.
+    bb.now.program = () => ({ status: 404, body: { code: 'NOT_FOUND' } });
+    assert.equal((await at('affiliates')).status, 404);
+    const seller = { ...{ _id: PROGRAM_ID }, owner: { type: 'app' } };
+    bb.now.program = () => ({ status: 200, body: seller });
+    assert.equal((await at('affiliates')).status, 404);
+    bb.now.program = () => ({ status: 500, body: null });
+    const down = await at('affiliates');
+    assert.equal(down.status, 503);
+    assert.equal(down.headers.get('X-Robots-Tag'), 'noindex');
+    assert.match(await down.text(), /"programs":null/);
+    bb.now.program = () => {
+      throw new TypeError('fetch failed');
+    };
+    assert.equal((await at('affiliates')).status, 503);
+
+    // Off, or with no terms published: nothing, and Buildbase isn't asked.
+    const asked = bb.asked.length;
+    for (const worker of [
+      { ...on, OWNER_AFFILIATES: undefined },
+      { ...on, FAN_TERMS_VERSIONS: undefined },
+      { ...on, FAN_TERMS_VERSIONS: 'not a list' },
+      { ...on, FAN_TERMS_VERSIONS: undefined, SELLING_SKIP_AGREEMENTS: 'on' },
+    ] as SitesEnv[]) {
+      assert.equal((await at('affiliates', worker)).status, 404);
+      assert.equal((await at('affiliates/terms', worker)).status, 404);
+      assert.doesNotMatch(await (await at('', worker)).text(), / program=/);
+    }
+    assert.equal(bb.asked.length, asked);
+
+    // Closed to new people: the link goes.
+    await keep({ open: false });
+    assert.equal((await at('affiliates')).status, 404);
+    assert.doesNotMatch(await (await at('', on, cache)).text(), / program=/);
+  } finally {
+    bb.restore();
+  }
+});
+
+test("a creator's own policy at /affiliates stays there (app#1018)", async () => {
+  const { store, site } = await liveSite('ws-own-aff', 'own-affiliates');
+  await writtenPolicy('ws-own-aff', site.id, 'affiliates', 'My own words');
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  await keepOwnerPrograms(env.DB, site.id, [
+    { id: 'b2'.repeat(12), name: 'Fans', active: true, open: true },
+  ]);
+  const bb = standInPrograms();
+  try {
+    const answer = await serve(
+      visitor('https://own-affiliates.levuche.page/affiliates'),
+      {
+        ...buyEnv(),
+        OWNER_AFFILIATES: 'on',
+        SELLING_SKIP_AGREEMENTS: 'on',
+        BUILDBASE_ENVIRONMENT: 'dev',
+      } as SitesEnv,
+      renderer
+    );
+    assert.equal(answer.status, 200);
+    assert.match(await answer.text(), /^policy own-affiliates\/affiliates/);
+    assert.equal(bb.asked.length, 0);
+  } finally {
+    bb.restore();
+  }
 });
 
 test('a product in a list sells like a featured product: buy link, page and checkout', async () => {
