@@ -51,6 +51,7 @@ import {
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_LENGTH_SHOWN,
   PRODUCT_PRICE_SHOWN,
+  PRODUCT_SERVICE_SHOWN,
 } from '@/lib/selling/products';
 import { placesOn } from './arrange-board';
 import { SideBySide, type SideScreen } from './side-by-side';
@@ -189,6 +190,10 @@ export const EditorPreview = memo(function EditorPreview({
                   // A call's length beside it (#369).
                   ...(minutes
                     ? { [PRODUCT_LENGTH_SHOWN]: lengthWords(minutes) }
+                    : {}),
+                  // A service's packages, deposit and delivery time (#348).
+                  ...(item?.service
+                    ? { [PRODUCT_SERVICE_SHOWN]: item.service }
                     : {}),
                 },
               }

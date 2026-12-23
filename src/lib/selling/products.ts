@@ -6,9 +6,10 @@
  * only the item types it takes: Featured product and Product in a list
  * sell downloads at a fixed price or pay what you want (#188, #357), the
  * Tip jar sells tips, pay what you want only (#361), a Booking section
- * sells calls, at a fixed price or free (#369), and a Free download
- * gives away a free download, its own item type, priced free (#365). The price shown is the
- * item's, never typed (rule 2).
+ * sells calls, at a fixed price or free (#369), a Service section sells
+ * custom work at a fixed price (#348), and a Free download gives away a
+ * free download, its own item type, priced free (#365). The price shown is
+ * the item's, never typed (rule 2).
  *
  * Plain data and functions with only type imports (node's test runner
  * can't load ui's own code), so the editor's actions and the tests share
@@ -24,6 +25,7 @@ import {
   type PriceTerms,
   priceTerms,
 } from './price-terms.ts';
+import { SERVICE_TYPE, type ServiceTerms } from './services.ts';
 import { choicesOf, choicesText, isShipped, readChoices } from './shipped.ts';
 
 /** An id ui's cleanItemSell takes (system/sell.ts in @levuche/ui). */
@@ -62,6 +64,12 @@ export const PRODUCT_CURRENCY_SHOWN = 'productCurrencyShown';
 export const PRODUCT_LENGTH_SHOWN = 'productLengthShown';
 
 /**
+ * The picked service's packages, deposit and delivery time, drawn in for a
+ * Service section (#348). Never saved, like PRODUCT_PRICE_SHOWN.
+ */
+export const PRODUCT_SERVICE_SHOWN = 'productServiceShown';
+
+/**
  * The item types each selling section takes, by its type. A Free download
  * (`lead-magnet`, #365) gives away a `free-download`: its own Buildbase
  * type, priced free only and with no buyer-country list (the owner's call
@@ -81,6 +89,8 @@ export const SECTION_ITEM_TYPES: Readonly<
   'tip-jar': ['tip'],
   // A Booking section sells a call, booked by time (#369).
   'booking-card': [CALL_TYPE],
+  // A Service section sells custom work (#348).
+  'service-card': [SERVICE_TYPE],
 };
 
 /**
@@ -104,6 +114,7 @@ export const SECTION_PRICE_MODES: Readonly<
   'tip-jar': ['pwyw'],
   // A call may be free (#344, B-S7): the buyer still picks a time.
   'booking-card': ['fixed', 'free'],
+  'service-card': ['fixed'],
 };
 
 /** What a selling section takes: its item types and its price modes. */
@@ -154,6 +165,8 @@ export interface PageProduct {
   /** A call's times and one booking's slots (#369); none otherwise. */
   call?: CallTimes;
   bookingSlots?: number;
+  /** Custom work (#348): its packages, deposit, delivery and questions. */
+  service?: ServiceTerms;
 }
 
 /**
@@ -176,6 +189,8 @@ export function pageProduct(
   if (!types.includes(item.typeKey)) return null;
   // A call Buildbase has no times for can't be booked (#369).
   if (item.typeKey === CALL_TYPE && !item.call) return null;
+  // Custom work a page can't sell yet, such as one with no delivery time.
+  if (item.typeKey === SERVICE_TYPE && !item.service) return null;
   if (pickRefusal(item, modes)) return null;
   const buyerChooses = BUYER_CHOOSES_TYPES.has(item.typeKey);
   const takes = (one: LiveItem['variants'][number]['prices'][number]) => {
@@ -205,6 +220,7 @@ export function pageProduct(
         : {}),
       ...(item.call ? { call: item.call } : {}),
       ...(variant.bookingSlots ? { bookingSlots: variant.bookingSlots } : {}),
+      ...(item.service ? { service: item.service } : {}),
     };
     // Ids ui wouldn't take never reach a page.
     if (itemSellOf(productSell(product))) return product;
@@ -305,6 +321,7 @@ export const productItem = (
   typeKey: product.typeKey,
   seller: { type: 'workspace', id: workspaceId },
   ...(product.call ? { call: product.call } : {}),
+  ...(product.service ? { service: product.service } : {}),
   variants: [
     {
       id: product.variantId,

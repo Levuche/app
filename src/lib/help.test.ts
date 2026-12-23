@@ -446,6 +446,18 @@ test('every guide picture is there, at its size, and every one is used', () => {
     assert.ok(used.has(name), `public${PICTURE_PATH}${name} is in no guide`);
 });
 
+test('no screen carries the guides themselves, only their titles', () => {
+  // What the (app) layout hands the help panel is sent with every screen.
+  const layout = readFileSync(
+    new URL('../app/(app)/layout.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(layout, /guides=\{GUIDE_TITLES\}/);
+  assert.doesNotMatch(layout, /\bGUIDES\b|GUIDE_ENTRIES/);
+  const titles = guides.map(({ slug, title }) => ({ slug, title }));
+  assert.ok(JSON.stringify(titles).length < 3_000);
+});
+
 test('every link between guides goes to a guide and a heading that exist', () => {
   const bySlug = new Map(guides.map((guide) => [guide.slug, guide]));
   for (const guide of guides)

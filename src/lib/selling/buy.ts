@@ -27,6 +27,12 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import {
+  readService,
+  SERVICE_TYPE,
+  serviceOf,
+  type ServiceTerms,
+} from './services.ts';
 import { readShipItem, type ShipItem } from './ship-buy.ts';
 import { isShipped, readItemShipping, shippedVariant } from './shipped.ts';
 
@@ -62,6 +68,7 @@ export function previewSales(
     maximum?: number | null;
     choices?: string | null;
     minutes?: number;
+    service?: ServiceTerms;
   }
 > {
   return Object.fromEntries(
@@ -81,9 +88,16 @@ export function previewSales(
         ...(sale.choices ? { choices: sale.choices } : {}),
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
+        ...pinnedService(sale),
       },
     ])
   );
+}
+
+/** A service's confirmed packages, deposit and delivery time (#348). */
+export function pinnedService(sale: SaleCard): { service?: ServiceTerms } {
+  const service = serviceOf(sale);
+  return service ? { service } : {};
 }
 
 /** A section of a published page, as the version's snapshot keeps it. */
@@ -136,6 +150,11 @@ export interface BuyItem {
   ship: ShipItem | null;
   /** The seller's id in Buildbase, for its shipping rates; null when none. */
   sellerId: string | null;
+  /**
+   * Units left of each variant, null when not counted: for a service's
+   * packages (#395), any of which the buyer may pick.
+   */
+  stock: Readonly<Record<string, number | null>>;
 }
 
 /**
@@ -448,6 +467,8 @@ export function readBuyItem(
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
     // A call's times (#369), for its length, zone and rules.
     ...(callOf(body) ? { call: callOf(body) } : {}),
+    // Custom work (#348): compared with what its press confirmed.
+    ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     variants: variants.map((variant) => ({
       id: String(variant.id ?? ''),
       ...slotsOf(variant),
@@ -459,13 +480,16 @@ export function readBuyItem(
     })),
     ...(shipped ? { ships: readItemShipping(body) } : {}),
   };
-  const stock = variants.find((one) => one.id === variantId)?.stock;
-  const available =
+  const leftOf = ({ stock }: Record<string, unknown>) =>
     isRecord(stock) &&
     stock.mode !== 'unlimited' &&
     typeof stock.available === 'number'
       ? stock.available
       : null;
+  const stock = Object.fromEntries(
+    variants.map((one) => [String(one.id ?? ''), leftOf(one)])
+  );
+  const available = stock[variantId] ?? null;
   const countries = Array.isArray(body.buyerCountries)
     ? body.buyerCountries.filter(
         (one): one is string =>
@@ -485,7 +509,11 @@ export function readBuyItem(
         typeof body.refundPolicy === 'string' ? body.refundPolicy.trim() : '',
       buyerCountries: countries,
       available,
-      soldOut: !shipped && available !== null && available < 1,
+      // A service is sold out once every package is (#395).
+      soldOut: live.service
+        ? Object.values(stock).every((left) => left !== null && left < 1)
+        : !shipped && available !== null && available < 1,
+      stock,
       ship: shipped ? readShipItem(body) : null,
       sellerId:
         typeof seller.id === 'string' && /^[a-f0-9]{24}$/.test(seller.id)

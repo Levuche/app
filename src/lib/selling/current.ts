@@ -6,9 +6,10 @@
  * - A sale card's Put on sale press holds while the section sells the same
  *   thing at the same price: item, variant, price, amount, currency, type
  *   and, for pay what you want (#357), its mode, minimum, suggested amount
- *   and maximum, for a shipped product (#349) every size's price, and for a
- *   call (#369) its length. Nothing else makes it stale, a new terms or fee
- *   version included.
+ *   and maximum, for a shipped product (#349) every size's price, for a
+ *   call (#369) its length, and for custom work (#348) its packages,
+ *   deposit, delivery time and questions. Nothing else makes it stale, a
+ *   new terms or fee version included.
  * - The page's Seller terms hold while the version in effect is the one
  *   accepted, with the same text.
  */
@@ -45,6 +46,12 @@ export interface SaleCard {
    * Null or left out for anything not booked by time.
    */
   minutes?: number | null;
+  /**
+   * Custom work (#348): its packages, deposit, delivery time and questions
+   * as one text (services.ts serviceText). Null or left out for anything
+   * else.
+   */
+  service?: string | null;
 }
 
 /** The keys a press is held to, and nothing else. */
@@ -61,6 +68,7 @@ export const CARD_KEYS = [
   'maximum',
   'choices',
   'minutes',
+  'service',
 ] as const satisfies readonly (keyof SaleCard)[];
 
 /**
@@ -93,7 +101,8 @@ const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
           key === 'suggested' ||
           key === 'maximum' ||
           key === 'choices' ||
-          key === 'minutes'
+          key === 'minutes' ||
+          key === 'service'
         ? (card[key] ?? null)
         : card[key];
 
@@ -141,6 +150,19 @@ export const onlyLengthChanged = (
   Boolean(card && section) &&
   !cardCurrent(card, section) &&
   cardCurrent({ ...card!, minutes: null }, { ...section!, minutes: null });
+
+/**
+ * Whether only a service's packages, deposit, delivery time or questions
+ * changed since the press (#348): its own price is the same, so the line
+ * says the details changed, not the price.
+ */
+export const onlyServiceChanged = (
+  card: SaleCard | null | undefined,
+  section: SaleCard | null | undefined
+): boolean =>
+  Boolean(card && section) &&
+  !cardCurrent(card, section) &&
+  cardCurrent({ ...card!, service: null }, { ...section!, service: null });
 
 /** One published version of an agreement, as levuche.com publishes it. */
 export interface AgreementVersion {

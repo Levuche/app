@@ -16,6 +16,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { RESTORE_DAYS } from './db.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
+import { serviceFileKey } from './selling/service-progress.ts';
 
 /** How many sites one call removes, so a page load never waits long. */
 export const PURGE_BATCH = 5;
@@ -49,12 +50,21 @@ export async function purgeDeletedSites(
       .prepare('SELECT id FROM site_fonts WHERE site_id = ?1')
       .bind(id)
       .all<{ id: string }>();
+    // Files creators delivered for custom work (#395).
+    const { results: work } = await db
+      .prepare(
+        `SELECT file_id AS id FROM service_orders
+         WHERE site_id = ?1 AND file_id IS NOT NULL`
+      )
+      .bind(id)
+      .all<{ id: string }>();
     // The bytes first: if this stops halfway, the rows are still there to
     // find them by next time.
-    if (files.length || fonts.length)
+    if (files.length || fonts.length || work.length)
       await bucket.delete([
         ...files.map((file) => fileKey(file.id)),
         ...fonts.map((font) => fontKey(font.id)),
+        ...work.map((file) => serviceFileKey(file.id)),
       ]);
     const pages = 'SELECT id FROM pages WHERE site_id = ?1';
     await db.batch([
@@ -71,6 +81,9 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM version_sales WHERE site_id = ?1').bind(id),
       // Fans' messages with tips (#361) aren't records: they go too.
       db.prepare('DELETE FROM tip_messages WHERE site_id = ?1').bind(id),
+      // A service's orders take their answers with them (#395).
+      db.prepare('DELETE FROM order_answers WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM service_orders WHERE site_id = ?1').bind(id),
       // Emails to buyers (#279) and who asked them to stop go too; the
       // yeses are buyer_consents, which are records and stay.
       db

@@ -1,0 +1,426 @@
+// Custom work on a live page (#348), against a local D1 with the app's real
+// migrations and a stand-in renderer that answers with what it was given.
+// Every price and name here is made up. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import '../../src/test/load-ui.ts';
+import type { D1Database } from '@cloudflare/workers-types';
+import { getPlatformProxy } from 'wrangler';
+import { siteStore } from '../../src/lib/db.ts';
+import {
+  serviceText,
+  type ServiceTerms,
+} from '../../src/lib/selling/services.ts';
+import { starterBlocks } from '../../src/lib/starter.ts';
+import { migratedD1 } from '../../src/test/d1.ts';
+import { type Renderer, serve, type SitesEnv } from './serve.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'levuche-services-'));
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+let env: SitesEnv;
+
+const ITEM_ID = '64b0000000000000000000a1';
+const TERMS: ServiceTerms = {
+  days: 7,
+  tiers: [
+    {
+      variantId: 'small',
+      priceId: 'p1',
+      name: 'Small',
+      amount: 4000,
+      depositBps: 5000,
+    },
+    {
+      variantId: 'large',
+      priceId: 'p2',
+      name: 'Large',
+      amount: 9000,
+      depositBps: 5000,
+    },
+  ],
+  questions: [
+    {
+      key: 'brief',
+      label: 'What do you need?',
+      kind: 'longText',
+      required: true,
+    },
+  ],
+};
+
+before(async () => {
+  migratedD1(dir);
+  proxy = await getPlatformProxy<{ DB: D1Database }>({
+    persist: { path: join(dir, 'v3') },
+  });
+  env = {
+    DB: proxy.env.DB,
+    BUILD_ID: 'test',
+    SELLING: 'on',
+    BUILDBASE_API_TOKEN: 'org1:secret',
+    BUILDBASE_SERVER_URL: 'https://bb.test',
+    CHECKOUT_HOSTS: 'checkout.stripe.com',
+    BUY_ITEM_CACHE_SECONDS: '0',
+  };
+  await env.DB.prepare(
+    `UPDATE ops_flags SET value = 1 WHERE name = 'selling'`
+  ).run();
+});
+
+after(async () => {
+  await proxy?.dispose();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** What a page was drawn with, as JSON. */
+const renderer = {
+  page: ({ sales }: { sales?: unknown }) => JSON.stringify({ sales }),
+  buy: ({ view }: { view: unknown }) => JSON.stringify(view),
+  missing: ({ why }: { why: string }) => JSON.stringify({ missing: why }),
+} as unknown as Renderer;
+
+/** A live page with a Service on sale at `terms`. */
+async function serviceSite(handle: string, terms = TERMS) {
+  const store = siteStore(env.DB, { workspaceId: `ws-${handle}` });
+  const site = await store.create(handle, [
+    ...starterBlocks(handle),
+    {
+      type: 'service-card',
+      props: {
+        title: 'A made-up portrait',
+        sell: { itemId: ITEM_ID, variantId: 'small', priceId: 'p1' },
+      },
+    },
+  ]);
+  assert.ok(site);
+  const row = await env.DB.prepare(
+    `SELECT b.id FROM blocks b JOIN pages p ON p.id = b.page_id
+     WHERE p.site_id = ?1 AND b.type = 'service-card'`
+  )
+    .bind(site.id)
+    .first<{ id: string }>();
+  assert.ok(row);
+  const confirmation = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, service)
+       VALUES (?1, ?2, ?3, ?4, 'small', 'p1', 4000, 'usd', 'service',
+       ?5, 't1', 'user-1', ?6)`
+    ).bind(
+      confirmation,
+      site.id,
+      row.id,
+      ITEM_ID,
+      'a'.repeat(64),
+      serviceText(terms)
+    ),
+    env.DB.prepare(
+      'UPDATE sites SET selling_allowed = 1, legal = ?2 WHERE id = ?1'
+    ).bind(
+      site.id,
+      JSON.stringify({
+        terms: 'https://sam.example/terms',
+        refund: 'https://sam.example/refund',
+      })
+    ),
+  ]);
+  assert.equal(
+    await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
+    1
+  );
+  return { site, blockId: row.id };
+}
+
+const drawn = async (response: Response) =>
+  JSON.parse(await response.text()) as Record<string, unknown>;
+
+test('the live page draws a service as its press confirmed it', async () => {
+  const { blockId } = await serviceSite('service-live');
+  const page = await drawn(
+    await serve(
+      new Request('https://service-live.levuche.page/'),
+      env,
+      renderer
+    )
+  );
+  assert.deepEqual((page.sales as Record<string, unknown>)[blockId], {
+    amount: 4000,
+    currency: 'usd',
+    buyHref: `/buy/${blockId}`,
+    service: TERMS,
+  });
+});
+
+/** Buildbase as the buy page asks it: what it answers, and every call. */
+function standIn() {
+  const calls: { path: string; body: Record<string, unknown> | null }[] = [];
+  const now = {
+    days: TERMS.days,
+    stock: { small: 3, large: 3 } as Record<string, number>,
+    orderId: '64b0000000000000000000f1',
+    status: 200,
+  };
+  const real = globalThis.fetch;
+  const json = (status: number, value: unknown) =>
+    new Response(JSON.stringify(value), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    calls.push({
+      path: url.pathname,
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    if (url.pathname === '/api/v1/public/token/exchange')
+      return json(200, { sessionId: 's1', expiresIn: 3600 });
+    if (url.pathname === `/api/v1/public/items/${ITEM_ID}`)
+      return json(200, {
+        _id: ITEM_ID,
+        title: 'A made-up portrait',
+        typeKey: 'service',
+        status: 'published',
+        seller: {
+          subject: { type: 'workspace', id: 'ws' },
+          displayName: 'Sam',
+        },
+        data: { delivery_days: now.days },
+        variants: TERMS.tiers.map((tier) => ({
+          id: tier.variantId,
+          label: tier.name,
+          prices: [
+            {
+              id: tier.priceId,
+              currency: 'usd',
+              mode: 'fixed',
+              amount: tier.amount,
+              deposit: { percentBps: tier.depositBps },
+            },
+          ],
+          stock: { mode: 'counted', available: now.stock[tier.variantId] },
+          data: {},
+        })),
+        questions: [
+          {
+            slug: 'brief',
+            title: 'What do you need?',
+            type: 'text',
+            required: true,
+          },
+        ],
+      });
+    return now.status === 200
+      ? json(200, {
+          order: { _id: now.orderId },
+          url: 'https://checkout.stripe.com/c/pay/cs_test_1',
+          token: 'made-up-order-token',
+        })
+      : json(now.status, { code: 'OUT_OF_STOCK' });
+  }) as typeof fetch;
+  return {
+    calls,
+    now,
+    checkouts: () => calls.filter((one) => one.path.endsWith('/checkout')),
+    restore: () => {
+      globalThis.fetch = real;
+    },
+  };
+}
+
+const visit = (address: string, init: RequestInit = {}) => {
+  const request = new Request(address, init);
+  Object.defineProperty(request, 'cf', { value: { country: 'US' } });
+  return serve(request, env, renderer);
+};
+const press = (address: string, fields: Record<string, string>) =>
+  visit(address, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Origin: new URL(address).origin,
+      'CF-Connecting-IP': '203.0.113.9',
+    },
+    body: new URLSearchParams(fields).toString(),
+  });
+const BUYER = { name: 'Asha', email: 'asha@example.com' };
+const kept = async (siteId: string) => ({
+  orders: (
+    await env.DB.prepare('SELECT * FROM service_orders WHERE site_id = ?1')
+      .bind(siteId)
+      .all<Record<string, unknown>>()
+  ).results,
+  answers: (
+    await env.DB.prepare('SELECT * FROM order_answers WHERE site_id = ?1')
+      .bind(siteId)
+      .all<Record<string, unknown>>()
+  ).results,
+});
+
+test('the buy page asks for a package and the answers, at the confirmed terms', async () => {
+  const { blockId } = await serviceSite('service-buy');
+  const bb = standIn();
+  try {
+    const at = `https://service-buy.levuche.page/buy/${blockId}`;
+    const view = await drawn(await visit(at));
+    assert.equal(view.state, 'open');
+    assert.equal(view.priceLine, 'From $40');
+    const service = view.service as {
+      choices: { options: { name: string; price: string }[] };
+      questions: unknown[];
+      deliveryLine: string;
+    };
+    assert.deepEqual(
+      service.choices.options.map((one) => [one.name, one.price]),
+      [
+        ['Small', '$40'],
+        ['Large', '$90'],
+      ]
+    );
+    assert.deepEqual(service.questions, TERMS.questions);
+    assert.match(service.deliveryLine, /7 days/);
+
+    // The delivery time changed since the press: not on sale, no checkout.
+    bb.now.days = 9;
+    assert.equal((await drawn(await visit(at))).state, 'not-on-sale');
+    const late = await press(at, {
+      ...BUYER,
+      variant: 'small',
+      'q.brief': 'A cat',
+    });
+    assert.equal((await drawn(late)).state, 'not-on-sale');
+    assert.equal(bb.checkouts().length, 0);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a missing answer or package draws the form again and starts nothing', async () => {
+  const { site, blockId } = await serviceSite('service-again');
+  const bb = standIn();
+  try {
+    const at = `https://service-again.levuche.page/buy/${blockId}`;
+    const answer = await press(at, { ...BUYER, 'q.brief': ' ' });
+    assert.equal(answer.status, 422);
+    const view = await drawn(answer);
+    assert.deepEqual((view.invalid as Record<string, unknown>).service, {
+      variant: true,
+      answers: { brief: true },
+    });
+    assert.equal(bb.checkouts().length, 0);
+    assert.deepEqual(await kept(site.id), { orders: [], answers: [] });
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a press buys the picked package and keeps the answers by order', async () => {
+  const { site, blockId } = await serviceSite('service-press');
+  const bb = standIn();
+  const lines: string[] = [];
+  const { log, error } = console;
+  console.log = console.error = (...all: unknown[]) => {
+    lines.push(all.join(' '));
+  };
+  try {
+    const at = `https://service-press.levuche.page/buy/${blockId}`;
+    const sent = await press(at, {
+      ...BUYER,
+      variant: 'large',
+      'q.brief': 'A cat, asleep',
+      // Never read from the form.
+      amount: '1',
+      priceId: 'cheap',
+    });
+    assert.equal(sent.status, 303);
+    assert.equal(
+      sent.headers.get('Location'),
+      'https://checkout.stripe.com/c/pay/cs_test_1'
+    );
+    const [checkout] = bb.checkouts();
+    assert.equal(checkout.body?.variantId, 'large');
+    assert.equal(checkout.body?.priceId, 'p2');
+    // The whole price: the deposit is Buildbase's to take from it.
+    assert.equal(checkout.body?.amount, 9000);
+    // Buildbase refuses a field it doesn't know, so no answer goes there.
+    assert.doesNotMatch(JSON.stringify(checkout.body), /asleep/);
+
+    const { orders, answers } = await kept(site.id);
+    assert.equal(orders.length, 1);
+    assert.equal(orders[0].order_id, bb.now.orderId);
+    assert.equal(orders[0].package, 'Large');
+    assert.equal(orders[0].delivery_days, 7);
+    assert.equal(orders[0].order_token, 'made-up-order-token');
+    assert.deepEqual(
+      answers.map((one) => [one.question, one.answer]),
+      [['What do you need?', 'A cat, asleep']]
+    );
+    // Neither the buyer's name nor email is kept, and nothing is logged.
+    assert.doesNotMatch(JSON.stringify({ orders, answers }), /asha/i);
+    assert.doesNotMatch(lines.join('\n'), /asha|asleep|made-up-order-token/i);
+  } finally {
+    console.log = log;
+    console.error = error;
+    bb.restore();
+  }
+});
+
+test('a refused checkout keeps no answers', async () => {
+  const { site, blockId } = await serviceSite('service-refused');
+  const bb = standIn();
+  bb.now.status = 409;
+  try {
+    const answer = await press(
+      `https://service-refused.levuche.page/buy/${blockId}`,
+      { ...BUYER, variant: 'small', 'q.brief': 'A cat' }
+    );
+    assert.equal((await drawn(answer)).state, 'sold-out');
+    assert.deepEqual(await kept(site.id), { orders: [], answers: [] });
+  } finally {
+    bb.restore();
+  }
+});
+
+test('answers that can’t be kept stop the buyer before they pay', async () => {
+  const { site, blockId } = await serviceSite('service-lost');
+  const bb = standIn();
+  // Not an id Buildbase gives, so the row is refused.
+  bb.now.orderId = 'o1';
+  try {
+    const answer = await press(
+      `https://service-lost.levuche.page/buy/${blockId}`,
+      { ...BUYER, variant: 'small', 'q.brief': 'A cat' }
+    );
+    assert.equal(answer.status, 503);
+    assert.equal((await drawn(answer)).state, 'busy');
+    assert.deepEqual(await kept(site.id), { orders: [], answers: [] });
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a package with no spots left can’t be bought, and all of them gone is sold out', async () => {
+  const { blockId } = await serviceSite('service-spots');
+  const bb = standIn();
+  bb.now.stock = { small: 0, large: 2 };
+  try {
+    const at = `https://service-spots.levuche.page/buy/${blockId}`;
+    const fields = { ...BUYER, variant: 'small', 'q.brief': 'A cat' };
+    const answer = await press(at, fields);
+    assert.equal(answer.status, 409);
+    const view = await drawn(answer);
+    assert.equal(view.state, 'open');
+    assert.deepEqual((view.invalid as Record<string, unknown>).service, {
+      variant: true,
+    });
+    bb.now.stock = { small: 0, large: 0 };
+    assert.equal((await drawn(await visit(at))).state, 'sold-out');
+    assert.equal(bb.checkouts().length, 0);
+  } finally {
+    bb.restore();
+  }
+});

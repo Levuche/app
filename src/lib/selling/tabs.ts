@@ -12,6 +12,7 @@ export const SELLING_TABS = [
   'overview',
   'products',
   'orders',
+  'requests',
   'bookings',
   'emails',
   'affiliates',
@@ -46,7 +47,11 @@ export function sellingTabPath(workspaceId: string, tab: SellingTab): string {
 
 /** The screen an address under /sites/<id>/selling is, or null. */
 export function sellingTabAt(pathname: string): SellingTab | null {
-  const match = /^\/sites\/[^/]+\/selling(?:\/([^/?#]+))?\/?$/.exec(pathname);
+  // One request has an address of its own, under Requests (#395).
+  const match =
+    /^\/sites\/[^/]+\/selling(?:\/([^/?#]+)(?:(?<=\/requests)\/[^/?#]+)?)?\/?$/.exec(
+      pathname
+    );
   if (!match) return null;
   return match[1] === undefined
     ? 'overview'

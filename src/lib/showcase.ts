@@ -166,6 +166,7 @@ const SELLING = new Set([
   'pack-row',
   'lead-magnet',
   'tip-jar',
+  'service-card',
 ]);
 const LEFT_OUT = new Set(['form-section', 'save-contact', 'message-card']);
 

@@ -366,6 +366,61 @@ test('a site’s last 7 days: totals, change, sources, links and short links', a
   assert.match(csv, /\nyour own visits,,1,,\n/);
 });
 
+test('Home’s card asks for its totals and three lists, not the whole report', async () => {
+  const fetcher = standInFetch([
+    point('2026-12-06', {}),
+    point('2026-12-06', { channel: 'self' }),
+    point('2026-11-29', {}),
+  ]);
+  const cfg = {
+    ...config([]),
+    fetch: fetcher as unknown as typeof fetch,
+  };
+  const lists = ['channel', 'link', 'short_link'] as const;
+  const answer = await readRecent(cfg, SITE, 7, NOW, lists);
+  assert.ok(answer.ok);
+  // The same totals and lists as the Stats tab reads, in 4 questions.
+  const whole = await readRecent(cfg, SITE, 7, NOW);
+  assert.ok(whole.ok);
+  assert.equal(answer.report.totals.views, 1);
+  assert.deepEqual(answer.report.totals, whole.report.totals);
+  assert.deepEqual(answer.report.channels, whole.report.channels);
+  assert.deepEqual(answer.report.links, whole.report.links);
+  assert.deepEqual(answer.report.shortLinks, whole.report.shortLinks);
+  const asked = fetcher.calls.filter((c) =>
+    c.url.endsWith('/analytics_engine/sql')
+  ).length;
+  assert.equal(asked, 4 + 12);
+});
+
+test('a question Cloudflare takes too long over is given up on', async () => {
+  const error = console.error;
+  console.error = () => undefined;
+  try {
+    const answer = await query(
+      {
+        token: 'slow',
+        accountId: 'b'.repeat(32),
+        dataset: 'levuche_page_stats',
+        timeoutMs: 20,
+        // Answers only when it is told to stop, as fetch does.
+        fetch: ((_url: string, init: RequestInit) =>
+          new Promise((_, reject) => {
+            const alive = setTimeout(() => undefined, 5_000);
+            init.signal!.addEventListener('abort', () => {
+              clearTimeout(alive);
+              reject(init.signal!.reason);
+            });
+          })) as unknown as typeof fetch,
+      },
+      'SELECT 1'
+    );
+    assert.deepEqual(answer, { ok: false, reason: 'failed' });
+  } finally {
+    console.error = error;
+  }
+});
+
 test('a CSV cell a spreadsheet would run is kept as text', async () => {
   const points = [
     point('2026-12-06', {

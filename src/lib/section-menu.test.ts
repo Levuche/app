@@ -230,6 +230,7 @@ test('selling sections show only for a page in the selling pilot, where they can
           c.type !== 'featured-pack' &&
           c.type !== 'pack-row' &&
           c.type !== 'tip-jar' &&
+          c.type !== 'service-card' &&
           !c.soon
       )
     );
@@ -264,6 +265,15 @@ test('selling sections show only for a page in the selling pilot, where they can
   assert.equal(jar.group, 'selling');
   assert.equal(canAdd(jar), true);
   assert.equal(sectionName('tip-jar'), 'Tip jar');
+  // And a Service (#348), which sells custom work.
+  const service = sectionChoices(selling).find(
+    (c) => c.type === 'service-card'
+  );
+  assert.ok(service);
+  assert.equal(service.label, 'Service');
+  assert.equal(service.group, 'selling');
+  assert.equal(canAdd(service), true);
+  assert.equal(sectionName('service-card'), 'Service');
   assert.equal(sectionName('featured-pack'), 'Featured product');
   assert.ok(SELLING_CHOICES.every((c) => !c.soon && canAdd(c)));
   assert.ok(shownGroups(selling).some((g) => g.id === 'selling'));

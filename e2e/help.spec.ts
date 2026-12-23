@@ -279,6 +279,50 @@ test.describe('from the app', () => {
     ).toHaveAttribute('href', '/help/policies');
   });
 
+  test('the guides come when Help opens, not with every screen', async ({
+    page,
+  }) => {
+    await signIn(page);
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/help/guides.json'))
+        asked.push(request.url());
+    });
+    const response = await page.goto('/new');
+    // Words from inside a guide, which the screen itself never says.
+    expect(await response?.text()).not.toContain('If something goes wrong');
+    const link = page.getByRole('link', { name: 'Help: Your pages' });
+    await expect(link).toBeVisible();
+    expect(asked).toEqual([]);
+    await link.click();
+    await expect(
+      panel(page).getByRole('article', { name: 'Your pages' })
+    ).toBeVisible();
+    await panel(page).getByRole('button', { name: 'All guides' }).click();
+    await expect(panel(page).locator('[data-help-guides] > li')).toHaveCount(
+      GUIDES.length
+    );
+    expect(asked).toHaveLength(1);
+  });
+
+  test('says when the guides didn’t load, and tries again', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route('**/help/guides.json', (route) => route.abort());
+    await page.goto('/new');
+    await page.getByRole('link', { name: 'Help: Your pages' }).click();
+    await expect(panel(page).getByRole('alert')).toContainText(
+      'The guides didn’t load.'
+    );
+    await expectNoA11yViolations(page);
+    await page.unroute('**/help/guides.json');
+    await panel(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(
+      panel(page).getByRole('article', { name: 'Your pages' })
+    ).toBeVisible();
+  });
+
   test('beside the screen on a computer, over it on a phone', async ({
     page,
   }) => {

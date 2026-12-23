@@ -159,7 +159,11 @@ test('a creator sees where visitors came from and what they pressed', async ({
 
   // Home's card: the last 7 days at a glance.
   await page.goto(`${APP}/sites/${id}`);
-  const summary = page.locator('[data-stats-summary]');
+  // The one on the screen: the card comes in after the rest of Home, and for
+  // a moment React keeps the hidden copy it came in.
+  const summary = page
+    .locator('[data-stats-summary]')
+    .filter({ visible: true });
   await expect(summary.locator('[data-stat="views"] dd')).toHaveText('8');
   await expect(summary.locator('[data-stat="clicks"] dd')).toHaveText('6');
   await expect(summary.locator('[data-stat="rate"] dd')).toHaveText('75%');
@@ -270,7 +274,9 @@ test('a new page says how to get visits; 12 months come from the daily totals', 
   const { id } = await livePage(page, request, 'Quiet page');
   await page.goto(`${APP}/sites/${id}`);
   await expect(
-    page.locator('[data-stats-summary] [data-stats-empty]')
+    page.locator('[data-stats-summary] [data-stats-empty]').filter({
+      visible: true,
+    })
   ).toBeVisible();
 
   await page.goto(`${APP}/sites/${id}/stats`);
