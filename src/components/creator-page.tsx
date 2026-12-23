@@ -95,7 +95,20 @@ export function CreatorPage({
    */
   title?: string | null;
 }) {
-  const toTop = <BackToTop targetId={PAGE_TOP_ID} />;
+  const toTop = preview ? null : <BackToTop targetId={PAGE_TOP_ID} />;
+  // The menu and name go in beside these without a place of their own, so a
+  // page with neither keeps the ids React numbers by place, and its HTML.
+  const sections =
+    frame === 'column' ? (
+      <OneColumn blocks={blocks} preview={preview} />
+    ) : (
+      <BesideGrid
+        blocks={blocks}
+        layouts={layouts}
+        preview={preview}
+        rows={theme?.rows === 'even' ? 'even' : 'auto'}
+      />
+    );
   return (
     <CreatorTheme
       theme={theme}
@@ -109,17 +122,14 @@ export function CreatorPage({
         menu && 'max-sm:pb-24 sm:[&_[data-grid-block]]:top-26'
       )}
     >
-      {menu ? <SiteMenu {...menu} /> : null}
-      {title ? <h1 className="sr-only">{title}</h1> : null}
-      {frame === 'column' ? (
-        <OneColumn blocks={blocks} preview={preview} />
+      {menu || title ? (
+        <>
+          {menu ? <SiteMenu {...menu} /> : null}
+          {title ? <h1 className="sr-only">{title}</h1> : null}
+          {sections}
+        </>
       ) : (
-        <BesideGrid
-          blocks={blocks}
-          layouts={layouts}
-          preview={preview}
-          rows={theme?.rows === 'even' ? 'even' : 'auto'}
-        />
+        sections
       )}
       {footer ? (
         <div
@@ -141,9 +151,11 @@ export function CreatorPage({
         </div>
       ) : null}
       {overlays}
-      {menu ? <SiteMenuSheet {...menu} /> : null}
-      {preview ? null : menu ? (
-        <div className="contents max-sm:*:bottom-22">{toTop}</div>
+      {menu ? (
+        <>
+          <SiteMenuSheet {...menu} />
+          <div className="contents max-sm:*:bottom-22">{toTop}</div>
+        </>
       ) : (
         toTop
       )}
