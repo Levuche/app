@@ -108,7 +108,7 @@ test('a tap that changes the page changes the preview too, with a way to start o
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Tap to change');
   // The name shows until "baker" is on, as a creator sets in the editor.
-  sql(
+  d1(
     `UPDATE blocks SET props = json_set(props, '$.showWhen', json('{"state":"baker","show":"before"}'))
      WHERE type = 'creator-header' AND page_id IN (
        SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id
