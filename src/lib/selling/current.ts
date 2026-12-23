@@ -6,8 +6,9 @@
  * - A sale card's Put on sale press holds while the section sells the same
  *   thing at the same price: item, variant, price, amount, currency, type
  *   and, for pay what you want (#357), its mode, minimum, suggested amount
- *   and maximum, and for a call (#369) its length. Nothing else makes it stale, a new terms or fee version
- *   included.
+ *   and maximum, for a shipped product (#349) every size's price, and for a
+ *   call (#369) its length. Nothing else makes it stale, a new terms or fee
+ *   version included.
  * - The page's Seller terms hold while the version in effect is the one
  *   accepted, with the same text.
  */
@@ -32,6 +33,13 @@ export interface SaleCard {
   suggested?: number | null;
   maximum?: number | null;
   /**
+   * A shipped product (#349): every price it sells at, one for each size
+   * or colour, as shipped.ts's choicesText writes them. The card shows
+   * their range, so a change to any of them asks for a new press. Null or
+   * left out for anything not shipped.
+   */
+  choices?: string | null;
+  /**
    * How long one booking lasts, in minutes, for a call (#369): the card
    * shows it, so a new length asks for a new press, as a new price does.
    * Null or left out for anything not booked by time.
@@ -51,6 +59,7 @@ export const CARD_KEYS = [
   'minimum',
   'suggested',
   'maximum',
+  'choices',
   'minutes',
 ] as const satisfies readonly (keyof SaleCard)[];
 
@@ -83,6 +92,7 @@ const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
       : key === 'minimum' ||
           key === 'suggested' ||
           key === 'maximum' ||
+          key === 'choices' ||
           key === 'minutes'
         ? (card[key] ?? null)
         : card[key];

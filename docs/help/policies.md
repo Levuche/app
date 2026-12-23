@@ -26,9 +26,13 @@ written one; your page shows your link until the written one is on it.
 ## Add another page
 
 Under **Other pages**, **Add another page** works the same way for
-anything else, like "Shipping and returns" or "House rules". Type its
+anything else, like "House rules". Type its
 title, then paste the link to yours and choose **Use my link**, or choose
 **Write one here**.
+
+A page that sells something it ships needs a **Shipping and returns
+policy**, which has a card of its own under **Other pages**: say when you
+post orders, where to, and who pays to send something back.
 
 A new policy is a starting point, not legal advice. You're responsible for
 what it says, so check it fits what you do and where you and your visitors

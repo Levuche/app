@@ -19,5 +19,6 @@ export const SELLING_HELP: Record<
   bank: { guide: 'selling', place: 'payouts' },
   details: { guide: 'selling', place: 'seller-details' },
   tax: { guide: 'selling-tax' },
+  shipping: { guide: 'selling', place: 'products-you-ship' },
   setup: { guide: 'selling', place: 'before-your-page-can-sell' },
 };
