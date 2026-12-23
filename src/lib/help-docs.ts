@@ -21,6 +21,34 @@ export const DOCS_FOLDER = { name: 'Guides', slug: 'guides' } as const;
 export const SYNCED_TAG = { title: 'Synced', slug: 'synced' } as const;
 
 /**
+ * Whether a doc is one the copy made, so it may update it.
+ *
+ * Buildbase saves the `synced` tag on a doc but leaves it out of the doc's
+ * `tags` when the doc is read (seen 23 Dec 2026, in dev and production:
+ * every guide read back with `tags: []`, while a list filtered by the tag
+ * returned all of them). Going by `tags` alone, the copy took each guide
+ * for one written by hand and never updated it. So the docs that carry
+ * the tag are asked for by a filter (`syncedIds`), and `tags` still counts
+ * where Buildbase does return it.
+ */
+export function isSynced(
+  row: { _id?: unknown; id?: unknown; tags?: unknown },
+  tagId: string | null,
+  syncedIds: ReadonlySet<string>
+): boolean {
+  if (!tagId) return false;
+  const idOf = (value: unknown): string =>
+    value && typeof value === 'object'
+      ? String(
+          (value as { _id?: unknown; id?: unknown })._id ??
+            (value as { id?: unknown }).id
+        )
+      : String(value ?? '');
+  if (syncedIds.has(idOf(row))) return true;
+  return Array.isArray(row.tags) && row.tags.map(idOf).includes(tagId);
+}
+
+/**
  * The guide slugs in `SOURCES` order, read from the text of
  * src/lib/help-guides.ts (it imports `.md` files, which only the Next.js
  * build can load). help-docs.test.ts checks this against the file.
