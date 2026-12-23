@@ -7,6 +7,7 @@ import {
   guideDoc,
   guideOrder,
   guidesToSync,
+  isSynced,
   pictureAssetName,
   picturesIn,
   sameContent,
@@ -127,4 +128,23 @@ test('a picture asset name changes with the file', () => {
     pictureAssetName('site-list.png', 'a1b2c3d4e5f6a7b8'),
     'help-site-list-a1b2c3d4e5f6.png'
   );
+});
+
+test('a doc the copy made is known by the tag filter, not only its tags', () => {
+  // Buildbase reads a tagged guide back with `tags: []` (23 Dec 2026), so
+  // every guide was skipped as written by hand and never updated.
+  const tag = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const made = { _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', tags: [] };
+  const byHand = { _id: 'cccccccccccccccccccccccc', tags: [] };
+  const tagged = new Set([made._id]);
+  assert.equal(isSynced(made, tag, tagged), true);
+  assert.equal(isSynced(byHand, tag, tagged), false);
+  // Where the tag does come back, as an id or as the tag itself, it counts.
+  assert.equal(isSynced({ ...byHand, tags: [tag] }, tag, new Set()), true);
+  assert.equal(
+    isSynced({ ...byHand, tags: [{ _id: tag }] }, tag, new Set()),
+    true
+  );
+  // No tag yet (a dry run before the first write): nothing is the copy's.
+  assert.equal(isSynced(made, null, tagged), false);
 });
