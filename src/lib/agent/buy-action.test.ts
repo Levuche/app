@@ -17,6 +17,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
 import type { Actor } from '../ops/access.ts';
+import { pageStore } from '../page-store.ts';
 import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-buy-action-'));
@@ -33,6 +34,9 @@ const EDITING = '5'.repeat(24);
 const GROWTH = '6'.repeat(24);
 /** Buildbase sent no entitlement it composed: packs can't be read. */
 const UNKNOWN = '7'.repeat(24);
+/** Several pages in the draft (#6): not bought, and bought with one page. */
+const SEVERAL = '8'.repeat(24);
+const SEVERAL_BOUGHT = '9'.repeat(24);
 
 const workspace = {
   get: async (id: string) =>
@@ -45,7 +49,10 @@ const workspace = {
           : {
               planSlug: null,
               standing: 'none',
-              features: { site: id === BOUGHT, 'pack-growth': id === GROWTH },
+              features: {
+                site: id === BOUGHT || id === SEVERAL_BOUGHT,
+                'pack-growth': id === GROWTH,
+              },
             },
     }) as unknown as IWorkspace,
   permissions: async (id: string) => ({
@@ -68,6 +75,16 @@ const addOns = {
         shape: 'lifetime',
         price: { amount: 900, currency: 'usd' },
         items: [{ itemSlug: 'site', itemKind: 'feature' }],
+      },
+      {
+        slug: 'several-pages',
+        purchasable: true,
+        shape: 'lifetime',
+        price: { amount: 2900, currency: 'usd' },
+        items: ['site', 'pages'].map((itemSlug) => ({
+          itemSlug,
+          itemKind: 'feature',
+        })),
       },
       ...['growth', 'media'].map((pack) => ({
         slug: `made-up-${pack}`,
@@ -107,6 +124,8 @@ before(async () => {
     [EDITING, 'cleoedits'],
     [GROWTH, 'cleogrows'],
     [UNKNOWN, 'cleounknown'],
+    [SEVERAL, 'cleoseveral'],
+    [SEVERAL_BOUGHT, 'cleomore'],
   ] as const)
     assert.ok(await siteStore(db, { workspaceId: id }).create(handle));
 });
@@ -153,6 +172,23 @@ test('buying needs its own permission and always waits for the creator', async (
   assert.deepEqual(purchases, []);
   for (const group of mod.requests.SETTABLE_GROUPS)
     await store.setMode('u1', group, 'ask');
+});
+
+test('a site with several pages asks for their price, bought or not (#6)', async () => {
+  for (const id of [SEVERAL, SEVERAL_BOUGHT]) {
+    const site = (await siteStore(db, { workspaceId: id }).current())!;
+    await pageStore(db, { workspaceId: id }).add(
+      site.id,
+      { title: 'Shop', path: 'shop' },
+      []
+    );
+    const answer = (await buy().execute(
+      { site_id: id, request_key: `buy-${id}` } as never,
+      ctx()
+    )) as Record<string, unknown>;
+    assert.equal(answer.status, 'waiting_for_creator');
+    assert.match(String(answer.summary), /with its 2 pages.*\$29, paid once/);
+  }
 });
 
 test('only an admin, of a page not yet bought, can', async () => {

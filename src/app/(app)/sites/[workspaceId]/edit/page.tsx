@@ -1,4 +1,5 @@
 import { teammatesAtWork } from '@/lib/saved-part';
+import type { IAddOnOffer } from '@buildbase/sdk';
 import type { Metadata } from 'next';
 import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
@@ -6,6 +7,7 @@ import { GuideLink } from '@/components/guide-link';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { TrackOnce } from '@/components/track-outcome';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
+import { addOnOffer, PAGES_FEATURE, priceWords } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
 import { agentsOn, buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
@@ -68,7 +70,8 @@ export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { page: wanted, block, tab, made } = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, can, paid, memberNames, packs, ownerName, guest } = access;
+  const { site, can, paid, pagesOwned, memberNames, packs, ownerName, guest } =
+    access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const pages = await store.pages(site.id);
@@ -86,8 +89,10 @@ export default async function EditPage({ params, searchParams }: Props) {
   const strip = pages.length > 1 || (canAddPages && can(SITE_EDIT));
   // Prices for the locks in Add a section (#196), only for packs the page
   // can still buy; none when what it owns can't be read (fail closed).
+  // Several pages' price too (#6), said before the first one is added.
+  const pagesToBuy = canAddPages && !site.showcaseFor && !pagesOwned;
   const pricesWanted =
-    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+    pagesToBuy || (packs.known && PACKS.some((pack) => !packs.owned.has(pack)));
   const [
     saved,
     layouts,
@@ -193,6 +198,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             taken={[...(takenPaths ?? [])]}
             canEdit={can(SITE_EDIT)}
             canAdd={canAddPages}
+            cost={pagesToBuy ? pagesCost(offers, paid) : null}
           />
         ) : null}
         {/* A new editor for each page: nothing of one stays in the next. */}
@@ -258,4 +264,11 @@ export default async function EditPage({ params, searchParams }: Props) {
       </main>
     </>
   );
+}
+
+/** What several pages cost, said where a page is added: free to build. */
+function pagesCost(offers: readonly IAddOnOffer[] | null, paid: boolean) {
+  const offer = offers ? addOnOffer(offers, PAGES_FEATURE, { paid }) : null;
+  const price = offer?.purchasable ? priceWords(offer) : null;
+  return `Adding pages is free. Going live with several ${price ? `costs ${price}` : 'takes buying them once'}, when you publish.`;
 }

@@ -6,6 +6,7 @@ import { expectCleanLayout } from './layout';
 import {
   APP,
   livePage,
+  MOCK,
   newCreator,
   newHandle,
   signInAs,
@@ -82,6 +83,10 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
   // An address that's taken or kept is refused before anything is saved.
   await strip(page).getByRole('button', { name: 'Add a page' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a page' });
+  // What it costs is said before anything is made.
+  await expect(dialog.locator('[data-pages-cost]')).toContainText(
+    'Adding pages is free. Going live with several costs $29, paid once'
+  );
   await dialog.getByLabel('Page address').fill('shop');
   await expect(dialog).toContainText(
     'Another page or policy has this address.'
@@ -115,6 +120,20 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
     .getByRole('link', { name: 'Look over and publish' })
     .click();
   await expect(page.locator('[data-what-changed]')).toContainText('Shop');
+  // Bought with one page: several are paid for once, before they go live.
+  const buy = page.locator('[data-buy]');
+  await expect(buy).toContainText('Buy your pages to publish them');
+  await expect(buy).toContainText('$29, paid once');
+  await expect(
+    page.getByRole('button', { name: 'Publish', exact: true })
+  ).toHaveCount(0);
+  await expectNoA11yViolations(page);
+  await pictures(page, testInfo, 'buy-pages');
+  await page.getByRole('button', { name: 'Buy for $29' }).click();
+  await expect(page.getByRole('heading', { name: 'Pay $29.00' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(page).toHaveURL(/\/publish\?done=paid$/);
+  await expect(buy).toHaveCount(0);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 2 is live.'
@@ -166,6 +185,9 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   const { id, handle } = await livePage(page, request, 'Lena Cole');
   const html = async (path = '') =>
     (await request.get(`${SITES}/${handle}${path}`)).text();
+  await request.post(`${MOCK}/e2e/paid`, {
+    data: { workspaceId: id, feature: 'pages' },
+  });
   // One page: no menu, and nothing of one in the page.
   expect(await html()).not.toContain('<header data-page-menu');
   await page.goto(`${APP}/sites/${id}/edit`);

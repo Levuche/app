@@ -520,8 +520,23 @@ production `/stop-emails/*` must stay open to everyone.
 Off until the owner turns it on, on dev first (#22). Set the plain variable
 `SITE_PAGES` to `on` on the app's Worker, in the dashboard. It only lets
 people add and copy pages; a site that has several already serves and edits
-them either way. Leave it off in production until Buildbase sells the add-on
-that pays for more pages and the app checks it, or every page bought gets ten.
+them either way.
+
+Going live with several takes the Buildbase feature `pages`, checked on
+every publish. In this order, dev then production:
+
+1. Deploy an app that knows the feature (`PAGES_FEATURE` in
+   `src/lib/billing.ts`). An older one takes any add-on that grants `site`
+   for one page's, so it could sell several pages from the one-page button,
+   or name their price on the intro.
+2. **Buildbase**, Billing > Add-ons: a lifetime add-on, bought once by a
+   workspace, granting **both** `site` and `pages`, at the price for several
+   pages. A site not bought yet gets both with it. One bought with a single
+   page gets the same add-on at the same price, unless there's another that
+   grants `pages` alone, which is offered first.
+3. Set `SITE_PAGES` to `on`.
+
+The one-page add-on stays as it is, granting `site` alone.
 
 ## Help guides on levuche.com
 

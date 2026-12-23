@@ -85,6 +85,7 @@ export function PageStrip({
   taken,
   canEdit,
   canAdd,
+  cost,
 }: {
   workspaceId: string;
   /** The site's address, as "levuche.page/sam". */
@@ -98,6 +99,8 @@ export function PageStrip({
   canEdit: boolean;
   /** Whether more pages may be added (sitePagesOn). */
   canAdd: boolean;
+  /** What several pages cost, or null when there's nothing to buy. */
+  cost: string | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -346,6 +349,7 @@ export function PageStrip({
           <AddForm
             key={`add-${opened}`}
             address={address}
+            cost={cost}
             taken={taken}
             busy={busy}
             failed={failed}
@@ -461,6 +465,7 @@ function NameFields({
 /** Adding a page: what kind it is, then its name and address. */
 function AddForm({
   address,
+  cost,
   taken,
   busy,
   failed,
@@ -470,6 +475,7 @@ function AddForm({
   taken: readonly string[];
   busy: boolean;
   failed: string;
+  cost: string | null;
   onAdd: (kind: PageKind, title: string, path: string) => void;
 }) {
   const used = new Set(taken);
@@ -523,6 +529,11 @@ function AddForm({
         onTitle={setTitle}
         onPath={setPath}
       />
+      {cost ? (
+        <p data-pages-cost className="text-app-small text-lv-text-2 m-0">
+          {cost}
+        </p>
+      ) : null}
       {failed ? <Banner tone="err" title={failed} /> : null}
       <DialogActions>
         <Button type="submit" look="primary" loading={busy}>

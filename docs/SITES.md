@@ -253,7 +253,10 @@ Access bypass for this one path on app-dev.
   who hold `workspace:billing:manage`) opens Buildbase's checkout and
   comes back to the publish page with `?done=paid` or `?done=not-paid`;
   editors are asked to get an admin to buy it. Building, editing and the
-  preview links stay free. Receipts are under "Payment and
+  preview links stay free. A draft with more than one page needs the
+  `pages` feature too (`mustBuyFor`, #6), so Publish offers that add-on
+  instead; without it, one page still goes live once the others are
+  removed. Receipts are under "Payment and
   receipts" in Settings, Buildbase's own subscription screen. The
   levuche.page Worker checks the same feature before serving a live site
   (#23).
