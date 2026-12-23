@@ -76,26 +76,6 @@ test('each link in a section gets a ping keyed by its block and its place', () =
   assert.ok(!JSON.stringify(links).includes('5551234567'));
 });
 
-test('the menu between pages has keys of its own, apart from the footer’s', () => {
-  const { html, links } = addPings(
-    '<header data-page-menu=""><a href="https://maya.levuche.page/">Maya</a><nav><a href="https://maya.levuche.page/shop">Shop</a></nav></header><div data-page-footer=""><a href="https://maya.levuche.page/privacy">Privacy</a></div>',
-    { version: 3, base: 'https://maya.levuche.page', blockTypes: {} }
-  );
-  assert.match(html, /ping="\/_c\/3\/menu\.1">Shop/);
-  assert.deepEqual(
-    Object.entries(links).map(([key, one]) => [
-      key,
-      one.blockType,
-      one.targetPath,
-    ]),
-    [
-      ['menu.0', 'menu', '/'],
-      ['menu.1', 'menu', '/shop'],
-      ['footer.policy.privacy', 'footer', '/privacy'],
-    ]
-  );
-});
-
 test('the column and beside frames give the same keys for the same blocks', () => {
   const a = addPings(column, { version: 3, base: BASE, blockTypes: types });
   const b = addPings(beside, { version: 3, base: BASE, blockTypes: types });

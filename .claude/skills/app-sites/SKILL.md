@@ -878,8 +878,8 @@ missing pages are Levuche's own: English and light.
   with the `base` that page is served at: a typed "/shop" breaks on the dev
   host and in previews.
 - `SiteMenu` is the bar and `SiteMenuSheet` the list under More, which comes
-  after the page so its h2 isn't above the page's h1. Both carry
-  `data-page-menu`, which `addPings` counts as `menu.<n>`.
+  after the page so its h2 isn't above the page's h1. Its presses aren't
+  pinged: the page they open is a view with the channel `internal`.
 - The bar is fixed at the bottom of a phone, so whatever else sits there
   moves up while there is a menu: the badge and Back to top in
   `CreatorPage`, the "Preview only" mark in `render.tsx`. A new thing fixed

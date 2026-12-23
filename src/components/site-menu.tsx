@@ -13,8 +13,8 @@ const MORE_ID = 'site-pages';
  * Shelf, the menu between a site's pages (#6): the names in a bar on top,
  * and on a phone at the bottom, by the thumb. Under each name is a fact
  * from the page itself (pageFact). Plain links and the browser's own
- * dialog, so it works on creator pages, which run no script; the sites
- * Worker counts its presses under `data-page-menu` (pings.ts).
+ * dialog, so it works on creator pages, which run no script. Its presses aren't
+ * pinged: the page it opens counts as a view from this site (`internal`).
  *
  * It sits inside CreatorTheme, first, and takes the page's own colours and
  * fonts: the page's on top, turned round at the bottom of a phone so it
@@ -114,41 +114,39 @@ export function SiteMenuSheet({ home, pages }: SiteMenuContent) {
   const words = visitorWords(usePageLocale());
   if (pages.length <= FEW) return null;
   return (
-    <div data-page-menu="">
-      <SiteOverlay
-        overlay={{
-          id: MORE_ID,
-          target: `#${MORE_ID}`,
-          kind: 'sheet',
-          title: words.menuPages,
-        }}
-      >
-        <ul className="m-0 flex list-none flex-col p-0 px-4 pb-6">
-          {[home, ...pages].map((page) => {
-            const fact = factWords(page, words);
-            return (
-              <li key={page.href} className="border-site-border border-t">
-                <a
-                  href={page.href}
-                  aria-current={page.current ? 'page' : undefined}
-                  className="text-site-text flex min-h-14 items-center justify-between gap-4 py-2 text-xl font-bold no-underline hover:underline aria-[current=page]:underline"
-                  style={{ fontFamily: 'var(--site-heading-font, inherit)' }}
-                >
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    {page.title}
-                  </span>{' '}
-                  {fact ? (
-                    <span className="text-site-text-2 shrink-0 text-sm font-normal">
-                      {fact}
-                    </span>
-                  ) : null}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </SiteOverlay>
-    </div>
+    <SiteOverlay
+      overlay={{
+        id: MORE_ID,
+        target: `#${MORE_ID}`,
+        kind: 'sheet',
+        title: words.menuPages,
+      }}
+    >
+      <ul className="m-0 flex list-none flex-col p-0 px-4 pb-6">
+        {[home, ...pages].map((page) => {
+          const fact = factWords(page, words);
+          return (
+            <li key={page.href} className="border-site-border border-t">
+              <a
+                href={page.href}
+                aria-current={page.current ? 'page' : undefined}
+                className="text-site-text flex min-h-14 items-center justify-between gap-4 py-2 text-xl font-bold no-underline hover:underline aria-[current=page]:underline"
+                style={{ fontFamily: 'var(--site-heading-font, inherit)' }}
+              >
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {page.title}
+                </span>{' '}
+                {fact ? (
+                  <span className="text-site-text-2 shrink-0 text-sm font-normal">
+                    {fact}
+                  </span>
+                ) : null}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </SiteOverlay>
   );
 }
 
