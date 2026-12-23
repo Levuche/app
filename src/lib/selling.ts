@@ -454,11 +454,16 @@ export async function readSales({
   return read;
 }
 
+/** Pages of sales asked for at once: a Worker holds six connections open. */
+const SALES_AT_ONCE = 5;
+
 /**
  * Every paid order of the workspace, newest first, as their sheets show
  * them (#1065): Buildbase's sales list takes no search, so Selling >
  * Orders reads them whole and searches, filters and sorts them itself.
  * Up to `max` orders (50 a page); `more` when there were more than that.
+ * The first page says how many there are, so the rest are asked for a few
+ * at a time (SALES_AT_ONCE), not one after another.
  * Read as the creator's session: Buildbase checks
  * `workspace:selling:view` again. Nothing is kept.
  */
@@ -476,9 +481,7 @@ export async function readAllSales({
   fetchFn?: typeof fetch;
 }): Promise<{ orders: SaleDetail[]; more: boolean }> {
   if (!sessionId) throw new SellingUnreadable('the sales', 'no session');
-  const orders: SaleDetail[] = [];
-  const pages = Math.max(1, Math.ceil(max / 50));
-  for (let page = 1; page <= pages; page++) {
+  const readPage = async (page: number) => {
     const query = new URLSearchParams({ limit: '50', page: String(page) });
     const answer = await fetchFn(
       `${serverUrl.replace(/\/+$/, '')}/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/sales?${query}`,
@@ -491,14 +494,33 @@ export async function readAllSales({
     const body = (await answer.json()) as {
       docs?: unknown;
       hasNextPage?: unknown;
+      totalDocs?: unknown;
     };
     if (!Array.isArray(body.docs))
       throw new SellingUnreadable('the sales', 'shape');
-    for (const doc of body.docs) {
-      const order = readSaleDetail(doc);
-      if (order) orders.push(order);
+    return { ...body, docs: body.docs };
+  };
+  const orders: SaleDetail[] = [];
+  const pages = Math.max(1, Math.ceil(max / 50));
+  // How far Buildbase said the orders go; with no answer, a page at a time.
+  let known = 1;
+  for (let page = 1; page <= pages;) {
+    const last = Math.min(
+      pages,
+      Math.max(page, Math.min(known, page + SALES_AT_ONCE - 1))
+    );
+    const answers = await Promise.all(
+      Array.from({ length: last - page + 1 }, (_, at) => readPage(page + at))
+    );
+    for (const { docs, hasNextPage, totalDocs } of answers) {
+      for (const doc of docs) {
+        const order = readSaleDetail(doc);
+        if (order) orders.push(order);
+      }
+      if (hasNextPage !== true) return { orders, more: false };
+      known = Math.ceil(Number(totalDocs) / 50) || 1;
     }
-    if (body.hasNextPage !== true) return { orders, more: false };
+    page = last + 1;
   }
   return { orders, more: true };
 }

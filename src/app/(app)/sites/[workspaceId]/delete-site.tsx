@@ -1,4 +1,5 @@
 import { TrashIcon } from '@/components/app-icons';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { RESTORE_DAYS } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
@@ -54,10 +55,10 @@ export function DeleteSite({
         spellCheck={false}
         className={`${field} max-w-sm`}
       />
-      <button type="submit" className={buttonClasses('danger')}>
+      <PressOnce busy="Deleting…" className={buttonClasses('danger')}>
         <TrashIcon />
         Delete page
-      </button>
+      </PressOnce>
     </form>
   );
 }

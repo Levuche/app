@@ -9,7 +9,7 @@
 // block's place, as it does for any picture with a srcset.
 import type { D1Database } from '@cloudflare/workers-types';
 import { blockPanel, isSellingBlock, OFFERED_BLOCKS } from './blocks.ts';
-import { isFileId } from './files.ts';
+import { isFileId } from './file-id.ts';
 import {
   pictureSizes,
   pictureSrcSet,

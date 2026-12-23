@@ -76,7 +76,8 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    only where `sellingOpen(site)` is true.
 3. Not a valid handle address → "No page here" (404).
 4. `findSite(db, handle)` (for a visitor's GET, `findSiteNearby`: the
-   nearest D1 read replica first, and only a live site is taken from it;
+   nearest D1 read replica first, and only a live site or a permanent
+   showcase is taken from it;
    any other state is asked again of the primary, as is a form or a buy):
 
 | State      | Shows                                                         | HTTP |
@@ -1154,7 +1155,7 @@ things watch for that:
 
 - A visitor's page lookup reads a D1 read replica (`findSiteNearby`,
   scale check Dec 2026), which can lag the primary by a moment. Only a
-  live answer is trusted from it; paused, taken down, redirected or not
+  live page or a permanent showcase is trusted from it; paused, taken down, redirected or not
   found is asked again of the primary, so nobody is turned away or sent a
   cached 301 on an old answer. What lag can still do: a page just
   published may show its previous version, or a page just taken down
@@ -1215,8 +1216,11 @@ things watch for that:
   it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
   any new way to make a page live must check `showcase_for IS NULL` too.
   The one exception is a permanent showcase: its address shows its draft
-  as an example (never published, never cached, `noindex`, home path only;
-  `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Keep the
+  as an example (never published, `no-store` for browsers, `noindex`, home
+  path only; `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Its
+  drawing is kept in the Cache API under `findSite`'s `draftAt`
+  (`draft_changed_at` and `updated_at`), so a new write that changes what a
+  draft looks like must move one of them. Keep the
   `showcase_permanent = 1 AND showcase_removed_at IS NULL` check in
   `findSite` if you touch it, or every showcase leaks.
 - Make a page like this on a permanent showcase is a quick copy (#1110):

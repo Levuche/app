@@ -10,7 +10,7 @@
 // is, and an <img> that already has a srcset (a block that set its own) is
 // left alone.
 import type { D1Database } from '@cloudflare/workers-types';
-import { isFileId } from '../../src/lib/files.ts';
+import { isFileId } from '../../src/lib/file-id.ts';
 import {
   pictureSizes,
   pictureSrcSet,

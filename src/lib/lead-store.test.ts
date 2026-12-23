@@ -14,6 +14,9 @@ import {
   findLeads,
   getLead,
   listBatches,
+  countLeads,
+  LEAD_VIEWS,
+  type LeadFilter,
   listLeads,
   overWriteLimit,
   removeAccount,
@@ -323,6 +326,37 @@ test('B4: on hold with a look-again date shows up once the day comes', async () 
   assert.equal(
     nextDay.rows.some((r) => r.id === id),
     true
+  );
+});
+
+test('the counts on the filters come in one trip, each as the list has it', async () => {
+  const filters: LeadFilter[] = [
+    {},
+    { q: 'test' },
+    { platform: 'youtube' },
+    ...(Object.keys(LEAD_VIEWS) as (keyof typeof LEAD_VIEWS)[]).map((view) => ({
+      view,
+      createdDays: 7,
+    })),
+    { q: 'nobody has this name' },
+  ];
+  let trips = 0;
+  const counted = {
+    prepare: (sql: string) => db.prepare(sql),
+    batch: (statements: Parameters<D1Database['batch']>[0]) => {
+      trips++;
+      return db.batch(statements);
+    },
+  } as D1Database;
+  const at = new Date();
+  const counts = await countLeads(counted, filters, at);
+  assert.equal(trips, 1);
+  assert.ok(counts[0] > 0);
+  assert.deepEqual(
+    counts,
+    await Promise.all(
+      filters.map(async (one) => (await listLeads(db, one, 1, 1, at)).total)
+    )
   );
 });
 

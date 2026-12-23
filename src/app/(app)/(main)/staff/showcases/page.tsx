@@ -194,19 +194,23 @@ export default async function ShowcasesPage({ searchParams }: Props) {
   const now = new Date();
   const at = now.toISOString();
   const db = await database();
-  const all: Listed[] = (await showcaseList(db, now)).map((row) => ({
+  const [listed, takedowns, workspaces] = await Promise.all([
+    showcaseList(db, now),
+    takedownLog(db, 500),
+    bb.workspace.list().catch(() => []),
+  ]);
+  const all: Listed[] = listed.map((row) => ({
     ...row,
     state: showcaseState(row, at),
   }));
   // The latest 500 removals and restores, 15 at a time (?tpage=, #951).
   const log = pageOf(
-    await takedownLog(db, 500),
+    takedowns,
     Number.parseInt(query.rest?.tpage ?? '', 10) || 1,
     15
   );
   // The team member's own pages that could be showcases but aren't yet,
   // so a page made for one shows here before it's made one.
-  const workspaces = await bb.workspace.list().catch(() => []);
   const candidates = await showcaseCandidates(
     db,
     workspaces.map((one) => one._id)

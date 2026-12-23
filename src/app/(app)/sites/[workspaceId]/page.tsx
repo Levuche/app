@@ -58,6 +58,7 @@ import { StatsSummary, StatsWaiting } from './stats-summary';
 import { TermsChange } from './terms-change';
 import { askWho, ReadOnlyNotice } from '@/components/role-notice';
 import { WaitingRequests } from '@/components/waiting-requests';
+import { PressOnce } from '@/components/press-once';
 import { toConfirm, waitingCountWords } from '@/lib/agent/waiting';
 import { waitingRequests } from '@/lib/waiting-requests';
 
@@ -400,13 +401,13 @@ export default async function SitePage({ params, searchParams }: Props) {
                   Visitors see that it isn&apos;t available. Nothing is deleted,
                   and it comes back at the same link.
                 </p>
-                <button
-                  type="submit"
+                <PressOnce
+                  busy="Putting it back…"
                   className={buttonClasses('primary', 'self-start')}
                 >
                   <PowerIcon />
                   Put back online
-                </button>
+                </PressOnce>
               </form>
             ) : null}
 
