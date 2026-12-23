@@ -214,7 +214,8 @@ test('a visitor sees the packages, deposit and delivery time on the live page', 
   await page.goto(`${SITES}/${handle}`);
   const section = page.locator('[data-block="service-card"]').first();
   await expect(section).toContainText('A portrait of your pet');
-  await expect(section).toContainText('From $40');
+  // Two lines of the card, with no space between their words.
+  await expect(section).toContainText(/From\s*\$40/);
   await expect(section).toContainText('Large');
   await expect(section).toContainText('$90');
   await expect(section).toContainText('Delivered within 7 days');
