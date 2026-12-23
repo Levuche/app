@@ -68,10 +68,7 @@ export async function POST(
 
   const db = await database();
   const store = siteStore(db, { workspaceId: site.workspaceId });
-  const page = await store.blockPage(blockId);
-  const block = page
-    ? (await store.blocks(page)).find((b) => b.id === blockId)
-    : undefined;
+  const block = await store.block(blockId);
   if (!block || !takesProduct(block.type))
     return answer(404, { error: 'gone', message: WORDS.reload });
 
