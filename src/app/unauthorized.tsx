@@ -8,6 +8,7 @@ import { isAuthConfigured } from '@/lib/buildbase-config';
 import { siteAddress } from '@/lib/handle';
 import { pendingClaim } from '@/lib/pending-claim';
 import { showcaseName } from '@/lib/showcase';
+import { SIGN_IN_LEAD } from '@/lib/sign-in-words';
 import { site } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -40,9 +41,8 @@ export default async function Unauthorized() {
       <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">
         Sign in to Levuche
       </h1>
-      <p className="text-lv-text-2 m-0">
-        Build your page, publish it and see how it&apos;s going. New here?
-        Signing in creates your account.
+      <p className="text-lv-text-2 m-0" data-sign-in-lead>
+        {SIGN_IN_LEAD} New here? Signing in creates your account.
       </p>
       {signIn}
     </>
