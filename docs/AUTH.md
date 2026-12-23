@@ -28,6 +28,16 @@ either ends it on both.
    the front address, and a plain reload there cancelled its SDK's own way
    back. With nothing kept (signed in from another tab) it reloads.
 
+Buildbase's SDK keeps an address of its own too: when the browser's ask
+"who is signed in" (`getSession`, `/api/auth/session`) answers nobody **or
+fails**, it keeps the page's address for ten minutes, and the next page
+that finds a session goes there. A page left while it was still loading
+had that ask cut off, so the page opened next was sent back to the one
+just left (23 Dec 2026). `src/lib/read-session.ts` now asks again after a
+pause when the ask fails: a page that is going away never reaches the
+second ask, so it never says "signed out". Don't give the SDK a bare
+`fetch` for `getSession`.
+
 The cookie is named and set by `@levuche/kit` (`bb-session-id`, or
 `bb-session-id-<environment>` for a development environment) with
 `Domain=levuche.com`, so levuche.com, dev.levuche.com, app.levuche.com and

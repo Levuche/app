@@ -3125,7 +3125,18 @@ Its CHANGELOG's "An app must change", and where the app does each (5 Dec
 
 `npm run check`, `npm test`, `npm run e2e:build && npm run e2e`, then on
 app-dev after merge: phone and desktop, light and dark, signed in
-(`levuche-live-check`). Test hooks: `data-save`, `data-editor-block`,
+(`levuche-live-check`). **A browser test that fails only on a
+phone is not "a flake" until its cause is known** (23 Dec 2026): `[phone]
+view.spec.ts` "someone off the page sees nothing" failed with
+`page.goto: net::ERR_ABORTED` because the app itself sent the page back to
+one left half loaded (docs/AUTH.md, `src/lib/read-session.ts`); a real bug
+for people, found by logging every navigation of the page in the test for
+one CI run (`page.on('request')` with `isNavigationRequest()`, and
+`requestfailed`). CI's traces can't be fetched from a cloud session, its
+job logs can, and `console.log` in a test shows there. **Keep a test under
+about 25 s on a phone**: the limit is 30 s, a page's setup alone takes
+about 15 s there, and a test at the limit fails at a different step each
+time (the two long Publish tests, split in two each on that day). Test hooks: `data-save`, `data-editor-block`,
 `data-preview-screen`, `data-status`, `data-overview-preview`,
 `data-setting`, `data-sharing`, `data-share-preview`, `data-search-state`
 (`e2e/sharing.spec.ts`), `data-guide`, `data-guide-link`, `data-help-guides`,
