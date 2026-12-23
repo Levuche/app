@@ -1,4 +1,4 @@
-import { PolicyPage, type SiteTheme } from '@levuche/ui';
+import { PolicyPage, type PageWordsInput, type SiteTheme } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
 import type { ShownPolicy } from '@/lib/policy-pins';
@@ -12,6 +12,7 @@ import type { ShownPolicy } from '@/lib/policy-pins';
 export function PolicyView({
   policy,
   theme,
+  words,
   pageName,
   home,
   footer,
@@ -19,6 +20,8 @@ export function PolicyView({
 }: {
   policy: ShownPolicy;
   theme?: SiteTheme;
+  /** As CreatorPage's: the built-in words in the page's language (#1335). */
+  words?: PageWordsInput;
   /** The creator's page, for "Back to {name}". */
   pageName: string;
   /** Where "Back to {name}" goes. */
@@ -32,6 +35,7 @@ export function PolicyView({
     <CreatorPage
       frame="column"
       theme={theme}
+      words={words}
       footer={footer}
       badge={badge}
       blocks={[

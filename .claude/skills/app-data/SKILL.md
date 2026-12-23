@@ -554,7 +554,10 @@ id AND workspace_id AND status != 'deleted'`, so another workspace's
   `dashboard` as a second guard. Agents never accept terms or press Put on
   sale.
 - `recordBuyerConsent` (the /buy side) is outside the store, keyed by order,
-  INSERT OR IGNORE: the first answer for an order stands.
+  INSERT OR IGNORE: the first answer for an order stands. Kinds are in
+  `BUYER_CONSENTS`; `seller-news` (#279, `selling/buyer-news.ts`) is the
+  buyer's tick for the seller's emails, asked only where `BUYER_EMAILS` is
+  `on` and never on a free claim. No tick, no email, ever.
 - Never store an IP address or a buyer's email, name or address. The
   country on a consent is two capital letters or NULL.
 - `tip_messages` (#361) is the one place a buyer's own words are kept:
