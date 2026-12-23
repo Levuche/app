@@ -252,8 +252,8 @@ export const CALL_ITEM_TYPE = {
   definition: {
     key: 'call',
     name: 'Call or session',
-    sellers: ['workspace'],
-    pricing: { modes: ['fixed', 'free'] },
+    sellers: ['user', 'workspace'],
+    pricing: { modes: ['fixed', 'free'], currencies: ['usd'] },
     maxVariants: 1,
     stock: { modes: ['none'], perBuyerLimit: false },
     benefits: ['link', 'message'],
@@ -263,8 +263,7 @@ export const CALL_ITEM_TYPE = {
     sellerQuestions: false,
     questionsPer: 'order',
     review: 'none',
-    checkoutMode: 'buy',
-    booking: 'required',
+    checkoutMode: 'booking',
     afterRefund: 'revoke',
   },
 };
