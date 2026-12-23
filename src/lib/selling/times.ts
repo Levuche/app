@@ -9,7 +9,7 @@
  * Plain data and functions, so the app, the sites Worker and the tests
  * share them; the Buildbase read is in sites/src/buy.ts.
  */
-import { type CallCancel, type CallMove, isZone } from './calls.ts';
+import { type CallCancel, type CallMove, isZone, zoneNow } from './calls.ts';
 
 /** A free time as Buildbase gives it, in UTC. */
 export interface FreeTime {
@@ -40,8 +40,8 @@ export function buyerZone(
   located: unknown,
   creator: string
 ): string {
-  if (isZone(chosen)) return chosen;
-  return isZone(located) ? located : creator;
+  if (isZone(chosen)) return zoneNow(chosen);
+  return zoneNow(isZone(located) ? located : creator);
 }
 
 /** A moment as its date in a zone, "2026-03-10". */

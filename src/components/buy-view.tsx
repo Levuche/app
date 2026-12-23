@@ -13,7 +13,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
-import { lengthWords } from '@/lib/selling/calls';
+import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, timesHref } from '@/lib/selling/times';
 import { TIP_MESSAGE_MAX } from '@/lib/selling/tips';
 
@@ -335,6 +335,7 @@ function PickTime({
         slots={pick.slots}
         zone={tz}
         creatorZone={call.creatorZone}
+        zones={allZones()}
         day={pick.day}
         dayHref={(day) => at({ from, day })}
         slotHref={(slot) => at({ slot })}

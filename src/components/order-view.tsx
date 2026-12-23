@@ -27,7 +27,7 @@ import {
   type OrderCall,
   orderChangePath,
 } from '@/lib/selling/booking';
-import { lengthWords } from '@/lib/selling/calls';
+import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, SLOT_FIELD, timesHref } from '@/lib/selling/times';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import { TIP_TYPE } from '@/lib/selling/tips';
@@ -192,6 +192,7 @@ function ChangeView({
               slots={pick.slots}
               zone={times.zone}
               creatorZone={times.creatorZone}
+              zones={allZones()}
               day={pick.day}
               dayHref={(day) => at({ from: pick.from, day })}
               slotHref={(slot) => at({ slot })}
