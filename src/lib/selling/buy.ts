@@ -150,6 +150,11 @@ export interface BuyItem {
   ship: ShipItem | null;
   /** The seller's id in Buildbase, for its shipping rates; null when none. */
   sellerId: string | null;
+  /**
+   * Units left of each variant, null when not counted: for a service's
+   * packages (#395), any of which the buyer may pick.
+   */
+  stock: Readonly<Record<string, number | null>>;
 }
 
 /**
@@ -174,9 +179,6 @@ export function buyState({
 }): 'open' | BuyStateCode {
   if (!open) return 'not-taking-orders';
   if (!sale || !section) return 'not-on-sale';
-  // Custom work's packages, questions and answers come to this page next
-  // (#395); until then it takes no order it couldn't deliver.
-  if (sale.typeKey === SERVICE_TYPE) return 'not-taking-orders';
   const sell = itemSellOf((section.props as Record<string, unknown>)?.sell);
   if (
     !sell ||
@@ -478,13 +480,16 @@ export function readBuyItem(
     })),
     ...(shipped ? { ships: readItemShipping(body) } : {}),
   };
-  const stock = variants.find((one) => one.id === variantId)?.stock;
-  const available =
+  const leftOf = ({ stock }: Record<string, unknown>) =>
     isRecord(stock) &&
     stock.mode !== 'unlimited' &&
     typeof stock.available === 'number'
       ? stock.available
       : null;
+  const stock = Object.fromEntries(
+    variants.map((one) => [String(one.id ?? ''), leftOf(one)])
+  );
+  const available = stock[variantId] ?? null;
   const countries = Array.isArray(body.buyerCountries)
     ? body.buyerCountries.filter(
         (one): one is string =>
@@ -504,7 +509,11 @@ export function readBuyItem(
         typeof body.refundPolicy === 'string' ? body.refundPolicy.trim() : '',
       buyerCountries: countries,
       available,
-      soldOut: !shipped && available !== null && available < 1,
+      // A service is sold out once every package is (#395).
+      soldOut: live.service
+        ? Object.values(stock).every((left) => left !== null && left < 1)
+        : !shipped && available !== null && available < 1,
+      stock,
       ship: shipped ? readShipItem(body) : null,
       sellerId:
         typeof seller.id === 'string' && /^[a-f0-9]{24}$/.test(seller.id)

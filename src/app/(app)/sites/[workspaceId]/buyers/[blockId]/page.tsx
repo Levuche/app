@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BuyerPreview } from '@/components/buyer-preview';
 import { readSellerContact } from '@/lib/seller-contact';
-import { formatPrice } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
@@ -16,6 +15,7 @@ import { readItemForBuyers, sellingSources } from '@/lib/selling';
 import { previewPolicyHrefs, previewSeller } from '@/lib/selling/buyer-preview';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
 import { buyAmount } from '@/lib/selling/price-terms';
+import { productPriceWords } from '@/lib/selling/service-words';
 import { itemSellOf, SECTION_ITEM_TYPES } from '@/lib/selling/products';
 import {
   loadSaleCard,
@@ -147,7 +147,17 @@ export default async function BuyersPage({ params }: Props) {
               block={{ id: block.id, type: block.type, props }}
               theme={pageTheme(readDesign(draft.theme), [{ props }])}
               product={card.ok.title}
-              price={ship?.priceLine ?? formatPrice(card.ok.shown.card)}
+              price={
+                ship?.priceLine ??
+                productPriceWords(
+                  {
+                    amount: card.ok.shown.card.amount,
+                    currency: card.ok.shown.card.currency,
+                    service: card.ok.service?.terms,
+                  },
+                  CREATOR_SELLING_WORDS.price
+                )
+              }
               ship={ship}
               amount={{
                 amount: card.ok.shown.card.amount,

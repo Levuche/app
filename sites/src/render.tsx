@@ -801,6 +801,7 @@ export const render: Renderer = {
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}
+          service={view.service}
           ship={view.ship}
           shippingHref={policyHref('shipping')}
           call={view.call}

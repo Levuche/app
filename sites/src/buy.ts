@@ -69,9 +69,19 @@ import {
 import {
   buyAmount,
   type PriceTerms,
-  priceWords,
   termsOf,
 } from '../../src/lib/selling/price-terms.ts';
+import {
+  readServiceForm,
+  SERVICE_FORM_BYTES,
+  type ServiceInvalid,
+  serviceSummary,
+  type ServiceSummary,
+  type ServiceValues,
+} from '../../src/lib/selling/service-buy.ts';
+import { serviceOrderStore } from '../../src/lib/selling/service-orders.ts';
+import { productPriceWords } from '../../src/lib/selling/service-words.ts';
+import { serviceOf } from '../../src/lib/selling/services.ts';
 import {
   allSoldOut,
   canShip,
@@ -218,7 +228,14 @@ export interface BuyView {
   refundText: string;
   /** The form's address, a path on this site. */
   action: string;
-  values?: { name?: string; email?: string; amount?: string; message?: string };
+  values?: {
+    name?: string;
+    email?: string;
+    amount?: string;
+    message?: string;
+    /** A service's package and answers (#395), as sent. */
+    service?: ServiceValues;
+  };
   /**
    * Pay what you want: ui's amount box, from the price and what the buyer
    * typed (buyAmount); none for a fixed price or when not open.
@@ -233,9 +250,16 @@ export interface BuyView {
     message?: boolean;
     /** A group session's places, more than the time has left (#370). */
     places?: boolean;
+    /** A service's package or answers that can't be taken (#395). */
+    service?: ServiceInvalid;
   };
   /** A call (#370): its free times, or the time picked. */
   call?: CallView;
+  /**
+   * Custom work (#395): the packages, deposit, delivery time and the
+   * creator's questions, as its press confirmed them.
+   */
+  service?: ServiceSummary;
   /** The section sells a tip (#361): "Your tip" and the message box. */
   tip?: boolean;
   /** Something shipped (#400): its options, how many, country and shipping. */
@@ -525,13 +549,17 @@ export function fromThisSite(request: Request, url: URL) {
 const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data'];
 
 /** The buyer's form, or null when it isn't one or is too big. */
-export async function readForm(request: Request): Promise<FormData | null> {
+export async function readForm(
+  request: Request,
+  most = 8192
+): Promise<FormData | null> {
   const type = request.headers.get('Content-Type')?.split(';')[0].trim();
   if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
   const length = Number(request.headers.get('Content-Length') ?? 0);
   // A tip's message (#361) takes up to 300 characters, each up to 4 bytes
   // and more once form-encoded: room for it beside the name and email.
-  if (length > 8192) return null;
+  // A service's answers (#395) take more: SERVICE_FORM_BYTES.
+  if (length > most) return null;
   try {
     return await request.formData();
   } catch {
@@ -575,6 +603,8 @@ export async function serveBuy({
     readKillSwitch(env.DB),
   ]);
   const sale = sales.get(blockId) ?? null;
+  // Custom work (#395): everything its press confirmed.
+  const service = serviceOf(sale);
   const shows = sectionShows(section.props);
   const path = buyPath(site.base, blockId);
   // The affiliate whose link brought this buyer (app#1024): it stays on the
@@ -622,7 +652,23 @@ export async function serveBuy({
     };
     const priced = {
       ...built,
-      priceLine: priceWords(built.price, BUYER_SELLING_WORDS.price),
+      priceLine: built.price
+        ? productPriceWords(
+            { ...built.price, service },
+            BUYER_SELLING_WORDS.price
+          )
+        : '',
+      ...(service && built.price && read
+        ? {
+            service: serviceSummary(
+              service,
+              built.price.currency,
+              read.buy.stock,
+              BUYER_SELLING_WORDS.service.buy,
+              built.values?.service?.variant
+            ),
+          }
+        : {}),
     };
     // A group session's price is for each place, said beside it (#370).
     if (built.call?.places && priced.priceLine && !isClaim(sale))
@@ -825,7 +871,10 @@ export async function serveBuy({
   }
 
   // The press: the buyer's name and email, and nothing else from the form.
-  const form = await readForm(request);
+  const form = await readForm(
+    request,
+    service ? SERVICE_FORM_BYTES : undefined
+  );
   if (!form) return { kind: 'refused', status: 400 };
   const claim = isClaim(sale);
   const claimed = `${url.origin}${path}?claimed=1`;
@@ -874,20 +923,31 @@ export async function serveBuy({
           ),
         }
       : {};
+  // Custom work (#395): the package and the answers, checked against what
+  // the press confirmed. What a package costs is never read from the form.
+  const asked = service ? readServiceForm(form, service) : null;
+  const askedBack = asked ? { service: asked.values } : {};
   if (
     buyer.invalid.name ||
     buyer.invalid.email ||
     places === null ||
     'invalid' in amount ||
-    'invalid' in message
+    'invalid' in message ||
+    (asked && 'invalid' in asked)
   )
     return page('open', read, 422, {
-      values: { ...buyer.values, ...amountBack, ...messageBack },
+      values: {
+        ...buyer.values,
+        ...amountBack,
+        ...messageBack,
+        ...askedBack,
+      },
       invalid: {
         ...buyer.invalid,
         ...('invalid' in amount ? { amount: amount.invalid } : {}),
         ...('invalid' in message ? { message: true } : {}),
         ...(places === null ? { places: true } : {}),
+        ...(asked && 'invalid' in asked ? { service: asked.invalid } : {}),
       },
       ...(shipped
         ? drawShip(pick, shipProblem(checkShipPress(shipFacts(), pick)))
@@ -977,6 +1037,19 @@ export async function serveBuy({
     if ('kind' in again) return again;
     ordered = again.order;
   }
+  // The picked package went between the form and the press (#395).
+  if (asked && read!.buy.stock[asked.tier.variantId] === 0)
+    return read!.buy.soldOut
+      ? page('sold-out', read)
+      : page('open', read, 409, {
+          values: { ...buyer.values, ...askedBack },
+          invalid: { service: { variant: true } },
+        });
+  // What is bought: the pinned price, or the package picked among those
+  // the press confirmed.
+  const bought = asked
+    ? { ...asked.tier, amount: asked.tier.amount }
+    : { ...sale, amount: amount.amount };
 
   // The times again too (#370), past what's kept: only one still free, with
   // room for everyone, is asked for. Buildbase holds it, or refuses.
@@ -1017,14 +1090,15 @@ export async function serveBuy({
           Authorization: `Bearer ${key.token}`,
         },
         body: JSON.stringify({
-          variantId: ordered?.variantId ?? sale.variantId,
-          priceId: ordered?.priceId ?? sale.priceId,
+          variantId: ordered?.variantId ?? bought.variantId,
+          priceId: ordered?.priceId ?? bought.priceId,
           quantity: ordered?.quantity ?? places,
           ...(slot ? { slotStart: slot } : {}),
           // In minor units: the price, or the buyer's own for pay what
           // you want. A free claim sends none: its price is free.
-          // A shipped product's is one unit's price, as confirmed.
-          ...(claim ? {} : { amount: ordered?.amount ?? amount.amount }),
+          // A shipped product's is one unit's price, as confirmed, and a
+          // deposit is Buildbase's to take from the whole price.
+          ...(claim ? {} : { amount: ordered?.amount ?? bought.amount }),
           // A call's pages keep the zone the buyer sees times in.
           successUrl: `${url.origin}${booking ? booking.href(orderPath) : orderPath}`,
           cancelUrl: `${url.origin}${booking ? booking.href(action) : action}`,
@@ -1070,7 +1144,12 @@ export async function serveBuy({
       return booking ? pickAgain(slot, 409) : page('not-on-sale', read, 409);
     if (refusal === 'email')
       return page('open', read, 422, {
-        values: { ...buyer.values, ...amountBack, ...messageBack },
+        values: {
+          ...buyer.values,
+          ...amountBack,
+          ...messageBack,
+          ...askedBack,
+        },
         invalid: { email: true },
         ...drawShip(pick),
         ...slotBack(),
@@ -1169,6 +1248,31 @@ export async function serveBuy({
     return page('not-taking-orders', read, 502);
   }
   await keep();
+  // The buyer's answers (#395), before they go on to pay: with nowhere else
+  // to keep them, an order whose answers were lost is one the creator
+  // couldn't do. The checkout then ends unpaid, by itself.
+  if (asked) {
+    try {
+      await serviceOrderStore(env.DB).start({
+        siteId,
+        orderId: typeof done.order?._id === 'string' ? done.order._id : '',
+        blockId,
+        title: read!.buy.title || shows.title || pageName,
+        package: asked.tier.name || null,
+        deliveryDays: service!.days,
+        orderToken: typeof done.token === 'string' ? done.token : '',
+        answers: asked.answers,
+      });
+    } catch (error) {
+      // The error's kind only: its text could carry what was bound.
+      console.error(
+        `A service order's answers were not kept (${error instanceof Error ? error.name : 'unknown'})`
+      );
+      return page('busy', read, 503, {
+        values: { ...buyer.values, ...askedBack },
+      });
+    }
+  }
   return { kind: 'pay', location };
 }
 

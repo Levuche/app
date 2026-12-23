@@ -73,7 +73,8 @@
  *   (needsAFix 'service-setup' and 'service-changed'), the sale card's
  *   lines (saleCard.service), New service and the sheet's deposit and
  *   questions (productsTable.newService, sheet.service), and the deposit
- *   line on the section (BUYER_SELLING_WORDS.service).
+ *   line on the section and the buy page's lines
+ *   (BUYER_SELLING_WORDS.service).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -1679,6 +1680,23 @@ export const BUYER_SELLING_WORDS = {
     deposit: {
       amount: (now: Money) => `${now} now, the rest when it’s ready`,
       share: (percent: string) => `${percent}% now, the rest when it’s ready`,
+    },
+    /** /buy (#395): the packages, when it's delivered and what's paid. */
+    buy: {
+      packages: 'Pick a package',
+      delivery: (days: number) =>
+        days === 1
+          ? 'Delivered within 1 day of your order.'
+          : `Delivered within ${days} days of your order.`,
+      deposit: (now: Money, later: Money) =>
+        `Pay ${now} now and ${later} when it’s ready.`,
+      /** ui's own deposit line, with its {now} and {later}. */
+      depositLine: 'Pay {now} now and {later} when it’s ready.',
+      left: (count: number) =>
+        count === 1 ? 'Only 1 spot left.' : `Only ${count} spots left.`,
+      /** Under the email box's hint. */
+      declined: (creator: string) =>
+        `${creator} may turn your request down. If so, you get a full refund.`,
     },
   },
 

@@ -216,3 +216,71 @@ test('a visitor sees the packages, deposit and delivery time on the live page', 
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoA11yViolations(page);
 });
+
+/** The answers kept for the page (#395), in the order they were asked. */
+function answersKept(workspaceId: string) {
+  return d1<{ answer: string }>(
+    `SELECT order_answers.answer FROM order_answers
+       JOIN sites ON sites.id = order_answers.site_id
+       WHERE sites.workspace_id = '${workspaceId}' ORDER BY position`
+  ).map((one) => one.answer);
+}
+
+test('a buyer picks a package, answers the questions and pays the deposit’s order', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Services to buy');
+  const { id: itemId } = await serviceProduct(request, id);
+  const blockId = serviceOnSale(id, itemId);
+  const buyUrl = `${SITES}/${handle}/buy/${blockId}`;
+
+  await page.context().clearCookies();
+  await page.goto(buyUrl);
+  const main = page.locator('main');
+  await expect(main).toContainText('From $40');
+  await expect(main).toContainText('Pick a package');
+  await expect(main).toContainText('Pay $45 now and $45 when it’s ready.');
+  await expect(main).toContainText('Delivered within 7 days of your order.');
+  await expect(main).toContainText('may turn your request down');
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page);
+
+  // Sent with nothing answered, the server draws the form again, keeps
+  // what was typed and starts no checkout.
+  await page.getByLabel('Your name').fill('Test Buyer');
+  await page.getByLabel('Your email').fill('buyer@example.com');
+  await page
+    .getByLabel('A link to your photo (optional)')
+    .fill('http://example.com/cat');
+  await main.locator('form').evaluate((form: HTMLFormElement) => {
+    form.noValidate = true;
+  });
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(main).toContainText('Pick one to continue.');
+  await expect(main).toContainText('Answer this to continue.');
+  await expect(main).toContainText('Add a link that starts with https://.');
+  await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer');
+  await expectNoA11yViolations(page);
+  expect(answersKept(id)).toEqual([]);
+
+  // Put right, it goes on to pay and the answers are kept.
+  await page.getByRole('radio', { name: /Large/ }).check();
+  await page.getByLabel('What do you need?').fill('A cat, asleep');
+  await page
+    .getByLabel('A link to your photo (optional)')
+    .fill('https://example.com/cat');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Pay 90.00 USD' })
+  ).toBeVisible();
+  expect(answersKept(id)).toEqual(['A cat, asleep', 'https://example.com/cat']);
+
+  // They are never on the live page.
+  await page.goto(`${SITES}/${handle}`);
+  await expect(page.locator('main')).not.toContainText('A cat, asleep');
+});

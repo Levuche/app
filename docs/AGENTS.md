@@ -576,7 +576,8 @@ booking link; `pick_product` refuses it too, since a call is the creator's to
 pick, and once one is picked its price, length and link are refused.
 Fans' private messages with tips (`tip_messages`) are never read by any
 agent tool; `tips.test.ts` fails if a file under `src/lib/agent/` names the
-table or its store.
+table or its store. The same holds for buyers' answers to a service's
+questions (`order_answers`, `service_orders`): `service-buy.test.ts`.
 
 ### The public tool list
 
