@@ -447,12 +447,10 @@ with the release, read on a screen or not. Say so in the pull request, and
 never write that levuche.com's docs have no page for it: `guides/selling`
 was created in the dev docs by the merge of app#1360, whose description
 said the opposite (Dec 2026). Production's copy does write: the release
-of 22 Dec 2026 published `guides/selling` there. But a later change to a
-guide does not follow: the copy only updates docs tagged `synced`, the
-docs it made read back with no tags, and every deploy since 7 Dec 2026 has
-skipped each existing guide as "written by hand" (cause not found yet).
-Until that is fixed, a guide's words on levuche.com are the ones it was
-first published with.
+of 22 Dec 2026 published `guides/selling` there. A later change to a guide
+follows on the next deploy, since the fix of 23 Dec 2026 (see "On
+levuche.com too"): until then no guide had ever been updated after it was
+first made.
 
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
@@ -2928,6 +2926,15 @@ or page address.
   takes only a title (draft, random slug), so slug, folder and text go in a
   PATCH; a published doc's slug and folder can't change; lists answer the
   doc's `folder` populated and filter with `filter={"folder":"<id>"}`.
+  **A doc's `tags` come back empty for the `synced` tag** (it isn't public):
+  the tag is saved, and `filter={"tags":"<tag id>"}` finds the doc, but a
+  read of the doc shows `tags: []`. The copy went by `tags` and so skipped
+  every guide as "written by hand" from 7 Dec to 23 Dec 2026, in dev and
+  production, and no guide was ever updated. It now asks for the tagged
+  docs by that filter (`isSynced`, tested). When a deploy's copy says
+  "skip ... written by hand" for a guide the copy made, check that filter
+  first. A way to tell a hand edit: the copy's own docs had `updatedAt`
+  within a second of `createdAt` until that fix.
 - **Search** `searchGuides` matches every word against the starts of words
   (title 3, summary and headings 2, the rest 1), ignoring case, accents and
   apostrophes. `HelpSearch` (client) filters as you type and keeps

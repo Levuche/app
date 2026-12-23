@@ -37,6 +37,7 @@ import {
   guideDoc,
   guideOrder,
   guidesToSync,
+  isSynced,
   pictureAssetName,
   sameContent,
 } from '../src/lib/help-docs.ts';
@@ -187,6 +188,11 @@ const existing = new Map(
   ])
 );
 const inFolder = folderId ? await list('/api/docs', { folder: folderId }) : [];
+// The docs that carry the tag, asked for by the tag: a doc read from
+// Buildbase comes back without it in `tags` (see isSynced).
+const syncedIds = new Set(
+  tagId ? (await list('/api/docs', { tags: tagId })).map(idOf) : []
+);
 
 // The pictures: each file's asset, uploaded once per version of the file.
 const pictureNames = [
@@ -299,8 +305,7 @@ for (const [i, slug] of slugs.entries()) {
     );
     continue;
   }
-  const tags = (row.tags ?? []).map(idOf);
-  if (!tagId || !tags.includes(tagId)) {
+  if (!isSynced(row, tagId, syncedIds)) {
     counts.skip++;
     say(
       `skip ${where}: it isn't tagged ${SYNCED_TAG.slug}, so it was written by hand`
@@ -326,8 +331,7 @@ for (const [i, slug] of slugs.entries()) {
 
 // Synced docs that are no longer guides here stay; say so.
 for (const row of inFolder) {
-  const tags = (row.tags ?? []).map(idOf);
-  if (tagId && tags.includes(tagId) && !slugs.includes(row.slug)) {
+  if (isSynced(row, tagId, syncedIds) && !slugs.includes(row.slug)) {
     say(
       `left alone ${DOCS_FOLDER.slug}/${row.slug}: no guide copies to it now`
     );

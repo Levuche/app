@@ -340,12 +340,14 @@ test('an Arabic page: language, fonts, pairs, warnings, text styles and rich tex
   await picture(page, '11-live-arabic');
 });
 
-for (const { language, name, pair, words, slug } of [
+for (const { language, name, pair, words, madeWith, badge, slug } of [
   {
     language: 'hi',
     name: 'आशा की रसोई',
     pair: 'Hindi: classic',
     words: 'हर शनिवार ताज़ी रोटी',
+    madeWith: 'Levuche से बनाया गया',
+    badge: 'अपना पेज बनाएँ',
     slug: 'hindi',
   },
   {
@@ -353,6 +355,9 @@ for (const { language, name, pair, words, slug } of [
     name: '東京のパン屋',
     pair: 'Japanese: classic',
     words: '毎週土曜日に焼きたてのパン',
+    // No ready words in Japanese yet, so the built-in ones stay English.
+    madeWith: 'Made with Levuche',
+    badge: 'Get your own page',
     slug: 'japanese',
   },
 ]) {
@@ -382,6 +387,11 @@ for (const { language, name, pair, words, slug } of [
     await expect(page.locator('[data-block="text-block"]')).toContainText(
       words
     );
+    // The words Levuche writes itself follow the page's language (#1335).
+    await expect(page.locator('[data-block="creator-footer"]')).toContainText(
+      madeWith
+    );
+    await expect(page.locator('[data-page-badge]')).toContainText(badge);
     expect((await fontUrls(page))?.length ?? 0).toBeGreaterThan(0);
     await picture(page, `13-live-${slug}`);
   });
