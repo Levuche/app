@@ -5,6 +5,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { cn } from '@levuche/kit';
 import type { PageLayouts } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
@@ -301,6 +302,12 @@ export async function ShowcaseView({
   const shown = pages.find((page) => page.path === at);
   if (!shown) notFound();
   const { blocks } = shown;
+  const menu = siteMenu(pages, {
+    base: here,
+    at,
+    handle: found.handle,
+    href: (path) => pageHref(here, path),
+  });
   // The page itself is drawn in a sandboxed frame (SHOWCASE_FRAME), at
   // this same address with ?frame=1, which sends the page alone. This
   // view keeps the badge, Claim, Remove and an example's tags, on the app's
@@ -319,12 +326,7 @@ export async function ShowcaseView({
         layouts={shown.layouts as PageLayouts}
         theme={theme}
         words={words}
-        menu={siteMenu(pages, {
-          base: here,
-          at,
-          handle: found.handle,
-          href: (path) => pageHref(here, path),
-        })}
+        menu={menu}
         title={untitled(shown)}
         footer={
           <>
@@ -355,7 +357,11 @@ export async function ShowcaseView({
       >
         <div
           data-showcase-banner
-          className="group pointer-events-auto mr-3 mb-3 flex max-w-[calc(100vw-1.5rem)] flex-col items-end self-end sm:mr-5 sm:mb-5"
+          // Above the menu, which a phone has at the bottom of the page.
+          className={cn(
+            'group pointer-events-auto mr-3 mb-3 flex max-w-[calc(100vw-1.5rem)] flex-col items-end self-end sm:mr-5 sm:mb-5',
+            menu && 'max-sm:mb-19'
+          )}
         >
           <div
             id="showcase-details"

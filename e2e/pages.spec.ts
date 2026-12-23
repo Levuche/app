@@ -305,8 +305,13 @@ test('an example with several pages shows them, and a copy brings them (#6)', as
   // At its own address, with the menu between its pages.
   await page.goto(`${SITES}/${handle}`);
   const menu = page.getByRole('navigation', { name: 'Pages' });
-  await menu.getByRole('link', { name: 'Shop' }).click();
-  await expect(page).toHaveURL(`${SITES}/${handle}/shop`);
+  // Opened, not pressed: these pages ask browsers to turn http into https
+  // (sites/src/visitor.ts), which the local Worker doesn't answer.
+  await expect(menu.getByRole('link', { name: 'Shop' })).toHaveAttribute(
+    'href',
+    `/${handle}/shop`
+  );
+  await page.goto(`${SITES}/${handle}/shop`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop');
 
   // At its share link, inside the frame.
