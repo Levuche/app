@@ -24,6 +24,7 @@ import {
   emptyHides,
   isEditorBlock,
   isSellingBlock,
+  sellsHere,
   keepsEmpty,
   isPlayerBlock,
   LINK_BLOCKS,
@@ -62,7 +63,8 @@ import {
 } from '../page-fonts.ts';
 import { sellOf } from '../selling/gates.ts';
 import { sellingVisible } from '../selling/switches.ts';
-import { appUrl } from '../site.ts';
+import { sectionHelpHref } from '../section-help.ts';
+import { appUrl, galleryUrl } from '../site.ts';
 import { hasStyleChecks, styleWarnings } from '../style-checks.ts';
 import {
   attentionMovedWords,
@@ -341,7 +343,7 @@ function sectionAnswer(block: Block) {
     // a picked product isn't a sale: only the selling checks know whether
     // it sells, so with one picked the answer says so and names the tool
     // that reads them, never `on_sale: true` (#1039).
-    ...(isSellingBlock(block.type)
+    ...(sellsHere(block)
       ? sellOf(block.props) === undefined
         ? { on_sale: false }
         : { product_picked: true, sale: PICKED_NOT_CHECKED }
@@ -586,11 +588,21 @@ export const listSections = defineMcpTool<never, AgentContext>({
   },
 });
 
+/**
+ * The section's help page on levuche.com (#471), as the editor's "Help with
+ * this section" opens: its sample, every way it can look and how to use it.
+ * Nothing for a section with no page yet.
+ */
+function sectionHelp(type: string): { help_url?: string } {
+  const href = sectionHelpHref(galleryUrl, type);
+  return href ? { help_url: href } : {};
+}
+
 export const getSectionSchema = defineMcpTool<never, AgentContext>({
   name: 'get_section_schema',
   title: 'Read what a section takes',
   description:
-    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. A section with required settings left empty is saved in the draft but stays off the live page.",
+    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. help_url is the section’s help page on levuche.com, with a sample and how to use it: read it, or give it to the creator, when they ask how the section works. A section with required settings left empty is saved in the draft but stays off the live page.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -615,6 +627,7 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
       name: blockPanel(type)!.label,
       settings: sectionSettingsSchema(type),
       parts: sectionParts(type),
+      ...sectionHelp(type),
     };
   },
 });
@@ -638,6 +651,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
         ...sectionSummary(type),
         settings: sectionSettingsSchema(type),
         parts: sectionParts(type),
+        ...sectionHelp(type),
       })),
       ...(await sellingSections(ctx, site_id, true)),
     };

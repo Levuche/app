@@ -77,7 +77,9 @@
   // The nightly page stats job (#460): yesterday's points into D1's daily
   // totals. Needs the secret CF_ANALYTICS_TOKEN (docs/SITES.md "Reading").
   // At 03:30, the link-card refresh (#5, worker.ts LINK_CARD_CRON).
-  "triggers": { "crons": ["0 3 * * *", "30 3 * * *"] },
+  // Every five minutes, emails to buyers (#279, BUYER_EMAIL_CRON): does
+  // nothing until BUYER_EMAILS is "on" (docs/DEPLOY.md).
+  "triggers": { "crons": ["0 3 * * *", "30 3 * * *", "*/5 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -150,7 +152,7 @@
         "AD_TAGS_SITES": "",
         "PAGE_STATS_DATASET": "levuche_page_stats_dev",
       },
-      "triggers": { "crons": ["0 3 * * *", "30 3 * * *"] },
+      "triggers": { "crons": ["0 3 * * *", "30 3 * * *", "*/5 * * * *"] },
       "d1_databases": [
         {
           "binding": "DB",

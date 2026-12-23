@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 import { WEBSITE } from './website';
 
@@ -14,17 +14,6 @@ test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
-
-/** Runs SQL on the app's local D1, as e2e/buy.spec.ts does. */
-function d1(sql: string): Record<string, unknown>[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  const runs = JSON.parse(out) as { results: Record<string, unknown>[] }[];
-  return runs.flatMap((run) => run.results ?? []);
-}
 
 const saved = (page: Page) =>
   expect(page.locator('[data-save]')).toHaveText('Saved');

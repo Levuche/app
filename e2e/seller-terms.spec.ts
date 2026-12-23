@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, MOCK, newCreator, newHandle, signInAs } from './live-page';
 import { WEBSITE } from './website';
 
@@ -46,15 +46,6 @@ const E2E_1_TEXT =
 const RULE_NOW = '{"percentBps":400,"fixed":[],"minimum":[],"maximum":[]}';
 const HASH_NOW =
   '19ab0b85d5c5227f5078688e7d413cd07f0b0ab73a456ebdf1599afdb52122e5';
-
-/** Runs one statement on the app's local D1, as e2e/sites.spec.ts does. */
-function d1(sql: string) {
-  execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
-}
 
 const saved = (page: Page) =>
   expect(page.locator('[data-save]')).toHaveText('Saved');
@@ -107,15 +98,13 @@ async function sellingPage(page: Page, request: APIRequestContext) {
   const blockId = randomUUID();
   const props = JSON.stringify({
     title: 'Made-up guide',
-    duration: '30 min',
-    price: 'Made-up price',
     sell: { itemId: item._id, variantId: variant.id, priceId: price.id },
   });
   const site = `(SELECT s.id FROM sites s JOIN handles h ON h.site_id = s.id
     WHERE h.handle = '${handle}')`;
   d1(
     `INSERT INTO blocks (id, page_id, type, props, position)
-     SELECT '${blockId}', p.id, 'booking-card', '${props}', 50
+     SELECT '${blockId}', p.id, 'featured-pack', '${props}', 50
      FROM pages p WHERE p.site_id = ${site} AND p.is_home = 1`
   );
   d1(

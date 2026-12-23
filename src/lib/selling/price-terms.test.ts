@@ -9,7 +9,6 @@ import {
   buyAmount,
   cardFor,
   FREE_CLAIMS,
-  minorDigits,
   modeOf,
   PAY_WHAT_YOU_WANT,
   priceTerms,
@@ -21,6 +20,7 @@ import {
 const WORDS = {
   payWhatYouWant: (least: string) => `PWYW from ${least}`,
   free: 'Free',
+  from: (least: string) => `From ${least}`,
 };
 const PWYW = readLivePrice({
   id: 'p2',
@@ -202,9 +202,6 @@ test('a price in words', () => {
 });
 
 test('what a buyer types is read in minor units, or not at all', () => {
-  assert.equal(minorDigits('usd'), 2);
-  assert.equal(minorDigits('JPY'), 0);
-  assert.equal(minorDigits('not a currency'), 2);
   assert.equal(typedAmount('12', 'usd'), 1200);
   assert.equal(typedAmount('12.5', 'usd'), 1250);
   assert.equal(typedAmount('12,50', 'eur'), 1250);
@@ -220,6 +217,13 @@ test('what a buyer types is read in minor units, or not at all', () => {
   assert.equal(typedAmount(null, 'usd'), null);
   assert.equal(amountTyped(1250, 'usd'), '12.50');
   assert.equal(amountTyped(1500, 'jpy'), '1500');
+  // Shown with no decimals by Intl, charged in hundredths (#1216).
+  assert.equal(typedAmount('5000', 'cop'), 500000);
+  assert.equal(amountTyped(500000, 'cop'), '5000.00');
+  assert.equal(
+    priceWords({ amount: 500000, currency: 'cop' }, WORDS),
+    'COP\u00a05,000'
+  );
 });
 
 test("a buyer's amount fits between the least and the most", () => {

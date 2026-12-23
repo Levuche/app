@@ -12,7 +12,9 @@ import answers from '../../docs/help/answers.md';
 import brand from '../../docs/help/brand.md';
 import editing from '../../docs/help/editing.md';
 import freeDownloads from '../../docs/help/free-downloads.md';
+import gettingStarted from '../../docs/help/getting-started.md';
 import guest from '../../docs/help/guest.md';
+import moving from '../../docs/help/moving.md';
 import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
@@ -30,6 +32,8 @@ import { readGuide, type Guide, type GuideEntry } from './help';
 
 const SOURCES = {
   'signing-in': signingIn,
+  'getting-started': gettingStarted,
+  moving,
   guest,
   sites,
   team,

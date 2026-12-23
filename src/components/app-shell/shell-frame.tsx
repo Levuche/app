@@ -62,8 +62,11 @@ export type ShellAccount = {
   email: string;
   /** A guest (#1109): no email yet, so no Sign out and a banner. */
   guest: boolean;
-  /** Where a guest keeps their page: the email step (src/lib/guest.ts). */
-  saveHref: string;
+  /**
+   * Where a guest keeps their page: the email step (src/lib/guest.ts). Null
+   * for everyone else, and for a guest with no page yet.
+   */
+  saveHref: string | null;
 };
 
 type Props = {

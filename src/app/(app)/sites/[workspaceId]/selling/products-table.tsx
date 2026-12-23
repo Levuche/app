@@ -13,7 +13,7 @@ import {
 } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import { OpenRow } from '@/components/data-table/open-row';
@@ -45,6 +45,9 @@ import {
   priceModesOf,
 } from '@/lib/selling/download-files';
 import { SERVICE_TYPE } from '@/lib/selling/services';
+import { SHIPPED_TYPE } from '@/lib/selling/shipped';
+import { sellingTabPath } from '@/lib/selling/tabs';
+import { CALL_TYPE, newCallTimes, readCallTimes } from '@/lib/selling/calls';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import { productChange } from '@/lib/selling/product-toast';
@@ -56,6 +59,7 @@ import {
   productKind,
   productRows,
   productsShown,
+  productsWaiting,
   soldByItem,
   soldSince,
 } from '@/lib/selling/product-rows';
@@ -64,13 +68,26 @@ import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
 import { ServiceSetup } from './service-setup';
+import { NewCall } from './new-call';
 
 const WORDS = CREATOR_SELLING_WORDS.productsTable;
 const PRICE = CREATOR_SELLING_WORDS.price;
+/** What a new call lets buyers do, in the sale card's words (#369). */
+const NEW_CALL_RULES = CREATOR_SELLING_WORDS.saleCard.call.rules(
+  readCallTimes(newCallTimes('UTC'))!
+);
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
-type Open = string | 'new' | 'new-tip' | 'new-free' | 'new-service' | null;
+type Open =
+  | string
+  | 'new'
+  | 'new-tip'
+  | 'new-free'
+  | 'new-shipped'
+  | 'new-call'
+  | 'new-service'
+  | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
@@ -81,6 +98,10 @@ const NEW_TIP = 'new-tip';
  * item's type can't change and the download type never takes free here.
  */
 const NEW_FREE = 'new-free';
+/** Something the creator posts (#349), once the org has its type (#402). */
+const NEW_SHIPPED = 'new-shipped';
+/** A new call (#369), offered once the org has the call item type. */
+const NEW_CALL = 'new-call';
 /** A new service (#348), offered once the org has the service item type. */
 const NEW_SERVICE = 'new-service';
 const PARAM = 'product';
@@ -232,6 +253,16 @@ export function ProductsTable({
                 {WORDS.newFree}
               </button>
             ) : null}
+            {itemTypes.some((one) => one.key === SHIPPED_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_SHIPPED)}
+                className={buttonClasses('outline')}
+                data-products-new-shipped
+              >
+                {WORDS.newShipped}
+              </button>
+            ) : null}
             {itemTypes.some((one) => one.key === TIP_TYPE) ? (
               <button
                 type="button"
@@ -240,6 +271,16 @@ export function ProductsTable({
                 data-products-new-tip
               >
                 {WORDS.newTip}
+              </button>
+            ) : null}
+            {itemTypes.some((one) => one.key === CALL_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_CALL)}
+                className={buttonClasses('outline')}
+                data-products-new-call
+              >
+                {WORDS.newCall}
               </button>
             ) : null}
             {itemTypes.some((one) => one.key === SERVICE_TYPE) ? (
@@ -273,7 +314,14 @@ export function ProductsTable({
   );
 
   // Before the first answer: loading rows only, no "No products" (#1280).
-  const firstLoad = loading && rows.length === 0;
+  const [started, setStarted] = useState(loading);
+  if (loading && !started) setStarted(true);
+  const firstLoad = productsWaiting({
+    loading,
+    started,
+    error,
+    count: rows.length,
+  });
 
   const footer = (
     <div className="flex flex-col gap-1">
@@ -314,7 +362,11 @@ export function ProductsTable({
             </TableRow>
           </TableHeader>
           {firstLoad ? (
-            <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            // In a body of its own: the server draws these rows, and a browser
+            // puts bare rows in one, which React then finds changed.
+            <TableBody>
+              <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            </TableBody>
           ) : (
             <TableBody>
               {error ? (
@@ -440,11 +492,18 @@ function ProductSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
+  const newCall = open === NEW_CALL;
   const newService = open === NEW_SERVICE;
   const isNew =
-    open === NEW || open === NEW_TIP || open === NEW_FREE || newService;
+    open === NEW ||
+    open === NEW_TIP ||
+    open === NEW_FREE ||
+    open === NEW_SHIPPED ||
+    newCall ||
+    newService;
   const newTip = open === NEW_TIP;
   const newFree = open === NEW_FREE;
+  const newShipped = open === NEW_SHIPPED;
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
   const { itemTypes, loading: typesLoading } = useItemTypes();
@@ -481,11 +540,15 @@ function ProductSheet({
     ? TIP_TYPE
     : newFree
       ? FREE_DOWNLOAD_TYPE
-      : newService
-        ? SERVICE_TYPE
-        : isNew
-          ? DOWNLOAD_TYPE
-          : item?.typeKey;
+      : newShipped
+        ? SHIPPED_TYPE
+        : newCall
+          ? CALL_TYPE
+          : newService
+            ? SERVICE_TYPE
+            : isNew
+              ? DOWNLOAD_TYPE
+              : item?.typeKey;
   // A new tip, free download or service takes only its own type: never
   // another in its place.
   const found =
@@ -537,9 +600,13 @@ function ProductSheet({
       ? WORDS.sheet.newTipTitle
       : newFree
         ? WORDS.sheet.newFreeTitle
-        : newService
-          ? WORDS.sheet.newServiceTitle
-          : WORDS.sheet.newTitle
+        : newShipped
+          ? WORDS.sheet.newShippedTitle
+          : newCall
+            ? WORDS.sheet.newCallTitle
+            : newService
+              ? WORDS.sheet.newServiceTitle
+              : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
@@ -579,7 +646,17 @@ function ProductSheet({
                 {kindLead}
               </p>
             ) : null}
-            {type ? (
+            {type && newCall ? (
+              <NewCall
+                workspaceId={workspaceId}
+                type={type}
+                canManage={canManage}
+                onMade={(item) => {
+                  onChanged();
+                  onCreated(item._id);
+                }}
+              />
+            ) : type ? (
               <ItemEditor
                 // Its own key for each kind of new product, so the form
                 // starts again for its type.
@@ -603,12 +680,30 @@ function ProductSheet({
             className="xl:border-lv-line flex min-w-0 flex-col gap-6 xl:sticky xl:top-0 xl:border-s xl:ps-8"
             aria-label={WORDS.sheet.aside}
           >
-            {isNew ? (
-              <p className={hint}>
-                {newService
-                  ? WORDS.sheet.service.saveFirst
-                  : WORDS.sheet.filesAfterSave}
-              </p>
+            {kind === 'shipped' ? (
+              <section className="flex flex-col gap-2" data-product-shipping>
+                <h3 className="text-app-body m-0 font-semibold">
+                  {WORDS.sheet.shipping}
+                </h3>
+                <p className={hint}>{WORDS.sheet.shippingLead}</p>
+                <Link
+                  href={sellingTabPath(workspaceId, 'shipping')}
+                  className={buttonClasses('outline', 'self-start')}
+                >
+                  {WORDS.sheet.openShipping}
+                </Link>
+              </section>
+            ) : null}
+            {newCall ? (
+              <p className={hint}>{WORDS.sheet.call.starts(NEW_CALL_RULES)}</p>
+            ) : isNew ? (
+              kind === 'shipped' ? null : (
+                <p className={hint}>
+                  {newService
+                    ? WORDS.sheet.service.saveFirst
+                    : WORDS.sheet.filesAfterSave}
+                </p>
+              )
             ) : (
               <>
                 <section className="flex flex-col gap-2" data-product-on-page>

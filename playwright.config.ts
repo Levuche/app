@@ -133,7 +133,9 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
         },
         {
-          command: `CI=1 npx wrangler d1 migrations apply DB --local && set -a && . ./e2e/e2e.env && set +a && npx next start -p ${port}`,
+          // The app's D1 waits while the Worker below or a test writes to
+          // the file they share (e2e/patient-d1.mjs).
+          command: `CI=1 npx wrangler d1 migrations apply DB --local && set -a && . ./e2e/e2e.env && set +a && node --import ./e2e/app-patient-d1.mjs node_modules/next/dist/bin/next start -p ${port}`,
           url: `http://localhost:${port}/api/health`,
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,
@@ -143,11 +145,14 @@ export default defineConfig({
           // top-level config in sites/wrangler.jsonc has the app's
           // database id, and --persist-to is the app's .wrangler/state).
           // The handle is the first part of the path, as on the dev Worker.
+          // It runs from e2e/sites-patient-d1.ts, which is the Worker with
+          // a D1 that waits its turn.
           command: [
             'npm run sites:css && npm run sites:og && cd sites &&',
             // --local-upstream: without it wrangler dev hands the Worker
             // the first route's host (levuche.page), which is the intro.
-            `npx wrangler dev --port ${sitesPort} --persist-to ../.wrangler/state`,
+            `npx wrangler dev ../e2e/sites-patient-d1.ts --config wrangler.jsonc`,
+            `--port ${sitesPort} --persist-to ../.wrangler/state`,
             `--local-upstream localhost:${sitesPort}`,
             '--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true',
             `--var APP_URL:http://localhost:${port}`,
@@ -162,6 +167,8 @@ export default defineConfig({
             '--var TEST_BUYER_COUNTRY:US',
             '--var BUILDBASE_API_TOKEN:000000000000000000000e2e:e2e-not-a-key',
             '--var CHECKOUT_HOSTS:localhost --var BUY_ITEM_CACHE_SECONDS:0',
+            // Buyers are asked about the seller's emails (#279).
+            '--var BUYER_EMAILS:on',
           ].join(' '),
           // The icons answer at the root of every host, whatever its state.
           url: `http://localhost:${sitesPort}/favicon.ico`,

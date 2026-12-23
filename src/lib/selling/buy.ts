@@ -11,6 +11,7 @@
  * checkout at another price.
  */
 import type { BuyStateCode } from '../selling-copy.ts';
+import { callOf, slotsOf } from './calls.ts';
 import { cardCurrent, modeOf, type SaleCard } from './current.ts';
 import type { LiveItem } from './gates.ts';
 import {
@@ -32,6 +33,8 @@ import {
   serviceOf,
   type ServiceTerms,
 } from './services.ts';
+import { readShipItem, type ShipItem } from './ship-buy.ts';
+import { isShipped, readItemShipping, shippedVariant } from './shipped.ts';
 
 /** A section id as the address holds it (ui's ids, and the editor's). */
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -63,6 +66,8 @@ export function previewSales(
     priceMode?: 'pwyw';
     minimum?: number | null;
     maximum?: number | null;
+    choices?: string | null;
+    minutes?: number;
     service?: ServiceTerms;
   }
 > {
@@ -80,6 +85,9 @@ export function previewSales(
               maximum: sale.maximum ?? null,
             }
           : {}),
+        ...(sale.choices ? { choices: sale.choices } : {}),
+        // A call's length, as its press confirmed it (#369).
+        ...(sale.minutes ? { minutes: sale.minutes } : {}),
         ...pinnedService(sale),
       },
     ])
@@ -133,8 +141,15 @@ export interface BuyItem {
   buyerCountries: readonly string[];
   /** Units left of the pinned variant; null when stock isn't counted. */
   available: number | null;
-  /** Whether the item is sold out as a whole. */
+  /**
+   * Whether the item is sold out as a whole. A shipped product's sizes sell
+   * out one by one (ship-buy.ts allSoldOut), so it's false for one.
+   */
   soldOut: boolean;
+  /** A shipped product (#400): its options and limits; null otherwise. */
+  ship: ShipItem | null;
+  /** The seller's id in Buildbase, for its shipping rates; null when none. */
+  sellerId: string | null;
   /**
    * Units left of each variant, null when not counted: for a service's
    * packages (#395), any of which the buyer may pick.
@@ -271,8 +286,12 @@ const LIMIT_LIKE =
 export type CheckoutRefusal =
   | BuyStateCode
   | BuyNote
+  /** A call's time went meanwhile (#370): pick another. */
+  | 'slot-taken'
   /** The email didn't pass Buildbase's check: draw the form again. */
   | 'email'
+  /** No way to send it to the picked country (#400): draw it again. */
+  | 'no-shipping'
   /** Anything else: a busy-style answer with a way to try again. */
   | 'failed';
 
@@ -282,6 +301,18 @@ export interface CheckoutProblem {
   path?: string;
 }
 
+/**
+ * The problems that say a time can't be booked (#370): too soon or too far
+ * ahead by now, or not one of the item's times. The buyer picks another.
+ * `slot_not_bookable` isn't one: the item has no times at all.
+ */
+const SLOT_PROBLEMS = new Set([
+  'slot_required',
+  'slot_invalid',
+  'slot_too_soon',
+  'slot_too_far',
+]);
+
 /** The codes that say the seller can't take this sale now. */
 const NOT_TAKING = new Set([
   'SELLER_CANNOT_SELL',
@@ -290,6 +321,13 @@ const NOT_TAKING = new Set([
   'LIVE_SELLING_NOT_ALLOWED',
   'OWN_STORE_NOT_READY',
 ]);
+
+/** The problem codes that say no rate can send the order (#400). */
+const NO_SHIPPING = [
+  'shipping_no_rate',
+  'shipping_no_common_country',
+  'shipping_quote_required',
+];
 
 /**
  * Buildbase's guest checkout refusals ({ code, problems }), as the buyer's
@@ -304,6 +342,11 @@ export function checkoutRefusal(
   problems: readonly CheckoutProblem[] = [],
   claim = false
 ): CheckoutRefusal {
+  if (
+    code === 'SLOT_UNAVAILABLE' ||
+    problems.some((one) => one.code && SLOT_PROBLEMS.has(one.code))
+  )
+    return 'slot-taken';
   if (code === 'OUT_OF_STOCK') return 'sold-out';
   if (code === 'BUY_OWN_ITEM') return 'own-product';
   if (code === 'ITEM_NOT_FOUND') return 'not-on-sale';
@@ -318,6 +361,9 @@ export function checkoutRefusal(
     return 'claimed-already';
   if (code === 'CHECKOUT_REFUSED' || status === 400) {
     const named = (want: string) => problems.some((one) => one.code === want);
+    if (NO_SHIPPING.some(named)) return 'no-shipping';
+    // A rate by weight and a size with none: the seller's to put right.
+    if (named('shipping_weight_missing')) return 'not-taking-orders';
     if (named('buyer_country_outside') || named('buyer_country_unknown'))
       return 'not-sold-here';
     if (named('tax_not_ready')) return 'not-taking-orders';
@@ -412,20 +458,27 @@ export function readBuyItem(
   const variants = (Array.isArray(body.variants) ? body.variants : []).filter(
     isRecord
   );
+  const typeKey = typeof body.typeKey === 'string' ? body.typeKey : '';
+  const shipped = isShipped(typeKey);
   const live: LiveItem = {
     id: body._id,
     title: typeof body.title === 'string' ? body.title : '',
-    typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
+    typeKey,
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    // A call's times (#369), for its length, zone and rules.
+    ...(callOf(body) ? { call: callOf(body) } : {}),
     // Custom work (#348): compared with what its press confirmed.
     ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     variants: variants.map((variant) => ({
       id: String(variant.id ?? ''),
+      ...slotsOf(variant),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)
         .map(readLivePrice),
+      ...(shipped ? shippedVariant(variant) : {}),
     })),
+    ...(shipped ? { ships: readItemShipping(body) } : {}),
   };
   const leftOf = ({ stock }: Record<string, unknown>) =>
     isRecord(stock) &&
@@ -459,8 +512,13 @@ export function readBuyItem(
       // A service is sold out once every package is (#395).
       soldOut: live.service
         ? Object.values(stock).every((left) => left !== null && left < 1)
-        : available !== null && available < 1,
+        : !shipped && available !== null && available < 1,
       stock,
+      ship: shipped ? readShipItem(body) : null,
+      sellerId:
+        typeof seller.id === 'string' && /^[a-f0-9]{24}$/.test(seller.id)
+          ? seller.id
+          : null,
     },
   };
 }

@@ -4,6 +4,7 @@ import {
   SitePage,
   type GridRows,
   type PageLayouts,
+  type PageWordsInput,
   type SiteGridBlock,
   type SiteTheme,
 } from '@levuche/ui';
@@ -44,6 +45,7 @@ export function CreatorPage({
   blocks,
   frame,
   theme,
+  words,
   layouts,
   preview = false,
   footer,
@@ -54,6 +56,12 @@ export function CreatorPage({
   frame: PageFrame;
   /** designTheme's answer: ui's theme, and `rows` for the grid. */
   theme?: SiteTheme & { rows?: 'even' };
+  /**
+   * The words sections write themselves, in the page's language (#1335):
+   * wordsForPage on a server, usePageLanguageWords in the browser. Left
+   * out, they're English.
+   */
+  words?: PageWordsInput;
   layouts?: PageLayouts;
   /**
    * Drawn inside the editor: the page is a part of the editor's own page,
@@ -78,6 +86,7 @@ export function CreatorPage({
   return (
     <CreatorTheme
       theme={theme}
+      words={words}
       sectionCss={blocks.map((block) => block.customCss)}
       className="min-h-dvh px-4 py-6 sm:px-6 sm:py-10"
     >

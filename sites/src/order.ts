@@ -23,6 +23,14 @@
 // and counted as a download is. /order/pay is a press: the buyer whose card
 // was refused for the rest of a deposit goes on to pay it.
 //
+// A call's order (#371) shows its booking, read by the same token, and
+// what its buyer may do with it now is Buildbase's to say. /order/cancel
+// and /order/move ask first (GET), then a plain form posts back: only from
+// this page (Origin), counted per visitor (BUY_LIMITER), with nothing read
+// from it but the new time. Money is never in it: Buildbase refunds by the
+// creator's rule. A refusal is said on the order page, or brings the times
+// back when only the time picked was wrong.
+//
 // levuche.page/order is the address Buildbase's receipt links to for every
 // page: it reads the order, finds the page that sold it and sends the
 // buyer on to that page's /order. When it can't, a neutral page still
@@ -37,7 +45,30 @@ import {
   orderLinkOf,
   readOrderView,
 } from '../../src/lib/selling/order.ts';
-import { type BuyEnv, orgOf } from './buy.ts';
+import {
+  type CallChange,
+  type CallNote,
+  changeRefusal,
+  type ChangeRefusal,
+  type OrderCall,
+  orderChangePath,
+  readOrderCall,
+} from '../../src/lib/selling/booking.ts';
+import { isZone } from '../../src/lib/selling/calls.ts';
+import {
+  type CallView,
+  readSlot,
+  SLOT_FIELD,
+} from '../../src/lib/selling/times.ts';
+import {
+  type BuyEnv,
+  callPages,
+  fromThisSite,
+  orgOf,
+  readForm,
+  readItem,
+  readTimes,
+} from './buy.ts';
 import type { RateLimit } from './forms.ts';
 import { withoutQueries } from './log.ts';
 import {
@@ -50,10 +81,22 @@ import {
 
 const TIMEOUT_MS = 8000;
 
-export type OrderEnv = ServiceEnv & {
-  /** Downloads from one visitor: missing in local dev and tests. */
-  DOWNLOAD_LIMITER?: RateLimit;
-};
+export type OrderEnv = ServiceEnv &
+  Pick<BuyEnv, 'BUY_ITEM_CACHE_SECONDS' | 'BUY_LIMITER'> & {
+    /** Downloads from one visitor: missing in local dev and tests. */
+    DOWNLOAD_LIMITER?: RateLimit;
+  };
+
+/** A booking's cancel or move page (#371), drawn in place of the order. */
+export type OrderChange =
+  | { kind: 'cancel' }
+  | {
+      kind: 'move';
+      /** The free times, or the one picked; null when there are none. */
+      times: CallView | null;
+      /** The time picked is too close to now for the creator's rules. */
+      tooSoon?: true;
+    };
 
 /** What serve.ts answers with. */
 export type OrderAnswer =
@@ -68,6 +111,12 @@ export type OrderAnswer =
       fileNote?: FileNote;
       /** Custom work (#395): how it's going. */
       service?: ShownService | null;
+      /** A call's zone to show (#371): the link's, else the creator's. */
+      zone?: string;
+      /** Its cancel or move page. */
+      change?: OrderChange;
+      /** Why a change wasn't made. */
+      callNote?: CallNote;
     }
   /** Buildbase couldn't be read: try again in a moment. */
   | { kind: 'busy' }
@@ -125,6 +174,87 @@ async function readOrder(
   return readOrderView(await answer.json().catch(() => null)) ?? 'busy';
 }
 
+/** One call to an order's booking, with the order's token. */
+async function askBooking(
+  env: OrderEnv,
+  link: OrderLink,
+  ip: string,
+  change?: { path: 'cancel' | 'reschedule'; body: Record<string, string> }
+): Promise<Response | null> {
+  const key = orgOf(env);
+  if (!key) return null;
+  try {
+    return await fetch(
+      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/orders/${link.orderId}/booking${change ? `/${change.path}` : ''}`,
+      {
+        method: change ? 'POST' : 'GET',
+        headers: {
+          accept: 'application/json',
+          'x-order-token': link.token,
+          ...(change ? { 'Content-Type': 'application/json' } : {}),
+          ...(ip ? { 'X-Forwarded-For': ip } : {}),
+        },
+        ...(change ? { body: JSON.stringify(change.body) } : {}),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    );
+  } catch (error) {
+    console.error('A booking was not reached', withoutQueries(String(error)));
+    return null;
+  }
+}
+
+/**
+ * The booking as its buyer reads it, with what they may do now; null when
+ * Buildbase has none to show yet (still being paid), 'busy' when it can't
+ * be read.
+ */
+async function readBooking(
+  env: OrderEnv,
+  link: OrderLink,
+  ip: string
+): Promise<OrderCall | null | 'busy'> {
+  const answer = await askBooking(env, link, ip);
+  if (answer?.status === 404) return null;
+  if (!answer?.ok) {
+    if (answer) console.error(`A booking was not read (${answer.status})`);
+    return 'busy';
+  }
+  return readOrderCall(await answer.json().catch(() => null)) ?? 'busy';
+}
+
+/** Moves or cancels the booking; what Buildbase refused, or how it went. */
+async function changeBooking(
+  env: OrderEnv,
+  link: OrderLink,
+  ip: string,
+  slotStart: string | null
+): Promise<'done' | ChangeRefusal> {
+  const answer = await askBooking(
+    env,
+    link,
+    ip,
+    slotStart
+      ? { path: 'reschedule', body: { slotStart } }
+      : { path: 'cancel', body: {} }
+  );
+  if (!answer) return 'failed';
+  const body = (await answer.json().catch(() => null)) as {
+    code?: unknown;
+    problems?: unknown;
+    refundFailed?: unknown;
+  } | null;
+  if (answer.ok) return body?.refundFailed === true ? 'refund-failed' : 'done';
+  // Never the order or its token: the status and Buildbase's code only.
+  console.error(
+    `A booking was not changed (${answer.status} ${String(body?.code ?? '')})`
+  );
+  return changeRefusal(
+    typeof body?.code === 'string' ? body.code : null,
+    Array.isArray(body?.problems) ? (body.problems as { code?: string }[]) : []
+  );
+}
+
 /** Whether the buyer ticked the EU box at /buy for this order. */
 async function consented(db: D1Database, siteId: string, orderId: string) {
   const row = await db
@@ -161,6 +291,8 @@ export async function serveOrder({
   invoice = false,
   work = false,
   pay = false,
+  change = null,
+  orderPath = '/order',
 }: {
   request: Request;
   url: URL;
@@ -174,10 +306,23 @@ export async function serveOrder({
   work?: boolean;
   /** /order/pay: the rest of a deposit, a POST with the order's link. */
   pay?: boolean;
+  /** /order/cancel or /order/move (#371): a booking's change. */
+  change?: CallChange | null;
+  /** The order page's own path on this address. */
+  orderPath?: string;
 }): Promise<OrderAnswer> {
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
-  if (pay !== (request.method === 'POST'))
-    return { kind: 'refused', status: 405 };
+  const post = request.method === 'POST';
+  if (pay && !post) return { kind: 'refused', status: 405 };
+  if (post && !pay) {
+    if (!change || !fromThisSite(request, url))
+      return { kind: 'refused', status: 403 };
+    if (
+      env.BUY_LIMITER &&
+      !(await env.BUY_LIMITER.limit({ key: `change:${siteId}:${ip}` })).success
+    )
+      return { kind: 'slow' };
+  }
   if (file || invoice || work || pay) {
     // Only from the order page itself, or typed or opened from a mail.
     const site = request.headers.get('Sec-Fetch-Site');
@@ -240,6 +385,25 @@ export async function serveOrder({
         };
   }
 
+  // A call's booking, with what its buyer may do now. The order still
+  // shows its time, from its line, when the booking can't be read.
+  if (order.call) {
+    const booking = await readBooking(env, link, ip);
+    if (booking === 'busy' && change) return { kind: 'busy' };
+    if (booking && booking !== 'busy') order.call = booking;
+  }
+  if (change)
+    return serveChange({
+      request,
+      url,
+      env,
+      ip,
+      link,
+      order,
+      change,
+      orderPath,
+    });
+
   if (invoice) {
     const pdf = hasInvoice(order) ? await invoicePdf(env, link, ip) : null;
     if (pdf === 'busy') return { kind: 'busy' };
@@ -283,7 +447,15 @@ export async function serveOrder({
     consented(env.DB, siteId, order.id),
     shownService(env, siteId, order),
   ]);
-  return { kind: 'page', status: 200, order, link, consent, service };
+  return {
+    kind: 'page',
+    status: 200,
+    order,
+    link,
+    consent,
+    service,
+    ...(order.call ? { zone: zoneOf(url, order.call) } : {}),
+  };
 }
 
 /** The most a posted link takes: an order id and its token. */
@@ -302,6 +474,153 @@ async function postedLink(request: Request): Promise<OrderLink | null> {
   if (text.length > PAY_FORM_BYTES) return null;
   // Read as the page's own address gives them, with the same checks.
   return orderLinkOf(new URL(`https://levuche.page/order?${text}`));
+}
+
+/** The zone a booking shows in: the link's, else the creator's. */
+const zoneOf = (url: URL, call: OrderCall) => {
+  const asked = url.searchParams.get('tz');
+  return isZone(asked) ? asked : call.timeZone;
+};
+
+/** /order/cancel and /order/move on a call's order (#371). */
+async function serveChange({
+  request,
+  url,
+  env,
+  ip,
+  link,
+  order,
+  change,
+  orderPath,
+}: {
+  request: Request;
+  url: URL;
+  env: OrderEnv;
+  ip: string;
+  link: OrderLink;
+  order: OrderView;
+  change: CallChange;
+  orderPath: string;
+}): Promise<OrderAnswer> {
+  const { call } = order;
+  if (!call) return none();
+  const post = request.method === 'POST';
+  const zone = zoneOf(url, call);
+  const page = (
+    status: number,
+    more: { change?: OrderChange; callNote?: CallNote }
+  ): OrderAnswer => ({
+    kind: 'page',
+    status,
+    order,
+    link,
+    consent: false,
+    zone,
+    ...more,
+  });
+  /** The order page as it is now, saying why nothing (more) was done. */
+  const said = async (note: CallNote, status: number) => {
+    const [fresh, booking] = await Promise.all([
+      readOrder(env, link, ip),
+      readBooking(env, link, ip),
+    ]);
+    if (fresh && fresh !== 'busy') order = fresh;
+    if (booking && booking !== 'busy') order.call = booking;
+    return page(status, { callNote: note });
+  };
+  const refused = (refusal: ChangeRefusal) =>
+    refusal === 'failed' || refusal === 'slot-taken' || refusal === 'too-soon'
+      ? ({ kind: 'busy' } as const)
+      : said(refusal, 409);
+  const done: OrderAnswer = {
+    kind: 'go',
+    location: `${url.origin}${orderChangePath(orderPath, link, null, zone)}`,
+  };
+
+  if (!(change === 'cancel' ? call.canCancel : call.canMove))
+    return page(post ? 409 : 200, {
+      callNote:
+        call.status !== 'confirmed'
+          ? 'not-active'
+          : Date.parse(call.start) <= Date.now()
+            ? 'started'
+            : `${change}-closed`,
+    });
+
+  if (change === 'cancel') {
+    if (!post) return page(200, { change: { kind: 'cancel' } });
+    const answer = await changeBooking(env, link, ip, null);
+    if (answer === 'done') return done;
+    // Cancelled all the same: only the refund is left to the creator.
+    return answer === 'refund-failed' ? said(answer, 200) : refused(answer);
+  }
+
+  const key = orgOf(env);
+  const sale =
+    order.itemId && order.variantId
+      ? { itemId: order.itemId, variantId: order.variantId }
+      : null;
+  if (!key || !sale) return { kind: 'busy' };
+  try {
+    // The creator's times as they are now: none when it's off sale.
+    const item = await readItem(env, key, sale, false);
+    const times = item?.live.call;
+    if (!times) return page(200, { change: { kind: 'move', times: null } });
+    const pages = callPages({
+      call: times,
+      minutes: Math.round(
+        (Date.parse(call.end) - Date.parse(call.start)) / 60_000
+      ),
+      zone,
+      action: orderChangePath(orderPath, link, 'move'),
+      // Room for everyone, and never a time Buildbase would refuse as past
+      // the point where the buyer could still cancel.
+      read: async (at, fresh) => {
+        const soonest =
+          Date.now() + (times.cancel?.minutesBefore ?? 0) * 60_000;
+        return (await readTimes(env, key, sale, at, fresh)).filter(
+          (one) =>
+            one.remaining >= call.places && Date.parse(one.start) >= soonest
+        );
+      },
+    });
+    const pick = async (
+      status: number,
+      slot: string | null,
+      more: { taken?: boolean; tooSoon?: true } = {}
+    ) =>
+      page(status, {
+        change: {
+          kind: 'move',
+          times: await pages.pick({
+            slot,
+            taken: more.taken,
+            from: url.searchParams.get('from'),
+            day: url.searchParams.get('day'),
+          }),
+          ...(more.tooSoon ? { tooSoon: true } : {}),
+        },
+      });
+
+    if (!post) {
+      const asked = url.searchParams.get('slot');
+      const slot = readSlot(asked);
+      const free = slot ? await pages.find(slot) : null;
+      return free
+        ? page(200, { change: { kind: 'move', times: pages.picked(free) } })
+        : pick(200, slot, { taken: asked !== null });
+    }
+    const slot = readSlot((await readForm(request))?.get(SLOT_FIELD));
+    if (!slot) return pick(422, null);
+    const answer = await changeBooking(env, link, ip, slot);
+    if (answer === 'done') return done;
+    if (answer === 'slot-taken') return pick(409, slot, { taken: true });
+    if (answer === 'too-soon') return pick(409, slot, { tooSoon: true });
+    return refused(answer);
+  } catch (error) {
+    console.error('Times to move to not read', withoutQueries(String(error)));
+    return { kind: 'busy' };
+  }
 }
 
 /**

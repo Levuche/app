@@ -1,16 +1,22 @@
 'use client';
 
 import { ApiVersion, type IWorkspace } from '@buildbase/sdk';
-import { CookieBanner, SaaSOSProvider } from '@buildbase/sdk/react';
+import {
+  CookieBanner,
+  SaaSOSProvider,
+  useSaaSAuth,
+} from '@buildbase/sdk/react';
 import { captureReferral } from '@buildbase/sdk/tracking';
 import { buildbaseEnvironmentId } from '@levuche/kit';
 import { loadConnectAndInitialize } from '@stripe/connect-js/pure';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { NewRelicUser } from '@/components/new-relic-user';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
+import { GUEST_HIDDEN_SCREENS, isGuest } from '@/lib/guest';
 import { isPrivatePath } from '@/lib/private-paths';
+import { readSession } from '@/lib/read-session';
 import { appUrl, site } from '@/lib/site';
 
 const json = { 'Content-Type': 'application/json' };
@@ -26,10 +32,16 @@ const json = { 'Content-Type': 'application/json' };
  * screen lists every invitation with its answer (Accepted, Declined…) and
  * the role it was sent with, so its heading says "Invitations" rather than
  * "Pending invitations" (#441); a member's role now is in the list above.
+ * The heading over the member count is "Members": the SDK reads it to screen
+ * readers without saying whether seats have a price, so its own words came
+ * out as a raw message (#1266), and teams here have no seat price.
  */
 const ui = {
   messages: {
-    users: { invitations: { title: 'Invitations' } },
+    users: { invitations: { title: 'Invitations' }, seatHeading: 'Members' },
+    // Selling > Bookings (#372): the button reads "Cancel booking", so its
+    // name says those words too, for people who speak to press it.
+    bookings: { seller: { cancelOne: 'Cancel booking: {name}' } },
     // Settings > Selling spoke of "This app" (app#817).
     selling: {
       tax: {
@@ -52,6 +64,26 @@ const ui = {
   },
   behavior: { autoOpenPlanDialog: false },
 };
+
+/** The same for a guest, without the screens that wait for an email. */
+const guestUi = {
+  ...ui,
+  settings: {
+    ...ui.settings,
+    sections: { ...ui.settings.sections, ...GUEST_HIDDEN_SCREENS },
+  },
+};
+
+/**
+ * Tells the provider above it whether the signed-in person is a guest, by
+ * Buildbase's own profile, so its settings hide what a guest can't use yet
+ * (#1262, #1263, #1274). It changes back as soon as they give an email.
+ */
+function WatchGuest({ onChange }: { onChange: (guest: boolean) => void }) {
+  const guest = isGuest(useSaaSAuth().user);
+  useEffect(() => onChange(guest), [guest, onChange]);
+  return null;
+}
 
 /**
  * The agent server, for Connected agents' "Connect an agent" guide: the
@@ -94,6 +126,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
   // The private preview link and a showcase's share link (#565) load no
   // tags, cookie banner or referral: src/lib/private-paths.ts.
   const quiet = isPrivatePath(usePathname());
+  const [guest, setGuest] = useState(false);
   useEffect(() => {
     if (quiet) return;
     const orgId = buildbaseEnvironmentId(buildbase);
@@ -108,7 +141,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       version={ApiVersion.V1}
       orgId={buildbase.orgId}
       environment={buildbase.environment}
-      ui={ui}
+      ui={guest ? guestUi : ui}
       mcp={mcp}
       // Loads the tags attached to the app's sign-in client in the Buildbase
       // console (Settings > Tracking & tags): GA4, Google Ads, the Meta,
@@ -132,12 +165,9 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
         clientId: buildbase.clientId,
         redirectUrl: buildbase.redirectUrl,
         callbacks: {
-          getSession: async () =>
-            (
-              (await (await fetch('/api/auth/session')).json()) as {
-                sessionId: string | null;
-              }
-            ).sessionId,
+          // Asked again when the ask fails: a page left half loaded must
+          // not count as signed out (src/lib/read-session.ts).
+          getSession: () => readSession(),
           handleAuthentication: async (code: string) => {
             const { sessionId } = await post('token', { code });
             if (!sessionId) throw new Error('Sign-in failed: no session');
@@ -163,6 +193,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <WatchGuest onChange={setGuest} />
       <ConsentBanner />
       <NewRelicUser />
     </SaaSOSProvider>

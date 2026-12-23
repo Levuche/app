@@ -76,6 +76,7 @@ import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import {
   isSellingBlock,
   sectionHeading,
+  sellsHere,
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
@@ -91,9 +92,11 @@ import {
 } from '@/lib/page-overlays';
 import {
   PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_LENGTH_SHOWN,
   PRODUCT_PRICE_SHOWN,
   PRODUCT_SERVICE_SHOWN,
 } from '@/lib/selling/products';
+import { lengthWords } from '@/lib/selling/calls';
 import { serviceCardProps } from '@/lib/selling/service-words';
 import { SERVICE_CARD, type ServiceTerms } from '@/lib/selling/services';
 import { livePresets, presetAmounts, TIP_JAR } from '@/lib/selling/tips';
@@ -101,6 +104,7 @@ import type { PictureSize } from '@/lib/picture-sizes';
 import { sizedProps } from '@/lib/sized-pictures';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
+import type { FormPrivacy } from '@/lib/policy-pins';
 import { packRowProps } from '@/lib/selling/pack-row';
 
 /** Social icons with a name beside a globe grow from round icons to pills. */
@@ -397,6 +401,10 @@ export interface SectionSale {
   minimum?: number | null;
   /** Pay what you want's most (#361): a Tip jar links only amounts within it. */
   maximum?: number | null;
+  /** A shipped product (#349): every size's price, for "From" the lowest. */
+  choices?: string | null;
+  /** A call's confirmed length in minutes (#369). */
+  minutes?: number | null;
   /** Custom work (#348): its confirmed packages, deposit and delivery. */
   service?: ServiceTerms;
 }
@@ -439,6 +447,61 @@ function freeDownload(
     <LeadMagnet
       {...leadMagnetProps(props)}
       sell={FREE_DOWNLOAD_SELL}
+      buyHref={sale?.buyHref}
+      sellLabels={
+        sale
+          ? own
+          : { ...own, unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet }
+      }
+      headingAs="p"
+    />
+  );
+}
+
+/** What a Booking section takes as its `sell` (#369), as FREE_DOWNLOAD_SELL. */
+const CALL_SELL = { itemId: 'call', variantId: 'call', priceId: 'call' };
+
+/**
+ * A Booking section with a call to sell (#369): ui's BookingCard with the
+ * call's length and price, and "See times" to its buy page, where the buyer
+ * picks one. Its own link, price and length don't show: the product brings
+ * them. In the editor, or before Put on sale: "Not on sale yet" in place of
+ * the link.
+ */
+function callCard(props: Record<string, unknown>, sale: SectionSale | null) {
+  const {
+    [PRODUCT_PRICE_SHOWN]: price,
+    [PRODUCT_LENGTH_SHOWN]: length,
+    sell: _sell,
+    href: _href,
+    price: _price,
+    duration: _duration,
+    ...words
+  } = props;
+  const own =
+    typeof props.sellLabels === 'object' && props.sellLabels !== null
+      ? (props.sellLabels as Record<string, string>)
+      : {};
+  return (
+    <BookingCard
+      {...(words as unknown as ComponentProps<typeof BookingCard>)}
+      price={
+        sale
+          ? priceWords(sale, BUYER_SELLING_WORDS.price)
+          : typeof price === 'string'
+            ? price
+            : undefined
+      }
+      duration={
+        sale
+          ? sale.minutes
+            ? lengthWords(sale.minutes)
+            : undefined
+          : typeof length === 'string'
+            ? length
+            : undefined
+      }
+      sell={CALL_SELL}
       buyHref={sale?.buyHref}
       sellLabels={
         sale
@@ -512,10 +575,11 @@ function drawReady(
 ) {
   if (block.missing.length)
     return unfinished?.({ id: block.id, missing: block.missing });
-  if (isSellingBlock(block.type)) {
+  if (isSellingBlock(block.type) || block.sells) {
     // Only what pageBlocks passes: a live page's sales, or a preview's.
     const sale =
       sales && Object.hasOwn(sales, block.id) ? sales[block.id] : null;
+    if (block.sells) return callCard(block.props, sale);
     if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
     if (block.type === SERVICE_CARD) return serviceSection(block.props, sale);
     if (block.type === 'pack-row')
@@ -562,7 +626,7 @@ function drawReady(
 }
 
 /** The page's Privacy policy, or Levuche's (formPrivacyLink). */
-type PrivacyLink = { label: string; href: string; levuche?: boolean };
+type PrivacyLink = FormPrivacy;
 
 /**
  * A section's own custom style (C19), when it's drawn as written:
@@ -677,9 +741,7 @@ export function pageBlocks(
     blocks,
     Boolean(unfinished),
     preview
-      ? new Set(
-          blocks.filter((one) => isSellingBlock(one.type)).map((one) => one.id)
-        )
+      ? new Set(blocks.filter((one) => sellsHere(one)).map((one) => one.id))
       : saleIds(forVisitors, sales)
   ).flatMap((block) => {
     if (block.overlay && !unfinished) return [];

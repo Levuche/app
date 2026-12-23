@@ -20,7 +20,9 @@ import {
   readProgress,
   stepCount,
 } from '@/lib/ask-agent';
+import { GuestFirst } from '@/components/guest-first';
 import { buttonClasses } from '@/lib/button';
+import { GUEST_WORDS, savePageHref } from '@/lib/guest';
 
 /** What the panel needs from the editor (`agent` on PageEditor). */
 export type AskAgentPage = {
@@ -32,6 +34,8 @@ export type AskAgentPage = {
   mcpUrl: string;
   /** The preview link, while one is working. */
   previewUrl: string | null;
+  /** A guest saves the page with an email before connecting one (#1264). */
+  guest: boolean;
 };
 
 /*
@@ -84,7 +88,9 @@ const codeBox =
  * Shown only where agents are on (`agentsOn`) and to those who may edit
  * (`app:site:edit`, docs/ROLES.md); its Publish step opens the editor's own
  * Publish sheet for those who may publish, and says who can to the rest.
- * The steps they've finished are kept in this browser only.
+ * The steps they've finished are kept in this browser only. A guest, whose
+ * agent the server refuses, sees that saving the page comes first, and no
+ * steps (#1264).
  */
 export function AskAgent({
   page,
@@ -150,106 +156,118 @@ export function AskAgent({
           </p>
         }
       >
-        <ol
-          data-ask-agent-steps
-          className="m-0 flex list-none flex-col gap-2 p-0"
-        >
-          {ASK_AGENT_STEPS.map((one, index) => {
-            const done = progress.done.includes(one.key);
-            const current = progress.at === one.key;
-            return (
-              <li
-                key={one.key}
-                data-ask-agent-step={one.key}
-                data-done={done || undefined}
-                aria-current={current ? 'step' : undefined}
-                className={cn(
-                  'rounded-app-lg border px-3 py-2',
-                  current ? 'border-lv-line-strong' : 'border-lv-line'
-                )}
-              >
-                <h3 className="m-0">
-                  <button
-                    type="button"
-                    aria-expanded={current}
-                    className="text-app-body flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 py-1 text-start font-[inherit] font-semibold pointer-coarse:min-h-11"
-                    onClick={() => go(one.key)}
+        {page.guest ? (
+          <GuestFirst
+            words={GUEST_WORDS.agents}
+            href={savePageHref(workspaceId)}
+          />
+        ) : (
+          <>
+            <ol
+              data-ask-agent-steps
+              className="m-0 flex list-none flex-col gap-2 p-0"
+            >
+              {ASK_AGENT_STEPS.map((one, index) => {
+                const done = progress.done.includes(one.key);
+                const current = progress.at === one.key;
+                return (
+                  <li
+                    key={one.key}
+                    data-ask-agent-step={one.key}
+                    data-done={done || undefined}
+                    aria-current={current ? 'step' : undefined}
+                    className={cn(
+                      'rounded-app-lg border px-3 py-2',
+                      current ? 'border-lv-line-strong' : 'border-lv-line'
+                    )}
                   >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        'text-app-small inline-flex size-6 shrink-0 items-center justify-center rounded-full border',
-                        done
-                          ? 'bg-lv-success border-lv-success text-lv-on-primary'
-                          : 'border-lv-line'
-                      )}
-                    >
-                      {done ? <CheckIcon /> : index + 1}
-                    </span>
-                    <span className="flex-1">{one.title}</span>
-                    {done ? (
-                      <span className="text-lv-text-2 text-app-small font-normal">
-                        Done
-                      </span>
-                    ) : null}
-                  </button>
-                </h3>
-                {current ? (
-                  <div className="flex flex-col gap-3 pt-2 pb-1">
-                    <StepBody
-                      step={one.key}
-                      page={page}
-                      canPublish={canPublish}
-                      onPublish={() => {
-                        sheet.current?.close();
-                        onPublish();
-                      }}
-                    />
-                    <div>
+                    <h3 className="m-0">
                       <button
                         type="button"
-                        data-ask-agent-done={one.key}
-                        // The last step's own button (Publish) is the
-                        // main one there, so its Done stays quiet.
-                        className={buttonClasses(
-                          done || index === ASK_AGENT_STEPS.length - 1
-                            ? 'outline'
-                            : 'primary',
-                          'px-3'
-                        )}
-                        onClick={() => finish(one.key)}
+                        aria-expanded={current}
+                        className="text-app-body flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 py-1 text-start font-[inherit] font-semibold pointer-coarse:min-h-11"
+                        onClick={() => go(one.key)}
                       >
-                        {index < ASK_AGENT_STEPS.length - 1
-                          ? `Done, next: ${ASK_AGENT_STEPS[index + 1].title.toLowerCase()}`
-                          : 'Done'}
+                        <span
+                          aria-hidden
+                          className={cn(
+                            'text-app-small inline-flex size-6 shrink-0 items-center justify-center rounded-full border',
+                            done
+                              ? 'bg-lv-success border-lv-success text-lv-on-primary'
+                              : 'border-lv-line'
+                          )}
+                        >
+                          {done ? <CheckIcon /> : index + 1}
+                        </span>
+                        <span className="flex-1">{one.title}</span>
+                        {done ? (
+                          <span className="text-lv-text-2 text-app-small font-normal">
+                            Done
+                          </span>
+                        ) : null}
                       </button>
-                    </div>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
-        {progress.done.length > 0 ? (
-          <button
-            type="button"
-            data-ask-agent-restart
-            className={buttonClasses('quiet', 'self-start px-3')}
-            onClick={() => keep(workspaceId, NO_PROGRESS)}
-          >
-            Start the steps again
-          </button>
-        ) : null}
-        <p className={quietLine}>
-          <Link href="/help/ai-agents" className="text-lv-link font-semibold">
-            Read the AI agents guide
-          </Link>{' '}
-          for everything an agent can do, or{' '}
-          <Link href="/agents" className="text-lv-link font-semibold">
-            choose what agents may do without asking
-          </Link>
-          .
-        </p>
+                    </h3>
+                    {current ? (
+                      <div className="flex flex-col gap-3 pt-2 pb-1">
+                        <StepBody
+                          step={one.key}
+                          page={page}
+                          canPublish={canPublish}
+                          onPublish={() => {
+                            sheet.current?.close();
+                            onPublish();
+                          }}
+                        />
+                        <div>
+                          <button
+                            type="button"
+                            data-ask-agent-done={one.key}
+                            // The last step's own button (Publish) is the
+                            // main one there, so its Done stays quiet.
+                            className={buttonClasses(
+                              done || index === ASK_AGENT_STEPS.length - 1
+                                ? 'outline'
+                                : 'primary',
+                              'px-3'
+                            )}
+                            onClick={() => finish(one.key)}
+                          >
+                            {index < ASK_AGENT_STEPS.length - 1
+                              ? `Done, next: ${ASK_AGENT_STEPS[index + 1].title.toLowerCase()}`
+                              : 'Done'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
+            {progress.done.length > 0 ? (
+              <button
+                type="button"
+                data-ask-agent-restart
+                className={buttonClasses('quiet', 'self-start px-3')}
+                onClick={() => keep(workspaceId, NO_PROGRESS)}
+              >
+                Start the steps again
+              </button>
+            ) : null}
+            <p className={quietLine}>
+              <Link
+                href="/help/ai-agents"
+                className="text-lv-link font-semibold"
+              >
+                Read the AI agents guide
+              </Link>{' '}
+              for everything an agent can do, or{' '}
+              <Link href="/agents" className="text-lv-link font-semibold">
+                choose what agents may do without asking
+              </Link>
+              .
+            </p>
+          </>
+        )}
       </Sheet>
     </>
   );

@@ -84,7 +84,16 @@ export async function purgeDeletedSites(
       // A service's orders take their answers with them (#395).
       db.prepare('DELETE FROM order_answers WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM service_orders WHERE site_id = ?1').bind(id),
+      // Emails to buyers (#279) and who asked them to stop go too; the
+      // yeses are buyer_consents, which are records and stay.
+      db
+        .prepare('DELETE FROM buyer_email_recipients WHERE site_id = ?1')
+        .bind(id),
+      db.prepare('DELETE FROM buyer_emails WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM buyer_email_stops WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
+      // Which page an owner's affiliate program was for (app#1018).
+      db.prepare('DELETE FROM owner_programs WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
@@ -97,6 +106,7 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM discarded_drafts WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM showcase_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM preview_links WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM booking_feeds WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM agent_uploads WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM video_covers WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM kept_pictures WHERE site_id = ?1').bind(id),

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { SITES } from './live-page';
 
 // Publishing (#21) against the stand-in Buildbase server and a local D1
@@ -491,10 +491,13 @@ async function askToDiscard(page: Page) {
 const confirmDiscard = (page: Page) =>
   discardDialog(page).getByRole('button', { name: 'Discard changes' }).click();
 
-test('changes are discarded after a confirm, and can be put back', async ({
+test('discarding asks first, and keeping changes nothing', async ({
   page,
   request,
 }) => {
+  // Many screens in a row: it runs at 20 to 30 s in CI, at the edge of the
+  // 30 s default.
+  test.setTimeout(60_000);
   await signInAs(page, newCreator());
   const id = await changedSinceLive(page, request, 'Second thoughts');
 
@@ -529,6 +532,17 @@ test('changes are discarded after a confirm, and can be put back', async ({
   await expect(discardDialog(page)).toBeHidden();
   await page.goto(`/sites/${id}/edit`);
   await expect(page.getByLabel(NAME)).toHaveValue('Second thoughts, edited');
+});
+
+// The second half of the test above, with a page of its own: together they
+// ran at the 30 s limit on a phone once Publish drew the page before and
+// after (#1364), and timed out at whichever step the time ran out on.
+test('discarded changes leave the live version, and can be put back', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Second thoughts');
 
   // Discarding puts the live name back, and nothing is left to publish.
   await page.goto(`/sites/${id}/publish`);
@@ -838,6 +852,9 @@ test('What changed lists each part, and Discard puts back one and keeps the rest
   page,
   request,
 }) => {
+  // Many screens in a row: it runs at 20 to 30 s in CI, at the edge of the
+  // 30 s default.
+  test.setTimeout(60_000);
   await signInAs(page, newCreator());
   // A real change (the name), a test (a Text section) and the footer.
   const id = await changedSinceLive(page, request, 'Some of it');
@@ -886,6 +903,22 @@ test('What changed lists each part, and Discard puts back one and keeps the rest
   await expect(page.getByRole('status').first()).toHaveText(
     'Your changes are back in your draft.'
   );
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(3);
+  await expect(discardedSection(page)).toHaveCount(0);
+});
+
+// The second half of the test above, with a page of its own, for the same
+// reason as the discard tests: one test was as long as its time limit.
+test('each part can be discarded in turn, down to the live version', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  // A real change (the name), a test (a Text section) and the footer.
+  const id = await changedSinceLive(page, request, 'Some of it');
+  await addText(page, id, 'Only a test');
+  await changeFooter(page, id, 'Photos by Ana');
+  await page.goto(`/sites/${id}/publish`);
   await expect(whatChanged(page).getByRole('listitem')).toHaveCount(3);
   await expect(discardedSection(page)).toHaveCount(0);
 
@@ -1163,18 +1196,8 @@ test('a picture from another site that can’t be copied is left out of the live
   await removeEmptyBlocks(page, id);
   // A profile picture on a site nobody answers for: it can't be fetched.
   const outside = 'https://pictures.levuche-e2e-nowhere.net/me.jpg';
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--command',
-      `UPDATE blocks SET props = json_set(props, '$.avatar', '${outside}') WHERE type = 'creator-header' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  d1(
+    `UPDATE blocks SET props = json_set(props, '$.avatar', '${outside}') WHERE type = 'creator-header' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`
   );
   await markPaid(request, id);
   await publish(page, id);
@@ -1190,19 +1213,8 @@ test('a picture from another site that can’t be copied is left out of the live
   const html = await (await request.get(`${SITES}/${handle}`)).text();
   expect(html).toContain('Borrowed picture');
   expect(html).not.toContain('levuche-e2e-nowhere');
-  const draft = execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--json',
-      '--command',
-      `SELECT b.props FROM blocks b JOIN pages p ON p.id = b.page_id JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}' AND b.type = 'creator-header'`,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  expect(draft).toContain(outside);
+  const [draft] = d1<{ props: string }>(
+    `SELECT b.props FROM blocks b JOIN pages p ON p.id = b.page_id JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}' AND b.type = 'creator-header'`
+  );
+  expect(draft.props).toContain(outside);
 });
