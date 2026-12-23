@@ -10,6 +10,12 @@
   // Next.js inlines the next-themes no-flash script into the HTML, where
   // esbuild's __name helper does not exist, so keep_names stays off.
   "keep_names": false,
+  // Wrangler sends source maps unless told not to. This Worker's one only
+  // points into OpenNext's own built file (handler.mjs), never at src/, and
+  // Cloudflare refuses a deploy whose maps pass 60 MiB, which it reached on
+  // 23 Dec 2026 (docs/DEPLOY.md, "Readable stack traces"). env.dev inherits
+  // this.
+  "upload_source_maps": false,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",

@@ -788,6 +788,11 @@ The production build does the same with the same secret, but only once
 `PRODUCTION_NEW_RELIC_APP_ID` is set. Without them no maps are built. A
 failed upload never stops a deploy.
 
+The app Worker's own map isn't sent to Cloudflare (`upload_source_maps` in
+`wrangler.jsonc`): it covers OpenNext's built file, with none of `src/` in
+it, so it made no error easier to read, and at 60 MiB Cloudflare refuses the
+whole deploy ("total sourcemap size is too large").
+
 Server errors from the Workers stay in Cloudflare's Workers observability.
 Sending them to New Relic too is a Cloudflare setting, not code: see #204.
 
