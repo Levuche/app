@@ -29,11 +29,12 @@ export function emailConfig(
   return { serverUrl: serverUrl.replace(/\/+$/, ''), token };
 }
 
-/** A plain-text email written by the app. */
+/** An email written by the app: plain text, and the same as HTML if given. */
 export interface TextEmail {
   to: string;
   subject: string;
   text: string;
+  html?: string;
 }
 
 /**
@@ -50,19 +51,28 @@ export interface TemplateEmail {
 export type Email = TextEmail | TemplateEmail;
 
 /**
- * Sends one email, plain text or from a template. `key` (Buildbase's idempotency key) makes a
- * retry of the same email within 24 hours send nothing twice. `label` names
- * the failure in the logs. False when Buildbase refused it (such as
- * RECIPIENT_SUPPRESSED 422 or SEND_LIMIT_REACHED 429) or couldn't be
- * reached.
+ * What Buildbase answered: its status, 0 when it couldn't be reached, and
+ * the refusal's code when it gave one (such as RECIPIENT_SUPPRESSED).
  */
-export async function sendTransactionalEmail(
+export interface EmailAnswer {
+  status: number;
+  code: string | null;
+}
+
+/** Whether Buildbase took the email. */
+export const emailTaken = ({ status }: EmailAnswer) =>
+  status >= 200 && status < 300;
+
+/**
+ * Sends one email and answers what Buildbase said, for a caller that must
+ * tell one refusal from another. Logs nothing and never throws.
+ */
+export async function askToSend(
   config: EmailConfig,
   email: Email,
   key: string,
-  label: string,
   fetchFn: typeof fetch = fetch
-): Promise<boolean> {
+): Promise<EmailAnswer> {
   try {
     const response = await fetchFn(
       `${config.serverUrl}/api/v1/server/emails/send`,
@@ -84,16 +94,41 @@ export async function sendTransactionalEmail(
                 to: { email: email.to },
                 subject: email.subject,
                 text: email.text,
+                ...(email.html ? { html: email.html } : {}),
               }
         ),
         signal: AbortSignal.timeout(10_000),
       }
     );
-    if (response.ok) return true;
-    console.error(label, response.status);
-    return false;
+    if (response.ok) return { status: response.status, code: null };
+    const body = (await response.json().catch(() => null)) as {
+      code?: unknown;
+    } | null;
+    return {
+      status: response.status,
+      code: typeof body?.code === 'string' ? body.code : null,
+    };
   } catch {
-    console.error(label, 'network');
-    return false;
+    return { status: 0, code: null };
   }
+}
+
+/**
+ * Sends one email, plain text or from a template. `key` (Buildbase's
+ * idempotency key) makes a retry of the same email within 24 hours send
+ * nothing twice. `label` names the failure in the logs. False when
+ * Buildbase refused it (such as RECIPIENT_SUPPRESSED 422 or
+ * SEND_LIMIT_REACHED 429) or couldn't be reached.
+ */
+export async function sendTransactionalEmail(
+  config: EmailConfig,
+  email: Email,
+  key: string,
+  label: string,
+  fetchFn: typeof fetch = fetch
+): Promise<boolean> {
+  const answer = await askToSend(config, email, key, fetchFn);
+  if (emailTaken(answer)) return true;
+  console.error(label, answer.status || 'network');
+  return false;
 }

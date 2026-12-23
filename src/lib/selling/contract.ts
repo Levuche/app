@@ -964,6 +964,12 @@ export const OPERATIONS = {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',
     answers: { 200: workspaceSales, 400: validationRefusal },
   },
+  // The answer is "not described yet" (org API): the order as the seller's
+  // list has it, whose fields the emails to buyers read (#279).
+  'server.commerce.orders.get': {
+    path: 'GET /api/v1/server/commerce/orders/{id}',
+    answers: { 200: order, 404: commerceRefusal('ORDER_NOT_FOUND') },
+  },
   'token.exchange.create': {
     path: 'POST /api/v1/public/token/exchange',
     answers: { 200: tokenExchange, 400: validationRefusal },
