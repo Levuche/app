@@ -262,6 +262,64 @@ const orderLine: Schema = {
   },
 };
 
+/**
+ * A guest's booking (#371), as its buyer reads it (BuyerBookingView,
+ * @buildbase/sdk 1.21). Not described yet; the description promises "the
+ * confirmed or cancelled booking … with the actions open to them".
+ */
+export const guestBooking: Schema = {
+  type: 'object',
+  required: [
+    '_id',
+    'orderId',
+    'itemId',
+    'start',
+    'end',
+    'timeZone',
+    'seats',
+    'status',
+    'rescheduled',
+    'calendarUrl',
+    'actions',
+  ],
+  properties: {
+    _id: id24,
+    orderId: id24,
+    itemId: id24,
+    start: string,
+    end: string,
+    timeZone: string,
+    seats: integer,
+    status: { type: 'string', enum: ['confirmed', 'cancelled'] },
+    rescheduled: integer,
+    calendarUrl: stringOrNull,
+    actions: {
+      type: 'object',
+      required: ['cancel', 'reschedule', 'refund'],
+      properties: {
+        cancel: { type: 'boolean' },
+        reschedule: { type: 'boolean' },
+        refund: stringOrNull,
+      },
+    },
+  },
+};
+
+/** What a guest's cancel did (BookingCancelView): the booking and refund. */
+export const cancelledBooking: Schema = {
+  type: 'object',
+  required: ['booking', 'refund'],
+  properties: {
+    booking: guestBooking,
+    refund: {
+      type: ['object', 'null'],
+      required: ['id', 'amount'],
+      properties: { id: string, amount: integer },
+    },
+    refundFailed: { type: 'boolean' },
+  },
+};
+
 /** items.slots.list, 200 (#370): an item's free times over the range read. */
 export const itemSlots: Schema = {
   type: 'object',
@@ -772,6 +830,34 @@ export const OPERATIONS = {
       400: validationRefusal,
       404: commerceRefusal('ORDER_NOT_FOUND'),
       503: commerceRefusal('SELLING_UNAVAILABLE'),
+    },
+  },
+  // A guest's booking, moved or cancelled by the order's token (#371).
+  'storefront.orders.booking.list': {
+    path: 'GET /api/v1/guest/{orgId}/orders/{id}/booking',
+    answers: {
+      200: guestBooking,
+      400: validationRefusal,
+      404: commerceRefusal('BOOKING_NOT_FOUND'),
+    },
+  },
+  'storefront.orders.booking.cancel.create': {
+    path: 'POST /api/v1/guest/{orgId}/orders/{id}/booking/cancel',
+    answers: {
+      200: cancelledBooking,
+      400: validationRefusal,
+      404: commerceRefusal('BOOKING_NOT_FOUND'),
+      422: commerceRefusal('BOOKING_CHANGE_REFUSED'),
+    },
+  },
+  'storefront.orders.booking.reschedule.create': {
+    path: 'POST /api/v1/guest/{orgId}/orders/{id}/booking/reschedule',
+    answers: {
+      200: guestBooking,
+      400: validationRefusal,
+      404: commerceRefusal('BOOKING_NOT_FOUND'),
+      409: commerceRefusal('SLOT_UNAVAILABLE'),
+      422: commerceRefusal('BOOKING_CHANGE_REFUSED'),
     },
   },
   'storefront.orders.downloads.create': {

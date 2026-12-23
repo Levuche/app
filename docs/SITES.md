@@ -657,6 +657,19 @@ visitor. A refund, a dispute or a payment that never finished is said in
 words. It is served even while the page is paused, and
 never kept, listed or sent on as a referrer.
 
+A call's order shows its booking too (#371): when, in the zone from the
+link (`?tz=`) or else the creator's, with the creator's time beside it, how
+long, where to join and an entry for the buyer's own calendar. What the
+buyer may do now is Buildbase's answer (`actions` on
+`storefront.orders.booking.list`), never worked out here.
+`<page>/order/move` lists the free times and asks before it moves;
+`<page>/order/cancel` says what comes back before it cancels. Both post a
+plain form that only this page may send, counted per visitor, and nothing
+about money is read from it: Buildbase refunds by the creator's rule. A
+refusal (too late, moved too often, already started) is said on the order
+page in plain words with who to ask. `src/lib/selling/booking.ts` has the
+words' codes; the reads are in `sites/src/order.ts`.
+
 For receipts to be sent, the org's **Order page** setting in Buildbase's
 console (Billing, Selling, Settings, "Your terms and policies") must name
 the receipt's address; the owner sets it there, in each environment:

@@ -1,5 +1,9 @@
 import {
+  BuyTimes,
   isSafeHref,
+  type OrderBooking,
+  OrderCancel,
+  OrderMove,
   OrderSummary,
   SiteHeading,
   SiteText,
@@ -18,6 +22,13 @@ import {
   orderFilePath,
   orderInvoicePath,
 } from '@/lib/selling/order';
+import {
+  type CallNote,
+  type OrderCall,
+  orderChangePath,
+} from '@/lib/selling/booking';
+import { lengthWords } from '@/lib/selling/calls';
+import { type CallView, SLOT_FIELD, timesHref } from '@/lib/selling/times';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import { TIP_TYPE } from '@/lib/selling/tips';
 
@@ -50,6 +61,161 @@ function standingWords(order: Order): { title?: string; line?: string } {
 
 /** The order's number as the buyer reads it: the end of its id. */
 const shortNumber = (id: string) => id.slice(-8).toUpperCase();
+
+/**
+ * A booked call as ui draws it (#371): its time in the buyer's zone with
+ * the creator's beside it, how long, where to join, and Move and Cancel
+ * only while Buildbase says this buyer may.
+ */
+function bookingOf(
+  order: Order,
+  call: OrderCall,
+  link: OrderLink,
+  orderPath: string,
+  zone: string
+): OrderBooking {
+  const minutes = Math.round(
+    (Date.parse(call.end) - Date.parse(call.start)) / 60_000
+  );
+  const join = joinOf(order, call);
+  return {
+    start: call.start,
+    end: call.end,
+    timeZone: call.timeZone,
+    buyerTimeZone: zone,
+    ...(join ? { online: true, joinHref: join } : {}),
+    over: call.over,
+    length: [
+      lengthWords(minutes),
+      ...(call.places > 1 ? [WORDS.call.places(call.places)] : []),
+    ].join(' · '),
+    moved: call.moved,
+    moveHref: call.canMove
+      ? orderChangePath(orderPath, link, 'move', zone)
+      : undefined,
+    cancelHref: call.canCancel
+      ? orderChangePath(orderPath, link, 'cancel', zone)
+      : undefined,
+    rule: WORDS.call.rule(
+      {
+        cancel: call.canCancel,
+        move: call.canMove,
+        // A free call has nothing to give back.
+        refund: order.total.amount ? call.refund : null,
+      },
+      order.seller
+    ),
+  };
+}
+
+/** Where to join: Buildbase's link for it, else the creator's fixed one. */
+const joinOf = (order: Order, call: OrderCall) =>
+  call.joinUrl ??
+  order.notes.find((note) => note.kind === 'link' && isSafeHref(note.text))
+    ?.text;
+
+/** A booking's cancel or move page (#371). */
+function ChangeView({
+  order,
+  call,
+  link,
+  orderPath,
+  zone,
+  change,
+}: {
+  order: Order;
+  call: OrderCall;
+  link: OrderLink;
+  orderPath: string;
+  zone: string;
+  change: CallChangeView;
+}) {
+  const shared = {
+    title: order.title || order.seller,
+    seller: order.seller,
+    booking: bookingOf(order, call, link, orderPath, zone),
+    action: orderChangePath(orderPath, link, change.kind, zone),
+    backHref: orderChangePath(orderPath, link, null, zone),
+  };
+  if (change.kind === 'cancel') {
+    const back = order.total.amount - order.refunded.amount;
+    return (
+      <OrderCancel
+        {...shared}
+        refund={
+          back <= 0
+            ? undefined
+            : call.refund === 'full'
+              ? WORDS.call.refund.full(
+                  formatPrice({ ...order.total, amount: back })
+                )
+              : WORDS.call.refund.none
+        }
+      />
+    );
+  }
+  const { times, tooSoon } = change;
+  // The rule says what a cancel gives back: not this page's question.
+  shared.booking.rule = undefined;
+  if (times?.booking)
+    return (
+      <OrderMove
+        {...shared}
+        to={{
+          start: times.booking.start,
+          end: times.booking.end,
+          timeZone: times.creatorZone,
+          buyerTimeZone: times.zone,
+        }}
+        fields={{ [SLOT_FIELD]: times.booking.start }}
+        pickAgainHref={times.booking.changeHref}
+      />
+    );
+  // The time list's own addresses keep the order, as this page's has it.
+  const here = orderChangePath(orderPath, link, 'move');
+  const at = (choice: { from?: string; day?: string; slot?: string }) =>
+    timesHref(here, { tz: zone, ...choice });
+  const pick = times?.pick;
+  return (
+    <OrderMove
+      {...shared}
+      times={
+        pick ? (
+          <>
+            {pick.taken || tooSoon ? (
+              <p role="status" className="m-0 font-semibold" data-time-taken="">
+                {tooSoon ? WORDS.call.tooSoon : BUYER_SELLING_WORDS.call.taken}
+              </p>
+            ) : null}
+            <BuyTimes
+              headingAs="h3"
+              slots={pick.slots}
+              zone={times.zone}
+              creatorZone={times.creatorZone}
+              day={pick.day}
+              dayHref={(day) => at({ from: pick.from, day })}
+              slotHref={(slot) => at({ slot })}
+              zoneAction={`${orderPath}/move`}
+              zoneFields={{
+                order: link.orderId,
+                token: link.token,
+                from: pick.from,
+              }}
+              earlierHref={
+                pick.earlier ? at({ from: pick.earlier }) : undefined
+              }
+              laterHref={pick.later ? at({ from: pick.later }) : undefined}
+            />
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** A booking's change, as the sites Worker's OrderChange has it. */
+export type CallChangeView =
+  { kind: 'cancel' } | { kind: 'move'; times: CallView | null; tooSoon?: true };
 
 /** A plain page that says why there's no order to show. */
 function Said({
@@ -102,6 +268,9 @@ export function OrderView({
   orderPath,
   consent = false,
   fileNote,
+  zone,
+  change,
+  callNote,
   contact,
   home,
   theme,
@@ -116,6 +285,12 @@ export function OrderView({
   consent?: boolean;
   /** A download that wasn't given, said above the order (#357). */
   fileNote?: FileNote;
+  /** A call (#371): the zone to show its time in. */
+  zone?: string;
+  /** Its cancel or move page, in place of the order. */
+  change?: CallChangeView;
+  /** Why a change wasn't made, said above the order. */
+  callNote?: CallNote;
   /** How buyers reach the seller (readSellerContact), from the page. */
   contact?: SellerContact | null;
   /** The creator's page, for Back to the page; none on the neutral page. */
@@ -140,8 +315,34 @@ export function OrderView({
         home={home}
       />
     );
+  else if (change && order.call)
+    body = (
+      // The order's token is in its addresses: never recorded (Clarity).
+      <div data-clarity-mask="true">
+        <ChangeView
+          order={order}
+          call={order.call}
+          link={link}
+          orderPath={orderPath}
+          zone={zone ?? order.call.timeZone}
+          change={change}
+        />
+      </div>
+    );
   else {
     const said = standingWords(order);
+    const { call } = order;
+    // Called off, with the money back or not: no link to join either way.
+    const off =
+      call && (call.status === 'cancelled' || order.standing === 'refunded');
+    const booking = call
+      ? bookingOf(order, call, link, orderPath, zone ?? call.timeZone)
+      : undefined;
+    const notes = off
+      ? []
+      : booking?.joinHref && !call?.joinUrl
+        ? order.notes.filter((note) => note.text !== booking.joinHref)
+        : order.notes;
     const paid = order.standing !== 'confirming';
     const tip = order.typeKey === TIP_TYPE;
     // A tip's thank-you is headed with who it's from, unless the message
@@ -158,6 +359,11 @@ export function OrderView({
             {WORDS.file[fileNote]}
           </SiteText>
         ) : null}
+        {callNote ? (
+          <SiteText role="alert" data-order-call-note={callNote}>
+            {WORDS.call.note[callNote](order.seller)}
+          </SiteText>
+        ) : null}
         <OrderSummary
           title={order.title || order.seller}
           price={
@@ -167,7 +373,16 @@ export function OrderView({
               : formatPrice(order.total)
           }
           seller={order.seller}
-          state={order.standing === 'confirming' ? 'confirming' : 'paid'}
+          state={
+            order.standing === 'confirming'
+              ? 'confirming'
+              : off
+                ? order.standing === 'refunded'
+                  ? 'refunded'
+                  : 'cancelled'
+                : 'paid'
+          }
+          booking={booking}
           downloads={order.files.map((file) => ({
             name: file.name,
             href: orderFilePath(orderPath, link, file),
@@ -177,19 +392,29 @@ export function OrderView({
           labels={{
             confirming: WORDS.confirming.title,
             confirmingHint: WORDS.confirming.body,
-            thanks: said.title ?? (tip ? WORDS.tip.title : WORDS.paid.title),
+            thanks:
+              said.title ??
+              (tip
+                ? WORDS.tip.title
+                : call
+                  ? WORDS.call.title
+                  : WORDS.paid.title),
+            refunded: call ? WORDS.call.cancelled.title : WORDS.refunded.title,
+            refundedHint: said.line ?? '',
+            cancelled: WORDS.call.cancelled.title,
+            cancelledHint: WORDS.call.cancelled.body(order.seller),
             download: `${WORDS.paid.download} {name}`,
             receipt: said.line ?? '',
             back: BUYER_SELLING_WORDS.backToPage,
           }}
         />
-        {paid && order.notes.length ? (
+        {paid && notes.length ? (
           // Links and messages the order gives (ui#160 will draw every kind).
           <ul
             className="m-0 flex list-none flex-col gap-3 p-0"
             data-order-notes
           >
-            {order.notes.map((note, i) => (
+            {notes.map((note, i) => (
               <li key={i} className="flex flex-col gap-1">
                 {note.title || (tip && note.kind === 'message') ? (
                   <p className="m-0 font-semibold">

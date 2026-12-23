@@ -26,6 +26,7 @@ import {
   STAND_IN_ORG,
 } from '../../../e2e/stand-in-selling.mjs';
 import { CLAIMED_AGAIN_PROBLEMS, checkoutRefusal, readBuyItem } from './buy.ts';
+import { changeRefusal, readOrderCall } from './booking.ts';
 import { newCallTimes } from './calls.ts';
 import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
@@ -203,6 +204,83 @@ test('a call’s free times, held while a buyer pays and given back after (#370)
   assert.ok(!(await starts()).includes(slotStart));
   await call('POST', '/e2e/take-slot', { body: { id, slotStart: next } });
   assert.ok(!(await starts()).includes(next));
+});
+
+test('a guest moves and cancels a booking by the creator’s rules (#371)', async () => {
+  const { id } = await shop({
+    typeKey: 'call',
+    booking: newCallTimes('Europe/London'),
+    amount: 2000,
+  });
+  const starts = async () =>
+    readFreeTimes(
+      (
+        await call('GET', `/api/v1/public/items/${id}/slots`, {
+          headers: session,
+        })
+      ).body
+    )!.map((one) => one.start);
+  const [, , ...later] = await starts();
+  const slotStart = later.at(-1)!;
+  const to = later.at(-2)!;
+  const { order, token } = (await checkout(id, { slotStart })).body as Checkout;
+  const ask = (path = '', body?: unknown, with_ = token) =>
+    call(
+      path ? 'POST' : 'GET',
+      `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}/booking${path}`,
+      { headers: { 'x-order-token': with_ }, body }
+    );
+  // Nothing to read until it's paid, and never with another token.
+  fits('storefront.orders.booking.list', await ask(), 404);
+  selling.finishCheckout(order._id, true);
+  fits('storefront.orders.booking.list', await ask('', undefined, 'no'), 404);
+  const booked = await ask();
+  fits('storefront.orders.booking.list', booked, 200);
+  const read = readOrderCall(booked.body)!;
+  assert.equal(read.start, slotStart);
+  assert.deepEqual(
+    [read.canCancel, read.canMove, read.refund, read.moved],
+    [true, true, 'full', false]
+  );
+
+  const move = 'storefront.orders.booking.reschedule.create';
+  const off = await ask('/reschedule', { slotStart: '2099-01-01T00:07:00Z' });
+  fits(move, off, 422);
+  const { code, problems } = off.body as {
+    code: string;
+    problems: { code: string }[];
+  };
+  assert.equal(changeRefusal(code, problems), 'slot-taken');
+  await call('POST', '/e2e/take-slot', { body: { id, slotStart: later[0] } });
+  fits(move, await ask('/reschedule', { slotStart: later[0] }), 409);
+  const moved = await ask('/reschedule', { slotStart: to });
+  fits(move, moved, 200);
+  assert.equal(readOrderCall(moved.body)?.start, to);
+  assert.ok((await starts()).includes(slotStart), 'its old time is free');
+
+  const cancel = 'storefront.orders.booking.cancel.create';
+  await call('POST', '/e2e/booking-soon', {
+    body: { orderId: order._id, minutes: 300 },
+  });
+  const late = await ask('/cancel', {});
+  fits(cancel, late, 422);
+  assert.equal(
+    changeRefusal(
+      'BOOKING_CHANGE_REFUSED',
+      (late.body as { problems: { code: string }[] }).problems
+    ),
+    'cancel-closed'
+  );
+  await call('POST', '/e2e/booking-soon', {
+    body: { orderId: order._id, minutes: 3000 },
+  });
+  const cancelled = await ask('/cancel', {});
+  fits(cancel, cancelled, 200);
+  assert.equal(
+    (cancelled.body as { refund: { amount: number } }).refund.amount,
+    2000
+  );
+  assert.equal(readOrderCall((await ask()).body)?.status, 'cancelled');
 });
 
 test('an item read without a credential is refused, as Buildbase does', async () => {

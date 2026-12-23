@@ -247,3 +247,76 @@ test('a free call books with no payment; with no hours left the page says so', a
   }).toPass({ timeout: 40_000 });
   await expectNoA11yViolations(page);
 });
+
+test('a buyer moves a booking, cancels in time for the money back, and not after', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const { buyUrl } = await callPage(page, request, 'Changing calls', 2000);
+  const main = page.locator('main');
+  /** Books a time two weeks or more away and lands on its order page. */
+  const book = async () => {
+    await page.goto(`${buyUrl}?tz=Europe%2FLondon`);
+    await page.getByRole('link', { name: 'Later dates' }).click();
+    await main.locator('[data-slot]').first().click();
+    await fill(page);
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await page.getByRole('button', { name: 'Pay' }).click();
+    await expect(main).toContainText('You’re booked');
+    return new URL(page.url());
+  };
+  const first = await book();
+  const was = await main
+    .locator('[data-buy-when] time')
+    .getAttribute('datetime');
+  await expect(main).toContainText('You can still cancel for a full refund.');
+  await expect(main.getByRole('link', { name: 'Join online' })).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  // Moved: pick a time, confirm it, and the order shows the new one.
+  await main.getByRole('link', { name: 'Move booking' }).click();
+  await expect(main.locator('[data-move-step="pick"]')).toBeVisible();
+  await expectNoA11yViolations(page);
+  const to = main.locator('[data-slot]').last();
+  const slot = (await to.getAttribute('data-slot'))!;
+  await to.click();
+  await expect(main.locator('[data-move-to] time')).toHaveAttribute(
+    'datetime',
+    slot
+  );
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Move booking' }).click();
+  await expect(main).toContainText('Moved to a new time.');
+  const when = main.locator('[data-buy-when] time');
+  await expect(when).toHaveAttribute('datetime', slot);
+  expect(slot).not.toBe(was);
+
+  // Five hours before, a day's notice is over: said in words, not done.
+  await main.getByRole('link', { name: 'Cancel booking' }).click();
+  await expect(main).toContainText('You get $20 back to how you paid.');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page);
+  const soon = (minutes: number) =>
+    request.post(`${MOCK}/e2e/booking-soon`, {
+      data: { orderId: first.searchParams.get('order'), minutes },
+    });
+  await soon(300);
+  await page.getByRole('button', { name: 'Cancel booking' }).click();
+  await expect(main.locator('[data-order-call-note]')).toContainText(
+    'This booking can’t be cancelled here any more.'
+  );
+  await expect(main.getByRole('link', { name: 'Cancel booking' })).toHaveCount(
+    0
+  );
+
+  // In time again: cancelled, with the money back.
+  await soon(3000);
+  await page.goto(first.href);
+  await main.getByRole('link', { name: 'Cancel booking' }).click();
+  await page.getByRole('button', { name: 'Cancel booking' }).click();
+  await expect(main).toContainText('This booking is cancelled');
+  await expect(main).toContainText('$20 went back to how you paid.');
+  await expect(main.getByRole('link', { name: 'Join online' })).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});

@@ -15,10 +15,13 @@ import { getPlatformProxy } from 'wrangler';
 import { createSelling, STAND_IN_ORG } from '../../e2e/stand-in-selling.mjs';
 import { siteStore } from '../../src/lib/db.ts';
 import { newCallTimes } from '../../src/lib/selling/calls.ts';
+import type { CallNote } from '../../src/lib/selling/booking.ts';
+import type { OrderView } from '../../src/lib/selling/order.ts';
 import type { CallView } from '../../src/lib/selling/times.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { forgetBuyReads } from './buy.ts';
+import type { OrderChange } from './order.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 
 const API_TOKEN = `${STAND_IN_ORG}:e2e-not-a-key`;
@@ -81,6 +84,7 @@ after(async () => {
 
 const renderer = {
   buy: ({ site, view }) => `buy ${site.handle} ${JSON.stringify(view)}`,
+  order: (drawn) => `order ${JSON.stringify(drawn)}`,
   missing: ({ why }) => `missing ${why}`,
 } as Partial<Renderer> as Renderer;
 
@@ -506,4 +510,269 @@ test('times are kept a short while, and a press always reads them again', async 
   assert.equal(late.status, 409);
   assert.equal(late.call?.pick?.taken, true);
   assert.ok(!late.call?.pick?.slots.some((one) => one.start === slot.start));
+});
+
+// Moving and cancelling on the order page (#371).
+
+interface Drawn {
+  order: OrderView | null;
+  zone?: string;
+  change?: OrderChange;
+  callNote?: CallNote;
+}
+
+/** A call paid for, on its page: its order address and what to do there. */
+async function booked(
+  handle: string,
+  given: Parameters<typeof callSite>[1] & { quantity?: number } = {}
+) {
+  const site = await callSite(handle, given);
+  // Later on the page, so the rules' windows are still open.
+  const { slots } = (await open(site.at)).call!.pick!;
+  const slot = slots.at(-1)!;
+  await press(site.at, {
+    slot: slot.start,
+    quantity: String(given.quantity ?? 1),
+  });
+  const { orderId } = (await site.checkouts()).at(-1)!;
+  const link =
+    given.amount === 0
+      ? ((await selling.route('GET', '/e2e/receipts', {
+          query: new URLSearchParams({ workspaceId: `ws-${handle}` }),
+        }))!.body.at(-1).link as string)
+      : selling.finishCheckout(orderId, true)!;
+  const url = new URL(link);
+  const { origin } = url;
+  const query = (more: Record<string, string>, tz?: string) => {
+    const all = new URLSearchParams({
+      order: orderId,
+      token: url.searchParams.get('token')!,
+      ...(tz ? { tz } : {}),
+      ...more,
+    });
+    return all.toString();
+  };
+  const read = async (path: string, more = {}, tz?: string) => {
+    const response = await serve(
+      visit(`${origin}${path}?${query(more, tz)}`),
+      env,
+      renderer
+    );
+    const text = await response.text();
+    assert.match(text, /^order /, `${response.status} ${text}`);
+    return {
+      response,
+      status: response.status,
+      ...(JSON.parse(text.slice(6)) as Drawn),
+    };
+  };
+  const send = (
+    path: string,
+    fields: Record<string, string> = {},
+    init: { origin?: string; token?: string; env?: SitesEnv } = {}
+  ) =>
+    serve(
+      visit(
+        `${origin}${path}?${query(init.token ? { token: init.token } : {}, 'Asia/Kolkata')}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Origin: init.origin ?? origin,
+            'CF-Connecting-IP': '203.0.113.9',
+          },
+          body: new URLSearchParams(fields).toString(),
+        }
+      ),
+      init.env ?? env,
+      renderer
+    );
+  const soon = (minutes: number) =>
+    selling.route('POST', '/e2e/booking-soon', {
+      body: async () => ({ orderId, minutes }),
+    });
+  return { ...site, slot, slots, orderId, link, read, send, soon };
+}
+
+const drawnBy = async (response: Response) => {
+  const text = await response.text();
+  assert.match(text, /^order /, `${response.status} ${text}`);
+  return JSON.parse(text.slice(6)) as Drawn;
+};
+
+test('the order page shows the booking, in the link’s zone or the creator’s', async () => {
+  const { read, slot } = await booked('ordershow');
+  const plain = await read('/order');
+  assert.equal(plain.order?.call?.start, slot.start);
+  assert.equal(plain.order?.call?.status, 'confirmed');
+  assert.equal(plain.order?.call?.canCancel, true);
+  assert.equal(plain.order?.call?.canMove, true);
+  assert.equal(plain.zone, 'Europe/London');
+  assert.equal(plain.response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(plain.response.headers.get('Referrer-Policy'), 'no-referrer');
+  assert.equal((await read('/order', {}, 'Asia/Kolkata')).zone, 'Asia/Kolkata');
+  assert.equal((await read('/order', {}, 'Mars/Base')).zone, 'Europe/London');
+
+  // The booking can't be read: its time still shows, with nothing to press.
+  broken = /\/booking$/;
+  const less = await read('/order');
+  assert.equal(less.order?.call?.start, slot.start);
+  assert.equal(less.order?.call?.canCancel, false);
+});
+
+test('a buyer moves a booking to a free time, and only to one', async () => {
+  const { at, read, send, slot, slots, take } = await booked('ordermove');
+  const page = await read('/order/move', {}, 'Asia/Kolkata');
+  assert.equal(page.status, 200);
+  assert.equal(page.response.headers.get('Referrer-Policy'), 'same-origin');
+  assert.equal(page.response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(page.change?.kind, 'move');
+  const move = (drawn: Drawn) =>
+    drawn.change?.kind === 'move' ? drawn.change : assert.fail('a move page');
+  const offered = move(page).times?.pick;
+  assert.ok(offered?.slots.length);
+  // Never a time past the point where the buyer could still cancel.
+  assert.ok(Date.parse(offered.slots[0].start) >= Date.now() + DAY - 60_000);
+
+  const to = slots.at(-3)!.start;
+  const confirm = move(await read('/order/move', { slot: to })).times;
+  assert.equal(confirm?.booking?.start, to);
+  assert.match(confirm!.booking!.changeHref, /^\/order\/move\?order=/);
+
+  // Taken before the press: the times again. No time: the times too.
+  const other = slots.at(-2)!.start;
+  await take(other);
+  const late = await send('/order/move', { slot: other });
+  assert.equal(late.status, 409);
+  assert.equal(move(await drawnBy(late)).times?.pick?.taken, true);
+  assert.equal((await send('/order/move')).status, 422);
+
+  const done = await send('/order/move', { slot: to });
+  assert.equal(done.status, 303);
+  const back = new URL(done.headers.get('Location')!);
+  assert.equal(back.pathname, '/order');
+  assert.equal(back.searchParams.get('tz'), 'Asia/Kolkata');
+  const after = (await read('/order')).order?.call;
+  assert.equal(after?.start, to);
+  assert.equal(after?.moved, true);
+  // Its old time is anyone's again.
+  assert.equal(
+    (await open(at, { slot: slot.start })).call?.booking?.start,
+    slot.start
+  );
+});
+
+test('a cancel in time gives the money back; after that it is refused', async () => {
+  const { read, send, soon } = await booked('ordercancel');
+  const asks = await read('/order/cancel');
+  assert.deepEqual(asks.change, { kind: 'cancel' });
+  assert.equal(asks.order?.call?.refund, 'full');
+
+  // A day's notice is this creator's rule: five hours before is too late.
+  await soon(300);
+  const closed = await read('/order/cancel');
+  assert.equal(closed.change, undefined);
+  assert.equal(closed.callNote, 'cancel-closed');
+  const late = await send('/order/cancel');
+  assert.equal(late.status, 409);
+  assert.equal((await drawnBy(late)).callNote, 'cancel-closed');
+  assert.equal((await read('/order')).order?.standing, 'paid');
+  // Within two hours it can't be moved either; begun, neither says a rule.
+  await soon(60);
+  assert.equal((await read('/order/move')).callNote, 'move-closed');
+  await soon(-10);
+  assert.equal((await read('/order/cancel')).callNote, 'started');
+
+  await soon(3000);
+  const done = await send('/order/cancel', { amount: '1', refund: 'none' });
+  assert.equal(done.status, 303);
+  const after = (await read('/order')).order;
+  assert.equal(after?.call?.status, 'cancelled');
+  assert.equal(after?.standing, 'refunded');
+  assert.equal(after?.refunded.amount, 2500);
+  assert.equal((await read('/order/move')).callNote, 'not-active');
+});
+
+test('a booking moves only as often as the creator allows', async () => {
+  const { read, send, slots } = await booked('orderlimit', {
+    booking: { buyerReschedule: { minutesBefore: 120, maxTimes: 1 } },
+  });
+  assert.equal(
+    (await send('/order/move', { slot: slots.at(-2)!.start })).status,
+    303
+  );
+  assert.equal((await read('/order/move')).callNote, 'move-closed');
+});
+
+test('a free booking cancels with nothing to give back', async () => {
+  const { read, send } = await booked('orderfree', { amount: 0 });
+  assert.equal((await send('/order/cancel')).status, 303);
+  const { order } = await read('/order');
+  assert.equal(order?.call?.status, 'cancelled');
+  assert.equal(order?.standing, 'paid');
+});
+
+test('a change needs this page, the token and room under the limit', async () => {
+  const { read, send, slots } = await booked('orderguard');
+  const slot = slots.at(-2)!.start;
+  for (const path of ['/order/move', '/order/cancel']) {
+    const foreign = await send(
+      path,
+      { slot },
+      { origin: 'https://evil.example' }
+    );
+    assert.equal(foreign.status, 403);
+    assert.equal(foreign.headers.get('Cache-Control'), 'no-store');
+    const wrong = await send(path, { slot }, { token: 'not-the-token' });
+    assert.equal(wrong.status, 404);
+    const limited = await send(
+      path,
+      { slot },
+      {
+        env: {
+          ...env,
+          BUY_LIMITER: { limit: async () => ({ success: false }) },
+        },
+      }
+    );
+    assert.equal(limited.status, 429);
+  }
+  broken = /\/booking\/(cancel|reschedule)$/;
+  assert.equal((await send('/order/cancel')).status, 503);
+  assert.equal((await send('/order/move', { slot })).status, 503);
+  broken = null;
+  const { order } = await read('/order');
+  assert.equal(order?.call?.status, 'confirmed');
+  assert.equal(order?.call?.moved, false);
+});
+
+test('a download’s order has no booking to move or cancel', async () => {
+  const { at } = await callSite('ordernone');
+  const ask = async (path: string, body: unknown) =>
+    (await selling.route('POST', path, {
+      headers: { authorization: `Bearer ${API_TOKEN}` },
+      body: async () => body,
+    }))!.body;
+  const { id } = await ask('/e2e/item', { workspaceId: 'ws-ordernone' });
+  const { order } = await ask(
+    `/api/v1/server/commerce/guest/items/${id}/checkout`,
+    {
+      successUrl: `${new URL(at).origin}/order`,
+      cancelUrl: at,
+      name: 'Ana',
+      email: 'ana@example.com',
+      buyerIp: '203.0.113.9',
+    }
+  );
+  const link = new URL(selling.finishCheckout(order._id, true)!);
+  const drawn = await drawnBy(await serve(visit(link.href), env, renderer));
+  assert.equal(drawn.order?.standing, 'paid');
+  assert.equal(drawn.order?.call, null);
+  assert.ok(!asked.some((one) => one.endsWith('/booking')));
+  for (const path of ['/order/move', '/order/cancel']) {
+    link.pathname = path;
+    const response = await serve(visit(link.href), env, renderer);
+    assert.equal(response.status, 404);
+    assert.equal((await drawnBy(response)).order, null);
+  }
 });

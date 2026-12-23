@@ -398,6 +398,13 @@ held by `form-action`.
   problems to `slot-taken` (the picker again, 409). A free call skips
   `FREE_CLAIM_DELIVERY` and goes to the order page.
   `sites/src/calls.test.ts` runs it against the e2e stand-in's own routes.
+- A call's order (#371): `/order/move` and `/order/cancel` (`serveChange` in
+  `sites/src/order.ts`) are the only POSTs under `/order`. They need a same
+  origin, `BUY_LIMITER` (key `change:<site>:<ip>`) and the order's token, and
+  read only the new time from the form. Their pages send
+  `Referrer-Policy: same-origin`, not the order page's `no-referrer`, or the
+  browser posts `Origin: null` and is refused. Offer Move and Cancel only
+  from Buildbase's `actions`.
 - The seller's contact details (`legal.contact` in the live snapshot, read
   by `readSellerContact`, `src/lib/seller-contact.ts`) show under the summary
   ("Questions? Write to … at", a `mailto:` link, the address) and on the

@@ -23,6 +23,11 @@
 //   holds one file grant, its release holding one made-up file, or, for an
 //   item whose content is message (a tip's thank-you, #361), one message
 //   grant with no title.
+// - GET /api/v1/guest/:orgId/orders/:id/booking, and POST .../booking/cancel
+//   and .../booking/reschedule { slotStart } with x-order-token (#371): the
+//   call an order booked, what its buyer may do now, and doing it, by the
+//   item's own rules as Buildbase's SDK reads them. A cancel in time gives
+//   the money back as the rule says.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
 //   link to this server's /api/v1/downloads/:orgId, which answers the
@@ -86,6 +91,8 @@
 //   Answers { id, item }.
 // - POST /e2e/take-slot { id, slotStart }: someone else takes every place
 //   on a call's time (#370), as a buyer paying meanwhile does.
+// - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
+//   starts that many minutes from now, so its rules' windows close (#371).
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -118,7 +125,14 @@
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
-import { availableSlots, slotEnd, slotProblem, slotRun } from '@buildbase/sdk';
+import {
+  availableSlots,
+  bookingActions,
+  bookingChangeProblem,
+  slotEnd,
+  slotProblem,
+  slotRun,
+} from '@buildbase/sdk';
 
 /**
  * The problem code of a second free claim by one email, as the app reads
@@ -605,6 +619,106 @@ export function createSelling({
     };
   }
 
+  /** An order's booking as its buyer reads it; undefined before it's paid. */
+  function guestBooking(kept) {
+    const line = kept.order.lines[0];
+    const made = line.booking;
+    if (!made || !['confirmed', 'cancelled'].includes(made.status))
+      return undefined;
+    const booking = {
+      _id: made.bookingId,
+      orderId: kept.order._id,
+      lineKey: line.lineKey,
+      itemId: line.itemId,
+      itemTitle: line.itemTitle,
+      variantId: line.variantId,
+      variantLabel: line.variantLabel,
+      seller: kept.order.seller,
+      buyer: kept.order.buyer,
+      start: made.start,
+      end: made.end,
+      timeZone: made.timeZone,
+      seats: kept.quantity,
+      status: made.status,
+      rescheduled: kept.moves ?? 0,
+      cancelledAt: kept.cancelledAt ?? null,
+      cancelledBy: kept.cancelledAt ? 'buyer' : null,
+      cancelReason: null,
+      holdExpiresAt: null,
+      calendarUrl: null,
+      createdAt: kept.order.createdAt,
+      updatedAt: kept.order.updatedAt,
+    };
+    const rules = items.get(line.itemId).item.booking;
+    return {
+      ...booking,
+      actions: bookingActions(booking, rules, shape, now()),
+    };
+  }
+
+  /** A guest's cancel or move of their booking, in Buildbase's order. */
+  function changeBooking(kept, change, given) {
+    const booking = guestBooking(kept);
+    if (!booking) return refusal(404, 'BOOKING_NOT_FOUND', 'No such booking');
+    const line = kept.order.lines[0];
+    const { item } = items.get(line.itemId);
+    const variant = item.variants.find((one) => one.id === line.variantId);
+    const to = change === 'reschedule' ? given?.slotStart : undefined;
+    if (change === 'reschedule' && typeof to !== 'string')
+      return invalid('slotStart', 'slotStart is required');
+    const problem =
+      bookingChangeProblem(
+        booking,
+        item.booking,
+        change,
+        'buyer',
+        shape,
+        now(),
+        {
+          to,
+        }
+      ) ??
+      (to &&
+        slotProblem(item.booking, to, now(), {
+          slots: variant.bookingSlots ?? 1,
+        }));
+    if (problem)
+      return refusal(422, 'BOOKING_CHANGE_REFUSED', problem.message, [problem]);
+    if (change === 'cancel') {
+      takePlaces(item._id, kept.run, -kept.quantity);
+      line.booking.status = 'cancelled';
+      kept.cancelledAt = iso();
+      const amount = booking.actions.refund === 'full' ? kept.order.total : 0;
+      if (amount) {
+        kept.order.refunded = amount;
+        kept.order.paymentStatus = 'refunded';
+      }
+      return {
+        status: 200,
+        body: {
+          booking: guestBooking(kept),
+          refund: amount
+            ? { id: hex24(`refund:${kept.order._id}`), amount }
+            : null,
+        },
+      };
+    }
+    const run = slotRun(item.booking, to, variant.bookingSlots ?? 1);
+    const held = takenOf(item._id);
+    const seats = item.booking.seatsPerSlot ?? 1;
+    if (run.some((start) => (held.get(start) ?? 0) + kept.quantity > seats))
+      return refusal(409, 'SLOT_UNAVAILABLE', 'That time is taken', [
+        { path: 'slotStart', code: 'slot_full', message: 'No places left' },
+      ]);
+    takePlaces(item._id, run, kept.quantity);
+    takePlaces(item._id, kept.run, -kept.quantity);
+    kept.run = run;
+    kept.moves = (kept.moves ?? 0) + 1;
+    line.booking.start = run[0];
+    line.booking.end = slotEnd(item.booking, run[0], variant.bookingSlots ?? 1);
+    return { status: 200, body: guestBooking(kept) };
+  }
+
   function log(entry) {
     calls.push({ at: iso(), ...entry });
   }
@@ -922,6 +1036,16 @@ export function createSelling({
       takePlaces(id, run, booking.seatsPerSlot ?? 1);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/booking-soon') {
+      const { orderId, minutes } = await read();
+      const booked = orders.get(orderId)?.order.lines[0].booking;
+      if (!booked) return { status: 400, body: { message: 'orderId' } };
+      const length = Date.parse(booked.end) - Date.parse(booked.start);
+      const start = now().getTime() + minutes * 60_000;
+      booked.start = new Date(start).toISOString();
+      booked.end = new Date(start + length).toISOString();
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/selling-off') {
       const { off: on = true, workspaceId } = await read();
       if (!workspaceId) off.all = Boolean(on);
@@ -1097,6 +1221,23 @@ export function createSelling({
           subscription: null,
         },
       };
+    }
+
+    const [, bookingOrg, bookingOrder, change] =
+      path.match(
+        /^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/booking(?:\/(cancel|reschedule))?$/
+      ) ?? [];
+    if (bookingOrder && method === (change ? 'POST' : 'GET')) {
+      if (!isHex24(bookingOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(bookingOrder);
+      const booking =
+        bookingOrg === orgId && kept && headers['x-order-token'] === kept.token
+          ? guestBooking(kept)
+          : undefined;
+      if (!booking) return refusal(404, 'BOOKING_NOT_FOUND', 'No such booking');
+      return change
+        ? changeBooking(kept, change, await read())
+        : { status: 200, body: booking };
     }
 
     const [, downloadOrg, downloadOrder] =

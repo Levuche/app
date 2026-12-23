@@ -155,13 +155,17 @@ export interface TimesChoice {
   slot?: string;
 }
 
-/** The buy page with these choices: a path on this same site. */
+/**
+ * The buy page, or a booking's move page (#371, whose address already has
+ * the order in its query), with these choices: a path on this same site.
+ */
 export function timesHref(action: string, choice: TimesChoice): string {
   const query = new URLSearchParams();
   for (const key of ['tz', 'from', 'day', 'slot'] as const)
     if (choice[key]) query.set(key, choice[key]);
   const text = query.toString();
-  return text ? `${action}?${text}` : action;
+  if (!text) return action;
+  return `${action}${action.includes('?') ? '&' : '?'}${text}`;
 }
 
 /**

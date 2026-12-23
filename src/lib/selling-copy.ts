@@ -1383,6 +1383,50 @@ export const BUYER_SELLING_WORDS = {
       title: 'We can’t find that order',
       body: 'Open the link in your receipt again, or ask the seller.',
     },
+    /** A booked call (#371). Not on a board; ui words the rest. */
+    call: {
+      title: 'You’re booked',
+      freeLine: (order: string, email: string) =>
+        `Order ${order}. The details are on their way to ${email}.`,
+      places: (places: number) => `${places} places`,
+      cancelled: {
+        title: 'This booking is cancelled',
+        body: (seller: string) => `Questions? Ask ${seller}.`,
+      },
+      /** What the buyer may still do, by the creator's rules. */
+      rule: (
+        can: { cancel: boolean; move: boolean; refund: 'full' | 'none' | null },
+        seller: string
+      ) =>
+        can.cancel
+          ? can.refund === 'full'
+            ? 'You can still cancel for a full refund.'
+            : can.refund === 'none'
+              ? 'You can still cancel, with no refund.'
+              : 'You can still cancel.'
+          : can.move
+            ? `You can still move it. To cancel, ask ${seller}.`
+            : `Can’t make it? Ask ${seller}.`,
+      refund: {
+        full: (amount: Money) => `You get ${amount} back to how you paid.`,
+        none: 'You don’t get money back if you cancel now.',
+      },
+      /** Above the new times, when the one picked can't be had. */
+      tooSoon: 'That time is too soon to move to. Pick a later one.',
+      note: {
+        'cancel-closed': (seller: string) =>
+          `This booking can’t be cancelled here any more. Ask ${seller}.`,
+        'move-closed': (seller: string) =>
+          `This booking can’t be moved here any more. Ask ${seller}.`,
+        'move-limit': (seller: string) =>
+          `You’ve moved this booking as often as you can. Ask ${seller}.`,
+        started: () => 'This booking has already started.',
+        'not-active': () => 'This booking isn’t active any more.',
+        changed: () => 'This booking changed a moment ago. Look again below.',
+        'refund-failed': (seller: string) =>
+          `Your booking is cancelled, but your money didn’t go back by itself. Ask ${seller} for your refund.`,
+      },
+    },
     /** Not on a board yet (#357): under the order, once it's paid. */
     invoice: 'Download the invoice',
     /** Not on a board yet (#357): above the order, when a download isn't given. */

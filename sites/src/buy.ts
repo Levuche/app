@@ -239,7 +239,7 @@ async function sellingAllowed(db: D1Database, siteId: string) {
  * The org key's parts, or null when it isn't set, or when no checkout host
  * is: then a press could start an order the buyer is never sent to pay.
  */
-function orgKey(env: BuyEnv) {
+function orgKey(env: BuyEnv): OrgKey | null {
   return checkoutHosts(env.CHECKOUT_HOSTS).length ? orgOf(env) : null;
 }
 
@@ -261,10 +261,13 @@ export function orgOf(
   };
 }
 
+/** The org key's parts, and where Buildbase is. */
+export type OrgKey = NonNullable<ReturnType<typeof orgOf>>;
+
 /** A session for the org key, kept until shortly before it ends. */
 let session: { id: string; until: number; token: string } | null = null;
 
-async function sessionFor(key: NonNullable<ReturnType<typeof orgKey>>) {
+async function sessionFor(key: OrgKey) {
   if (session && session.token === key.token && session.until > Date.now())
     return session.id;
   const answer = await fetch(`${key.server}/api/v1/public/token/exchange`, {
@@ -311,7 +314,7 @@ export function forgetBuyReads() {
 
 /** One read of Buildbase's public API, with the org key's session. */
 async function publicGet(
-  key: NonNullable<ReturnType<typeof orgKey>>,
+  key: OrgKey,
   path: string,
   retry = true
 ): Promise<Response> {
@@ -331,10 +334,10 @@ async function publicGet(
 }
 
 /** The item as Buildbase has it now; null when gone or not buyable. */
-async function readItem(
-  env: BuyEnv,
-  key: NonNullable<ReturnType<typeof orgKey>>,
-  sale: SaleCard,
+export async function readItem(
+  env: Pick<BuyEnv, 'BUY_ITEM_CACHE_SECONDS'>,
+  key: OrgKey,
+  sale: Pick<SaleCard, 'itemId' | 'variantId'>,
   /** A press reads the item afresh (#361, #365), once its form and limits pass. */
   fresh = false
 ) {
@@ -358,10 +361,10 @@ async function readItem(
  * A call's free times (#370) over the 31 days from a moment's day, for the
  * length the sale confirmed. None when Buildbase no longer books the item.
  */
-async function readTimes(
-  env: BuyEnv,
-  key: NonNullable<ReturnType<typeof orgKey>>,
-  sale: SaleCard,
+export async function readTimes(
+  env: Pick<BuyEnv, 'BUY_ITEM_CACHE_SECONDS'>,
+  key: OrgKey,
+  sale: Pick<SaleCard, 'itemId' | 'variantId'>,
   at: number,
   /** The press, and a time just taken, read past what's kept. */
   fresh = false
@@ -417,7 +420,7 @@ function sectionShows(props: unknown) {
 }
 
 /** Where a form or answer came from: only this page may start a checkout. */
-function fromThisSite(request: Request, url: URL) {
+export function fromThisSite(request: Request, url: URL) {
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return false;
   const origin = request.headers.get('Origin');
   return origin === url.origin;
@@ -426,7 +429,7 @@ function fromThisSite(request: Request, url: URL) {
 const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data'];
 
 /** The buyer's form, or null when it isn't one or is too big. */
-async function readForm(request: Request): Promise<FormData | null> {
+export async function readForm(request: Request): Promise<FormData | null> {
   const type = request.headers.get('Content-Type')?.split(';')[0].trim();
   if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
   const length = Number(request.headers.get('Content-Length') ?? 0);
@@ -939,10 +942,11 @@ export async function serveBuy({
 
 /**
  * A call's part of the buy page (#370): the free times to pick from, and
- * the time picked, in the buyer's zone. `read` gives the free times of the
+ * the time picked, in the buyer's zone; the order page's move uses it too
+ * (#371). `read` gives the free times of the
  * 31 days from a moment's day.
  */
-function callPages({
+export function callPages({
   call,
   minutes,
   zone,

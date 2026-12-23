@@ -59,6 +59,10 @@ Buyers pick from your free times, shown in their own time zone with yours
 beside it, then pay. The time is held for them while they do, and nobody
 else can take it.
 
+Their order page, which the receipt links to, shows the time and where to
+join. They can move or cancel there until the times you set, and a cancel in
+time gives back what you chose. After that the page tells them to ask you.
+
 ### A download's files
 
 Save the product first, then add its files in the same sheet. Upload the
