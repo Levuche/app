@@ -116,6 +116,21 @@ export function soldByItem(
 }
 
 /**
+ * Whether the products are still on their way: until the first answer, no
+ * "No products yet" (#1280). Buildbase's hook isn't `loading` yet while its
+ * session loads, and has no products and no error either, so a list that
+ * never started loading is a wait too, not an empty one.
+ */
+export const productsWaiting = (read: {
+  loading: boolean;
+  /** Whether it has been loading at least once. */
+  started: boolean;
+  error: unknown;
+  count: number;
+}): boolean =>
+  read.count === 0 && !read.error && (read.loading || !read.started);
+
+/**
  * The table's rows, in Buildbase's order. `sold` is null when the sales
  * figures didn't load: then every row says it doesn't know, never 0.
  */

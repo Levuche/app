@@ -451,12 +451,19 @@ export const getProduct = defineMcpTool<never, AgentContext>({
           version: text(release.version),
           // draft or published: buyers get a published release's files.
           status: text(release.status),
-          files: Array.isArray(release.fileIds) ? release.fileIds.length : 0,
+          files: releaseFiles(release),
         })),
       },
     };
   },
 });
+
+/**
+ * How many files a release holds. Buildbase takes `fileIds` when a release
+ * is made and answers it, then and later, with `files` (#1039).
+ */
+const releaseFiles = (release: Record<string, unknown>) =>
+  Array.isArray(release.files) ? release.files.length : 0;
 
 export const saveProduct = defineMcpTool<never, AgentContext>({
   name: 'save_product',
@@ -855,9 +862,7 @@ export const prepareRelease = defineMcpTool<never, AgentContext>({
         release_id: text(release._id),
         version: text(release.version) || version.trim(),
         status: text(release.status) || 'draft',
-        files: Array.isArray(release.fileIds)
-          ? release.fileIds.length
-          : new Set(file_ids as string[]).size,
+        files: releaseFiles(release),
       },
       line: 'The release is a draft: buyers get its files only after the creator publishes it, in Levuche.',
     };

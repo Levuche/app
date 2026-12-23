@@ -6,6 +6,7 @@ const {
   productKind,
   productRows,
   productsShown,
+  productsWaiting,
   sectionsByItem,
   soldByItem,
   soldSince,
@@ -233,4 +234,24 @@ test('a product’s sheet names the sections that take its kind (#1280)', () => 
   );
   // A new tip says what it is, as a new free download does.
   assert.match(sheet.kind.tip, /Tip jar/);
+});
+
+test('no "No products yet" before Buildbase has answered once (#1280)', () => {
+  const read = { loading: false, started: false, error: null, count: 0 };
+  // The session is still loading: nothing asked, nothing answered.
+  assert.equal(productsWaiting(read), true);
+  assert.equal(
+    productsWaiting({ ...read, loading: true, started: true }),
+    true
+  );
+  // Answered: an empty list is empty, and a list or an error shows itself.
+  assert.equal(productsWaiting({ ...read, started: true }), false);
+  assert.equal(
+    productsWaiting({ ...read, loading: true, started: true, count: 2 }),
+    false
+  );
+  assert.equal(
+    productsWaiting({ ...read, started: true, error: 'No answer' }),
+    false
+  );
 });

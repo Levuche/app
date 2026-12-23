@@ -66,6 +66,8 @@ export type EditResult<T = true> = { ok: T } | { error: string };
 
 /** Every editor action takes the page first and refuses with `{ error }`. */
 const EDIT = { workspace: fromFirst, refused: (error: string) => ({ error }) };
+/** The same for one that only reads, which a guest may too (#1275). */
+const READ = { ...EDIT, guest: 'may' } as const;
 
 /**
  * savePart's answer as the editor takes it: the saved value, or why not,
@@ -452,7 +454,7 @@ async function productsFor(
  */
 export const listProducts = siteAction(
   'sell',
-  EDIT,
+  READ,
   async (
     access,
     workspaceId: string,
@@ -579,7 +581,7 @@ async function saleCardFor(
  */
 export const readSaleCard = siteAction(
   'sell',
-  EDIT,
+  READ,
   async (
     access,
     workspaceId: string,
@@ -601,7 +603,7 @@ export type SellingPanelRead = {
  */
 export const readSellingPanel = siteAction(
   'sell',
-  EDIT,
+  READ,
   async (
     access,
     workspaceId: string,
