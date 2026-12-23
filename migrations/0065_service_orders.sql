@@ -25,8 +25,8 @@ CREATE TABLE service_orders (
   -- The delivery time the buyer was told, in days.
   delivery_days INTEGER NOT NULL CHECK (delivery_days BETWEEN 1 AND 60),
   -- Opens the buyer's own order page, for the "Your order is ready" email.
-  -- Never shown to the creator, an agent or a log, and emptied once that
-  -- email has gone or the order was refunded.
+  -- Never shown to the creator, an agent or a log, and emptied by the daily
+  -- job 30 days after the work was delivered, or once it's refunded.
   order_token TEXT CHECK (length(order_token) BETWEEN 1 AND 512),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
