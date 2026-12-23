@@ -34,7 +34,14 @@ import {
   SELLING_GATES,
   type SellingGateCode,
 } from '../selling-copy.ts';
-import { cardCurrent, type SaleCard, type TermsState } from './current.ts';
+import type { ProductBlockType } from '../blocks.ts';
+import { BOOKING_CARD, type CallTimes, lengthWords } from './calls.ts';
+import {
+  cardCurrent,
+  onlyLengthChanged,
+  type SaleCard,
+  type TermsState,
+} from './current.ts';
 import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
 import {
   pickRefusal,
@@ -94,7 +101,8 @@ export function sellOf(props: unknown): unknown {
 /**
  * The draft's selling sections, in page order: any with a `sell` ref, ui's
  * selling group, and the sections that sell an item type (the Tip jar,
- * #361, is in ui's offers group).
+ * #361, is in ui's offers group). A Booking section counts only with a
+ * product (#369): without one it is a card with a link.
  */
 export function sellingSections(draft: DraftLike): SellingSection[] {
   return blocksOf(draft)
@@ -102,8 +110,10 @@ export function sellingSections(draft: DraftLike): SellingSection[] {
       (block) =>
         sellOf(block.props) !== undefined ||
         blockInfo(block.type)?.group === 'selling' ||
-        // A Free download is in ui's offers group (#365).
-        Object.hasOwn(SECTION_ITEM_TYPES, block.type)
+        // A Free download is in ui's offers group (#365). A Booking section
+        // with no product is a plain link, free as before (#369).
+        (Object.hasOwn(SECTION_ITEM_TYPES, block.type) &&
+          block.type !== BOOKING_CARD)
     )
     .map((block) => ({
       blockId: block.id,
@@ -167,9 +177,13 @@ export interface LiveItem {
    * decision 7): Buildbase refuses such a claim, so free-countries.
    */
   buyerCountries?: readonly string[];
+  /** A call's times (#369): its length, zone and rules; none otherwise. */
+  call?: CallTimes | null;
   variants: {
     id: string;
     prices: LivePrice[];
+    /** A call's slots in a row for one booking, when it isn't one. */
+    bookingSlots?: number;
     /**
      * The variant gives buyers something now: a published file, a link, a
      * message, a key or another benefit (selling.ts readContents). false
@@ -237,6 +251,8 @@ export interface SellingGate {
   section: string | null;
   /** price-changed: the price now, in words. */
   newPrice?: string;
+  /** length-changed: a call's length now, in words (#369). */
+  newLength?: string;
   /** pack-missing: the pack the section is in. */
   pack?: PaidPack;
 }
@@ -273,7 +289,7 @@ const priceWords = (price: LivePrice) =>
   livePriceWords(price, CREATOR_SELLING_WORDS.price);
 
 type SectionAnswer =
-  | { gate: Pick<SellingGate, 'code' | 'newPrice'> }
+  | { gate: Pick<SellingGate, 'code' | 'newPrice' | 'newLength'> }
   | { sale: Omit<SaleRow, 'blockId' | 'section'> }
   | 'cant-check';
 
@@ -295,11 +311,27 @@ function checkSection(
     item.seller.id !== context.workspaceId
   )
     return { gate: { code: 'sell-kind' } };
+  // Each section sells its own kinds of product: a Booking section only a
+  // call with times to book, never a download (#369, B-S4).
+  if (
+    Object.hasOwn(SECTION_ITEM_TYPES, section.type) &&
+    !SECTION_ITEM_TYPES[section.type as ProductBlockType].includes(item.typeKey)
+  )
+    return { gate: { code: 'sell-kind' } };
+  if (section.type === BOOKING_CARD && !item.call)
+    return { gate: { code: 'sell-kind' } };
   const variant = item.variants.find((one) => one.id === variantId);
   if (!variant) return { gate: { code: 'product-gone' } };
   // A download with no published file, link, key or message: buyers
   // would pay for nothing (#357).
-  if (variant.ready === false) return { gate: { code: 'product-empty' } };
+  // A call with no meeting link or place: buyers would pay and not know
+  // where to go (#369).
+  if (variant.ready === false)
+    return {
+      gate: {
+        code: section.type === BOOKING_CARD ? 'call-place' : 'product-empty',
+      },
+    };
   // The prices the section sells: a paid section never sells a free
   // price, and a Free download only a free one (#365).
   const modes = Object.hasOwn(SECTION_PRICE_MODES, section.type)
@@ -359,6 +391,16 @@ function checkSection(
         currency: card.currency.toLowerCase(),
         confirmationId: confirmed.id,
       },
+    };
+  // Only a call's length changed (#369): the line says the new length.
+  if (
+    terms &&
+    modes.includes(terms.priceMode) &&
+    card.minutes &&
+    onlyLengthChanged(confirmed, card)
+  )
+    return {
+      gate: { code: 'length-changed', newLength: lengthWords(card.minutes) },
     };
   return sameProduct
     ? { gate: { code: 'price-changed', newPrice: priceWords(price) } }
@@ -543,7 +585,7 @@ export function gateLine(
     };
   }
   const words = CREATOR_SELLING_WORDS.publish.needsAFix[gate.code];
-  const line = words.line(section, gate.newPrice ?? '');
+  const line = words.line(section, gate.newPrice ?? gate.newLength ?? '');
   const to = (href: string, fix: string) => ({
     code: gate.code,
     line,
@@ -572,6 +614,7 @@ export function gateLine(
       return to(paths.sellerDetails, words.fix?.() ?? '');
     case 'product-empty':
     case 'free-countries':
+    case 'call-place':
       // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');
     default:

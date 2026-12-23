@@ -5,7 +5,8 @@
  * A page sells only its own workspace's items (D3, rule 3), and a section
  * only the item types it takes: Featured product and Product in a list
  * sell downloads at a fixed price or pay what you want (#188, #357), the
- * Tip jar sells tips, pay what you want only (#361), and a Free download
+ * Tip jar sells tips, pay what you want only (#361), a Booking section
+ * sells calls, at a fixed price or free (#369), and a Free download
  * gives away a free download, its own item type, priced free (#365). The price shown is the
  * item's, never typed (rule 2).
  *
@@ -14,9 +15,15 @@
  * them; the Buildbase reads are in src/lib/selling.ts.
  */
 import type { ItemSell } from '@levuche/ui';
-import type { SellingBlockType } from '../blocks.ts';
+import type { ProductBlockType } from '../blocks.ts';
+import { CALL_TYPE, type CallTimes } from './calls.ts';
 import type { LiveItem } from './gates.ts';
-import { type PriceMode, type PriceTerms, priceTerms } from './price-terms.ts';
+import {
+  itemMinutes,
+  type PriceMode,
+  type PriceTerms,
+  priceTerms,
+} from './price-terms.ts';
 
 /** An id ui's cleanItemSell takes (system/sell.ts in @levuche/ui). */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -48,6 +55,12 @@ export const PRODUCT_PRICE_SHOWN = 'productPriceShown';
 export const PRODUCT_CURRENCY_SHOWN = 'productCurrencyShown';
 
 /**
+ * The picked call's length ("30 min"), drawn in beside its price for a
+ * Booking section (#369). Never saved, like PRODUCT_PRICE_SHOWN.
+ */
+export const PRODUCT_LENGTH_SHOWN = 'productLengthShown';
+
+/**
  * The item types each selling section takes, by its type. A Free download
  * (`lead-magnet`, #365) gives away a `free-download`: its own Buildbase
  * type, priced free only and with no buyer-country list (the owner's call
@@ -57,13 +70,15 @@ export const PRODUCT_CURRENCY_SHOWN = 'productCurrencyShown';
  * gate (pickRefusal) still guards it.
  */
 export const SECTION_ITEM_TYPES: Readonly<
-  Record<SellingBlockType, readonly string[]>
+  Record<ProductBlockType, readonly string[]>
 > = {
   'featured-pack': ['download'],
   'pack-row': ['download'],
   'lead-magnet': ['free-download', 'download'],
   // A Tip jar sells a tip (#361), which is pay what you want only.
   'tip-jar': ['tip'],
+  // A Booking section sells a call, booked by time (#369).
+  'booking-card': [CALL_TYPE],
 };
 
 /**
@@ -79,16 +94,18 @@ export const BUYER_CHOOSES_TYPES: ReadonlySet<string> = new Set(['tip']);
  * listed, picked or put on sale.
  */
 export const SECTION_PRICE_MODES: Readonly<
-  Record<SellingBlockType, readonly PriceMode[]>
+  Record<ProductBlockType, readonly PriceMode[]>
 > = {
   'featured-pack': ['fixed', 'pwyw'],
   'pack-row': ['fixed', 'pwyw'],
   'lead-magnet': ['free'],
   'tip-jar': ['pwyw'],
+  // A call may be free (#344, B-S7): the buyer still picks a time.
+  'booking-card': ['fixed', 'free'],
 };
 
 /** What a selling section takes: its item types and its price modes. */
-export const sectionTakes = (type: SellingBlockType) => ({
+export const sectionTakes = (type: ProductBlockType) => ({
   types: SECTION_ITEM_TYPES[type],
   modes: SECTION_PRICE_MODES[type],
 });
@@ -96,14 +113,20 @@ export const sectionTakes = (type: SellingBlockType) => ({
 /**
  * Why a product can't be picked for a section though it is of a type the
  * section takes, or null when it can be (#365, decision 7): a free item
- * with buyer countries, because Buildbase refuses such a claim.
+ * with buyer countries, because Buildbase refuses such a claim. A section
+ * that sells paid products too (a Booking section, #369) refuses only the
+ * free ones among them.
  */
 export type PickRefusal = 'free-countries';
 export function pickRefusal(
   item: LiveItem | null,
   modes: readonly PriceMode[]
 ): PickRefusal | null {
-  return item && modes.includes('free') && (item.buyerCountries ?? []).length
+  if (!item || !modes.includes('free') || !item.buyerCountries?.length)
+    return null;
+  const onlyFree = modes.every((mode) => mode === 'free');
+  return onlyFree ||
+    item.variants.some((one) => one.prices.some((p) => p.mode === 'free'))
     ? 'free-countries'
     : null;
 }
@@ -124,6 +147,9 @@ export interface PageProduct {
   minimum?: number | null;
   suggested?: number | null;
   maximum?: number | null;
+  /** A call's times and one booking's slots (#369); none otherwise. */
+  call?: CallTimes;
+  bookingSlots?: number;
 }
 
 /**
@@ -144,6 +170,8 @@ export function pageProduct(
   if (item.seller.type !== 'workspace' || item.seller.id !== workspaceId)
     return null;
   if (!types.includes(item.typeKey)) return null;
+  // A call Buildbase has no times for can't be booked (#369).
+  if (item.typeKey === CALL_TYPE && !item.call) return null;
   if (pickRefusal(item, modes)) return null;
   const buyerChooses = BUYER_CHOOSES_TYPES.has(item.typeKey);
   const takes = (one: LiveItem['variants'][number]['prices'][number]) => {
@@ -166,6 +194,8 @@ export function pageProduct(
       priceId: price.id,
       currency: price.currency,
       ...terms,
+      ...(item.call ? { call: item.call } : {}),
+      ...(variant.bookingSlots ? { bookingSlots: variant.bookingSlots } : {}),
     };
     // Ids ui wouldn't take never reach a page.
     if (itemSellOf(productSell(product))) return product;
@@ -234,6 +264,20 @@ export function pickedPrice(
   return terms ? { ...terms, currency: price.currency } : null;
 }
 
+/**
+ * The picked call's length in minutes as the section draws it in the
+ * editor (#369), or null when it isn't a call or isn't known.
+ */
+export function pickedMinutes(
+  props: Record<string, unknown>,
+  item: LiveItem | null | undefined
+): number | null {
+  const sell = itemSellOf(props.sell);
+  return sell && item && item.id === sell.itemId
+    ? itemMinutes(item, sell.variantId)
+    : null;
+}
+
 /** A picked product as the item it came from, for pickedPrice. */
 export const productItem = (
   product: PageProduct,
@@ -243,9 +287,11 @@ export const productItem = (
   title: product.title,
   typeKey: product.typeKey,
   seller: { type: 'workspace', id: workspaceId },
+  ...(product.call ? { call: product.call } : {}),
   variants: [
     {
       id: product.variantId,
+      ...(product.bookingSlots ? { bookingSlots: product.bookingSlots } : {}),
       prices: [
         product.priceMode === 'free'
           ? {

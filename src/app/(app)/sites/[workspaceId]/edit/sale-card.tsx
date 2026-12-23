@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { useToast } from '@/components/app-ui/toast';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
+import { lengthWords } from '@/lib/selling/calls';
 import { sellerTermsHref } from '@/lib/selling/decisions';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { priceWords } from '@/lib/selling/price-terms';
@@ -134,6 +135,9 @@ export function SaleCard({
   const tip = card.shown.card.typeKey === TIP_TYPE;
   // A Free download (#365): "Free. No fee." in place of the four lines.
   const free = card.shown.card.priceMode === 'free';
+  // A call (#369): its length, zone and the buyer's rules.
+  const { call } = card;
+  const minutes = card.shown.card.minutes;
   const labels = {
     buyerPays: SPLIT.buyerPays,
     fee: SPLIT.levucheFee(card.feePercent),
@@ -196,7 +200,20 @@ export function SaleCard({
       </p>
       {stale ? (
         <p className="m-0" role="alert" data-sale-card-stale>
-          {WORDS.priceChanged(price)}
+          {card.lengthChanged && minutes
+            ? WORDS.lengthChanged(lengthWords(minutes))
+            : WORDS.priceChanged(price)}
+        </p>
+      ) : null}
+      {call && minutes ? (
+        <p className={hint} data-sale-card-call>
+          {[
+            WORDS.call.length(minutes, call.timeZone),
+            call.seats > 1 ? WORDS.call.seats(call.seats) : '',
+            WORDS.call.rules(call),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         </p>
       ) : null}
       {pwyw ? (
@@ -254,18 +271,24 @@ export function SaleCard({
       ) : (
         <>
           <p className="m-0 font-semibold">
-            {free
-              ? WORDS.free.termsHeading
-              : tip
-                ? WORDS.tipTermsHeading
-                : WORDS.termsHeading}
+            {call
+              ? WORDS.call.termsHeading
+              : free
+                ? WORDS.free.termsHeading
+                : tip
+                  ? WORDS.tipTermsHeading
+                  : WORDS.termsHeading}
           </p>
           <p className={hint}>
-            {free
-              ? WORDS.free.facts
-              : tip
-                ? WORDS.tipFacts
-                : WORDS.downloadFacts}
+            {call
+              ? free
+                ? WORDS.call.freeFacts
+                : WORDS.call.facts
+              : free
+                ? WORDS.free.facts
+                : tip
+                  ? WORDS.tipFacts
+                  : WORDS.downloadFacts}
           </p>
           <p className={hint}>
             {small.before}{' '}
@@ -291,7 +314,11 @@ export function SaleCard({
             onClick={press}
             data-sale-card-press
           >
-            {stale ? WORDS.confirmNewPrice : WORDS.putOnSale}
+            {stale
+              ? card.lengthChanged
+                ? WORDS.confirmNewLength
+                : WORDS.confirmNewPrice
+              : WORDS.putOnSale}
           </button>
         </>
       )}

@@ -15,6 +15,7 @@ import {
   type McpToolContext,
 } from '@buildbase/sdk/mcp';
 import { isSellingBlock } from '../blocks.ts';
+import { BOOKING_CARD } from '../selling/calls.ts';
 import { buildbase } from '../buildbase-config.ts';
 import { ACTIONS } from '../permissions.ts';
 import { linkReadsUsedUp } from '../limiters.ts';
@@ -921,6 +922,13 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
       throw new McpToolError(
         'No section with that section_id on this site. Call get_page for the current ones.',
         { code: 'not_found' }
+      );
+    // A Booking section sells a call (#369), which these tools don't draft or
+    // list: the creator picks it, in Levuche.
+    if (block.type === BOOKING_CARD)
+      throw new McpToolError(
+        'A Booking section’s call is the creator’s to pick, in Levuche. Without one it links to a booking page: set that with update_section.',
+        { code: 'invalid_arguments' }
       );
     if (!isSellingBlock(block.type))
       throw new McpToolError(

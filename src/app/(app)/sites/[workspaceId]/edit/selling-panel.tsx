@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { SellingBlockType } from '@/lib/blocks';
+import { useItemTypes } from '@buildbase/sdk/react';
+import { type ComponentProps, useEffect, useState } from 'react';
+import type { ProductBlockType } from '@/lib/blocks';
+import { BOOKING_CARD, CALL_TYPE } from '@/lib/selling/calls';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { PageProduct } from '@/lib/selling/products';
 import { readSellingPanel, type SellingPanelRead } from './actions';
@@ -47,15 +49,20 @@ export function SellingPanel({
   canSell,
   onPick,
   onPutOnSale,
+  canMakeCall = false,
 }: {
   workspaceId: string;
-  type: SellingBlockType;
+  type: ProductBlockType;
   blockId: string;
   picked: string | null;
   canSell: boolean;
   onPick: (product: PageProduct | null) => void;
   onPutOnSale?: () => void;
+  /** A Booking section (#369): the page's owner can make a call. */
+  canMakeCall?: boolean;
 }) {
+  // A Booking section (#369) sells a call or links to a page of its own.
+  const call = type === BOOKING_CARD;
   // The product picked when the section opened: the card read with the
   // list is that product's, and so is the name of a pick the list can't
   // offer (#1039). A new pick comes from the list, so it needs no name.
@@ -89,10 +96,19 @@ export function SellingPanel({
         listed={null}
         picked={picked}
         canSell={false}
+        call={call}
         onPick={onPick}
         onRetry={() => undefined}
       />
     );
+
+  // A Booking section works without a product, so it waits for its calls
+  // without a word, and shows nothing when there are none to pick or make.
+  if (call && !picked) {
+    if (!read) return null;
+    const none = read.listed.state === 'listed' && !read.listed.products.length;
+    if (none && !canMakeCall) return null;
+  }
 
   if (!read)
     return (
@@ -109,21 +125,42 @@ export function SellingPanel({
         listed={read.listed}
         picked={picked}
         canSell
+        call={call}
         onPick={onPick}
         onRetry={() => {
           setRead(null);
           setAsked((n) => n + 1);
         }}
       />
-      <SaleCard
-        key={picked ?? 'none'}
-        workspaceId={workspaceId}
-        blockId={blockId}
-        picked={picked}
-        canSell
-        initial={initial}
-        onPutOnSale={onPutOnSale}
-      />
+      {call && !picked ? null : (
+        <SaleCard
+          key={picked ?? 'none'}
+          workspaceId={workspaceId}
+          blockId={blockId}
+          picked={picked}
+          canSell
+          initial={initial}
+          onPutOnSale={onPutOnSale}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * The Booking section's product (#369), above its own link: the page's
+ * calls once it has one, and until then a line that leads to Products,
+ * only where Levuche has the call product type, so nobody is sent to make
+ * a product they can't.
+ */
+export function CallPanel(
+  props: Omit<ComponentProps<typeof SellingPanel>, 'canMakeCall'>
+) {
+  const { itemTypes } = useItemTypes();
+  return (
+    <SellingPanel
+      {...props}
+      canMakeCall={itemTypes.some((one) => one.key === CALL_TYPE)}
+    />
   );
 }

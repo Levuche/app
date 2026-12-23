@@ -17,6 +17,7 @@
  * at once: priceTerms then reads such a price as one a page can't sell.
  */
 import { formatPrice } from '../billing.ts';
+import { callMinutes, type CallTimes } from './calls.ts';
 import { modeOf, type SaleCard } from './current.ts';
 import type { LivePrice } from './gates.ts';
 import { minorDigits } from '../currency.ts';
@@ -125,13 +126,35 @@ export function priceTerms(
   };
 }
 
+/** What a sale card takes from its item: a call's times with it (#369). */
+export interface CardItem {
+  id: string;
+  typeKey: string;
+  call?: CallTimes | null;
+  variants?: readonly { id: string; bookingSlots?: number }[];
+}
+
+/** How long one booking of a call's variant lasts, or null for no call. */
+export const itemMinutes = (
+  item: Pick<CardItem, 'call' | 'variants'>,
+  variantId: string
+): number | null =>
+  item.call
+    ? callMinutes(
+        item.call,
+        item.variants?.find((one) => one.id === variantId)?.bookingSlots
+      )
+    : null;
+
 /** The card a section selling `price` of the item's variant would show. */
 export function cardFor(
-  item: { id: string; typeKey: string },
+  item: CardItem,
   variantId: string,
   price: LivePrice,
   terms: PriceTerms
 ): SaleCard {
+  // A call's length (#369), part of what a press confirms.
+  const minutes = itemMinutes(item, variantId);
   return {
     itemId: item.id,
     variantId,
@@ -139,6 +162,7 @@ export function cardFor(
     currency: price.currency.toLowerCase(),
     typeKey: item.typeKey,
     ...terms,
+    ...(minutes === null ? {} : { minutes }),
   };
 }
 

@@ -6,7 +6,7 @@
  * - A sale card's Put on sale press holds while the section sells the same
  *   thing at the same price: item, variant, price, amount, currency, type
  *   and, for pay what you want (#357), its mode, minimum, suggested amount
- *   and maximum. Nothing else makes it stale, a new terms or fee version
+ *   and maximum, and for a call (#369) its length. Nothing else makes it stale, a new terms or fee version
  *   included.
  * - The page's Seller terms hold while the version in effect is the one
  *   accepted, with the same text.
@@ -31,6 +31,12 @@ export interface SaleCard {
   minimum?: number | null;
   suggested?: number | null;
   maximum?: number | null;
+  /**
+   * How long one booking lasts, in minutes, for a call (#369): the card
+   * shows it, so a new length asks for a new press, as a new price does.
+   * Null or left out for anything not booked by time.
+   */
+  minutes?: number | null;
 }
 
 /** The keys a press is held to, and nothing else. */
@@ -45,6 +51,7 @@ export const CARD_KEYS = [
   'minimum',
   'suggested',
   'maximum',
+  'minutes',
 ] as const satisfies readonly (keyof SaleCard)[];
 
 /**
@@ -73,7 +80,10 @@ const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
     ? card.currency.toLowerCase()
     : key === 'priceMode'
       ? modeOf(card)
-      : key === 'minimum' || key === 'suggested' || key === 'maximum'
+      : key === 'minimum' ||
+          key === 'suggested' ||
+          key === 'maximum' ||
+          key === 'minutes'
         ? (card[key] ?? null)
         : card[key];
 
@@ -109,6 +119,18 @@ export function cardCurrent(
     (key) => compared(card, key) === compared(section, key)
   );
 }
+
+/**
+ * Whether only a call's length changed since the press (#369): the same
+ * thing at the same price, so the line says the length, not the price.
+ */
+export const onlyLengthChanged = (
+  card: SaleCard | null | undefined,
+  section: SaleCard | null | undefined
+): boolean =>
+  Boolean(card && section) &&
+  !cardCurrent(card, section) &&
+  cardCurrent({ ...card!, minutes: null }, { ...section!, minutes: null });
 
 /** One published version of an agreement, as levuche.com publishes it. */
 export interface AgreementVersion {

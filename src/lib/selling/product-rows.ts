@@ -7,6 +7,7 @@
  * runner loads it.
  */
 import type { DraftLike } from './gates.ts';
+import { CALL_TYPE } from './calls.ts';
 import { sellingSections } from './gates.ts';
 import { livePriceWords, readLivePrice } from './price-terms.ts';
 import { itemSellOf } from './products.ts';
@@ -22,14 +23,15 @@ import {
 
 /**
  * The kind of product an item type is, for the words of its sheet (#1280):
- * a free download, a tip or (any other) a download. Each kind has its own
+ * a free download, a tip, a call (#369) or (any other) a download. Each kind has its own
  * sections on the page.
  */
-export type ProductKind = 'download' | 'free' | 'tip';
+export type ProductKind = 'download' | 'free' | 'tip' | 'call';
 
 export function productKind(typeKey: string | undefined): ProductKind {
   if (typeKey === 'free-download') return 'free';
   if (typeKey === 'tip') return 'tip';
+  if (typeKey === CALL_TYPE) return 'call';
   return 'download';
 }
 

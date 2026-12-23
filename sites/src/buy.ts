@@ -20,11 +20,18 @@
 // fresh read of the item, then Buildbase's free claim. After a claim the
 // owner's FREE_CLAIM_DELIVERY decides: "Check your email" (the token is
 // never on screen) or straight to the order page.
+//
+// A Booking section that sells a call (#370) first shows the free times,
+// each a link (`?slot=`), then the same form for the time picked. Times are
+// Buildbase's, kept at most 30 seconds; the press reads them again and
+// books only one still free, held by Buildbase while the buyer pays. A free
+// call has no payment and lands on its order page, where the booking is.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import { hasCheckoutPolicies } from '../../src/lib/legal.ts';
 import type { ShownPolicy } from '../../src/lib/policy-pins.ts';
 import type { SaleCard } from '../../src/lib/selling/current.ts';
+import { CALL_TYPE, type CallTimes } from '../../src/lib/selling/calls.ts';
 import type { LiveItem } from '../../src/lib/selling/gates.ts';
 import {
   allowedCheckout,
@@ -78,6 +85,22 @@ import {
   BUYER_SELLING_WORDS,
   type BuyStateCode,
 } from '../../src/lib/selling-copy.ts';
+import {
+  buyerZone,
+  type CallView,
+  dateIn,
+  DAYS_READ_MAX,
+  type FreeTime,
+  pageOf,
+  readFreeTimes,
+  readPlaces,
+  readSlot,
+  SLOT_FIELD,
+  timesAround,
+  timesHref,
+  timesRange,
+  utcDay,
+} from '../../src/lib/selling/times.ts';
 import { shareText } from '../../src/lib/sharing.ts';
 import type { RateLimit } from './forms.ts';
 import type { Located } from './locate.ts';
@@ -99,7 +122,10 @@ export interface BuyEnv {
    * followed: the buyer sees "not taking orders" instead.
    */
   CHECKOUT_HOSTS?: string;
-  /** How long an item read is kept, in seconds: 60 unless set; 0 in tests. */
+  /**
+   * How long an item read is kept, in seconds: 60 unless set; 0 in tests.
+   * A call's free times are kept as long, but never over 30.
+   */
   BUY_ITEM_CACHE_SECONDS?: string;
   /** Checkout starts from one visitor: missing in local dev and tests. */
   BUY_LIMITER?: RateLimit;
@@ -173,7 +199,11 @@ export interface BuyView {
     amount?: 'not-an-amount' | 'too-low' | 'too-high';
     /** A tip's message past TIP_MESSAGE_MAX characters (#361). */
     message?: boolean;
+    /** A group session's places, more than the time has left (#370). */
+    places?: boolean;
   };
+  /** A call (#370): its free times, or the time picked. */
+  call?: CallView;
   /** The section sells a tip (#361): "Your tip" and the message box. */
   tip?: boolean;
   /** The box for the seller's emails (#279); never on a free claim. */
@@ -202,7 +232,7 @@ export async function versionSales(
       `SELECT c.block_id AS blockId, c.item_id AS itemId,
        c.variant_id AS variantId, c.price_id AS priceId, c.amount,
        c.currency, c.type_key AS typeKey, c.price_mode AS priceMode,
-       c.minimum, c.suggested, c.maximum
+       c.minimum, c.suggested, c.maximum, c.minutes
        FROM version_sales p
        JOIN sale_confirmations c ON c.id = p.confirmation_id
        WHERE p.site_id = ?1 AND p.version = ?2`
@@ -225,7 +255,7 @@ async function sellingAllowed(db: D1Database, siteId: string) {
  * The org key's parts, or null when it isn't set, or when no checkout host
  * is: then a press could start an order the buyer is never sent to pay.
  */
-function orgKey(env: BuyEnv) {
+function orgKey(env: BuyEnv): OrgKey | null {
   return checkoutHosts(env.CHECKOUT_HOSTS).length ? orgOf(env) : null;
 }
 
@@ -247,10 +277,13 @@ export function orgOf(
   };
 }
 
+/** The org key's parts, and where Buildbase is. */
+export type OrgKey = NonNullable<ReturnType<typeof orgOf>>;
+
 /** A session for the org key, kept until shortly before it ends. */
 let session: { id: string; until: number; token: string } | null = null;
 
-async function sessionFor(key: NonNullable<ReturnType<typeof orgKey>>) {
+async function sessionFor(key: OrgKey) {
   if (session && session.token === key.token && session.until > Date.now())
     return session.id;
   const answer = await fetch(`${key.server}/api/v1/public/token/exchange`, {
@@ -282,17 +315,45 @@ const items = new Map<
   { until: number; read: { live: LiveItem; buy: BuyItem } | null }
 >();
 
+/** Reads of free times (#370), by item, variant and first day. */
+const freeTimes = new Map<string, { until: number; read: FreeTime[] }>();
+/** The most reads of times kept at once: addresses name the days. */
+const TIMES_KEPT = 500;
+const TIMES_SECONDS = 30;
+
 /** Forgets what this isolate keeps: for tests. */
 export function forgetBuyReads() {
   session = null;
   items.clear();
+  freeTimes.clear();
+}
+
+/** One read of Buildbase's public API, with the org key's session. */
+async function publicGet(
+  key: OrgKey,
+  path: string,
+  retry = true
+): Promise<Response> {
+  const answer = await fetch(`${key.server}/api/v1/public${path}`, {
+    headers: {
+      'x-session-id': await sessionFor(key),
+      accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  // A session that ended early: exchange the key again, once.
+  if (answer.status === 401 && retry) {
+    session = null;
+    return publicGet(key, path, false);
+  }
+  return answer;
 }
 
 /** The item as Buildbase has it now; null when gone or not buyable. */
-async function readItem(
-  env: BuyEnv,
-  key: NonNullable<ReturnType<typeof orgKey>>,
-  sale: SaleCard,
+export async function readItem(
+  env: Pick<BuyEnv, 'BUY_ITEM_CACHE_SECONDS'>,
+  key: OrgKey,
+  sale: Pick<SaleCard, 'itemId' | 'variantId'>,
   /** A press reads the item afresh (#361, #365), once its form and limits pass. */
   fresh = false
 ) {
@@ -300,31 +361,57 @@ async function readItem(
   const keep = Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 60000;
   const kept = items.get(sale.itemId);
   if (!fresh && keep && kept && kept.until > Date.now()) return kept.read;
-  const get = async (retry: boolean): Promise<Response> => {
-    const answer = await fetch(
-      `${key.server}/api/v1/public/items/${encodeURIComponent(sale.itemId)}`,
-      {
-        headers: {
-          'x-session-id': await sessionFor(key),
-          accept: 'application/json',
-        },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
-    // A session that ended early: exchange the key again, once.
-    if (answer.status === 401 && retry) {
-      session = null;
-      return get(false);
-    }
-    return answer;
-  };
-  const answer = await get(true);
+  const answer = await publicGet(
+    key,
+    `/items/${encodeURIComponent(sale.itemId)}`
+  );
   let read: { live: LiveItem; buy: BuyItem } | null = null;
   if (answer.ok) read = readBuyItem(await answer.json(), sale.variantId);
   else if (answer.status !== 404)
     throw new Error(`Buildbase item (${answer.status})`);
   if (keep) items.set(sale.itemId, { until: Date.now() + keep, read });
   return read;
+}
+
+/**
+ * A call's free times (#370) over the 31 days from a moment's day, for the
+ * length the sale confirmed. None when Buildbase no longer books the item.
+ */
+export async function readTimes(
+  env: Pick<BuyEnv, 'BUY_ITEM_CACHE_SECONDS'>,
+  key: OrgKey,
+  sale: Pick<SaleCard, 'itemId' | 'variantId'>,
+  at: number,
+  /** The press, and a time just taken, read past what's kept. */
+  fresh = false
+): Promise<FreeTime[]> {
+  const from = utcDay(at);
+  const seconds = Number(env.BUY_ITEM_CACHE_SECONDS ?? TIMES_SECONDS);
+  const keep = Number.isFinite(seconds)
+    ? Math.min(TIMES_SECONDS, Math.max(0, seconds)) * 1000
+    : TIMES_SECONDS * 1000;
+  const name = `${sale.itemId}:${sale.variantId}:${from}`;
+  const kept = freeTimes.get(name);
+  const now = Date.now();
+  let read = !fresh && kept && kept.until > now ? kept.read : null;
+  if (!read) {
+    const query = new URLSearchParams({
+      from: new Date(from).toISOString(),
+      to: new Date(from + DAYS_READ_MAX * 86_400_000).toISOString(),
+      variantId: sale.variantId,
+    });
+    const answer = await publicGet(
+      key,
+      `/items/${encodeURIComponent(sale.itemId)}/slots?${query}`
+    );
+    if (answer.ok) read = readFreeTimes(await answer.json());
+    else if (answer.status === 404 || answer.status === 422) read = [];
+    if (!read) throw new Error(`Buildbase free times (${answer.status})`);
+    if (freeTimes.size >= TIMES_KEPT) freeTimes.clear();
+    if (keep) freeTimes.set(name, { until: now + keep, read });
+  }
+  // A kept read may hold a time that has started since.
+  return read.filter((one) => Date.parse(one.start) > now);
 }
 
 /** The section's own words and picture, for the summary. */
@@ -349,7 +436,7 @@ function sectionShows(props: unknown) {
 }
 
 /** Where a form or answer came from: only this page may start a checkout. */
-function fromThisSite(request: Request, url: URL) {
+export function fromThisSite(request: Request, url: URL) {
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return false;
   const origin = request.headers.get('Origin');
   return origin === url.origin;
@@ -358,7 +445,7 @@ function fromThisSite(request: Request, url: URL) {
 const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data'];
 
 /** The buyer's form, or null when it isn't one or is too big. */
-async function readForm(request: Request): Promise<FormData | null> {
+export async function readForm(request: Request): Promise<FormData | null> {
   const type = request.headers.get('Content-Type')?.split(';')[0].trim();
   if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
   const length = Number(request.headers.get('Content-Length') ?? 0);
@@ -452,6 +539,9 @@ export async function serveBuy({
       ...built,
       priceLine: priceWords(built.price, BUYER_SELLING_WORDS.price),
     };
+    // A group session's price is for each place, said beside it (#370).
+    if (built.call?.places && priced.priceLine && !isClaim(sale))
+      priced.priceLine = BUYER_SELLING_WORDS.call.each(priced.priceLine);
     const amount = buyAmount(built.price, built.values?.amount);
     return amount ? { ...priced, amount } : priced;
   };
@@ -527,6 +617,63 @@ export async function serveBuy({
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
+  // A call (#370): the buyer picks one of its free times first.
+  const call = sale.typeKey === CALL_TYPE ? read!.live.call : undefined;
+  if (sale.typeKey === CALL_TYPE && !call) return page('not-on-sale', read);
+  const booking = call
+    ? callPages({
+        call,
+        minutes: sale.minutes ?? call.slotMinutes,
+        zone: buyerZone(
+          url.searchParams.get('tz'),
+          (request as { cf?: { timezone?: unknown } }).cf?.timezone,
+          call.timeZone
+        ),
+        action,
+        read: (at, fresh) => readTimes(env, key, sale, at, fresh),
+      })
+    : null;
+  /** The free times again, for a call whose time went, or was never picked. */
+  const pickAgain = async (
+    slot: string | null,
+    status: number
+  ): Promise<BuyAnswer> => {
+    try {
+      const pick = await booking!.pick({ slot, taken: slot !== null });
+      return pick
+        ? page('open', read, status, { call: pick })
+        : page('no-times', read);
+    } catch (error) {
+      console.error(
+        'The buy page could not read its times',
+        withoutQueries(String(error))
+      );
+      return page('busy', read, 503);
+    }
+  };
+  if (booking && !post) {
+    const asked = url.searchParams.get('slot');
+    try {
+      const picked = readSlot(asked);
+      const free = picked ? await booking.find(picked) : null;
+      if (free) return page('open', read, 200, { call: booking.picked(free) });
+      const pick = await booking.pick({
+        slot: picked,
+        taken: asked !== null,
+        from: url.searchParams.get('from'),
+        day: url.searchParams.get('day'),
+      });
+      return pick
+        ? page('open', read, 200, { call: pick })
+        : page('no-times', read);
+    } catch (error) {
+      console.error(
+        'The buy page could not read its times',
+        withoutQueries(String(error))
+      );
+      return page('busy', read, 503);
+    }
+  }
   // A preset's link (`?amount=`, #361) only fills the box in: the press
   // posts what the box holds, and that is checked again below.
   if (!post) {
@@ -571,9 +718,24 @@ export async function serveBuy({
     tip && typeof typedMessage === 'string' && typedMessage.trim()
       ? { message: typedMessage.slice(0, 2000) }
       : {};
+  // A call (#370): the time picked, and a group session's places.
+  const slot = booking ? readSlot(form.get(SLOT_FIELD)) : null;
+  if (booking && !slot) return pickAgain(null, 422);
+  const places = call ? readPlaces(form.get('quantity'), call.seats) : 1;
+  /** The form again with its time, for a press with something to put right. */
+  const slotBack = (max = call?.seats ?? 1) =>
+    booking && slot
+      ? {
+          call: booking.picked(
+            { start: slot, remaining: max },
+            places ?? undefined
+          ),
+        }
+      : {};
   if (
     buyer.invalid.name ||
     buyer.invalid.email ||
+    places === null ||
     'invalid' in amount ||
     'invalid' in message
   )
@@ -583,7 +745,9 @@ export async function serveBuy({
         ...buyer.invalid,
         ...('invalid' in amount ? { amount: amount.invalid } : {}),
         ...('invalid' in message ? { message: true } : {}),
+        ...(places === null ? { places: true } : {}),
       },
+      ...slotBack(),
     });
   const kept = 'message' in message ? message.message : null;
   // Emails from the seller (#279): asked only where the box shows.
@@ -650,6 +814,28 @@ export async function serveBuy({
     if (fresh !== 'open') return page(fresh, read);
   }
 
+  // The times again too (#370), past what's kept: only one still free, with
+  // room for everyone, is asked for. Buildbase holds it, or refuses.
+  if (booking && slot) {
+    let free: FreeTime | null;
+    try {
+      free = await booking.find(slot, true);
+    } catch (error) {
+      console.error(
+        'The buy page could not read its times',
+        withoutQueries(String(error))
+      );
+      return page('busy', read, 503);
+    }
+    if (!free) return pickAgain(slot, 409);
+    if (free.remaining < places)
+      return page('open', read, 409, {
+        values: buyer.values,
+        invalid: { places: true },
+        ...slotBack(free.remaining),
+      });
+  }
+
   let answer: Response;
   try {
     answer = await fetch(
@@ -665,12 +851,14 @@ export async function serveBuy({
         body: JSON.stringify({
           variantId: sale.variantId,
           priceId: sale.priceId,
-          quantity: 1,
+          quantity: places,
+          ...(slot ? { slotStart: slot } : {}),
           // In minor units: the price, or the buyer's own for pay what
           // you want. A free claim sends none: its price is free.
           ...(claim ? {} : { amount: amount.amount }),
-          successUrl: `${url.origin}${orderPath}`,
-          cancelUrl: `${url.origin}${action}`,
+          // A call's pages keep the zone the buyer sees times in.
+          successUrl: `${url.origin}${booking ? booking.href(orderPath) : orderPath}`,
+          cancelUrl: `${url.origin}${booking ? booking.href(action) : action}`,
           name: buyer.values.name,
           email: buyer.values.email,
           buyerCountry,
@@ -706,10 +894,14 @@ export async function serveBuy({
     console.error(
       `A checkout was refused (${answer.status} ${String(body?.code ?? '')})`
     );
+    // Someone took it between our read and Buildbase's hold.
+    if (refusal === 'slot-taken')
+      return booking ? pickAgain(slot, 409) : page('not-on-sale', read, 409);
     if (refusal === 'email')
       return page('open', read, 422, {
         values: { ...buyer.values, ...amountBack, ...messageBack },
         invalid: { email: true },
+        ...slotBack(),
       });
     if (refusal === 'failed') return page('busy', read, 502);
     return page(refusal, read, answer.status === 429 ? 429 : 409);
@@ -757,9 +949,12 @@ export async function serveBuy({
   ) {
     // The owner's choice (#343, OPEN 3.a): by email only, the receipt's
     // link is the one way to the order, and the token stays off screen.
-    if (claim && claimDelivery(env, url) === 'email')
+    // Not a call's (#370): its time, and moving it, are on the order page.
+    if (claim && !booking && claimDelivery(env, url) === 'email')
       return { kind: 'pay', location: claimed };
-    const order = new URL(`${url.origin}${orderPath}`);
+    const order = new URL(
+      `${url.origin}${booking ? booking.href(orderPath) : orderPath}`
+    );
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
     await keep();
@@ -781,6 +976,127 @@ export async function serveBuy({
   }
   await keep();
   return { kind: 'pay', location };
+}
+
+/**
+ * A call's part of the buy page (#370): the free times to pick from, and
+ * the time picked, in the buyer's zone; the order page's move uses it too
+ * (#371). `read` gives the free times of the
+ * 31 days from a moment's day.
+ */
+export function callPages({
+  call,
+  minutes,
+  zone,
+  action,
+  read,
+}: {
+  call: CallTimes;
+  /** One booking, as the sale confirmed it. */
+  minutes: number;
+  zone: string;
+  action: string;
+  read: (at: number, fresh?: boolean) => Promise<FreeTime[]>;
+}) {
+  const shared = {
+    zone,
+    creatorZone: call.timeZone,
+    minutes,
+    cancel: call.cancel,
+    move: call.move,
+  };
+  const group = call.seats > 1;
+  return {
+    /** A page of this site that keeps the zone. */
+    href: (path: string) => timesHref(path, { tz: zone }),
+    /** A start among the free times now, or null. */
+    async find(start: string, fresh = false): Promise<FreeTime | null> {
+      const at = Date.parse(start);
+      const now = Date.now();
+      // Never asked for, so no address can make a read of any date.
+      if (at <= now || at > now + (call.daysAhead + 1) * 86_400_000)
+        return null;
+      const free = await read(at, fresh);
+      return free.find((one) => one.start === start) ?? null;
+    },
+    /** The form for a picked time. */
+    picked(
+      slot: { start: string; end?: string; remaining: number },
+      places?: number
+    ): CallView {
+      const day = dateIn(Date.parse(slot.start), zone);
+      return {
+        ...shared,
+        booking: {
+          start: slot.start,
+          end:
+            slot.end ??
+            new Date(Date.parse(slot.start) + minutes * 60_000).toISOString(),
+          changeHref: timesHref(action, {
+            tz: zone,
+            from: pageOf(day, zone, Date.now()),
+            day,
+          }),
+        },
+        ...(group ? { places: { max: slot.remaining, value: places } } : {}),
+      };
+    },
+    /**
+     * The free times to pick from, or null when the call has none on any
+     * date looked at: from today, up to two reads (62 days).
+     */
+    async pick({
+      slot = null,
+      taken = false,
+      from = null,
+      day = null,
+    }: {
+      /** The time that isn't free: its day opens. */
+      slot?: string | null;
+      taken?: boolean;
+      from?: string | null;
+      day?: string | null;
+    }): Promise<CallView | null> {
+      const now = Date.now();
+      const near =
+        slot && Date.parse(slot) > now ? dateIn(Date.parse(slot), zone) : null;
+      let range = timesRange(
+        near ? (pageOf(near, zone, now) ?? null) : from,
+        zone,
+        now,
+        call.daysAhead
+      );
+      let free = await read(range.start, taken);
+      const shown = () =>
+        free.filter((one) => {
+          const at = Date.parse(one.start);
+          return at >= range.start && at < range.end;
+        });
+      if (range.first && !shown().length) {
+        // Nothing these two weeks: open on the first date with a time.
+        if (!free.length && call.daysAhead >= DAYS_READ_MAX)
+          free = await read(range.start + DAYS_READ_MAX * 86_400_000, taken);
+        if (!free.length) return null;
+        range = timesRange(
+          dateIn(Date.parse(free[0].start), zone),
+          zone,
+          now,
+          call.daysAhead
+        );
+      }
+      return {
+        ...shared,
+        ...(group ? { places: { max: call.seats } } : {}),
+        pick: {
+          slots: shown(),
+          from: range.from,
+          ...((near ?? day) ? { day: (near ?? day)! } : {}),
+          ...timesAround(range.from, zone, now, call.daysAhead),
+          ...(taken ? { taken: true as const } : {}),
+        },
+      };
+    },
+  };
 }
 
 /** How a claim is delivered here: the owner's setting, or a local test's. */
