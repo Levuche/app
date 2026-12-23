@@ -478,6 +478,8 @@ test('a slow screen shows an outline inside the menu until it’s ready', async 
 }) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Slow');
+  // With one page, / goes straight to it.
+  await makeSite(page, 'Other');
   const outline = page.locator('[data-screen-loading]');
   // The first screen of a visit comes whole, not after an outline.
   expect(await (await page.request.get(`/sites/${id}`)).text()).not.toContain(
