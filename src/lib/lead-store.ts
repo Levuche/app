@@ -1044,14 +1044,8 @@ export interface LeadList {
   to: number;
 }
 
-/** The leads matching a filter, one page at a time, filtered in SQL. */
-export async function listLeads(
-  db: D1Database,
-  filter: LeadFilter,
-  page = 1,
-  per = 25,
-  at = new Date()
-): Promise<LeadList> {
+/** A filter as SQL over `leads l`, and what goes in its places. */
+function leadsWhere(filter: LeadFilter, at: Date) {
   const where: string[] = [];
   const args: unknown[] = [];
   const arg = (value: unknown) => {
@@ -1110,7 +1104,21 @@ export async function listLeads(
          WHERE k.site_id = l.site_id AND k.ends_at > ${now})`
     );
   }
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  return {
+    whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '',
+    args,
+  };
+}
+
+/** The leads matching a filter, one page at a time, filtered in SQL. */
+export async function listLeads(
+  db: D1Database,
+  filter: LeadFilter,
+  page = 1,
+  per = 25,
+  at = new Date()
+): Promise<LeadList> {
+  const { whereSql, args } = leadsWhere(filter, at);
   const order =
     filter.sort === 'updated'
       ? 'l.updated_at DESC, l.id'
@@ -1167,6 +1175,23 @@ export async function listLeads(
     from,
     to: from ? from + rows.length - 1 : 0,
   };
+}
+
+/** How many leads each filter finds, for the counts on them, in one trip. */
+export async function countLeads(
+  db: D1Database,
+  filters: readonly LeadFilter[],
+  at = new Date()
+): Promise<number[]> {
+  const counts = await db.batch<{ n: number }>(
+    filters.map((filter) => {
+      const { whereSql, args } = leadsWhere(filter, at);
+      return db
+        .prepare(`SELECT COUNT(*) AS n FROM leads l ${whereSql}`)
+        .bind(...args);
+    })
+  );
+  return counts.map(({ results }) => results[0]?.n ?? 0);
 }
 
 /** How many leads have each status, for the strip on top of the table. */
