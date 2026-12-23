@@ -14,6 +14,7 @@ import { siteAddress } from '@/lib/handle';
 import { policyStore } from '@/lib/policy-store';
 import { readItemForBuyers, sellingSources } from '@/lib/selling';
 import { previewPolicyHrefs, previewSeller } from '@/lib/selling/buyer-preview';
+import { buyerEmailsOn } from '@/lib/selling/buyer-news';
 import { buyAmount } from '@/lib/selling/price-terms';
 import { itemSellOf, SECTION_ITEM_TYPES } from '@/lib/selling/products';
 import {
@@ -155,6 +156,7 @@ export default async function BuyersPage({ params }: Props) {
               }}
               buyAmount={buyAmount(card.ok.shown.card)}
               claim={card.ok.shown.card.priceMode === 'free'}
+              news={buyerEmailsOn(process.env)}
               seller={previewSeller(item?.sellerName ?? null, pageName)}
               contact={readSellerContact(draft.legal)}
               refundText={item?.refundPolicy ?? ''}

@@ -600,6 +600,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   showBadge={site.showBadge}
                   shown={badge}
                   canBuy={allows('buy')}
+                  guest={access.guest}
                   inspired={inspired}
                 />
               </SettingRow>

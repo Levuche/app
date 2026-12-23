@@ -20,6 +20,7 @@ import { formatPrice } from '../billing.ts';
 import { modeOf, type SaleCard } from './current.ts';
 import type { LiveItem, LivePrice } from './gates.ts';
 import { choicesOf, choicesText, isShipped, priceSpan } from './shipped.ts';
+import { minorDigits } from '../currency.ts';
 
 export type PriceMode = 'fixed' | 'pwyw' | 'free';
 
@@ -216,20 +217,6 @@ export function livePriceWords(price: LivePrice, words: PriceInWords): string {
       : { amount: price.amount ?? 0, currency: price.currency },
     words
   );
-}
-
-/** A currency's minor digits: 2 for usd, 0 for jpy. */
-export function minorDigits(currency: string): number {
-  try {
-    return (
-      new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency: currency.toUpperCase(),
-      }).resolvedOptions().maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
 }
 
 /**

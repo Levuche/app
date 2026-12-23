@@ -9,7 +9,9 @@
 // route with the org key and the buyer's own address (#350), so its guest
 // limits count each buyer, not this Worker. A tip (#361) may carry the
 // fan's optional private message: kept in tip_messages by order id only
-// once Buildbase started the checkout, never with their name or email.
+// once Buildbase started the checkout, never with their name or email. The
+// buyer's tick for the seller's emails (#279) is kept the same way, in
+// buyer_consents.
 //
 // Something shipped (#400) asks for its options, how many and the country
 // first (src/lib/selling/ship-buy.ts), with the seller's own rates read
@@ -83,6 +85,13 @@ import {
   SHIPPED_TYPE,
   type Shipping,
 } from '../../src/lib/selling/shipped.ts';
+import {
+  buyerEmailsOn,
+  NEWS_CONSENT,
+  NEWS_WORDING_VERSION,
+  saidYesToNews,
+} from '../../src/lib/selling/buyer-news.ts';
+import { recordBuyerConsent } from '../../src/lib/selling/records.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import {
   cleanTipMessage,
@@ -138,6 +147,11 @@ export interface BuyEnv {
    * never set on a deployed Worker.
    */
   TEST_BUYER_COUNTRY?: string;
+  /**
+   * "on" where creators can email buyers (#279): the buy page then asks,
+   * with an unticked box (src/lib/selling/buyer-news.ts).
+   */
+  BUYER_EMAILS?: string;
 }
 
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
@@ -191,6 +205,8 @@ export interface BuyView {
   tip?: boolean;
   /** Something shipped (#400): its options, how many, country and shipping. */
   ship?: ShipView;
+  /** The box for the seller's emails (#279); never on a free claim. */
+  news?: boolean;
 }
 
 /** What serve.ts answers with. */
@@ -504,7 +520,11 @@ export async function serveBuy({
       refundText: read?.buy.refundPolicy ?? '',
       action,
       ...(sale?.typeKey === TIP_TYPE ? { tip: true } : {}),
-      ...(isClaim(sale) ? { claim: { honeypot: HONEYPOT_FIELD } } : {}),
+      ...(isClaim(sale)
+        ? { claim: { honeypot: HONEYPOT_FIELD } }
+        : state === 'open' && buyerEmailsOn(env)
+          ? { news: true }
+          : {}),
       ...extra,
     };
     const priced = {
@@ -720,6 +740,8 @@ export async function serveBuy({
   const checked = checkShip();
   if ('kind' in checked) return checked;
   let { order: ordered } = checked;
+  // Emails from the seller (#279): asked only where the box shows.
+  const news = !claim && buyerEmailsOn(env) && saidYesToNews(form);
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   if (
@@ -881,11 +903,27 @@ export async function serveBuy({
     order?: { _id?: unknown };
     token?: unknown;
   };
-  // The fan's message, kept only once the order exists and the buyer is
-  // on their way to pay or to their order (#361). A message that can't be
-  // kept never stops the tip: it's logged without its words.
+  // The fan's message (#361) and the buyer's yes to emails (#279), kept
+  // only once the order exists and the buyer is on their way to pay or to
+  // their order. Neither ever stops the sale when it can't be kept: it's
+  // logged without the buyer's words.
   const keep = async () => {
-    if (!kept || typeof done.order?._id !== 'string') return;
+    if (typeof done.order?._id !== 'string') return;
+    // A yes that can't be kept is a no: the buyer is simply never emailed.
+    if (news)
+      await recordBuyerConsent(env.DB, {
+        orderId: done.order._id,
+        siteId,
+        blockId,
+        itemId: sale.itemId,
+        kind: NEWS_CONSENT,
+        wordingVersion: NEWS_WORDING_VERSION,
+      }).catch((error: unknown) =>
+        console.error(
+          `A buyer's yes to emails was not kept (${error instanceof Error ? error.name : 'unknown'})`
+        )
+      );
+    if (!kept) return;
     await tipMessageStore(env.DB)
       .save(siteId, done.order._id, kept)
       .catch((error: unknown) =>

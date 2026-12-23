@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { siteStore } from '@/lib/db';
+import { emailFirst, savePageHref } from '@/lib/guest';
 import { readSellerContact } from '@/lib/seller-contact';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { database, getSite } from '@/lib/sites';
@@ -34,6 +35,10 @@ export default async function SellerDetails({ params }: Props) {
     needsSale: false,
   });
   const canManage = access.allows('sell');
+  // A guest gives an email before buyers see one to write to (#1275).
+  const saveFirst = emailFirst(access, 'sell')
+    ? savePageHref(workspaceId)
+    : null;
   // Buildbase keeps invoice details on the seller, which only exists once
   // payments are set up: before that its form could only answer "You have
   // not started selling yet." Null `start` (Buildbase didn't answer) still
@@ -55,6 +60,7 @@ export default async function SellerDetails({ params }: Props) {
         <SellerContactForm
           workspaceId={workspaceId}
           canManage={canManage}
+          saveFirst={saveFirst}
           contact={contact}
         />
       </section>
@@ -80,7 +86,7 @@ export default async function SellerDetails({ params }: Props) {
             ) : null}
             <SellerInvoiceDetails
               workspaceId={workspaceId}
-              canManage={canManage}
+              canManage={canManage && !saveFirst}
             />
           </>
         )}
