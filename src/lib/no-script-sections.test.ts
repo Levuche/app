@@ -13,6 +13,7 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 const { OFFERED_BLOCKS, blockPanel, readyProps } = await import('./blocks.ts');
 const { noScriptProblems } = await import('../test/no-script.ts');
 const { isPostingBlock, visitorSendProps } = await import('./forms.ts');
+const { LOCKED_LINK, unlockProps } = await import('./locked-link.ts');
 
 type Field = import('@levuche/ui').SettingField;
 
@@ -189,7 +190,10 @@ function liveHtml(type: string, props: Record<string, unknown>) {
   // page on a live page (C7, #513), as pageBlocks gives it there.
   const live = isPostingBlock(type)
     ? { ...ready.props, ...visitorSendProps(type, 'b1') }
-    : ready.props;
+    : // And a locked link posts its code there (#513).
+      type === LOCKED_LINK
+      ? { ...ready.props, ...unlockProps(ready.props, 'b1') }
+      : ready.props;
   return renderToStaticMarkup(createElement(Component, live));
 }
 

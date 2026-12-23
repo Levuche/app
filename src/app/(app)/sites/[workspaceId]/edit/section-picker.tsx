@@ -12,13 +12,12 @@ import {
   PACK_NAMES,
   type PaidPack,
   packSections,
+  sectionCount,
   shownGroups,
   type SectionChoice,
 } from '@/lib/section-menu';
 import { CREATOR_SELLING_WORDS, SECTION_PACK_WORDS } from '@/lib/selling-copy';
 import { SectionDrawing } from './section-drawing';
-
-const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
 
 /**
  * The list half of the "Add a section" sidebar: a search box, the groups as
@@ -155,7 +154,7 @@ export const SectionPicker = memo(function SectionPicker({
             {packLockLine(shown)}
           </p>
           <p className="text-lv-text-2 text-app-small m-0">
-            {pack}: {names.length} sections
+            {pack}: {sectionCount(names.length)}
           </p>
           <ul className="text-lv-text-2 text-app-small m-0 flex list-disc flex-col gap-0.5 ps-5">
             {names.map((name) => (
@@ -277,7 +276,7 @@ export const SectionPicker = memo(function SectionPicker({
           className="text-lv-text-2 text-app-small m-0"
         >
           {found.length
-            ? `${count(found.length)}${searching ? ' found' : ''}${groupLabel ? ` in ${groupLabel}` : ''}`
+            ? `${sectionCount(found.length)}${searching ? ' found' : ''}${groupLabel ? ` in ${groupLabel}` : ''}`
             : `No sections match “${query.trim()}”${groupLabel ? ` in ${groupLabel}` : ''}. Try other words${groupLabel ? ' or All' : ''}.`}
         </p>
       </div>

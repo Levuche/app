@@ -2356,6 +2356,77 @@ test('a contact form and a newsletter sign-up post like a form (#513)', async ()
   assert.equal(JSON.parse(kept.answers)[0].type, 'email');
 });
 
+test('a locked link’s right code sends the visitor on, a wrong one asks again (#513)', async () => {
+  const lock = {
+    label: 'Early access',
+    mode: 'code',
+    href: 'https://example.com/early',
+    code: 'Clay 10',
+  };
+  const { blockId } = await formSite('locksam', lock, 'locked-link');
+  const at = `https://locksam.levuche.page/?unlock=${blockId}`;
+
+  const wrong = await send(at, { code: 'clay' });
+  assert.equal(wrong.status, 422);
+  assert.equal(wrong.headers.get('Cache-Control'), 'no-store');
+  const again = await wrong.text();
+  assert.match(again, new RegExp(`form=${blockId}:error`));
+  assert.doesNotMatch(again, /example\.com|refresh=/);
+
+  const right = await send(at, { code: ' CLAY 10 ' });
+  assert.equal(right.status, 200);
+  assert.equal(right.headers.get('Cache-Control'), 'no-store');
+  // Tagged like the page's other links (#459).
+  assert.match(
+    await right.text(),
+    /refresh=https:\/\/example\.com\/early\?utm_source=levuche/
+  );
+
+  // Not from this site, not a lock with a code, not a section on the page.
+  assert.equal(
+    (await send(at, { code: 'Clay 10' }, { Origin: 'https://evil.example' }))
+      .status,
+    403
+  );
+  const warning = await formSite(
+    'lockwarn',
+    { ...lock, mode: 'warning' },
+    'locked-link'
+  );
+  for (const url of [
+    `https://lockwarn.levuche.page/?unlock=${warning.blockId}`,
+    'https://locksam.levuche.page/?unlock=nope',
+  ])
+    assert.equal((await send(url, { code: 'Clay 10' })).status, 404, url);
+
+  // Too many tries from one visitor: refused before the code is looked at.
+  const keys: string[] = [];
+  const slow = await serve(
+    new Request(at, {
+      method: 'POST',
+      body: new URLSearchParams({ code: 'Clay 10' }),
+      headers: {
+        Origin: 'https://locksam.levuche.page',
+        'CF-Connecting-IP': '203.0.113.9',
+      },
+    }),
+    {
+      ...env,
+      FORM_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    },
+    renderer,
+    memoryCache()
+  );
+  assert.equal(slow.status, 429);
+  assert.doesNotMatch(await slow.text(), /example\.com/);
+  assert.match(keys[0], /^unlock:.+:203\.0\.113\.9$/);
+});
+
 test('a send with problems draws the form again, and keeps nothing', async () => {
   const { siteId, blockId } = await formSite('formbad', QUESTIONS);
   const response = await send(`https://formbad.levuche.page/?form=${blockId}`, {

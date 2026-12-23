@@ -52,7 +52,7 @@ async function openAddSection(page: Page, id: string) {
     name: 'Add a section',
     exact: true,
   });
-  await sheet.getByLabel('Find a section').fill('locked link');
+  await sheet.getByLabel('Find a section').fill('reviews');
   return sheet;
 }
 
@@ -68,12 +68,12 @@ test('the lock shows the price, and buying a pack makes it the page’s', async 
 
   // Add a section: the locked section's pack, with the offer's price.
   const sheet = await openAddSection(page, id);
-  const row = sheet.locator('[data-section="locked-link"]');
+  const row = sheet.locator('[data-section="review-summary"]');
   await expect(row.locator('[data-pack-lock]')).toHaveText(
     new RegExp(`^Growth pack · ${PRICE} for this page$`)
   );
   await row.click();
-  const note = sheet.locator('[data-section-note="locked-link"]');
+  const note = sheet.locator('[data-section-note="review-summary"]');
   await expect(note).toContainText('It’s in the Growth pack.');
   await expect(note.locator('[data-pack-lock]')).toHaveText(
     new RegExp(`^Growth pack · ${PRICE} for this page$`)
@@ -126,7 +126,7 @@ test('the lock shows the price, and buying a pack makes it the page’s', async 
   // The lock in Add a section now says the page has it.
   const again = await openAddSection(page, id);
   await expect(
-    again.locator('[data-section="locked-link"] [data-pack-lock]')
+    again.locator('[data-section="review-summary"] [data-pack-lock]')
   ).toHaveText('Growth pack · on this page');
 });
 
@@ -201,7 +201,7 @@ test('packs that can’t be read fail closed', async ({ page, request }) => {
 
   const sheet = await openAddSection(page, id);
   await expect(
-    sheet.locator('[data-section="locked-link"] [data-pack-lock]')
+    sheet.locator('[data-section="review-summary"] [data-pack-lock]')
   ).toHaveText('Growth pack');
 });
 

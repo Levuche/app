@@ -1669,13 +1669,19 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
     `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
     out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: the 11 that need fetched data (live data, ui `LiveProps`,
-    which the app doesn't fetch yet), Top picks (ui's `selling` group, so
-    Publish would run the selling checks on it). Discount code, Tile
+    Left locked: the 9 that need fetched data (live data, ui `LiveProps`,
+    which the app doesn't fetch yet, #253). Top picks, Events and Locked
+    link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
+    sells nothing, so `sellingSections` skips a section in that group that
+    `isEditorBlock` offers; Events' `data` is typed by the creator, and
+    `ASKED_HERE` (blocks.ts) makes it needed; a Locked link's `code` is in
+    the panel (`SERVER_ONLY`) but `readyProps` never gives it, nor the link
+    behind it, to a page (docs/SITES.md "Locked links"). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `repo-card` as the still-paid section.
+    with `hidden`. Gates fixtures use `repo-card` as the still-paid section, and e2e
+    uses Reviews (`review-summary`).
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
     GitHub profile is the first live-data section the app reads itself

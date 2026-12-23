@@ -251,6 +251,25 @@ test('a page with every section publishes, and each shows on the live page and i
     page.locator('[data-block="social-icons"] [data-link-name]')
   ).toHaveText(['Studio']);
 
+  // The link behind a code isn't on the page: a wrong code asks again, the
+  // right one opens it, with no script (#513).
+  expect(html).not.toMatch(/behind-the-code|Clay 10/);
+  const lock = page.locator('[data-block="locked-link"]');
+  await lock.locator('summary').click();
+  await lock.getByLabel('Code').fill('clay');
+  await lock.locator('button[type="submit"]').click();
+  await expect(lock.locator('details[open] [role="status"]')).toHaveText(
+    /code/i
+  );
+  expect(await page.content()).not.toMatch(/behind-the-code|Clay 10/);
+  await page.route('https://example.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>Behind it</h1>' })
+  );
+  await lock.getByLabel('Code').fill('clay 10');
+  await lock.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/^https:\/\/example\.com\/behind-the-code/);
+  await page.goto(`${SITES}/${handle}`);
+
   // Every picture on the live page answers as a picture. (Asked for here,
   // not read from the page: the live page's CSP allows only https
   // pictures, and the app answers on http on this computer.)

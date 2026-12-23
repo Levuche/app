@@ -376,7 +376,8 @@ enough for the Computer one. The board says so when that is the case.
   **Find a section** (try "questions" or "picture"), then pick one. It goes
   at the end of your page and opens. Some sections from the packs are free
   to add for now, such as **Countdown**, **Media kit**, **Timeline**,
-  **Pictures to swipe** and **Tech stack**. Sections with a lock will be in
+  **Pictures to swipe**, **Tech stack**, **Top picks**, **Events** and
+  **Locked link**. Sections with a lock will be in
   a paid pack, such as the **Media pack**. Picking one shows what's in its
   pack. Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to,
@@ -440,6 +441,28 @@ enough for the Computer one. The board says so when that is the case.
   **Undo** in the note at the bottom puts it back with what it said.
 
 A page holds up to 60 sections.
+
+## Put a link behind a code, an age check or a warning
+
+Add **Locked link**, type the **Words on the button** and the **Link**, and
+pick a **Lock**.
+
+- **A code**: type the **Code**. Visitors type it to go on to the link.
+  Capital letters don't matter. The link stays off your page until the code
+  is right, and too many tries in a minute have to wait. It has to be a web
+  page, starting with `https://`. Anyone you give the code to can pass it
+  on, so don't use it for something private. Try it on your live page: the
+  preview doesn't check codes.
+- **An age check**: visitors say they're old enough before the link shows.
+  Set the **Youngest age**. Nobody checks that it's true.
+- **A warning**: say what visitors should know first, then they can go on.
+
+## Show your events
+
+Add **Events** and an entry for each date: a **Title**, the **Date** as
+visitors read it, the place and a ticket link. With a **Date and time**,
+visitors can add it to their calendar. Take past events out yourself; they
+don't leave the page on their own.
 
 ## Let visitors write to you
 
