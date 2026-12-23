@@ -15,6 +15,7 @@ import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
+import { serviceOrderStore } from './selling/service-orders.ts';
 import { tipMessageStore } from './selling/tips.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-delete-'));
@@ -122,6 +123,20 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
       'Thanks for the show'
     )
   );
+  // A buyer's answers to a service's questions (#395): the same.
+  await serviceOrderStore(db).start({
+    siteId: site.id,
+    orderId: createHash('sha256')
+      .update(`service-${workspaceId}`)
+      .digest('hex')
+      .slice(0, 24),
+    blockId: 'b1',
+    title: 'A made-up portrait',
+    package: null,
+    deliveryDays: 7,
+    orderToken: 'made-up',
+    answers: [{ key: 'brief', question: 'Brief?', answer: 'A cat' }],
+  });
   // A discarded draft, kept so it could be put back (app#1061).
   const [home] = await store.pages(site.id);
   await new Promise((resolve) => setTimeout(resolve, 5));
@@ -170,6 +185,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'page_stats_daily',
     'discarded_drafts',
     'tip_messages',
+    'service_orders',
+    'order_answers',
   ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);
@@ -186,6 +203,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('page_stats_daily', recent.site.id), 1);
   assert.equal(await count('discarded_drafts', recent.site.id), 1);
   assert.equal(await count('tip_messages', recent.site.id), 1);
+  assert.equal(await count('service_orders', recent.site.id), 1);
+  assert.equal(await count('order_answers', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.

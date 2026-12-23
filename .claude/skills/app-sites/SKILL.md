@@ -474,6 +474,13 @@ held by `form-action`.
   `serviceText`), compared as a whole in `cardCurrent` (gate
   `service-changed`). `forSale` hands it to the page as `sale.service`; the
   live page never reads Buildbase for it, and never says spots left.
+- `/buy` (#395): `serviceSummary` draws the packages, deposit, delivery
+  line, spots left (5 or fewer) and questions; `readServiceForm` checks the
+  press. The tier's price and variant come from the press's card, never the
+  form. `readForm` takes `SERVICE_FORM_BYTES` for a service only.
+- The answers are kept (`serviceOrderStore.start`) after the checkout
+  answers and before the redirect; if they can't be, the buyer gets `busy`
+  and never pays. Log only `error.name`.
 - Buildbase's field names are lower case with `_` or `-`; ui's question
   keys take no `-`, so `readService` turns it into `_`.
 

@@ -214,6 +214,7 @@ test("Buildbase's item is read for the buy page, stock and all", () => {
     buyerCountries: ['US'],
     available: 0,
     soldOut: true,
+    stock: { default: 0 },
   });
   assert.equal(readBuyItem({ ...body, status: 'draft' }, 'default'), null);
   assert.equal(readBuyItem({ nope: 1 }, 'default'), null);

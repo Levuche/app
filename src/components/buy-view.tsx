@@ -9,6 +9,11 @@ import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import type {
+  ServiceInvalid,
+  ServiceSummary,
+  ServiceValues,
+} from '@/lib/selling/service-buy';
 import { TIP_MESSAGE_MAX } from '@/lib/selling/tips';
 
 /** What a buyer can't do, beyond the states every buy page has (#190). */
@@ -54,6 +59,7 @@ export function BuyView({
   values,
   invalid,
   tip = false,
+  service,
   home,
   theme,
   footer,
@@ -78,14 +84,25 @@ export function BuyView({
   privacyHref?: string;
   /** The form's address, a path on this site such as "/buy/b1". */
   action: string;
-  values?: { name?: string; email?: string; message?: string };
+  values?: {
+    name?: string;
+    email?: string;
+    message?: string;
+    service?: ServiceValues;
+  };
   invalid?: {
     name?: boolean;
     email?: boolean;
     amount?: 'not-an-amount' | 'too-low' | 'too-high';
     /** A tip's message past TIP_MESSAGE_MAX characters. */
     message?: boolean;
+    service?: ServiceInvalid;
   };
+  /**
+   * Custom work (#395): its packages, deposit, delivery time and the
+   * creator's questions.
+   */
+  service?: ServiceSummary;
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
   /** The creator's page, for Back to the page. */
@@ -150,6 +167,7 @@ export function BuyView({
                 ...(tip && values?.message
                   ? { answers: { message: values.message } }
                   : {}),
+                ...(service ? { answers: values?.service?.answers } : {}),
               }}
               invalid={{
                 name: invalid?.name,
@@ -158,7 +176,12 @@ export function BuyView({
                 ...(tip && invalid?.message
                   ? { answers: { message: true } }
                   : {}),
+                ...(service ? invalid?.service : {}),
               }}
+              choices={service?.choices}
+              deposit={service?.deposit}
+              deliveryLine={service?.deliveryLine}
+              left={service?.left}
               questions={
                 tip && state === 'open'
                   ? [
@@ -170,7 +193,9 @@ export function BuyView({
                         maxLength: TIP_MESSAGE_MAX,
                       },
                     ]
-                  : undefined
+                  : state === 'open'
+                    ? service?.questions
+                    : undefined
               }
               detailLabels={
                 tip
@@ -178,12 +203,19 @@ export function BuyView({
                       questions: message.legend(seller),
                       answerError: message.tooLong(String(TIP_MESSAGE_MAX)),
                     }
-                  : undefined
+                  : service
+                    ? { deposit: BUYER_SELLING_WORDS.service.buy.depositLine }
+                    : undefined
               }
               backHref={home}
               retryHref={action}
               smallPrint={
                 <span className="flex flex-col gap-2">
+                  {service ? (
+                    <span>
+                      {BUYER_SELLING_WORDS.service.buy.declined(seller)}
+                    </span>
+                  ) : null}
                   {contact ? (
                     <CheckoutContact seller={seller} contact={contact} />
                   ) : null}

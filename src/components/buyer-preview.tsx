@@ -14,6 +14,7 @@ import type { Block } from '@/lib/db';
 import type { SellerContact } from '@/lib/seller-contact';
 import { OrderContact } from '@/components/seller-contact-lines';
 import type { FeeSplit } from '@/lib/selling/fees';
+import { serviceSummary } from '@/lib/selling/service-buy';
 import type { ServiceTerms } from '@/lib/selling/services';
 import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
 import { HONEYPOT_FIELD } from '@/lib/selling/buy';
@@ -138,6 +139,16 @@ export function BuyerPreview({
               title={product}
               price={price}
               amount={buyAmount}
+              service={
+                amount.service
+                  ? serviceSummary(
+                      amount.service,
+                      amount.currency,
+                      {},
+                      BUYER_SELLING_WORDS.service.buy
+                    )
+                  : undefined
+              }
               seller={seller}
               contact={contact}
               refundText={refundText}

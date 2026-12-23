@@ -568,7 +568,8 @@ list downloads only, so `pick_product` refuses a Tip jar
 (`invalid_arguments`) and the creator picks its tip product in Levuche.
 Fans' private messages with tips (`tip_messages`) are never read by any
 agent tool; `tips.test.ts` fails if a file under `src/lib/agent/` names the
-table or its store.
+table or its store. The same holds for buyers' answers to a service's
+questions (`order_answers`, `service_orders`): `service-buy.test.ts`.
 
 ### The public tool list
 

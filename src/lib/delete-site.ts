@@ -71,6 +71,9 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM version_sales WHERE site_id = ?1').bind(id),
       // Fans' messages with tips (#361) aren't records: they go too.
       db.prepare('DELETE FROM tip_messages WHERE site_id = ?1').bind(id),
+      // A service's orders take their answers with them (#395).
+      db.prepare('DELETE FROM order_answers WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM service_orders WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM policies WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),

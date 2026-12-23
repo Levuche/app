@@ -614,8 +614,22 @@ from Buildbase, so it shows what the creator confirmed. It never says how
 many spots are left: a live page is cached and never repaints, so only the
 buy page can.
 
-Until the buy page asks the questions (#395), `buyState` answers
-`not-taking-orders` for a service.
+The buy page (#395, `src/lib/selling/service-buy.ts`) asks for a package when
+there are several, says the deposit and the delivery time, and asks the
+creator's questions (`q.<key>`). Everything it shows comes from the press,
+except the spots left, which Buildbase counts. A press checks the answers on
+the server: a required one is given, none is past its length, a choice is
+one of the creator's and a link is https. The package picks its price from
+the press; a price or a question in the form is never read. A form for a
+service may weigh up to `SERVICE_FORM_BYTES`.
+
+Buildbase's guest checkout has no field for the answers, so once it answers
+with an order the Worker keeps them, before the buyer goes on to pay
+(`service_orders` and `order_answers`, `src/lib/selling/service-orders.ts`).
+Unlike a tip's message, answers that can't be kept stop the buyer there: the
+creator couldn't do the work without them, and the checkout ends unpaid.
+They are never logged, never on the live page and never read by an agent
+tool.
 
 ## The order page
 

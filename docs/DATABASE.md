@@ -239,6 +239,18 @@ deletes its rows. A buyer's erasure request is handled by hand for now, by
 deleting their row by order id, because Buildbase's guest erasure doesn't
 say which orders it erased.
 
+`service_orders` and `order_answers` (0065) keep what a buyer of custom work
+answered (#395), because Buildbase's guest checkout has no field for it.
+`service_orders` has the Buildbase order id, page, section, service and
+package names, the delivery time the buyer was told, and the token that
+opens the buyer's own order page (for the "your order is ready" email, never
+shown or logged). `order_answers` has each question as it was asked and its
+answer, up to 2000 characters. The buy page writes both together, after
+Buildbase answered the checkout and before the buyer pays. No name, email or
+address is kept, though a buyer may type one in an answer. Only someone who
+may see the page's sales (`seeSales`) may read them, and no agent tool does.
+Purging a deleted site deletes them.
+
 `page_stats_daily` holds one row per site, UTC day, kind (`view`,
 `click`, `link`), dimension (`total`, or one of `DIMENSIONS` in
 `src/lib/page-stats.ts`) and value, with its count: the top 50 values a
