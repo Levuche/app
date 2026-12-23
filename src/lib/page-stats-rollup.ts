@@ -290,7 +290,8 @@ export async function readStats(
   db: D1Database,
   siteId: string,
   range: Range,
-  now = new Date()
+  now = new Date(),
+  only?: readonly Dimension[]
 ): Promise<StatsAnswer> {
   if (range === 365) {
     const to = utcDay(now);
@@ -306,7 +307,7 @@ export async function readStats(
       ),
     };
   }
-  const recent = await readRecent(config, siteId, range, now);
+  const recent = await readRecent(config, siteId, range, now, only);
   if (recent.ok) return recent;
   const report = await readRollups(
     db,

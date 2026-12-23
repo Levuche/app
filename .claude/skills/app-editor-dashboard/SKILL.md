@@ -815,9 +815,16 @@ Answers three things and nothing else: is my page up, what do I do next,
 what's my link, and (once a version has been live) how is it doing: the
 **Last 7 days** card (`stats-summary.tsx`, `[data-stats-summary]`, #461)
 under "Your link" with views, link clicks, click rate, the top channel and
-the link pressed most, and "See all stats" to `/stats?range=7`. It reads
-`siteStats(site.id, 7)` in Home's `Promise.all` with `.catch(() => null)`,
-so Home still draws when stats can't be read.
+the link pressed most, and "See all stats" to `/stats?range=7`. The card
+reads its own stats (`siteStats(siteId, 7, [three lists])`, so 4 questions
+to Cloudflare and not the Stats tab's 12) inside a `<Suspense>`: the rest of
+Home never waits for them, and `StatsWaiting` holds its place. When they
+can't be read, or take over 8 seconds, it says so.
+
+Everything else Home shows is asked for in one `Promise.all`: a read that
+waits for another adds about a quarter of a second for everyone. Add a new
+one there, not as an `await` of its own, and one only some pages need as a
+condition inside it.
 
 - Top: `h1` site name, status badge (`data-status`, label only: "Live",
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),

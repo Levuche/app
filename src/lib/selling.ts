@@ -771,8 +771,11 @@ export interface TermsChangeLoad {
   db: D1Database;
   workspaceId: string;
   site: { id: string; liveVersion: number | null };
-  /** The draft, to name each live section as the editor does. */
-  draft: DraftLike | null;
+  /**
+   * Reads the draft, to name each live section as the editor does. Asked
+   * only when there is something to agree to.
+   */
+  draft: () => Promise<DraftLike | null>;
   sources: Pick<SellingSources, 'feeRule' | 'termsVersions'>;
   /** The deploy's settings: STRIPE_FEE_ESTIMATE. */
   env: Readonly<Record<string, string | undefined>>;
@@ -801,7 +804,8 @@ export async function loadTermsChange(
   // Nothing to agree to: stop before asking Buildbase anything.
   if (!termsChangeCard({ ...asked, live: null, estimate: null, sales: [] }))
     return null;
-  const [pinned, live] = await Promise.all([
+  const [draft, pinned, live] = await Promise.all([
+    load.draft(),
     site.liveVersion === null
       ? []
       : records.pinnedSales(site.id, site.liveVersion),
@@ -819,7 +823,7 @@ export async function loadTermsChange(
       }),
   ]);
   const types = new Map(
-    (load.draft?.pages ?? []).flatMap((page) =>
+    (draft?.pages ?? []).flatMap((page) =>
       page.blocks.map((block) => [block.id, block.type] as const)
     )
   );
