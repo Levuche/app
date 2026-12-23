@@ -21,6 +21,8 @@ import type { SellingSources } from '../selling.ts';
 import type { LiveItem } from './gates.ts';
 import type { SellerTermsVersion } from './decisions.ts';
 import { migratedD1 } from '../../test/d1.ts';
+import { madeUpRate } from '../../test/selling-gates.ts';
+import type { Shipping } from './shipped.ts';
 import { CALL } from '../../test/selling-gates.ts';
 
 const { loadSellingContext, NO_PACKS_SOLD } = await import('../selling.ts');
@@ -86,6 +88,8 @@ const world = {
   contents: {} as Record<string, Record<string, boolean>>,
   packs: NO_PACKS_SOLD as Awaited<ReturnType<SellingSources['packs']>>,
   terms: [TERMS] as (typeof TERMS)[],
+  /** Where shipped products go and for how much (#349). */
+  shipping: null as Shipping | null,
   /** Every source call, to prove a free page makes none. */
   calls: [] as string[],
 };
@@ -107,6 +111,11 @@ function reset() {
   world.contents = { item1: { v1: true }, item2: { v1: true } };
   world.packs = NO_PACKS_SOLD;
   world.terms = [TERMS];
+  world.shipping = {
+    countries: ['US', 'CA'],
+    packagingGrams: 0,
+    rates: [madeUpRate()],
+  };
   world.calls = [];
   process.env.SELLING = 'on';
 }
@@ -130,6 +139,10 @@ const sources: SellingSources = {
     const given = world.contents[itemId];
     if (!given) throw new Error('no answer');
     return given;
+  },
+  shipping: async (workspaceId) => {
+    world.calls.push(`shipping:${workspaceId}`);
+    return world.shipping;
   },
   packs: () => {
     world.calls.push('packs');
@@ -312,6 +325,77 @@ test('with every check clear, the page goes on sale and the agent hands over', a
   });
 });
 
+const SHIRT_CHOICES = `v1:p1:${MADE_UP_AMOUNT},v2:p2:${MADE_UP_NEW_AMOUNT}`;
+
+/**
+ * A shipped product (#349) in two sizes, in a section of its own, put on
+ * sale, with the page's Shipping and returns policy: every check clear.
+ * Answers how to take both off again, and the policy's id.
+ */
+async function addShirt({ policy = true } = {}) {
+  world.items.shirt = {
+    id: 'shirt',
+    title: 'Made-up shirt',
+    typeKey: 'physical',
+    seller: { type: 'workspace', id: SELLS },
+    ships: { countries: [], packagingGrams: 0 },
+    variants: [
+      {
+        id: 'v1',
+        prices: [{ id: 'p1', currency: 'usd', amount: MADE_UP_AMOUNT }],
+      },
+      {
+        id: 'v2',
+        prices: [{ id: 'p2', currency: 'usd', amount: MADE_UP_NEW_AMOUNT }],
+      },
+    ],
+  };
+  const ref = { itemId: 'shirt', variantId: 'v1', priceId: 'p1' };
+  const block = await store().addBlock(homeId, 'featured-pack', {
+    title: 'Made-up shirt',
+    sell: ref,
+  });
+  assert.ok(block);
+  assert.ok(
+    await sellingRecords(db, SELLS).recordSaleConfirmation(
+      { userId: HOLDER, via: 'dashboard' },
+      siteId,
+      {
+        blockId: block.id,
+        card: {
+          ...ref,
+          amount: MADE_UP_AMOUNT,
+          currency: 'usd',
+          typeKey: 'physical',
+          choices: SHIRT_CHOICES,
+        },
+        feeRuleHash: 'f'.repeat(64),
+        termsVersion: TERMS.version,
+      }
+    )
+  );
+  const policies = policyStore(db, { workspaceId: SELLS });
+  let policyId: string | null = null;
+  if (policy) {
+    const made = await policies.create(siteId, 'shipping', {
+      title: 'Shipping and returns',
+      description: '',
+      slug: 'shipping-and-returns',
+      body: 'Made-up words.',
+    });
+    assert.ok(made && typeof made === 'object');
+    policyId = made.id;
+    assert.equal(
+      await policies.publish(siteId, made.id, { note: null, by: HOLDER }),
+      1
+    );
+  }
+  return async () => {
+    await store().removeBlock(block.id);
+    if (policyId) await policies.remove(siteId, policyId);
+  };
+}
+
 /**
  * One way to turn on each code alone, through the same records, switches
  * and sources the server reads. Each returns how to put it back.
@@ -354,6 +438,18 @@ const TURN_ON: Record<
   },
   'price-changed': async () => {
     world.items.item1 = liveItem('item1', MADE_UP_NEW_AMOUNT);
+  },
+  'choices-changed': async () => {
+    // A shipped product (#349): its second size's price changed.
+    const off = await addShirt();
+    world.items.shirt!.variants[1].prices[0].amount = MADE_UP_NEW_AMOUNT + 1;
+    return off;
+  },
+  'shipping-missing': async () => {
+    // A shipped product and no rate in its currency.
+    const off = await addShirt();
+    world.shipping!.rates = [madeUpRate({ currency: 'eur' })];
+    return off;
   },
   'product-gone': async () => {
     world.items.item1 = null;
@@ -544,6 +640,7 @@ test('every code: the sheet’s line, the server’s refusal and the agent’s o
           paths.sellingProducts,
           paths.sellingPayments,
           paths.sellerDetails,
+          paths.sellingShipping,
           paths.policies,
           paths.packs,
           gate.blockId ? paths.section(gate.blockId) : '',
@@ -569,6 +666,76 @@ test('every code: the sheet’s line, the server’s refusal and the agent’s o
     } finally {
       await putBack?.();
     }
+  }
+});
+
+test('a shipped product: every size’s price is pinned, and shipping is read only for it (#349)', async () => {
+  reset();
+  assert.equal((await serverCheck()).check.state, 'checked');
+  assert.ok(!world.calls.some((one) => one.startsWith('shipping')));
+
+  const off = await addShirt();
+  try {
+    world.calls = [];
+    const { check } = await serverCheck();
+    assert.ok(check.state === 'checked');
+    assert.deepEqual(check.gates, []);
+    // It has no files to give, so its contents are never asked.
+    assert.ok(!world.calls.includes('contents:shirt'));
+    assert.ok(world.calls.includes(`shipping:${SELLS}`));
+    const shirt = check.sales.find((one) => one.product === 'Made-up shirt');
+    assert.equal(
+      shirt?.price,
+      CREATOR_SELLING_WORDS.price.from(
+        formatPrice({ amount: MADE_UP_AMOUNT, currency: 'usd' })
+      )
+    );
+    // The press kept every price, and reads back as it was written.
+    const latest = (
+      await sellingRecords(db, SELLS).saleConfirmations(siteId)
+    ).at(-1);
+    assert.equal(latest?.choices, SHIRT_CHOICES);
+
+    // A size taken off, or one more added, is a change too.
+    const { variants } = world.items.shirt!;
+    const large = variants.pop()!;
+    const codes = async () => {
+      const { check: now } = await serverCheck();
+      return now.state === 'checked' ? now.gates.map((g) => g.code) : now.state;
+    };
+    assert.deepEqual(await codes(), ['choices-changed']);
+    variants.push(large, { ...large, id: 'v3' });
+    assert.deepEqual(await codes(), ['choices-changed']);
+    variants.pop();
+    assert.deepEqual(await codes(), []);
+
+    // A type that ships nowhere holds it back.
+    world.shipping = null;
+    assert.deepEqual(await codes(), ['shipping-missing']);
+  } finally {
+    await off();
+  }
+});
+
+test('a page that ships what it sells needs a Shipping and returns policy (#349)', async () => {
+  reset();
+  const off = await addShirt({ policy: false });
+  try {
+    const { check, context } = await serverCheck();
+    assert.ok(check.state === 'checked');
+    assert.deepEqual(
+      check.gates.map((gate) => gate.code),
+      ['policies-missing']
+    );
+    const { line } = gateLine(check.gates[0], {
+      workspaceId: SELLS,
+      prices: context?.prices,
+    });
+    assert.match(line, /Shipping and returns policy/);
+    const answer = await agentCheck();
+    assert.equal(answer.selling?.gates[0].line, line);
+  } finally {
+    await off();
   }
 });
 

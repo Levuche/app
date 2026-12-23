@@ -460,6 +460,35 @@ held by `form-action`.
   Worker made every buyer share Cloudflare's address. No address: busy,
   nothing sent. The key's API role must create `marketplace_orders`.
 
+### Something shipped (#400)
+
+- `/buy` for an item of type `physical` asks for its options, how many and
+  the country in the same form. All of it is worked out in
+  `src/lib/selling/ship-buy.ts` (pure): `shipView` draws what's picked so
+  far, `checkShipPress` turns a press into one order or says what to draw
+  again. Never build a checkout body from the form: only from
+  `checkShipPress`'s `order`, whose size and price come from the press's
+  `choices`.
+- Update posts `refresh=1`: the form again, 200, nothing checked, counted or
+  sent. Keep it before every limiter and the fresh read.
+- The Worker reads the seller's rates beside the item (`readShipping`: the
+  type's countries with the session, the rates from
+  `/api/v1/server/commerce/shipping-rates` with the org key, whose API role
+  must read `marketplace_items`), kept as long as an item. A failed read is
+  busy. No rate, no Shipping and returns policy, or a type that lists an EU
+  country or the UK is `not-taking-orders`: the address is typed on the
+  payment page, so a country in that list could be shipped to.
+- A buyer never meets a new price on the payment page: when no option's
+  values can carry the price (`pricedAxis`), the form's address says the
+  exact price it showed (`?at=`), and a press at another one is drawn again.
+- `OUT_OF_STOCK` and the no-shipping codes redraw the form (409), with that
+  size turned off or "doesn't ship to"; only everything gone is `sold-out`.
+- The order page (`readShipped` in `order.ts`) takes the city and country and
+  nothing else of the address, since anyone with the receipt's link can open
+  it. Never add the street, name or postal code to `OrderView`, a log or
+  D1; `ship.test.ts` fails if one is drawn or logged. Tracking is a link
+  only when Buildbase says so (`trackingLinkable`).
+
 ### Tips (#361)
 
 - A Tip jar (`tip-jar`) sells an item of type `tip` with a pay-what-you-want

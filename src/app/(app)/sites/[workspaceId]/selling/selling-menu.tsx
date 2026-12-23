@@ -13,6 +13,7 @@ import {
   LockIcon,
   PagesIcon,
   StoreIcon,
+  TruckIcon,
   UserIcon,
   UsersIcon,
 } from '@/components/app-icons';
@@ -22,6 +23,7 @@ import {
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
+import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { CALL_TYPE } from '@/lib/selling/calls';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
@@ -38,6 +40,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   details: <UserIcon />,
   bank: <LockIcon />,
   tax: <BulletListIcon />,
+  shipping: <TruckIcon />,
   setup: <CheckIcon />,
 };
 
@@ -55,14 +58,18 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
       'documents',
     ],
   },
-  { title: AREA.groups.setUp, tabs: ['setup', 'details', 'bank', 'tax'] },
+  {
+    title: AREA.groups.setUp,
+    tabs: ['setup', 'details', 'bank', 'tax', 'shipping'],
+  },
 ];
 
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
- * smaller screens. The screen open now is lit. Bookings (#372) shows only
- * where pages can sell calls, once Buildbase has the type, as New call does.
+ * smaller screens. The screen open now is lit. Shipping (#349) and Bookings
+ * (#372) show only where pages can sell them, once Buildbase has the type,
+ * as New shipped product and New call do.
  */
 export function SellingMenu({
   workspaceId,
@@ -74,11 +81,14 @@ export function SellingMenu({
 }) {
   const current = sellingTabAt(usePathname() ?? '');
   const { itemTypes } = useItemTypes();
+  const ships =
+    current === 'shipping' || itemTypes.some((one) => one.key === SHIPPED_TYPE);
   const calls =
     current === 'bookings' || itemTypes.some((one) => one.key === CALL_TYPE);
   const groups = GROUPS.map((group) => ({
     title: group.title,
     items: group.tabs
+      .filter((tab) => tab !== 'shipping' || ships)
       .filter((tab) => tab !== 'bookings' || calls)
       .filter((tab) => affiliates || tab !== 'affiliates')
       .map((tab) => ({

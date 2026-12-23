@@ -564,6 +564,9 @@ Featured product, Product in a list or Free download, pick a product in
 it (a free one only in a Free download, never one limited to some
 countries, #365) and read the status; the creator does the rest in
 Levuche.
+The product tools draft, list and pick downloads only: a shipped product
+(#349) and its shipping rates are the creator's, in Levuche. An agent may
+draft a Shipping and returns policy (`create_policy` with kind `shipping`).
 A Tip jar (#361) an agent may add, never fill: the product tools draft and
 list downloads only, so `pick_product` refuses a Tip jar
 (`invalid_arguments`) and the creator picks its tip product in Levuche.

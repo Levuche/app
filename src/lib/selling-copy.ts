@@ -58,6 +58,10 @@
  *   .message), the tip order page (order.tip), the message in an order's
  *   sheet (ordersTable.sheet.message) and New tip (productsTable.newTip).
  *   Copy says tip and support, never the words banned in the test.
+ * - Not on a board, added for shipped products (#349): the sale card's lines
+ *   for one (saleCard.shipped), the choices-changed and shipping-missing
+ *   gates, policies-missing's shipping line, New shipped product
+ *   (productsTable.newShipped) and Selling > Shipping (area.shipping).
  * - Not on a board, added for calls (#369): the sale card's call lines
  *   (saleCard.call, lengthChanged, picker.noCalls), the length-changed and
  *   call-place gates, sell-kind's line for a product of another kind, and
@@ -118,12 +122,14 @@ export const SELLING_GATES = [
   'terms-stale',
   'section-unconfirmed',
   'price-changed',
+  'choices-changed',
   'length-changed',
   'product-gone',
   'product-empty',
   'call-place',
   'free-countries',
   'tip-amounts',
+  'shipping-missing',
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
@@ -157,6 +163,8 @@ const PRICE = {
   payWhatYouWant: (least: Money) => `Pay what you want, from ${least}`,
   /** A free claim (#365), in place of a price. */
   free: 'Free',
+  /** A shipped product whose sizes differ in price (#349). */
+  from: (least: Money) => `From ${least}`,
 };
 
 /** A call's cancel and move rules, as its creator reads them (#369). */
@@ -230,6 +238,13 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     fix: () => 'Confirm new price',
   },
+  // A shipped product (#349): a size or colour was added, taken off or
+  // priced again, so no one new price can be named.
+  'choices-changed': {
+    line: (section) =>
+      `${section}: its product’s options or prices changed. Confirm them to put it back on sale.`,
+    fix: () => 'Confirm the changes',
+  },
   'length-changed': {
     line: (section, newLength) =>
       `${section}: its length changed to ${newLength}. Confirm the new length to put it back on sale.`,
@@ -262,9 +277,17 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its amounts must fit its product’s least and most price. Change them to fit.`,
     fix: () => 'Open the section',
   },
+  'shipping-missing': {
+    line: (section) =>
+      `${section}: no shipping rate can send its product yet. Add a rate in its currency for the countries you ship to.`,
+    fix: () => 'Set up shipping',
+  },
   'policies-missing': {
-    line: () =>
-      'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
+    // `ships`: something on the page is shipped (#349).
+    line: (_section, ships) =>
+      ships
+        ? 'Your page sells something you ship, so it needs your Terms, Refund policy, Privacy policy, and Shipping and returns policy.'
+        : 'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
     fix: () => 'Write them',
   },
   'seller-contact-missing': {
@@ -516,6 +539,10 @@ export const CREATOR_SELLING_WORDS = {
         name: 'Tax at checkout',
         intro: 'Whether tax is worked out and added when a buyer pays.',
       },
+      shipping: {
+        name: 'Shipping',
+        intro: 'Where you send what you sell, and what buyers pay for it.',
+      },
       setup: {
         name: 'Start selling',
         intro: 'The steps before your page can sell.',
@@ -543,6 +570,7 @@ export const CREATOR_SELLING_WORDS = {
           'Tax forms and statements show here once payments are set up.',
         bank: 'Your account and bank details show here once payments are set up.',
         tax: 'You choose how tax is added at checkout once payments are set up.',
+        shipping: 'You add your shipping rates once payments are set up.',
       },
       progress: (done: number, of: number) => `${done} of ${of} steps done.`,
       next: (step: string) => `Next: ${step}.`,
@@ -583,6 +611,21 @@ export const CREATOR_SELLING_WORDS = {
       showLinks: 'Show links to join',
       readAgain: 'Refresh links',
       cantLoad: 'Can’t show your links right now. Please try again.',
+    },
+    /** Selling > Shipping (#349). */
+    shipping: {
+      notOffered: 'Your page doesn’t sell shipped products yet.',
+      /** Over the rates: what decides where a product can go. */
+      lead: 'Add up to 5 rates. A buyer picks one when they pay, and can only pick a country that every rate covers. So give each rate the same countries: “Standard” and “Express” work side by side, but one rate for your country and another for abroad would leave no country both cover.',
+      duties:
+        'Orders to another country may be charged import duties when they arrive. The buyer pays them.',
+      countries: (list: string) => `Buyers can order from: ${list}.`,
+      none: 'Your rates share no country, so nobody can order. Give each rate the same countries.',
+      addFirst: 'Add a rate to start selling products you ship.',
+      /** Before a line, when the rates are in more than one currency. */
+      inCurrency: (currency: string) => `For products priced in ${currency}:`,
+      cantLoad: 'Can’t check where your rates reach right now.',
+      readOnly: 'Only the owner and admins can change shipping.',
     },
     /** Bank account and Documents are the owner's (connectPayouts). */
     ownerOnly: {
@@ -694,6 +737,8 @@ export const CREATOR_SELLING_WORDS = {
     newTip: 'New tip',
     /** Shown when the page's selling has a free download type (#365). */
     newFree: 'New free download',
+    /** Shown when the page's selling has a shipped product type (#349). */
+    newShipped: 'New shipped product',
     /** Shown when the page's selling has a call type (#369). */
     newCall: 'New call',
     filtersLabel: 'Show products',
@@ -739,6 +784,7 @@ export const CREATOR_SELLING_WORDS = {
       newTitle: 'New product',
       newTipTitle: 'New tip',
       newFreeTitle: 'New free download',
+      newShippedTitle: 'New shipped product',
       newCallTitle: 'New call',
       /**
        * The first step of a new call (#369): its name and the time zone its
@@ -774,6 +820,9 @@ export const CREATOR_SELLING_WORDS = {
         call: 'Buyers pick a time from your hours in a Booking section of your page. Under “What a buyer gets”, add the meeting link, or a message with the place: only people who book see it.',
         /** A tip (#1280): what fans see, as New free download has its line. */
         tip: 'Fans choose what to pay, with an optional private message, in a Tip jar section of your page.',
+        /** Something the creator posts (#349). */
+        shipped:
+          'Something you post yourself, like a shirt or a print. Add sizes or colours under options, each with its own price and how many you have.',
       },
       /** A price its kind of product can't take (#365), and what to do. */
       crossed: {
@@ -789,6 +838,11 @@ export const CREATOR_SELLING_WORDS = {
         'Upload the files, then publish them in a release. The list holds every file uploaded for your page. Buyers of this product get only the files in its releases, on their order page.',
       filesAfterSave: 'Save the product first, then add its files here.',
       aside: 'Where it shows and its files',
+      /** A shipped product's side of the sheet (#349). */
+      shipping: 'Shipping',
+      shippingLead:
+        'Your rates say where it goes and what sending it costs. They’re the same for everything you ship.',
+      openShipping: 'Open Shipping',
       noType: 'Can’t open the product form right now. Try again in a moment.',
       loading: 'Loading…',
       cantLoad: 'Can’t show this product right now. Try again in a moment.',
@@ -802,6 +856,8 @@ export const CREATOR_SELLING_WORDS = {
           'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
         free: 'Not on your page yet. Add a Free download section in the editor and pick it there.',
         tip: 'Not on your page yet. Add a Tip jar section in the editor and pick it there.',
+        shipped:
+          'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
         call: 'Not on your page yet. Add a Booking section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
@@ -935,6 +991,25 @@ export const CREATOR_SELLING_WORDS = {
     tipFacts:
       'Taking tips: fans choose what to pay, you’re the seller and handle refunds.',
     tipTermsHeading: 'Seller terms: tips',
+    /** A shipped product (#349). Not on a board. */
+    shipped: {
+      facts:
+        'Selling something you ship: you’re the seller, you send each order yourself, and handle returns and refunds. Goods are often taxed; Selling, under Tax at checkout, says whether tax is added.',
+      termsHeading: 'Seller terms: shipped products',
+      stock: (count: number) =>
+        count === 1 ? '1 in stock.' : `${count} in stock.`,
+      /** "Ships to United States and Canada. Shipping from $5.00 is added." */
+      ships: (countries: string, cheapest: Money | null) =>
+        cheapest
+          ? `Ships to ${countries}. Shipping from ${cheapest} is added when they pay, and it’s all yours less Stripe’s card fee.`
+          : `Ships to ${countries}, free.`,
+      at: (price: Money) => `When a buyer pays ${price}`,
+      changed:
+        'Its options or prices changed. Check them and confirm to put it back on sale.',
+      confirm: 'Confirm the changes',
+      confirmAgain:
+        'Changing the product, its options or any price asks you to confirm again.',
+    },
     /** A call or session (#369). Not on a board. */
     call: {
       facts:
@@ -1000,6 +1075,11 @@ export const CREATOR_SELLING_WORDS = {
       /** A Tip jar whose amounts don't fit its product (#361). */
       tipAmounts:
         'Some amounts in this section are outside the product’s least and most price. Change them under Amounts.',
+      /** A shipped product (#349) nothing can send, or with no weight. */
+      noShipping:
+        'No shipping rate can send this product yet. Add one in Selling, under Shipping, in its currency.',
+      noWeight:
+        'One of your shipping rates goes by weight, and this product has an option with no weight. Add its weight in Selling, under Products.',
     },
     /**
      * The product picker in a selling section's settings (#188). Not on a
@@ -1370,6 +1450,39 @@ export const BUYER_SELLING_WORDS = {
       tooLong: (max: string) => `Keep your message to ${max} characters.`,
     },
     button: 'Continue to payment',
+    /**
+     * Something shipped (#349, #400): what ui's BuySummary doesn't word
+     * itself. Not on a board.
+     */
+    ship: {
+      option: 'Option',
+      priced: (label: string, price: Money) => `${label}, ${price}`,
+      several: (total: Money, quantity: number, each: Money) =>
+        `${total} (${quantity} × ${each})`,
+      from: PRICE.from,
+      note: {
+        combination: 'That combination isn’t sold. Pick another.',
+        'sold-out': 'That one is sold out. Pick another.',
+        'new-price':
+          'The price for what you picked is shown here. Check it, then continue.',
+      },
+      shippingFrom: (amount: Money) => `Shipping from ${amount}.`,
+      shippingFree: 'Shipping is free.',
+      way: (name: string, amount: Money, days: string | null) =>
+        days ? `${name} ${amount}, ${days}` : `${name} ${amount}`,
+      free: 'free',
+      days: (least: number, most: number) =>
+        most === 1
+          ? '1 business day'
+          : least === most
+            ? `${most} business days`
+            : `${least} to ${most} business days`,
+      ways: (list: string, several: boolean) =>
+        several
+          ? `Shipping: ${list}. You pick one when you pay.`
+          : `Shipping: ${list}.`,
+      policy: 'Shipping and returns policy',
+    },
     /** The seller's contact, above Levuche's small print. Not on a board yet. */
     contact: (creator: string) => ({
       before: `Questions? Write to ${creator} at`,
@@ -1422,6 +1535,19 @@ export const BUYER_SELLING_WORDS = {
     tip: {
       title: 'Thanks for your support',
       fromCreator: (creator: string) => `From ${creator}`,
+    },
+    /** Something shipped (#349, #400). Not on a board. */
+    shipped: {
+      title: 'Thanks for your order',
+      method: (name: string, amount: Money | null) =>
+        `${name}, ${amount ?? 'free'}`,
+      disputed: 'Your bank is looking into it.',
+      /** The address was outside where the seller ships or sells to. */
+      outside: {
+        title: 'This order can’t be sent there',
+        body: (creator: string, amount: Money) =>
+          `${creator} doesn’t ship to that address, so nothing is sent. ${amount} went back to how you paid.`,
+      },
     },
     /** Not on a board yet (#191, 5 Dec): said plainly, in place of thanks. */
     refunded: {
