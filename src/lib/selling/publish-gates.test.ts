@@ -21,6 +21,7 @@ import type { SellingSources } from '../selling.ts';
 import type { LiveItem } from './gates.ts';
 import type { SellerTermsVersion } from './decisions.ts';
 import { migratedD1 } from '../../test/d1.ts';
+import { CALL } from '../../test/selling-gates.ts';
 
 const { loadSellingContext, NO_PACKS_SOLD } = await import('../selling.ts');
 const {
@@ -91,8 +92,9 @@ const world = {
 
 const liveItem = (id: string, amount = MADE_UP_AMOUNT): LiveItem => ({
   id,
-  title: 'Made-up guide',
-  typeKey: 'download',
+  title: 'Made-up call',
+  typeKey: 'call',
+  call: { ...CALL },
   seller: { type: 'workspace', id: SELLS },
   variants: [{ id: 'v1', prices: [{ id: 'p1', currency: 'usd', amount }] }],
 });
@@ -257,7 +259,8 @@ before(async () => {
       ...SELL,
       amount: MADE_UP_AMOUNT,
       currency: 'usd',
-      typeKey: 'download',
+      typeKey: 'call',
+      minutes: CALL.slotMinutes,
     },
     feeRuleHash: 'f'.repeat(64),
     termsVersion: TERMS.version,
@@ -357,12 +360,32 @@ const TURN_ON: Record<
   },
   'product-empty': async () => {
     // A download whose file is still a draft: nothing for buyers yet.
+    const { call: _call, ...guide } = liveItem('item4');
+    world.items.item4 = { ...guide, typeKey: 'download' };
+    world.contents.item4 = { v1: false };
+    const block = await store().addBlock(homeId, 'featured-pack', {
+      title: 'Made-up guide',
+      sell: { ...SELL, itemId: 'item4' },
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
+  'length-changed': async () => {
+    world.items.item1 = {
+      ...liveItem('item1'),
+      call: { ...CALL, slotMinutes: 45 },
+    };
+  },
+  'call-place': async () => {
+    // A call with no meeting link or place yet (#369).
     world.contents.item1 = { v1: false };
   },
   'free-countries': async () => {
     // A Free download (#365) whose free item is limited to some countries.
+    const { call: _call, ...freebie } = liveItem('item3');
     world.items.item3 = {
-      ...liveItem('item3'),
+      ...freebie,
+      typeKey: 'free-download',
       buyerCountries: ['US'],
       variants: [
         {
@@ -468,7 +491,9 @@ function copyFor(code: (typeof SELLING_GATES)[number], section: string) {
   const newPrice =
     code === 'price-changed'
       ? formatPrice({ amount: MADE_UP_NEW_AMOUNT, currency: 'usd' })
-      : '';
+      : code === 'length-changed'
+        ? '45 min'
+        : '';
   return {
     line: words.line(section, newPrice),
     fix:

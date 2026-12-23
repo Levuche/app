@@ -4,6 +4,7 @@ import { isArrangeScreen, readArrangement } from '@/lib/arrange';
 import {
   isEditorBlock,
   isSellingBlock,
+  takesProduct,
   keepAppOwned,
   newBlockProps,
   saveProblem,
@@ -65,6 +66,8 @@ export type EditResult<T = true> = { ok: T } | { error: string };
 
 /** Every editor action takes the page first and refuses with `{ error }`. */
 const EDIT = { workspace: fromFirst, refused: (error: string) => ({ error }) };
+/** The same for one that only reads, which a guest may too (#1275). */
+const READ = { ...EDIT, guest: 'may' } as const;
 
 /**
  * savePart's answer as the editor takes it: the saved value, or why not,
@@ -409,7 +412,7 @@ async function productsFor(
   type: string,
   picked?: string | null
 ): Promise<ProductsResult> {
-  if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
+  if (!takesProduct(type) || !sellingVisible(access.site, process.env))
     return { error: 'That section isn’t offered yet.' };
   let ok: PageProduct[];
   try {
@@ -451,7 +454,7 @@ async function productsFor(
  */
 export const listProducts = siteAction(
   'sell',
-  EDIT,
+  READ,
   async (
     access,
     workspaceId: string,
@@ -501,7 +504,7 @@ export const pickProduct = siteAction(
     const current = page
       ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
       : undefined;
-    if (!current || !isSellingBlock(current.type)) return { error: GONE };
+    if (!current || !takesProduct(current.type)) return { error: GONE };
     let sell: Record<string, unknown> | null = null;
     let title: string | undefined;
     if (itemId !== null) {
@@ -551,7 +554,7 @@ async function saleCardFor(
   const block = page
     ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
     : undefined;
-  if (!block || !isSellingBlock(block.type)) return { error: GONE };
+  if (!block || !takesProduct(block.type)) return { error: GONE };
   return loadSaleCard({
     db: await database(),
     workspaceId: access.site.workspaceId,
@@ -578,7 +581,7 @@ async function saleCardFor(
  */
 export const readSaleCard = siteAction(
   'sell',
-  EDIT,
+  READ,
   async (
     access,
     workspaceId: string,
@@ -600,7 +603,7 @@ export type SellingPanelRead = {
  */
 export const readSellingPanel = siteAction(
   'sell',
-  EDIT,
+  READ,
   async (
     access,
     workspaceId: string,

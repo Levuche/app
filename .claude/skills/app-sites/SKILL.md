@@ -388,6 +388,23 @@ held by `form-action`.
   always sends `buyerCountry`. Tests give the country with `cf.country`
   (serve.test's `buyer()`); e2e sets `TEST_BUYER_COUNTRY`, read only on
   localhost and never set on a deployed Worker.
+- A call (#370, `sale.typeKey === 'call'`): GET draws the free times
+  (`BuyView.call.pick`, ui's `BuyTimes`) until `?slot=` names one still
+  free, then the form (`call.booking`). `callPages` builds both; the
+  address's `tz`, `from`, `day` and `slot` are read only through
+  `src/lib/selling/times.ts`. `readTimes` always asks for the 31 days from
+  a UTC midnight, so addresses share kept reads (30 seconds at most). The
+  POST reads times afresh and maps `SLOT_UNAVAILABLE` and the `slot_*`
+  problems to `slot-taken` (the picker again, 409). A free call skips
+  `FREE_CLAIM_DELIVERY` and goes to the order page.
+  `sites/src/calls.test.ts` runs it against the e2e stand-in's own routes.
+- A call's order (#371): `/order/move` and `/order/cancel` (`serveChange` in
+  `sites/src/order.ts`) are the only POSTs under `/order`. They need a same
+  origin, `BUY_LIMITER` (key `change:<site>:<ip>`) and the order's token, and
+  read only the new time from the form. Their pages send
+  `Referrer-Policy: same-origin`, not the order page's `no-referrer`, or the
+  browser posts `Origin: null` and is refused. Offer Move and Cancel only
+  from Buildbase's `actions`.
 - The seller's contact details (`legal.contact` in the live snapshot, read
   by `readSellerContact`, `src/lib/seller-contact.ts`) show under the summary
   ("Questions? Write to … at", a `mailto:` link, the address) and on the
@@ -777,6 +794,12 @@ layouts, preview })` inside `CreatorTheme`. Every place that draws a
   report, showcase share link): left out, a beside page falls back to the
   starting layout. The showcase link once did, and the team's arrangement
   was lost (Dec 2026, e2e "a showcase keeps the team’s arrangement").
+  Pass `words` too (#1335), or the page's built-in words stay English:
+  `await wordsForPage(design)` on a server or in the Worker,
+  `usePageLanguageWords(design.language)` in the browser. A new line the app
+  writes for visitors goes in `src/lib/visitor-words.ts`, in every language
+  there (its test fails on one left in English), and is read with
+  `visitorWords(usePageLocale())`.
 - Frames (`src/lib/page-layout.ts`): `beside` (default; ui `SiteGrid`,
   profile column sticky on tablet/desktop, stacked on phone) and `column`
   (ui `SitePage`). Sticky only when `staysInView(id, layouts, sideIds)`
@@ -963,7 +986,7 @@ coloured sections. Never Levuche's navy on a creator page: it was about
   answers on every host.
 - `e2e/live-page.ts` signs in and publishes a page (`livePage`);
   `e2e/sites-worker.spec.ts` reads it back from port 3102 (desktop only);
-  `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
+  `e2e/buy.spec.ts` (and `e2e/calls-buy.spec.ts`, #370) runs in the buy-chromium, buy-firefox and buy-webkit
   projects (local runs only): it puts a section on sale straight in D1
   (version 2, `sale_confirmations`, `version_sales`, the pilot and the kill
   switch on), then buys through `/buy` and the stand-in's checkout, lands

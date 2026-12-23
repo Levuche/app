@@ -107,15 +107,13 @@ async function sellingPage(page: Page, request: APIRequestContext) {
   const blockId = randomUUID();
   const props = JSON.stringify({
     title: 'Made-up guide',
-    duration: '30 min',
-    price: 'Made-up price',
     sell: { itemId: item._id, variantId: variant.id, priceId: price.id },
   });
   const site = `(SELECT s.id FROM sites s JOIN handles h ON h.site_id = s.id
     WHERE h.handle = '${handle}')`;
   d1(
     `INSERT INTO blocks (id, page_id, type, props, position)
-     SELECT '${blockId}', p.id, 'booking-card', '${props}', 50
+     SELECT '${blockId}', p.id, 'featured-pack', '${props}', 50
      FROM pages p WHERE p.site_id = ${site} AND p.is_home = 1`
   );
   d1(
