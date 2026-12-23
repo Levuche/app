@@ -335,9 +335,12 @@ with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
 checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
 metadata out, room left). `sweepFiles` removes
-unused pictures after uploads and publishes (keeps anything a draft,
+unused pictures after uploads and publishes, in Next's `after()`, never
+awaited by a route or server action (it searches every kept version; only
+an upload refused for room waits for one, then tries once more,
+`sweptIfFull`, and agent tools still await it). It keeps anything a draft,
 kept version, theme, report's copy or discarded draft that can still be
-put back names (app#1061), and anything under an hour old). Only the
+put back names (app#1061), and anything under an hour old. Only the
 last `KEPT_VERSIONS` (10) versions and the live one are kept
 (`src/lib/versions-kept.ts`, #1201): `KEPT_VERSION_SQL` is the one rule,
 used by `sweepFiles`, `versions()` (`canGoBack`) and `rollback`, which
@@ -408,8 +411,8 @@ What the Dec 2026 stress test changed (`font-uploads.ts`, `font-meta.ts`,
 - The Design tab sends several files one by one through `addFontFiles`: a
   refused file no longer stops the ones after it, and `fontBatchWords`
   says which were added and why the others weren't.
-- Leftovers are by design, not leaks: `sweepFiles` (run when an upload
-  starts and on publish) removes a font no draft, kept version, report or
+- Leftovers are by design, not leaks: `sweepFiles` (run once an upload
+  has started and after a publish, in `after()`) removes a font no draft, kept version, report or
   discarded draft names once it's an hour old, and a `font_uploads` row
   with any `font-uploads/<id>` file after a day. A presigned address can
   be used again within its ten minutes, after `finish`; the file it leaves

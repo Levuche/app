@@ -4,6 +4,7 @@ import { isPreviewDays, type PreviewDays } from '@/lib/preview-link';
 import { viewPath } from '@/lib/page-view';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
@@ -250,8 +251,12 @@ export const publishSite = siteAction(
       covers,
       (snapshot) => withKeptPictures(snapshot, pictures.kept)
     );
-    // Pictures the new version and the draft no longer use can go (#24).
-    if (number) await sweepFiles(await database(), await fileBucket(), site.id);
+    // Pictures the new version and the draft no longer use can go (#24),
+    // once the creator has their answer.
+    if (number) {
+      const bucket = await fileBucket();
+      after(() => sweepFiles(db, bucket, site.id));
+    }
     done(
       workspaceId,
       !number
