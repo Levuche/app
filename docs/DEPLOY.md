@@ -564,6 +564,13 @@ E2E_TARGET=production npx playwright test --project=deployed --project=deployed-
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
 `main`.
 
+A push deploys only while it is still the newest on its branch when its CI
+passes (#783). When several pull requests merge close together, their CI can
+finish out of order, and an older commit deployed last used to undo the newer
+one. The skipped run is green and says which commit took over. Running an old
+push's run again skips it for the same reason, so use **Run workflow** to put
+the branch's newest commit back.
+
 ### Trying a branch on the dev app
 
 To try a branch end to end before it merges (signed in, with its live pages
