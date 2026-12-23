@@ -133,6 +133,21 @@ function memoryCache() {
 const get = (url: string, init: RequestInit = {}, cache?: Cache) =>
   serve(new Request(url, init), env, renderer, cache);
 
+/** `serve`, once its work after the answer (waitUntil) is done too. */
+async function served(
+  request: Request,
+  env: SitesEnv,
+  render: Renderer,
+  cache?: Cache
+) {
+  const work: Promise<unknown>[] = [];
+  const response = await serve(request, env, render, cache, (one) =>
+    work.push(one)
+  );
+  await Promise.all(work);
+  return response;
+}
+
 async function liveSite(workspaceId: string, handle: string) {
   const store = siteStore(env.DB, { workspaceId });
   const site = await store.create(handle, starterBlocks(handle));
@@ -1265,10 +1280,13 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
     },
   };
 
-  const response = await get(
-    'https://goes-places.levuche.page/go/spring',
-    phone
-  );
+  const visit = (init: RequestInit) =>
+    served(
+      new Request('https://goes-places.levuche.page/go/spring', init),
+      env,
+      renderer
+    );
+  const response = await visit(phone);
   assert.equal(response.status, 302);
   assert.equal(
     response.headers.get('Location'),
@@ -1278,13 +1296,8 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
   assert.equal(response.headers.get('X-Robots-Tag'), 'noindex');
 
   // A link preview's robot and a HEAD go on too, but aren't counted.
-  await get('https://goes-places.levuche.page/go/spring', {
-    headers: { 'User-Agent': 'facebookexternalhit/1.1' },
-  });
-  await get('https://goes-places.levuche.page/go/spring', {
-    ...phone,
-    method: 'HEAD',
-  });
+  await visit({ headers: { 'User-Agent': 'facebookexternalhit/1.1' } });
+  await visit({ ...phone, method: 'HEAD' });
   assert.equal((await links.list(site.id))[0]?.clicks, 1);
 
   // A name with no link, or a deeper address, is the page's not-found.
@@ -1296,7 +1309,7 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
     );
 
   // On the dev host the handle comes first.
-  const dev = await serve(
+  const dev = await served(
     new Request('https://sites-dev.levuche.com/goes-places/go/spring', phone),
     { ...env, SITES_PATH_HOST: 'sites-dev.levuche.com' },
     renderer
@@ -1305,10 +1318,73 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
 
   // Taken down, the link stops with the page.
   await store.setOffline(site.id, true);
-  const off = await get('https://goes-places.levuche.page/go/spring', phone);
+  const off = await visit(phone);
   assert.equal(off.status, 404);
   assert.equal(await off.text(), 'missing offline');
   assert.equal((await links.list(site.id))[0]?.clicks, 2);
+});
+
+test('a short link sends the visitor on before its count is written, and when that fails (#30)', async () => {
+  const { site } = await liveSite('ws-go-wait', 'goes-at-once');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-go-wait' });
+  await links.create(
+    site.id,
+    {
+      name: 'spring',
+      target: 'https://shop.example.com/sale',
+      source: '',
+      medium: '',
+      campaign: '',
+    },
+    'user-1'
+  );
+  // A database whose count waits until it's let go, then does as told.
+  let write: (ok: boolean) => void = () => undefined;
+  const slow = {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        if (!sql.includes('UPDATE short_links')) return env.DB.prepare(sql);
+        return {
+          bind: (...values: unknown[]) => ({
+            run: () =>
+              new Promise((done, fail) => {
+                write = (ok) =>
+                  ok
+                    ? done(
+                        env.DB.prepare(sql)
+                          .bind(...values)
+                          .run()
+                      )
+                    : fail(new Error('D1 is down'));
+              }),
+          }),
+        };
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database,
+  };
+  for (const [ok, clicks] of [
+    [true, 1],
+    [false, 1],
+  ] as const) {
+    const work: Promise<unknown>[] = [];
+    // Answered while the count still waits.
+    const response = await serve(
+      new Request('https://goes-at-once.levuche.page/go/spring', {
+        headers: { 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile/15E148' },
+      }),
+      slow,
+      renderer,
+      undefined,
+      (one) => work.push(one)
+    );
+    assert.equal(response.status, 302);
+    assert.equal(work.length, 1);
+    write(ok);
+    await Promise.all(work);
+    assert.equal((await links.list(site.id))[0]?.clicks, clicks);
+  }
 });
 
 /** An Analytics Engine stand-in that keeps every point written. */
@@ -1516,7 +1592,7 @@ test('a short link writes a click point, beside its count', async () => {
   const stats = statsDataset();
   const withStats = { ...env, PAGE_STATS: stats };
   const go = (init: RequestInit) =>
-    serve(
+    served(
       visitor('https://clicks-here.levuche.page/go/spring?ref=bio', init, 'US'),
       withStats,
       renderer
@@ -1728,7 +1804,7 @@ test('a short link says where its click came from, and a QR scan is told apart (
   const stats = statsDataset();
   const withStats = { ...env, PAGE_STATS: stats };
   const go = (query: string, headers: Record<string, string>) =>
-    serve(
+    served(
       visitor(`https://qr-here.levuche.page/go/spring${query}`, { headers }),
       withStats,
       renderer

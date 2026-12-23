@@ -94,7 +94,8 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 Non-live states: `no-store`, `noindex`, Levuche logo (icon plus wordmark, `LevucheLogoMark` from `src/components/levuche-logo.tsx`, an `@source` in `site.css`) to levuche.com. 4b. Live and the path is `go/<name>` (`shortLinkName`, #30): 302 to
 `shortLinkTarget(link)` with `no-store` and `X-Robots-Tag: noindex`; a GET
 from a person adds a click (`isCountedVisit` leaves out HEAD and preview
-robots, and a failed count never stops the visitor) and writes a `click`
+robots, and the count goes through `later`, so it
+never holds up or stops the visitor) and writes a `click`
 point (see "Page stats"); an unknown name is
 `no-page`. Short links follow the site's state, so they stop when it's
 taken down or paused. 5. Live: drawn from the live version's snapshot, static HTML, **no

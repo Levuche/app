@@ -1411,9 +1411,10 @@ export async function serve(
     const target = link && shortLinkTarget(link);
     if (!link || !target) return missing('no-page');
     if (person)
-      // A count that fails mustn't stop the visitor. The total in D1 counts
+      // Counted after the visitor is sent on, so they don't wait on the
+      // write, and one that fails doesn't stop them. The total in D1 counts
       // every person, as it always has; only the point needs consent (#458).
-      await countClick(env.DB, link.id).catch(() => undefined);
+      later(countClick(env.DB, link.id).catch(() => undefined));
     if (counted)
       record(env.PAGE_STATS, 'click', request, visit, {
         by: 'redirect',

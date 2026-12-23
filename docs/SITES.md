@@ -455,7 +455,8 @@ Page views and clicks also go to Analytics Engine
 - **Short links.** `/go/<name>` on a live site answers 302 to the link's
   target with its tracking tags (`utm_source`, `utm_medium`,
   `utm_campaign`) added, with `no-store`, so a change works at once (#30).
-  A GET from a person adds one to its clicks; a HEAD and the robots apps
+  A GET from a person adds one to its clicks, written after they're sent on
+  so they never wait on it; a HEAD and the robots apps
   send to preview a link don't (`isCountedVisit`); the same GET writes a
   click to [Page stats](#page-stats). A name with no link is
   the site's not-found page, and a site that isn't live says why, as for
