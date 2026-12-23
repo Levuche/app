@@ -1,4 +1,6 @@
+import { usePageLocale } from '@levuche/ui';
 import { levucheLink } from '@/lib/sharing';
+import { visitorWords } from '@/lib/visitor-words';
 
 /**
  * The floating "Get your own page" badge (#8): a small navy pill in the
@@ -54,6 +56,7 @@ export function PageBadge({
   /** The page owner's affiliate code, for the plain badge only. */
   affiliate?: string | null;
 }) {
+  const words = visitorWords(usePageLocale());
   return (
     <a
       href={
@@ -96,9 +99,9 @@ export function PageBadge({
       {/* Its words fold away while the page is scrolled, leaving the bag,
           so it doesn't cover what the visitor is reading (#638, site.css). */}
       <span data-badge-words="">
-        {example ? 'Example page · Make one like it' : 'Get your own page'}
+        {example ? words.badgeExample : words.badge}
       </span>
-      <span className="sr-only"> (opens in a new tab)</span>
+      <span className="sr-only"> {words.newTab}</span>
     </a>
   );
 }
