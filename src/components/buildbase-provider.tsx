@@ -31,10 +31,13 @@ const json = { 'Content-Type': 'application/json' };
  * screen lists every invitation with its answer (Accepted, Declined…) and
  * the role it was sent with, so its heading says "Invitations" rather than
  * "Pending invitations" (#441); a member's role now is in the list above.
+ * The heading over the member count is "Members": the SDK reads it to screen
+ * readers without saying whether seats have a price, so its own words came
+ * out as a raw message (#1266), and teams here have no seat price.
  */
 const ui = {
   messages: {
-    users: { invitations: { title: 'Invitations' } },
+    users: { invitations: { title: 'Invitations' }, seatHeading: 'Members' },
     // Settings > Selling spoke of "This app" (app#817).
     selling: {
       tax: {
