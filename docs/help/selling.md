@@ -1,7 +1,7 @@
 # Selling from your page
 
-Sell a download, something you ship or your work, take tips or give a file
-away from your Levuche page.
+Sell a download, a call, something you ship or your work, take tips or
+give a file away from your Levuche page.
 You're the seller: taxes, refunds and disputes are yours, and Levuche
 takes a small fee on each sale, only when you sell. Everything about
 selling is under **Selling** in your page's menu.
@@ -51,9 +51,9 @@ details changed, or its new status, such as **On sale**.
 
 ### A call's hours
 
-**New call** asks for its name and your time zone, then opens the rest: how
-long a call is, the hours you take them, the price, and whether buyers can
-cancel or move one. Under **What a buyer gets**, add the meeting link, or a
+**New call** asks for its name, its price and your time zone, then opens the
+rest: how long a call is, the hours you take them, and whether buyers can
+cancel or move one. A price of 0 makes it a free call. Under **What a buyer gets**, add the meeting link, or a
 message with the place. Only people who book see it, and a call can't go on
 sale without one.
 

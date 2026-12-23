@@ -1,10 +1,12 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, livePage, MOCK, newCreator, signInAs } from './live-page';
+import { CALL_ITEM_TYPE } from './stand-in-selling.mjs';
 
 // Calls and sessions (#369): a Booking section is a card with a link until
 // its creator picks a call; then its price, length and link come from the
-// call, and its sale card says the hours' zone and the buyer's rules.
+// call, and its sale card says the hours' zone and the buyer's rules. New
+// call asks for a price, since Buildbase saves no call without one.
 // Against the stand-in Buildbase server and a local D1. Skipped on a
 // deployed preview. Every amount here is made up.
 test.skip(
@@ -112,4 +114,62 @@ test('a Booking section picks a call and goes on sale from its card', async ({
   await settings.locator('[data-sale-card-confirm]').check();
   await settings.getByRole('button', { name: 'Put on sale' }).click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
+});
+
+test('New call asks for a price and makes the call as a draft', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'A new call');
+  await product(request, id, { title: 'Test guide' });
+  // The stand-in lists no item types, so only this page offers calls.
+  await page.route('**/api/v1/public/item-types', (route) =>
+    route.fulfill({
+      json: { itemTypes: [CALL_ITEM_TYPE] },
+      headers: {
+        'access-control-allow-origin': APP,
+        'access-control-allow-credentials': 'true',
+      },
+    })
+  );
+  await page.goto(`${APP}/sites/${id}/selling/products`);
+  await page.locator('[data-products-new-call]').click();
+  const form = page.locator('[data-new-call]');
+  const price = form.getByLabel('Price in USD', { exact: true });
+  await form.getByLabel('Name', { exact: true }).fill('Test call');
+  await form.getByLabel('Your time zone').selectOption('Asia/Kolkata');
+
+  // No price: said beside the box, and nothing is sent.
+  await form.locator('[data-new-call-make]').click();
+  await expect(price).toHaveAttribute('aria-invalid', 'true');
+  await expect(form).toContainText('Type the price as a number.');
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveTitle(/\S/);
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await price.fill('0');
+  const sent = page.waitForResponse(
+    (one) =>
+      one.request().method() === 'POST' &&
+      one.url().endsWith(`/workspaces/${id}/items`)
+  );
+  await form.locator('[data-new-call-make]').click();
+  const answer = await sent;
+  expect(answer.status()).toBe(201);
+  const made = (await answer.json()) as {
+    status: string;
+    variants: { prices: { mode: string }[] }[];
+  };
+  expect(made.status).toBe('draft');
+  expect(made.variants[0].prices[0].mode).toBe('free');
+  // Its own form opens next, for the hours and the place.
+  await expect(form).toHaveCount(0);
+  await expect(
+    page.getByRole('dialog', { name: 'Test call', exact: true })
+  ).toBeVisible();
 });
