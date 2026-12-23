@@ -13,7 +13,7 @@ import {
 } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import { OpenRow } from '@/components/data-table/open-row';
@@ -34,7 +34,7 @@ import {
   TableSearch,
   TableSortHead,
 } from '@/components/data-table/table-controls';
-import { Sheet } from '@/components/sheet';
+import { FormSheet } from '@/components/form-sheet';
 import { buttonClasses } from '@/lib/button';
 import {
   crossedPrice,
@@ -136,6 +136,8 @@ const flatEditor = [
   'saas-os-ui min-w-0',
   '[&_[data-testid=bb-item-editor]]:grid [&_[data-testid=bb-item-editor]]:items-start [&_[data-testid=bb-item-editor]]:gap-x-8 [&_[data-testid=bb-item-editor]]:gap-y-7 lg:[&_[data-testid=bb-item-editor]]:grid-cols-2',
   '[&_[data-testid=bb-item-editor]>*]:col-span-full [&_[data-testid=bb-item-editor]>*]:my-0 lg:[&_[data-testid=bb-item-editor]>fieldset]:col-span-1',
+  // The sizes and their prices are a table: both columns, not half of one.
+  'lg:[&_[data-testid=bb-item-editor]>fieldset:has([data-testid=bb-item-options])]:col-span-full',
   '[&_[data-testid=bb-item-editor]>div:first-child_button]:hidden',
   '[&_fieldset]:rounded-none [&_fieldset]:border-0 [&_fieldset]:p-0',
   '[&_legend]:mb-2 [&_legend]:px-0 [&_legend]:text-app-body [&_legend]:font-semibold',
@@ -469,7 +471,6 @@ function ProductSheet({
   onCreated: (id: string) => void;
   onChanged: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
   const newCall = open === NEW_CALL;
   const isNew =
@@ -505,13 +506,6 @@ function ProductSheet({
     ).catch(() => null);
     return saved ?? next;
   };
-
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
 
   const typeKey = newTip
     ? TIP_TYPE
@@ -584,12 +578,10 @@ function ProductSheet({
   const sections = id ? (onPage[id] ?? []) : [];
 
   return (
-    <Sheet
-      ref={dialog}
+    <FormSheet
       id="product-sheet"
       title={title}
-      detail
-      broad
+      open={Boolean(open)}
       onClose={() => {
         if (open) onClose();
       }}
@@ -728,6 +720,6 @@ function ProductSheet({
           </aside>
         </div>
       )}
-    </Sheet>
+    </FormSheet>
   );
 }

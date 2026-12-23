@@ -1536,6 +1536,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   sheet's bottom button "partially obscured" whenever the page behind is
   scrolled part way (it showed when Publish grew taller, with Before and
   after).
+  A sheet that holds one of Buildbase's forms (`ItemEditor`) is a
+  `FormSheet` (`src/components/form-sheet.tsx`), never a modal one: the SDK
+  draws its lists and dialogs in `#saas-os-portal` at the end of the page,
+  which a modal dialog covers and makes inert. FormSheet isn't modal, makes
+  the rest of the page inert itself, and globals.css puts that element over
+  it.
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
     with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),

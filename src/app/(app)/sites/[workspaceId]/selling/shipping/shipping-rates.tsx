@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import {
   ShippingRatesEditor,
   useItemTypes,
@@ -23,8 +24,9 @@ const WORDS = CREATOR_SELLING_WORDS.area.shipping;
  * payment page, so a country counts only when every rate in that currency
  * covers it: the line says so before Publish does.
  *
- * The editor keeps its own copy of the rates, so this one is read again
- * when its form closes and focus comes back to the page.
+ * The editor keeps its own copy of the rates and tells nobody when one is
+ * added, changed or deleted, so this one is read again each time the list
+ * it draws changes.
  */
 export function ShippingRates({
   workspaceId,
@@ -33,14 +35,38 @@ export function ShippingRates({
   workspaceId: string;
   canManage: boolean;
 }) {
-  const { itemTypes, loading } = useItemTypes();
+  const { itemTypes, loading, error } = useItemTypes();
   const rates = useSellerShippingRates(workspaceId);
   const type = itemTypes.find((one) => one.key === SHIPPED_TYPE);
-  if (loading && !type) return <div data-shipping aria-busy />;
+  // Before the session is read there's nothing to load yet, which isn't the
+  // same as a page that can't ship: wait for the first answer.
+  const [asked, setAsked] = useState(loading);
+  if (loading && !asked) setAsked(true);
+  const editor = useRef<HTMLDivElement>(null);
+  const { refetch } = rates;
+  const offered = Boolean(type);
+  useEffect(() => {
+    const at = editor.current;
+    if (!at) return;
+    const drawn = () =>
+      [...at.querySelectorAll('[data-testid="bb-shipping-rate"]')]
+        .map((one) => one.textContent)
+        .join('\n');
+    let last = drawn();
+    const watch = new MutationObserver(() => {
+      const now = drawn();
+      if (now === last) return;
+      last = now;
+      void refetch();
+    });
+    watch.observe(at, { childList: true, characterData: true, subtree: true });
+    return () => watch.disconnect();
+  }, [offered, refetch]);
+  if (!type && (loading || !asked)) return <div data-shipping aria-busy />;
   if (!type)
     return (
       <p className="m-0" data-shipping="not-offered">
-        {WORDS.notOffered}
+        {error ? WORDS.cantLoad : WORDS.notOffered}
       </p>
     );
   const rules = readTypeShipping(type);
@@ -51,25 +77,20 @@ export function ShippingRates({
     rates: list,
   });
   return (
-    <div
-      data-shipping="rates"
-      className="flex min-w-0 flex-col gap-5"
-      onFocus={(event) => {
-        if (!event.target.closest('[role="dialog"], [role="alertdialog"]'))
-          void rates.refetch();
-      }}
-    >
+    <div data-shipping="rates" className="flex min-w-0 flex-col gap-5">
       <p className="text-lv-text-2 m-0">{WORDS.lead}</p>
       {canManage ? null : (
         <p className="text-lv-text-2 m-0">{WORDS.readOnly}</p>
       )}
-      <ShippingRatesEditor
-        subject={workspaceId}
-        canManage={canManage}
-        title={null}
-        description={null}
-        settings={false}
-      />
+      <div ref={editor}>
+        <ShippingRatesEditor
+          subject={workspaceId}
+          canManage={canManage}
+          title={null}
+          description={null}
+          settings={false}
+        />
+      </div>
       <div role="status" className="flex flex-col gap-2" data-shipping-reach>
         {rates.error ? (
           <p className="m-0">{WORDS.cantLoad}</p>
