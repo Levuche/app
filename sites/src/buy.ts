@@ -125,6 +125,8 @@ export interface BuyEnv {
    * with an unticked box (src/lib/selling/buyer-news.ts).
    */
   BUYER_EMAILS?: string;
+  /** Copies of those emails in a UTC day over every page; 1,000 unless set. */
+  BUYER_EMAILS_PER_DAY?: string;
 }
 
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';

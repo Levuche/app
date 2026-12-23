@@ -505,6 +505,9 @@ the claimer's. The code is `src/lib/selling/buyer-news.ts`; the words are
 `BUYER_SELLING_WORDS.checkout.news`. Anywhere it's unset, nothing is asked
 and a tick posted anyway is ignored.
 
+The creator writes to them in Selling > Emails, and the sites Worker sends
+it: [SELLING.md](SELLING.md#emails-to-buyers-279).
+
 ### Free claims (#365)
 
 A free product is its own Buildbase item type, `free-download` (the
@@ -568,7 +571,9 @@ The Worker needs, per deploy:
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
 - Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
-  ([below](#emails-from-the-seller-279)). Set it in the app Worker too.
+  ([below](#emails-from-the-seller-279)) and sends what creators write to
+  them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
+  is the most copies sent in a UTC day over every page; 0 pauses sending.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.

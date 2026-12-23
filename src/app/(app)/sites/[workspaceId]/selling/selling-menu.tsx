@@ -7,6 +7,7 @@ import {
   CardIcon,
   ChartIcon,
   BulletListIcon,
+  ChatIcon,
   CheckIcon,
   LockIcon,
   PagesIcon,
@@ -27,6 +28,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   overview: <ChartIcon />,
   products: <StoreIcon />,
   orders: <BagIcon />,
+  emails: <ChatIcon />,
   payouts: <CardIcon />,
   documents: <PagesIcon />,
   details: <UserIcon />,
@@ -39,7 +41,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
 const GROUPS: { title: string; tabs: SellingTab[] }[] = [
   {
     title: AREA.groups.selling,
-    tabs: ['overview', 'products', 'orders', 'payouts', 'documents'],
+    tabs: ['overview', 'products', 'orders', 'emails', 'payouts', 'documents'],
   },
   { title: AREA.groups.setUp, tabs: ['setup', 'details', 'bank', 'tax'] },
 ];
@@ -47,18 +49,27 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
- * smaller screens. The screen open now is lit.
+ * smaller screens. The screen open now is lit. Emails shows only where the
+ * deploy has it on (`emails`, #279).
  */
-export function SellingMenu({ workspaceId }: { workspaceId: string }) {
+export function SellingMenu({
+  workspaceId,
+  emails,
+}: {
+  workspaceId: string;
+  emails: boolean;
+}) {
   const current = sellingTabAt(usePathname() ?? '');
   const groups = GROUPS.map((group) => ({
     title: group.title,
-    items: group.tabs.map((tab) => ({
-      key: tab,
-      label: AREA.screens[tab].name,
-      href: sellingTabPath(workspaceId, tab),
-      icon: ICONS[tab],
-    })),
+    items: group.tabs
+      .filter((tab) => emails || tab !== 'emails')
+      .map((tab) => ({
+        key: tab,
+        label: AREA.screens[tab].name,
+        href: sellingTabPath(workspaceId, tab),
+        icon: ICONS[tab],
+      })),
   }));
   return (
     <>
