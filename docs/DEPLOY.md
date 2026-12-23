@@ -18,8 +18,13 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
   isn't tested again: its run passes in about a minute ("Already tested"),
   and the deploy below starts at once. Any other merged commit is tested in
   full.
-- `.github/workflows/deploy.yml` deploys `dev` and `main` after each merge,
-  then checks `/api/health`.
+- `.github/workflows/deploy.yml` runs that CI on each merge into `dev` or
+  `main`, deploys the branch when it passes, then checks `/api/health`. A
+  newer merge cancels the older one's tests, so merges close together end in
+  one deploy, of the newest. A deploy that has begun always finishes.
+- `.github/workflows/stop-old-runs.yml` cancels what is still waiting or
+  running for a branch when the branch is deleted, or its pull request is
+  merged or closed.
 - `.github/workflows/preview.yml` uploads each pull request into `dev` as a
   preview version of the dev Worker, posts the link on the pull request and
   runs the end-to-end tests against it.
@@ -591,14 +596,15 @@ E2E_TARGET=production npx playwright test --project=deployed --project=deployed-
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
-`main`.
+`main`. It tests the branch first. To deploy the same commit again at once,
+open its last run there and re-run only its deploy job.
 
-A push deploys only while it is still the newest on its branch when its CI
-passes (#783). When several pull requests merge close together, their CI can
-finish out of order, and an older commit deployed last used to undo the newer
-one. The skipped run is green and says which commit took over. Running an old
-push's run again skips it for the same reason, so use **Run workflow** to put
-the branch's newest commit back.
+A push deploys only while it is still the newest on its branch (#783). When
+several pull requests merge close together, each newer one cancels the older
+one's tests, so older runs show as cancelled: that's expected. One whose tests
+had just passed is skipped instead; its run is green and says which commit
+took over. Running an old push's run again skips it for the same reason, so
+use **Run workflow** to put the branch's newest commit back.
 
 ### Trying a branch on the dev app
 
