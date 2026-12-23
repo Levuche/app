@@ -208,6 +208,11 @@ export interface PreviewBadge {
   now: Date;
   /** The page's address once it's published, for the note at the top. */
   address: string;
+  /**
+   * Where "Start over" in the note goes, turning off every page state (C14)
+   * the visitor has on; none while they see the page as a new visitor does.
+   */
+  startOver?: string;
 }
 
 export interface Renderer {
@@ -871,7 +876,19 @@ export async function serve(
       inApp,
       app,
       website,
+      url,
+      cookie: request.headers.get('Cookie'),
     });
+    // A tap on a link that turns a page state on or off (C14): kept for this
+    // preview alone, then on to it. A HEAD changes nothing, as on a live page.
+    if ('goOn' in drawn) {
+      const redirect = previewHeaders(
+        headers(env, 'text/plain', { Location: drawn.goOn })
+      );
+      if (drawn.setCookie && !head)
+        redirect.append('Set-Cookie', drawn.setCookie);
+      return new Response(null, { status: 303, headers: redirect });
+    }
     return answer(
       drawn.html,
       drawn.status,
@@ -1800,13 +1817,26 @@ async function draw(
  * with the "Preview only" badge and nothing sold, sent, counted or pinged.
  * An ended link, or one for a page that's paused, deleted or another
  * team's now, says the preview has ended and shows nothing of the page.
+ *
+ * Page states (C14) work as on the live page: a link to `?state=name`
+ * answers with where to go on to (`goOn`) and the cookie that keeps the
+ * state, for this link's own address and no longer than the link works.
  */
 async function drawPreview(
   env: SitesEnv,
   render: Renderer,
   at: PreviewAt,
-  how: { inApp: InApp; app: string; website: string }
-): Promise<{ html: string; status: number }> {
+  how: {
+    inApp: InApp;
+    app: string;
+    website: string;
+    /** The address asked for, with its `?state=` when it has one. */
+    url: URL;
+    cookie: string | null;
+  }
+): Promise<
+  { html: string; status: number } | { goOn: string; setCookie: string | null }
+> {
   const site: Located = { handle: at.handle, path: at.path, base: at.base };
   const url = at.path ? `${at.base}/${at.path}` : at.base;
   const missing = async (why: Missing) => ({
@@ -1827,6 +1857,22 @@ async function drawPreview(
   if (!found) return missing('none');
   if (found.kind === 'ended') return missing('preview-ended');
   const snapshot = found.draft;
+  const stateLink = how.url.searchParams.has(STATE_QUERY);
+  const stateTools =
+    stateLink || hasStateCookie(how.cookie)
+      ? await import('../../src/lib/page-states.ts')
+      : null;
+  const used = stateTools?.siteStates(snapshot.pages) ?? [];
+  const kept = stateTools?.visitorStates(how.cookie) ?? [];
+  if (stateLink && stateTools) {
+    const next = stateTools.followStateLink(how.url, kept, used);
+    const left = Math.ceil((Date.parse(found.endsAt) - now.getTime()) / 1000);
+    return {
+      goOn: stateTools.withoutStateLink(how.url),
+      setCookie: next && stateTools.stateCookie(next, at.base, left),
+    };
+  }
+  const states = kept.filter((name) => used.includes(name));
   const policies = await newestPolicies(env.DB, found.siteId);
   const page = snapshot.pages.find((one) => one.path === at.path);
   const policy = page
@@ -1839,6 +1885,11 @@ async function drawPreview(
     endsAt: found.endsAt,
     now,
     address: pathHost ? `${pathHost}/${at.handle}` : `${at.handle}.${domain}`,
+    ...(states.length
+      ? {
+          startOver: `?${STATE_QUERY}=${states.map((name) => `-${name}`).join(',')}`,
+        }
+      : {}),
   };
   const common = {
     site,
@@ -1856,7 +1907,7 @@ async function drawPreview(
   };
   const html = page
     ? await withPictureSizes(
-        await render.page({ ...common, page, url, sales: {} }),
+        await render.page({ ...common, page, url, states, sales: {} }),
         how.app,
         env.DB
       )
