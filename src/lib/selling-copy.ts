@@ -176,13 +176,21 @@ const PRICE = {
   from: (least: Money) => `From ${least}`,
 };
 
-/** A call's cancel and move rules, as its creator reads them (#369). */
-function callRules(call: Pick<CallTimes, 'cancel' | 'move'>): string {
+/**
+ * A call's cancel and move rules, as its creator reads them (#369). A free
+ * call says nothing of money: there's none to give back.
+ */
+function callRules(
+  call: Pick<CallTimes, 'cancel' | 'move'>,
+  free = false
+): string {
   const cancel = call.cancel
     ? `Buyers can cancel until ${spanWords(call.cancel.minutesBefore)} before${
-        call.cancel.refund === 'full'
-          ? ' and get all their money back'
-          : ', with no refund'
+        free
+          ? ''
+          : call.cancel.refund === 'full'
+            ? ' and get all their money back'
+            : ', with no refund'
       }.`
     : 'Buyers can’t cancel on their own.';
   const times =
@@ -2144,6 +2152,8 @@ export const BUYER_SELLING_WORDS = {
         full: (amount: Money) => `You get ${amount} back to how you paid.`,
         none: 'You don’t get money back if you cancel now.',
       },
+      /** Over the times on /order/move, under ui's "Pick a new time". */
+      freeTimes: 'Free times',
       /** Above the new times, when the one picked can't be had. */
       tooSoon: 'That time is too soon to move to. Pick a later one.',
       note: {
