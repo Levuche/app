@@ -1271,7 +1271,8 @@ screen at `/staff/showcases`.
   offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
   exact copy of its home page, sections, words, look, frame and
   arrangement, with its pictures and fonts copied into the new page
-  (`src/lib/showcase-copy.ts`), left-out sections still out. With `quick=1`
+  (`src/lib/showcase-copy.ts`, four pictures at a time), left-out sections
+  still out. With `quick=1`
   (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
   is made at once, signed in or as a guest, named after the example and at
   a generated free address (`<handle>-k3f9`), and opens in the editor
@@ -1288,7 +1289,9 @@ screen at `/staff/showcases`.
 - **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
   `<handle>.levuche.page` home answers 200 with its draft, drawn by the
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
-  never cached, `X-Robots-Tag: noindex`, no tracking, left-out sections
+  kept in the data centre for each state of the draft (the cache key holds
+  `draft_changed_at` and `updated_at`, so an edit shows at once) but never by
+  a browser, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
   opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
   handle as well as a token). Only the home path; other paths 404. A

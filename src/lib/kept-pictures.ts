@@ -26,6 +26,7 @@ import {
   pictureToKeep,
   storageUsed,
 } from './files.ts';
+import { inTurns } from './in-turns.ts';
 import {
   type FetchOptions,
   type PictureFetchProblem,
@@ -206,20 +207,6 @@ export function withKeptPictures(
     pages,
     ...(Object.keys(leftOut).length ? { leftOut } : {}),
   };
-}
-
-/** Runs `work` over `items`, `limit` at a time. */
-async function inTurns<T>(
-  items: readonly T[],
-  limit: number,
-  work: (item: T) => Promise<void>
-) {
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) await work(items[next++]);
-    })
-  );
 }
 
 /** Why a picture on another site has no copy. */

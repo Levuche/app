@@ -24,6 +24,7 @@ import {
   type FileBucket,
 } from './files.ts';
 import { fileKey, fontKey } from './files.ts';
+import { inTurns } from './in-turns.ts';
 import type { PageFrame } from './page-layout.ts';
 import { isShowcaseLinkToken, leftOutOfShowcase } from './showcase.ts';
 import {
@@ -31,6 +32,9 @@ import {
   showcaseByToken,
   type SharedShowcase,
 } from './showcase-store.ts';
+
+/** At most this many pictures are copied at once. */
+const AT_ONCE = 4;
 
 /** The screens a page keeps an arrangement for. */
 const SCREENS = ['phone', 'tablet', 'desktop'] as const;
@@ -132,9 +136,9 @@ async function copyFiles(
       )
       .bind(input.fromSiteId, JSON.stringify(ids)),
   ]);
-  for (const { id, type } of pictures.results) {
+  const copyFile = async ({ id, type }: { id: string; type?: string }) => {
     const bytes = await bytesOf(bucket, fileKey(id));
-    if (!bytes) continue;
+    if (!bytes) return;
     // A clip for a video background (app#999) is kept as a clip.
     const keep = isClipType(type) ? keepClip : keepPicture;
     const kept = await keep(db, bucket, {
@@ -143,7 +147,16 @@ async function copyFiles(
       bytes,
     });
     if ('file' in kept && kept.file) swapped.set(id, kept.file.id);
-  }
+  };
+  // Pictures a few at a time. Clips are larger, so they go one by one, and
+  // so do fonts, whose number is checked before each is kept.
+  const isClip = (file: { type?: string }) => isClipType(file.type);
+  await inTurns(
+    pictures.results.filter((file) => !isClip(file)),
+    AT_ONCE,
+    copyFile
+  );
+  await inTurns(pictures.results.filter(isClip), 1, copyFile);
   for (const { id } of fonts.results) {
     const bytes = await bytesOf(bucket, fontKey(id));
     if (!bytes) continue;

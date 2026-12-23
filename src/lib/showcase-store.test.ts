@@ -574,6 +574,70 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
   );
 });
 
+test('a copy’s pictures are copied a few at a time, and one that is gone is left out', async () => {
+  const bucket = memoryBucket();
+  const { store, site } = await page('ws-manyfrom', 'manyfrom');
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  const ids: string[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    const kept = await keepPicture(db, bucket, {
+      siteId: site.id,
+      by: 'staff1',
+      bytes: png(),
+    });
+    assert.ok('file' in kept);
+    ids.push(kept.file.id);
+    await store.addBlock(home.id, 'image-block', {
+      src: `/files/${kept.file.id}`,
+      alt: `Picture ${i}`,
+    });
+  }
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  await setShowcasePermanent(db, site.id, true);
+  const source = await copyableShowcase(db, 'manyfrom');
+  assert.ok(source);
+
+  // A bucket that is slow to read, and counts how many reads are open. One
+  // picture is gone from it.
+  let open = 0;
+  let most = 0;
+  const slow: FileBucket = {
+    ...bucket,
+    async get(key) {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((done) => setTimeout(done, 5));
+      open -= 1;
+      return key.includes(ids[3]) ? null : bucket.get(key);
+    },
+  };
+  const mine = siteStore(db, { workspaceId: 'ws-manycopy' });
+  const copy = await mine.create('manycopy');
+  assert.ok(copy);
+  await copyShowcase(db, slow, mine, { source, siteId: copy.id, by: 'u1' });
+  assert.equal(most, 4);
+
+  // Each section still has its own picture, in its own place.
+  const copyHome = (await mine.pages(copy.id)).find((one) => one.isHome)!;
+  const blocks = (await mine.blocks(copyHome.id)).filter(
+    (block) => block.type === 'image-block'
+  );
+  assert.deepEqual(
+    blocks.map((block) => block.props.alt),
+    ids.map((_, i) => `Picture ${i}`)
+  );
+  const { results } = await db
+    .prepare('SELECT id FROM files WHERE site_id = ?1')
+    .bind(copy.id)
+    .all<{ id: string }>();
+  const own = new Set(results.map((file) => `/files/${file.id}`));
+  assert.equal(own.size, 6);
+  blocks.forEach((block, i) =>
+    assert.equal(own.has(String(block.props.src)), i !== 3, `picture ${i}`)
+  );
+  assert.equal(new Set(blocks.map((block) => block.props.src)).size, 7);
+});
+
 test('the team sees its own pages that could be showcases', async () => {
   const { store, site } = await page('ws-cand', 'candidate1');
   const listed = async () =>
