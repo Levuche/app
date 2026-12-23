@@ -235,6 +235,12 @@ everyone who sees the list may export and delete it.
   "who can" lines come from `WHO_CAN` in `permissions.ts`. A role Levuche
   doesn't know (a custom role made in the console) gets exactly its
   permissions and shows its Buildbase name (`roleName`).
+- Your pages and AI agents list many pages, so `listSites()` doesn't ask
+  Buildbase about the ones the person made: Buildbase's own list names who
+  made each (`createdBy`), and that person is its owner
+  (`ownerMembership`). Pages shared with them are still asked one by one.
+  It only decides what a card shows; opening or changing a page asks
+  `getSite()` as always.
 - Every server function, route and agent tool checks before it reads or
   writes, whatever the screen showed. Hiding a button is not a check. A
   server action on a page is wrapped in `siteAction(action, …)`

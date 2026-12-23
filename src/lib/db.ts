@@ -161,7 +161,7 @@ export const NEXT_UPDATED_AT = `CASE
 type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
   Record<'isHome' | 'hidden' | 'removed', 0 | 1>;
 
-const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
+const SITE_COLUMNS = `s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
   s.show_badge AS showBadge,
@@ -169,8 +169,10 @@ const SITES = `SELECT s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
   s.showcase_for AS showcaseFor,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
-   AND v.number = s.live_version) AS livePublishedAt
-  FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+   AND v.number = s.live_version) AS livePublishedAt`;
+const SITE_TABLES = `sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'`;
+
+const SITES = `SELECT ${SITE_COLUMNS} FROM ${SITE_TABLES}
   WHERE s.workspace_id = ?1`;
 
 const OWN_SITE = 'site_id IN (SELECT id FROM sites WHERE workspace_id = ?1)';
@@ -185,6 +187,31 @@ const toSite = (row: SiteRow): Site => ({
   showBadge: row.showBadge === 1,
   sellingAllowed: row.sellingAllowed === 1,
 });
+
+/**
+ * Each workspace's site, as siteStore's `current()` answers it, for a list
+ * of workspaces in one read, however many there are. A workspace with no
+ * site isn't in the map. Only for workspaces Buildbase says the signed-in
+ * person is on (listSites).
+ */
+export async function sitesByWorkspace(
+  db: D1Database,
+  workspaceIds: readonly string[]
+): Promise<Map<string, Site>> {
+  const sites = new Map<string, Site>();
+  if (workspaceIds.length === 0) return sites;
+  const { results } = await db
+    .prepare(
+      `SELECT s.workspace_id AS workspaceId, ${SITE_COLUMNS} FROM ${SITE_TABLES}
+       WHERE s.workspace_id IN (SELECT value FROM json_each(?1))
+       ORDER BY s.created_at`
+    )
+    .bind(JSON.stringify(workspaceIds))
+    .all<SiteRow & { workspaceId: string }>();
+  for (const { workspaceId, ...row } of results)
+    if (!sites.has(workspaceId)) sites.set(workspaceId, toSite(row));
+  return sites;
+}
 
 /** The most blocks one page can hold. */
 export const MAX_BLOCKS = 60;
