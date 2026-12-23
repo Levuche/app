@@ -1022,7 +1022,9 @@ editors (viewers see it with nothing to change). The rules are in
 `src/lib/sharing.ts`.
 
 - **Title and description** for search results and shared links. Left
-  empty, the profile block's name (or the handle) and tagline are used.
+  empty, the profile block's name (or the handle) and tagline are used, and
+  the home page's `<title>` is "Name: tagline", cut at a word (`searchTitle`,
+  #682); the sharing card's title stays the name.
   Up to 70 and 200 characters, one line each. They're part of the home
   page's draft (`pages.share_title`, `pages.share_description`), so they
   go live with the next publish.
@@ -1087,7 +1089,11 @@ editors (viewers see it with nothing to change). The rules are in
   the site's address; and `sameAs` with the full https links of the page's
   Social icons and Social card sections, each account once, paid links
   left out). The home page also has a `WebSite` with the name its title
-  shows. A page kept to its link and a site hidden from search (the pages
+  shows. Each finished Map card adds its place, which the page `mentions`
+  (#1000): name, address, pin, and the opening hours that read one way only
+  (`sites/src/opening-hours.ts`; "9–5" or "By appointment" is left out,
+  never guessed). It is a `LocalBusiness` with an address and such hours,
+  else a `Place`. A page kept to its link and a site hidden from search (the pages
   that say `noindex`) carry none, nor do policy pages, the preview link or
   any page that isn't live. Every `<`, `>` and `&` in it is written as a
   `\u` escape, so a creator's words can't end the element. Products and

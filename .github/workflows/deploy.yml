@@ -14,6 +14,11 @@ name: Deploy to Cloudflare
 # as a feature branch to try end to end before it merges (docs/DEPLOY.md).
 # It stays until the next deploy of dev. Production never takes a branch.
 #
+# A push that is no longer the newest on its branch when its CI passes
+# doesn't deploy (#783): CI runs can finish out of order, and an older
+# commit deployed last would undo the newer one. A run by hand always
+# deploys what it was asked to.
+#
 # Repository secret: CLOUDFLARE_API_TOKEN. Repository variable:
 # CLOUDFLARE_ACCOUNT_ID (docs/DEPLOY.md). Runtime secrets live on each
 # Worker, set with `wrangler secret put`, and are never needed here.
@@ -48,6 +53,7 @@ jobs:
       contents: read
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
+      newest: ${{ steps.newest.outputs.newest }}
     steps:
       # The commit to deploy: this one, or the head of the branch asked for
       # on a run from dev. A branch's CI usually ran on its pull request, so
@@ -109,10 +115,29 @@ jobs:
           echo "::error::CI on $SHA took too long. Rerun this deploy once it passes."
           exit 1
 
+      # Here and not in the deploy jobs: a job that joins their queue
+      # cancels the one waiting in it, so an older run must never join it.
+      # If GitHub doesn't answer, the push deploys, as it always did.
+      - name: Check this is still the newest push
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          newest=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha || true)
+            if [ -n "$head" ] && [ "$head" != "$SHA" ]; then
+              newest=false
+              echo "::notice::$GITHUB_REF_NAME has moved on to $head, whose own run deploys it, so $SHA is not deployed. To deploy the branch now, use Run workflow."
+            fi
+          fi
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+
   deploy-dev:
     name: Deploy the dev app
     needs: ci
-    if: github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' && needs.ci.outputs.newest == 'true'
     runs-on: ubuntu-24.04
     # The deploy, then the browser checks after it.
     timeout-minutes: 30
@@ -292,7 +317,7 @@ jobs:
   deploy:
     name: Deploy app.levuche.com
     needs: ci
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.ci.outputs.newest == 'true'
     runs-on: ubuntu-24.04
     # The deploy, then the browser checks after it.
     timeout-minutes: 30

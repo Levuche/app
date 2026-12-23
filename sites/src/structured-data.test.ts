@@ -206,3 +206,75 @@ test('only the Social icons and Social card sections give accounts', () => {
     []
   );
 });
+
+test('a map card’s place is in the data, linked to the page (#1000)', () => {
+  const studio = {
+    place: 'Asha’s kitchen',
+    address: '12 Lake Road, Pune',
+    lat: 18.52,
+    lng: 73.85,
+    hours: [
+      { days: 'Mon–Fri', time: '10 am–7 pm' },
+      { days: 'Sat', time: 'By appointment' },
+    ],
+  };
+  const dataOf = (blocks: [string, Record<string, unknown>][]) => {
+    const at = page('', [['creator-header', header], ...blocks]);
+    const html = creatorJsonLd({ site, page: at, home: at, noindex: false });
+    return JSON.parse(html.replace(/^<script[^>]*>|<\/script>$/g, ''))[
+      '@graph'
+    ] as Record<string, unknown>[];
+  };
+  const graph = dataOf([['map-card', studio]]);
+  const place = graph.find((one) => one['@type'] === 'LocalBusiness');
+  assert.deepEqual(place, {
+    '@type': 'LocalBusiness',
+    '@id': 'https://asha.levuche.page/#place-block-1',
+    name: 'Asha’s kitchen',
+    address: '12 Lake Road, Pune',
+    geo: { '@type': 'GeoCoordinates', latitude: 18.52, longitude: 73.85 },
+    openingHoursSpecification: [
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+        opens: '10:00',
+        closes: '19:00',
+      },
+    ],
+  });
+  assert.deepEqual(graph[0].mentions, [{ '@id': place?.['@id'] }]);
+
+  // With no pin and no clean hours, a place and nothing guessed.
+  assert.deepEqual(
+    dataOf([
+      [
+        'map-card',
+        {
+          place: 'The pier',
+          lat: 18.5,
+          hours: [{ days: 'Daily', time: '9–5' }],
+        },
+      ],
+    ]).at(-1),
+    {
+      '@type': 'Place',
+      '@id': 'https://asha.levuche.page/#place-block-1',
+      name: 'The pier',
+    }
+  );
+
+  // An unfinished card isn't drawn, so it isn't in the data either.
+  assert.equal(
+    'mentions' in dataOf([['map-card', { address: 'Somewhere' }]])[0],
+    false
+  );
+
+  // A name can't end the script element, and a hidden page says nothing.
+  const sly = page('', [['map-card', { ...studio, place: '</script><b>x' }]]);
+  const html = creatorJsonLd({ site, page: sly, home: sly, noindex: false });
+  assert.equal(html.match(/<\/script>/g)?.length, 1);
+  assert.equal(
+    creatorJsonLd({ site, page: sly, home: sly, noindex: true }),
+    ''
+  );
+});
