@@ -1,17 +1,11 @@
 'use client';
 
 import {
-  BlockFrame,
-  EditMode,
   GRID_BREAKPOINTS,
-  limitsFor,
   OUTSIDE_SERVICES,
-  PreviewMode,
   schemeTheme,
   SOCIAL_PLATFORM_INFO,
-  type BlockArrangeDrag,
   type BlockDropPlace,
-  type BlockNudge,
   type EditChange,
   type EditPick,
   type PageLayouts,
@@ -23,6 +17,7 @@ import {
   type SyntheticEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useMemo,
   useState,
@@ -45,7 +40,6 @@ import {
 } from '@/components/app-icons';
 import { ScreenHeader, TopBarActions } from '@/components/app-ui/screen-header';
 import { PreviewButton } from '@/components/preview-button';
-import { CreatorPage } from '@/components/creator-page';
 import { usePageLanguageWords } from '@/hooks/use-page-language-words';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
@@ -54,26 +48,21 @@ import {
   type PageProduct,
   pickedItem,
   pickedPrice,
-  PRODUCT_CURRENCY_SHOWN,
-  PRODUCT_PRICE_SHOWN,
   productItem,
-  pickedMinutes,
-  PRODUCT_LENGTH_SHOWN,
 } from '@/lib/selling/products';
-import { priceWords } from '@/lib/selling/price-terms';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { LiveItem } from '@/lib/selling/gates';
 import { ClipUploads, PictureUploads } from '@/components/settings-fields';
 import { MoneyFields, type MoneySettings } from '@/components/settings/money';
 import { control } from '@/components/settings/parts';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
+import { AskedSetting, type Asked } from '@/components/settings/asked';
 import { Sheet } from '@/components/sheet';
 import {
   blockPanel,
   blockProblems,
   isPlayerBlock,
   isSellingBlock,
-  missingParts,
   panelSettings,
   readyProps,
   sellsHere,
@@ -88,18 +77,8 @@ import type { ShareLinkRead } from '@/lib/share-link-read';
 import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
-import { lengthWords } from '@/lib/selling/calls';
 import { TIP_JAR } from '@/lib/selling/tips';
-import {
-  ARRANGE_SCREENS,
-  nudge,
-  placeSection,
-  placeWords,
-  samePlaces,
-  tileSizes,
-  type ArrangeScreen,
-  type Place,
-} from '@/lib/arrange';
+import { ARRANGE_SCREENS, type ArrangeScreen, type Place } from '@/lib/arrange';
 import {
   designColors,
   designRows,
@@ -159,22 +138,19 @@ import {
   sellingGates,
   type SellingContext,
 } from '@/lib/selling/gates';
-import { showsInView, stateNote, stateViews } from '@/lib/page-states';
+import { stateNote, stateViews } from '@/lib/page-states';
+import type { ShowAtOnce } from '@/lib/preview-blocks';
 import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
 import { sectionHint } from '@/lib/arrange-hint';
-import {
-  type AddedSection,
-  ArrangeBoard,
-  placeAdded,
-  placesOn,
-} from './arrange-board';
+import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
+import { EditorPreview, type PreviewActions } from './editor-preview';
 import { SectionSettings } from './section-settings';
 import { sectionSettingNote } from '@/lib/setting-notes';
 import { styleWarnings } from '@/lib/style-checks';
-import { SideBySide, useSideBySideFits } from './side-by-side';
+import { useSideBySideFits } from './side-by-side';
 import {
   copyPreset,
   copyTargets,
@@ -230,23 +206,12 @@ const SCREENS = {
 } as const;
 type Screen = keyof typeof SCREENS;
 
-/** The frame's own words, in creators' words ("section", not "block"). */
-const FRAME_LABELS = {
-  add: 'Add a section below',
-  settings: 'Edit',
-  delete: 'Remove',
-  place: 'Drag to move on the page',
-  resize: 'Drag to resize',
-  sizes: 'Size',
-};
-
-/** The one-press sizes' names on a section's frame (#532, #551). */
-const SIZE_NAMES = {
-  small: 'Small',
-  wide: 'Wide',
-  tall: 'Tall',
-  large: 'Large',
-} as const;
+/** Every screen, for the preview's side by side (#733). */
+const EVERY_SCREEN = (Object.keys(SCREENS) as Screen[]).map((key) => ({
+  key,
+  label: SCREENS[key].label,
+  width: SCREENS[key].width,
+}));
 
 /**
  * The screen the page's grid is drawn for at `width` px: the grid picks by
@@ -530,8 +495,8 @@ export function PageEditor({
   const [arranging, setArranging] = useState(false);
   /**
    * Arranging on the page itself (#551): the screen the preview's grid is
-   * drawn for, the arrangement a drag began from, the one being dragged
-   * (drawn, not yet saved) and what was last done, for screen readers.
+   * drawn for and what was last done, for screen readers (the drag itself
+   * is in editor-preview.tsx).
    */
   const previewBox = useRef<HTMLDivElement>(null);
   // The hover or tap just picked for a section shows on its frame in the
@@ -551,8 +516,6 @@ export function PageEditor({
     };
   }, [flash]);
   const [gridScreen, setGridScreen] = useState<ArrangeScreen>('desktop');
-  const dragFrom = useRef<Place[] | null>(null);
-  const [dragging, setDragging] = useState<Place[] | null>(null);
   const [placeSaid, setPlaceSaid] = useState('');
   /**
    * A send pressed on a form in the preview (#732): forms send only from
@@ -637,13 +600,13 @@ export function PageEditor({
   const menus = useRef(0);
   const linkFieldRef = useRef<HTMLInputElement>(null);
   /**
-   * A setting picked on the page, to bring the settings panel to ('' for
-   * the panel itself), and a count that asks for it once it's drawn.
+   * A setting picked on the page, to bring the settings panel to once it's
+   * drawn (path '' for the panel itself). The folded lists and groups around
+   * it open for it (AskedSetting). Null once that's done.
    */
-  const showSetting = useRef<string | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
   /** The settings tab open in each section, while the editor is open. */
   const [panels, setPanels] = useState<Record<string, Panel>>({});
-  const [asked, setAsked] = useState(0);
   const settingsRef = useRef<HTMLElement>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pending = useRef(0);
@@ -984,14 +947,18 @@ export function PageEditor({
     void run(storeFrame(next));
   };
 
-  const theme = schemeTheme(
-    pageTheme(
-      stylePreviews.site === undefined
-        ? design
-        : withCustomCss(design, stylePreviews.site),
-      blocks
-    ),
-    version
+  const theme = useMemo(
+    () =>
+      schemeTheme(
+        pageTheme(
+          stylePreviews.site === undefined
+            ? design
+            : withCustomCss(design, stylePreviews.site),
+          blocks
+        ),
+        version
+      ),
+    [design, stylePreviews.site, blocks, version]
   );
   // The sections' built-in words, in the page's language (#1335).
   const pageWords = usePageLanguageWords(design.language);
@@ -1045,11 +1012,11 @@ export function PageEditor({
       ? (addingAfter ?? undefined)
       : undefined;
     setAddingAfter(null);
-    if (await addAt(type, after)) {
+    const made = await addAt(type, after);
+    if (made) {
       // It opens in the list, which the Design tab would hide.
       chooseTab('sections');
-      showSetting.current = '';
-      setAsked((n) => n + 1);
+      setAsked({ section: made.id, path: '' });
     }
   };
 
@@ -1523,10 +1490,15 @@ export function PageEditor({
     void addAt(block.type, block.id, block.props, true);
   };
 
+  /** The section whose words were just typed on the page itself. */
+  const [atOnce, setAtOnce] = useState<ShowAtOnce | null>(null);
   /** Words typed on the page itself, saved like any other change. */
   const edited = ({ block: id, path, value }: EditChange) => {
     const block = blocks.find((b) => b.id === id);
-    if (block) change(block, setAt(block.props, path, value));
+    if (!block) return;
+    const props = setAt(block.props, path, value);
+    setAtOnce({ id: block.id, props });
+    change(block, props);
   };
 
   /**
@@ -1555,8 +1527,7 @@ export function PageEditor({
     const type = blocks.find((b) => b.id === id)?.type;
     const panel = id && type && path ? panelOfPath(type, path) : undefined;
     if (id && panel) setPanels((was) => ({ ...was, [id]: panel }));
-    showSetting.current = path;
-    setAsked((n) => n + 1);
+    setAsked({ section: id ?? '', path });
   };
 
   /** A link, picture or other part picked on the page: open its field. */
@@ -1566,12 +1537,16 @@ export function PageEditor({
 
   // Once the picked section is open, bring its field into view and give it
   // the keyboard: the nearest field the setting has, or the section's own
-  // button.
+  // button. A folded list item or group (#180, #181) draws its fields only
+  // once it's open, so the ones around the field opened with the section
+  // (AskedSetting).
   useEffect(() => {
-    const path = showSetting.current;
-    showSetting.current = null;
+    if (!asked) return;
+    // Answered: a list drawn again later opens nothing by itself.
+    queueMicrotask(() => setAsked((now) => (now === asked ? null : now)));
+    const { path } = asked;
     const panel = settingsRef.current;
-    if (path === null || !panel) return;
+    if (!panel) return;
     let field = path
       ? pathsUp(path)
           .map((path) =>
@@ -1614,40 +1589,6 @@ export function PageEditor({
     target?.focus({ preventScroll: true });
   }, [asked]);
 
-  // A selling section draws its picked product's price (#188): the one
-  // just picked here, or the item as the selling checks last read it.
-  const shownBlocks = blocks.map((shown) => {
-    // A section's own custom style, typed and not applied yet (#729).
-    const tried = stylePreviews[shown.id];
-    const block =
-      tried === undefined
-        ? shown
-        : { ...shown, props: { ...shown.props, customCss: tried } };
-    const itemId = sellsHere(block) ? pickedItem(block.props) : null;
-    if (!itemId) return block;
-    const item = productsPicked[itemId] ?? publishing.selling?.items[itemId];
-    const minutes = pickedMinutes(block.props, item);
-    const price = pickedPrice(block.props, item);
-    return price
-      ? {
-          ...block,
-          props: {
-            ...block.props,
-            [PRODUCT_PRICE_SHOWN]: priceWords(
-              price,
-              CREATOR_SELLING_WORDS.price
-            ),
-            // A Tip jar's amounts are minor units of this (#361).
-            [PRODUCT_CURRENCY_SHOWN]: price.currency.toUpperCase(),
-            // A call's length beside it (#369).
-            ...(minutes
-              ? { [PRODUCT_LENGTH_SHOWN]: lengthWords(minutes) }
-              : {}),
-          },
-        }
-      : block;
-  });
-
   /**
    * A Tip jar's Amounts are typed as fans read them, in the picked
    * product's currency, and saved in its smallest unit (#1280).
@@ -1670,34 +1611,61 @@ export function PageEditor({
     };
   };
 
-  const drawn = pageBlocks(shownBlocks, ({ id }) => {
-    const block = blocks.find((b) => b.id === id);
-    // Names the part still empty, "who said it to quote 1" (#294).
-    const missing = missingParts(block?.type ?? '', block?.props);
-    return (
-      <button
-        type="button"
-        onClick={() => setSelected(id)}
-        className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
-      >
-        <span className="text-site-text block font-semibold">
-          {blockPanel(block?.type ?? '')?.label}
-        </span>
-        Add {missing.join(' and ').toLowerCase()} to show this section.
-      </button>
-    );
+  /** What a press on the preview does, as things are now. */
+  const previewActions = useRef<PreviewActions>(null);
+  /** The same for Add a section's list, which typing never draws again. */
+  const addNow = useRef(add);
+  const addPicked = useCallback(
+    (type: string) => void addNow.current(type),
+    []
+  );
+  useLayoutEffect(() => {
+    addNow.current = add;
+    previewActions.current = {
+      select: (id) => setSelected(id),
+      move,
+      drop,
+      duplicate: (id) => {
+        const block = blocks.find((b) => b.id === id);
+        if (block) duplicate(block);
+      },
+      settings: showSettings,
+      remove: (id) => void removeSection(id),
+      add: openAdd,
+      arrange: changeLayout,
+      said: (words) => setPlaceSaid(words),
+      edited,
+      picked,
+      readValue: ({ block: id, path }) => {
+        const value = readAt(
+          blocks.find((b) => b.id === id)?.props ?? {},
+          path
+        );
+        return typeof value === 'string' ? value : undefined;
+      },
+    };
   });
+
+  /** The page's sections as its grid places them, without drawing them. */
+  const onGrid = () =>
+    pageBlocks(blocks, () => null).map(({ id, kind, side, size }) => ({
+      id,
+      kind,
+      side,
+      size,
+      name: '',
+    }));
 
   // A section added below another goes right under it on each screen the
   // creator arranged, and that arrangement is saved (#9, #12). Screens left
   // to the grid place it themselves.
   useEffect(() => {
     if (added.current.size === 0) return;
-    const sections = drawn.map(({ id, kind, side }) => ({
+    const sections = onGrid().map(({ id, kind, side, name }) => ({
       id,
       kind,
       side,
-      name: '',
+      name,
     }));
     for (const on of ARRANGE_SCREENS) {
       const next = placeAdded(sections, layouts, on, added.current, gridRows);
@@ -1711,138 +1679,13 @@ export function PageEditor({
         added.current.delete(id);
   });
 
-  // Each block in the frame that gives it its buttons on the page. The
-  // blocks themselves have none: the frame only reports what was pressed,
-  // and the functions above change the page and save it.
-  // On a page with the profile beside the rest, the same frame also places
-  // and resizes its section on the grid, where it is and with its own
-  // content (#551): no separate screen. It changes the arrangement of the
-  // screen the preview is showing; each screen keeps its own.
   const arrangeHere = !readOnly && frame === 'beside';
   const arrangingHere = arranging && arrangeHere;
   const showsSideBySide = sideBySide && sideBySideFits && !arrangingHere;
-  const placesNow = arrangeHere
-    ? placesOn(
-        drawn.map(({ id, kind, side, size }) => ({
-          id,
-          kind,
-          side,
-          size,
-          name: '',
-        })),
-        layouts,
-        gridScreen,
-        gridRows
-      )
-    : [];
-  const placed = (id: string, name: string, next: Place[]) => {
-    if (samePlaces(next, placesNow)) return;
-    changeLayout(gridScreen, next);
-    const place = next.find((item) => item.i === id);
-    if (place) setPlaceSaid(placeWords(name, place));
-  };
   // The page state the preview shows (C14). Arranging places every section,
   // so it shows them all whatever is picked.
   const views = stateViews(blocks);
-  const viewing = arrangingHere
-    ? null
-    : (views.find((one) => one.value === stateView) ?? null);
-  const preview = drawn.flatMap((shown) => {
-    const i = blocks.findIndex((b) => b.id === shown.id);
-    if (!showsInView(blocks[i]?.props, viewing)) return [];
-    const block = blocks[i];
-    const name = blockPanel(block.type)?.label ?? block.type;
-    const limits = limitsFor(shown.kind, gridScreen, shown.size, gridRows);
-    const here = placesNow.find((place) => place.i === block.id);
-    const arrange =
-      arrangeHere && here
-        ? {
-            sizes: tileSizes(gridScreen, limits).map((one) => ({
-              id: one.size,
-              label: SIZE_NAMES[one.size],
-              pressed: here.w === one.w && here.h === one.h,
-            })),
-            onSize: (size: string) => {
-              const one = tileSizes(gridScreen, limits).find(
-                (item) => item.size === size
-              );
-              if (one)
-                placed(
-                  block.id,
-                  name,
-                  placeSection(
-                    placesNow,
-                    block.id,
-                    { w: one.w, h: one.h },
-                    limits
-                  )
-                );
-            },
-            onNudge: (how: BlockNudge) =>
-              placed(block.id, name, nudge(placesNow, block.id, how, limits)),
-            onArrange: (drag: BlockArrangeDrag) => {
-              if (drag.phase === 'start') {
-                dragFrom.current = placesNow;
-                return;
-              }
-              const from = dragFrom.current;
-              const item = from?.find((place) => place.i === block.id);
-              if (!from || !item) return;
-              const next = placeSection(
-                from,
-                block.id,
-                drag.how === 'move'
-                  ? { x: item.x + Math.round(drag.cols), y: item.y + drag.rows }
-                  : {
-                      w: item.w + Math.round(drag.cols),
-                      h: item.h + Math.round(drag.rows),
-                    },
-                limits
-              );
-              if (drag.phase === 'move') {
-                setDragging(samePlaces(next, from) ? null : next);
-                return;
-              }
-              dragFrom.current = null;
-              setDragging(null);
-              if (samePlaces(next, from)) return;
-              changeLayout(gridScreen, next);
-              const place = next.find((one) => one.i === block.id);
-              if (place) setPlaceSaid(placeWords(name, place));
-            },
-          }
-        : {};
-    return [
-      {
-        ...shown,
-        children: (
-          <BlockFrame
-            id={block.id}
-            label={name}
-            selected={block.id === selected}
-            first={i === 0}
-            last={i === blocks.length - 1}
-            onSelect={setSelected}
-            labels={FRAME_LABELS}
-            {...(readOnly
-              ? {}
-              : {
-                  onMove: (by: -1 | 1) => move(block.id, by),
-                  onDrop: (from: string, where: BlockDropPlace) =>
-                    drop(from, block.id, where),
-                  onDuplicate: () => duplicate(block),
-                  onSettings: () => showSettings(block.id),
-                  onDelete: () => void removeSection(block.id),
-                  onAdd: () => openAdd(block.id),
-                  ...arrange,
-                })}
-          >
-            {shown.children}
-          </BlockFrame>
-        ),
-      },
-    ];
-  });
+  const viewing = views.find((one) => one.value === stateView) ?? null;
 
   // What the Publish sheet lists before it lets the page go out, read from
   // the sections as they are now, as the publish screen's checks do.
@@ -2279,103 +2122,107 @@ export function PageEditor({
                                 onPutOnSale={() => router.refresh()}
                               />
                             ) : null}
-                            <MoneyFields.Provider value={moneyFor(block)}>
-                              <PictureUploads.Provider value={uploadPicture}>
-                                <ClipUploads.Provider value={uploadClip}>
-                                  <PageFonts.Provider value={pageFonts}>
-                                    <SwatchThemeProvider value={theme}>
-                                      <StylePreview.Provider
-                                        value={previewStyle(block.id)}
-                                      >
-                                        <SectionSettings
-                                          id={`section-${block.id}`}
-                                          settings={panelSettings(
-                                            info.settings,
-                                            block
-                                          )}
-                                          look={info.look}
-                                          values={block.props}
-                                          disabled={readOnly}
-                                          panel={panels[block.id]}
-                                          onPanel={(panel) =>
-                                            setPanels((was) => ({
-                                              ...was,
-                                              [block.id]: panel,
-                                            }))
-                                          }
-                                          onChange={(props) =>
-                                            change(block, props)
-                                          }
-                                          fieldProblem={(path, value) =>
-                                            sectionFieldProblem(
-                                              block.type,
-                                              block.props,
-                                              path,
-                                              value
-                                            )
-                                          }
-                                          settingNote={(() => {
-                                            // One look at the section's style
-                                            // groups, for every line under them.
-                                            const warnings = styleWarnings(
-                                              block.props,
-                                              design
-                                            );
-                                            return (path: string) =>
-                                              sectionSettingNote(path, {
-                                                frame,
-                                                warnings,
-                                                sectionDefaults:
-                                                  design.sectionDefaults,
-                                                values: block.props,
-                                                attentionMoved:
-                                                  attentionMoved?.id ===
-                                                  block.id
-                                                    ? attentionMoved.text
-                                                    : undefined,
-                                              });
-                                          })()}
-                                          styleTop={
-                                            takesPresets(block.type) ? (
-                                              <StylePresetBar
-                                                presets={presets.filter(
-                                                  (preset) =>
-                                                    preset.type === block.type
-                                                )}
-                                                following={presetOf(block.id)}
-                                                overridden={(() => {
-                                                  const following = presetOf(
+                            <AskedSetting.Provider
+                              value={asked?.section === block.id ? asked : null}
+                            >
+                              <MoneyFields.Provider value={moneyFor(block)}>
+                                <PictureUploads.Provider value={uploadPicture}>
+                                  <ClipUploads.Provider value={uploadClip}>
+                                    <PageFonts.Provider value={pageFonts}>
+                                      <SwatchThemeProvider value={theme}>
+                                        <StylePreview.Provider
+                                          value={previewStyle(block.id)}
+                                        >
+                                          <SectionSettings
+                                            id={`section-${block.id}`}
+                                            settings={panelSettings(
+                                              info.settings,
+                                              block
+                                            )}
+                                            look={info.look}
+                                            values={block.props}
+                                            disabled={readOnly}
+                                            panel={panels[block.id]}
+                                            onPanel={(panel) =>
+                                              setPanels((was) => ({
+                                                ...was,
+                                                [block.id]: panel,
+                                              }))
+                                            }
+                                            onChange={(props) =>
+                                              change(block, props)
+                                            }
+                                            fieldProblem={(path, value) =>
+                                              sectionFieldProblem(
+                                                block.type,
+                                                block.props,
+                                                path,
+                                                value
+                                              )
+                                            }
+                                            settingNote={(() => {
+                                              // One look at the section's style
+                                              // groups, for every line under them.
+                                              const warnings = styleWarnings(
+                                                block.props,
+                                                design
+                                              );
+                                              return (path: string) =>
+                                                sectionSettingNote(path, {
+                                                  frame,
+                                                  warnings,
+                                                  sectionDefaults:
+                                                    design.sectionDefaults,
+                                                  values: block.props,
+                                                  attentionMoved:
+                                                    attentionMoved?.id ===
                                                     block.id
-                                                  );
-                                                  if (!following) return [];
-                                                  const fields = [
-                                                    ...info.settings,
-                                                    ...info.look,
-                                                  ];
-                                                  return overrides(
-                                                    block.type,
-                                                    block.props,
-                                                    following.props
-                                                  ).map((name) => ({
-                                                    name,
-                                                    label:
-                                                      fields.find(
-                                                        (f) => f.name === name
-                                                      )?.label ?? name,
-                                                  }));
-                                                })()}
-                                                readOnly={readOnly}
-                                                {...presetActions(block)}
-                                              />
-                                            ) : null
-                                          }
-                                        />
-                                      </StylePreview.Provider>
-                                    </SwatchThemeProvider>
-                                  </PageFonts.Provider>
-                                </ClipUploads.Provider>
-                              </PictureUploads.Provider>
-                            </MoneyFields.Provider>
+                                                      ? attentionMoved.text
+                                                      : undefined,
+                                                });
+                                            })()}
+                                            styleTop={
+                                              takesPresets(block.type) ? (
+                                                <StylePresetBar
+                                                  presets={presets.filter(
+                                                    (preset) =>
+                                                      preset.type === block.type
+                                                  )}
+                                                  following={presetOf(block.id)}
+                                                  overridden={(() => {
+                                                    const following = presetOf(
+                                                      block.id
+                                                    );
+                                                    if (!following) return [];
+                                                    const fields = [
+                                                      ...info.settings,
+                                                      ...info.look,
+                                                    ];
+                                                    return overrides(
+                                                      block.type,
+                                                      block.props,
+                                                      following.props
+                                                    ).map((name) => ({
+                                                      name,
+                                                      label:
+                                                        fields.find(
+                                                          (f) => f.name === name
+                                                        )?.label ?? name,
+                                                    }));
+                                                  })()}
+                                                  readOnly={readOnly}
+                                                  {...presetActions(block)}
+                                                />
+                                              ) : null
+                                            }
+                                          />
+                                        </StylePreview.Provider>
+                                      </SwatchThemeProvider>
+                                    </PageFonts.Provider>
+                                  </ClipUploads.Provider>
+                                </PictureUploads.Provider>
+                              </MoneyFields.Provider>
+                            </AskedSetting.Provider>
                             <SectionHelp type={block.type} name={name} />
                             {readOnly ? null : (
                               <div className="border-lv-line -mx-1 flex flex-wrap gap-1 border-t pt-3">
@@ -2565,35 +2412,12 @@ export function PageEditor({
                 maxWidth: showsSideBySide ? undefined : SCREENS[screen].width,
               }}
             >
-              {showsSideBySide ? (
-                <SideBySide
-                  screens={(Object.keys(SCREENS) as Screen[]).map((key) => ({
-                    key,
-                    label: SCREENS[key].label,
-                    width: SCREENS[key].width,
-                  }))}
-                  page={() => (
-                    <PreviewMode>
-                      <CreatorPage
-                        blocks={preview}
-                        frame={frame}
-                        theme={theme}
-                        words={pageWords}
-                        layouts={layouts}
-                        preview
-                      />
-                    </PreviewMode>
-                  )}
-                />
-              ) : arrangingHere ? (
+              {arrangingHere ? (
                 <ArrangeBoard
-                  sections={drawn.map((shown) => {
-                    const block = blocks.find((b) => b.id === shown.id);
+                  sections={onGrid().map((section) => {
+                    const block = blocks.find((b) => b.id === section.id);
                     return {
-                      id: shown.id,
-                      kind: shown.kind,
-                      side: shown.side,
-                      size: shown.size,
+                      ...section,
                       name: blockPanel(block?.type ?? '')?.label ?? 'Section',
                       ...sectionHint(block?.props),
                     };
@@ -2607,55 +2431,26 @@ export function PageEditor({
                   onDone={() => setArranging(false)}
                 />
               ) : (
-                // A tablet or computer page at the screen's true width, zoomed
-                // down to fit, so it lays out as that screen does.
-                <div
-                  data-preview-page
-                  style={{
-                    width: trueWidth,
-                    zoom: trueWidth ? fit : undefined,
-                  }}
-                >
-                  {readOnly ? (
-                    <PreviewMode>
-                      <CreatorPage
-                        blocks={preview}
-                        frame={frame}
-                        theme={theme}
-                        words={pageWords}
-                        layouts={layouts}
-                        preview
-                      />
-                    </PreviewMode>
-                  ) : (
-                    // Words are typed on the page itself; a link, picture or other
-                    // setting picked there opens its field in the panel.
-                    <EditMode
-                      onEdit={edited}
-                      onPick={picked}
-                      readValue={({ block: id, path }) => {
-                        const value = readAt(
-                          blocks.find((b) => b.id === id)?.props ?? {},
-                          path
-                        );
-                        return typeof value === 'string' ? value : undefined;
-                      }}
-                    >
-                      <CreatorPage
-                        blocks={preview}
-                        frame={frame}
-                        theme={theme}
-                        words={pageWords}
-                        layouts={
-                          dragging
-                            ? { ...layouts, [gridScreen]: dragging }
-                            : layouts
-                        }
-                        preview
-                      />
-                    </EditMode>
-                  )}
-                </div>
+                <EditorPreview
+                  blocks={blocks}
+                  atOnce={atOnce}
+                  theme={theme}
+                  words={pageWords}
+                  frame={frame}
+                  layouts={layouts}
+                  gridScreen={gridScreen}
+                  rows={gridRows}
+                  stylePreviews={stylePreviews}
+                  productsPicked={productsPicked}
+                  items={publishing.selling?.items}
+                  stateView={stateView}
+                  selected={selected}
+                  readOnly={readOnly}
+                  screens={showsSideBySide ? EVERY_SCREEN : undefined}
+                  width={trueWidth}
+                  zoom={trueWidth ? fit : undefined}
+                  actions={previewActions}
+                />
               )}
             </div>
           </div>
@@ -2750,13 +2545,16 @@ export function PageEditor({
               </a>
               , copy one’s link and paste it here.
             </p>
-            <SectionPicker
-              key={addOpened}
-              selling={selling}
-              packs={packs}
-              packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
-              onPick={(type) => void add(type)}
-            />
+            {/* Every section with its drawing: only once it's opened. */}
+            {addOpened ? (
+              <SectionPicker
+                key={addOpened}
+                selling={selling}
+                packs={packs}
+                packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
+                onPick={addPicked}
+              />
+            ) : null}
           </Sheet>
 
           <Sheet

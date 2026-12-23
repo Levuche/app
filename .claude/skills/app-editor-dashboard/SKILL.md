@@ -1529,6 +1529,24 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     below", settings "Edit", delete "Remove", which removes at once).
     Read-only users get `<PreviewMode>` and no frame handlers. The editor
     owns the block list; blocks never draw their own editor buttons.
+  - **Typing never waits for the page.** The preview is `EditorPreview`
+    (`edit/editor-preview.tsx`), which draws the sections and the look from
+    React's deferred copy: the key shows in its box, the page follows in
+    the background. `blocksToDraw` (`lib/preview-blocks.ts`) says what
+    can't wait: a section added, removed, copied or moved (the frame gives
+    the keyboard back a frame later), and words typed on the page itself.
+    So what the preview draws may be a moment old: a handler inside it only
+    says which section and calls the editor through `actions`
+    (`previewActions`), never with a `Block` it closed over, or a press
+    right after typing would save old words. Every prop but `blocks` must
+    stay the same object between keys (`useMemo`, `useCallback`).
+  - Nothing folded or closed is drawn until it's opened: `WhileOpen`
+    (`src/components/while-open.tsx`) round list items, groups and the font
+    picker's lists; closed again, it keeps what was typed and isn't drawn
+    again. Wrap any new fold or sheet in the panel in it. The section list
+    in Add a section is mounted at its first opening. The Design tab's
+    folds stay drawn on purpose: a search in the page opens the one with
+    the match.
 - Sheets: `Sheet` (`src/components/sheet.tsx`), a native modal `<dialog>`
   (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`
   at 420 px (see Shared controls for dialogs and toasts),
@@ -1721,7 +1739,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   "In cents" line; agents still send minor units: the gate `tip-amounts` ("Needs a fix") and
   the sale card's `missing: 'tip-amounts'` both use `presetsFit`. In the
   editor the jar is drawn with `PRODUCT_CURRENCY_SHOWN` (injected by
-  `page-editor.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
+  `editor-preview.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
   its amount form with no Buy link. Products gets a "New tip" button only
   where the page's sections take a tip, and a "New free download"
   (`data-products-new-free`) only where Buildbase has the `free-download`
@@ -2018,18 +2036,21 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   time (`open` state; the summary's click is handled, not native). The open
   item has Move up, Move down, Copy and Remove (named "Move link 3 up",
   "Remove link 3"); a sr-only `[data-list-said]` status says where an item
-  went. Add and Copy open the new item and focus its first box. The
-  editor's focus effect opens closed `<details>` around a picked setting
-  before focusing it, so `links.2.href` lands in its item. Don't put
+  went. Add and Copy open the new item and focus its first box. An item's
+  settings are drawn only once it's open (`WhileOpen`), so the editor can't
+  find a folded one's box: `openSection` also gives the picked path to
+  `AskedSetting` (`settings/asked.ts`), and each list and group around it
+  opens itself in the same drawing (`askedItem`, `askedInside` in
+  `edit-paths.ts`), so `links.2.href` lands in its item. Don't put
   `aria-expanded` on anything inside a section's settings: e2e finds the
   section's own button by it. Plain lists (`of`) stay one box a line with
   a Remove icon.
 - Groups (#181): `settings/group.tsx` folds a group (Save contact's card)
   to one `<details>` row: its label and `groupSummary` ("Asha Rao · 2 more
   set", or "Not set"), with its fields in a `role="group"` under it. An
-  empty group still unsets the key. The focus effect picks the first shown
-  control of a picked setting, then opens every closed `<details>` around
-  it, so picking the whole card (`contact`) opens it on Name. When the
+  empty group still unsets the key. It opens for a picked setting as a list
+  does, and the focus effect picks the first shown control, so picking the
+  whole card (`contact`) opens it on Name. When the
   shared look's Background group is offered, its Kind can be a choice of
   tiles with `fieldShows` hiding the other kinds' fields, inside this row.
 - List layouts in the panel (#642): **Layout** is four drawings
@@ -2316,7 +2337,7 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   In the `beside` frame each section's `BlockFrame` (ui 0.19.0) also gets
   `onArrange` (the place handle and the resize corner), `onNudge` (arrow
   keys, Shift to resize) and `sizes`/`onSize` (`tileSizes`), wired in
-  `page-editor.tsx` to the same `placeSection`, `nudge` and `changeLayout`
+  `editor-preview.tsx` to the same `placeSection`, `nudge` and `changeLayout`
   the board uses. It changes the arrangement of `gridScreen`, the screen
   the preview's grid is really drawn for (`gridScreenAt` on the grid's
   `offsetWidth`, kept by a ResizeObserver; `[data-grid-screen]`). With the
@@ -3189,7 +3210,10 @@ without extensions, which node can't load from node_modules) import
 import(...)`; `src/test/ui-hooks.mjs` compiles ui's files with the
 TypeScript already installed (`paste-link.test.ts`, `page-layout.test.ts`).
 App files imported that way use relative `.ts` imports (`blocks.ts` now
-imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
+imports `./site.ts`). A test that draws one of the app's own `.tsx`
+components imports `../test/load-app.ts` instead (`app-hooks.mjs` also
+compiles them and finds `@/…`), and reads the HTML from
+`renderToStaticMarkup` (`settings/folded.test.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).

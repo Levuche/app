@@ -16,6 +16,7 @@ import {
   TextField,
 } from '@/components/app-ui';
 import { Sheet } from '@/components/sheet';
+import { WhileOpen } from '@/components/while-open';
 import { buttonClasses } from '@/lib/button';
 import {
   catalogueChoice,
@@ -54,6 +55,8 @@ import { control } from '@/components/settings/parts';
  *
  * Free fonts load only as their row comes into view (content-visibility),
  * from fonts.levuche.page, so opening the picker doesn't fetch all of them.
+ * The lists themselves are drawn only while the sheet is open: a section can
+ * hold several pickers, and every key typed beside them drew every row.
  */
 
 /** Every catalogue family's @font-face rules, for the previews. */
@@ -175,126 +178,128 @@ export function FontPicker({
       >
         {/* The previews' fonts, only while the sheet is open. */}
         {open ? <style>{PREVIEW_CSS}</style> : null}
-        <TabPanel
-          idBase={`${id}-tabs`}
-          value="fonts"
-          hidden={Boolean(onPair) && tab !== 'fonts'}
-        >
-          <div className="flex flex-col gap-3" data-font-picker-fonts>
-            <TextField
-              label="Search fonts"
-              type="search"
-              value={query}
-              autoComplete="off"
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <div
-              role="group"
-              aria-label="Kind of font"
-              className="flex flex-wrap gap-1.5"
-            >
-              {PICKER_CATEGORIES.map((one) => (
-                <FilterChip
-                  key={one}
-                  pressed={category === one}
-                  onClick={() => setCategory(one)}
-                >
-                  {PICKER_CATEGORY_LABELS[one]}
-                </FilterChip>
-              ))}
-            </div>
-            <SelectField
-              label="Letters"
-              value={script}
-              onChange={(event) =>
-                setScript(event.target.value as PickerScript)
-              }
-            >
-              {PICKER_SCRIPTS.map((one) => (
-                <option key={one} value={one}>
-                  {PICKER_SCRIPT_LABELS[one]}
-                </option>
-              ))}
-            </SelectField>
-            <TextField
-              label="Preview with your words"
-              value={words}
-              placeholder={shown}
-              maxLength={60}
-              autoComplete="off"
-              onChange={(event) => setWords(event.target.value)}
-            />
-            <fieldset className="m-0 flex flex-col gap-4 border-0 p-0">
-              <legend className="sr-only">{label}</legend>
-              {emptyLabel ? (
-                <FontRow
-                  name={`${id}-font`}
-                  label={emptyLabel}
-                  checked={!value}
-                  onPick={() => onChange(null)}
-                />
-              ) : null}
-              {groups.map(({ group, fonts: listed }) => (
-                <div key={group} className="flex flex-col gap-1">
-                  <h3
-                    className="text-app-small text-lv-text-2 m-0 font-semibold"
-                    id={`${id}-${group}`}
-                  >
-                    {PICKER_GROUP_LABELS[group]}
-                  </h3>
-                  <div
-                    role="group"
-                    aria-labelledby={`${id}-${group}`}
-                    className="flex flex-col gap-1"
-                  >
-                    {listed.map((font) => (
-                      <FontRow
-                        key={font.choice}
-                        name={`${id}-font`}
-                        label={font.label}
-                        stack={font.stack}
-                        sample={shown}
-                        checked={value === font.choice}
-                        unavailable={atCap(font.choice)}
-                        onPick={() => onChange(font.choice)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {groups.length === 0 ? (
-                <p className="text-lv-text-2 m-0" role="status">
-                  No font matches. Try another word or kind.
-                </p>
-              ) : null}
-            </fieldset>
-            {fonts.some((font) => atCap(font.choice)) ? (
-              <p className="text-lv-text-2 text-app-small m-0">
-                Your page uses 20 free fonts, the most a page can. Pick one it
-                already uses, or stop using one first.
-              </p>
-            ) : null}
-          </div>
-        </TabPanel>
-        {onPair ? (
+        <WhileOpen open={open}>
           <TabPanel
             idBase={`${id}-tabs`}
-            value="pairs"
-            hidden={tab !== 'pairs'}
+            value="fonts"
+            hidden={Boolean(onPair) && tab !== 'fonts'}
           >
-            <PairList
-              sample={shown}
-              atCap={(pair) =>
-                atCap(catalogueChoice(pair.heading)) ||
-                atCap(catalogueChoice(pair.text))
-              }
-              onPair={(pair) => {
-                onPair(pair);
-                sheet.current?.close();
-              }}
-            />
+            <div className="flex flex-col gap-3" data-font-picker-fonts>
+              <TextField
+                label="Search fonts"
+                type="search"
+                value={query}
+                autoComplete="off"
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <div
+                role="group"
+                aria-label="Kind of font"
+                className="flex flex-wrap gap-1.5"
+              >
+                {PICKER_CATEGORIES.map((one) => (
+                  <FilterChip
+                    key={one}
+                    pressed={category === one}
+                    onClick={() => setCategory(one)}
+                  >
+                    {PICKER_CATEGORY_LABELS[one]}
+                  </FilterChip>
+                ))}
+              </div>
+              <SelectField
+                label="Letters"
+                value={script}
+                onChange={(event) =>
+                  setScript(event.target.value as PickerScript)
+                }
+              >
+                {PICKER_SCRIPTS.map((one) => (
+                  <option key={one} value={one}>
+                    {PICKER_SCRIPT_LABELS[one]}
+                  </option>
+                ))}
+              </SelectField>
+              <TextField
+                label="Preview with your words"
+                value={words}
+                placeholder={shown}
+                maxLength={60}
+                autoComplete="off"
+                onChange={(event) => setWords(event.target.value)}
+              />
+              <fieldset className="m-0 flex flex-col gap-4 border-0 p-0">
+                <legend className="sr-only">{label}</legend>
+                {emptyLabel ? (
+                  <FontRow
+                    name={`${id}-font`}
+                    label={emptyLabel}
+                    checked={!value}
+                    onPick={() => onChange(null)}
+                  />
+                ) : null}
+                {groups.map(({ group, fonts: listed }) => (
+                  <div key={group} className="flex flex-col gap-1">
+                    <h3
+                      className="text-app-small text-lv-text-2 m-0 font-semibold"
+                      id={`${id}-${group}`}
+                    >
+                      {PICKER_GROUP_LABELS[group]}
+                    </h3>
+                    <div
+                      role="group"
+                      aria-labelledby={`${id}-${group}`}
+                      className="flex flex-col gap-1"
+                    >
+                      {listed.map((font) => (
+                        <FontRow
+                          key={font.choice}
+                          name={`${id}-font`}
+                          label={font.label}
+                          stack={font.stack}
+                          sample={shown}
+                          checked={value === font.choice}
+                          unavailable={atCap(font.choice)}
+                          onPick={() => onChange(font.choice)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {groups.length === 0 ? (
+                  <p className="text-lv-text-2 m-0" role="status">
+                    No font matches. Try another word or kind.
+                  </p>
+                ) : null}
+              </fieldset>
+              {fonts.some((font) => atCap(font.choice)) ? (
+                <p className="text-lv-text-2 text-app-small m-0">
+                  Your page uses 20 free fonts, the most a page can. Pick one it
+                  already uses, or stop using one first.
+                </p>
+              ) : null}
+            </div>
           </TabPanel>
-        ) : null}
+          {onPair ? (
+            <TabPanel
+              idBase={`${id}-tabs`}
+              value="pairs"
+              hidden={tab !== 'pairs'}
+            >
+              <PairList
+                sample={shown}
+                atCap={(pair) =>
+                  atCap(catalogueChoice(pair.heading)) ||
+                  atCap(catalogueChoice(pair.text))
+                }
+                onPair={(pair) => {
+                  onPair(pair);
+                  sheet.current?.close();
+                }}
+              />
+            </TabPanel>
+          ) : null}
+        </WhileOpen>
       </Sheet>
     </>
   );

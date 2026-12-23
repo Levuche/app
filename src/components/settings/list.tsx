@@ -10,8 +10,11 @@ import {
   TrashIcon,
 } from '@/components/app-icons';
 import { buttonClasses } from '@/lib/button';
+import { askedItem } from '@/lib/edit-paths';
 import { listItemSummary, moveItem, openAfterMove } from '@/lib/list-summary';
 import { SettingControl, SettingsFields } from '../settings-fields';
+import { WhileOpen } from '../while-open';
+import { AskedSetting } from './asked';
 import { MoneyControl, MoneyFields } from './money';
 import { describedBy, partIds, type ControlProps } from './parts';
 import { Tip } from '@/components/app-ui/tooltip';
@@ -28,9 +31,10 @@ const tool = buttonClasses('quiet', 'min-h-app-control px-2.5');
  * closes the one open before; the open item has Up, Down, Duplicate and
  * Remove. Items move by dragging the handle too, and a status line says
  * where one went. Add opens the new item with its first box focused.
- * Items are native <details>, so a part picked on the page opens its item
- * (the editor opens closed details around a setting before focusing it);
- * paths stay "links.0.label". Plain items ("tags.2") are one box a line.
+ * An item's settings are drawn only once it's open, so a long list stays
+ * quick to type in; a part picked on the page opens its item (AskedSetting).
+ * Items are native <details>; paths stay "links.0.label". Plain items
+ * ("tags.2") are one box a line.
  */
 export function ListControl({
   field,
@@ -53,6 +57,15 @@ export function ListControl({
   const help = money ? money.help : field.help;
   const full = list.max !== undefined && items.length >= list.max;
   const [open, setOpen] = useState<number | null>(null);
+  // A part picked on the page opens the item its setting is in, in the same
+  // drawing, so the editor finds the setting's box.
+  const asked = useContext(AskedSetting);
+  const [answered, setAnswered] = useState<typeof asked>(null);
+  if (asked !== answered) {
+    setAnswered(asked);
+    const at = list.fields ? askedItem(path, asked?.path, items.length) : null;
+    if (at !== null) setOpen(at);
+  }
   const [said, setSaid] = useState('');
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
@@ -192,12 +205,13 @@ export function ListControl({
             <li
               key={i}
               data-list-item={i}
+              data-setting={`${path}.${i}`}
               className={`relative ${dropHere ? `before:bg-lv-primary before:absolute before:inset-x-0 before:z-10 before:h-1 ${dropHere}` : ''} ${drag?.from === i ? 'opacity-60' : ''}`}
             >
               <details
                 open={isOpen}
                 onToggle={(e) => {
-                  // Opened by the editor for a part picked on the page.
+                  // Opened by the browser itself, as before the script loads.
                   if (e.currentTarget.open && open !== i) setOpen(i);
                 }}
               >
@@ -254,69 +268,71 @@ export function ListControl({
                   />
                 </summary>
                 <div className="flex flex-col gap-3 px-3 pt-1 pb-3">
-                  <div data-item-fields>
-                    <SettingsFields
-                      fields={list.fields}
-                      values={
-                        typeof item === 'object' && item !== null
-                          ? (item as Values)
-                          : {}
-                      }
-                      disabled={disabled}
-                      path={`${path}.${i}.`}
-                      onChange={onItem}
-                    />
-                  </div>
-                  {!disabled ? (
-                    <div
-                      role="group"
-                      aria-label={`${itemLabel} ${i + 1}`}
-                      className="flex flex-wrap gap-1"
-                    >
-                      <Tip label="Up">
-                        <button
-                          type="button"
-                          className={tool}
-                          disabled={i === 0}
-                          aria-label={`Move ${named} ${i + 1} up`}
-                          onClick={() => move(i, i - 1)}
-                        >
-                          <ArrowUpIcon size={18} />
-                        </button>
-                      </Tip>
-                      <Tip label="Down">
-                        <button
-                          type="button"
-                          className={tool}
-                          disabled={i === items.length - 1}
-                          aria-label={`Move ${named} ${i + 1} down`}
-                          onClick={() => move(i, i + 1)}
-                        >
-                          <ArrowDownIcon size={18} />
-                        </button>
-                      </Tip>
-                      <Tip label="Copy">
-                        <button
-                          type="button"
-                          className={tool}
-                          disabled={full}
-                          aria-label={`Copy ${named} ${i + 1}`}
-                          onClick={() => add(structuredClone(item), i + 1)}
-                        >
-                          <CopyIcon size={18} />
-                        </button>
-                      </Tip>
-                      <button
-                        type="button"
-                        className={`${tool} ml-auto`}
-                        aria-label={`Remove ${named} ${i + 1}`}
-                        onClick={() => remove(i)}
-                      >
-                        <TrashIcon size={18} />
-                        Remove
-                      </button>
+                  <WhileOpen open={isOpen}>
+                    <div data-item-fields>
+                      <SettingsFields
+                        fields={list.fields}
+                        values={
+                          typeof item === 'object' && item !== null
+                            ? (item as Values)
+                            : {}
+                        }
+                        disabled={disabled}
+                        path={`${path}.${i}.`}
+                        onChange={onItem}
+                      />
                     </div>
-                  ) : null}
+                    {!disabled ? (
+                      <div
+                        role="group"
+                        aria-label={`${itemLabel} ${i + 1}`}
+                        className="flex flex-wrap gap-1"
+                      >
+                        <Tip label="Up">
+                          <button
+                            type="button"
+                            className={tool}
+                            disabled={i === 0}
+                            aria-label={`Move ${named} ${i + 1} up`}
+                            onClick={() => move(i, i - 1)}
+                          >
+                            <ArrowUpIcon size={18} />
+                          </button>
+                        </Tip>
+                        <Tip label="Down">
+                          <button
+                            type="button"
+                            className={tool}
+                            disabled={i === items.length - 1}
+                            aria-label={`Move ${named} ${i + 1} down`}
+                            onClick={() => move(i, i + 1)}
+                          >
+                            <ArrowDownIcon size={18} />
+                          </button>
+                        </Tip>
+                        <Tip label="Copy">
+                          <button
+                            type="button"
+                            className={tool}
+                            disabled={full}
+                            aria-label={`Copy ${named} ${i + 1}`}
+                            onClick={() => add(structuredClone(item), i + 1)}
+                          >
+                            <CopyIcon size={18} />
+                          </button>
+                        </Tip>
+                        <button
+                          type="button"
+                          className={`${tool} ml-auto`}
+                          aria-label={`Remove ${named} ${i + 1}`}
+                          onClick={() => remove(i)}
+                        >
+                          <TrashIcon size={18} />
+                          Remove
+                        </button>
+                      </div>
+                    ) : null}
+                  </WhileOpen>
                 </div>
               </details>
             </li>
