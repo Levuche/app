@@ -1021,3 +1021,38 @@ binds the queue, the checker must already be running. After that, it
 follows the app: redeploy it after any app release that changes its code.
 A change that also needs a migration, or a new message on the queue, needs
 both sides in step: plan that in its pull request.
+
+## Copy the pictures of pages published before copying
+
+Since #1324 a publish copies each picture from another site, and the live
+page shows the copy. Pages published before that still show the other
+site's address. `PICTURES_FROM_APP_ONLY` on the sites Worker stops live
+pages loading pictures from anywhere but Levuche, so those pages need
+their copies first. A Levuche admin does it by hand, signed in, with
+`POST /api/staff/kept-pictures` on the app, ten sites a call, each call's
+`next` as the following call's `after` until it's null:
+
+1. **Count** (`{}`): how many pictures on other sites each live page
+   shows. Fetches and writes nothing.
+2. **Check** (`{ "check": true }`): fetches each picture and lists in
+   `left`, for each site, those that couldn't be copied, with a `reason`.
+   Writes nothing, to the database or storage. Use it to see beforehand
+   which pages would keep a picture from elsewhere.
+3. **Run** (`{ "run": true }`): copies them and writes each live version
+   over in place, the same version showing the copies. A picture that
+   can't be copied stays on the live page exactly as it was, and is listed
+   in `left` with why. Run it again to try only what is still on another
+   site: a slow host, or a page with more than 40 pictures (`later`).
+4. **Deploy the sites Worker.** Its cache is kept by build, so a page shows
+   its copies from the next deploy.
+5. **Set `PICTURES_FROM_APP_ONLY` to `on`** on the sites Worker, and only
+   once a check lists nothing left, or the owner has accepted what is: a
+   picture still on another site then stops loading on its page.
+
+The reasons: `refused` (its site answered with an error, in `status`),
+`unreachable` (no answer in time, or none at all), `not-a-picture`,
+`too-big` (over 5 MB), `cut-off`, `wrong-type` (a GIF or an SVG: only
+JPEG, PNG and WebP are kept), `too-large` (wider or taller than a kept
+picture may be), `broken`, `full` (the site has no room) and `later`.
+Publish itself is unchanged: there, a picture that can't be copied is
+left out of the live page, and Publish tells the creator.

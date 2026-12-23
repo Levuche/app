@@ -1,6 +1,7 @@
 // Copying the pictures from other sites on pages published before they
 // were copied at publish (POST /api/staff/kept-pictures): a Levuche admin
-// only, and a dry run unless asked. The copying itself is tested in
+// only, and a count unless asked to check or run. The copying and the
+// check themselves are tested in
 // src/lib/kept-pictures.test.ts; a real run isn't made here, since it goes
 // over every live page, other tests' pages included.
 import { randomUUID } from 'node:crypto';
@@ -32,6 +33,9 @@ test('only a Levuche admin may copy the pictures of pages already live', async (
   expect(await member.json()).toEqual({
     error: 'Only a Levuche admin can do this.',
   });
+  // Nor may they check, which fetches every page's pictures.
+  const checking = await page.request.post(ROUTE, { data: { check: true } });
+  expect(checking.status()).toBe(403);
 
   // From another site, even for an admin.
   await signInAs(page, ADMIN);
@@ -53,6 +57,7 @@ test('an admin’s call is a dry run unless asked, a few pages at a time', async
   expect(first.status()).toBe(200);
   const body = await first.json();
   expect(body.run).toBe(false);
+  expect(body.check).toBe(false);
   expect(Array.isArray(body.sites)).toBe(true);
   expect(body.sites.length).toBeLessThanOrEqual(1);
   for (const site of body.sites) {
@@ -62,6 +67,7 @@ test('an admin’s call is a dry run unless asked, a few pages at a time', async
       outside: expect.any(Number),
       kept: 0,
       missed: 0,
+      left: [],
     });
   }
   // The next call goes on after the last page; more than ten at once is
@@ -74,4 +80,15 @@ test('an admin’s call is a dry run unless asked, a few pages at a time', async
     expect(more.sites.length).toBeLessThanOrEqual(10);
     for (const site of more.sites) expect(site.siteId > body.next).toBe(true);
   }
+});
+
+test('an admin asks for a run or a check, never both at once', async ({
+  page,
+}) => {
+  await signInAs(page, ADMIN);
+  const both = await page.request.post(ROUTE, {
+    data: { run: true, check: true, limit: 1 },
+  });
+  expect(both.status()).toBe(400);
+  expect(await both.json()).toEqual({ error: 'Send run or check, not both.' });
 });
