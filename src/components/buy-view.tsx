@@ -14,7 +14,8 @@ import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
-import { type CallView, refIn, timesHref } from '@/lib/selling/times';
+import { type CallView, timesHref } from '@/lib/selling/times';
+import { refIn } from '@/lib/sharing';
 import { TIP_MESSAGE_MAX } from '@/lib/selling/tips';
 
 /** What a buyer can't do, beyond the states every buy page has (#190). */

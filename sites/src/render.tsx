@@ -39,6 +39,7 @@ import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
 import {
   levucheLink,
+  refIn,
   SHARE_PICTURE,
   shareText,
   tagOutboundLinks,
@@ -50,7 +51,6 @@ import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
 import { timeLeft } from '../../src/lib/preview-link.ts';
 import type { InApp, Missing, PageLook, PreviewBadge, Renderer } from './serve';
-import { refIn } from '../../src/lib/selling/times';
 import { withRef } from './owner-affiliates';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';

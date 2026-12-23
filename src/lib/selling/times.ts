@@ -168,10 +168,6 @@ export function timesHref(action: string, choice: TimesChoice): string {
   return `${action}${action.includes('?') ? '&' : '?'}${text}`;
 }
 
-/** The affiliate's code on a buy page's own address (app#1024), if any. */
-export const refIn = (action: string): string | undefined =>
-  new URLSearchParams(action.split('?')[1] ?? '').get('ref') ?? undefined;
-
 /**
  * A start from the address or the form, as Buildbase writes it, or null
  * when it isn't a full moment in UTC. Whether it's free is Buildbase's to
