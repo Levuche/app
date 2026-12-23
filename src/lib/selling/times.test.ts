@@ -12,10 +12,10 @@ import {
   readSlot,
   startOfDate,
   timesAround,
-  refIn,
   timesHref,
   timesRange,
 } from './times.ts';
+import { refIn } from '../sharing.ts';
 
 const NOW = Date.parse('2027-03-10T20:00:00Z');
 
