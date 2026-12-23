@@ -439,6 +439,20 @@ checkout opens `selling-tax`. The guide says only what the app's own words
 say (`selling-copy.ts`): no fee or price number, no payout date, and none
 of the words selling copy bans; the same test checks that. A new guide
 also joins `GUIDES` in `e2e/help.spec.ts`, in the Help screen's order.
+A new guide is also published outside the app the moment it merges: the
+deploy copies it into Buildbase Docs as a published doc (dev on a merge
+into `dev`, production on the release to `main` when production's copy is
+set to write; see "On levuche.com too" below). So its words are public
+with the release, read on a screen or not. Say so in the pull request, and
+never write that levuche.com's docs have no page for it: `guides/selling`
+was created in the dev docs by the merge of app#1360, whose description
+said the opposite (Dec 2026). Production's copy does write: the release
+of 22 Dec 2026 published `guides/selling` there. But a later change to a
+guide does not follow: the copy only updates docs tagged `synced`, the
+docs it made read back with no tags, and every deploy since 7 Dec 2026 has
+skipped each existing guide as "written by hand" (cause not found yet).
+Until that is fixed, a guide's words on levuche.com are the ones it was
+first published with.
 
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
@@ -2977,6 +2991,18 @@ counts and size buckets only, never page text, links, names or emails.
   in the file's top comment (Start selling step titles; Needs a fix for
   selling-off, holder-missing, sell-kind; payouts paused; can't check).
   Change it there when the owner answers.
+- Seen on the live selling screens (23 Dec 2026), and why the words are
+  as they are:
+  - A product's files list (Buildbase's `SellerFiles`) is the page's
+    whole file library, so one product lists another's file; only a
+    release is the product's own (`seriesFor`). The app can't filter that
+    list, so `productsTable.sheet.filesLead` and the Selling guide say it.
+  - The first product step is done only by a product on sale (published
+    or unlisted), so a page with drafts still reads "Add your first
+    product". Its body says a draft doesn't count; the title is one of
+    the owner's to change.
+  - A table's search hint must show whole in the search box: keep it no
+    longer than the products hint (the test checks the orders hint).
 
 ## @levuche/ui 0.12.0: what changed for the app
 

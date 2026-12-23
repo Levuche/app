@@ -209,3 +209,30 @@ test('a free claim is counted as people who claimed (#365)', () => {
     '3 people claimed'
   );
 });
+
+test('a table’s search hint is short enough to show whole in its box', () => {
+  // Seen on the live Orders tab: a longer hint was cut off in the box. The
+  // products hint is the longest one seen to fit.
+  const longest = CREATOR_SELLING_WORDS.productsTable.searchHint.length;
+  assert.ok(
+    CREATOR_SELLING_WORDS.ordersTable.searchHint.length <= longest,
+    CREATOR_SELLING_WORDS.ordersTable.searchHint
+  );
+});
+
+test('the first product step says a draft doesn’t count', () => {
+  // The step counts published and unlisted products only. Seen on live: a
+  // page with two drafts was told to add its first product, with nothing
+  // saying why. The title is the owner's to change (see selling-copy.ts).
+  const step = CREATOR_SELLING_WORDS.startSelling.steps.firstProduct;
+  assert.match(step.body, /put it on sale/);
+  assert.match(step.body, /draft doesn’t count/i);
+});
+
+test('a product’s files say the list is the page’s and a release is the product’s', () => {
+  // Seen on live: each of two products listed both products' files, since
+  // the files are the page's. Only a product's releases reach its buyers.
+  const lead = CREATOR_SELLING_WORDS.productsTable.sheet.filesLead;
+  assert.match(lead, /every file uploaded for your page/);
+  assert.match(lead, /only the files in its releases/);
+});

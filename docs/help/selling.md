@@ -17,7 +17,8 @@ selling is under **Selling** in your page's menu.
    and come back.
 4. **Add your Terms, Refund and Privacy policies.** Buyers read these
    before they pay. See [Policies](policies.md).
-5. **Add your first product.**
+5. **Add your first product.** The step is done once a product is on
+   sale. A draft doesn't count yet.
 
 Only the page's owner can agree to the Seller terms and set up payments.
 A screen that needs a page that sells says what's left until then, with
@@ -52,6 +53,10 @@ Save the product first, then add its files in the same sheet. Upload the
 files, then publish them. Buyers get the files you publish on their order
 page, and every later version you publish too. A file you just uploaded
 shows once it has been checked; the screen looks again by itself.
+
+The list of files holds every file uploaded for your page, so a product
+can list another product's file. Buyers of a product get only the files
+in its own releases.
 
 ## Put a product on sale on your page
 
