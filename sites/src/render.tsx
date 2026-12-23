@@ -39,6 +39,7 @@ import { isSafeHref } from '@levuche/ui';
 import { SharePicture } from '../../src/components/share-picture';
 import {
   levucheLink,
+  refIn,
   SHARE_PICTURE,
   searchTitle,
   shareText,
@@ -51,6 +52,7 @@ import faviconSvg from '../../public/favicon.svg';
 import appleTouchIcon from '../../public/apple-touch-icon.png';
 import { timeLeft } from '../../src/lib/preview-link.ts';
 import type { InApp, Missing, PageLook, PreviewBadge, Renderer } from './serve';
+import { withRef } from './owner-affiliates';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
 import { creatorJsonLd } from './structured-data';
@@ -759,9 +761,11 @@ export const render: Renderer = {
       return linked.find((one) => one.kind === kind)?.href;
     };
     const origin = new URL(site.base).origin;
+    const buyAddress = view.action.split('?')[0];
     return document({
       title: `${view.title} | ${siteName}`,
-      url: `${origin}${view.action}`,
+      // Without an affiliate's code: never in the page's own address.
+      url: `${origin}${buyAddress}`,
       noindex: true,
       inApp,
       design,
@@ -789,7 +793,7 @@ export const render: Renderer = {
           shippingHref={policyHref('shipping')}
           call={view.call}
           news={view.news}
-          home={`${site.base}/`}
+          home={withRef(`${site.base}/`, refIn(view.action) ?? null)}
           theme={designTheme(design)}
           footer={
             <SiteFooter
@@ -799,7 +803,7 @@ export const render: Renderer = {
               report={reportUrl(
                 app,
                 site.handle,
-                view.action.replace(/^\/+/, '')
+                buyAddress.replace(/^\/+/, '')
               )}
               handle={site.handle}
               website={website}

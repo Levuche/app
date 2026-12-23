@@ -93,6 +93,7 @@ import {
   type BuyView,
   versionSales,
 } from './buy.ts';
+import { carryRef, visitRef } from './owner-affiliates.ts';
 
 export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   DB: D1Database;
@@ -1542,23 +1543,29 @@ export async function serve(
   // copy whose links to Levuche carry the ad's tags: drawn from the kept
   // copy for this visitor alone, never kept and never answered with a 304.
   const carried = carriedAdTags(env.AD_TAGS_SITES, site.handle, url);
-  const carry = (body: string) =>
-    carried
+  // A visit through a page's own affiliate (`?ref=`, app#1024) gets the same:
+  // the code on this site's own links, up to the buy page.
+  const ref = visitRef(env, url);
+  const forVisitor = carried !== null || ref !== null;
+  const carry = (body: string) => {
+    const tagged = carried
       ? carryAdTags(body, {
           tags: carried,
           hosts: levucheHosts(app, website),
           path: site.path,
         })
       : body;
+    return ref ? carryRef(tagged, ref, site.base) : tagged;
+  };
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
   const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
-    'Cache-Control': carried
+    'Cache-Control': forVisitor
       ? 'private, no-store'
       : states.length
         ? 'private, max-age=0, must-revalidate'
         : 'public, max-age=0, must-revalidate',
-    ...(carried ? {} : { ETag: etag }),
+    ...(forVisitor ? {} : { ETag: etag }),
     Vary: states.length ? 'User-Agent, Cookie' : 'User-Agent',
   });
 
@@ -1591,7 +1598,7 @@ export async function serve(
   const fresh = sentForm !== null;
 
   // The browser's copy of this version is still good: a view all the same.
-  if (!fresh && !carried && request.headers.get('If-None-Match') === etag) {
+  if (!fresh && !forVisitor && request.headers.get('If-None-Match') === etag) {
     if (counted) record(env.PAGE_STATS, 'view', request, visit);
     return new Response(null, { status: 304, headers: pageHeaders });
   }

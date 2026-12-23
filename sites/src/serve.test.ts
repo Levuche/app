@@ -2506,6 +2506,11 @@ function standInBuildbase() {
     exchange: 200,
     /** What reading the item answers, in turn; then 200 for good. */
     itemStatuses: [] as number[],
+    /** What an affiliate's click answers (app#1024): made up. */
+    click: (): { status: number; body: unknown } => ({
+      status: 200,
+      body: { token: 'signed-click', code: 'FAN10' },
+    }),
     checkout: (): { status: number; body: unknown } => ({
       status: 200,
       body: {
@@ -2573,6 +2578,10 @@ function standInBuildbase() {
           },
         ],
       });
+    if (url.pathname === '/api/v1/server/commerce/guest/referrals/click') {
+      const answer = now.click();
+      return json(answer.status, answer.body);
+    }
     if (
       url.pathname === `/api/v1/server/commerce/guest/items/${ITEM_ID}/checkout`
     ) {
@@ -3053,6 +3062,106 @@ test('Buildbase failing: the buy page says busy, retries a lost session once, an
     forgetBuyReads();
     await killSwitch(false);
   }
+});
+
+test("a page's affiliate link reaches checkout, and never costs a sale (app#1024)", async () => {
+  const { blockId } = await sellingSite('fanlink');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  const on: SitesEnv = { ...buyEnv(), OWNER_AFFILIATES: 'on' };
+  const home = 'https://fanlink.levuche.page/';
+  const at = `${home}buy/${blockId}`;
+  const details = { name: 'Asha', email: 'asha@example.com' };
+  const pressed = (address: string, worker: SitesEnv) =>
+    press(address, details, undefined, 'US', '203.0.113.9', worker);
+  const clicks = () =>
+    bb.calls.filter((one) => one.path.endsWith('/referrals/click'));
+  const lastCheckout = () =>
+    bb.checkouts().at(-1)!.body as { referral?: string; cancelUrl: string };
+  try {
+    // The buy page keeps the code on its form's own address, upper case.
+    const view = await buyView(
+      await serve(buyer(`${at}?ref=fan10`), on, renderer)
+    );
+    assert.equal(view.action, `/buy/${blockId}?ref=FAN10`);
+    assert.equal(clicks().length, 0);
+
+    // The press records the click with the buyer's own address, and the
+    // signed referral goes with the checkout.
+    const sent = await pressed(`${at}?ref=FAN10`, on);
+    assert.equal(sent.status, 303);
+    assert.deepEqual(clicks()[0].body, {
+      code: 'FAN10',
+      buyerIp: '203.0.113.9',
+    });
+    assert.equal(clicks()[0].auth, 'Bearer org1:secret');
+    assert.equal(lastCheckout().referral, 'signed-click');
+    assert.equal(lastCheckout().cancelUrl, `${at}?ref=FAN10`);
+
+    // A code nobody has, too many clicks, Buildbase down or an answer that
+    // makes no sense: the sale goes on, with no referral.
+    for (const click of [
+      () => ({ status: 404, body: { code: 'AFFILIATE_NOT_FOUND' } }),
+      () => ({ status: 429, body: { code: 'RATE_LIMITED' } }),
+      () => ({ status: 500, body: null }),
+      () => ({ status: 200, body: { token: 7 } }),
+      () => {
+        throw new TypeError('fetch failed');
+      },
+    ]) {
+      bb.now.click = click;
+      const sold = await pressed(`${at}?ref=FAN10`, on);
+      assert.equal(sold.status, 303);
+      assert.equal(lastCheckout().referral, undefined);
+    }
+
+    // A code that can't be one is never sent, and neither is any code while
+    // the switch is off.
+    const before = clicks().length;
+    assert.equal((await pressed(`${at}?ref=a%20b%3Cc`, on)).status, 303);
+    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal((await pressed(`${at}?ref=FAN10`, buyEnv())).status, 303);
+    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal(clicks().length, before);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test("an affiliate's visit gets its own copy of a page, never kept (app#1024)", async () => {
+  await liveSite('ws-fanpage', 'fanpage');
+  const cache = memoryCache();
+  const on: SitesEnv = { ...env, OWNER_AFFILIATES: 'on' };
+  const links: Renderer = {
+    ...renderer,
+    page: async () =>
+      '<html><a href="/buy/b1">Buy</a><a href="https://other.example/">Out</a></html>',
+  };
+  const at = (address: string, worker = on) =>
+    serve(
+      visitor(address, { headers: { 'User-Agent': IPHONE } }),
+      worker,
+      links,
+      cache
+    );
+
+  const plain = await at('https://fanpage.levuche.page/');
+  assert.ok(plain.headers.get('ETag'));
+  const fan = await at('https://fanpage.levuche.page/?ref=fan10');
+  assert.equal(fan.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(fan.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(fan.headers.get('ETag'), null);
+  const html = await fan.text();
+  assert.match(html, /href="\/buy\/b1\?ref=FAN10"/);
+  assert.match(html, /href="https:\/\/other\.example\/"/);
+
+  // The next visitor's copy is clean, and off is as before.
+  const next = await at('https://fanpage.levuche.page/');
+  assert.doesNotMatch(await next.text(), /[?&;]ref=/);
+  const off = await at('https://fanpage.levuche.page/?ref=fan10', env);
+  assert.ok(off.headers.get('ETag'));
+  assert.doesNotMatch(await off.text(), /[?&;]ref=/);
 });
 
 test('a product in a list sells like a featured product: buy link, page and checkout', async () => {

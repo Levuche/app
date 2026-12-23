@@ -132,11 +132,14 @@ import { countryName } from '../../src/lib/stats-words.ts';
 import type { RateLimit } from './forms.ts';
 import type { Located } from './locate.ts';
 import { withoutQueries } from './log.ts';
+import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
 export interface BuyEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
+  /** "on" where a page's own affiliates are switched on (app#1018). */
+  OWNER_AFFILIATES?: string;
   /**
    * The org key (`<orgId>:<secret>`), a Worker secret: it reads items and
    * starts guest checkouts, so its API role creates marketplace_orders.
@@ -573,10 +576,15 @@ export async function serveBuy({
   ]);
   const sale = sales.get(blockId) ?? null;
   const shows = sectionShows(section.props);
-  const action = buyPath(site.base, blockId);
+  const path = buyPath(site.base, blockId);
+  // The affiliate whose link brought this buyer (app#1024): it stays on the
+  // form's own address, so a press, a mistake drawn again and a cancelled
+  // payment all keep it.
+  const ref = visitRef(env, url);
+  const action = withRef(path, ref);
   // The order page (#191), on the address the buyer is on: the same as the
   // site's base, but for the local and test servers' plain http.
-  const orderPath = `${action.slice(0, -`/buy/${blockId}`.length)}/order`;
+  const orderPath = `${path.slice(0, -`/buy/${blockId}`.length)}/order`;
   const home = snapshot.pages.find((one) => one.path === '');
   // The page's name, as its tab and share card have it: the seller's name
   // when Buildbase's item has none, and the product's when the section
@@ -820,7 +828,7 @@ export async function serveBuy({
   const form = await readForm(request);
   if (!form) return { kind: 'refused', status: 400 };
   const claim = isClaim(sale);
-  const claimed = `${url.origin}${action}?claimed=1`;
+  const claimed = `${url.origin}${path}?claimed=1`;
   // A bot filled the field no person sees (#343 decision 8): it reads as
   // done, and nothing is counted, kept or sent to Buildbase.
   if (claim && honeypotFilled(form)) return { kind: 'pay', location: claimed };
@@ -992,6 +1000,10 @@ export async function serveBuy({
       });
   }
 
+  // Only now, with everything else passed, the affiliate's click: a wrong
+  // code, or no answer, sells without one. A free claim earns nothing.
+  const referral = ref && !claim ? await referralFor(key, ref, ip) : null;
+
   let answer: Response;
   try {
     answer = await fetch(
@@ -1022,6 +1034,7 @@ export async function serveBuy({
           buyerCountry: ordered?.country ?? buyerCountry,
           buyerIp: ip,
           ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
+          ...(referral ? { referral } : {}),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }

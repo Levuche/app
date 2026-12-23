@@ -13,9 +13,10 @@ import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
-import { SEEN_PRICE, type ShipView } from '@/lib/selling/ship-buy';
+import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, timesHref } from '@/lib/selling/times';
+import { refIn } from '@/lib/sharing';
 import { TIP_MESSAGE_MAX } from '@/lib/selling/tips';
 
 /** What a buyer can't do, beyond the states every buy page has (#190). */
@@ -223,7 +224,7 @@ export function BuyView({
                 call
                   ? timesHref(action, { tz: call.zone })
                   : ship?.seen
-                    ? `${action}?${SEEN_PRICE}=${ship.seen}`
+                    ? seenHref(action, ship.seen)
                     : action
               }
               axes={ship?.axes}
@@ -356,6 +357,7 @@ function PickTime({
 }) {
   const tz = call.zone;
   const { from } = pick;
+  const ref = refIn(action);
   const at = (choice: { from?: string; day?: string; slot?: string }) =>
     timesHref(action, { tz, ...choice });
   return (
@@ -391,7 +393,9 @@ function PickTime({
         dayHref={(day) => at({ from, day })}
         slotHref={(slot) => at({ slot })}
         zoneAction={action}
-        zoneFields={{ from }}
+        // A form that asks drops its address's own query, so an affiliate's
+        // code (app#1024) goes along as a field.
+        zoneFields={{ from, ...(ref ? { ref } : {}) }}
         earlierHref={pick.earlier ? at({ from: pick.earlier }) : undefined}
         laterHref={pick.later ? at({ from: pick.later }) : undefined}
       />

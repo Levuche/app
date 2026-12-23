@@ -15,6 +15,7 @@ import {
   timesHref,
   timesRange,
 } from './times.ts';
+import { refIn } from '../sharing.ts';
 
 const NOW = Date.parse('2027-03-10T20:00:00Z');
 
@@ -160,5 +161,15 @@ test('the buyer reads the creator’s cancel and move rules', () => {
   assert.equal(
     rules({ cancel: null, move: null }, 'Sam', false),
     'Need to cancel or move it? Ask Sam.'
+  );
+});
+
+test('an affiliate’s code on the buy page’s address stays through the times (app#1024)', () => {
+  const action = '/buy/b1?ref=FAN10';
+  assert.equal(refIn(action), 'FAN10');
+  assert.equal(refIn('/buy/b1'), undefined);
+  assert.equal(
+    timesHref(action, { day: '2026-12-24' }),
+    '/buy/b1?ref=FAN10&day=2026-12-24'
   );
 });

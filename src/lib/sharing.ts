@@ -96,6 +96,10 @@ export function refCode(value: string): string | null {
   return /^[A-Z0-9_-]{3,32}$/.test(code) ? code : null;
 }
 
+/** The affiliate's code on a buy page's own address (app#1024), if any. */
+export const refIn = (action: string): string | undefined =>
+  new URLSearchParams(action.split('?')[1] ?? '').get('ref') ?? undefined;
+
 /**
  * Whether a link's `sponsored` setting says it is paid for. It is a choice
  * since @levuche/ui 0.17.0: `false`, `true` ("Ad"), `'affiliate'` or
