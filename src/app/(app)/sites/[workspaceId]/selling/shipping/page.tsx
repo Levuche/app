@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { emailFirst } from '@/lib/guest';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
@@ -32,7 +33,8 @@ export default async function SellingShipping({ params }: Props) {
     <SellingFrame tab="shipping" wide={false}>
       <ShippingRates
         workspaceId={workspaceId}
-        canManage={access.allows('sell')}
+        // A guest gives an email first, as on Products (#1275).
+        canManage={access.allows('sell') && !emailFirst(access, 'sell')}
       />
     </SellingFrame>
   );
