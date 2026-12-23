@@ -389,6 +389,15 @@ Page views and clicks also go to Analytics Engine
   creator's colours: the creator's own small links, copyright line and
   credits when they wrote some, the creator's own policy links, then
   Levuche's in small print ([Policies](#policies)).
+- **Built-in words (#1335).** `CreatorPage` takes `words`, ui's word set in
+  the page's language: `wordsForPage` (`src/lib/page-words.ts`) on a server
+  and in this Worker, `usePageLanguageWords` in the editor and the small
+  previews, which download only that language. Lines the app writes itself
+  (the line under a form, "Back to top", the badge, "Open in your browser")
+  are in `src/lib/visitor-words.ts`, in the same languages. English, and any
+  language ui has no set for, draws as before. Still English on every page:
+  the buy and order pages, a sale card's price words, and the pages for an
+  address with nothing to show.
 - **States.** A handle nobody has says it's free, with the same intro as
   `levuche.page` and Make it yours, which opens the app with the name
   filled in. A name kept for Levuche, or an address no handle
@@ -489,6 +498,22 @@ and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
 
+### Emails from the seller (#279)
+
+With `BUYER_EMAILS` set to `on` (a plain variable, in the app and the sites
+Worker), the buy page asks "Email me news from [seller]. I can stop it any
+time." with a box that starts empty and never holds the sale back. A tick is
+kept once Buildbase started the checkout, as a `seller-news` row in
+`buyer_consents`: the order, the section and the version of the words
+(`NEWS_WORDING_VERSION`), never the buyer's name or email. A yes that can't
+be kept never stops the sale and counts as a no. Only a buyer with that row
+may ever be emailed by the seller; buyers from before the box may not.
+
+A free claim never shows the box: nothing proves the email typed there is
+the claimer's. The code is `src/lib/selling/buyer-news.ts`; the words are
+`BUYER_SELLING_WORDS.checkout.news`. Anywhere it's unset, nothing is asked
+and a tick posted anyway is ignored.
+
 ### Free claims (#365)
 
 A free product is its own Buildbase item type, `free-download` (the
@@ -551,6 +576,8 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
+- Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
+  ([below](#emails-from-the-seller-279)). Set it in the app Worker too.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.
@@ -596,6 +623,52 @@ once only for a `free` price (and a coupon of 100%), not for pay what you
 want at 0, so `priceTerms` keeps refusing a minimum of 0 until that is
 checked on dev (#342 2.c).
 
+### Calls and sessions
+
+A Booking section (ui's `booking-card`) is a free card with a link of the
+creator's own, and sells once its creator picks a call (#369): a `call`
+item, which Buildbase books by time (`checkoutMode: booking`).
+`LINK_OR_SELL_BLOCKS` in `src/lib/blocks.ts` names it, and `sellsHere(block)`
+is the one check for "this section sells": use it wherever a section, not
+only its type, is at hand. Without a call nothing about selling is read or
+asked (rule 14), and it draws, saves and publishes as it always did.
+
+With one, its price and length come from the product and its press goes to
+`<page>/buy/<section id>`; its own price, length and booking page stay saved
+but don't show (`panelSettings`), so taking the call off brings them back.
+The length is part of the Put on sale press (`sale_confirmations.minutes`,
+migration 0062): a new length makes the press stale, says so
+(`length-changed`), and the live page shows the length that was confirmed.
+`src/lib/selling/calls.ts` reads the item's calendar (`readCallTimes`: zone,
+slot, seats and the buyer's cancel and move rules) and holds the hours and
+rules a new call starts with (`newCallTimes`). The creator picks the time
+zone themselves; the browser's is only named beside a button.
+
+A call may be free. Two gates are its own: `sell-kind` refuses anything but a
+call on a Booking section (and a call on any other), and `call-place` holds
+back one whose product has no meeting link or place, which a buyer sees only
+after booking.
+
+Its buy page (#370) first shows the free times, then the usual form for the
+time picked. The page runs no script, so every choice is a link or a plain
+form: `?day=`, `?slot=` (a start in UTC), `?from=` (the first of the 14 days
+shown) and `?tz=`. Times show in the zone chosen, else the buyer's
+(`cf.timezone`), else the creator's, with the creator's beside each when
+their clocks differ. `src/lib/selling/times.ts` reads those (nothing in the
+address is trusted: a zone, date or time that isn't one falls back) and
+`callPages` in `sites/src/buy.ts` puts the page together. Free times come
+from Buildbase (`items.slots.list`), kept at most 30 seconds; when the next
+two weeks have none the page opens on the first date that does, and with
+none in about two months it says there are no free times.
+
+The press reads the times again and starts a checkout (`slotStart`) only for
+one still free, with room for the places asked in a group session. Buildbase
+holds it while the buyer pays. A time that went meanwhile, before or at
+Buildbase's hold, brings the times back with a line saying so, never a
+reason. The checkout's return addresses keep the zone. A free call has no
+payment and lands straight on its order page, whatever
+`FREE_CLAIM_DELIVERY` says, since its time is there.
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `<page>/order` with the order and
@@ -610,6 +683,30 @@ come only from the order page or a receipt link, at most 20 a minute per
 visitor. A refund, a dispute or a payment that never finished is said in
 words. It is served even while the page is paused, and
 never kept, listed or sent on as a referrer.
+
+A call's order shows its booking too (#371): when, in the zone from the
+link (`?tz=`) or else the creator's, with the creator's time beside it, how
+long, where to join and an entry for the buyer's own calendar. What the
+buyer may do now is Buildbase's answer (`actions` on
+`storefront.orders.booking.list`), never worked out here.
+`<page>/order/move` lists the free times and asks before it moves;
+`<page>/order/cancel` says what comes back before it cancels. Both post a
+plain form that only this page may send, counted per visitor, and nothing
+about money is read from it: Buildbase refunds by the creator's rule. A
+refusal (too late, moved too often, already started) is said on the order
+page in plain words with who to ask. `src/lib/selling/booking.ts` has the
+words' codes; the reads are in `sites/src/order.ts`.
+
+The creator sees booked calls in Selling > Bookings (#372): Buildbase's own
+`SellerBookings`, with a line over it when a booking took a time already
+full. Under it they can make a private address,
+`<app>/api/calendar/<code>/bookings.ics`, for their own calendar app
+(`src/lib/selling/booking-feed.ts`, table `booking_feeds`). One works at a
+time, a new one ends the last, and it says only when, what and a first name.
+It is read from Buildbase each time with the org key, whose role must read
+`marketplace_orders`: Buildbase's list has no seller filter, so it's asked
+for each call the page has put on sale and every answer's seller is checked.
+When Buildbase can't be read it answers 503, so a calendar keeps what it has.
 
 For receipts to be sent, the org's **Order page** setting in Buildbase's
 console (Billing, Selling, Settings, "Your terms and policies") must name

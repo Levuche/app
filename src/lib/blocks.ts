@@ -54,6 +54,7 @@ import { detailsKindOf } from './legal.ts';
 import { ownFontStackName } from './own-font-refs.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
+import { BOOKING_CARD } from './selling/calls.ts';
 import {
   hasProductSetting,
   linksToProduct,
@@ -213,6 +214,34 @@ export const isSellingBlock = (type: string): type is SellingBlockType =>
   (SELLING_BLOCKS as readonly string[]).includes(type);
 
 /**
+ * The sections that are a plain, free section with a link, and sell once
+ * the creator picks a product (#369): the Booking section, whose product is
+ * a call. Unlike SELLING_BLOCKS they are offered on every page, and with no
+ * product they draw, save and publish as they always did.
+ */
+export const LINK_OR_SELL_BLOCKS = [BOOKING_CARD] as const;
+
+/** Every section a product can be picked for. */
+export type ProductBlockType =
+  SellingBlockType | (typeof LINK_OR_SELL_BLOCKS)[number];
+
+/** Whether a product can be picked for this type of section. */
+export const takesProduct = (type: string): type is ProductBlockType =>
+  isSellingBlock(type) ||
+  (LINK_OR_SELL_BLOCKS as readonly string[]).includes(type);
+
+/**
+ * Whether a saved section sells: a selling section always, and a Booking
+ * section once it has a product.
+ */
+export const sellsHere = (block: { type: string; props?: unknown }): boolean =>
+  isSellingBlock(block.type) ||
+  (takesProduct(block.type) &&
+    isRecord(block.props) &&
+    block.props.sell !== undefined &&
+    block.props.sell !== null);
+
+/**
  * A selling section's settings that come with the product, not typed: its
  * price (rule 2: the price shown is the product's), an old price and its
  * saving line, and a checkout on another site (creator pages sell their
@@ -228,6 +257,24 @@ export const PRODUCT_SETTINGS: readonly string[] = [
   'sponsored',
   'nofollow',
 ];
+
+/**
+ * A section's settings as its panel shows them: a Booking section that has
+ * a product leaves out its own price, length and booking page (#369), which
+ * the product brings. They stay saved, and come back if the product is
+ * taken off.
+ */
+export function panelSettings(
+  settings: readonly SettingField[],
+  block: { type: string; props?: unknown }
+): SettingField[] {
+  return settings.filter(
+    (field) =>
+      isSellingBlock(block.type) ||
+      !sellsHere(block) ||
+      !(PRODUCT_SETTINGS.includes(field.name) || field.name === 'duration')
+  );
+}
 
 /**
  * The settings the app owns in a block that can sell: the `sell` ref the
@@ -1293,7 +1340,12 @@ function addresses(
  * quietly leave them out). Empty when the block is ready.
  */
 export function blockProblems(type: string, props: unknown): string[] {
-  const panel = blockPanel(type);
+  const whole = blockPanel(type);
+  // What a product brings isn't checked as typed (#369).
+  const panel = whole && {
+    ...whole,
+    settings: panelSettings(whole.settings, { type, props }),
+  };
   if (!panel) return ['Levuche doesn’t know this section. Remove it.'];
   const value = withStoresFromLinks(type, isRecord(props) ? props : {});
   const problems: string[] = [];
@@ -1553,7 +1605,9 @@ export function settingsProblems(
     // anything else that puts a section on sale never comes from an agent.
     if (
       (APP_OWNED_SETTINGS as readonly string[]).includes(name) ||
-      (isSellingBlock(type) && PRODUCT_SETTINGS.includes(name))
+      (sellsHere({ type, props: current }) &&
+        (PRODUCT_SETTINGS.includes(name) ||
+          (type === BOOKING_CARD && name === 'duration')))
     ) {
       problems.push(CREATOR_SELLING_WORDS.agent.creatorsSetting(name));
       continue;

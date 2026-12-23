@@ -31,6 +31,9 @@ const json = { 'Content-Type': 'application/json' };
 const ui = {
   messages: {
     users: { invitations: { title: 'Invitations' } },
+    // Selling > Bookings (#372): the button reads "Cancel booking", so its
+    // name says those words too, for people who speak to press it.
+    bookings: { seller: { cancelOne: 'Cancel booking: {name}' } },
     // Settings > Selling spoke of "This app" (app#817).
     selling: {
       tax: {

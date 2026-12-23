@@ -32,9 +32,9 @@ that email.
 ## If you already have an account
 
 If your email already has a Levuche account, choose **Sign in and keep this
-page** and sign in with it. Your page moves into your account, with its
-address, sections and pictures, and opens on **Publish**. Sign in within 30
-minutes of choosing the button.
+page** and sign in with it; the email is already filled in. Your page moves
+into your account, with its address, sections and pictures, and opens on
+**Publish**. Sign in within 30 minutes of choosing the button.
 
 ## Things to know
 
@@ -45,6 +45,9 @@ minutes of choosing the button.
   again for anyone.
 - **Nothing goes online until you buy.** You can design as much as you
   like as a guest; publishing comes after you add your email and buy.
+- **Selling waits for your email too.** You can look around **Selling**,
+  but your seller details and what's on sale can be changed only after you
+  add your email.
 
 ## If something goes wrong
 

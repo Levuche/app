@@ -221,9 +221,13 @@ test('a viewer looks, without going back; someone off the page sees nothing', as
   // (src/lib/read-session.ts), which cut the second address below off on
   // a phone. Don't wait for the screen first: this is what catches it.
   await signInAs(page, stranger);
-  expect((await page.goto(`${APP}/sites/${id}/view`))?.status()).toBe(404);
-  expect((await page.goto(`${APP}/view/${id}/draft`))?.status()).toBe(404);
-  expect((await page.goto(`${APP}/view/${id}/1`))?.status()).toBe(404);
+  for (const path of [`sites/${id}/view`, `view/${id}/draft`, `view/${id}/1`]) {
+    expect((await page.goto(`${APP}/${path}`))?.status(), path).toBe(404);
+    // Leave the app before the next: a page still open can move by itself
+    // once Buildbase answers, which aborted the next page.goto, as in
+    // report.spec.ts's signInAs.
+    await page.goto('about:blank');
+  }
 });
 
 test('a version past the last ten stays listed, but its pictures are cleared', async ({

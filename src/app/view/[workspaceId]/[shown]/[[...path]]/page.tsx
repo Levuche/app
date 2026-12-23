@@ -5,12 +5,13 @@ import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { PolicyView } from '@/components/policy-view';
 import { SiteFooter } from '@/components/site-footer';
-import { isSellingBlock } from '@/lib/blocks';
+import { sellsHere } from '@/lib/blocks';
 import { siteStore } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
 import { pageTheme } from '@/lib/page-fonts';
+import { wordsForPage } from '@/lib/page-words';
 import { readShown, viewFramePath } from '@/lib/page-view';
 import {
   formPrivacyLink,
@@ -62,6 +63,8 @@ export default async function ViewFrame({ params }: Props) {
       ? await newestPolicies(db, site.id)
       : await pinnedPolicies(db, site.id, version);
   const page = snapshot.pages.find((one) => one.path === at);
+  const design = readDesign(snapshot.theme);
+  const words = await wordsForPage(design);
 
   if (!page) {
     const policy = at && policies.find((one) => one.slug === at);
@@ -72,7 +75,8 @@ export default async function ViewFrame({ params }: Props) {
         <ScrollTogether />
         <PolicyView
           policy={policy}
-          theme={designTheme(readDesign(snapshot.theme))}
+          theme={designTheme(design)}
+          words={words}
           pageName={
             home ? shareText(home, site.handle).title : siteAddress(site.handle)
           }
@@ -93,7 +97,7 @@ export default async function ViewFrame({ params }: Props) {
   // draft's at the live version's, the rest "Not on sale yet", as on
   // Publish (#1280). Read only for a page that has one.
   const pricedBy = version ?? site.liveVersion;
-  const sells = page.blocks.some((block) => isSellingBlock(block.type));
+  const sells = page.blocks.some((block) => sellsHere(block));
   const sales =
     sells && pricedBy !== null
       ? previewSales(
@@ -126,7 +130,8 @@ export default async function ViewFrame({ params }: Props) {
         frame={page.frame}
         // The creator's own arrangement on each screen, as live.
         layouts={page.layouts as PageLayouts}
-        theme={pageTheme(readDesign(snapshot.theme), page.blocks)}
+        theme={pageTheme(design, page.blocks)}
+        words={words}
         footer={
           <SiteFooter legal={snapshot.legal} policies={policies} base={base} />
         }

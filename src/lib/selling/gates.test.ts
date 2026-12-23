@@ -71,7 +71,7 @@ test('every check clear: one row on sale, nothing held back', () => {
     {
       blockId: 'b1',
       section: check.sales[0].section,
-      product: 'Made-up guide',
+      product: 'Made-up call',
       price: formatPrice({ amount: MADE_UP_AMOUNT, currency: 'usd' }),
       amount: MADE_UP_AMOUNT,
       currency: 'usd',
