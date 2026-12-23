@@ -19,7 +19,8 @@
 import { formatPrice } from '../billing.ts';
 import { callMinutes, type CallTimes } from './calls.ts';
 import { modeOf, type SaleCard } from './current.ts';
-import type { LivePrice } from './gates.ts';
+import type { LiveItem, LivePrice } from './gates.ts';
+import { choicesOf, choicesText, isShipped, priceSpan } from './shipped.ts';
 import { minorDigits } from '../currency.ts';
 
 export type PriceMode = 'fixed' | 'pwyw' | 'free';
@@ -148,7 +149,7 @@ export const itemMinutes = (
 
 /** The card a section selling `price` of the item's variant would show. */
 export function cardFor(
-  item: CardItem,
+  item: CardItem & Partial<Pick<LiveItem, 'variants'>>,
   variantId: string,
   price: LivePrice,
   terms: PriceTerms
@@ -162,6 +163,14 @@ export function cardFor(
     currency: price.currency.toLowerCase(),
     typeKey: item.typeKey,
     ...terms,
+    // Every size's price, for a shipped product (#349).
+    ...(isShipped(item.typeKey)
+      ? {
+          choices: choicesText(
+            choicesOf({ variants: item.variants ?? [] }, price.currency)
+          ),
+        }
+      : {}),
     ...(minutes === null ? {} : { minutes }),
   };
 }
@@ -182,18 +191,39 @@ export const termsOf = (card: Partial<PriceTerms> & { amount: number }) => ({
   maximum: card.maximum ?? null,
 });
 
+/** How prices read, from selling-copy.ts. */
+export interface PriceInWords {
+  payWhatYouWant: (least: string) => string;
+  free: string;
+  /** A product whose sizes have different prices (#349). */
+  from: (least: string) => string;
+}
+
 /**
- * A price in words: "$12.00", "Pay what you want, from $5.00", or "Free"
- * for a free claim (#365). Prices a page can't sell read as their amount.
+ * A price in words: "$12.00", "Pay what you want, from $5.00", "From
+ * $12.00" for a shipped product whose sizes differ in price (#349), or
+ * "Free" for a free claim (#365). Prices a page can't sell read as their
+ * amount.
  */
 export function priceWords(
-  price: (Partial<PriceTerms> & { amount: number; currency: string }) | null,
-  words: { payWhatYouWant: (least: string) => string; free: string }
+  price:
+    | (Partial<PriceTerms> & {
+        amount: number;
+        currency: string;
+        choices?: string | null;
+      })
+    | null,
+  words: PriceInWords
 ): string {
   if (!price) return '';
   const terms = termsOf(price);
   const money = (amount: number) =>
     formatPrice({ amount, currency: price.currency });
+  const span = priceSpan(price.choices);
+  if (span)
+    return span.least === span.most
+      ? money(span.least)
+      : words.from(money(span.least));
   return terms.priceMode === 'free'
     ? words.free
     : terms.priceMode === 'pwyw'
@@ -202,10 +232,7 @@ export function priceWords(
 }
 
 /** A live price in words, for the publish checks' lines. */
-export function livePriceWords(
-  price: LivePrice,
-  words: { payWhatYouWant: (least: string) => string; free: string }
-): string {
+export function livePriceWords(price: LivePrice, words: PriceInWords): string {
   // Words for any price Buildbase has, sold yet or not.
   const terms = priceTerms(price, true, true);
   return priceWords(

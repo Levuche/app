@@ -20,6 +20,7 @@ import {
 const WORDS = {
   payWhatYouWant: (least: string) => `PWYW from ${least}`,
   free: 'Free',
+  from: (least: string) => `From ${least}`,
 };
 const PWYW = readLivePrice({
   id: 'p2',

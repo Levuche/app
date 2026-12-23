@@ -13,6 +13,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { SEEN_PRICE, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, timesHref } from '@/lib/selling/times';
 import { refIn } from '@/lib/sharing';
@@ -69,6 +70,8 @@ export function BuyView({
   values,
   invalid,
   tip = false,
+  ship: shipping,
+  shippingHref,
   call,
   news = false,
   home,
@@ -109,6 +112,13 @@ export function BuyView({
   call?: CallView;
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
+  /**
+   * Something shipped (#400): its options, how many, the country and what
+   * shipping costs, from shipView. Its price is `ship.priceLine`.
+   */
+  ship?: ShipView;
+  /** The seller's Shipping and returns policy. */
+  shippingHref?: string;
   /** Ask, with an unticked box, whether the seller may email them (#279). */
   news?: boolean;
   /** The creator's page, for Back to the page. */
@@ -142,6 +152,7 @@ export function BuyView({
   const note = isNote(given) ? given : null;
   const state: BuyViewState = note ? 'not-on-sale' : (given as BuyViewState);
   const message = BUYER_SELLING_WORDS.checkout.message;
+  const ship = state === 'open' ? shipping : undefined;
   const rules = call
     ? BUYER_SELLING_WORDS.call.rules(call, seller, Boolean(claim))
     : null;
@@ -186,7 +197,9 @@ export function BuyView({
               title={title}
               detail={detail ?? undefined}
               image={image ?? undefined}
-              price={claim ? undefined : (price ?? undefined)}
+              price={
+                claim ? undefined : (ship?.priceLine ?? price ?? undefined)
+              }
               amount={state === 'open' && !claim ? amount : undefined}
               mode={claim ? 'claim' : 'pay'}
               honeypot={claim?.honeypot}
@@ -205,16 +218,45 @@ export function BuyView({
                     }
                   : undefined
               }
+              // The exact price drawn goes along, so a press at another one
+              // is drawn again first (ship-buy.ts checkShipPress).
+              action={
+                call
+                  ? timesHref(action, { tz: call.zone })
+                  : ship?.seen
+                    ? `${action}?${SEEN_PRICE}=${ship.seen}`
+                    : action
+              }
+              axes={ship?.axes}
               quantity={
                 call?.places
                   ? {
                       label: BUYER_SELLING_WORDS.call.places,
                       ...call.places,
                     }
+                  : (ship?.quantity ?? undefined)
+              }
+              left={ship?.left ?? undefined}
+              deliveryLine={rules ?? ship?.line}
+              country={
+                ship
+                  ? {
+                      options: ship.countries,
+                      selected: ship.country ?? undefined,
+                    }
                   : undefined
               }
-              deliveryLine={rules ?? undefined}
-              action={call ? timesHref(action, { tz: call.zone }) : action}
+              shipping={ship?.noShipping ? { none: true } : undefined}
+              policies={
+                shipping && shippingHref
+                  ? [
+                      {
+                        label: BUYER_SELLING_WORDS.checkout.ship.policy,
+                        href: shippingHref,
+                      },
+                    ]
+                  : undefined
+              }
               values={{
                 name: values?.name,
                 email: values?.email,
@@ -227,6 +269,7 @@ export function BuyView({
                 email: invalid?.email,
                 amount: invalid?.amount,
                 quantity: invalid?.places,
+                ...(ship?.invalid ?? {}),
                 ...(tip && invalid?.message
                   ? { answers: { message: true } }
                   : {}),
