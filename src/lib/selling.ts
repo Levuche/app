@@ -21,6 +21,7 @@ import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
 import { callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
+import { readService, SERVICE_TYPE } from './selling/services.ts';
 import {
   isShipped,
   readItemShipping,
@@ -176,6 +177,7 @@ export function readItem(body: unknown): LiveItem | null {
           (code): code is string => typeof code === 'string'
         )
       : [],
+    ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     ...(isShipped(body.typeKey) ? { ships: readItemShipping(body) } : {}),
     // A call's times (#369), for its length, zone and rules.
     ...(callOf(body) ? { call: callOf(body) } : {}),
@@ -245,7 +247,12 @@ export function readContents(
       url: typeof one.url === 'string' ? one.url : undefined,
       text: typeof one.text === 'string' ? one.text : undefined,
     }));
+  // Custom work (#348) is the seller's own step after paying: only a
+  // `manual` benefit gives the order something to mark Started and
+  // Delivered.
+  const service = body.typeKey === SERVICE_TYPE;
   const gives = (one: SellerBenefit) => {
+    if (service) return one.kind === 'manual';
     if (one.kind === 'file')
       return one.seriesId !== undefined && published.has(one.seriesId);
     if (one.kind === 'link') return Boolean(one.url?.trim());

@@ -86,7 +86,11 @@ import {
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
-import { buyBlockId, buyPath } from '../../src/lib/selling/buy.ts';
+import {
+  buyBlockId,
+  buyPath,
+  pinnedService,
+} from '../../src/lib/selling/buy.ts';
 import {
   type BuyEnv,
   buyFormAction,
@@ -1986,6 +1990,7 @@ const forSale = (
         ...(sale.choices ? { choices: sale.choices } : {}),
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
+        ...pinnedService(sale),
       },
     ])
   );

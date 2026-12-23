@@ -747,6 +747,27 @@ reason. The checkout's return addresses keep the zone. A free call has no
 payment and lands straight on its order page, whatever
 `FREE_CLAIM_DELIVERY` says, since its time is there.
 
+### Services
+
+A Service (#348, ui's `service-card`) sells one item of Buildbase's `service`
+type: 1 to 3 packages (its variants) at fixed prices in one currency, an
+optional deposit on each price, a delivery time of 1 to 60 days
+(`delivery_days`, the item's own field or its packages' longest) and up to 5
+questions of its own. `readService` (`src/lib/selling/services.ts`) reads
+all of it, and answers null for an item a page can't sell as it is: the
+picker leaves that one out, and the `service-setup` gate names it.
+
+Put on sale confirms all of it: `sale_confirmations.service` keeps it as one
+JSON text (`serviceText`), so a changed package, deposit, delivery time or
+question makes the press stale (`service-changed`), as a new price does. The
+live page draws the packages, deposit and delivery time from that text, not
+from Buildbase, so it shows what the creator confirmed. It never says how
+many spots are left: a live page is cached and never repaints, so only the
+buy page can.
+
+Until the buy page asks the questions (#395), `buyState` answers
+`not-taking-orders` for a service.
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `<page>/order` with the order and

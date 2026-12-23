@@ -114,6 +114,10 @@
 //   Buildbase's item has them.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
 //   item with amount 0 is typeKey free-download unless given one (#365).
+//   A service (#348) is service { days?, tiers: [{ label?, amount, deposit?,
+//   stock? }], questions? }: one variant for each package (deposit in basis
+//   points), its own `delivery_days` and questions, as Buildbase's item
+//   carries them, with content manual. Sent again, it replaces them.
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
@@ -292,7 +296,14 @@ export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
 const MADE_UP_LINK = 'https://example.com/made-up';
 
 /** What an item gives buyers (POST /e2e/item's content). */
-export const ITEM_CONTENTS = ['file', 'draft-file', 'link', 'message', 'none'];
+export const ITEM_CONTENTS = [
+  'file',
+  'draft-file',
+  'link',
+  'message',
+  'manual',
+  'none',
+];
 
 /** The one file a paid order delivers. MADE UP. */
 const MADE_UP_FILE = {
@@ -556,6 +567,8 @@ export function createSelling({
       return [{ id: 'link', kind: 'link', url: MADE_UP_LINK }];
     if (content === 'message')
       return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
+    // Work the seller does after the sale (#348).
+    if (content === 'manual') return [{ id: 'work', kind: 'manual' }];
     return [];
   }
 
@@ -640,6 +653,7 @@ export function createSelling({
     const at = iso();
     const typeKey =
       given.typeKey ??
+      (given.service ? 'service' : undefined) ??
       (given.amount === 0 && !given.pwyw ? 'free-download' : 'download');
     const item = {
       _id: id,
@@ -677,6 +691,30 @@ export function createSelling({
     return id;
   }
 
+  /** Makes an item a service (#348), or changes one. */
+  function setService(entry, { days, tiers, questions }) {
+    const { item } = entry;
+    item.typeKey = 'service';
+    if (tiers)
+      item.variants = tiers.map((tier, at) => ({
+        id: `package-${at + 1}`,
+        ...(tier.label ? { label: tier.label } : {}),
+        prices: [
+          {
+            ...price(tier.amount, tier.currency ?? 'usd'),
+            ...(tier.deposit ? { deposit: { percentBps: tier.deposit } } : {}),
+          },
+        ],
+        stock:
+          tier.stock === undefined
+            ? { mode: 'none' }
+            : { mode: 'counted', available: tier.stock },
+        data: {},
+      }));
+    if (days !== undefined) item.data = { delivery_days: days };
+    if (questions) item.questions = questions;
+  }
+
   /** Changes an item as POST /e2e/item asks. */
   function changeItem(entry, given) {
     const { item } = entry;
@@ -687,6 +725,7 @@ export function createSelling({
       const one = item.variants.find((each) => each.id === id);
       if (one) one.stock = { mode: 'counted', available: left };
     }
+    if (given.service) setService(entry, given.service);
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
@@ -707,6 +746,7 @@ export function createSelling({
         ),
       ];
     }
+    if (given.service && given.content === undefined) given.content = 'manual';
     if (given.content !== undefined) {
       entry.content = given.content;
       // Buyers see each benefit's kind and title only.

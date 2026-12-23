@@ -514,6 +514,20 @@ held by `form-action`.
   `free` mode, a 100% coupon and BuyButton free, not for a checkout with
   amount 0. A dev check of amount 0 is still to do.
 
+### Services (#348)
+
+- A Service (`service-card`) sells an item of type `service`: up to 3
+  packages at fixed prices, an optional deposit (`price.deposit
+.percentBps`), `delivery_days` 1 to 60 and up to 5 of its own questions.
+  `readService` (`src/lib/selling/services.ts`) is the one reader; null
+  means a page can't sell it (gate `service-setup`).
+- The press keeps all of it as one text (`sale_confirmations.service`,
+  `serviceText`), compared as a whole in `cardCurrent` (gate
+  `service-changed`). `forSale` hands it to the page as `sale.service`; the
+  live page never reads Buildbase for it, and never says spots left.
+- Buildbase's field names are lower case with `_` or `-`; ui's question
+  keys take no `-`, so `readService` turns it into `_`.
+
 ## The order page (#191)
 
 `<base>/order?order=&token=` is where Buildbase sends a buyer after paying

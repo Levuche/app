@@ -14,6 +14,7 @@ import type { Block } from '@/lib/db';
 import type { SellerContact } from '@/lib/seller-contact';
 import { OrderContact } from '@/components/seller-contact-lines';
 import type { FeeSplit } from '@/lib/selling/fees';
+import type { ServiceTerms } from '@/lib/selling/services';
 import type { ShipView } from '@/lib/selling/ship-buy';
 import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
 import { HONEYPOT_FIELD } from '@/lib/selling/buy';
@@ -89,7 +90,12 @@ export function BuyerPreview({
   /** The price as it will be charged, written by the app. */
   price: string;
   /** The same price, for the section's own price line. */
-  amount: { amount: number; currency: string; choices?: string | null };
+  amount: {
+    amount: number;
+    currency: string;
+    choices?: string | null;
+    service?: ServiceTerms;
+  };
   /** Pay what you want: the buy page's amount box, shown disabled. */
   buyAmount?: BuyAmount;
   seller: string;

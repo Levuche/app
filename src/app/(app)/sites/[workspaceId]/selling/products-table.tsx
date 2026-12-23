@@ -44,6 +44,7 @@ import {
   givesFiles,
   priceModesOf,
 } from '@/lib/selling/download-files';
+import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { CALL_TYPE, newCallTimes, readCallTimes } from '@/lib/selling/calls';
@@ -66,6 +67,7 @@ import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
+import { ServiceSetup } from './service-setup';
 import { NewCall } from './new-call';
 
 const WORDS = CREATOR_SELLING_WORDS.productsTable;
@@ -78,7 +80,14 @@ const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
 type Open =
-  string | 'new' | 'new-tip' | 'new-free' | 'new-shipped' | 'new-call' | null;
+  | string
+  | 'new'
+  | 'new-tip'
+  | 'new-free'
+  | 'new-shipped'
+  | 'new-call'
+  | 'new-service'
+  | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
@@ -93,6 +102,8 @@ const NEW_FREE = 'new-free';
 const NEW_SHIPPED = 'new-shipped';
 /** A new call (#369), offered once the org has the call item type. */
 const NEW_CALL = 'new-call';
+/** A new service (#348), offered once the org has the service item type. */
+const NEW_SERVICE = 'new-service';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -270,6 +281,16 @@ export function ProductsTable({
                 data-products-new-call
               >
                 {WORDS.newCall}
+              </button>
+            ) : null}
+            {itemTypes.some((one) => one.key === SERVICE_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_SERVICE)}
+                className={buttonClasses('outline')}
+                data-products-new-service
+              >
+                {WORDS.newService}
               </button>
             ) : null}
             <button
@@ -472,12 +493,14 @@ function ProductSheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
   const newCall = open === NEW_CALL;
+  const newService = open === NEW_SERVICE;
   const isNew =
     open === NEW ||
     open === NEW_TIP ||
     open === NEW_FREE ||
     open === NEW_SHIPPED ||
-    newCall;
+    newCall ||
+    newService;
   const newTip = open === NEW_TIP;
   const newFree = open === NEW_FREE;
   const newShipped = open === NEW_SHIPPED;
@@ -521,11 +544,13 @@ function ProductSheet({
         ? SHIPPED_TYPE
         : newCall
           ? CALL_TYPE
-          : isNew
-            ? DOWNLOAD_TYPE
-            : item?.typeKey;
-  // A new tip or free download takes only its own type: never another in
-  // its place.
+          : newService
+            ? SERVICE_TYPE
+            : isNew
+              ? DOWNLOAD_TYPE
+              : item?.typeKey;
+  // A new tip, free download or service takes only its own type: never
+  // another in its place.
   const found =
     itemTypes.find((one) => one.key === typeKey) ??
     (open === NEW ? itemTypes[0] : undefined);
@@ -579,7 +604,9 @@ function ProductSheet({
           ? WORDS.sheet.newShippedTitle
           : newCall
             ? WORDS.sheet.newCallTitle
-            : WORDS.sheet.newTitle
+            : newService
+              ? WORDS.sheet.newServiceTitle
+              : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
@@ -671,7 +698,11 @@ function ProductSheet({
               <p className={hint}>{WORDS.sheet.call.starts(NEW_CALL_RULES)}</p>
             ) : isNew ? (
               kind === 'shipped' ? null : (
-                <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
+                <p className={hint}>
+                  {newService
+                    ? WORDS.sheet.service.saveFirst
+                    : WORDS.sheet.filesAfterSave}
+                </p>
               )
             ) : (
               <>
@@ -706,6 +737,17 @@ function ProductSheet({
                     </>
                   )}
                 </section>
+                {item && kind === 'service' ? (
+                  <ServiceSetup
+                    key={item._id}
+                    workspaceId={workspaceId}
+                    item={item}
+                    canManage={canManage}
+                    // The sheet reads the product again after a save, so
+                    // the form opens on it with these in place.
+                    onSaved={(next) => void changed(next)}
+                  />
+                ) : null}
                 {item && givesFiles(item.typeKey) ? (
                   <section className="flex flex-col gap-3" data-product-files>
                     <h3 className="text-app-body m-0 font-semibold">

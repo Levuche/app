@@ -252,6 +252,17 @@ export const SECTION_DRAWINGS: Readonly<
     box(21.5, 8.5, 7, 6, 1.5),
     bar(10, 18, 12, 1.6, 'soft'),
   ],
+  // A Service (#348): its name, what's included ticked off, then the time
+  // it takes beside the button.
+  'service-card': [
+    bar(3.5, 3, 15, 2.2),
+    dot(4.8, 8.6, 1.1),
+    bar(8, 7.8, 16, 1.6, 'soft'),
+    dot(4.8, 12.4, 1.1),
+    bar(8, 11.6, 13, 1.6, 'soft'),
+    bar(3.5, 17.4, 9, 1.8, 'soft'),
+    bar(18.5, 16, 10, 4.6, 'ink', 1.5),
+  ],
   'top-picks': [
     star(6, 6, 3),
     bar(11, 5, 16, 2),

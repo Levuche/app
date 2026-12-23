@@ -1707,6 +1707,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   price, length and link the call brings. `new-call.tsx` is the first step of
   New call: the creator picks the time zone, then `ItemEditor` opens on the
   draft made with `newCallTimes`.
+  Service (`service-card`, #348, `CREATOR_SELLING_WORDS.section.service`)
+  takes only a `service` item that `readService` can read. The editor
+  draws its packages through `PRODUCT_SERVICE_SHOWN` (kept by
+  `page-overlays.ts`), and its sale card lists every package, the delivery
+  time and the questions. Buildbase's product form shows neither deposit
+  nor questions, so the product sheet has its own panel for both
+  (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
+  gives the item the `manual` benefit an order needs to be marked
+  delivered. "New service" shows only where Buildbase has the type.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price

@@ -27,6 +27,12 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import {
+  readService,
+  SERVICE_TYPE,
+  serviceOf,
+  type ServiceTerms,
+} from './services.ts';
 import { readShipItem, type ShipItem } from './ship-buy.ts';
 import { isShipped, readItemShipping, shippedVariant } from './shipped.ts';
 
@@ -62,6 +68,7 @@ export function previewSales(
     maximum?: number | null;
     choices?: string | null;
     minutes?: number;
+    service?: ServiceTerms;
   }
 > {
   return Object.fromEntries(
@@ -81,9 +88,16 @@ export function previewSales(
         ...(sale.choices ? { choices: sale.choices } : {}),
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
+        ...pinnedService(sale),
       },
     ])
   );
+}
+
+/** A service's confirmed packages, deposit and delivery time (#348). */
+export function pinnedService(sale: SaleCard): { service?: ServiceTerms } {
+  const service = serviceOf(sale);
+  return service ? { service } : {};
 }
 
 /** A section of a published page, as the version's snapshot keeps it. */
@@ -160,6 +174,9 @@ export function buyState({
 }): 'open' | BuyStateCode {
   if (!open) return 'not-taking-orders';
   if (!sale || !section) return 'not-on-sale';
+  // Custom work's packages, questions and answers come to this page next
+  // (#395); until then it takes no order it couldn't deliver.
+  if (sale.typeKey === SERVICE_TYPE) return 'not-taking-orders';
   const sell = itemSellOf((section.props as Record<string, unknown>)?.sell);
   if (
     !sell ||
@@ -448,6 +465,8 @@ export function readBuyItem(
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
     // A call's times (#369), for its length, zone and rules.
     ...(callOf(body) ? { call: callOf(body) } : {}),
+    // Custom work (#348): compared with what its press confirmed.
+    ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     variants: variants.map((variant) => ({
       id: String(variant.id ?? ''),
       ...slotsOf(variant),
