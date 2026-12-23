@@ -2,8 +2,10 @@
 
 import { useActionState, useId } from 'react';
 import { SeenField, useSeen } from '@/components/seen-field';
+import { ButtonLink } from '@/components/app-ui/button';
 import { control } from '@/components/settings/parts';
 import { buttonClasses } from '@/lib/button';
+import { GUEST_WORDS } from '@/lib/guest';
 import {
   MAX_CONTACT_ADDRESS,
   MAX_CONTACT_EMAIL,
@@ -20,15 +22,20 @@ const hint = 'text-lv-text-2 text-app-small m-0';
  * write to and, when given, the address they see, at checkout and on the
  * order page. Saved in the draft and shown once the page is published.
  * `canManage` (`sell`: the owner and admins) only hides what the server
- * action would refuse anyway.
+ * action would refuse anyway. A guest sees the fields turned off and Save
+ * my page (`saveFirst`), as the action refuses them until they give an email
+ * (#1275).
  */
 export function SellerContactForm({
   workspaceId,
   canManage,
+  saveFirst = null,
   contact,
 }: {
   workspaceId: string;
   canManage: boolean;
+  /** Where a guest gives their email first (savePageHref), or null. */
+  saveFirst?: string | null;
   /** The contact as saved (readSellerContact), or null. */
   contact: SellerContact | null;
 }) {
@@ -36,7 +43,8 @@ export function SellerContactForm({
   const [result, save, saving] = useActionState(saveSellerContact, null);
   const seen = useSeen(contact, result?.seen);
   const errors = result?.errors ?? {};
-  const disabled = !canManage || saving;
+  const editable = canManage && !saveFirst;
+  const disabled = !editable || saving;
   return (
     <form
       action={save}
@@ -49,6 +57,16 @@ export function SellerContactForm({
         <p className={hint} data-seller-contact-read-only>
           {WORDS.readOnly}
         </p>
+      ) : saveFirst ? (
+        <div
+          className="flex flex-wrap items-center gap-3"
+          data-seller-contact-email-first
+        >
+          <p className="m-0">{GUEST_WORDS.selling}</p>
+          <ButtonLink look="secondary" size="sm" href={saveFirst}>
+            {GUEST_WORDS.save}
+          </ButtonLink>
+        </div>
       ) : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-email`} className="font-semibold">
@@ -105,7 +123,7 @@ export function SellerContactForm({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-3 empty:hidden">
-        {canManage ? (
+        {editable ? (
           <button
             type="submit"
             disabled={saving}
