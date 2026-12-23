@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { expectCleanLayout } from './layout';
 import {
@@ -22,6 +22,19 @@ test.skip(
 const strip = (page: Page) => page.locator('[data-page-strip]');
 const card = (page: Page, name: string) =>
   strip(page).getByRole('link', { name: new RegExp(`^${name}`) });
+
+/** Pictures of the strip on each width the UI review looks at. */
+async function pictures(page: Page, testInfo: TestInfo, name: string) {
+  const was = page.viewportSize();
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await testInfo.attach(`${name}-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  }
+  if (was) await page.setViewportSize(was);
+}
 
 async function addPage(page: Page, kind: string, name?: string) {
   await strip(page).getByRole('button', { name: 'Add a page' }).click();
@@ -73,6 +86,7 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
   await dialog.getByLabel('Page address').fill('buy');
   await expect(dialog).toContainText('kept for Levuche');
   await expectNoA11yViolations(page, 'dialog[open]');
+  await pictures(page, testInfo, 'add-a-page');
   await page.keyboard.press('Escape');
 
   await option(page, 'Shop', 'Show in the menu');
@@ -84,6 +98,11 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
     /^My classes/,
     /^Shop/,
   ]);
+  await strip(page)
+    .getByRole('button', { name: /^Options for/ })
+    .click();
+  await pictures(page, testInfo, 'editor-pages');
+  await page.keyboard.press('Escape');
 
   // Publish sends every page out from the publish screen.
   expect((await request.get(`${SITES}/${handle}/shop`)).status()).toBe(404);
