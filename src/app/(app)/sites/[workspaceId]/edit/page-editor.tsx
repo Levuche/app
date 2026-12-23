@@ -46,6 +46,7 @@ import {
 import { ScreenHeader, TopBarActions } from '@/components/app-ui/screen-header';
 import { PreviewButton } from '@/components/preview-button';
 import { CreatorPage } from '@/components/creator-page';
+import { usePageLanguageWords } from '@/hooks/use-page-language-words';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
@@ -992,6 +993,8 @@ export function PageEditor({
     ),
     version
   );
+  // The sections' built-in words, in the page's language (#1335).
+  const pageWords = usePageLanguageWords(design.language);
   const gridRows = designRows(design);
 
   /**
@@ -2575,6 +2578,7 @@ export function PageEditor({
                         blocks={preview}
                         frame={frame}
                         theme={theme}
+                        words={pageWords}
                         layouts={layouts}
                         preview
                       />
@@ -2618,6 +2622,7 @@ export function PageEditor({
                         blocks={preview}
                         frame={frame}
                         theme={theme}
+                        words={pageWords}
                         layouts={layouts}
                         preview
                       />
@@ -2640,6 +2645,7 @@ export function PageEditor({
                         blocks={preview}
                         frame={frame}
                         theme={theme}
+                        words={pageWords}
                         layouts={
                           dragging
                             ? { ...layouts, [gridScreen]: dragging }

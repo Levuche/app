@@ -5,6 +5,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { draftByPreviewToken } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
+import { wordsForPage } from '@/lib/page-words';
 import { newestPolicies } from '@/lib/policy-pins';
 import { shareText } from '@/lib/sharing';
 import { database } from '@/lib/sites';
@@ -36,6 +37,8 @@ export default async function DraftPolicy({ params }: Props) {
     ? shareText(home, found.handle).title
     : siteAddress(found.handle);
   const base = `/draft/${token}`;
+  const theme = designTheme(readDesign(found.draft.theme));
+  const words = await wordsForPage(theme);
 
   return (
     <>
@@ -47,7 +50,8 @@ export default async function DraftPolicy({ params }: Props) {
       </p>
       <PolicyView
         policy={policy}
-        theme={designTheme(readDesign(found.draft.theme))}
+        theme={theme}
+        words={words}
         pageName={pageName}
         home={base}
         footer={

@@ -787,6 +787,12 @@ layouts, preview })` inside `CreatorTheme`. Every place that draws a
   report, showcase share link): left out, a beside page falls back to the
   starting layout. The showcase link once did, and the team's arrangement
   was lost (Dec 2026, e2e "a showcase keeps the team’s arrangement").
+  Pass `words` too (#1335), or the page's built-in words stay English:
+  `await wordsForPage(design)` on a server or in the Worker,
+  `usePageLanguageWords(design.language)` in the browser. A new line the app
+  writes for visitors goes in `src/lib/visitor-words.ts`, in every language
+  there (its test fails on one left in English), and is read with
+  `visitorWords(usePageLocale())`.
 - Frames (`src/lib/page-layout.ts`): `beside` (default; ui `SiteGrid`,
   profile column sticky on tablet/desktop, stacked on phone) and `column`
   (ui `SitePage`). Sticky only when `staysInView(id, layouts, sideIds)`

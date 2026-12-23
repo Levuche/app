@@ -62,6 +62,8 @@
  *   (saleCard.call, lengthChanged, picker.noCalls), the length-changed and
  *   call-place gates, sell-kind's line for a product of another kind, and
  *   New call with its time zone step (productsTable.newCall, sheet.call).
+ * - Not on a board, added for emails to buyers (#279): the buy page's box
+ *   (BUYER_SELLING_WORDS.checkout.news).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -1325,6 +1327,12 @@ export const BUYER_SELLING_WORDS = {
       line: `${creator} sells this through Levuche, which hosts the page.`,
       link: 'Buying from a creator',
     }),
+    /**
+     * The unticked box for the seller's emails (#279). Not on a board.
+     * Changing it raises NEWS_WORDING_VERSION (selling/buyer-news.ts).
+     */
+    news: (creator: string) =>
+      `Email me news from ${creator}. I can stop it any time.`,
     /** Shown only when the waiver is turned on (after the pilot). */
     waiver:
       'I want to download now and understand I lose my 14-day right to cancel.',

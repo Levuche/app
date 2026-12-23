@@ -69,6 +69,7 @@ export function BuyView({
   invalid,
   tip = false,
   call,
+  news = false,
   home,
   theme,
   footer,
@@ -107,6 +108,8 @@ export function BuyView({
   call?: CallView;
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
+  /** Ask, with an unticked box, whether the seller may email them (#279). */
+  news?: boolean;
   /** The creator's page, for Back to the page. */
   home: string;
   theme?: SiteTheme;
@@ -238,6 +241,11 @@ export function BuyView({
                         maxLength: TIP_MESSAGE_MAX,
                       },
                     ]
+                  : undefined
+              }
+              newsConsent={
+                news && !claim
+                  ? BUYER_SELLING_WORDS.checkout.news(seller)
                   : undefined
               }
               detailLabels={
