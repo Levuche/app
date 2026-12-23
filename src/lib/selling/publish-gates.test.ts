@@ -931,6 +931,14 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
   };
   const now = new Date('2026-12-15T00:00:00.000Z');
 
+  // The draft is the page's biggest read: only a card to show needs it.
+  let drafts = 0;
+  const readDraft =
+    (from: ReturnType<typeof siteStore>, id: string) => async () => {
+      drafts += 1;
+      return from.draft(id);
+    };
+
   // A page that never agreed to the Seller terms: no card, no Buildbase read.
   const free = siteStore(db, { workspaceId: FREE });
   const freeSite = await free.current();
@@ -940,7 +948,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
       db,
       workspaceId: FREE,
       site: freeSite,
-      draft: await free.draft(freeSite.id),
+      draft: readDraft(free, freeSite.id),
       sources: termsSources,
       env,
       now,
@@ -948,6 +956,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     null
   );
   assert.deepEqual(reads, []);
+  assert.equal(drafts, 0);
 
   // The selling page, live with its section pinned.
   const site = await store().current();
@@ -960,7 +969,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     db,
     workspaceId: SELLS,
     site: { id: siteId, liveVersion: version },
-    draft: await store().draft(siteId),
+    draft: readDraft(store(), siteId),
     sources: termsSources,
     env,
     now,
@@ -994,7 +1003,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     db,
     workspaceId: SELLS,
     site: { id: siteId, liveVersion: version },
-    draft: await store().draft(siteId),
+    draft: readDraft(store(), siteId),
     sources: termsSources,
     env,
     now,
@@ -1017,12 +1026,13 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     )
   );
   reads.length = 0;
+  drafts = 0;
   assert.equal(
     await loadTermsChange({
       db,
       workspaceId: SELLS,
       site: { id: siteId, liveVersion: version },
-      draft: await store().draft(siteId),
+      draft: readDraft(store(), siteId),
       sources: termsSources,
       env,
       now,
@@ -1030,6 +1040,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     null
   );
   assert.deepEqual(reads, []);
+  assert.equal(drafts, 0);
   // Agreeing early to the version still to come keeps publishing open.
   const { check } = await serverCheck();
   assert.equal(check.state, 'checked');

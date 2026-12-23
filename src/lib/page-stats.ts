@@ -29,7 +29,17 @@ export interface ReaderConfig {
   apiBase?: string;
   /** Where answers are kept 5 minutes (the Cache API's default cache). */
   cache?: Cache;
+  /**
+   * How long one question to Cloudflare may take, in milliseconds, before
+   * it counts as "can't be read". The app sets it, as someone waits for the
+   * screen; the nightly job doesn't.
+   */
+  timeoutMs?: number;
 }
+
+/** What ends a question that takes longer than the reader's time for one. */
+const inTime = ({ timeoutMs }: ReaderConfig) =>
+  timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {};
 
 export type Unavailable = {
   ok: false;
@@ -177,7 +187,7 @@ export async function accountOf(config: ReaderConfig): Promise<string | null> {
   if (known) return known;
   const response = await (config.fetch ?? fetch)(
     `${apiBase(config)}/client/v4/accounts?per_page=5`,
-    { headers: { Authorization: `Bearer ${token}` } }
+    { headers: { Authorization: `Bearer ${token}` }, ...inTime(config) }
   );
   if (!response.ok) return null;
   const body = (await response.json()) as { result?: { id?: string }[] };
@@ -212,6 +222,7 @@ export async function query(
         method: 'POST',
         headers: { Authorization: `Bearer ${config.token}` },
         body: `${sql} FORMAT JSON`,
+        ...inTime(config),
       }
     );
     if (response.status === 429) {
@@ -433,12 +444,17 @@ export function shapeReport(input: {
  * One site's report for the last 7, 30 or 90 days, from Analytics Engine
  * (fresh to the minute), today included. 12 months come from the daily
  * totals in D1 (page-stats-rollup.ts `readRollups`).
+ *
+ * `only` asks for the range's totals and these lists alone, for a screen
+ * that shows no more (Home's card): what isn't asked for is empty, the
+ * days before and the creator's own visits too.
  */
 export async function readRecent(
   config: ReaderConfig,
   siteId: string,
   range: 7 | 30 | 90,
-  now = new Date()
+  now = new Date(),
+  only?: readonly Dimension[]
 ): Promise<{ ok: true; report: StatsReport } | Unavailable> {
   if (!isSiteId(siteId)) throw new Error('A site id is not an id');
   const to = utcDay(now, -1);
@@ -446,13 +462,13 @@ export async function readRecent(
   const before = utcDay(now, 2 * range - 1);
   const sites = [siteId];
   const ds = config.dataset;
+  const names = only ?? DIMENSION_NAMES;
+  const notAsked = { ok: true, rows: [] as Row[] } as const;
   const [daily, previous, self, ...dims] = await Promise.all([
     query(config, dailySql(ds, sites, from, to)),
-    query(config, dailySql(ds, sites, before, from)),
-    query(config, selfSql(ds, sites, from, to)),
-    ...DIMENSION_NAMES.map((d) =>
-      query(config, dimensionSql(ds, d, sites, from, to))
-    ),
+    only ? notAsked : query(config, dailySql(ds, sites, before, from)),
+    only ? notAsked : query(config, selfSql(ds, sites, from, to)),
+    ...names.map((d) => query(config, dimensionSql(ds, d, sites, from, to))),
   ]);
   for (const one of [daily, previous, self, ...dims]) if (!one.ok) return one;
   const rows = (r: typeof daily) => (r.ok ? r.rows : []);
@@ -463,7 +479,7 @@ export async function readRecent(
       n: num(row.n),
     }));
   const values: Partial<Record<Dimension, Count[]>> = {};
-  DIMENSION_NAMES.forEach((d, i) => {
+  names.forEach((d, i) => {
     const parts = DIMENSIONS[d].columns.length;
     values[d] = rows(dims[i]).map((row) => ({
       value: valueOf(row, parts),
