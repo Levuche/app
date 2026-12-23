@@ -1640,6 +1640,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   `retired-sections.test.ts` keeps `EVER_SAVED`, every type ever saved, and
   fails when one loses its panel; add a new type there when it's first
   offered. ui must keep drawing a retired type too.
+- **An amount's digits come from `minorDigits` in `src/lib/currency.ts`**
+  (#1216), never from `Intl`: `Intl` shows COP, HUF and IDR with no
+  decimals, Stripe charges them in hundredths. `formatPrice`, `priceValue`,
+  the amount box and tip presets all use it, and `currency.test.ts` holds it
+  to `@levuche/ui`'s table for every currency Buildbase prices in.
+  Buildbase's own product form still reads those three with `Intl` (SDK
+  1.21.0), so a price typed there can be saved a hundred times too small.
 - Blocks offered: `EDITOR_BLOCKS` in `src/lib/blocks.ts` (46 on 18 Dec
   2026, #1193; count the list, not this number; in panel order; Contact form, Newsletter sign-up and Local time joined in #513) are the "Add a section" sidebar. `src/lib/section-menu.ts` gives
   each its line (`HINTS`, creators' words) and group (ui's registry
