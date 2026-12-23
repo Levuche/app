@@ -56,6 +56,7 @@ import {
   pickedPrice,
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_PRICE_SHOWN,
+  PRODUCT_SERVICE_SHOWN,
   productItem,
   pickedMinutes,
   PRODUCT_LENGTH_SHOWN,
@@ -1643,6 +1644,8 @@ export function PageEditor({
             ...(minutes
               ? { [PRODUCT_LENGTH_SHOWN]: lengthWords(minutes) }
               : {}),
+            // A service's packages, deposit and delivery time (#348).
+            ...(item?.service ? { [PRODUCT_SERVICE_SHOWN]: item.service } : {}),
           },
         }
       : block;

@@ -67,6 +67,8 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   // Calls (#369), free ones included: `#bookings` is still to be written
   // on levuche.com too, so the link opens the top of the page until then.
   call: 'bookings',
+  // Custom work (#348): `#services` is still to be written there too.
+  service: 'services',
 };
 
 /**

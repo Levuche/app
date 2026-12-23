@@ -32,6 +32,7 @@ import {
   cardOf,
   feePercentWords,
   saleCardState,
+  staleByDetails,
   staleByLength,
   type SaleCardView,
 } from './sale-card.ts';
@@ -179,6 +180,16 @@ export async function loadSaleCard(
           stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
         )
       : null;
+  // Custom work (#348): the lines for each package, at its whole price.
+  const packages = item.service?.tiers.map((tier) =>
+    feeSplitForNow(
+      tier.amount,
+      card.currency,
+      rule,
+      stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
+    )
+  );
+  if (packages?.some((one) => !one)) return { missing: 'no-fees' };
   const terms = versionInEffect(versions, load.now ?? new Date());
   if (!terms) return { missing: 'no-terms' };
   const latest = await sellingRecords(load.db, workspaceId).latestConfirmation(
@@ -196,6 +207,12 @@ export async function loadSaleCard(
       feePercent: feePercentWords(rule),
       ...(item.call ? { call: item.call } : {}),
       ...(staleByLength(latest, card) ? { lengthChanged: true as const } : {}),
+      ...(item.service && packages
+        ? { service: { terms: item.service, splits: packages as FeeSplit[] } }
+        : {}),
+      ...(staleByDetails(latest, card)
+        ? { detailsChanged: true as const }
+        : {}),
       shown: {
         card,
         feeRuleHash: await feeRuleHash(rule),

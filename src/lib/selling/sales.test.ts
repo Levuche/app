@@ -211,6 +211,7 @@ const shirt = (over: Record<string, unknown> = {}, fulfilment = 'due') =>
         lineKey: '1',
         itemTitle: 'Test shirt',
         quantity: 1,
+        subtotal: 2100,
         total: 2600,
         refunded: 0,
         ships: true,
@@ -224,6 +225,8 @@ const shirt = (over: Record<string, unknown> = {}, fulfilment = 'due') =>
 test('an order that ships reads its address, its rate and what was picked (#401)', () => {
   const detail = readSaleDetail(shirt());
   assert.deepEqual(detail?.lines[0].options, ['Size: Large']);
+  // Buildbase's line total holds the shipping: the line shows the shirt's.
+  assert.equal(detail?.lines[0].total, 2100);
   assert.deepEqual(detail?.ship, {
     standing: 'to-ship',
     method: { name: 'Standard', amount: 500 },

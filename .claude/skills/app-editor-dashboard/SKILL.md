@@ -815,9 +815,16 @@ Answers three things and nothing else: is my page up, what do I do next,
 what's my link, and (once a version has been live) how is it doing: the
 **Last 7 days** card (`stats-summary.tsx`, `[data-stats-summary]`, #461)
 under "Your link" with views, link clicks, click rate, the top channel and
-the link pressed most, and "See all stats" to `/stats?range=7`. It reads
-`siteStats(site.id, 7)` in Home's `Promise.all` with `.catch(() => null)`,
-so Home still draws when stats can't be read.
+the link pressed most, and "See all stats" to `/stats?range=7`. The card
+reads its own stats (`siteStats(siteId, 7, [three lists])`, so 4 questions
+to Cloudflare and not the Stats tab's 12) inside a `<Suspense>`: the rest of
+Home never waits for them, and `StatsWaiting` holds its place. When they
+can't be read, or take over 8 seconds, it says so.
+
+Everything else Home shows is asked for in one `Promise.all`: a read that
+waits for another adds about a quarter of a second for everyone. Add a new
+one there, not as an `await` of its own, and one only some pages need as a
+condition inside it.
 
 - Top: `h1` site name, status badge (`data-status`, label only: "Live",
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
@@ -1541,6 +1548,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   sheet's bottom button "partially obscured" whenever the page behind is
   scrolled part way (it showed when Publish grew taller, with Before and
   after).
+  A sheet that holds one of Buildbase's forms (`ItemEditor`) is a
+  `FormSheet` (`src/components/form-sheet.tsx`), never a modal one: the SDK
+  draws its lists and dialogs in `#saas-os-portal` at the end of the page,
+  which a modal dialog covers and makes inert. FormSheet isn't modal, makes
+  the rest of the page inert itself, and globals.css puts that element over
+  it.
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
     with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),
@@ -1707,6 +1720,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   price, length and link the call brings. `new-call.tsx` is the first step of
   New call: the creator picks the time zone, then `ItemEditor` opens on the
   draft made with `newCallTimes`.
+  Service (`service-card`, #348, `CREATOR_SELLING_WORDS.section.service`)
+  takes only a `service` item that `readService` can read. The editor
+  draws its packages through `PRODUCT_SERVICE_SHOWN` (kept by
+  `page-overlays.ts`), and its sale card lists every package, the delivery
+  time and the questions. Buildbase's product form shows neither deposit
+  nor questions, so the product sheet has its own panel for both
+  (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
+  gives the item the `manual` benefit an order needs to be marked
+  delivered. "New service" shows only where Buildbase has the type.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
@@ -1745,6 +1767,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
+  Selling > Requests (#395, `requests/page.tsx`, `requests/[orderId]`) lists
+  custom work (`requestOf`: Buildbase's sale joined with `service_orders`)
+  in six groups. One request is a page of its own, not a sheet, with the
+  answers as plain text and `RequestWork`'s forms, which post to
+  `/api/sites/<id>/requests/<order id>` (`handleRequestAction`: agents 403,
+  then `sell`, then this page's order). A new action goes in
+  `REQUEST_ACTIONS`, whose tests post each one as an agent and an editor.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
   old price, saving line, checkout elsewhere). At its top, `SellingPanel`
@@ -2819,7 +2848,9 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
   `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
   and the three policies in `loadSellingContext` and `loadStartSelling`, so
-  a dev test page sells without them. It never applies in a build for
+  a dev test page sells without them. Something shipped still needs its
+  Shipping and returns policy there: its buy page takes no order without
+  one. It never applies in a build for
   production's Buildbase environment or at production's app address; tests
   in `current.test.ts` and `start-selling.test.ts`.
 
@@ -2995,8 +3026,13 @@ or page address.
   `e2e/help.spec.ts` (such as "older version", which expects one guide).
 - **Help opens in place** (owner, 30 Nov 2026: "moving to other pages for
   help is not a good idea"). `HelpPanelProvider` (`src/components/
-help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
-  guides, sent once) and draws one `<dialog data-help-panel>`. From
+help-panel.tsx`) wraps the `(app)` layout with `GUIDE_TITLES` (slugs and
+  titles only: whatever this layout passes is sent with every screen) and
+  draws one `<dialog data-help-panel>`. The guides themselves come from
+  `/help/guides.json` when the panel first opens, or when a pointer reaches
+  a Help link (`fetchGuides`), and stay for the visit; meanwhile
+  `[data-help-waiting]`, and an alert with "Try again" when they don't
+  load. From
   Tailwind's `lg` (64rem) it's a side panel at the right under the header,
   opened with `show()` so the screen beside it still works; below `lg` a
   full-screen sheet opened with `showModal()`. Both close with "Close help"

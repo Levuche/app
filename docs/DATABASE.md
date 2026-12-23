@@ -157,7 +157,7 @@ addresses a page holds and its reports:
 | `agent_requests`         | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                                                                                                                                                       |
 | `agent_settings`         | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`               | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
-| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043); insert-only                                                                                                                         |
+| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080); insert-only                                      |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279): order, section, wording version; once per order; no buyer details                                                                                                                                                               |
 | `tip_messages`           | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
@@ -254,6 +254,25 @@ or in any AI agent's tool. It is not a record: purging a deleted site
 deletes its rows. A buyer's erasure request is handled by hand for now, by
 deleting their row by order id, because Buildbase's guest erasure doesn't
 say which orders it erased.
+
+`service_orders` and `order_answers` (0081) keep what a buyer of custom work
+answered (#395), because Buildbase's guest checkout has no field for it.
+`service_orders` has the Buildbase order id, page, section, service and
+package names, the delivery time the buyer was told, and the token that
+opens the buyer's own order page (for the "your order is ready" email, never
+shown or logged). `order_answers` has each question as it was asked and its
+answer, up to 2000 characters. `service_orders` also has how the work is
+going (0082): when it was paid, is due, started, delivered, turned down and
+refunded, the creator's notes, and the delivered link and file (its bytes
+are in R2 under `service-files/`). The buy page writes both together, after
+Buildbase answered the checkout and before the buyer pays. No name, email or
+address is kept, though a buyer may type one in an answer. Only someone who
+may see the page's sales (`seeSales`), and the buyer on their own order page,
+may read them, and no agent tool does. Purging a deleted site deletes them
+and the delivered files. The daily job deletes answers 180 days after
+delivery or a refund, and the whole row of a checkout nobody paid after 2
+days. `service_mails` (0083) says which email went for which order, and
+nothing else.
 
 `buyer_emails`, `buyer_email_recipients` and `buyer_email_stops` (0065) hold
 no buyer's address or name: a copy names an order, and the address is read

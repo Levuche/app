@@ -21,9 +21,9 @@ import type { SellingSources } from '../selling.ts';
 import type { LiveItem } from './gates.ts';
 import type { SellerTermsVersion } from './decisions.ts';
 import { migratedD1 } from '../../test/d1.ts';
-import { madeUpRate } from '../../test/selling-gates.ts';
+import { CALL, madeUpRate, madeUpService } from '../../test/selling-gates.ts';
+import { serviceText } from './services.ts';
 import type { Shipping } from './shipped.ts';
-import { CALL } from '../../test/selling-gates.ts';
 
 const { loadSellingContext, NO_PACKS_SOLD } = await import('../selling.ts');
 const {
@@ -531,6 +531,56 @@ const TURN_ON: Record<
     assert.ok(block);
     return () => store().removeBlock(block.id);
   },
+  'service-setup': async () => {
+    // A Service (#348) with no delivery time: a section of its own.
+    world.items.service1 = {
+      ...liveItem('service1'),
+      typeKey: 'service',
+      call: null,
+      service: null,
+    };
+    world.contents.service1 = { v1: true };
+    const block = await store().addBlock(homeId, 'service-card', {
+      title: 'Made-up service',
+      sell: { ...SELL, itemId: 'service1' },
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
+  'service-changed': async () => {
+    // Put on sale at 7 days, and its delivery time is 9 now.
+    world.items.service2 = {
+      ...liveItem('service2'),
+      typeKey: 'service',
+      call: null,
+      service: madeUpService(9),
+    };
+    world.contents.service2 = { v1: true };
+    const block = await store().addBlock(homeId, 'service-card', {
+      title: 'Made-up service',
+      sell: { ...SELL, itemId: 'service2' },
+    });
+    assert.ok(block);
+    const pressed = await sellingRecords(db, SELLS).recordSaleConfirmation(
+      { userId: HOLDER, via: 'dashboard' },
+      siteId,
+      {
+        blockId: block.id,
+        card: {
+          ...SELL,
+          itemId: 'service2',
+          amount: MADE_UP_AMOUNT,
+          currency: 'usd',
+          typeKey: 'service',
+          service: serviceText(madeUpService(7)),
+        },
+        feeRuleHash: 'f'.repeat(64),
+        termsVersion: TERMS.version,
+      }
+    );
+    assert.ok(pressed);
+    return () => store().removeBlock(block.id);
+  },
   'policies-missing': async () => {
     await store().setLegal(siteId, {
       terms: 'https://example.com/terms',
@@ -739,6 +789,32 @@ test('a page that ships what it sells needs a Shipping and returns policy (#349)
   }
 });
 
+test('dev’s skip never covers the Shipping and returns policy, which the buy page needs (#349)', async () => {
+  reset();
+  const saved = { ...process.env };
+  const off = await addShirt({ policy: false });
+  process.env.SELLING_SKIP_AGREEMENTS = 'on';
+  process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT = 'devenvir';
+  process.env.NEXT_PUBLIC_APP_URL = 'https://app-dev.example.com';
+  try {
+    const { check } = await serverCheck();
+    assert.ok(check.state === 'checked');
+    assert.deepEqual(
+      check.gates.map((gate) => gate.code),
+      ['policies-missing']
+    );
+  } finally {
+    for (const name of [
+      'SELLING_SKIP_AGREEMENTS',
+      'NEXT_PUBLIC_BUILDBASE_ENVIRONMENT',
+      'NEXT_PUBLIC_APP_URL',
+    ])
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    await off();
+  }
+});
+
 test('payouts paused only warns, everywhere', async () => {
   reset();
   world.seller = { canSell: true, payoutsPaused: true };
@@ -855,6 +931,14 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
   };
   const now = new Date('2026-12-15T00:00:00.000Z');
 
+  // The draft is the page's biggest read: only a card to show needs it.
+  let drafts = 0;
+  const readDraft =
+    (from: ReturnType<typeof siteStore>, id: string) => async () => {
+      drafts += 1;
+      return from.draft(id);
+    };
+
   // A page that never agreed to the Seller terms: no card, no Buildbase read.
   const free = siteStore(db, { workspaceId: FREE });
   const freeSite = await free.current();
@@ -864,7 +948,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
       db,
       workspaceId: FREE,
       site: freeSite,
-      draft: await free.draft(freeSite.id),
+      draft: readDraft(free, freeSite.id),
       sources: termsSources,
       env,
       now,
@@ -872,6 +956,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     null
   );
   assert.deepEqual(reads, []);
+  assert.equal(drafts, 0);
 
   // The selling page, live with its section pinned.
   const site = await store().current();
@@ -884,7 +969,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     db,
     workspaceId: SELLS,
     site: { id: siteId, liveVersion: version },
-    draft: await store().draft(siteId),
+    draft: readDraft(store(), siteId),
     sources: termsSources,
     env,
     now,
@@ -918,7 +1003,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     db,
     workspaceId: SELLS,
     site: { id: siteId, liveVersion: version },
-    draft: await store().draft(siteId),
+    draft: readDraft(store(), siteId),
     sources: termsSources,
     env,
     now,
@@ -941,12 +1026,13 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     )
   );
   reads.length = 0;
+  drafts = 0;
   assert.equal(
     await loadTermsChange({
       db,
       workspaceId: SELLS,
       site: { id: siteId, liveVersion: version },
-      draft: await store().draft(siteId),
+      draft: readDraft(store(), siteId),
       sources: termsSources,
       env,
       now,
@@ -954,6 +1040,7 @@ test('the Home card for a new Seller terms version (#198): a free page reads not
     null
   );
   assert.deepEqual(reads, []);
+  assert.equal(drafts, 0);
   // Agreeing early to the version still to come keeps publishing open.
   const { check } = await serverCheck();
   assert.equal(check.state, 'checked');

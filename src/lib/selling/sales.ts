@@ -9,7 +9,7 @@
  * the screen of an owner or admin (`seeSales`), and never logged or kept.
  */
 import { countryName } from '../stats-words.ts';
-import { type OrderStanding, standingOf } from './order.ts';
+import { orderPartsOf, type OrderStanding, standingOf } from './order.ts';
 
 const HEX24 = /^[a-f0-9]{24}$/;
 
@@ -54,6 +54,7 @@ const record = (value: unknown): Record<string, unknown> =>
  */
 const SOLD: ReadonlySet<OrderStanding> = new Set([
   'paid',
+  'part-paid',
   'partly-refunded',
   'refunded',
   'disputed',
@@ -116,7 +117,11 @@ export interface SaleLine {
   variant: string | null;
   typeKey: string;
   quantity: number;
-  /** What the buyer paid for the line, and what was refunded of it. */
+  /**
+   * What the buyer paid for the line, and what was refunded of it. A line
+   * that ships leaves out its shipping, which the sheet names on its own
+   * and Buildbase counts in the line's total (#349).
+   */
   total: number;
   refunded: number;
   /** Whether it goes out in a parcel (#401), and the options picked. */
@@ -160,6 +165,8 @@ export interface SaleDetail extends SaleRow {
   /** The app's fee and what the seller keeps, before Stripe's fees. */
   appFee: number;
   sellerAmount: number;
+  /** What came in: less than `total` while a deposit's rest is unpaid. */
+  paid: number;
   /** What is left to refund. */
   refundable: number;
   /** Each refund made, newest last. */
@@ -229,7 +236,10 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     variant: text(line.variantLabel, 200) || null,
     typeKey: text(line.typeKey, 100),
     quantity: count(line.quantity) || 1,
-    total: count(line.total),
+    total:
+      line.ships === true && count(line.subtotal)
+        ? count(line.subtotal) - count(line.discount)
+        : count(line.total),
     refunded: count(line.refunded),
     ships: line.ships === true,
     options: (Array.isArray(line.options) ? line.options : [])
@@ -248,6 +258,7 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
       amount: count(refund.amount),
     }))
     .filter((refund) => refund.amount > 0);
+  const paid = orderPartsOf(order)?.paid ?? row.total;
   return {
     ...row,
     seller: text(record(order.seller).displayName, 200) || null,
@@ -261,7 +272,9 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     lines,
     appFee: count(order.appFee),
     sellerAmount: count(order.sellerAmount),
-    refundable: Math.max(row.total - row.refunded, 0),
+    paid,
+    // Of a price in parts (#395), only what came in can go back.
+    refundable: Math.max(paid - row.refunded, 0),
     refunds,
     shape: text(order.shape, 40),
     ship: readShip(order, sold, row.standing),

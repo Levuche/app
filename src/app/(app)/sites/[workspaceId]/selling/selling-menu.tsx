@@ -13,6 +13,7 @@ import {
   CheckIcon,
   LockIcon,
   PagesIcon,
+  PencilIcon,
   StoreIcon,
   TruckIcon,
   UserIcon,
@@ -24,6 +25,7 @@ import {
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
+import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { CALL_TYPE } from '@/lib/selling/calls';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -34,6 +36,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   overview: <ChartIcon />,
   products: <StoreIcon />,
   orders: <BagIcon />,
+  requests: <PencilIcon />,
   bookings: <CalendarIcon />,
   emails: <ChatIcon />,
   affiliates: <UsersIcon />,
@@ -54,6 +57,7 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
       'overview',
       'products',
       'orders',
+      'requests',
       'bookings',
       'emails',
       'affiliates',
@@ -70,9 +74,9 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
- * smaller screens. The screen open now is lit. Shipping (#349) and Bookings
- * (#372) show only where pages can sell them, once Buildbase has the type,
- * as New shipped product and New call do. Emails shows only
+ * smaller screens. The screen open now is lit. Shipping (#349), Bookings
+ * (#372) and Requests (#395) show only where pages can sell them, once
+ * Buildbase has the type, as New shipped product, New call and New service do. Emails shows only
  * where the deploy has it on (`emails`, #279).
  */
 export function SellingMenu({
@@ -91,11 +95,14 @@ export function SellingMenu({
     current === 'shipping' || itemTypes.some((one) => one.key === SHIPPED_TYPE);
   const calls =
     current === 'bookings' || itemTypes.some((one) => one.key === CALL_TYPE);
+  const services =
+    current === 'requests' || itemTypes.some((one) => one.key === SERVICE_TYPE);
   const groups = GROUPS.map((group) => ({
     title: group.title,
     items: group.tabs
       .filter((tab) => tab !== 'shipping' || ships)
       .filter((tab) => tab !== 'bookings' || calls)
+      .filter((tab) => tab !== 'requests' || services)
       .filter((tab) => emails || tab !== 'emails')
       .filter((tab) => affiliates || tab !== 'affiliates')
       .map((tab) => ({
