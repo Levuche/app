@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 import { pageMenu, pagePlace } from './shell';
 
@@ -20,15 +20,6 @@ test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
-
-/** Runs SQL on the app's local D1, as e2e/selling-gates.spec.ts does. */
-function d1(sql: string) {
-  execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
-}
 
 /**
  * Puts a Featured product on sale on the live page, as a Put on sale press
@@ -111,6 +102,15 @@ const press = async (page: Page) => {
   await page.getByRole('button', { name: 'Continue to payment' }).click();
 };
 
+/** How many buyers' yeses to the seller's emails the page keeps (#279). */
+function newsKept(workspaceId: string) {
+  const [{ n }] = d1<{ n: number }>(
+    `SELECT count(*) AS n FROM buyer_consents WHERE kind = 'seller-news'
+       AND site_id = (SELECT id FROM sites WHERE workspace_id = '${workspaceId}')`
+  );
+  return n;
+}
+
 test('a visitor buys from a section on sale, at its confirmed price', async ({
   page,
   request,
@@ -148,6 +148,13 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   ).toHaveAttribute('href', 'mailto:seller@example.com');
   await expectNoA11yViolations(page);
 
+  // The seller's emails (#279): asked with a box that's never ticked for
+  // the buyer, by a label they can press.
+  const news = page.getByRole('checkbox', {
+    name: 'Email me news from Test seller. I can stop it any time.',
+  });
+  await expect(news).not.toBeChecked();
+
   // Pressed, it goes on to the checkout page at the confirmed price, and
   // cancelling there comes back to the buy page.
   await press(page);
@@ -156,6 +163,11 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(buyUrl);
+
+  // Left empty it's a no; ticked, the yes is kept by order, once.
+  expect(newsKept(id)).toBe(0);
+  await expect(news).not.toBeChecked();
+  await news.check();
 
   // Paying goes on to the page's order page (#191), read by the token
   // Buildbase adds: what was bought, from whom, and its download.
@@ -202,6 +214,7 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
     'attachment; filename="invoice.pdf"'
   );
   expect((await bill.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  expect(newsKept(id)).toBe(1);
   // The same page, with a wrong token, finds no order.
   const wrong = new URL(page.url());
   wrong.searchParams.set('token', 'not-the-token');

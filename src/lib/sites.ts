@@ -18,8 +18,8 @@ import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, isPaid } from '@/lib/billing';
 import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
-import { isGuest } from '@/lib/guest';
-import { type Site, siteStore } from '@/lib/db';
+import { emailFirst, isGuest } from '@/lib/guest';
+import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
 import { purgeDeletedSites } from '@/lib/delete-site';
 import { keepGuestPages } from '@/lib/guest-cleanup';
 import {
@@ -29,6 +29,7 @@ import {
   type Membership,
   meets,
   type Need,
+  ownerMembership,
   SITE_EDIT,
 } from '@/lib/permissions';
 import { retryBusy } from '@/lib/busy-retry';
@@ -133,19 +134,28 @@ export async function hasInvitationsWaiting() {
 export const listSites = cache(async () => {
   const user = await requireUser();
   const [workspaces, db] = await Promise.all([bb.workspace.list(), database()]);
-  // A guest who gave an email (#1111) keeps every page they made as a
-  // guest: none of them is freed with idle guests any more (#1113).
-  if (!isGuest(user)) await keepGuestPages(db, user.id);
+  const [found] = await Promise.all([
+    // Every page in one read, not one trip to the database a page.
+    sitesByWorkspace(
+      db,
+      workspaces.map((workspace) => workspace._id)
+    ),
+    // A guest who gave an email (#1111) keeps every page they made as a
+    // guest: none of them is freed with idle guests any more (#1113).
+    isGuest(user) ? undefined : keepGuestPages(db, user.id),
+  ]);
   const sites = await Promise.all(
     workspaces.map(async (workspace) => {
-      const store = siteStore(db, { workspaceId: workspace._id });
-      const site = await store.current();
+      const site = found.get(workspace._id);
       if (site) {
-        // Their role on each page, for its card (#436). Without an answer
-        // the card says nothing about it rather than guess.
-        const me = await bb.workspace
-          .permissions(workspace._id)
-          .catch((): Membership => ({ role: '', isOwner: false }));
+        // Their role on each page, for its card (#436): known at once for
+        // a page they made, asked of Buildbase for the rest. Without an
+        // answer the card says nothing about it rather than guess.
+        const me =
+          ownerMembership(user.id, workspace.createdBy) ??
+          (await bb.workspace
+            .permissions(workspace._id)
+            .catch((): Membership => ({ role: '', isOwner: false })));
         return {
           ...withWorkspace(site, workspace),
           role: me.role ?? '',
@@ -159,7 +169,7 @@ export const listSites = cache(async () => {
           canSell: allowed(me, 'sell'),
         };
       }
-      if (await store.purged())
+      if (await siteStore(db, { workspaceId: workspace._id }).purged())
         await bb.workspace.delete(workspace._id).catch(() => {
           // Not an admin, or Buildbase is busy: the next admin visit tries again.
         });
@@ -329,4 +339,6 @@ export const siteAction = guardWith(getSite, {
   onRefused: refresh,
   // Saves a minute per person (SAVE_LIMITER): a stuck script is refused.
   tooFast: (access) => savesUsedUp(access.userId),
+  // A guest gives an email before they set up selling (#1275).
+  needsEmail: emailFirst,
 });

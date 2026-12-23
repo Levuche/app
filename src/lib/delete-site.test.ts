@@ -16,6 +16,7 @@ import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
 import { serviceOrderStore } from './selling/service-orders.ts';
+import { buyerEmailStore } from './selling/buyer-email-store.ts';
 import { tipMessageStore } from './selling/tips.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-delete-'));
@@ -123,6 +124,19 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
       'Thanks for the show'
     )
   );
+  // An email to buyers (#279), its copies and who asked to stop.
+  const queued = await buyerEmailStore(db, site.id).queue({
+    sentBy: 'u1',
+    seller: 'Test seller',
+    email: { subject: 'News', body: 'Hello' },
+    itemId: null,
+    people: [{ orderId: 'a'.repeat(24), yesAt: '2026-12-01', itemIds: [] }],
+  });
+  assert.ok('id' in queued);
+  await db
+    .prepare('INSERT INTO buyer_email_stops VALUES (?1, ?2, ?3)')
+    .bind(site.id, 'a'.repeat(64), '2026-12-02')
+    .run();
   // A buyer's answers to a service's questions (#395): the same.
   await serviceOrderStore(db).start({
     siteId: site.id,
@@ -185,6 +199,9 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'page_stats_daily',
     'discarded_drafts',
     'tip_messages',
+    'buyer_emails',
+    'buyer_email_recipients',
+    'buyer_email_stops',
     'service_orders',
     'order_answers',
   ])
@@ -203,6 +220,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('page_stats_daily', recent.site.id), 1);
   assert.equal(await count('discarded_drafts', recent.site.id), 1);
   assert.equal(await count('tip_messages', recent.site.id), 1);
+  assert.equal(await count('buyer_emails', recent.site.id), 1);
+  assert.equal(await count('buyer_email_stops', recent.site.id), 1);
   assert.equal(await count('service_orders', recent.site.id), 1);
   assert.equal(await count('order_answers', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);

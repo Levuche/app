@@ -1,6 +1,8 @@
 'use client';
 
+import { usePageLocale } from '@levuche/ui';
 import { useEffect, useState } from 'react';
+import { visitorWords } from '@/lib/visitor-words';
 
 /**
  * A round button in the corner that takes the visitor back to the top of a
@@ -11,17 +13,16 @@ import { useEffect, useState } from 'react';
  *
  * Colours come from the creator's theme (--site-*): the page's card colour
  * with a hairline, so it reads on any page, as the Live-page board draws it.
- * It has to sit inside <CreatorTheme>.
+ * It has to sit inside <CreatorTheme>, whose language its name is in.
  */
 export function BackToTop({
   targetId,
-  label = 'Back to top',
 }: {
   /** The id of the element at the top of the page; it needs tabIndex={-1}. */
   targetId: string;
-  label?: string;
 }) {
   const [shown, setShown] = useState(false);
+  const { backToTop } = visitorWords(usePageLocale());
 
   useEffect(() => {
     let frame = 0;
@@ -72,7 +73,7 @@ export function BackToTop({
       >
         <path d="M12 19V5M5 12l7-7 7 7" />
       </svg>
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{backToTop}</span>
     </button>
   );
 }

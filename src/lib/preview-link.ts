@@ -38,21 +38,26 @@ export const previewPath = (handle: string, code: string) =>
   `/preview/${encodeURIComponent(handle)}/${code}`;
 
 /**
- * A preview link's full address. The host comes from the environment, so
- * production and dev share one code path: levuche.page on production, the
- * dev Worker's host (NEXT_PUBLIC_SITES_PATH_HOST, sites-dev.levuche.com)
- * on dev. NEXT_PUBLIC_SITES_ORIGIN, with a scheme, wins over both; the
- * browser tests set it to their local Worker.
+ * Where preview links open, no slash at the end. The host comes from the
+ * environment, so production and dev share one code path: levuche.page on
+ * production, the dev Worker's host (NEXT_PUBLIC_SITES_PATH_HOST,
+ * sites-dev.levuche.com) on dev. NEXT_PUBLIC_SITES_ORIGIN, with a scheme,
+ * wins over both; the browser tests set it to their local Worker. The app's
+ * security policy (next.config.ts) lets the Preview button's form go on to
+ * it: browsers check where a form's answer redirects to as well.
  */
-export function previewAddress(handle: string, code: string) {
+export function previewOrigin() {
   const origin = process.env.NEXT_PUBLIC_SITES_ORIGIN?.trim().replace(
     /\/+$/,
     ''
   );
   const host = process.env.NEXT_PUBLIC_SITES_PATH_HOST?.trim().toLowerCase();
-  const base = origin || `https://${host || 'levuche.page'}`;
-  return `${base}${previewPath(handle, code)}`;
+  return origin || `https://${host || 'levuche.page'}`;
 }
+
+/** A preview link's full address. */
+export const previewAddress = (handle: string, code: string) =>
+  `${previewOrigin()}${previewPath(handle, code)}`;
 
 /**
  * How long is left, in words for the badge and Settings: "23 hours",

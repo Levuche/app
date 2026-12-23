@@ -18,8 +18,13 @@ GitHub Actions, the same way as the website (Levuche/website, docs/DEPLOY.md).
   isn't tested again: its run passes in about a minute ("Already tested"),
   and the deploy below starts at once. Any other merged commit is tested in
   full.
-- `.github/workflows/deploy.yml` deploys `dev` and `main` after each merge,
-  then checks `/api/health`.
+- `.github/workflows/deploy.yml` runs that CI on each merge into `dev` or
+  `main`, deploys the branch when it passes, then checks `/api/health`. A
+  newer merge cancels the older one's tests, so merges close together end in
+  one deploy, of the newest. A deploy that has begun always finishes.
+- `.github/workflows/stop-old-runs.yml` cancels what is still waiting or
+  running for a branch when the branch is deleted, or its pull request is
+  merged or closed.
 - `.github/workflows/preview.yml` uploads each pull request into `dev` as a
   preview version of the dev Worker, posts the link on the pull request and
   runs the end-to-end tests against it.
@@ -217,7 +222,9 @@ API roles are per environment, so give the dev key's role the same.
 
 - **Emails** (report alerts, billing, team, form answers, own-domain
   reminders): create `emails_api_sends`, read `workspaces` and `users`.
-- **Selling**: create `marketplace_orders` (guest checkout, #350), admin
+- **Selling**: create `marketplace_orders` (guest checkout, #350) and read
+  them (a creator's bookings in their own calendar, #372; emails to buyers,
+  #279), admin
   rights on marketplace sellers (the staff pause), `docs:read` (Seller
   terms), and a session from `token.exchange`.
 - **Help guides** (#469): create, read and update `docs`, `docs_folders`,
@@ -430,6 +437,12 @@ the staff pause to pause a page's seller in Buildbase too, the API role of
 without them the pause still works on levuche.page and `/staff` says the
 seller was not paused.
 
+`OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
+affiliate programs: set it to `on` on both Workers, dev first. On the sites
+Worker, a `?ref=` code on a creator's page then rides to the buy page and
+the checkout (app#1024). Leave it off until Buildbase's sellers' programs
+are on for the same environment, with their limits set (app#1021).
+
 `STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
 estimate the app takes off each sale when it shows a creator "You get
 about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`. Optional:
@@ -473,6 +486,27 @@ address (`NEXT_PUBLIC_APP_URL`), both inlined at build
 (`agreementsSkipped`, `src/lib/selling/switches.ts`). Never set it on
 production; Stripe onboarding, the section's product and Put on sale are
 still needed.
+
+### Emails to buyers (#279)
+
+Off until the owner turns it on, on dev first. How it works:
+[SELLING.md](SELLING.md#emails-to-buyers-279).
+
+1. In Buildbase's console, have a working sender on a verified domain, and
+   give the API key's role **read** on `marketplace_orders` (it already
+   creates `emails_api_sends`). Without the read, each run logs
+   `buyer-emails-ended orders-401` and nothing goes.
+2. Set the plain variable `BUYER_EMAILS` to `on` on both Workers, the app
+   and the sites one, in the dashboard. On the app alone creators could
+   queue emails nobody sends; on the sites Worker alone buyers are asked and
+   nobody can write to them.
+3. Optional: `BUYER_EMAILS_PER_DAY` on the sites Worker (1000 unless set).
+   Keep it under Buildbase's own daily limit for the plan, which receipts
+   and sign-in emails may need too.
+
+The dev app is behind Cloudflare Access, so a stop link from a dev email
+opens only for the team: on dev, email only the team's own addresses. In
+production `/stop-emails/*` must stay open to everyone.
 
 ## Help guides on levuche.com
 
@@ -562,7 +596,15 @@ E2E_TARGET=production npx playwright test --project=deployed --project=deployed-
 ## Deploying again
 
 **Actions** > **Deploy to Cloudflare** > **Run workflow**, then pick `dev` or
-`main`.
+`main`. It tests the branch first. To deploy the same commit again at once,
+open its last run there and re-run only its deploy job.
+
+A push deploys only while it is still the newest on its branch (#783). When
+several pull requests merge close together, each newer one cancels the older
+one's tests, so older runs show as cancelled: that's expected. One whose tests
+had just passed is skipped instead; its run is green and says which commit
+took over. Running an old push's run again skips it for the same reason, so
+use **Run workflow** to put the branch's newest commit back.
 
 ### Trying a branch on the dev app
 
@@ -1014,3 +1056,38 @@ binds the queue, the checker must already be running. After that, it
 follows the app: redeploy it after any app release that changes its code.
 A change that also needs a migration, or a new message on the queue, needs
 both sides in step: plan that in its pull request.
+
+## Copy the pictures of pages published before copying
+
+Since #1324 a publish copies each picture from another site, and the live
+page shows the copy. Pages published before that still show the other
+site's address. `PICTURES_FROM_APP_ONLY` on the sites Worker stops live
+pages loading pictures from anywhere but Levuche, so those pages need
+their copies first. A Levuche admin does it by hand, signed in, with
+`POST /api/staff/kept-pictures` on the app, ten sites a call, each call's
+`next` as the following call's `after` until it's null:
+
+1. **Count** (`{}`): how many pictures on other sites each live page
+   shows. Fetches and writes nothing.
+2. **Check** (`{ "check": true }`): fetches each picture and lists in
+   `left`, for each site, those that couldn't be copied, with a `reason`.
+   Writes nothing, to the database or storage. Use it to see beforehand
+   which pages would keep a picture from elsewhere.
+3. **Run** (`{ "run": true }`): copies them and writes each live version
+   over in place, the same version showing the copies. A picture that
+   can't be copied stays on the live page exactly as it was, and is listed
+   in `left` with why. Run it again to try only what is still on another
+   site: a slow host, or a page with more than 40 pictures (`later`).
+4. **Deploy the sites Worker.** Its cache is kept by build, so a page shows
+   its copies from the next deploy.
+5. **Set `PICTURES_FROM_APP_ONLY` to `on`** on the sites Worker, and only
+   once a check lists nothing left, or the owner has accepted what is: a
+   picture still on another site then stops loading on its page.
+
+The reasons: `refused` (its site answered with an error, in `status`),
+`unreachable` (no answer in time, or none at all), `not-a-picture`,
+`too-big` (over 5 MB), `cut-off`, `wrong-type` (a GIF or an SVG: only
+JPEG, PNG and WebP are kept), `too-large` (wider or taller than a kept
+picture may be), `broken`, `full` (the site has no room) and `later`.
+Publish itself is unchanged: there, a picture that can't be copied is
+left out of the live page, and Publish tells the creator.

@@ -19,8 +19,18 @@ import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
 import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
+import { callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
 import { readService, SERVICE_TYPE } from './selling/services.ts';
+import {
+  isShipped,
+  readItemShipping,
+  readRates,
+  readTypeShipping,
+  SHIPPED_TYPE,
+  type Shipping,
+  shippedVariant,
+} from './selling/shipped.ts';
 import { pageTermsCurrent, pressedCard } from './selling/current.ts';
 import {
   type BuildbaseFeeRule,
@@ -86,6 +96,13 @@ export interface SellingSources {
    * workspaces.releases.list for a file's series).
    */
   contents(workspaceId: string, itemId: string): Promise<ItemContents>;
+  /**
+   * What the workspace can send a shipped product with (#349): where its
+   * item type ships (item-types) and the creator's rates
+   * (workspaces.shippingRates.list). Null when the type ships nowhere.
+   * Asked only for a page selling something shipped.
+   */
+  shipping(workspaceId: string): Promise<Shipping | null>;
   /**
    * Levuche's fee rule now (`selling.feeRule` on the same answer as the
    * seller), null when it takes no fee (#198).
@@ -161,8 +178,13 @@ export function readItem(body: unknown): LiveItem | null {
         )
       : [],
     ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
+    ...(isShipped(body.typeKey) ? { ships: readItemShipping(body) } : {}),
+    // A call's times (#369), for its length, zone and rules.
+    ...(callOf(body) ? { call: callOf(body) } : {}),
     variants: variants.filter(isRecord).map((variant) => ({
       id: String(variant.id ?? ''),
+      ...(isShipped(body.typeKey) ? shippedVariant(variant) : {}),
+      ...slotsOf(variant),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)
@@ -264,7 +286,10 @@ export function buildbaseSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<SellingSources, 'seller' | 'item' | 'items' | 'feeRule' | 'contents'> {
+}): Pick<
+  SellingSources,
+  'seller' | 'item' | 'items' | 'feeRule' | 'contents' | 'shipping'
+> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
     if (!sessionId) throw new SellingUnreadable(path, 'no session');
@@ -307,6 +332,22 @@ export function buildbaseSelling({
       }
       if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
       return readItem(await answer.json());
+    },
+    async shipping(workspaceId) {
+      const [type, rates] = await Promise.all([
+        get(`/api/v1/public/item-types/${SHIPPED_TYPE}`),
+        get(
+          `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/shipping-rates`
+        ),
+      ]);
+      if (!type.ok)
+        throw new SellingUnreadable('where products ship', type.status);
+      if (!rates.ok)
+        throw new SellingUnreadable('the shipping rates', rates.status);
+      const reach = readTypeShipping(await type.json());
+      const list = readRates(await rates.json());
+      if (!list) throw new SellingUnreadable('the shipping rates', 'shape');
+      return reach ? { ...reach, rates: list } : null;
     },
     async contents(workspaceId, itemId) {
       const at = `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}`;
@@ -365,7 +406,7 @@ export async function readItemForBuyers({
   itemId: string;
   variantId: string;
   fetchFn?: typeof fetch;
-}): Promise<BuyItem | null> {
+}): Promise<(BuyItem & { live: LiveItem }) | null> {
   if (!sessionId) throw new SellingUnreadable('an item', 'no session');
   const answer = await fetchFn(
     `${serverUrl.replace(/\/+$/, '')}/api/v1/public/items/${encodeURIComponent(itemId)}`,
@@ -376,7 +417,8 @@ export async function readItemForBuyers({
   );
   if (answer.status === 404) return null;
   if (!answer.ok) throw new SellingUnreadable('an item', answer.status);
-  return readBuyItem(await answer.json(), variantId)?.buy ?? null;
+  const read = readBuyItem(await answer.json(), variantId);
+  return read && { ...read.buy, live: read.live };
 }
 
 /**
@@ -506,6 +548,13 @@ export function sellingPolicies(
     privacy: has('privacy'),
   };
 }
+
+/**
+ * Whether the page has a Shipping and returns policy, written in Levuche
+ * and published (#349): what a page that ships what it sells also needs.
+ */
+export const hasShippingPolicy = (written: readonly WrittenPolicy[]) =>
+  written.some((one) => one.kind === 'shipping' && one.newest !== null);
 
 /**
  * The selling policies that have a draft waiting but count for nothing
@@ -655,13 +704,22 @@ async function readContext(
     ]);
   // What each product gives buyers (#357), read as its seller: only for
   // the page's own items, since another seller's is sell-kind anyway.
-  const contents = await Promise.all(
-    items.map((item) =>
-      item && item.seller.type === 'workspace' && item.seller.id === workspaceId
-        ? sources.contents(workspaceId, item.id)
-        : null
-    )
-  );
+  // Something shipped (#349) gives the buyer the thing itself, so it has no
+  // files or messages to read; its shipping is read instead.
+  const ships = items.some((item) => isShipped(item?.typeKey));
+  const [contents, shipping] = await Promise.all([
+    Promise.all(
+      items.map((item) =>
+        item &&
+        item.seller.type === 'workspace' &&
+        item.seller.id === workspaceId &&
+        !isShipped(item.typeKey)
+          ? sources.contents(workspaceId, item.id)
+          : null
+      )
+    ),
+    ships ? sources.shipping(workspaceId) : undefined,
+  ]);
   const withContents = items.map((item, at) => {
     const given = contents[at];
     if (!item || !given) return item;
@@ -702,9 +760,15 @@ async function readContext(
       latest.flatMap((one) => (one ? [[one.blockId, pressedCard(one)]] : []))
     ),
     items: Object.fromEntries(itemIds.map((id, at) => [id, withContents[at]])),
-    policies: skipped
-      ? { terms: true, refund: true, privacy: true }
-      : sellingPolicies(load.legal, load.policies),
+    policies: {
+      ...(skipped
+        ? { terms: true, refund: true, privacy: true }
+        : sellingPolicies(load.legal, load.policies)),
+      ...(ships
+        ? { shipping: skipped || hasShippingPolicy(load.policies) }
+        : {}),
+    },
+    ...(ships ? { shipping } : {}),
     // Never skipped: buyers always need a way to reach the seller.
     contact: readSellerContact(load.legal) !== null,
   };

@@ -414,3 +414,97 @@ test('a page font without the letters of the page’s words is found (ui#471)', 
   }).find((one) => one.kind === 'font-script');
   assert.match(hebrew?.fix ?? '', /no free font does yet/);
 });
+
+test('a page styled by hand is not in the starting look (#1237)', () => {
+  const look = (design: Record<string, unknown>) =>
+    kinds({ ...naive, design: readDesign(design) }).includes(
+      'low starting-look'
+    );
+  assert.equal(look({}), true);
+  assert.equal(look({ corners: 'round' }), true);
+  assert.equal(look({ look: 'clean' }), false);
+  assert.equal(
+    look({ colors: { bg: '#fff7ed', text: '#1c1917', accent: '#9a3412' } }),
+    false
+  );
+  assert.equal(look({ font: 'g:inter' }), false);
+});
+
+test('social cards link the creator’s own profiles too (#1237)', () => {
+  const card = (props: Record<string, unknown>) =>
+    kinds({
+      ...naive,
+      pages: [
+        {
+          path: '',
+          blocks: [header({}), { id: 'c', type: 'social-card', props }],
+        },
+      ],
+    }).includes('low no-own-profiles');
+  assert.equal(card({ platform: 'instagram', handle: 'maya' }), false);
+  assert.equal(
+    card({ platform: 'spotify', href: 'https://open.spotify.com/artist/x' }),
+    false
+  );
+  // Spotify makes no link from a handle, so this card links nowhere.
+  assert.equal(card({ platform: 'spotify', handle: 'maya' }), true);
+});
+
+test('a paid link with no label has to say so in its words (#1252)', () => {
+  const check = (
+    links: Record<string, unknown>[],
+    design: Record<string, unknown> = {}
+  ) =>
+    checkDesign({
+      ...naive,
+      design: readDesign(design),
+      pages: [
+        {
+          path: '',
+          blocks: [{ id: 'l1', type: 'link-list', props: { links } }],
+        },
+      ],
+    }).filter((one) => one.kind === 'paid-link-unlabelled');
+  const link = (label: string, more: Record<string, unknown> = {}) => ({
+    label,
+    href: 'https://shop.example/x',
+    sponsored: 'hidden',
+    ...more,
+  });
+
+  const [found, ...rest] = check([
+    link('My favourite camera (affiliate)'),
+    link('My favourite tripod'),
+  ]);
+  assert.deepEqual(rest, []);
+  assert.equal(found.severity, 'medium');
+  assert.equal(found.section_id, 'l1');
+  assert.match(found.what, /My favourite tripod/);
+  assert.match(found.fix, /links\[1\]\.sponsored/);
+
+  // Said in the line under it, in any case, or with a hashtag.
+  assert.deepEqual(
+    check([
+      link('Camera', { description: 'I earn a Commission' }),
+      link('Lens #ad'),
+    ]),
+    []
+  );
+  // Part of another word isn't saying it.
+  assert.equal(check([link('Download my unpaid address book')]).length, 1);
+  // A visible label, or a link that isn't paid, needs no words.
+  assert.deepEqual(
+    check([
+      link('Camera', { sponsored: true }),
+      link('Camera', { sponsored: 'affiliate' }),
+      link('Camera', { sponsored: false }),
+    ]),
+    []
+  );
+  // In the page's own language; one we have no words for isn't judged.
+  assert.deepEqual(check([link('Kamera (Werbung)')], { language: 'de' }), []);
+  assert.equal(check([link('Kamera (Werbung)')]).length, 1);
+  assert.equal(check([link('Meine Kamera')], { language: 'de' }).length, 1);
+  assert.deepEqual(check([link('कैमरा, विज्ञापन')], { language: 'hi' }), []);
+  assert.deepEqual(check([link('カメラ')], { language: 'ja' }), []);
+});

@@ -96,6 +96,10 @@ export function refCode(value: string): string | null {
   return /^[A-Z0-9_-]{3,32}$/.test(code) ? code : null;
 }
 
+/** The affiliate's code on a buy page's own address (app#1024), if any. */
+export const refIn = (action: string): string | undefined =>
+  new URLSearchParams(action.split('?')[1] ?? '').get('ref') ?? undefined;
+
 /**
  * Whether a link's `sponsored` setting says it is paid for. It is a choice
  * since @levuche/ui 0.17.0: `false`, `true` ("Ad"), `'affiliate'` or
@@ -180,6 +184,27 @@ export function shareText(page: SharedPage, handle: string) {
     title: text(page.shareTitle) ?? name ?? handle,
     description: text(page.shareDescription) ?? tagline,
   };
+}
+
+/**
+ * The home page's title in a browser's tab and in search results (#682):
+ * the creator's own, or else their name and what they do ("Nova Lane:
+ * Designer, teacher and maker"), since a name alone tells a searcher
+ * nothing. A long tagline is cut at a word. The sharing card keeps the name
+ * (`shareText`), as its description is the tagline already.
+ */
+export function searchTitle(page: SharedPage, handle: string): string {
+  const { title } = shareText(page, handle);
+  const { name, tagline } = profile(page);
+  const line = tagline?.replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  if (text(page.shareTitle) || !name || !line) return title;
+  const whole = `${name}: ${line}`;
+  if (whole.length <= MAX_SHARE_TITLE) return whole;
+  const cut = whole.slice(0, MAX_SHARE_TITLE);
+  const at = cut.lastIndexOf(' ');
+  // Not even one word of it fits.
+  if (at <= name.length + 1) return name;
+  return `${cut.slice(0, at).replace(/[\s,;:–—-]+$/, '')}…`;
 }
 
 /**

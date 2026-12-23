@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
@@ -7,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 
 // A creator's own policies (#10): linked or written, in Settings, against the stand-in Buildbase server
 // and a local D1 database: skipped on a deployed preview.
@@ -291,16 +291,6 @@ test('the page’s foot lists the creator’s policies first, then Levuche’s',
   await expectNoA11yViolations(visitor);
 });
 
-/** Runs SQL on the local D1 database the app uses in these tests. */
-function d1<T>(sql: string): T[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
-}
-
 test('a form and a newsletter sign-up link the creator’s Privacy policy, else Levuche’s', async ({
   page,
   browser,
@@ -351,6 +341,53 @@ test('a form and a newsletter sign-up link the creator’s Privacy policy, else 
       note.getByRole('link', { name: 'Privacy policy' })
     ).toHaveAttribute('href', 'https://ask.example/privacy');
   }
+  await expectNoA11yViolations(visitor);
+});
+
+test('a page in Hindi has its built-in words in Hindi, in the editor and on its private link (#1335)', async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'desktop',
+    'the design panel and the page side by side'
+  );
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Asha');
+  const [home] = d1<{ pageId: string }>(
+    `SELECT p.id AS pageId FROM sites s JOIN pages p ON p.site_id = s.id
+     WHERE s.workspace_id = '${id}' AND p.path = '' LIMIT 1`
+  );
+  expect(home).toBeTruthy();
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position) VALUES
+       ('b-${id.slice(-8)}-w', '${home.pageId}', 'contact-form', '{}', 98);`
+  );
+
+  await page.goto(`/sites/${id}/edit?tab=design`);
+  const drawn = page.locator('[data-preview-page] [data-block="contact-form"]');
+  await expect(drawn).toContainText('Send message');
+  await page.getByLabel('Page language').selectOption('hi');
+  await expect(drawn).toContainText('संदेश भेजें');
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+
+  await page.goto(`/sites/${id}/settings?open=private`);
+  await page.getByRole('button', { name: 'Make a link for a day' }).click();
+  const url =
+    (await page
+      .getByRole('link', { name: /\/preview\// })
+      .getAttribute('href')) ?? '';
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  await expect(visitor.locator('[data-block="contact-form"]')).toContainText(
+    'संदेश भेजें'
+  );
+  await expect(visitor.locator('[data-legal-note="form"]')).toHaveText(
+    'आपके जवाब इस पेज को चलाने वाले व्यक्ति को मिलते हैं। Levuche उन्हें कैसे संभालता है: Levuche की गोपनीयता'
+  );
+  await expect(visitor.locator('[data-block="creator-footer"]')).toContainText(
+    'Levuche से बनाया गया'
+  );
   await expectNoA11yViolations(visitor);
 });
 

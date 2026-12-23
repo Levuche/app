@@ -18,11 +18,11 @@
  * every amount comes from the item (levuche-selling rule 2).
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import { minorDigits } from '../currency.ts';
 import type { OrderStanding } from './order.ts';
 import {
   amountFits,
   amountTyped,
-  minorDigits,
   type PriceTerms,
   termsOf,
   typedAmount,

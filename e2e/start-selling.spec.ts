@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import {
   type APIRequestContext,
   expect,
@@ -6,6 +5,7 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, MOCK, newCreator, newHandle, signInAs } from './live-page';
 
 // Start selling (#187) against the stand-in Buildbase server and a local
@@ -22,26 +22,6 @@ test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'Needs the stand-in Buildbase server and a local database.'
 );
-
-/** Runs one statement on the app's local D1, as e2e/sites.spec.ts does. */
-function d1(sql: string) {
-  execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
-}
-
-/** Rows of one query on the app's local D1. */
-function d1Rows(sql: string): Record<string, unknown>[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: Record<string, unknown>[] }[])[0]
-    .results;
-}
 
 const siteOf = (handle: string) =>
   `(SELECT s.id FROM sites s JOIN handles h ON h.site_id = s.id
@@ -148,7 +128,7 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(page.locator('[data-seller-invoicing]')).toHaveCount(0);
 
   // One row, for the text shown, and the owner is the page's holder.
-  const rows = d1Rows(
+  const rows = d1(
     `SELECT c.version, c.text_hash, c.via, s.selling_holder = c.user_id AS held
      FROM consents c JOIN sites s ON s.id = c.site_id
      WHERE c.site_id = ${siteOf(handle)} AND c.kind = 'seller-terms'`
@@ -246,6 +226,13 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(page.locator('[data-seller-stats]')).toBeAttached();
   await expect(page.locator('[data-selling-left]')).toHaveCount(0);
   await expectNoA11yViolations(page, '[data-selling-area]');
+
+  // The page's own affiliate programs (app#1022) are switched off in this
+  // build: not in the menu, and their address leads back here.
+  await expect(menu('affiliates')).toHaveCount(0);
+  await page.goto(`${APP}/sites/${id}/selling/affiliates`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling$`));
+  await expect(page.locator('[data-owner-affiliates]')).toHaveCount(0);
 
   // Orders and refunds.
   await menu('orders').click();
@@ -354,6 +341,7 @@ test('a page not bought yet starts with buying it', async ({
     '',
     '/products',
     '/orders',
+    '/bookings',
     '/payouts',
     '/documents',
     '/bank',

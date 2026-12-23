@@ -207,6 +207,25 @@ export const item: Schema = {
         },
       },
     },
+    /** An item booked by time (#369): its hours, zone and rules. */
+    booking: {
+      type: 'object',
+      required: ['timeZone', 'slotMinutes', 'weekly'],
+      properties: {
+        timeZone: string,
+        slotMinutes: integer,
+        bufferMinutes: integer,
+        bufferBeforeMinutes: integer,
+        minNoticeMinutes: integer,
+        maxDaysAhead: integer,
+        seatsPerSlot: integer,
+        weekly: { type: 'object' },
+        exceptions: { type: 'array', items: { type: 'object' } },
+        buyerCancel: { type: 'object' },
+        buyerReschedule: { type: 'object' },
+        reminders: { type: 'array', items: { type: 'object' } },
+      },
+    },
   },
 };
 
@@ -256,6 +275,118 @@ const orderLine: Schema = {
     refunded: integer,
     fulfilledAt: stringOrNull,
     fulfilmentNote: stringOrNull,
+    // A line that books a time (#370) carries its booking.
+    booking: {
+      type: ['object', 'null'],
+      required: ['bookingId', 'start', 'end', 'timeZone', 'status'],
+      properties: {
+        bookingId: id24,
+        start: string,
+        end: string,
+        timeZone: string,
+        status: {
+          type: 'string',
+          enum: ['held', 'confirmed', 'cancelled', 'expired'],
+        },
+      },
+    },
+  },
+};
+
+/**
+ * A guest's booking (#371), as its buyer reads it (BuyerBookingView,
+ * @buildbase/sdk 1.21). Not described yet; the description promises "the
+ * confirmed or cancelled booking … with the actions open to them".
+ */
+export const guestBooking: Schema = {
+  type: 'object',
+  required: [
+    '_id',
+    'orderId',
+    'itemId',
+    'start',
+    'end',
+    'timeZone',
+    'seats',
+    'status',
+    'rescheduled',
+    'calendarUrl',
+    'actions',
+  ],
+  properties: {
+    _id: id24,
+    orderId: id24,
+    itemId: id24,
+    start: string,
+    end: string,
+    timeZone: string,
+    seats: integer,
+    status: { type: 'string', enum: ['confirmed', 'cancelled'] },
+    rescheduled: integer,
+    calendarUrl: stringOrNull,
+    actions: {
+      type: 'object',
+      required: ['cancel', 'reschedule', 'refund'],
+      properties: {
+        cancel: { type: 'boolean' },
+        reschedule: { type: 'boolean' },
+        refund: stringOrNull,
+      },
+    },
+  },
+};
+
+/** What a guest's cancel did (BookingCancelView): the booking and refund. */
+export const cancelledBooking: Schema = {
+  type: 'object',
+  required: ['booking', 'refund'],
+  properties: {
+    booking: guestBooking,
+    refund: {
+      type: ['object', 'null'],
+      required: ['id', 'amount'],
+      properties: { id: string, amount: integer },
+    },
+    refundFailed: { type: 'boolean' },
+  },
+};
+
+/** items.slots.list, 200 (#370): an item's free times over the range read. */
+export const itemSlots: Schema = {
+  type: 'object',
+  required: [
+    'itemId',
+    'variantId',
+    'bookingSlots',
+    'timeZone',
+    'slotMinutes',
+    'calendarId',
+    'from',
+    'to',
+    'slots',
+  ],
+  properties: {
+    itemId: string,
+    variantId: stringOrNull,
+    bookingSlots: integer,
+    timeZone: string,
+    slotMinutes: integer,
+    calendarId: stringOrNull,
+    from: string,
+    to: string,
+    slots: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['start', 'end', 'remaining', 'seats'],
+        properties: {
+          start: string,
+          end: string,
+          remaining: integer,
+          seats: integer,
+        },
+      },
+    },
   },
 };
 
@@ -471,6 +602,54 @@ export const workspaceSelling: Schema = {
       },
     },
     selling: { type: 'object' },
+  },
+};
+
+/** One shipping rate (#349): ShippingRateView in @buildbase/sdk. */
+export const shippingRate: Schema = {
+  type: 'object',
+  required: ['id', 'name', 'amount', 'currency', 'countries', 'basis'],
+  properties: {
+    id: id24,
+    name: string,
+    amount: integer,
+    currency: string,
+    countries: { type: 'array', items: string },
+    basis: {
+      type: 'string',
+      enum: ['flat', 'weight', 'subtotal', 'items', 'carrier'],
+    },
+    pickup: { type: 'boolean' },
+  },
+};
+
+/** workspaces.shippingRates.list, 200: the workspace's own rates. */
+export const shippingRates: Schema = {
+  type: 'object',
+  required: ['docs'],
+  properties: { docs: { type: 'array', items: shippingRate } },
+};
+
+/**
+ * itemTypes.get, 200: one item type as its app set it up. A type of
+ * something shipped says in `definition.shipping` where it may go (#349).
+ */
+export const itemType: Schema = {
+  type: 'object',
+  required: ['key', 'name', 'version', 'definition'],
+  properties: {
+    key: string,
+    name: string,
+    version: integer,
+    definition: {
+      type: 'object',
+      properties: {
+        shipping: {
+          type: ['object', 'null'],
+          properties: { countries: { type: 'array', items: string } },
+        },
+      },
+    },
   },
 };
 
@@ -693,6 +872,17 @@ export const OPERATIONS = {
       503: commerceRefusal('SELLING_UNAVAILABLE'),
     },
   },
+  // A call's free times (#370), read by the sites Worker for /buy.
+  'items.slots.list': {
+    path: 'GET /api/v1/public/items/{id}/slots',
+    answers: {
+      200: itemSlots,
+      400: validationRefusal,
+      404: commerceRefusal('ITEM_NOT_FOUND'),
+      422: commerceRefusal('CHECKOUT_REFUSED'),
+      503: commerceRefusal('SELLING_UNAVAILABLE'),
+    },
+  },
   // Guest checkout from the app's server (#350): the org API key and the
   // buyer's own address, so the guest limits count each buyer. The body
   // and answers are the browser route's.
@@ -702,7 +892,11 @@ export const OPERATIONS = {
       200: guestCheckout,
       400: validationRefusal,
       404: commerceRefusal('ITEM_NOT_FOUND'),
-      409: commerceRefusal('OUT_OF_STOCK', 'SELLER_CANNOT_SELL'),
+      409: commerceRefusal(
+        'OUT_OF_STOCK',
+        'SELLER_CANNOT_SELL',
+        'SLOT_UNAVAILABLE'
+      ),
       422: commerceRefusal('CHECKOUT_REFUSED'),
       429: commerceRefusal('GUEST_CHECKOUT_LIMITED'),
       503: commerceRefusal('SELLING_UNAVAILABLE'),
@@ -715,6 +909,34 @@ export const OPERATIONS = {
       400: validationRefusal,
       404: commerceRefusal('ORDER_NOT_FOUND'),
       503: commerceRefusal('SELLING_UNAVAILABLE'),
+    },
+  },
+  // A guest's booking, moved or cancelled by the order's token (#371).
+  'storefront.orders.booking.list': {
+    path: 'GET /api/v1/guest/{orgId}/orders/{id}/booking',
+    answers: {
+      200: guestBooking,
+      400: validationRefusal,
+      404: commerceRefusal('BOOKING_NOT_FOUND'),
+    },
+  },
+  'storefront.orders.booking.cancel.create': {
+    path: 'POST /api/v1/guest/{orgId}/orders/{id}/booking/cancel',
+    answers: {
+      200: cancelledBooking,
+      400: validationRefusal,
+      404: commerceRefusal('BOOKING_NOT_FOUND'),
+      422: commerceRefusal('BOOKING_CHANGE_REFUSED'),
+    },
+  },
+  'storefront.orders.booking.reschedule.create': {
+    path: 'POST /api/v1/guest/{orgId}/orders/{id}/booking/reschedule',
+    answers: {
+      200: guestBooking,
+      400: validationRefusal,
+      404: commerceRefusal('BOOKING_NOT_FOUND'),
+      409: commerceRefusal('SLOT_UNAVAILABLE'),
+      422: commerceRefusal('BOOKING_CHANGE_REFUSED'),
     },
   },
   'storefront.orders.downloads.create': {
@@ -753,6 +975,18 @@ export const OPERATIONS = {
       404: commerceRefusal('ITEM_NOT_FOUND'),
     },
   },
+  'workspaces.shippingRates.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/shipping-rates',
+    answers: { 200: shippingRates },
+  },
+  'server.commerce.shippingRates.list': {
+    path: 'GET /api/v1/server/commerce/shipping-rates',
+    answers: { 200: shippingRates, 400: validationRefusal },
+  },
+  'itemTypes.get': {
+    path: 'GET /api/v1/public/item-types/{key}',
+    answers: { 200: itemType },
+  },
   'workspaces.releases.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/releases',
     answers: { 200: workspaceReleases },
@@ -760,6 +994,12 @@ export const OPERATIONS = {
   'workspaces.sales.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',
     answers: { 200: workspaceSales, 400: validationRefusal },
+  },
+  // The answer is "not described yet" (org API): the order as the seller's
+  // list has it, whose fields the emails to buyers read (#279).
+  'server.commerce.orders.get': {
+    path: 'GET /api/v1/server/commerce/orders/{id}',
+    answers: { 200: order, 404: commerceRefusal('ORDER_NOT_FOUND') },
   },
   'token.exchange.create': {
     path: 'POST /api/v1/public/token/exchange',

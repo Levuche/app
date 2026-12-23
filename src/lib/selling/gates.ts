@@ -34,19 +34,33 @@ import {
   SELLING_GATES,
   type SellingGateCode,
 } from '../selling-copy.ts';
+import type { ProductBlockType } from '../blocks.ts';
+import { BOOKING_CARD, type CallTimes, lengthWords } from './calls.ts';
 import {
   cardCurrent,
+  onlyLengthChanged,
   onlyServiceChanged,
   type SaleCard,
   type TermsState,
 } from './current.ts';
-import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
+import {
+  cardFor,
+  livePriceWords,
+  priceTerms,
+  priceWords as cardWords,
+} from './price-terms.ts';
 import {
   pickRefusal,
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
-import { SERVICE_CARD, SERVICE_TYPE, type ServiceTerms } from './services.ts';
+import { SERVICE_TYPE, type ServiceTerms } from './services.ts';
+import {
+  isShipped,
+  type ShippedFacts,
+  type Shipping,
+  shippingCheck,
+} from './shipped.ts';
 import { presetAmounts, presetsFit, TIP_JAR } from './tips.ts';
 import { sellingTabPath } from './tabs.ts';
 
@@ -100,7 +114,8 @@ export function sellOf(props: unknown): unknown {
 /**
  * The draft's selling sections, in page order: any with a `sell` ref, ui's
  * selling group, and the sections that sell an item type (the Tip jar,
- * #361, is in ui's offers group).
+ * #361, is in ui's offers group). A Booking section counts only with a
+ * product (#369): without one it is a card with a link.
  */
 export function sellingSections(draft: DraftLike): SellingSection[] {
   return blocksOf(draft)
@@ -108,8 +123,10 @@ export function sellingSections(draft: DraftLike): SellingSection[] {
       (block) =>
         sellOf(block.props) !== undefined ||
         blockInfo(block.type)?.group === 'selling' ||
-        // A Free download is in ui's offers group (#365).
-        Object.hasOwn(SECTION_ITEM_TYPES, block.type)
+        // A Free download is in ui's offers group (#365). A Booking section
+        // with no product is a plain link, free as before (#369).
+        (Object.hasOwn(SECTION_ITEM_TYPES, block.type) &&
+          block.type !== BOOKING_CARD)
     )
     .map((block) => ({
       blockId: block.id,
@@ -173,6 +190,10 @@ export interface LiveItem {
    * decision 7): Buildbase refuses such a claim, so free-countries.
    */
   buyerCountries?: readonly string[];
+  /** Something shipped (#349): where it goes; left out for anything else. */
+  ships?: ShippedFacts;
+  /** A call's times (#369): its length, zone and rules; none otherwise. */
+  call?: CallTimes | null;
   /**
    * Custom work (#348): its packages, deposit, delivery time and
    * questions; null when a page can't sell it as it is. Left out for any
@@ -182,6 +203,12 @@ export interface LiveItem {
   variants: {
     id: string;
     prices: LivePrice[];
+    /** Something shipped: one unit's weight in grams, when it has one. */
+    grams?: number;
+    /** Something shipped: how many are left; left out when not counted. */
+    left?: number;
+    /** A call's slots in a row for one booking, when it isn't one. */
+    bookingSlots?: number;
     /**
      * The variant gives buyers something now: a published file, a link, a
      * message, a key or another benefit (selling.ts readContents). false
@@ -231,8 +258,22 @@ export interface SellingContext {
    * check can't answer.
    */
   items: Readonly<Record<string, LiveItem | null>>;
-  /** The policies a selling page needs, linked or written and published. */
-  policies: { terms: boolean; refund: boolean; privacy: boolean };
+  /**
+   * The policies a selling page needs, linked or written and published.
+   * `shipping`, only for a page selling something it ships (#349): its
+   * Shipping and returns policy, written in Levuche.
+   */
+  policies: {
+    terms: boolean;
+    refund: boolean;
+    privacy: boolean;
+    shipping?: boolean;
+  };
+  /**
+   * What a page selling something it ships can send it with (#349): null
+   * when it has no shipping set up. Left out when nothing on it ships.
+   */
+  shipping?: Shipping | null;
   /** The draft has an email buyers can write to (readSellerContact). */
   contact: boolean;
   packs: PacksOwned;
@@ -249,6 +290,10 @@ export interface SellingGate {
   section: string | null;
   /** price-changed: the price now, in words. */
   newPrice?: string;
+  /** policies-missing on a page that ships what it sells (#349). */
+  ships?: true;
+  /** length-changed: a call's length now, in words (#369). */
+  newLength?: string;
   /** pack-missing: the pack the section is in. */
   pack?: PaidPack;
 }
@@ -285,7 +330,7 @@ const priceWords = (price: LivePrice) =>
   livePriceWords(price, CREATOR_SELLING_WORDS.price);
 
 type SectionAnswer =
-  | { gate: Pick<SellingGate, 'code' | 'newPrice'> }
+  | { gate: Pick<SellingGate, 'code' | 'newPrice' | 'newLength'> }
   | { sale: Omit<SaleRow, 'blockId' | 'section'> }
   | 'cant-check';
 
@@ -307,8 +352,14 @@ function checkSection(
     item.seller.id !== context.workspaceId
   )
     return { gate: { code: 'sell-kind' } };
-  // A Service section sells only custom work, and only it does (#348).
-  if ((section.type === SERVICE_CARD) !== (item.typeKey === SERVICE_TYPE))
+  // Each section sells its own kinds of product: a Booking section only a
+  // call with times to book, never a download (#369, B-S4).
+  if (
+    Object.hasOwn(SECTION_ITEM_TYPES, section.type) &&
+    !SECTION_ITEM_TYPES[section.type as ProductBlockType].includes(item.typeKey)
+  )
+    return { gate: { code: 'sell-kind' } };
+  if (section.type === BOOKING_CARD && !item.call)
     return { gate: { code: 'sell-kind' } };
   // Buyers must be able to pick a package, answer and know when it's due,
   // and the creator to mark it delivered (each package's `ready`).
@@ -321,7 +372,14 @@ function checkSection(
   if (!variant) return { gate: { code: 'product-gone' } };
   // A download with no published file, link, key or message: buyers
   // would pay for nothing (#357).
-  if (variant.ready === false) return { gate: { code: 'product-empty' } };
+  // A call with no meeting link or place: buyers would pay and not know
+  // where to go (#369).
+  if (variant.ready === false)
+    return {
+      gate: {
+        code: section.type === BOOKING_CARD ? 'call-place' : 'product-empty',
+      },
+    };
   // The prices the section sells: a paid section never sells a free
   // price, and a Free download only a free one (#365).
   const modes = Object.hasOwn(SECTION_PRICE_MODES, section.type)
@@ -346,11 +404,28 @@ function checkSection(
     confirmed.variantId === variantId &&
     confirmed.typeKey === item.typeKey;
   const price = variant.prices.find((one) => one.id === priceId);
+  const shipped = isShipped(item.typeKey);
+  // Something shipped with no way to send it (#349): Buildbase would
+  // refuse the checkout, or ship it for nothing.
+  if (shipped) {
+    if (context.shipping === undefined) return 'cant-check';
+    if (
+      !context.shipping ||
+      'problem' in
+        shippingCheck(
+          context.shipping,
+          item,
+          (price ?? variant.prices[0])?.currency ?? ''
+        )
+    )
+      return { gate: { code: 'shipping-missing' } };
+  }
   if (!price) {
     // Buildbase retires a price when it changes: the variant sells at
     // another one now.
     const now = variant.prices[0];
     if (!now) return { gate: { code: 'product-gone' } };
+    if (sameProduct && shipped) return { gate: { code: 'choices-changed' } };
     return sameProduct
       ? { gate: { code: 'price-changed', newPrice: priceWords(now) } }
       : { gate: { code: 'section-unconfirmed' } };
@@ -375,18 +450,43 @@ function checkSection(
     return {
       sale: {
         product: item.title,
-        price: priceWords(price),
+        // "From" the lowest, for a shipped product's sizes (#349).
+        price: shipped
+          ? cardWords(card, CREATOR_SELLING_WORDS.price)
+          : priceWords(price),
         // Pay what you want: the least a buyer pays.
         amount: card.amount,
         currency: card.currency.toLowerCase(),
         confirmationId: confirmed.id,
       },
     };
+  if (sameProduct && shipped) return { gate: { code: 'choices-changed' } };
+  // Only a call's length changed (#369): the line says the new length.
+  if (
+    terms &&
+    modes.includes(terms.priceMode) &&
+    card.minutes &&
+    onlyLengthChanged(confirmed, card)
+  )
+    return {
+      gate: { code: 'length-changed', newLength: lengthWords(card.minutes) },
+    };
   if (terms && onlyServiceChanged(confirmed, card))
     return { gate: { code: 'service-changed' } };
   return sameProduct
     ? { gate: { code: 'price-changed', newPrice: priceWords(price) } }
     : { gate: { code: 'section-unconfirmed' } };
+}
+
+/** Whether a section's product, as Buildbase has it now, is shipped. */
+function shipsOf(section: SellingSection, context: SellingContext): boolean {
+  const ref = cleanSellRef(section.sell);
+  if (!ref || sellKind(ref) !== 'item') return false;
+  const { itemId } = ref as ItemSell;
+  return (
+    Object.hasOwn(context.items, itemId) &&
+    isShipped(context.items[itemId]?.typeKey)
+  );
 }
 
 const order = (code: SellingGateCode) => SELLING_GATES.indexOf(code);
@@ -421,7 +521,15 @@ export function sellingGates(
     else if (!context.holder) page('holder-missing');
     if (!context.terms.current) page('terms-stale');
     const { terms, refund, privacy } = context.policies;
-    if (!terms || !refund || !privacy) page('policies-missing');
+    // Something shipped needs a Shipping and returns policy too (#349).
+    const ships = selling.some((section) => shipsOf(section, context));
+    if (!terms || !refund || !privacy || (ships && !context.policies.shipping))
+      gates.push({
+        code: 'policies-missing',
+        blockId: null,
+        section: null,
+        ...(ships ? { ships: true as const } : {}),
+      });
     if (!context.contact) page('seller-contact-missing');
     for (const section of selling) {
       const answer = checkSection(section, context);
@@ -486,6 +594,8 @@ export function sellingPaths(workspaceId: string) {
     sellingPayments: sellingTabPath(workspaceId, 'payouts'),
     /** Selling > Seller details (#1065): how buyers reach the seller. */
     sellerDetails: sellingTabPath(workspaceId, 'details'),
+    /** Selling > Shipping (#349): where the page ships, and its rates. */
+    sellingShipping: sellingTabPath(workspaceId, 'shipping'),
     policies: `${at}/settings?open=policies#policies`,
     /** Settings > Section packs (#196). */
     packs: `${at}/settings?open=packs#packs`,
@@ -567,7 +677,10 @@ export function gateLine(
     };
   }
   const words = CREATOR_SELLING_WORDS.publish.needsAFix[gate.code];
-  const line = words.line(section, gate.newPrice ?? '');
+  const line = words.line(
+    section,
+    gate.newPrice ?? gate.newLength ?? (gate.ships ? 'ships' : '')
+  );
   const to = (href: string, fix: string) => ({
     code: gate.code,
     line,
@@ -591,11 +704,14 @@ export function gateLine(
       return to(paths.startSelling, words.fix?.() ?? '');
     case 'policies-missing':
       return to(paths.policies, words.fix?.() ?? '');
+    case 'shipping-missing':
+      return to(paths.sellingShipping, words.fix?.() ?? '');
     case 'seller-contact-missing':
       // Set in Selling > Seller details (#1065).
       return to(paths.sellerDetails, words.fix?.() ?? '');
     case 'product-empty':
     case 'free-countries':
+    case 'call-place':
     case 'service-setup':
       // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');

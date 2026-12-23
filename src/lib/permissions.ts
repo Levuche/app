@@ -115,6 +115,24 @@ export interface Membership {
 }
 
 /**
+ * The owner's membership, told from the workspace Buildbase listed for them,
+ * so Your pages doesn't ask permissions/me once per page. The person who
+ * made a page owns it (Buildbase's `isOwner`) and is an admin of it, which
+ * holds every permission. Null for anyone else: ask Buildbase. Only for
+ * what a list shows; a page itself is opened and changed through getSite.
+ */
+export function ownerMembership(
+  userId: string,
+  createdBy: string | { _id?: string; id?: string } | null | undefined
+): Membership | null {
+  const maker =
+    typeof createdBy === 'string'
+      ? createdBy
+      : (createdBy?.id ?? createdBy?._id);
+  return maker && maker === userId ? { role: ROLE.admin, isOwner: true } : null;
+}
+
+/**
  * Whether the person holds a permission as Buildbase resolves it. Admins
  * hold every one: Buildbase locks admin on in the matrix, and a workspace
  * can't take one away from them.

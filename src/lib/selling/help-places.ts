@@ -13,10 +13,15 @@ export const SELLING_HELP: Record<
   overview: { guide: 'selling', place: 'overview' },
   products: { guide: 'selling', place: 'products' },
   orders: { guide: 'selling', place: 'orders-and-refunds' },
+  bookings: { guide: 'selling', place: 'bookings' },
+  emails: { guide: 'selling', place: 'emails-to-buyers' },
+  // Its own part of the guide comes with app#1027, once it's switched on.
+  affiliates: { guide: 'selling', place: 'overview' },
   payouts: { guide: 'selling', place: 'payouts' },
   documents: { guide: 'selling', place: 'payouts' },
   bank: { guide: 'selling', place: 'payouts' },
   details: { guide: 'selling', place: 'seller-details' },
   tax: { guide: 'selling-tax' },
+  shipping: { guide: 'selling', place: 'products-you-ship' },
   setup: { guide: 'selling', place: 'before-your-page-can-sell' },
 };

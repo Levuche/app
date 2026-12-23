@@ -167,6 +167,8 @@ test('an order’s sheet reads its lines, money and what is left to refund (#103
       quantity: 1,
       total: 1200,
       refunded: 200,
+      ships: false,
+      options: [],
     },
   ]);
   assert.equal(detail.appFee, 48);
@@ -186,5 +188,77 @@ test('an order never paid has no sheet, and a refunded one has nothing left to r
     readSaleDetail(sale({ paymentStatus: 'refunded', refunded: 1200 }))
       ?.refundable,
     0
+  );
+});
+
+/** A shirt sold and posted, as the list answers it; made up. */
+const shirt = (over: Record<string, unknown> = {}, fulfilment = 'due') =>
+  sale({
+    total: 2600,
+    shipping: 500,
+    shippingRate: { name: 'Standard', amount: 500 },
+    shippingAddress: {
+      name: 'Test Buyer',
+      line1: '12 Made Up Street',
+      line2: null,
+      city: 'Testville',
+      state: 'ON',
+      postalCode: 'A1A 1A1',
+      country: 'CA',
+    },
+    lines: [
+      {
+        lineKey: '1',
+        itemTitle: 'Test shirt',
+        quantity: 1,
+        total: 2600,
+        refunded: 0,
+        ships: true,
+        fulfilment,
+        options: [{ axisName: 'Size', valueLabel: 'Large' }],
+      },
+    ],
+    ...over,
+  });
+
+test('an order that ships reads its address, its rate and what was picked (#401)', () => {
+  const detail = readSaleDetail(shirt());
+  assert.deepEqual(detail?.lines[0].options, ['Size: Large']);
+  assert.deepEqual(detail?.ship, {
+    standing: 'to-ship',
+    method: { name: 'Standard', amount: 500 },
+    pickup: false,
+    address: [
+      'Test Buyer',
+      '12 Made Up Street',
+      'Testville, ON, A1A 1A1',
+      'Canada',
+    ],
+    refused: false,
+    held: false,
+  });
+  // A download ships nothing.
+  assert.equal(readSaleDetail(sale())?.ship, null);
+});
+
+test('where an order that ships stands follows its lines, and only a paid one waits to be sent (#401)', () => {
+  const standing = (given: unknown) => readSaleDetail(given)?.ship?.standing;
+  assert.equal(standing(shirt({}, 'in_progress')), 'shipped');
+  assert.equal(standing(shirt({}, 'fulfilled')), 'delivered');
+  assert.equal(standing(shirt({}, 'returned')), 'closed');
+  assert.equal(
+    standing(shirt({ paymentStatus: 'partially_refunded', refunded: 100 })),
+    'to-ship'
+  );
+  for (const over of [
+    { paymentStatus: 'refunded', refunded: 2600 },
+    { dispute: { closedAt: null } },
+    { shippingRefused: true },
+    { buyerCountryRefused: true },
+  ])
+    assert.equal(standing(shirt(over)), 'closed', JSON.stringify(over));
+  assert.equal(
+    readSaleDetail(shirt({ shippingAddressHeld: true }))?.ship?.held,
+    true
   );
 });

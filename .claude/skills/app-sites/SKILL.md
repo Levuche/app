@@ -11,23 +11,23 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                           |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                              |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                              |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                           |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                                         |
-| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                     |
-| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`) |
-| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                     |
-| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`             |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                              |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                   |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                           |
+| File                                  | Role                                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                                   |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                                              |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                                                 |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                                                 |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                                              |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts`, `mapPlaces` (`structured-data.test.ts`); Map card hours in `opening-hours.ts` (#1000) |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                                        |
+| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`)                    |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                                        |
+| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`                                |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                                   |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                                                 |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                                   |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                                      |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                                              |
 
 ## Request → page
 
@@ -188,6 +188,11 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   `FILES` R2 binding (the app's picture bucket) on the sites Worker and
   logs `skipped: 'no-bucket'` without it. Don't export a non-class value
   from `worker.ts`: Cloudflare reads named exports as entrypoints.
+- Emails to buyers (#279, `src/lib/selling/buyer-email-run.ts`) have a
+  Cron Trigger of their own, every five minutes (`BUYER_EMAIL_CRON`): any
+  new cron goes in both `triggers` in `sites/wrangler.jsonc` and in
+  `scheduled`, or it runs the nightly job. Locally, run one with
+  `curl "localhost:<port>/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"`.
 - Renewal reminders (#590) run in the nightly `scheduled` job, not in a
   Buildbase workflow: workflows have no add-on trigger and a wait is
   cleared after 30 days. `sendDomainReminders`
@@ -388,6 +393,23 @@ held by `form-action`.
   always sends `buyerCountry`. Tests give the country with `cf.country`
   (serve.test's `buyer()`); e2e sets `TEST_BUYER_COUNTRY`, read only on
   localhost and never set on a deployed Worker.
+- A call (#370, `sale.typeKey === 'call'`): GET draws the free times
+  (`BuyView.call.pick`, ui's `BuyTimes`) until `?slot=` names one still
+  free, then the form (`call.booking`). `callPages` builds both; the
+  address's `tz`, `from`, `day` and `slot` are read only through
+  `src/lib/selling/times.ts`. `readTimes` always asks for the 31 days from
+  a UTC midnight, so addresses share kept reads (30 seconds at most). The
+  POST reads times afresh and maps `SLOT_UNAVAILABLE` and the `slot_*`
+  problems to `slot-taken` (the picker again, 409). A free call skips
+  `FREE_CLAIM_DELIVERY` and goes to the order page.
+  `sites/src/calls.test.ts` runs it against the e2e stand-in's own routes.
+- A call's order (#371): `/order/move` and `/order/cancel` (`serveChange` in
+  `sites/src/order.ts`) are the only POSTs under `/order`. They need a same
+  origin, `BUY_LIMITER` (key `change:<site>:<ip>`) and the order's token, and
+  read only the new time from the form. Their pages send
+  `Referrer-Policy: same-origin`, not the order page's `no-referrer`, or the
+  browser posts `Origin: null` and is refused. Offer Move and Cancel only
+  from Buildbase's `actions`.
 - The seller's contact details (`legal.contact` in the live snapshot, read
   by `readSellerContact`, `src/lib/seller-contact.ts`) show under the summary
   ("Questions? Write to … at", a `mailto:` link, the address) and on the
@@ -442,6 +464,35 @@ held by `form-action`.
   `CF-Connecting-IP` and `buyerIpCountry`. The browser route from the
   Worker made every buyer share Cloudflare's address. No address: busy,
   nothing sent. The key's API role must create `marketplace_orders`.
+
+### Something shipped (#400)
+
+- `/buy` for an item of type `physical` asks for its options, how many and
+  the country in the same form. All of it is worked out in
+  `src/lib/selling/ship-buy.ts` (pure): `shipView` draws what's picked so
+  far, `checkShipPress` turns a press into one order or says what to draw
+  again. Never build a checkout body from the form: only from
+  `checkShipPress`'s `order`, whose size and price come from the press's
+  `choices`.
+- Update posts `refresh=1`: the form again, 200, nothing checked, counted or
+  sent. Keep it before every limiter and the fresh read.
+- The Worker reads the seller's rates beside the item (`readShipping`: the
+  type's countries with the session, the rates from
+  `/api/v1/server/commerce/shipping-rates` with the org key, whose API role
+  must read `marketplace_items`), kept as long as an item. A failed read is
+  busy. No rate, no Shipping and returns policy, or a type that lists an EU
+  country or the UK is `not-taking-orders`: the address is typed on the
+  payment page, so a country in that list could be shipped to.
+- A buyer never meets a new price on the payment page: when no option's
+  values can carry the price (`pricedAxis`), the form's address says the
+  exact price it showed (`?at=`), and a press at another one is drawn again.
+- `OUT_OF_STOCK` and the no-shipping codes redraw the form (409), with that
+  size turned off or "doesn't ship to"; only everything gone is `sold-out`.
+- The order page (`readShipped` in `order.ts`) takes the city and country and
+  nothing else of the address, since anyone with the receipt's link can open
+  it. Never add the street, name or postal code to `OrderView`, a log or
+  D1; `ship.test.ts` fails if one is drawn or logged. Tracking is a link
+  only when Buildbase says so (`trackingLinkable`).
 
 ### Tips (#361)
 
@@ -689,11 +740,21 @@ CSP, and keep it true in the same pull request.
   (not drawn), which `unkeptPictures` puts back: a left-out picture is no
   change either, and Discard never clears it from the draft. Links are never touched, even to the
   same address. Pages published before: `keepLivePictures`, by a Levuche
-  admin with `POST /api/staff/kept-pictures` (`{ after, limit, run }`, a
-  dry run without `run: true`), writes the live version over in place;
-  the Worker's cache is keyed by build, so pages show it from the next
-  deploy. Then, and only then, set `PICTURES_FROM_APP_ONLY` to `on` on the
-  sites Worker: `securityHeaders` narrows `img-src` to `'self'`, the app
+  admin with `POST /api/staff/kept-pictures` (`{ after, limit, check, run }`):
+  with neither it only counts; `check: true` fetches each picture and lists
+  in `left` those that couldn't be copied, with a `reason` (`refused` with
+  its `status`, `unreachable`, `not-a-picture`, `too-big`, `cut-off`,
+  `wrong-type` for a GIF or SVG, `too-large`, `broken`, `full`, or `later`
+  past `MAX_NEW_COPIES`), writing nothing (`checkOutsidePictures`); `run:
+true` writes the live version over in place, showing each copy
+  (`withCopiesShown`). Unlike publish, the run never takes a picture away:
+  one it can't copy stays as it was, is listed in `left`, and the next run
+  tries only what is still on another site. The Worker's cache is keyed by
+  build, so pages show copies from the next deploy. Then, and only once a
+  check lists nothing left (or the owner has accepted what is), set
+  `PICTURES_FROM_APP_ONLY` to `on` on the sites Worker; a picture still on
+  another site then stops loading. Order: DEPLOY.md, "Copy the pictures of
+  pages published before copying". The switch: `securityHeaders` narrows `img-src` to `'self'`, the app
   and `data:`. Videos (`media-src`) are unchanged. Older versions keep
   their addresses, so a rollback to one published before copying shows
   them from where they were, and blocked with the switch on until the
@@ -798,6 +859,12 @@ layouts, preview })` inside `CreatorTheme`. Every place that draws a
   report, showcase share link): left out, a beside page falls back to the
   starting layout. The showcase link once did, and the team's arrangement
   was lost (Dec 2026, e2e "a showcase keeps the team’s arrangement").
+  Pass `words` too (#1335), or the page's built-in words stay English:
+  `await wordsForPage(design)` on a server or in the Worker,
+  `usePageLanguageWords(design.language)` in the browser. A new line the app
+  writes for visitors goes in `src/lib/visitor-words.ts`, in every language
+  there (its test fails on one left in English), and is read with
+  `visitorWords(usePageLocale())`.
 - Frames (`src/lib/page-layout.ts`): `beside` (default; ui `SiteGrid`,
   profile column sticky on tablet/desktop, stacked on phone) and `column`
   (ui `SitePage`). Sticky only when `staysInView(id, layouts, sideIds)`
@@ -984,7 +1051,7 @@ coloured sections. Never Levuche's navy on a creator page: it was about
   answers on every host.
 - `e2e/live-page.ts` signs in and publishes a page (`livePage`);
   `e2e/sites-worker.spec.ts` reads it back from port 3102 (desktop only);
-  `e2e/buy.spec.ts` runs in the buy-chromium, buy-firefox and buy-webkit
+  `e2e/buy.spec.ts` (and `e2e/calls-buy.spec.ts`, #370) runs in the buy-chromium, buy-firefox and buy-webkit
   projects (local runs only): it puts a section on sale straight in D1
   (version 2, `sale_confirmations`, `version_sales`, the pilot and the kill
   switch on), then buys through `/buy` and the stand-in's checkout, lands
@@ -1058,6 +1125,12 @@ things watch for that:
   the policy has no `script-src`, so nothing runs, and without it
   Playwright can't read the page (its locators and the accessibility
   check hang).
+- Page states (C14) work there as on a live page: `drawPreview` answers a
+  `?state=` link with a 303 and the `page_state` cookie, `Path` the link's
+  own address and `Max-Age` what's left of the link. `startOver` on the
+  preview badge is the note's "Start over as a new visitor", drawn only
+  while a state is on. Any change to state links on live pages needs the
+  same in `drawPreview`.
 - Footer and policy links under a preview are full addresses, so
   `SiteLink` opens them in a new tab, as on a live page: a test that
   follows one waits for the new page.

@@ -22,6 +22,7 @@ import {
   UsersIcon,
 } from '@/components/app-icons';
 import { SubMenu } from '@/components/app-ui/sub-menu';
+import { GuestFirst } from '@/components/guest-first';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { SettingRow } from '@/components/setting-row';
@@ -29,12 +30,14 @@ import { SiteSettingButton } from '@/components/site-switcher';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
+import { GUEST_WORDS, savePageHref } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
 import { domainStore } from '@/lib/domain-store';
 import { domainState } from '@/lib/domains';
 import { domainOffer, domainsAreOpen } from '@/lib/site-domain';
 import { priceWords } from '@/lib/billing';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
+import { sellingVisible } from '@/lib/selling/switches';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { badgeOutcome, badgeShown } from '@/lib/badge';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
@@ -260,6 +263,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     memberNames,
     ownerName,
     who,
+    guest,
   } = access;
   const store = siteStore(await database(), { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
@@ -333,7 +337,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   });
   const pages: PageCard[] = [
     ...written
-      .filter((one) => one.kind === 'other')
+      .filter((one) => one.kind === 'other' || one.kind === 'shipping')
       .map((one) => ({ written: writtenCard(one) })),
     ...(saved.custom ?? []).map((link) => ({ link })),
   ];
@@ -566,6 +570,10 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   }
                   kinds={kinds}
                   pages={pages}
+                  shipping={
+                    sellingVisible(site, process.env) &&
+                    !written.some((one) => one.kind === 'shipping')
+                  }
                 />
               </SettingRow>
 
@@ -595,6 +603,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   showBadge={site.showBadge}
                   shown={badge}
                   canBuy={allows('buy')}
+                  guest={access.guest}
                   inspired={inspired}
                 />
               </SettingRow>
@@ -611,11 +620,18 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     ? 'Your page is bought. Your receipts are kept with your payment details.'
                     : 'Building your page and previewing it are free. You buy your page when you first publish it.'}
                 </p>
-                <Allowed access={access} action="receipts">
-                  <SiteSettingButton tab="subscription">
-                    Payment and receipts
-                  </SiteSettingButton>
-                </Allowed>
+                {guest ? (
+                  <GuestFirst
+                    words={GUEST_WORDS.payment}
+                    href={savePageHref(workspaceId)}
+                  />
+                ) : (
+                  <Allowed access={access} action="receipts">
+                    <SiteSettingButton tab="subscription">
+                      Payment and receipts
+                    </SiteSettingButton>
+                  </Allowed>
+                )}
               </SettingRow>
 
               <SettingRow
@@ -643,9 +659,16 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     ? `You’re ${aRole(role, isOwner)} of this page. ${capitalised(ROLES_IN_A_LINE)}.`
                     : `Only you work on this page. Invite someone to help: ${ROLES_IN_A_LINE}.`}
                 </p>
-                <SiteSettingButton tab="users">
-                  {team ? 'Teammates and invitations' : 'Invite a teammate'}
-                </SiteSettingButton>
+                {guest ? (
+                  <GuestFirst
+                    words={GUEST_WORDS.team}
+                    href={savePageHref(workspaceId)}
+                  />
+                ) : (
+                  <SiteSettingButton tab="users">
+                    {team ? 'Teammates and invitations' : 'Invite a teammate'}
+                  </SiteSettingButton>
+                )}
                 <GuideLink guide="team" className="-ml-3 self-start" />
                 {isOwner ? (
                   team ? (

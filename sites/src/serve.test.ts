@@ -76,7 +76,7 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
   buy({ site, view }) {
     renderer.drawn += 1;
@@ -2506,6 +2506,11 @@ function standInBuildbase() {
     exchange: 200,
     /** What reading the item answers, in turn; then 200 for good. */
     itemStatuses: [] as number[],
+    /** What an affiliate's click answers (app#1024): made up. */
+    click: (): { status: number; body: unknown } => ({
+      status: 200,
+      body: { token: 'signed-click', code: 'FAN10' },
+    }),
     checkout: (): { status: number; body: unknown } => ({
       status: 200,
       body: {
@@ -2573,6 +2578,10 @@ function standInBuildbase() {
           },
         ],
       });
+    if (url.pathname === '/api/v1/server/commerce/guest/referrals/click') {
+      const answer = now.click();
+      return json(answer.status, answer.body);
+    }
     if (
       url.pathname === `/api/v1/server/commerce/guest/items/${ITEM_ID}/checkout`
     ) {
@@ -3055,6 +3064,106 @@ test('Buildbase failing: the buy page says busy, retries a lost session once, an
   }
 });
 
+test("a page's affiliate link reaches checkout, and never costs a sale (app#1024)", async () => {
+  const { blockId } = await sellingSite('fanlink');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  const on: SitesEnv = { ...buyEnv(), OWNER_AFFILIATES: 'on' };
+  const home = 'https://fanlink.levuche.page/';
+  const at = `${home}buy/${blockId}`;
+  const details = { name: 'Asha', email: 'asha@example.com' };
+  const pressed = (address: string, worker: SitesEnv) =>
+    press(address, details, undefined, 'US', '203.0.113.9', worker);
+  const clicks = () =>
+    bb.calls.filter((one) => one.path.endsWith('/referrals/click'));
+  const lastCheckout = () =>
+    bb.checkouts().at(-1)!.body as { referral?: string; cancelUrl: string };
+  try {
+    // The buy page keeps the code on its form's own address, upper case.
+    const view = await buyView(
+      await serve(buyer(`${at}?ref=fan10`), on, renderer)
+    );
+    assert.equal(view.action, `/buy/${blockId}?ref=FAN10`);
+    assert.equal(clicks().length, 0);
+
+    // The press records the click with the buyer's own address, and the
+    // signed referral goes with the checkout.
+    const sent = await pressed(`${at}?ref=FAN10`, on);
+    assert.equal(sent.status, 303);
+    assert.deepEqual(clicks()[0].body, {
+      code: 'FAN10',
+      buyerIp: '203.0.113.9',
+    });
+    assert.equal(clicks()[0].auth, 'Bearer org1:secret');
+    assert.equal(lastCheckout().referral, 'signed-click');
+    assert.equal(lastCheckout().cancelUrl, `${at}?ref=FAN10`);
+
+    // A code nobody has, too many clicks, Buildbase down or an answer that
+    // makes no sense: the sale goes on, with no referral.
+    for (const click of [
+      () => ({ status: 404, body: { code: 'AFFILIATE_NOT_FOUND' } }),
+      () => ({ status: 429, body: { code: 'RATE_LIMITED' } }),
+      () => ({ status: 500, body: null }),
+      () => ({ status: 200, body: { token: 7 } }),
+      () => {
+        throw new TypeError('fetch failed');
+      },
+    ]) {
+      bb.now.click = click;
+      const sold = await pressed(`${at}?ref=FAN10`, on);
+      assert.equal(sold.status, 303);
+      assert.equal(lastCheckout().referral, undefined);
+    }
+
+    // A code that can't be one is never sent, and neither is any code while
+    // the switch is off.
+    const before = clicks().length;
+    assert.equal((await pressed(`${at}?ref=a%20b%3Cc`, on)).status, 303);
+    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal((await pressed(`${at}?ref=FAN10`, buyEnv())).status, 303);
+    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal(clicks().length, before);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test("an affiliate's visit gets its own copy of a page, never kept (app#1024)", async () => {
+  await liveSite('ws-fanpage', 'fanpage');
+  const cache = memoryCache();
+  const on: SitesEnv = { ...env, OWNER_AFFILIATES: 'on' };
+  const links: Renderer = {
+    ...renderer,
+    page: async () =>
+      '<html><a href="/buy/b1">Buy</a><a href="https://other.example/">Out</a></html>',
+  };
+  const at = (address: string, worker = on) =>
+    serve(
+      visitor(address, { headers: { 'User-Agent': IPHONE } }),
+      worker,
+      links,
+      cache
+    );
+
+  const plain = await at('https://fanpage.levuche.page/');
+  assert.ok(plain.headers.get('ETag'));
+  const fan = await at('https://fanpage.levuche.page/?ref=fan10');
+  assert.equal(fan.headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal(fan.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(fan.headers.get('ETag'), null);
+  const html = await fan.text();
+  assert.match(html, /href="\/buy\/b1\?ref=FAN10"/);
+  assert.match(html, /href="https:\/\/other\.example\/"/);
+
+  // The next visitor's copy is clean, and off is as before.
+  const next = await at('https://fanpage.levuche.page/');
+  assert.doesNotMatch(await next.text(), /[?&;]ref=/);
+  const off = await at('https://fanpage.levuche.page/?ref=fan10', env);
+  assert.ok(off.headers.get('ETag'));
+  assert.doesNotMatch(await off.text(), /[?&;]ref=/);
+});
+
 test('a product in a list sells like a featured product: buy link, page and checkout', async () => {
   const { blockId } = await sellingSite(
     'buyrow',
@@ -3084,6 +3193,115 @@ test('a product in a list sells like a featured product: buy link, page and chec
       /^https:\/\/checkout\.stripe\.com\//
     );
     assert.equal(bb.checkouts().length, 1);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('the box for the seller’s emails (#279): off unless switched on, unticked is a no, and a tick is kept by order only', async () => {
+  const { site, blockId } = await sellingSite('buyasks');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  const on = { ...buyEnv(), BUYER_EMAILS: 'on' };
+  const order = (id: string) => {
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: id },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_news',
+        token: 'tok',
+      },
+    });
+  };
+  const kept = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT * FROM buyer_consents WHERE site_id = ?1 AND kind = 'seller-news'`
+      )
+        .bind(site.id)
+        .all<Record<string, string>>()
+    ).results;
+  const asha = { name: 'Asha', email: 'asha@example.com' };
+  const pressed = (fields: Record<string, string>, worker: SitesEnv) =>
+    press(at, fields, undefined, undefined, undefined, worker);
+  const at = `https://buyasks.levuche.page/buy/${blockId}`;
+  const drawn = async (worker: SitesEnv) =>
+    (await buyView(await serve(buyer(at), worker, renderer))) as {
+      news?: boolean;
+    };
+  try {
+    // Off (production until the owner turns it on): no box, and a tick
+    // posted anyway keeps nothing.
+    assert.equal((await drawn(buyEnv())).news, undefined);
+    assert.equal((await drawn({ ...on, BUYER_EMAILS: 'yes' })).news, undefined);
+    order('a'.repeat(24));
+    assert.equal(
+      (await pressed({ ...asha, newsConsent: 'yes' }, buyEnv())).status,
+      303
+    );
+    assert.deepEqual(await kept(), []);
+
+    // On: the box shows. Left empty, or with any other value, it's a no.
+    assert.equal((await drawn(on)).news, true);
+    order('b'.repeat(24));
+    assert.equal((await pressed(asha, on)).status, 303);
+    order('c'.repeat(24));
+    await pressed({ ...asha, newsConsent: 'on' }, on);
+    // A tick on a form drawn again, or on a checkout that didn't start.
+    await pressed({ name: 'Asha', email: 'nope', newsConsent: 'yes' }, on);
+    bb.now.checkout = () => ({
+      status: 409,
+      body: { code: 'SELLER_CANNOT_SELL' },
+    });
+    await pressed({ ...asha, newsConsent: 'yes' }, on);
+    assert.deepEqual(await kept(), []);
+
+    // Ticked: kept by order, with the words' version and no buyer details;
+    // Buildbase is told nothing about it.
+    order('d'.repeat(24));
+    assert.equal(
+      (await pressed({ ...asha, newsConsent: 'yes' }, on)).status,
+      303
+    );
+    const [row, ...more] = await kept();
+    assert.equal(more.length, 0);
+    assert.equal(row.order_id, 'd'.repeat(24));
+    assert.equal(row.block_id, blockId);
+    assert.equal(row.wording_version, '1');
+    assert.doesNotMatch(JSON.stringify(row), /asha/i);
+    assert.doesNotMatch(
+      JSON.stringify(bb.checkouts().at(-1)?.body),
+      /news|consent/i
+    );
+
+    // A yes that can't be kept never stops the sale.
+    const error = console.error;
+    const logged: string[] = [];
+    console.error = (...args: unknown[]) => void logged.push(args.join(' '));
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        const value = Reflect.get(target, key) as unknown;
+        if (key === 'prepare')
+          return (sql: string) => {
+            if (sql.includes('INTO buyer_consents'))
+              throw new TypeError('down');
+            return target.prepare(sql);
+          };
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    order('e'.repeat(24));
+    const through = await pressed(
+      { ...asha, newsConsent: 'yes' },
+      { ...on, DB }
+    ).finally(() => {
+      console.error = error;
+    });
+    assert.equal(through.status, 303);
+    assert.equal((await kept()).length, 1);
+    assert.ok(logged.some((line) => line.includes('was not kept (TypeError)')));
+    assert.ok(logged.every((line) => !line.includes('asha')));
   } finally {
     bb.restore();
     await killSwitch(false);
@@ -3955,6 +4173,88 @@ test('a preview link draws the draft at levuche.page/preview, uncounted and unse
     (await get(`https://levuche.page/preview/peek-at-me/${next.code}`)).status,
     200
   );
+});
+
+test('a preview link follows the page’s own state links, for that link alone (C14)', async () => {
+  const store = siteStore(env.DB, { workspaceId: 'ws-preview-states' });
+  const site = await store.create('tap-me', [
+    ...starterBlocks('Tap me'),
+    {
+      type: 'form-section',
+      props: { ...QUESTIONS, showWhen: { state: 'baker' }, setsState: 'sent' },
+    },
+  ]);
+  assert.ok(site);
+  const link = await store.makePreviewLink(site.id, { days: 1, by: 'u' });
+  assert.ok(link);
+  const address = `https://levuche.page/preview/tap-me/${link.code}`;
+  // As a new visitor sees it: no states, nothing to start over from.
+  const fresh = await (await get(address)).text();
+  assert.doesNotMatch(fresh, /states=|start-over=/);
+
+  // A tap keeps the state, for this preview's own address and no longer
+  // than the link works, then goes on to the page.
+  const tap = await get(`${address}?state=baker&x=1`);
+  assert.equal(tap.status, 303);
+  assert.equal(tap.headers.get('Location'), `${address}?x=1`);
+  assert.equal(tap.headers.get('Cache-Control'), 'no-store');
+  assert.match(tap.headers.get('X-Robots-Tag') ?? '', /noindex/);
+  assert.equal(tap.headers.get('Referrer-Policy'), 'no-referrer');
+  const cookie = tap.headers.get('Set-Cookie') ?? '';
+  const kept =
+    /^page_state=baker; Path=([^;]+); Max-Age=(\d+); Secure; HttpOnly; SameSite=Lax$/.exec(
+      cookie
+    );
+  assert.ok(kept, cookie);
+  assert.equal(kept[1], `/preview/tap-me/${link.code}`);
+  assert.ok(Number(kept[2]) > 0 && Number(kept[2]) <= 24 * 60 * 60);
+
+  const on = { headers: { Cookie: 'page_state=baker' } };
+  const shown = await get(address, on);
+  assert.equal(shown.headers.get('Cache-Control'), 'no-store');
+  assert.match(
+    await shown.text(),
+    / states=baker .* start-over=\?state=-baker$/
+  );
+  // A second tap adds to the first; Start over clears every one.
+  assert.match(
+    (await get(`${address}?state=sent`, on)).headers.get('Set-Cookie') ?? '',
+    /^page_state=baker\.sent;/
+  );
+  const over = await get(`${address}?state=-baker,-sent`, {
+    headers: { Cookie: 'page_state=baker.sent' },
+  });
+  assert.equal(over.status, 303);
+  assert.match(
+    over.headers.get('Set-Cookie') ?? '',
+    /^page_state=; Path=[^;]+; Max-Age=0;/
+  );
+
+  // A state the draft doesn't use, or a HEAD, keeps nothing, and a cookie
+  // naming one draws the page as a new visitor sees it.
+  const made = await get(`${address}?state=made-up`);
+  assert.equal(made.status, 303);
+  assert.equal(made.headers.get('Set-Cookie'), null);
+  const peek = await get(`${address}?state=baker`, { method: 'HEAD' });
+  assert.equal(peek.status, 303);
+  assert.equal(peek.headers.get('Set-Cookie'), null);
+  assert.equal(
+    await (
+      await get(address, { headers: { Cookie: 'page_state=made-up' } })
+    ).text(),
+    fresh
+  );
+
+  // A wrong or ended link says so, and keeps nothing.
+  const wrong = await get(
+    `https://levuche.page/preview/tap-me/${'0'.repeat(32)}?state=baker`
+  );
+  assert.equal(wrong.status, 404);
+  assert.equal(wrong.headers.get('Set-Cookie'), null);
+  await store.makePreviewLink(site.id, { days: 1, by: 'u' });
+  const ended = await get(`${address}?state=baker`, on);
+  assert.equal(ended.status, 410);
+  assert.equal(ended.headers.get('Set-Cookie'), null);
 });
 
 test('a preview link works on the dev host the same way', async () => {

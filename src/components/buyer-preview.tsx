@@ -16,6 +16,7 @@ import { OrderContact } from '@/components/seller-contact-lines';
 import type { FeeSplit } from '@/lib/selling/fees';
 import { serviceSummary } from '@/lib/selling/service-buy';
 import type { ServiceTerms } from '@/lib/selling/services';
+import type { ShipView } from '@/lib/selling/ship-buy';
 import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
 import { HONEYPOT_FIELD } from '@/lib/selling/buy';
 import { FREE_CLAIM_DELIVERY } from '@/lib/selling/decisions';
@@ -79,6 +80,8 @@ export function BuyerPreview({
   split,
   feePercent,
   claim = false,
+  ship,
+  news = false,
 }: {
   /** The selling section as the draft has it. */
   block: Pick<Block, 'id' | 'type' | 'props'>;
@@ -88,7 +91,12 @@ export function BuyerPreview({
   /** The price as it will be charged, written by the app. */
   price: string;
   /** The same price, for the section's own price line. */
-  amount: { amount: number; currency: string; service?: ServiceTerms };
+  amount: {
+    amount: number;
+    currency: string;
+    choices?: string | null;
+    service?: ServiceTerms;
+  };
   /** Pay what you want: the buy page's amount box, shown disabled. */
   buyAmount?: BuyAmount;
   seller: string;
@@ -105,6 +113,10 @@ export function BuyerPreview({
    * page a claim ends on (FREE_CLAIM_DELIVERY).
    */
   claim?: boolean;
+  /** Something shipped (#400): the buy page's options, country and shipping. */
+  ship?: ShipView;
+  /** Buyers are asked whether the seller may email them (#279). */
+  news?: boolean;
 }) {
   const buyPath = `/buy/${block.id}`;
   const shownPrice = claim ? BUYER_SELLING_WORDS.price.free : price;
@@ -155,7 +167,10 @@ export function BuyerPreview({
               termsHref={policies.terms}
               refundHref={policies.refund}
               privacyHref={policies.privacy}
+              ship={ship}
+              shippingHref={policies.shipping}
               action={buyPath}
+              news={news}
               home={liveHref}
               theme={theme}
             />

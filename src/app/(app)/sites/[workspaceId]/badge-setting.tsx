@@ -14,8 +14,9 @@ import { BuyForm } from './buy-form';
  * live page shows it in its bottom-left corner. A page that holds the
  * yearly no-badge add-on can switch it off, and the change shows at once,
  * with no publish. Without the add-on, those who manage the page's billing
- * see its price and Buy (the server checks again, prepareBuy); everyone else is told to
- * ask an admin. When what the page holds can't be read, nothing is offered.
+ * see its price and Buy (the server checks again, prepareBuy), a guest that
+ * their email comes first (#1272); everyone else is told to ask an admin.
+ * When what the page holds can't be read, nothing is offered.
  */
 export function BadgeSetting({
   workspaceId,
@@ -23,6 +24,7 @@ export function BadgeSetting({
   showBadge,
   shown,
   canBuy,
+  guest = false,
   inspired = 0,
 }: {
   workspaceId: string;
@@ -30,6 +32,8 @@ export function BadgeSetting({
   showBadge: boolean;
   shown: BadgeShown;
   canBuy: boolean;
+  /** Whether they are a guest, who adds an email before they pay (#1272). */
+  guest?: boolean;
   /** How many new pages were made from this page's badge (#8). */
   inspired?: number;
 }) {
@@ -144,8 +148,9 @@ export function BadgeSetting({
               Hide the badge for {shown.price}
             </button>
             <p className="text-lv-text-2 text-app-small m-0">
-              You pay on a secure checkout page, then come back here. Your
-              receipts are kept under Payment.
+              {guest
+                ? 'You add your email first, then pay on a secure checkout page.'
+                : 'You pay on a secure checkout page, then come back here. Your receipts are kept under Payment.'}
             </p>
           </BuyForm>
         ) : (

@@ -16,6 +16,8 @@ import {
   withSellerContact,
 } from '@/lib/seller-contact';
 import { recordHolder } from '@/lib/selling/holder';
+import { bookingFeedStore } from '@/lib/selling/booking-feed';
+import { refuseAgentHeaders } from '@/lib/selling/person-only';
 import { sellingRecords } from '@/lib/selling/records';
 import { agreeOnStartSelling } from '@/lib/selling/start-agree';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -59,6 +61,26 @@ export const agreeOnStart = siteAction(
     });
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     redirect(`/sites/${workspaceId}/selling/setup?done=${outcome}#sellerTerms`);
+  }
+);
+
+/**
+ * Makes the private address a calendar app reads this page's bookings from
+ * (the one before ends), or ends it with none after (#372). The owner and
+ * admins (`sell`), a person only: a request with an agent's token is
+ * refused before anything is read.
+ */
+export const setBookingFeed = siteAction(
+  'sell',
+  { workspace: fromForm, refused: refusedByThrowing },
+  async (access: SiteAccess, form: FormData) => {
+    refuseAgentHeaders(await headers());
+    const user = await requireUser();
+    const { id, workspaceId } = access.site;
+    const store = bookingFeedStore(await database(), workspaceId);
+    if (form.get('do') === 'end') await store.end(id);
+    else await store.make(id, user.id);
+    revalidatePath(`/sites/${workspaceId}/selling/bookings`);
   }
 );
 

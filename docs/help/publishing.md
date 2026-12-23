@@ -99,17 +99,26 @@ on Publish**.
 
 ## Buy your page
 
-Building your page and sharing a [preview link](preview-link.md) are free.
-The owner or an admin buys it; an editor sees who to ask.
-Putting it at your link for everyone takes buying it once.
+What it costs:
+
+- **Building your page is free**, and so is sharing a
+  [preview link](preview-link.md).
+- **Publishing it costs one payment**, once for each page. After that you can
+  change it and publish again as often as you like.
+- **Extras are yearly and up to you**, such as [your own domain](own-domain.md)
+  or hiding the "Get your own page" badge.
+
+Prices are on [levuche.com/pricing](https://levuche.com/pricing), and you
+always see the price before you pay.
+
+Only the page's owner and admins can buy it. An editor sees who to ask.
 
 1. Choose **Buy your page** when Publish asks, then **Buy for** and the
    price.
 2. Pay on the secure checkout page.
 3. You come back to the Publish screen. Choose **Publish**.
 
-Only the page's owner and admins can buy. Your receipt is in **Settings**, under
-**Payment**.
+Your receipt is in **Settings**, under **Payment**.
 
 ## Section packs (coming soon)
 
@@ -123,15 +132,15 @@ pasted link adds, such as a song or a video, stay free, so no pack lists them.
 
 ## If something goes wrong
 
-- **Needs a fix**: a section has something missing, or a link that doesn't
-  start with https://. Each item says what to do.
+- **"Needs a fix"**: a section isn't finished. Something is missing, such as
+  a link's address, or a link doesn't start with https://. Each item says
+  what to do, and its **Fix** button opens the section.
 - **"Add at least one section to your page."**: an empty page can't go live.
 - **"Ask an admin of this page to buy it."**: only the owner and admins can
-  buy. Once it's
-  bought, you can publish.
+  buy. Once it's bought, you can publish.
 - **"You didn't finish paying, so nothing was charged."**: choose **Buy
   for** again when you're ready.
-- **"Your payment is still being confirmed"**: there's nothing more to
+- **"Your payment is still being confirmed."**: there's nothing more to
   pay, so **Buy for** isn't shown meanwhile. Reload the page in a moment.
 - **"This page is already bought, so nothing was charged."**: publish it
   whenever you're ready.
