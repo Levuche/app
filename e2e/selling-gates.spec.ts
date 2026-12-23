@@ -107,6 +107,10 @@ async function addSellingSection(
      FROM pages p JOIN handles h ON h.site_id = p.site_id
      WHERE h.handle = '${handle}' AND p.is_home = 1`
   );
+  // The kill switch starts off in a new database, which adds a "selling is
+  // off" line to every page that sells. Never count on another test, in the
+  // same part of the run, having turned it on first.
+  d1(`UPDATE ops_flags SET value = 1 WHERE name = 'selling'`);
   return item._id;
 }
 
