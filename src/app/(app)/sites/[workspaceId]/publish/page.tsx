@@ -42,7 +42,7 @@ import { siteAddress } from '@/lib/handle';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
 import { myAffiliate } from '@/lib/my-affiliate';
-import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { policiesChanged } from '@/lib/policy-store';
 import {
   agentChangeLines,
   agentSeenMark,
@@ -57,7 +57,13 @@ import {
   salesSeen,
   type SellingCheck,
 } from '@/lib/selling/gates';
-import { addOnFor, database, getSite, SITE_PUBLISH } from '@/lib/sites';
+import {
+  addOnFor,
+  database,
+  getSite,
+  SITE_PUBLISH,
+  sitePolicies,
+} from '@/lib/sites';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
@@ -152,7 +158,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const [sinceLive, policies, agentChanges, teammates, discarded] =
     await Promise.all([
       store.sinceLive(site.id),
-      policyStore(db, { workspaceId }).list(site.id),
+      sitePolicies(workspaceId, site.id),
       store.agentChanges(site.id, site.livePublishedAt),
       teammatesAtWork(access),
       canDiscard ? store.discarded(site.id) : null,

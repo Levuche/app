@@ -11,12 +11,12 @@ import { RoleChip } from '@/components/role-notice';
 import { hasDraftChanges } from '@/lib/db';
 import { ANSWERS_VIEW } from '@/lib/forms';
 import { SITE_PUBLISH } from '@/lib/permissions';
-import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { policiesChanged } from '@/lib/policy-store';
 import { sellingVisible } from '@/lib/selling/switches';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { type SitePlace, sitePlace } from '@/lib/shell-places';
 import { SITE_STATUS } from '@/lib/site-status';
-import { database, getSite } from '@/lib/sites';
+import { database, getSite, sitePolicies } from '@/lib/sites';
 import type { ShellItem, ShellPage } from './shell-frame';
 
 const PLACES: { place: SitePlace; label: string; icon: React.ReactNode }[] = [
@@ -63,7 +63,7 @@ export async function shellSite(
   const db = await database();
   const seesAnswers = can(ANSWERS_VIEW);
   const [written, unread] = await Promise.all([
-    policyStore(db, { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
     // The same count the Answers screen reads, only for those who see them.
     seesAnswers
       ? db

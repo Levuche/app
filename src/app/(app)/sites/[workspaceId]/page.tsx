@@ -26,7 +26,7 @@ import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { aRole, ROLE, ROLE_LETS_YOU } from '@/lib/permissions';
 import { myAffiliate } from '@/lib/my-affiliate';
-import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { policiesChanged } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
@@ -43,6 +43,7 @@ import {
   SITE_EDIT,
   SITE_MANAGE,
   SITE_PUBLISH,
+  sitePolicies,
 } from '@/lib/sites';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { setSiteOffline } from './actions';
@@ -173,7 +174,7 @@ export default async function SitePage({ params, searchParams }: Props) {
     }),
     store.legal(site.id),
     store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
     // Their own affiliate link, or a line to join, under Your link once the
     // page is live: about the person, so any role sees their own.
     site.status === 'live' ? myAffiliate() : null,

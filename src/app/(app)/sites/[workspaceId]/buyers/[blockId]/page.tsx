@@ -10,7 +10,6 @@ import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
-import { policyStore } from '@/lib/policy-store';
 import { readItemForBuyers, sellingSources } from '@/lib/selling';
 import { previewPolicyHrefs, previewSeller } from '@/lib/selling/buyer-preview';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
@@ -28,7 +27,7 @@ import { NOTHING_PICKED, shipView } from '@/lib/selling/ship-buy';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { countryName } from '@/lib/stats-words';
 import { shareText } from '@/lib/sharing';
-import { database, getSite } from '@/lib/sites';
+import { database, getSite, sitePolicies } from '@/lib/sites';
 
 const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
 const CARD = CREATOR_SELLING_WORDS.saleCard.missing;
@@ -64,7 +63,7 @@ export default async function BuyersPage({ params }: Props) {
   const store = siteStore(db, { workspaceId });
   const [draft, written] = await Promise.all([
     store.draft(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
   ]);
   if (!draft) notFound();
   const page = draft.pages.find((one) =>

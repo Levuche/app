@@ -33,6 +33,7 @@ import {
   SITE_EDIT,
 } from '@/lib/permissions';
 import { retryBusy } from '@/lib/busy-retry';
+import { policyStore } from '@/lib/policy-store';
 import { savesUsedUp } from '@/lib/limiters';
 import { guardWith } from '@/lib/site-action';
 import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
@@ -301,6 +302,15 @@ const loadSite = cache(async (workspaceId: string) => {
     allows: (action: Action) => allowed(me, action),
   };
 });
+
+/**
+ * The page's policies (policyStore's `list`), read once per request: the
+ * shell and the screen inside it both show whether something isn't live
+ * yet. Only with a site getSite() answered.
+ */
+export const sitePolicies = cache(async (workspaceId: string, siteId: string) =>
+  policyStore(await database(), { workspaceId }).list(siteId)
+);
 
 /**
  * The add-ons Buildbase offers the workspace now (#19, #196): the page and

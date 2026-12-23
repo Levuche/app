@@ -117,7 +117,10 @@ and `0066_shipped_products.sql` for `sale_confirmations.choices`, every
 price a shipped product's Put on sale press showed (`variant:price:amount`,
 sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 `0065_buyer_emails.sql` holds the emails creators write to buyers (#279,
-[SELLING.md](SELLING.md#emails-to-buyers-279)):
+[SELLING.md](SELLING.md#emails-to-buyers-279)).
+`0073_lookup_indexes.sql` adds no data, only indexes for reads that went
+through a whole table to find one page's rows: a policy's versions, the
+addresses a page holds and its reports:
 
 | Table                    | One row per                                                                                                                                                                                                                                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

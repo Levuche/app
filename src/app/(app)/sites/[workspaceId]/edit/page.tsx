@@ -15,7 +15,7 @@ import { siteAddress } from '@/lib/handle';
 import { appUrl } from '@/lib/site';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
-import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { policiesChanged } from '@/lib/policy-store';
 import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
@@ -29,6 +29,7 @@ import {
   listAddOns,
   SITE_EDIT,
   SITE_PUBLISH,
+  sitePolicies,
 } from '@/lib/sites';
 import { SELLING_MANAGE } from '@/lib/permissions';
 import { stylePresetStore } from '@/lib/style-preset-store';
@@ -86,7 +87,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     store.layouts(home.id),
     store.legal(site.id),
     store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
     store.agentChanges(site.id, site.livePublishedAt),
     pricesWanted ? listAddOns(workspaceId) : null,
     teammatesAtWork(access),

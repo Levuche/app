@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { GuideLink } from '@/components/guide-link';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
@@ -41,13 +42,14 @@ type Props = {
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
-const load = async (workspaceId: string, policyId: string) => {
+/** The policy, read once per request: its title and the screen both ask. */
+const load = cache(async (workspaceId: string, policyId: string) => {
   const { site, can, paid, ownerName, who } = await getSite(workspaceId);
   const store = policyStore(await database(), { workspaceId });
   const policy = await store.get(site.id, policyId);
   if (!policy) notFound();
   return { site, can, paid, ownerName, who, store, policy };
-};
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { workspaceId, policyId } = await params;
