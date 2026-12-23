@@ -18,7 +18,7 @@ import {
   type TableSort,
 } from '../table.ts';
 import type { OrderStanding } from './order.ts';
-import type { SaleDetail } from './sales.ts';
+import type { SaleDetail, ShipStanding } from './sales.ts';
 
 /** Orders the screen reads at most: 20 of Buildbase's pages of 50. */
 export const ORDERS_READ_MAX = 1000;
@@ -46,6 +46,21 @@ export const ORDER_STATES = [
   'disputed',
 ] as const satisfies readonly OrderStanding[];
 
+/** The filters for orders that ship (#401), shown once some order does. */
+export const SHIP_STATES = [
+  'to-ship',
+  'shipped',
+  'delivered',
+] as const satisfies readonly ShipStanding[];
+
+/** Every filter the address may name. */
+export type OrderFilter =
+  (typeof ORDER_STATES)[number] | (typeof SHIP_STATES)[number];
+const FILTERS: readonly OrderFilter[] = [...SHIP_STATES, ...ORDER_STATES];
+
+const stands = (order: SaleDetail, filter: OrderFilter) =>
+  order.standing === filter || order.ship?.standing === filter;
+
 /** How an order is named in the table: the end of its id, in capitals. */
 export const orderNumber = (id: string) => id.slice(-8).toUpperCase();
 
@@ -62,7 +77,11 @@ export function orderTexts(order: SaleDetail, words: OrderWords): string[] {
     order.id,
     orderNumber(order.id),
     order.title,
-    ...order.lines.flatMap((line) => [line.title, line.variant ?? '']),
+    ...order.lines.flatMap((line) => [
+      line.title,
+      line.variant ?? '',
+      ...line.options,
+    ]),
     order.buyer.name ?? '',
     order.buyer.email ?? '',
     words.standing(order.standing),
@@ -106,9 +125,9 @@ export interface OrdersShown {
   page: TablePage<SaleDetail>;
   sort: TableSort<OrderColumn>;
   /** How many of the searched orders stand each way, '' being all. */
-  counts: Record<'' | (typeof ORDER_STATES)[number], number>;
-  /** The filter asked for, when it's one of ORDER_STATES; '' otherwise. */
-  state: '' | (typeof ORDER_STATES)[number];
+  counts: Record<'' | OrderFilter, number>;
+  /** The filter asked for, when it's one of ours; '' otherwise. */
+  state: '' | OrderFilter;
   /** Every order the search and filter match, sorted, for a download. */
   matched: SaleDetail[];
 }
@@ -124,14 +143,12 @@ export function ordersShown(
     matchesSearch(query.q, orderTexts(order, words))
   );
   const counts = { '': found.length } as OrdersShown['counts'];
-  for (const state of ORDER_STATES)
-    counts[state] = found.filter((order) => order.standing === state).length;
-  const state = (ORDER_STATES as readonly string[]).includes(query.state)
-    ? (query.state as OrdersShown['state'])
-    : '';
+  for (const filter of FILTERS)
+    counts[filter] = found.filter((order) => stands(order, filter)).length;
+  const state = FILTERS.find((filter) => filter === query.state) ?? '';
   const sort = readSort(query, ORDER_COLUMNS, ORDER_SORT);
   const matched = sortRows(
-    state ? found.filter((order) => order.standing === state) : found,
+    state ? found.filter((order) => stands(order, state)) : found,
     sort,
     sortValue
   );
