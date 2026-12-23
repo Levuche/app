@@ -175,7 +175,8 @@ and photo, and it changes when they do, once you publish.
 
 1. Choose **Settings**, then **How your link looks when shared**.
 2. Change the **Title** and **Description**, or leave them empty to use your
-   name and tagline. Search results show them too.
+   name and tagline. Search results show them too, and with no title of your
+   own they show your name with your tagline after it.
 3. Choose **Save**. Visitors see them once you publish.
 
 Under **More** in **Settings**:

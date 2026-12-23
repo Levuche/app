@@ -38,6 +38,7 @@ import { SharePicture } from '../../src/components/share-picture';
 import {
   levucheLink,
   SHARE_PICTURE,
+  searchTitle,
   shareText,
   tagOutboundLinks,
 } from '../../src/lib/sharing';
@@ -54,6 +55,7 @@ import { creatorJsonLd } from './structured-data';
 
 function document({
   title,
+  shareTitle = title,
   description,
   url,
   image,
@@ -67,6 +69,8 @@ function document({
   children,
 }: {
   title: string;
+  /** The title on a shared link's card; the page's own when left out. */
+  shareTitle?: string;
   description?: string | null;
   url: string;
   image?: string | null;
@@ -145,7 +149,7 @@ function document({
         <meta name="theme-color" content={look.barColor} />
       ) : null}
       <meta property="og:type" content="profile" />
-      <meta property="og:title" content={title} />
+      <meta property="og:title" content={shareTitle} />
       <meta property="og:url" content={url} />
       {description ? (
         <meta property="og:description" content={description} />
@@ -582,6 +586,8 @@ export const render: Renderer = {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
     const { title: siteName } = shareText(home, site.handle);
+    const shared =
+      page.path && !page.shareTitle ? `${page.title} | ${title}` : title;
     // Tagging links to other sites (#7) is the creator's choice, published
     // with the page (on for new pages, #459); links to this site itself are
     // never tagged. Each carries the handle and its section's type.
@@ -604,7 +610,9 @@ export const render: Renderer = {
       website
     );
     return document({
-      title: page.path && !page.shareTitle ? `${page.title} | ${title}` : title,
+      // The home page's title says what the creator does too (#682).
+      title: page.path ? shared : searchTitle(page, site.handle),
+      shareTitle: shared,
       description,
       url: page.path ? `${site.base}/${page.path}` : `${site.base}/`,
       image: sharePicture,

@@ -18,7 +18,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                              |
 | `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                              |
 | `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                           |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                                         |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts`, `mapPlaces` (`structured-data.test.ts`); Map card hours in `opening-hours.ts` (#1000)                                         |
 | `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                     |
 | `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`) |
 | `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                     |

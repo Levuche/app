@@ -14,6 +14,7 @@ import {
   shareHash,
   sharePictureHash,
   sharePicturePath,
+  searchTitle,
   shareText,
   siteIconHash,
   siteIconPath,
@@ -49,6 +50,36 @@ test('the title and description come from the profile unless the creator sets th
     title: 'sam',
     description: null,
   });
+});
+
+test('the search title says what the creator does, unless they set one (#682)', () => {
+  const titled = (props: Record<string, unknown>, more = {}) =>
+    searchTitle({ ...header(props), ...more }, 'nova');
+  assert.equal(
+    titled({ name: 'Nova Lane', tagline: 'Designer, *teacher* and maker.' }),
+    'Nova Lane: Designer, teacher and maker'
+  );
+  assert.equal(titled({ name: 'Nova Lane' }), 'Nova Lane');
+  assert.equal(titled({ tagline: 'Designer' }), 'nova');
+  assert.equal(
+    titled(
+      { name: 'Nova Lane', tagline: 'Designer' },
+      { shareTitle: 'Nova’s studio' }
+    ),
+    'Nova’s studio'
+  );
+  // A long one ends at a word, within the title's limit.
+  const long = titled({
+    name: 'Nova Lane',
+    tagline:
+      'Designer, teacher and maker of small, useful things for people who draw',
+  });
+  assert.equal(
+    long,
+    'Nova Lane: Designer, teacher and maker of small, useful things for…'
+  );
+  assert.ok(long.length <= MAX_SHARE_TITLE + 1);
+  assert.equal(titled({ name: 'Nova', tagline: 'x'.repeat(100) }), 'Nova');
 });
 
 test('a typed title is one trimmed line, cut to its limit, and empty means none', () => {
