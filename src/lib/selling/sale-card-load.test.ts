@@ -59,6 +59,7 @@ const load = (
           changes: [],
         },
       ],
+      shipping: async () => null,
     },
     env: estimate ? { STRIPE_FEE_ESTIMATE: JSON.stringify(estimate) } : {},
     now: new Date('2026-12-15T00:00:00.000Z'),

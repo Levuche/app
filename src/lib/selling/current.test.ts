@@ -35,6 +35,7 @@ const changed: { [K in keyof SaleCard]: SaleCard[K] } = {
   minimum: 500,
   suggested: 900,
   maximum: 5000,
+  choices: 'default:usd-1200:1200,large:usd-1500:1500',
   minutes: 45,
 };
 
@@ -68,6 +69,7 @@ test('changing any one key of the card makes the press stale', () => {
       'minimum',
       'suggested',
       'maximum',
+      'choices',
       'minutes',
     ]
   );

@@ -41,8 +41,8 @@ const FIXED = {
   maximum: null,
 } as const;
 
-test('Featured product sells downloads first', () => {
-  assert.deepEqual(TYPES, ['download']);
+test('Featured product sells downloads first, and things shipped (#349)', () => {
+  assert.deepEqual(TYPES, ['download', 'physical']);
 });
 
 test('a section sells only its own workspace’s products, of its types, with a fixed price', () => {
