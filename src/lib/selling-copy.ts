@@ -65,7 +65,7 @@
  * - Not on a board, added for calls (#369): the sale card's call lines
  *   (saleCard.call, lengthChanged, picker.noCalls), the length-changed and
  *   call-place gates, sell-kind's line for a product of another kind, and
- *   New call with its time zone step (productsTable.newCall, sheet.call).
+ *   New call with its price and time zone step (productsTable.newCall, sheet.call).
  * - Not on a board, added for emails to buyers (#279): the buy page's box
  *   (BUYER_SELLING_WORDS.checkout.news).
  * - Not on a board, added for custom work (#348): the Service section's
@@ -641,6 +641,14 @@ export const CREATOR_SELLING_WORDS = {
       showLinks: 'Show links to join',
       readAgain: 'Refresh links',
       cantLoad: 'Can’t show your links right now. Please try again.',
+      /** Before the Seller terms with the section on it are agreed to. */
+      terms: {
+        'to-agree':
+          'The Seller terms now cover affiliate programs. Once the page’s owner agrees to them, you can start one here.',
+        'not-published':
+          'Affiliate programs aren’t open yet. The Seller terms for them are on the way.',
+        button: 'See the new terms',
+      },
     },
     /** Selling > Shipping (#349). */
     shipping: {
@@ -903,23 +911,30 @@ export const CREATOR_SELLING_WORDS = {
       newShippedTitle: 'New shipped product',
       newCallTitle: 'New call',
       /**
-       * The first step of a new call (#369): its name and the time zone its
-       * hours are in, which the creator picks themselves.
+       * The first step of a new call (#369): its name, its price and the time
+       * zone its hours are in, which the creator picks themselves.
        */
       call: {
-        lead: 'A call or session buyers book by picking a time. Name it and choose your time zone; next you set its hours, price and where you meet.',
+        lead: 'A call or session buyers book by picking a time. Name it, set its price and choose your time zone; next you set its hours and where you meet.',
         name: 'Name',
         nameHint: 'What buyers read, like “Portfolio review”.',
         nameProblem: 'Give it a name.',
+        /** The price (#369): Buildbase saves no call without one. */
+        price: (currency: string) => `Price in ${currency}`,
+        priceHint: 'What a buyer pays for one call. You can change it next.',
+        priceFree: 'Type 0 for a free call.',
+        priceProblem: 'Type the price as a number.',
+        priceNotFree: 'Type a price above 0.',
         zone: 'Your time zone',
         zoneHint: 'Your hours are in this time zone. Buyers see theirs.',
         zoneChoose: 'Choose your time zone',
         zoneProblem: 'Choose the time zone your hours are in.',
         takeZone: (zone: string) => `Use ${zone}`,
         thisDevice: (zone: string) => `This device is set to ${zone}.`,
-        next: 'Next: hours and price',
+        next: 'Next: hours and place',
         saving: 'Making it…',
-        failed: 'Couldn’t make the call. Try again.',
+        /** Followed by Buildbase's own reason. */
+        failed: 'Couldn’t make the call.',
         /** What it starts with, said before it's made. */
         starts: (rules: string) =>
           `It starts as a draft: half an hour long, weekdays 9 to 5. ${rules} You can change all of it next.`,
@@ -2052,6 +2067,21 @@ export const FAN_AFFILIATE_WORDS = {
   intro: 'Share this page. When someone buys through your link, you earn:',
   closed:
     'This link isn’t open right now. Ask the person who sent it for a new one.',
+  /** Agreed to once for each program, before the Join button shows. */
+  terms: {
+    title: 'First, agree to the terms',
+    lead: 'They say what you earn, when you’re paid and how you may share this page.',
+    summary: 'Read the terms',
+    version: (version: string) => `Version ${version}`,
+    box: 'I’m 18 or older and I agree to the terms for sharing a creator’s page.',
+    button: 'Agree and continue',
+    outcome: {
+      'not-ticked': 'Tick the box to agree.',
+      changed:
+        'The terms changed while you were reading. Please read them again.',
+      failed: 'That didn’t save. Please try again.',
+    },
+  },
   paid: 'How you’re paid',
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
   pages: {

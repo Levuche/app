@@ -49,6 +49,9 @@
 //   { seller, selling }, seller null before the workspace starts selling.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
 //   workspace's own items, newest first, by `status` (#188's picker).
+// - POST /api/v1/public/workspaces/:id/items (workspaces.items.create, #369):
+//   a new draft. Refused (422 ITEM_INVALID) when a fixed price has no whole
+//   amount above 0, as Buildbase refuses it, draft or not.
 // - GET /api/v1/public/workspaces/:id/items/:itemId (workspaces.items.get):
 //   one of the workspace's own items as its seller reads it, its benefits in
 //   full (a file's seriesId, a link's url, a message's text), for the
@@ -248,6 +251,31 @@ export const SHIPPED_ITEM_TYPE = {
     checkoutMode: 'buy',
     shipping: { countries: MADE_UP_SHIPS_TO },
     afterRefund: 'keep',
+  },
+};
+
+/** The item type of a call (#369), as the owner sets it up in Buildbase. */
+export const CALL_ITEM_TYPE = {
+  key: 'call',
+  name: 'Call or session',
+  description: '',
+  version: 1,
+  definition: {
+    key: 'call',
+    name: 'Call or session',
+    sellers: ['user', 'workspace'],
+    pricing: { modes: ['fixed', 'free'], currencies: ['usd'] },
+    maxVariants: 1,
+    stock: { modes: ['none'], perBuyerLimit: false },
+    benefits: ['link', 'message'],
+    fields: [],
+    variantFields: [],
+    questions: [],
+    sellerQuestions: false,
+    questionsPer: 'order',
+    review: 'none',
+    checkoutMode: 'booking',
+    afterRefund: 'revoke',
   },
 };
 
@@ -1497,7 +1525,8 @@ export function createSelling({
       });
       if (scoped(off, entry?.workspaceId))
         return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
-      if (!entry || entry.state === 'removed')
+      // Only its seller reads a draft.
+      if (!entry || entry.state === 'removed' || entry.item.status === 'draft')
         return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
       return { status: 200, body: entry.item };
     }
@@ -1808,7 +1837,7 @@ export function createSelling({
           status: entry.state === 'removed' ? 'archived' : item.status,
           benefits: sellerBenefits(item._id, entry.content),
           problems: [],
-          createdAt: item.publishedAt,
+          createdAt: item.publishedAt ?? item.updatedAt,
         },
       };
     }
@@ -1892,6 +1921,48 @@ export function createSelling({
           totalPages: 1,
         },
       };
+    }
+
+    if (itemsWorkspace && method === 'POST') {
+      const refused = member?.(itemsWorkspace);
+      if (refused) return refused;
+      const given = await read();
+      const problems = (given.variants ?? []).flatMap((variant) =>
+        (variant.prices ?? [])
+          .filter(
+            (one) =>
+              one.mode === 'fixed' &&
+              !(Number.isInteger(one.amount) && one.amount > 0)
+          )
+          .map((one) => ({
+            path: `variants.${variant.id}.prices.${one.id}`,
+            code: 'invalid',
+            message: 'A fixed price is a whole number of cents above 0',
+          }))
+      );
+      if (problems.length)
+        return refusal(
+          422,
+          'ITEM_INVALID',
+          'Some details need fixing before this can be saved',
+          problems
+        );
+      const id = makeItem(itemsWorkspace, {});
+      const entry = items.get(id);
+      entry.content = 'none';
+      entry.item = {
+        ...entry.item,
+        benefits: [],
+        ...given,
+        status: 'draft',
+        publishedAt: null,
+        archivedAt: null,
+        review: null,
+        soldPriceIds: [],
+      };
+      const view = { ...entry.item, problems: [] };
+      delete view.restricted;
+      return { status: 201, body: { ...view, createdAt: view.updatedAt } };
     }
 
     // A seller's bookings (#372): the workspace's own, for its members, and

@@ -159,6 +159,11 @@ export interface SellerTermsVersion {
   /** What it changes, for the sheet's short list. */
   changes: readonly TermsChange[];
   /**
+   * It has the section on a page's own affiliate program (app#1018), so a
+   * page that agreed to it may run one (affiliate-terms.ts).
+   */
+  affiliates?: boolean;
+  /**
    * The version of the fee rule (the sha256 of Buildbase's rule, as
    * `feeRuleHash` in fees.ts works it out) that applies from effectiveAt,
    * when the version changes the fee. Never the fee itself.

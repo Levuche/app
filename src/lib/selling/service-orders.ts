@@ -1,6 +1,6 @@
 /**
  * The orders of custom work a page took, with the buyers' answers (#395):
- * `service_orders` and `order_answers` (migrations/0069_service_orders.sql).
+ * `service_orders` and `order_answers` (migrations/0081_service_orders.sql).
  *
  * Buildbase keeps the order, the buyer and the money; it has no field for
  * the answers at guest checkout, so Levuche keeps those. They are read only
