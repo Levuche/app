@@ -2,8 +2,9 @@
 
 For each policy, link to one you already have on another site, or write one
 in Levuche. Your page lists them at the bottom, before Levuche's own terms,
-privacy and cookie policy. Your Privacy policy also shows under each form,
-Contact form and newsletter sign-up, as "How your details are used".
+privacy and cookie policy. Your Privacy policy also shows under each
+[form](https://levuche.com/components/form-section), [contact form](https://levuche.com/components/contact-form) and
+[newsletter sign-up](https://levuche.com/components/newsletter-band), as "How your details are used".
 
 ## Add a policy
 
@@ -80,22 +81,23 @@ now**, or untick it the next time you publish your page.
 
 ## If something goes wrong
 
-- **"Your page asks visitors for their details. Add your Privacy policy…"**:
-  your page has a form or a newsletter. Write a Privacy policy and
+- **"Your page asks visitors for their details. Add your Privacy policy
+  before it goes live, so they know how you use them."**: your page has a form or a newsletter. Write a Privacy policy and
   publish a version of it, or link to yours. It's a reminder, so you can
   still publish.
-- **"Your page sells to visitors. Add your Privacy policy…"**: a section
+- **"Your page sells to visitors. Add your Privacy policy before it goes
+  live, so buyers know how you use their details."**: a section
   on your page is linked to one of your products. A booking or membership
   card with only a price and a link to another site doesn't count. It's a
   reminder too.
 - **A policy says "Not on your page yet."**: publish a version of it, then
   put it on your live page or publish your page.
-- **"This page has … policies and pages, as many as it can."**: a page has
-  up to 30 policies and pages, and links to up to 10 other pages. Remove one
+- **"This page has 30 policies and pages, as many as it can. Remove one
+  first."**: a page has up to 30 policies and pages, and links to up to 10 other pages. Remove one
   first.
 - **"Use a full link to the page, starting with https://"**: copy the
   address from your browser's address bar, with https:// at the start.
-- **"That didn't publish."** or **"That didn't save."**: reload the page and
-  try again.
+- **"That didn't publish."** or **"That didn't save."**: reload the page,
+  then try again.
 - **You can't change a policy**: you're a viewer on this page. Ask an
   editor or admin.
