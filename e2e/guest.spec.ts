@@ -224,11 +224,21 @@ test('a guest whose email has an account signs in and keeps the page', async ({
     route.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>' })
   );
   const signedOut = page.waitForResponse('**/api/auth/signout');
+  const asked = page.waitForRequest(
+    (one) =>
+      one.method() === 'POST' && one.url().endsWith('/api/v1/auth/request')
+  );
   await page
     .getByRole('button', { name: 'Sign in and keep this page' })
     .click();
   await signedOut;
+  // Buildbase is told the address they typed, so its page starts with it
+  // (#1126); the address is in the request's body, never in a link.
+  expect((await asked).postDataJSON()).toMatchObject({
+    loginHint: 'taken@example.com',
+  });
   await page.waitForURL(`${MOCK}/hosted**`);
+  expect(page.url()).not.toContain('taken');
   const ticket = (await context.cookies()).find(
     (one) => one.name === 'lv-move'
   );

@@ -8,9 +8,10 @@ import {
   type BlockKind,
   type LinkOverlay,
 } from '@levuche/ui';
-import { blockPanel, isSellingBlock, readyProps } from './blocks.ts';
+import { blockPanel, isSellingBlock, readyProps, sellsHere } from './blocks.ts';
 import {
   PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_LENGTH_SHOWN,
   PRODUCT_PRICE_SHOWN,
 } from './selling/products.ts';
 
@@ -32,6 +33,11 @@ export interface ReadyBlock {
   missing: string[];
   /** The name of the sheet or pop-up it shows in, or '' on the page. */
   overlay: string;
+  /**
+   * A Booking section with a product (#369), which its type alone doesn't
+   * say; a selling section (isSellingBlock) always sells.
+   */
+  sells?: true;
 }
 
 /**
@@ -53,8 +59,8 @@ export function readyBlocks(
   const ready = blocks.flatMap((block): ReadyBlock[] => {
     const panel = blockPanel(block.type);
     if (!panel) return [];
-    if (isSellingBlock(block.type) && !inEditor && !onSale.has(block.id))
-      return [];
+    const sells = sellsHere(block);
+    if (sells && !inEditor && !onSale.has(block.id)) return [];
     const ready = readyProps(block.type, block.props);
     const { missing } = ready;
     if (missing.length && !inEditor) return [];
@@ -68,12 +74,15 @@ export function readyBlocks(
     const shownPrice = saved[PRODUCT_PRICE_SHOWN];
     const shownCurrency = saved[PRODUCT_CURRENCY_SHOWN];
     const props =
-      isSellingBlock(block.type) && typeof shownPrice === 'string'
+      sells && typeof shownPrice === 'string'
         ? {
             ...ready.props,
             [PRODUCT_PRICE_SHOWN]: shownPrice,
             ...(typeof shownCurrency === 'string'
               ? { [PRODUCT_CURRENCY_SHOWN]: shownCurrency }
+              : {}),
+            ...(typeof saved[PRODUCT_LENGTH_SHOWN] === 'string'
+              ? { [PRODUCT_LENGTH_SHOWN]: saved[PRODUCT_LENGTH_SHOWN] }
               : {}),
           }
         : ready.props;
@@ -83,6 +92,9 @@ export function readyBlocks(
         type: block.type,
         kind: panel.kind,
         props,
+        ...(sells && !isSellingBlock(block.type)
+          ? { sells: true as const }
+          : {}),
         missing,
         overlay: overlayName(props.overlay),
       },

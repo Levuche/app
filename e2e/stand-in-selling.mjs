@@ -6,6 +6,10 @@
 // Buildbase routes it answers, with Buildbase's shapes:
 //
 // - GET /api/v1/public/items/:id (items.get): an item as a buyer sees it.
+// - GET /api/v1/public/items/:id/slots (items.slots.list, #370): a call's
+//   free times, worked out by Buildbase's own SDK from the item's hours. A
+//   checkout with `slotStart` holds its places until it's paid, claimed or
+//   left, and a time that's gone is refused as Buildbase refuses it.
 //   Needs a credential (x-session-id or authorization), as Buildbase does.
 // - POST /api/v1/server/commerce/guest/items/:id/checkout
 //   (server.commerce.guest.items.checkout.create, #350): a guest's checkout by
@@ -19,6 +23,11 @@
 //   holds one file grant, its release holding one made-up file, or, for an
 //   item whose content is message (a tip's thank-you, #361), one message
 //   grant with no title.
+// - GET /api/v1/guest/:orgId/orders/:id/booking, and POST .../booking/cancel
+//   and .../booking/reschedule { slotStart } with x-order-token (#371): the
+//   call an order booked, what its buyer may do now, and doing it, by the
+//   item's own rules as Buildbase's SDK reads them. A cancel in time gives
+//   the money back as the rule says.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
 //   link to this server's /api/v1/downloads/:orgId, which answers the
@@ -41,6 +50,9 @@
 //   the releases of the workspace's file series, by `seriesId` and
 //   `status`. A file item has one release, published unless its content is
 //   draft-file.
+// - GET /api/v1/public/workspaces/:id/sales/bookings and GET
+//   /api/v1/server/commerce/bookings (#372): the seller's booked calls, for
+//   the Bookings screen and the calendar address. Read only here.
 // - GET /api/v1/public/workspaces/:id/sales (workspaces.sales.list): the
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
@@ -92,6 +104,8 @@
 //   optionValues, amount, stock?, weightGrams? }]), each with its own price.
 //   Sent again with an id, variants take the place of the ones it had;
 //   stocks ({ variantId: left }) changes only how many are left.
+//   booking gives a call (#369, typeKey call) its hours and rules, as
+//   Buildbase's item has them.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
 //   item with amount 0 is typeKey free-download unless given one (#365).
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
@@ -103,6 +117,10 @@
 // - POST /e2e/shipping { workspaceId, rates }: the workspace's shipping
 //   rates (#349), in place of the ones it had. Each takes what Buildbase's
 //   does (name, amount, currency, countries and the rest).
+// - POST /e2e/take-slot { id, slotStart }: someone else takes every place
+//   on a call's time (#370), as a buyer paying meanwhile does.
+// - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
+//   starts that many minutes from now, so its rules' windows close (#371).
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -135,6 +153,14 @@
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
+import {
+  availableSlots,
+  bookingActions,
+  bookingChangeProblem,
+  slotEnd,
+  slotProblem,
+  slotRun,
+} from '@buildbase/sdk';
 
 /**
  * The problem code of a second free claim by one email, as the app reads
@@ -231,6 +257,9 @@ export const SELLER_STATES = {
 };
 
 export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
+/** The link an item of content link gives. */
+const MADE_UP_LINK = 'https://example.com/made-up';
+
 /** What an item gives buyers (POST /e2e/item's content). */
 export const ITEM_CONTENTS = ['file', 'draft-file', 'link', 'message', 'none'];
 
@@ -360,6 +389,8 @@ export function createSelling({
    * never the email.
    */
   const claims = new Map();
+  /** Item id -> places taken by slot start (#370). */
+  const taken = new Map();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
   const iso = () => now().toISOString();
@@ -417,11 +448,23 @@ export function createSelling({
     content: { text: 'Made-up thanks.' },
   });
 
+  /** A paid order's link grant (a call's fixed meeting link, #371). */
+  const linkHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'link',
+    state: 'available',
+    title: 'Link',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: { url: MADE_UP_LINK },
+  });
+
   /** What a paid order holds: by its item's content. */
-  const holdingsOf = (kept) =>
-    items.get(kept.order.lines[0].itemId)?.content === 'message'
-      ? [messageHolding(kept)]
-      : [fileHolding(kept)];
+  const holdingsOf = (kept) => {
+    const content = items.get(kept.order.lines[0].itemId)?.content;
+    if (content === 'message') return [messageHolding(kept)];
+    if (content === 'link') return [linkHolding(kept)];
+    return [fileHolding(kept)];
+  };
 
   /** The workspace's seller account, null before it starts selling. */
   function sellerAccount(workspaceId) {
@@ -479,7 +522,7 @@ export function createSelling({
         },
       ];
     if (content === 'link')
-      return [{ id: 'link', kind: 'link', url: 'https://example.com/made-up' }];
+      return [{ id: 'link', kind: 'link', url: MADE_UP_LINK }];
     if (content === 'message')
       return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
     return [];
@@ -594,6 +637,11 @@ export function createSelling({
     // One claim per buyer on a new free download, as the app makes them
     // (#1279); changeItem sets or takes off another.
     if (typeKey === 'free-download') item.variants[0].stock.perBuyerLimit = 1;
+    // A call is booked by time (#369): it has a calendar and no stock count.
+    if (given.booking) {
+      item.booking = given.booking;
+      item.variants[0].stock = { mode: 'none' };
+    }
     items.set(id, { workspaceId, state: 'on_sale', content: 'file', item });
     return id;
   }
@@ -611,6 +659,7 @@ export function createSelling({
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
+    if (given.booking !== undefined) item.booking = given.booking;
     if (
       given.amount !== undefined ||
       given.currency !== undefined ||
@@ -645,6 +694,154 @@ export function createSelling({
         variant.stock.available = given.stock ?? 50;
     }
     item.updatedAt = iso();
+  }
+
+  /** Places taken on an item's times, by start; made when first asked. */
+  function takenOf(id) {
+    if (!taken.has(id)) taken.set(id, new Map());
+    return taken.get(id);
+  }
+
+  /** Takes (or gives back, below 0) places on each slot of a run. */
+  function takePlaces(id, run, places) {
+    const held = takenOf(id);
+    for (const start of run) held.set(start, (held.get(start) ?? 0) + places);
+  }
+
+  /** Why a checkout can't have its time, or the booking it would make. */
+  function bookSlot(entry, variant, body, quantity) {
+    const { booking, _id } = entry.item;
+    const problem = (code, message) =>
+      refusal(422, 'CHECKOUT_REFUSED', message, [
+        { path: 'slotStart', code, message },
+      ]);
+    if (!booking)
+      return body.slotStart === undefined
+        ? {}
+        : { refused: problem('slot_not_bookable', 'Not booked by time') };
+    if (!body.slotStart)
+      return { refused: problem('slot_required', 'Pick a time') };
+    const slots = variant.bookingSlots ?? 1;
+    const wrong = slotProblem(booking, body.slotStart, now(), { slots });
+    if (wrong) return { refused: problem(wrong.code, wrong.message) };
+    const run = slotRun(booking, body.slotStart, slots);
+    const held = takenOf(_id);
+    const seats = booking.seatsPerSlot ?? 1;
+    if (run.some((start) => (held.get(start) ?? 0) + quantity > seats))
+      return {
+        refused: refusal(409, 'SLOT_UNAVAILABLE', 'That time is taken', [
+          { path: 'slotStart', code: 'slot_full', message: 'No places left' },
+        ]),
+      };
+    return {
+      run,
+      booked: {
+        bookingId: hex24(`booking:${randomBytes(8).toString('hex')}`),
+        start: run[0],
+        end: slotEnd(booking, run[0], slots),
+        timeZone: booking.timeZone,
+      },
+    };
+  }
+
+  /** An order's booking as its buyer reads it; undefined before it's paid. */
+  function guestBooking(kept) {
+    const line = kept.order.lines[0];
+    const made = line.booking;
+    if (!made || !['confirmed', 'cancelled'].includes(made.status))
+      return undefined;
+    const booking = {
+      _id: made.bookingId,
+      orderId: kept.order._id,
+      lineKey: line.lineKey,
+      itemId: line.itemId,
+      itemTitle: line.itemTitle,
+      variantId: line.variantId,
+      variantLabel: line.variantLabel,
+      seller: kept.order.seller,
+      buyer: kept.order.buyer,
+      start: made.start,
+      end: made.end,
+      timeZone: made.timeZone,
+      seats: kept.quantity,
+      status: made.status,
+      rescheduled: kept.moves ?? 0,
+      cancelledAt: kept.cancelledAt ?? null,
+      cancelledBy: kept.cancelledAt ? 'buyer' : null,
+      cancelReason: null,
+      holdExpiresAt: null,
+      calendarUrl: null,
+      createdAt: kept.order.createdAt,
+      updatedAt: kept.order.updatedAt,
+    };
+    const rules = items.get(line.itemId).item.booking;
+    return {
+      ...booking,
+      actions: bookingActions(booking, rules, shape, now()),
+    };
+  }
+
+  /** A guest's cancel or move of their booking, in Buildbase's order. */
+  function changeBooking(kept, change, given) {
+    const booking = guestBooking(kept);
+    if (!booking) return refusal(404, 'BOOKING_NOT_FOUND', 'No such booking');
+    const line = kept.order.lines[0];
+    const { item } = items.get(line.itemId);
+    const variant = item.variants.find((one) => one.id === line.variantId);
+    const to = change === 'reschedule' ? given?.slotStart : undefined;
+    if (change === 'reschedule' && typeof to !== 'string')
+      return invalid('slotStart', 'slotStart is required');
+    const problem =
+      bookingChangeProblem(
+        booking,
+        item.booking,
+        change,
+        'buyer',
+        shape,
+        now(),
+        {
+          to,
+        }
+      ) ??
+      (to &&
+        slotProblem(item.booking, to, now(), {
+          slots: variant.bookingSlots ?? 1,
+        }));
+    if (problem)
+      return refusal(422, 'BOOKING_CHANGE_REFUSED', problem.message, [problem]);
+    if (change === 'cancel') {
+      takePlaces(item._id, kept.run, -kept.quantity);
+      line.booking.status = 'cancelled';
+      kept.cancelledAt = iso();
+      const amount = booking.actions.refund === 'full' ? kept.order.total : 0;
+      if (amount) {
+        kept.order.refunded = amount;
+        kept.order.paymentStatus = 'refunded';
+      }
+      return {
+        status: 200,
+        body: {
+          booking: guestBooking(kept),
+          refund: amount
+            ? { id: hex24(`refund:${kept.order._id}`), amount }
+            : null,
+        },
+      };
+    }
+    const run = slotRun(item.booking, to, variant.bookingSlots ?? 1);
+    const held = takenOf(item._id);
+    const seats = item.booking.seatsPerSlot ?? 1;
+    if (run.some((start) => (held.get(start) ?? 0) + kept.quantity > seats))
+      return refusal(409, 'SLOT_UNAVAILABLE', 'That time is taken', [
+        { path: 'slotStart', code: 'slot_full', message: 'No places left' },
+      ]);
+    takePlaces(item._id, run, kept.quantity);
+    takePlaces(item._id, kept.run, -kept.quantity);
+    kept.run = run;
+    kept.moves = (kept.moves ?? 0) + 1;
+    line.booking.start = run[0];
+    line.booking.end = slotEnd(item.booking, run[0], variant.bookingSlots ?? 1);
+    return { status: 200, body: guestBooking(kept) };
   }
 
   function log(entry) {
@@ -802,7 +999,11 @@ export function createSelling({
       return refusal(422, 'CHECKOUT_REFUSED', 'The amount is out of range', [
         { path: 'amount', code: 'out_of_range', message: 'Out of range' },
       ]);
-    if (entry.state === 'sold_out' || variant.stock.available < quantity)
+    const counted = variant.stock.mode === 'counted';
+    if (
+      entry.state === 'sold_out' ||
+      (counted && variant.stock.available < quantity)
+    )
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
     const ships = entry.item.typeKey === SHIPPED_ITEM_TYPE.key;
     const rate = ships
@@ -836,9 +1037,11 @@ export function createSelling({
           message: 'This buyer already claimed it',
         },
       ]);
+    const slot = bookSlot(entry, variant, body, quantity);
+    if (slot.refused) return slot.refused;
     if (claim) claims.set(claim, (claims.get(claim) ?? 0) + 1);
 
-    if (variant.stock.mode === 'counted') variant.stock.available -= quantity;
+    if (counted) variant.stock.available -= quantity;
     const order = newOrder(
       entry.workspaceId,
       entry,
@@ -851,6 +1054,13 @@ export function createSelling({
       },
       body.amount
     );
+    if (slot.run) {
+      takePlaces(id, slot.run, quantity);
+      order.lines[0].booking = {
+        ...slot.booked,
+        status: order.checkout === 'open' ? 'held' : 'confirmed',
+      };
+    }
     const token = randomBytes(16).toString('hex');
     orders.set(order._id, {
       workspaceId: entry.workspaceId,
@@ -861,6 +1071,7 @@ export function createSelling({
       quantity,
       rate,
       country: body.buyerCountry,
+      run: slot.run ?? null,
     });
     const page = new URL('/item-checkout', host);
     page.searchParams.set('order', order._id);
@@ -960,6 +1171,8 @@ export function createSelling({
     const kept = orders.get(orderId);
     if (!kept || kept.order.checkout !== 'open') return undefined;
     const at = iso();
+    const booked = kept.order.lines[0].booking;
+    if (booked) booked.status = paid ? 'confirmed' : 'expired';
     if (paid) {
       kept.order.checkout = 'complete';
       kept.order.paymentStatus = 'paid';
@@ -982,6 +1195,8 @@ export function createSelling({
       );
       if (variant?.stock.mode === 'counted')
         variant.stock.available += kept.quantity;
+      if (kept.run)
+        takePlaces(kept.order.lines[0].itemId, kept.run, -kept.quantity);
     }
     kept.order.updatedAt = at;
     if (!paid) return kept.cancelUrl;
@@ -1072,6 +1287,24 @@ export function createSelling({
       );
       return { status: 200, body: { docs: rates.get(workspaceId) } };
     }
+    if (method === 'POST' && path === '/e2e/take-slot') {
+      const { id, slotStart } = await read();
+      const booking = items.get(id)?.item.booking;
+      const run = booking && slotRun(booking, slotStart);
+      if (!run) return { status: 400, body: { message: 'id and slotStart' } };
+      takePlaces(id, run, booking.seatsPerSlot ?? 1);
+      return { status: 200, body: { success: true } };
+    }
+    if (method === 'POST' && path === '/e2e/booking-soon') {
+      const { orderId, minutes } = await read();
+      const booked = orders.get(orderId)?.order.lines[0].booking;
+      if (!booked) return { status: 400, body: { message: 'orderId' } };
+      const length = Date.parse(booked.end) - Date.parse(booked.start);
+      const start = now().getTime() + minutes * 60_000;
+      booked.start = new Date(start).toISOString();
+      booked.end = new Date(start + length).toISOString();
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/selling-off') {
       const { off: on = true, workspaceId } = await read();
       if (!workspaceId) off.all = Boolean(on);
@@ -1147,6 +1380,55 @@ export function createSelling({
       return { status: 200, body: entry.item };
     }
 
+    const [, timesItem] =
+      path.match(/^\/api\/v1\/public\/items\/([^/]+)\/slots$/) ?? [];
+    if (timesItem && method === 'GET') {
+      if (!headers['x-session-id'])
+        return { status: 401, body: 'Unauthorized' };
+      if (!isHex24(timesItem)) return invalid('id', 'Not a valid id');
+      const entry = items.get(timesItem);
+      if (scoped(off, entry?.workspaceId))
+        return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
+      if (!entry || entry.state === 'removed')
+        return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+      const refused = (code, path_ = '') =>
+        refusal(422, 'CHECKOUT_REFUSED', code, [
+          { path: path_, code, message: code },
+        ]);
+      const { booking } = entry.item;
+      if (!booking) return refused('slot_not_bookable');
+      const variantId = params.get('variantId');
+      const variant = variantId
+        ? entry.item.variants.find((one) => one.id === variantId)
+        : undefined;
+      if (variantId && !variant) return refused('unknown_variant', 'variantId');
+      const start = new Date(params.get('from') ?? now());
+      const asked = new Date(
+        params.get('to') ?? start.getTime() + 14 * 86_400_000
+      );
+      if (!(asked > start)) return refused('invalid_range', 'from');
+      const to = new Date(
+        Math.min(asked.getTime(), start.getTime() + 31 * 86_400_000)
+      );
+      const slots = variant?.bookingSlots ?? 1;
+      return {
+        status: 200,
+        body: {
+          itemId: timesItem,
+          variantId: variantId ?? null,
+          bookingSlots: slots,
+          timeZone: booking.timeZone,
+          slotMinutes: booking.slotMinutes,
+          calendarId: null,
+          from: start.toISOString(),
+          to: to.toISOString(),
+          slots: availableSlots(booking, takenOf(timesItem), start, to, now(), {
+            slots,
+          }),
+        },
+      };
+    }
+
     const [, checkoutItem] =
       path.match(
         /^\/api\/v1\/server\/commerce\/guest\/items\/([^/]+)\/checkout$/
@@ -1198,6 +1480,23 @@ export function createSelling({
           subscription: null,
         },
       };
+    }
+
+    const [, bookingOrg, bookingOrder, change] =
+      path.match(
+        /^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/booking(?:\/(cancel|reschedule))?$/
+      ) ?? [];
+    if (bookingOrder && method === (change ? 'POST' : 'GET')) {
+      if (!isHex24(bookingOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(bookingOrder);
+      const booking =
+        bookingOrg === orgId && kept && headers['x-order-token'] === kept.token
+          ? guestBooking(kept)
+          : undefined;
+      if (!booking) return refusal(404, 'BOOKING_NOT_FOUND', 'No such booking');
+      return change
+        ? changeBooking(kept, change, await read())
+        : { status: 200, body: booking };
     }
 
     const [, downloadOrg, downloadOrder] =
@@ -1442,6 +1741,52 @@ export function createSelling({
           hasNextPage: false,
           hasPrevPage: false,
           limit: Number(params.get('limit') ?? 20),
+          nextPage: null,
+          page: 1,
+          pagingCounter: 1,
+          prevPage: null,
+          totalDocs: docs.length,
+          totalPages: 1,
+        },
+      };
+    }
+
+    // A seller's bookings (#372): the workspace's own, for its members, and
+    // every seller's for the org key, which filters by item only.
+    const [, bookingsWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/bookings$/) ??
+      [];
+    const everySeller = path === '/api/v1/server/commerce/bookings';
+    if ((bookingsWorkspace || everySeller) && method === 'GET') {
+      if (everySeller && headers.authorization !== `Bearer ${apiToken}`)
+        return { status: 401, body: 'Unauthorized' };
+      const refused = bookingsWorkspace && member?.(bookingsWorkspace);
+      if (refused) return refused;
+      const itemId = params.get('itemId');
+      const status = params.get('status');
+      const from = Date.parse(params.get('from') ?? '');
+      const to = Date.parse(params.get('to') ?? '');
+      const docs = [...orders.values()]
+        .filter((kept) => everySeller || kept.workspaceId === bookingsWorkspace)
+        .map(guestBooking)
+        .filter(
+          (one) =>
+            one &&
+            (!itemId || one.itemId === itemId) &&
+            (!status || one.status === status) &&
+            !(Date.parse(one.start) < from) &&
+            !(Date.parse(one.start) >= to)
+        )
+        .map(({ actions: _actions, ...one }) => ({ ...one, overbooked: false }))
+        .sort((a, b) => (a.start < b.start ? -1 : 1));
+      if (params.get('sort') === '-start') docs.reverse();
+      return {
+        status: 200,
+        body: {
+          docs,
+          hasNextPage: false,
+          hasPrevPage: false,
+          limit: 100,
           nextPage: null,
           page: 1,
           pagingCounter: 1,
