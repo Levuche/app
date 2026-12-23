@@ -101,6 +101,11 @@ async function addSellingSection(
       priceId: item.variants[0].prices[0].id,
     },
   });
+  // The kill switch on: a new database has it off, which adds a line of its
+  // own ("selling is off") to what's listed. Without this the count below
+  // held only when another spec had turned it on first, in the same part of
+  // the run.
+  d1(`UPDATE ops_flags SET value = 1 WHERE name = 'selling'`);
   d1(
     `INSERT INTO blocks (id, page_id, type, props, position)
      SELECT '${randomUUID()}', p.id, 'featured-pack', '${props}', 50
