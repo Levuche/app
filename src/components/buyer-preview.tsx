@@ -77,6 +77,7 @@ export function BuyerPreview({
   split,
   feePercent,
   claim = false,
+  news = false,
 }: {
   /** The selling section as the draft has it. */
   block: Pick<Block, 'id' | 'type' | 'props'>;
@@ -103,6 +104,8 @@ export function BuyerPreview({
    * page a claim ends on (FREE_CLAIM_DELIVERY).
    */
   claim?: boolean;
+  /** Buyers are asked whether the seller may email them (#279). */
+  news?: boolean;
 }) {
   const buyPath = `/buy/${block.id}`;
   const shownPrice = claim ? BUYER_SELLING_WORDS.price.free : price;
@@ -144,6 +147,7 @@ export function BuyerPreview({
               refundHref={policies.refund}
               privacyHref={policies.privacy}
               action={buyPath}
+              news={news}
               home={liveHref}
               theme={theme}
             />

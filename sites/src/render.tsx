@@ -768,6 +768,7 @@ export const render: Renderer = {
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}
+          news={view.news}
           home={`${site.base}/`}
           theme={designTheme(design)}
           footer={

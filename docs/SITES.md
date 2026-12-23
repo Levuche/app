@@ -489,6 +489,22 @@ and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
 
+### Emails from the seller (#279)
+
+With `BUYER_EMAILS` set to `on` (a plain variable, in the app and the sites
+Worker), the buy page asks "Email me news from [seller]. I can stop it any
+time." with a box that starts empty and never holds the sale back. A tick is
+kept once Buildbase started the checkout, as a `seller-news` row in
+`buyer_consents`: the order, the section and the version of the words
+(`NEWS_WORDING_VERSION`), never the buyer's name or email. A yes that can't
+be kept never stops the sale and counts as a no. Only a buyer with that row
+may ever be emailed by the seller; buyers from before the box may not.
+
+A free claim never shows the box: nothing proves the email typed there is
+the claimer's. The code is `src/lib/selling/buyer-news.ts`; the words are
+`BUYER_SELLING_WORDS.checkout.news`. Anywhere it's unset, nothing is asked
+and a tick posted anyway is ignored.
+
 ### Free claims (#365)
 
 A free product is its own Buildbase item type, `free-download` (the
@@ -551,6 +567,8 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
+- Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
+  ([below](#emails-from-the-seller-279)). Set it in the app Worker too.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.
