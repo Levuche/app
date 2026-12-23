@@ -2,7 +2,7 @@
 
 import type { BlockGroup } from '@levuche/ui';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftIcon, LockIcon, SearchIcon } from '@/components/app-icons';
 import type { EditorBlockType, SellingBlockType } from '@/lib/blocks';
 import { packLockLine, packNote, type PackShown } from '@/lib/packs';
@@ -29,9 +29,10 @@ const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
  * (PackLockFlow, #196); picking one says what's in its pack and where to
  * buy it, in Settings > Section packs (`packsHref`). Adding them comes with
  * #197. `selling` (sellingVisible, #186) lists the selling sections too,
- * which say they come next when picked.
+ * which say they come next when picked. Drawn again only when what it's
+ * given changes, never for typing in the editor around it.
  */
-export function SectionPicker({
+export const SectionPicker = memo(function SectionPicker({
   onPick,
   selling = false,
   packs = [],
@@ -300,4 +301,4 @@ export function SectionPicker({
           ))}
     </div>
   );
-}
+});
