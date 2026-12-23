@@ -14,6 +14,7 @@ export const SELLING_HELP: Record<
   products: { guide: 'selling', place: 'products' },
   orders: { guide: 'selling', place: 'orders-and-refunds' },
   bookings: { guide: 'selling', place: 'bookings' },
+  emails: { guide: 'selling', place: 'emails-to-buyers' },
   // Its own part of the guide comes with app#1027, once it's switched on.
   affiliates: { guide: 'selling', place: 'overview' },
   payouts: { guide: 'selling', place: 'payouts' },
