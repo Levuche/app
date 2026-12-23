@@ -316,8 +316,11 @@ test('a guest moves and cancels a booking by the creator’s rules (#371)', asyn
     problems: { code: string }[];
   };
   assert.equal(changeRefusal(code, problems), 'slot-taken');
-  await call('POST', '/e2e/take-slot', { body: { id, slotStart: later[0] } });
-  fits(move, await ask('/reschedule', { slotStart: later[0] }), 409);
+  // A far-off time: an early one can start inside the 24-hour cancel window,
+  // depending on the hour the test runs, and is then refused for that instead.
+  const taken = later.at(-3)!;
+  await call('POST', '/e2e/take-slot', { body: { id, slotStart: taken } });
+  fits(move, await ask('/reschedule', { slotStart: taken }), 409);
   const moved = await ask('/reschedule', { slotStart: to });
   fits(move, moved, 200);
   assert.equal(readOrderCall(moved.body)?.start, to);
