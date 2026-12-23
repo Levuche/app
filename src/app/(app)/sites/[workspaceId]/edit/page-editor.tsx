@@ -46,6 +46,7 @@ import {
 import { ScreenHeader, TopBarActions } from '@/components/app-ui/screen-header';
 import { PreviewButton } from '@/components/preview-button';
 import { CreatorPage } from '@/components/creator-page';
+import { usePageLanguageWords } from '@/hooks/use-page-language-words';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
@@ -57,6 +58,8 @@ import {
   PRODUCT_PRICE_SHOWN,
   PRODUCT_SERVICE_SHOWN,
   productItem,
+  pickedMinutes,
+  PRODUCT_LENGTH_SHOWN,
 } from '@/lib/selling/products';
 import { priceWords } from '@/lib/selling/price-terms';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -72,7 +75,10 @@ import {
   isPlayerBlock,
   isSellingBlock,
   missingParts,
+  panelSettings,
   readyProps,
+  sellsHere,
+  takesProduct,
 } from '@/lib/blocks';
 import {
   sectionFieldProblem,
@@ -83,6 +89,7 @@ import type { ShareLinkRead } from '@/lib/share-link-read';
 import { sizeBucket } from '@/lib/editor-events';
 import { buttonClasses } from '@/lib/button';
 import type { Block } from '@/lib/db';
+import { lengthWords } from '@/lib/selling/calls';
 import { TIP_JAR } from '@/lib/selling/tips';
 import {
   ARRANGE_SCREENS,
@@ -133,7 +140,7 @@ import {
   saveBlock,
   saveLayout,
 } from './actions';
-import { SellingPanel } from './selling-panel';
+import { CallPanel, SellingPanel } from './selling-panel';
 import { useDesignSave, useFrameSave } from './use-page-saves';
 import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { publishSite } from '../publish/actions';
@@ -987,6 +994,8 @@ export function PageEditor({
     ),
     version
   );
+  // The sections' built-in words, in the page's language (#1335).
+  const pageWords = usePageLanguageWords(design.language);
   const gridRows = designRows(design);
 
   /**
@@ -1615,9 +1624,10 @@ export function PageEditor({
       tried === undefined
         ? shown
         : { ...shown, props: { ...shown.props, customCss: tried } };
-    const itemId = isSellingBlock(block.type) ? pickedItem(block.props) : null;
+    const itemId = sellsHere(block) ? pickedItem(block.props) : null;
     if (!itemId) return block;
     const item = productsPicked[itemId] ?? publishing.selling?.items[itemId];
+    const minutes = pickedMinutes(block.props, item);
     const price = pickedPrice(block.props, item);
     return price
       ? {
@@ -1630,6 +1640,10 @@ export function PageEditor({
             ),
             // A Tip jar's amounts are minor units of this (#361).
             [PRODUCT_CURRENCY_SHOWN]: price.currency.toUpperCase(),
+            // A call's length beside it (#369).
+            ...(minutes
+              ? { [PRODUCT_LENGTH_SHOWN]: lengthWords(minutes) }
+              : {}),
             // A service's packages, deposit and delivery time (#348).
             ...(item?.service ? { [PRODUCT_SERVICE_SHOWN]: item.service } : {}),
           },
@@ -1874,7 +1888,7 @@ export function PageEditor({
   const sellingAgain =
     sellingCheck.state === 'cant-check' && settled && !readOnly
       ? blocks
-          .filter((block) => isSellingBlock(block.type))
+          .filter((block) => sellsHere(block))
           .map((block) => `${block.id}:${pickedItem(block.props) ?? ''}`)
           .join(',')
       : null;
@@ -2254,6 +2268,19 @@ export function PageEditor({
                                 onPick={(product) => pick(block, product)}
                                 onPutOnSale={() => router.refresh()}
                               />
+                            ) : takesProduct(block.type) &&
+                              (sellsHere(block) ||
+                                (selling && canSell && !readOnly)) ? (
+                              <CallPanel
+                                key={block.id}
+                                workspaceId={workspaceId}
+                                type={block.type}
+                                blockId={block.id}
+                                picked={pickedItem(block.props)}
+                                canSell={canSell && !readOnly}
+                                onPick={(product) => pick(block, product)}
+                                onPutOnSale={() => router.refresh()}
+                              />
                             ) : null}
                             <MoneyFields.Provider value={moneyFor(block)}>
                               <PictureUploads.Provider value={uploadPicture}>
@@ -2265,7 +2292,10 @@ export function PageEditor({
                                       >
                                         <SectionSettings
                                           id={`section-${block.id}`}
-                                          settings={info.settings}
+                                          settings={panelSettings(
+                                            info.settings,
+                                            block
+                                          )}
                                           look={info.look}
                                           values={block.props}
                                           disabled={readOnly}
@@ -2551,6 +2581,7 @@ export function PageEditor({
                         blocks={preview}
                         frame={frame}
                         theme={theme}
+                        words={pageWords}
                         layouts={layouts}
                         preview
                       />
@@ -2594,6 +2625,7 @@ export function PageEditor({
                         blocks={preview}
                         frame={frame}
                         theme={theme}
+                        words={pageWords}
                         layouts={layouts}
                         preview
                       />
@@ -2616,6 +2648,7 @@ export function PageEditor({
                         blocks={preview}
                         frame={frame}
                         theme={theme}
+                        words={pageWords}
                         layouts={
                           dragging
                             ? { ...layouts, [gridScreen]: dragging }

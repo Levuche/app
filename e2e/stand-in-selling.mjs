@@ -6,6 +6,10 @@
 // Buildbase routes it answers, with Buildbase's shapes:
 //
 // - GET /api/v1/public/items/:id (items.get): an item as a buyer sees it.
+// - GET /api/v1/public/items/:id/slots (items.slots.list, #370): a call's
+//   free times, worked out by Buildbase's own SDK from the item's hours. A
+//   checkout with `slotStart` holds its places until it's paid, claimed or
+//   left, and a time that's gone is refused as Buildbase refuses it.
 //   Needs a credential (x-session-id or authorization), as Buildbase does.
 // - POST /api/v1/server/commerce/guest/items/:id/checkout
 //   (server.commerce.guest.items.checkout.create, #350): a guest's checkout by
@@ -19,6 +23,11 @@
 //   holds one file grant, its release holding one made-up file, or, for an
 //   item whose content is message (a tip's thank-you, #361), one message
 //   grant with no title.
+// - GET /api/v1/guest/:orgId/orders/:id/booking, and POST .../booking/cancel
+//   and .../booking/reschedule { slotStart } with x-order-token (#371): the
+//   call an order booked, what its buyer may do now, and doing it, by the
+//   item's own rules as Buildbase's SDK reads them. A cancel in time gives
+//   the money back as the rule says.
 // - POST /api/v1/guest/:orgId/orders/:id/downloads with x-order-token and
 //   { grantId, fileId } (storefront.orders.downloads.create): a five-minute
 //   link to this server's /api/v1/downloads/:orgId, which answers the
@@ -41,10 +50,30 @@
 //   the releases of the workspace's file series, by `seriesId` and
 //   `status`. A file item has one release, published unless its content is
 //   draft-file.
+// - GET /api/v1/public/workspaces/:id/sales/bookings and GET
+//   /api/v1/server/commerce/bookings (#372): the seller's booked calls, for
+//   the Bookings screen and the calendar address. Read only here.
 // - GET /api/v1/public/workspaces/:id/sales (workspaces.sales.list): the
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
 //   pages them, by `paymentStatus` when asked (#438's Sales tab).
+// - GET /api/v1/server/commerce/orders/:id (server.commerce.orders.get, the
+//   org API key only): one order, as the sites Worker reads each buyer's
+//   before it emails them (#279). 404 ORDER_NOT_FOUND for no such order.
+// - GET and POST /api/v1/public/workspaces/:id/shipping-rates
+//   (workspaces.shippingRates.list, .create, #349): the workspace's shipping
+//   rates, as { docs }. GET /api/v1/public/item-types/physical
+//   (itemTypes.get): the item type of something shipped, with the countries
+//   it may go to (MADE_UP_SHIPS_TO). The list of every type isn't answered,
+//   so the app offers no product kind the tests don't ask for.
+// - GET /api/v1/server/commerce/shipping-rates?sellerId= with the org API key
+//   (server.commerce.shippingRates.list, #400): the same rates, as the sites
+//   Worker reads them for /buy. A checkout of a shipped product is refused
+//   when no rate reaches `buyerCountry` (shipping_no_rate); paid, the order
+//   has its shipping, a made-up address and its shipments.
+// - GET, POST /api/v1/public/workspaces/:id/sales/:orderId/shipments and
+//   POST .../shipments/:shipmentId/status: a sale's parcels, as its seller
+//   makes and moves them (#401).
 // - GET /api/docs/path?path=legal/seller-terms with the org API key: the
 //   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
 //   them (#187).
@@ -73,6 +102,13 @@
 //   draft-file (a release not yet published), link, message or none.
 //   pwyw { minimum, suggested?, maximum? } makes the price pay what you
 //   want instead (#357), and retires the old one as a new amount does.
+//   A shipped product (#349) is typeKey physical with sizes: options
+//   ([{ id, name, values: [{ id, label }] }]) and variants ([{ id, label,
+//   optionValues, amount, stock?, weightGrams? }]), each with its own price.
+//   Sent again with an id, variants take the place of the ones it had;
+//   stocks ({ variantId: left }) changes only how many are left.
+//   booking gives a call (#369, typeKey call) its hours and rules, as
+//   Buildbase's item has them.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
 //   item with amount 0 is typeKey free-download unless given one (#365).
 //   A service (#348) is service { days?, tiers: [{ label?, amount, deposit?,
@@ -82,6 +118,16 @@
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
+// - POST /e2e/shipment { orderId, status, carrier?, trackingNumber?,
+//   trackingUrl?, linkable? }: a parcel of a paid shipped order (#400), or
+//   its newest one moved to another status.
+// - POST /e2e/shipping { workspaceId, rates }: the workspace's shipping
+//   rates (#349), in place of the ones it had. Each takes what Buildbase's
+//   does (name, amount, currency, countries and the rest).
+// - POST /e2e/take-slot { id, slotStart }: someone else takes every place
+//   on a call's time (#370), as a buyer paying meanwhile does.
+// - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
+//   starts that many minutes from now, so its rules' windows close (#371).
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -114,6 +160,14 @@
 //
 // Every id, name and amount here is made up for the tests.
 import { createHash, randomBytes } from 'node:crypto';
+import {
+  availableSlots,
+  bookingActions,
+  bookingChangeProblem,
+  slotEnd,
+  slotProblem,
+  slotRun,
+} from '@buildbase/sdk';
 
 /**
  * The problem code of a second free claim by one email, as the app reads
@@ -150,6 +204,46 @@ export const MADE_UP_SELLER_TERMS = [
   '',
 ].join('\n');
 
+/** MADE UP: where the stand-in's shipped products may go (#349). */
+export const MADE_UP_SHIPS_TO = ['US', 'CA', 'AU'];
+
+/** MADE UP: where every paid shipped order goes (#400). */
+export const MADE_UP_ADDRESS = {
+  name: 'Test Buyer',
+  line1: '12 Made Up Street',
+  line2: null,
+  city: 'Testville',
+  state: 'OR',
+  postalCode: '97000',
+};
+
+/** The item type of something shipped, as its creator's app reads it. */
+export const SHIPPED_ITEM_TYPE = {
+  key: 'physical',
+  name: 'Physical product',
+  description: '',
+  version: 1,
+  definition: {
+    key: 'physical',
+    name: 'Physical product',
+    sellers: ['workspace'],
+    pricing: { modes: ['fixed'] },
+    maxVariants: 60,
+    optionAxes: true,
+    stock: { modes: ['none', 'single', 'counted'], perBuyerLimit: true },
+    benefits: [],
+    fields: [],
+    variantFields: [],
+    questions: [],
+    sellerQuestions: false,
+    questionsPer: 'order',
+    review: 'none',
+    checkoutMode: 'buy',
+    shipping: { countries: MADE_UP_SHIPS_TO },
+    afterRefund: 'keep',
+  },
+};
+
 export const MADE_UP_FEE_RULES = {
   now: { percentBps: 400, fixed: [], minimum: [], maximum: [] },
   raised: { percentBps: 800, fixed: [], minimum: [], maximum: [] },
@@ -170,6 +264,9 @@ export const SELLER_STATES = {
 };
 
 export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
+/** The link an item of content link gives. */
+const MADE_UP_LINK = 'https://example.com/made-up';
+
 /** What an item gives buyers (POST /e2e/item's content). */
 export const ITEM_CONTENTS = [
   'file',
@@ -291,6 +388,8 @@ export function createSelling({
   const orders = new Map();
   /** Each workspace seller's invoice details (#799), as last saved. */
   const invoicing = new Map();
+  /** Workspace id -> its shipping rates (#349), oldest first. */
+  const rates = new Map();
   /** Checkout and pause calls, oldest first. */
   const calls = [];
   /** Seller and item reads (the app's publish checks), oldest first. */
@@ -304,6 +403,8 @@ export function createSelling({
    * never the email.
    */
   const claims = new Map();
+  /** Item id -> places taken by slot start (#370). */
+  const taken = new Map();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
   const iso = () => now().toISOString();
@@ -361,11 +462,23 @@ export function createSelling({
     content: { text: 'Made-up thanks.' },
   });
 
+  /** A paid order's link grant (a call's fixed meeting link, #371). */
+  const linkHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'link',
+    state: 'available',
+    title: 'Link',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: { url: MADE_UP_LINK },
+  });
+
   /** What a paid order holds: by its item's content. */
-  const holdingsOf = (kept) =>
-    items.get(kept.order.lines[0].itemId)?.content === 'message'
-      ? [messageHolding(kept)]
-      : [fileHolding(kept)];
+  const holdingsOf = (kept) => {
+    const content = items.get(kept.order.lines[0].itemId)?.content;
+    if (content === 'message') return [messageHolding(kept)];
+    if (content === 'link') return [linkHolding(kept)];
+    return [fileHolding(kept)];
+  };
 
   /** The workspace's seller account, null before it starts selling. */
   function sellerAccount(workspaceId) {
@@ -423,7 +536,7 @@ export function createSelling({
         },
       ];
     if (content === 'link')
-      return [{ id: 'link', kind: 'link', url: 'https://example.com/made-up' }];
+      return [{ id: 'link', kind: 'link', url: MADE_UP_LINK }];
     if (content === 'message')
       return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
     // Work the seller does after the sale (#348).
@@ -471,6 +584,39 @@ export function createSelling({
       : { id: `${currency}-${amount}`, currency, mode: 'fixed', amount };
   }
 
+  /** One shipping rate as Buildbase answers it (ShippingRateView). */
+  const rateView = (workspaceId, given) => ({
+    id: given.id ?? hex24(`rate:${randomBytes(8).toString('hex')}`),
+    sellerId: sellerId(workspaceId),
+    name: given.name,
+    amount: given.amount,
+    currency: (given.currency ?? 'usd').toLowerCase(),
+    countries: given.countries ?? ['US'],
+    minDays: given.minDays ?? null,
+    maxDays: given.maxDays ?? null,
+    freeOver: given.freeOver ?? null,
+    pickup: given.pickup ?? false,
+    basis: given.basis ?? 'flat',
+    brackets: given.brackets ?? null,
+    perItem: given.perItem ?? null,
+  });
+
+  /** A shipped product's sizes (#349), each a variant with its own price. */
+  const sizesOf = (given, currency) =>
+    given.map((one) => ({
+      id: one.id,
+      label: one.label ?? one.id,
+      ...(one.optionValues ? { optionValues: one.optionValues } : {}),
+      ...(one.weightGrams ? { weightGrams: one.weightGrams } : {}),
+      prices: [price(one.amount, currency)],
+      stock:
+        one.stock === undefined
+          ? { mode: 'none' }
+          : { mode: 'counted', available: one.stock },
+      ...(one.quantity ? { quantity: one.quantity } : {}),
+      data: {},
+    }));
+
   function makeItem(workspaceId, given) {
     const id = isHex24(given.id)
       ? given.id
@@ -508,6 +654,11 @@ export function createSelling({
     // One claim per buyer on a new free download, as the app makes them
     // (#1279); changeItem sets or takes off another.
     if (typeKey === 'free-download') item.variants[0].stock.perBuyerLimit = 1;
+    // A call is booked by time (#369): it has a calendar and no stock count.
+    if (given.booking) {
+      item.booking = given.booking;
+      item.variants[0].stock = { mode: 'none' };
+    }
     items.set(id, { workspaceId, state: 'on_sale', content: 'file', item });
     return id;
   }
@@ -539,10 +690,18 @@ export function createSelling({
   /** Changes an item as POST /e2e/item asks. */
   function changeItem(entry, given) {
     const { item } = entry;
+    if (given.options !== undefined) item.options = given.options;
+    if (given.variants !== undefined)
+      item.variants = sizesOf(given.variants, given.currency ?? 'usd');
+    for (const [id, left] of Object.entries(given.stocks ?? {})) {
+      const one = item.variants.find((each) => each.id === id);
+      if (one) one.stock = { mode: 'counted', available: left };
+    }
     if (given.service) setService(entry, given.service);
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
+    if (given.booking !== undefined) item.booking = given.booking;
     if (
       given.amount !== undefined ||
       given.currency !== undefined ||
@@ -580,6 +739,154 @@ export function createSelling({
     item.updatedAt = iso();
   }
 
+  /** Places taken on an item's times, by start; made when first asked. */
+  function takenOf(id) {
+    if (!taken.has(id)) taken.set(id, new Map());
+    return taken.get(id);
+  }
+
+  /** Takes (or gives back, below 0) places on each slot of a run. */
+  function takePlaces(id, run, places) {
+    const held = takenOf(id);
+    for (const start of run) held.set(start, (held.get(start) ?? 0) + places);
+  }
+
+  /** Why a checkout can't have its time, or the booking it would make. */
+  function bookSlot(entry, variant, body, quantity) {
+    const { booking, _id } = entry.item;
+    const problem = (code, message) =>
+      refusal(422, 'CHECKOUT_REFUSED', message, [
+        { path: 'slotStart', code, message },
+      ]);
+    if (!booking)
+      return body.slotStart === undefined
+        ? {}
+        : { refused: problem('slot_not_bookable', 'Not booked by time') };
+    if (!body.slotStart)
+      return { refused: problem('slot_required', 'Pick a time') };
+    const slots = variant.bookingSlots ?? 1;
+    const wrong = slotProblem(booking, body.slotStart, now(), { slots });
+    if (wrong) return { refused: problem(wrong.code, wrong.message) };
+    const run = slotRun(booking, body.slotStart, slots);
+    const held = takenOf(_id);
+    const seats = booking.seatsPerSlot ?? 1;
+    if (run.some((start) => (held.get(start) ?? 0) + quantity > seats))
+      return {
+        refused: refusal(409, 'SLOT_UNAVAILABLE', 'That time is taken', [
+          { path: 'slotStart', code: 'slot_full', message: 'No places left' },
+        ]),
+      };
+    return {
+      run,
+      booked: {
+        bookingId: hex24(`booking:${randomBytes(8).toString('hex')}`),
+        start: run[0],
+        end: slotEnd(booking, run[0], slots),
+        timeZone: booking.timeZone,
+      },
+    };
+  }
+
+  /** An order's booking as its buyer reads it; undefined before it's paid. */
+  function guestBooking(kept) {
+    const line = kept.order.lines[0];
+    const made = line.booking;
+    if (!made || !['confirmed', 'cancelled'].includes(made.status))
+      return undefined;
+    const booking = {
+      _id: made.bookingId,
+      orderId: kept.order._id,
+      lineKey: line.lineKey,
+      itemId: line.itemId,
+      itemTitle: line.itemTitle,
+      variantId: line.variantId,
+      variantLabel: line.variantLabel,
+      seller: kept.order.seller,
+      buyer: kept.order.buyer,
+      start: made.start,
+      end: made.end,
+      timeZone: made.timeZone,
+      seats: kept.quantity,
+      status: made.status,
+      rescheduled: kept.moves ?? 0,
+      cancelledAt: kept.cancelledAt ?? null,
+      cancelledBy: kept.cancelledAt ? 'buyer' : null,
+      cancelReason: null,
+      holdExpiresAt: null,
+      calendarUrl: null,
+      createdAt: kept.order.createdAt,
+      updatedAt: kept.order.updatedAt,
+    };
+    const rules = items.get(line.itemId).item.booking;
+    return {
+      ...booking,
+      actions: bookingActions(booking, rules, shape, now()),
+    };
+  }
+
+  /** A guest's cancel or move of their booking, in Buildbase's order. */
+  function changeBooking(kept, change, given) {
+    const booking = guestBooking(kept);
+    if (!booking) return refusal(404, 'BOOKING_NOT_FOUND', 'No such booking');
+    const line = kept.order.lines[0];
+    const { item } = items.get(line.itemId);
+    const variant = item.variants.find((one) => one.id === line.variantId);
+    const to = change === 'reschedule' ? given?.slotStart : undefined;
+    if (change === 'reschedule' && typeof to !== 'string')
+      return invalid('slotStart', 'slotStart is required');
+    const problem =
+      bookingChangeProblem(
+        booking,
+        item.booking,
+        change,
+        'buyer',
+        shape,
+        now(),
+        {
+          to,
+        }
+      ) ??
+      (to &&
+        slotProblem(item.booking, to, now(), {
+          slots: variant.bookingSlots ?? 1,
+        }));
+    if (problem)
+      return refusal(422, 'BOOKING_CHANGE_REFUSED', problem.message, [problem]);
+    if (change === 'cancel') {
+      takePlaces(item._id, kept.run, -kept.quantity);
+      line.booking.status = 'cancelled';
+      kept.cancelledAt = iso();
+      const amount = booking.actions.refund === 'full' ? kept.order.total : 0;
+      if (amount) {
+        kept.order.refunded = amount;
+        kept.order.paymentStatus = 'refunded';
+      }
+      return {
+        status: 200,
+        body: {
+          booking: guestBooking(kept),
+          refund: amount
+            ? { id: hex24(`refund:${kept.order._id}`), amount }
+            : null,
+        },
+      };
+    }
+    const run = slotRun(item.booking, to, variant.bookingSlots ?? 1);
+    const held = takenOf(item._id);
+    const seats = item.booking.seatsPerSlot ?? 1;
+    if (run.some((start) => (held.get(start) ?? 0) + kept.quantity > seats))
+      return refusal(409, 'SLOT_UNAVAILABLE', 'That time is taken', [
+        { path: 'slotStart', code: 'slot_full', message: 'No places left' },
+      ]);
+    takePlaces(item._id, run, kept.quantity);
+    takePlaces(item._id, kept.run, -kept.quantity);
+    kept.run = run;
+    kept.moves = (kept.moves ?? 0) + 1;
+    line.booking.start = run[0];
+    line.booking.end = slotEnd(item.booking, run[0], variant.bookingSlots ?? 1);
+    return { status: 200, body: guestBooking(kept) };
+  }
+
   function log(entry) {
     calls.push({ at: iso(), ...entry });
   }
@@ -602,6 +909,7 @@ export function createSelling({
     const at = now();
     const free = chosen.mode === 'free';
     const subtotal = amount * quantity;
+    const ships = entry.item.typeKey === SHIPPED_ITEM_TYPE.key;
     return {
       _id: hex24(`order:${randomBytes(8).toString('hex')}`),
       checkout: free ? 'complete' : 'open',
@@ -614,6 +922,7 @@ export function createSelling({
       discount: 0,
       tax: 0,
       total: subtotal,
+      ...(ships ? { shipping: 0, shippingRate: null, shipments: [] } : {}),
       coupon: null,
       lines: [
         {
@@ -632,10 +941,23 @@ export function createSelling({
           discount: 0,
           tax: 0,
           total: subtotal,
-          fulfilment: 'not_required',
+          fulfilment: ships ? 'due' : 'not_required',
           refunded: 0,
           fulfilledAt: null,
           fulfilmentNote: null,
+          ...(ships ? { ships: true } : {}),
+          ...(entry.item.options && variant.optionValues
+            ? {
+                options: entry.item.options.map((axis) => ({
+                  axisId: axis.id,
+                  axisName: axis.name,
+                  valueId: variant.optionValues[axis.id],
+                  valueLabel: axis.values.find(
+                    (one) => one.id === variant.optionValues[axis.id]
+                  )?.label,
+                })),
+              }
+            : {}),
         },
       ],
       refunded: 0,
@@ -720,11 +1042,29 @@ export function createSelling({
       return refusal(422, 'CHECKOUT_REFUSED', 'The amount is out of range', [
         { path: 'amount', code: 'out_of_range', message: 'Out of range' },
       ]);
+    const counted = variant.stock.mode === 'counted';
     if (
       entry.state === 'sold_out' ||
-      (variant.stock.mode === 'counted' && variant.stock.available < quantity)
+      (counted && variant.stock.available < quantity)
     )
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
+    const ships = entry.item.typeKey === SHIPPED_ITEM_TYPE.key;
+    const rate = ships
+      ? (rates.get(entry.workspaceId) ?? []).find(
+          (one) =>
+            one.currency === chosen.currency &&
+            one.countries.includes(body.buyerCountry)
+        )
+      : null;
+    if (ships && !rate)
+      return refusal(422, 'CHECKOUT_REFUSED', 'Nothing ships there', [
+        { path: 'items', code: 'shipping_no_rate', message: 'No rate fits' },
+      ]);
+    const most = variant.quantity?.max ?? 1;
+    if (ships && quantity > most)
+      return refusal(422, 'CHECKOUT_REFUSED', 'Too many', [
+        { path: 'quantity', code: 'invalid_quantity', message: 'Too many' },
+      ]);
     const claim =
       chosen.mode === 'free'
         ? `${id}:${variant.id}:${createHash('sha256')
@@ -740,9 +1080,11 @@ export function createSelling({
           message: 'This buyer already claimed it',
         },
       ]);
+    const slot = bookSlot(entry, variant, body, quantity);
+    if (slot.refused) return slot.refused;
     if (claim) claims.set(claim, (claims.get(claim) ?? 0) + 1);
 
-    if (variant.stock.mode === 'counted') variant.stock.available -= quantity;
+    if (counted) variant.stock.available -= quantity;
     const order = newOrder(
       entry.workspaceId,
       entry,
@@ -755,6 +1097,13 @@ export function createSelling({
       },
       body.amount
     );
+    if (slot.run) {
+      takePlaces(id, slot.run, quantity);
+      order.lines[0].booking = {
+        ...slot.booked,
+        status: order.checkout === 'open' ? 'held' : 'confirmed',
+      };
+    }
     const token = randomBytes(16).toString('hex');
     orders.set(order._id, {
       workspaceId: entry.workspaceId,
@@ -763,6 +1112,9 @@ export function createSelling({
       successUrl: body.successUrl,
       cancelUrl: body.cancelUrl,
       quantity,
+      rate,
+      country: body.buyerCountry,
+      run: slot.run ?? null,
     });
     const page = new URL('/item-checkout', host);
     page.searchParams.set('order', order._id);
@@ -770,6 +1122,79 @@ export function createSelling({
       status: 200,
       body: { order, url: order.checkout === 'open' ? page.href : null, token },
     };
+  }
+
+  /** An order as its seller reads it: with the app's fee and their share. */
+  function saleOf(kept) {
+    const { percentBps } =
+      MADE_UP_FEE_RULES[feeRules.get(kept.workspaceId) ?? 'now'] ??
+      MADE_UP_FEE_RULES.now;
+    const appFee = Math.round((kept.order.total * percentBps) / 10000);
+    return { ...kept.order, appFee, sellerAmount: kept.order.total - appFee };
+  }
+
+  /** Adds a parcel to an order, or moves its newest one (#400, #401). */
+  function shipmentOf(kept, given) {
+    const at = iso();
+    const parcels = kept.order.shipments;
+    let parcel = given.id
+      ? parcels.find((one) => one.id === given.id)
+      : given.carrier === undefined
+        ? parcels.at(-1)
+        : undefined;
+    if (!parcel) {
+      parcel = {
+        id: hex24(`parcel:${randomBytes(8).toString('hex')}`),
+        orderId: kept.order._id,
+        lines:
+          given.lines ??
+          kept.order.lines.map(({ lineKey, quantity }) => ({
+            lineKey,
+            quantity,
+          })),
+        provider: 'manual',
+        carrier: given.carrier ?? null,
+        service: null,
+        trackingNumber: given.trackingNumber ?? null,
+        trackingUrl: given.trackingUrl ?? null,
+        trackingLinkable: Boolean(given.linkable ?? given.trackingUrl),
+        hasLabel: false,
+        status: 'in_transit',
+        events: [],
+        cost: null,
+        currency: null,
+        direction: 'outbound',
+        returnId: null,
+        shippedAt: at,
+        deliveredAt: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      parcels.push(parcel);
+    }
+    if (given.status) parcel.status = given.status;
+    if (given.status === 'delivered') parcel.deliveredAt = at;
+    // The order follows its parcels, as Buildbase moves it: on its way with
+    // the first one sent or given a number, fulfilled once all arrived.
+    for (const line of kept.order.lines) {
+      const carried = (statuses) =>
+        parcels
+          .filter((one) => statuses(one.status))
+          .flatMap((one) => one.lines)
+          .filter((one) => one.lineKey === line.lineKey)
+          .reduce((sum, one) => sum + one.quantity, 0);
+      if (carried((status) => status === 'delivered') >= line.quantity)
+        line.fulfilment = 'fulfilled';
+      else if (
+        line.fulfilment === 'due' &&
+        (parcel.trackingNumber || parcel.status !== 'label_created')
+      )
+        line.fulfilment = 'in_progress';
+      line.shipped = carried((status) => status !== 'cancelled');
+    }
+    parcel.updatedAt = at;
+    kept.order.updatedAt = at;
+    return parcel;
   }
 
   /** What the stand-in's /item-checkout page needs to show an order. */
@@ -789,10 +1214,22 @@ export function createSelling({
     const kept = orders.get(orderId);
     if (!kept || kept.order.checkout !== 'open') return undefined;
     const at = iso();
+    const booked = kept.order.lines[0].booking;
+    if (booked) booked.status = paid ? 'confirmed' : 'expired';
     if (paid) {
       kept.order.checkout = 'complete';
       kept.order.paymentStatus = 'paid';
       kept.order.paidAt = at;
+      if (kept.rate) {
+        const { id, name, amount } = kept.rate;
+        kept.order.shippingRate = { rateId: id, name, amount };
+        kept.order.shipping = amount;
+        kept.order.total += amount;
+        kept.order.shippingAddress = {
+          ...MADE_UP_ADDRESS,
+          country: kept.country,
+        };
+      }
     } else {
       kept.order.checkout = 'expired';
       const entry = items.get(kept.order.lines[0].itemId);
@@ -801,6 +1238,8 @@ export function createSelling({
       );
       if (variant?.stock.mode === 'counted')
         variant.stock.available += kept.quantity;
+      if (kept.run)
+        takePlaces(kept.order.lines[0].itemId, kept.run, -kept.quantity);
     }
     kept.order.updatedAt = at;
     if (!paid) return kept.cancelUrl;
@@ -873,6 +1312,41 @@ export function createSelling({
       }
       changeItem(entry, given);
       return { status: 200, body: { id: entry.item._id, item: entry.item } };
+    }
+    if (method === 'POST' && path === '/e2e/shipment') {
+      const given = await read();
+      const kept = orders.get(given.orderId);
+      if (!kept?.order.shipments || kept.order.paymentStatus !== 'paid')
+        return { status: 400, body: { message: 'A paid shipped order' } };
+      return { status: 200, body: shipmentOf(kept, given) };
+    }
+    if (method === 'POST' && path === '/e2e/shipping') {
+      const { workspaceId, rates: given } = await read();
+      if (!workspaceId || !Array.isArray(given))
+        return { status: 400, body: { message: 'workspaceId and rates' } };
+      rates.set(
+        workspaceId,
+        given.map((one) => rateView(workspaceId, one))
+      );
+      return { status: 200, body: { docs: rates.get(workspaceId) } };
+    }
+    if (method === 'POST' && path === '/e2e/take-slot') {
+      const { id, slotStart } = await read();
+      const booking = items.get(id)?.item.booking;
+      const run = booking && slotRun(booking, slotStart);
+      if (!run) return { status: 400, body: { message: 'id and slotStart' } };
+      takePlaces(id, run, booking.seatsPerSlot ?? 1);
+      return { status: 200, body: { success: true } };
+    }
+    if (method === 'POST' && path === '/e2e/booking-soon') {
+      const { orderId, minutes } = await read();
+      const booked = orders.get(orderId)?.order.lines[0].booking;
+      if (!booked) return { status: 400, body: { message: 'orderId' } };
+      const length = Date.parse(booked.end) - Date.parse(booked.start);
+      const start = now().getTime() + minutes * 60_000;
+      booked.start = new Date(start).toISOString();
+      booked.end = new Date(start + length).toISOString();
+      return { status: 200, body: { success: true } };
     }
     if (method === 'POST' && path === '/e2e/selling-off') {
       const { off: on = true, workspaceId } = await read();
@@ -949,6 +1423,55 @@ export function createSelling({
       return { status: 200, body: entry.item };
     }
 
+    const [, timesItem] =
+      path.match(/^\/api\/v1\/public\/items\/([^/]+)\/slots$/) ?? [];
+    if (timesItem && method === 'GET') {
+      if (!headers['x-session-id'])
+        return { status: 401, body: 'Unauthorized' };
+      if (!isHex24(timesItem)) return invalid('id', 'Not a valid id');
+      const entry = items.get(timesItem);
+      if (scoped(off, entry?.workspaceId))
+        return refusal(503, 'SELLING_UNAVAILABLE', 'Selling is switched off');
+      if (!entry || entry.state === 'removed')
+        return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+      const refused = (code, path_ = '') =>
+        refusal(422, 'CHECKOUT_REFUSED', code, [
+          { path: path_, code, message: code },
+        ]);
+      const { booking } = entry.item;
+      if (!booking) return refused('slot_not_bookable');
+      const variantId = params.get('variantId');
+      const variant = variantId
+        ? entry.item.variants.find((one) => one.id === variantId)
+        : undefined;
+      if (variantId && !variant) return refused('unknown_variant', 'variantId');
+      const start = new Date(params.get('from') ?? now());
+      const asked = new Date(
+        params.get('to') ?? start.getTime() + 14 * 86_400_000
+      );
+      if (!(asked > start)) return refused('invalid_range', 'from');
+      const to = new Date(
+        Math.min(asked.getTime(), start.getTime() + 31 * 86_400_000)
+      );
+      const slots = variant?.bookingSlots ?? 1;
+      return {
+        status: 200,
+        body: {
+          itemId: timesItem,
+          variantId: variantId ?? null,
+          bookingSlots: slots,
+          timeZone: booking.timeZone,
+          slotMinutes: booking.slotMinutes,
+          calendarId: null,
+          from: start.toISOString(),
+          to: to.toISOString(),
+          slots: availableSlots(booking, takenOf(timesItem), start, to, now(), {
+            slots,
+          }),
+        },
+      };
+    }
+
     const [, checkoutItem] =
       path.match(
         /^\/api\/v1\/server\/commerce\/guest\/items\/([^/]+)\/checkout$/
@@ -1000,6 +1523,23 @@ export function createSelling({
           subscription: null,
         },
       };
+    }
+
+    const [, bookingOrg, bookingOrder, change] =
+      path.match(
+        /^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/booking(?:\/(cancel|reschedule))?$/
+      ) ?? [];
+    if (bookingOrder && method === (change ? 'POST' : 'GET')) {
+      if (!isHex24(bookingOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(bookingOrder);
+      const booking =
+        bookingOrg === orgId && kept && headers['x-order-token'] === kept.token
+          ? guestBooking(kept)
+          : undefined;
+      if (!booking) return refusal(404, 'BOOKING_NOT_FOUND', 'No such booking');
+      return change
+        ? changeBooking(kept, change, await read())
+        : { status: 200, body: booking };
     }
 
     const [, downloadOrg, downloadOrder] =
@@ -1109,6 +1649,44 @@ export function createSelling({
       };
     }
 
+    if (
+      method === 'GET' &&
+      path === `/api/v1/public/item-types/${SHIPPED_ITEM_TYPE.key}`
+    ) {
+      if (!headers['x-session-id'] && !headers.authorization)
+        return { status: 401, body: 'Unauthorized' };
+      return { status: 200, body: SHIPPED_ITEM_TYPE };
+    }
+
+    if (method === 'GET' && path === '/api/v1/server/commerce/shipping-rates') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      const wanted = params.get('sellerId') ?? '';
+      if (!isHex24(wanted)) return invalid('sellerId', 'Not a valid id');
+      const own = [...rates].find(([id]) => sellerId(id) === wanted);
+      return { status: 200, body: { docs: own?.[1] ?? [] } };
+    }
+
+    const [, ratesWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/shipping-rates$/) ??
+      [];
+    if (ratesWorkspace && (method === 'GET' || method === 'POST')) {
+      const refused = member?.(ratesWorkspace);
+      if (refused) return refused;
+      const own = rates.get(ratesWorkspace) ?? [];
+      if (method === 'GET') {
+        reads.push({
+          at: iso(),
+          kind: 'shipping',
+          workspaceId: ratesWorkspace,
+        });
+        return { status: 200, body: { docs: own } };
+      }
+      const made = rateView(ratesWorkspace, await read());
+      rates.set(ratesWorkspace, [...own, made]);
+      return { status: 201, body: made };
+    }
+
     const [, ownWorkspace, ownItem] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)$/) ??
       [];
@@ -1216,6 +1794,52 @@ export function createSelling({
       };
     }
 
+    // A seller's bookings (#372): the workspace's own, for its members, and
+    // every seller's for the org key, which filters by item only.
+    const [, bookingsWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/bookings$/) ??
+      [];
+    const everySeller = path === '/api/v1/server/commerce/bookings';
+    if ((bookingsWorkspace || everySeller) && method === 'GET') {
+      if (everySeller && headers.authorization !== `Bearer ${apiToken}`)
+        return { status: 401, body: 'Unauthorized' };
+      const refused = bookingsWorkspace && member?.(bookingsWorkspace);
+      if (refused) return refused;
+      const itemId = params.get('itemId');
+      const status = params.get('status');
+      const from = Date.parse(params.get('from') ?? '');
+      const to = Date.parse(params.get('to') ?? '');
+      const docs = [...orders.values()]
+        .filter((kept) => everySeller || kept.workspaceId === bookingsWorkspace)
+        .map(guestBooking)
+        .filter(
+          (one) =>
+            one &&
+            (!itemId || one.itemId === itemId) &&
+            (!status || one.status === status) &&
+            !(Date.parse(one.start) < from) &&
+            !(Date.parse(one.start) >= to)
+        )
+        .map(({ actions: _actions, ...one }) => ({ ...one, overbooked: false }))
+        .sort((a, b) => (a.start < b.start ? -1 : 1));
+      if (params.get('sort') === '-start') docs.reverse();
+      return {
+        status: 200,
+        body: {
+          docs,
+          hasNextPage: false,
+          hasPrevPage: false,
+          limit: 100,
+          nextPage: null,
+          page: 1,
+          pagingCounter: 1,
+          prevPage: null,
+          totalDocs: docs.length,
+          totalPages: 1,
+        },
+      };
+    }
+
     const [, salesWorkspace] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/sales$/) ?? [];
     if (salesWorkspace && method === 'GET') {
@@ -1228,10 +1852,6 @@ export function createSelling({
       if (!Number.isInteger(page) || page < 1 || page > 10000)
         return invalid('page', 'page must be 1 to 10000');
       const status = params.get('paymentStatus');
-      const percentBps = (
-        MADE_UP_FEE_RULES[feeRules.get(salesWorkspace) ?? 'now'] ??
-        MADE_UP_FEE_RULES.now
-      ).percentBps;
       const all = [...orders.values()]
         .filter(
           (kept) =>
@@ -1240,12 +1860,10 @@ export function createSelling({
         )
         .reverse()
         .map((kept) => {
-          const appFee = Math.round((kept.order.total * percentBps) / 10000);
-          return {
-            ...kept.order,
-            appFee,
-            sellerAmount: kept.order.total - appFee,
-          };
+          // A list carries no parcels: only a read of one order does.
+          const listed = saleOf(kept);
+          delete listed.shipments;
+          return listed;
         });
       const docs = all.slice((page - 1) * limit, page * limit);
       const totalPages = Math.max(Math.ceil(all.length / limit), 1);
@@ -1264,6 +1882,62 @@ export function createSelling({
           totalPages,
         },
       };
+    }
+
+    // A sale's parcels, as its seller reads, makes and moves them (#401).
+    const [, shipWorkspace, shipOrder, parcelId] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/([^/]+)\/shipments(?:\/([^/]+)\/status)?$/
+      ) ?? [];
+    if (shipWorkspace) {
+      const refused = member?.(shipWorkspace);
+      if (refused) return refused;
+      const kept = orders.get(shipOrder);
+      if (kept?.workspaceId !== shipWorkspace)
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      const parcels = kept.order.shipments ?? [];
+      if (method === 'GET' && !parcelId)
+        return { status: 200, body: { docs: parcels } };
+      if (method === 'POST') {
+        const given = await read();
+        const parcel = parcels.find((one) => one.id === parcelId);
+        if (parcelId && !parcel)
+          return refusal(404, 'SHIPMENT_NOT_FOUND', 'No such shipment');
+        if (!parcelId && kept.order.paymentStatus !== 'paid')
+          return refusal(422, 'SHIPMENT_REFUSED', 'Nothing to ship', [
+            {
+              path: 'lines',
+              code: 'nothing_to_ship',
+              message: 'Nothing to ship',
+            },
+          ]);
+        const shipment = shipmentOf(
+          kept,
+          parcelId
+            ? { id: parcelId, status: given.status }
+            : {
+                ...given,
+                carrier: given.carrier ?? null,
+                status: 'label_created',
+                linkable: false,
+              }
+        );
+        return {
+          status: parcelId ? 200 : 201,
+          body: { order: saleOf(kept), shipment },
+        };
+      }
+    }
+
+    const [, serverOrder] =
+      path.match(/^\/api\/v1\/server\/commerce\/orders\/([a-f0-9]{24})$/) ?? [];
+    if (serverOrder && method === 'GET') {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      const kept = orders.get(serverOrder);
+      return kept
+        ? { status: 200, body: kept.order }
+        : refusal(404, 'ORDER_NOT_FOUND', 'No such order');
     }
 
     // A doc by its path (docs.path.get), as Start selling reads the Seller

@@ -76,15 +76,20 @@ export function formState(props: Record<string, unknown>) {
 /**
  * The Set-Cookie header that keeps these states for the site at `base`
  * (its own address: a subdomain of levuche.page, or a path on the dev
- * host), or clears the cookie when there are none.
+ * host), or clears the cookie when there are none. Kept 180 days, or for
+ * `seconds` when given: a preview link's states end with the link.
  */
-export function stateCookie(states: readonly string[], base: string): string {
+export function stateCookie(
+  states: readonly string[],
+  base: string,
+  seconds = STATE_COOKIE_DAYS * 24 * 60 * 60
+): string {
   const at = new URL(base);
   const value = stateCookieValue(states);
   return [
     `${STATE_COOKIE}=${value}`,
     `Path=${at.pathname.replace(/\/+$/, '') || '/'}`,
-    value ? `Max-Age=${STATE_COOKIE_DAYS * 24 * 60 * 60}` : 'Max-Age=0',
+    value ? `Max-Age=${seconds}` : 'Max-Age=0',
     ...(at.protocol === 'https:' ? ['Secure'] : []),
     'HttpOnly',
     'SameSite=Lax',

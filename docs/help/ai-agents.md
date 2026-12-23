@@ -2,7 +2,20 @@
 
 Connect an AI app, such as ChatGPT or Claude, to Levuche and ask it to work
 on your pages for you: add and change sections, put them in order and bring
-in pictures. Nothing it does goes live until you publish it yourself.
+in pictures. Nothing it does goes live until you publish it yourself, unless
+you allow it to publish without asking.
+
+Levuche works with any AI app that can connect to an MCP server. MCP (Model
+Context Protocol) is the common way for AI apps to use other services.
+Levuche's server address is:
+
+```
+https://app.levuche.com/mcp
+```
+
+[levuche.com/agents](https://levuche.com/agents) shows what people do with
+it, and [levuche.com/agents/tools](https://levuche.com/agents/tools) lists
+everything an agent can do.
 
 ## Connect an agent
 
@@ -32,6 +45,22 @@ Or connect one from your account:
    copy the **Server address** and add it in your AI app's connectors.
 3. Your AI app opens a Levuche sign-in. Sign in, look over what it asks to
    do, and allow it.
+
+### Where to add the address in your AI app
+
+You sign in to Levuche in each one. There's no key to copy. Menus move, so if
+yours looks different, look for **Connectors** or **MCP servers** in its
+settings.
+
+- **Claude**: open the connectors page at claude.ai/customize/connectors.
+  Choose **Add**, then **Add custom connector**, and paste the address. On a
+  Team or Enterprise plan, an owner adds it for everyone first.
+- **ChatGPT**: add it as a custom MCP server in its settings. Not every plan
+  has this, and a work account may need its admin to turn it on.
+- **Cursor**: add a new MCP server in its settings, with the address as its
+  URL.
+- **VS Code**: open the Command Palette, run **MCP: Add Server**, choose
+  **HTTP** and paste the address.
 
 Then tell it what you'd like, such as "Add a section with my three newest
 videos to my page." Many apps also offer a `build_my_page` prompt: say

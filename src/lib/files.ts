@@ -348,6 +348,30 @@ export async function finishUpload(
 }
 
 /**
+ * A picture's bytes as keepPicture would keep them, before it looks at the
+ * site's room: read as a JPEG, PNG or WebP (of `type`, when given), no
+ * bigger than MAX_SIDE, with their camera and location data out. Writes
+ * nothing, so a check can ask it too (kept-pictures.ts).
+ */
+export function pictureToKeep(
+  sent: Uint8Array,
+  type?: PictureType
+):
+  | { info: NonNullable<ReturnType<typeof readPicture>>; clean: Uint8Array }
+  | { error: 'too-big' | 'wrong-type' | 'broken' | 'too-large' } {
+  if (sent.length === 0 || sent.length > MAX_PICTURE_BYTES)
+    return { error: 'too-big' };
+  const info = readPicture(sent);
+  if (!info || (type && info.type !== type)) return { error: 'wrong-type' };
+  if (info.width < 1 || info.height < 1) return { error: 'broken' };
+  if (info.width > MAX_SIDE || info.height > MAX_SIDE)
+    return { error: 'too-large' };
+  const clean = stripPictureData(sent, info.type);
+  if (!clean) return { error: 'broken' };
+  return { info, clean };
+}
+
+/**
  * Keeps a picture's bytes for a site: once they read as a JPEG, PNG or WebP
  * (of `type`, when given), no bigger than MAX_SIDE, with their camera and
  * location data out, and only while the site has room. Uploads end here,
@@ -358,17 +382,9 @@ export async function keepPicture(
   bucket: FileBucket,
   picture: { siteId: string; by: string; bytes: Uint8Array; type?: PictureType }
 ): Promise<FinishResult> {
-  const sent = picture.bytes;
-  if (sent.length === 0 || sent.length > MAX_PICTURE_BYTES)
-    return { error: 'too-big' };
-  const info = readPicture(sent);
-  if (!info || (picture.type && info.type !== picture.type))
-    return { error: 'wrong-type' };
-  if (info.width < 1 || info.height < 1) return { error: 'broken' };
-  if (info.width > MAX_SIDE || info.height > MAX_SIDE)
-    return { error: 'too-large' };
-  const clean = stripPictureData(sent, info.type);
-  if (!clean) return { error: 'broken' };
+  const ready = pictureToKeep(picture.bytes, picture.type);
+  if ('error' in ready) return ready;
+  const { info, clean } = ready;
   if (
     (await storageUsed(db, picture.siteId)) + clean.length >
     SITE_STORAGE_BYTES

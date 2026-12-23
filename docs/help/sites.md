@@ -149,6 +149,8 @@ invitations** once you have some) to invite people, change a role, remove
 someone, or resend or withdraw an invitation. A page's team is free, up to
 10 people.
 
+- **Owner**: the person who made the page. They can do everything, and only
+  they can delete it.
 - **Admin**: everything but deleting the page, including the team, buying
   and selling.
 - **Editor**: change the page and publish it.
@@ -175,7 +177,8 @@ and photo, and it changes when they do, once you publish.
 
 1. Choose **Settings**, then **How your link looks when shared**.
 2. Change the **Title** and **Description**, or leave them empty to use your
-   name and tagline. Search results show them too.
+   name and tagline. Search results show them too, and with no title of your
+   own they show your name with your tagline after it.
 3. Choose **Save**. Visitors see them once you publish.
 
 Under **More** in **Settings**:
@@ -261,13 +264,15 @@ page**. Visitors see straight away that your page was removed.
 The owner can change their mind for 30 days: open the page and choose
 **Bring it back**. It comes back as it was, live if it was live. After 30 days, its
 sections, versions and pictures are removed for good and the address is
-free for anyone to take. Deleting doesn't refund a page you bought; brought
-back within 30 days, it's still bought.
+free for anyone to take.
+
+Deleting a page doesn't refund it. If you bring it back within 30 days, you
+don't have to buy it again.
 
 ## If something goes wrong
 
-- **"… is taken. Try another."**: another page has that address. Pick a
-  different one.
+- **"tamarind.levuche.page is taken. Try another."**: another page has that
+  address. Pick a different one.
 - **"You already have a page with that name"**: give this one another name.
 - **"You've made as many pages as your account allows"**: you have 5 pages.
 - **"Your page was taken offline"** on Home: its payment was refunded,

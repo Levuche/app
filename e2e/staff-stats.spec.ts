@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { APP, livePage, newCreator, signInAs } from './live-page';
 import { openMore } from './shell';
 
@@ -14,15 +14,6 @@ test.skip(
 );
 
 const STAFF = 'e2e-staff';
-
-function d1<T>(sql: string): T[] {
-  const out = execFileSync(
-    'npx',
-    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  ).toString();
-  return (JSON.parse(out) as { results: T[] }[])[0]?.results ?? [];
-}
 
 const dayAgo = (days: number) =>
   new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);

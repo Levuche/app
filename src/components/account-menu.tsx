@@ -50,7 +50,7 @@ export function AccountMenu({
   name: string;
   email: string;
   guest: boolean;
-  saveHref: string;
+  saveHref: string | null;
   placement: 'side' | 'sheet';
 }) {
   const { openWorkspaceSettings, signOut, user } = useSaaSAuth();
@@ -155,14 +155,16 @@ export function AccountMenu({
           </button>
         )}
         {guest ? (
-          <Link
-            href={saveHref}
-            data-guest-save-menu
-            className={item}
-            onClick={() => document.getElementById(id)?.hidePopover()}
-          >
-            {GUEST_WORDS.save}
-          </Link>
+          saveHref ? (
+            <Link
+              href={saveHref}
+              data-guest-save-menu
+              className={item}
+              onClick={() => document.getElementById(id)?.hidePopover()}
+            >
+              {GUEST_WORDS.save}
+            </Link>
+          ) : null
         ) : (
           <button
             type="button"

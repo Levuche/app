@@ -303,6 +303,21 @@ test('get_section_schema gives a closed schema with required settings', async ()
   await fails(getSectionSchema, { type: 'script-tag' }, 'invalid_arguments');
 });
 
+test('get_section_schema names the section’s help page, where it has one (#471)', async () => {
+  const image = await call<{ help_url?: string }>(getSectionSchema, {
+    type: 'site-image',
+  });
+  assert.match(
+    image.help_url ?? '',
+    /^https:\/\/[^/]+\/components\/site-image$/
+  );
+  const { sections } = await call<{
+    sections: { type: string; help_url?: string }[];
+  }>(getSectionCatalog, {});
+  for (const { type, help_url } of sections)
+    assert.ok(help_url?.endsWith(`/components/${type}`), type);
+});
+
 test('get_section_schema lists the parts a section draws, by the names its custom style reaches (#735)', async () => {
   const { blockParts, PARTS } = await import('@levuche/ui');
   type Part = { name: string; selector: string; what: string };

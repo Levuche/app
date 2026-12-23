@@ -35,6 +35,7 @@ export function ProductPicker({
   listed,
   picked,
   canSell,
+  call = false,
   disabled,
   onPick,
   onRetry,
@@ -45,6 +46,8 @@ export function ProductPicker({
   /** The item the section sells now, if any. */
   picked: string | null;
   canSell: boolean;
+  /** A Booking section (#369): its product is optional, beside its link. */
+  call?: boolean;
   disabled?: boolean;
   /** Picks the product, or takes it off with null. */
   onPick: (product: PageProduct | null) => void;
@@ -80,6 +83,19 @@ export function ProductPicker({
 
   const { products, unlisted } = listed;
   const current = products.find((one) => one.id === picked) ?? null;
+  if (!products.length && !picked && call)
+    return (
+      <p className={hint} data-product-picker="none">
+        {WORDS.picker.noCalls}{' '}
+        <a
+          href={sellingPaths(workspaceId).sellingProducts}
+          className="text-lv-link font-semibold"
+        >
+          {WORDS.picker.makeCall}
+        </a>
+        .
+      </p>
+    );
   if (!products.length && !picked)
     return (
       <div className="flex flex-col gap-1" data-product-picker="none">
@@ -97,7 +113,7 @@ export function ProductPicker({
   return (
     <div className="flex flex-col gap-1" data-product-picker="list">
       <label htmlFor={`${id}-product`} className="font-semibold">
-        {WORDS.product}
+        {call ? WORDS.picker.call : WORDS.product}
       </label>
       <select
         id={`${id}-product`}
@@ -111,7 +127,9 @@ export function ProductPicker({
           onPick(products.find((one) => one.id === value) ?? null);
         }}
       >
-        <option value="">{WORDS.picker.choose}</option>
+        <option value="">
+          {call ? WORDS.picker.chooseCall : WORDS.picker.choose}
+        </option>
         {/* A product picked before that can't be listed now still shows,
             by its name and why it isn't listed (#1039): a draft an agent
             picked, or one that's off sale. */}
@@ -131,7 +149,9 @@ export function ProductPicker({
       <p id={`${id}-product-hint`} className={hint}>
         {current
           ? `${WORDS.priceLocked(productPriceWords(current, CREATOR_SELLING_WORDS.price))}. ${WORDS.priceSetInProducts}`
-          : WORDS.priceSetInProducts}
+          : call && !picked
+            ? WORDS.picker.callHint
+            : WORDS.priceSetInProducts}
       </p>
     </div>
   );

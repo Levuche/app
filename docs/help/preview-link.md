@@ -27,8 +27,10 @@ already sent keeps working.
 The link always shows your latest draft. Sections that aren't filled in yet
 are left out, as they would be on your live page. A **Preview only** badge
 stays on screen with how long the link has left, so nobody takes it for
-your live page. Forms don't send and nothing can be bought there, and
-visits aren't counted in your stats.
+your live page. If your page changes when a visitor taps something, the
+preview changes too, and **Start over as a new visitor** at the top takes
+you back to the first view. Forms don't send and nothing can be bought
+there, and visits aren't counted in your stats.
 
 ## Make a new link, or end it
 

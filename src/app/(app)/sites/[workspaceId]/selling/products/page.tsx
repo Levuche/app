@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { emailFirst } from '@/lib/guest';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
 import { productsOnPage } from '../load';
@@ -32,7 +33,9 @@ export default async function SellingProducts({ params }: Props) {
     <SellingFrame tab="products">
       <ProductsTable
         workspaceId={workspaceId}
-        canManage={access.allows('sell')}
+        // A guest gives an email first (#1275). Their page can't sell yet, so
+        // this only shows when Buildbase couldn't say so.
+        canManage={access.allows('sell') && !emailFirst(access, 'sell')}
         onPage={await productsOnPage(access)}
       />
     </SellingFrame>

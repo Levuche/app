@@ -56,7 +56,9 @@ request that leaves it empty.
 fromForm, refused: refusedAsMessage }, async ({ site }, previous, form) =>
 …)` (`src/lib/sites.ts`, guard in `src/lib/site-action.ts`); the refusal
   is worded from `WHO_CAN`. A deleted page's action binds its own guard
-  with `guardWith((id) => getSite(id, true))`. Screens read `getSite()`
+  with `guardWith((id) => getSite(id, true))`. A guest's role is the
+  owner's, so what waits for their email is asked apart, by the same guard
+  (`emailFirst`, #1275). Screens read `getSite()`
   (`can`, `may`, `isOwner`, `ownerName`, cached once per request) and show a
   control through `<Allowed access action>` (`src/components/role-notice.tsx`),
   which renders the WHO_CAN line instead; a screen someone can only look at
@@ -105,7 +107,11 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   A guest never reaches a checkout (#1111): `checkBuy` stops them with
   `buyNeedsEmail` (`src/lib/guest-upgrade.ts`) and BuyForm shows the
   email and code step (`useGuestUpgrade`) first. Keep both when adding a
-  new way to buy. A guest whose email has an account moves the page
+  new way to buy. Anything else that waits for an email (inviting, agents,
+  the affiliate program) shows `GuestFirst` in place of the control and is
+  refused on the server; Buildbase's own screens are hidden from a guest by
+  `GUEST_HIDDEN_SCREENS` (its server still takes an invitation sent
+  straight to it). A guest whose email has an account moves the page
   instead (#1112): `startMove` (owner and guest only) writes a ticket,
   `/move` takes it once as a real account (`src/lib/move-ticket.ts`).
   Only an unpublished page that isn't a showcase moves. An idle guest's

@@ -103,6 +103,11 @@ test('the cookie is the site’s own, unread by scripts, and kept 180 days', () 
     stateCookie(['a', 'b'], 'https://sites-dev.levuche.com/sam'),
     'page_state=a.b; Path=/sam; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax'
   );
+  // A preview link's states end with the link.
+  assert.equal(
+    stateCookie(['a'], 'https://levuche.page/preview/sam/code', 3600),
+    'page_state=a; Path=/preview/sam/code; Max-Age=3600; Secure; HttpOnly; SameSite=Lax'
+  );
   // No states left: the cookie is cleared.
   assert.equal(
     stateCookie([], 'http://localhost:8787/sam/'),

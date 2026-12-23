@@ -150,7 +150,21 @@ function fakeSeller() {
     },
     async createRelease(ws, body) {
       sent.push({ what: 'createRelease', body });
-      const release = { ...body, _id: id(), status: 'draft' };
+      // As Buildbase answers it (its ReleaseView): the files, never the
+      // `fileIds` it was sent (#1039).
+      const { fileIds, ...words } = body;
+      const release = {
+        ...words,
+        _id: id(),
+        status: 'draft',
+        files: fileIds.map((fileId) => ({
+          _id: fileId,
+          name: 'glaze.pdf',
+          size: 10,
+          mimeType: 'application/pdf',
+          scan: 'clean',
+        })),
+      };
       releases.push(release);
       return release;
     },
@@ -546,6 +560,7 @@ test('prepare_release sets up a draft’s files and makes a draft release', asyn
     file_ids: [fileId, fileId],
   });
   assert.deepEqual(answer.release.status, 'draft');
+  assert.equal(answer.release.files, 1);
   assert.match(answer.line, /creator publishes/);
   const benefits = seller.items.get(id)!.benefits as Fields[];
   assert.deepEqual(benefits, [
@@ -572,8 +587,8 @@ test('prepare_release sets up a draft’s files and makes a draft release', asyn
   }>(getProduct, { site_id: MINE, product_id: id });
   assert.equal(read.product.has_files, true);
   assert.deepEqual(
-    read.product.releases.map((one) => one.status),
-    ['draft']
+    read.product.releases.map(({ status, files }) => ({ status, files })),
+    [{ status: 'draft', files: 1 }]
   );
 
   // A product that is out with no files: the creator's to set up.
@@ -658,6 +673,7 @@ test('pick_product shows a draft product in a draft selling section, not on sale
       item: async () => null,
       feeRule: async () => null,
       termsVersions: () => [],
+      shipping: async () => null,
     },
     isDraft: async (itemId) =>
       (await seller.api.get(MINE, itemId))?.status === 'draft',

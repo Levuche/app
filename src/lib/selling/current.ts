@@ -6,9 +6,10 @@
  * - A sale card's Put on sale press holds while the section sells the same
  *   thing at the same price: item, variant, price, amount, currency, type
  *   and, for pay what you want (#357), its mode, minimum, suggested amount
- *   and maximum, and for custom work (#348) its packages, deposit,
- *   delivery time and questions. Nothing else makes it stale, a new terms
- *   or fee version included.
+ *   and maximum, for a shipped product (#349) every size's price, for a
+ *   call (#369) its length, and for custom work (#348) its packages,
+ *   deposit, delivery time and questions. Nothing else makes it stale, a
+ *   new terms or fee version included.
  * - The page's Seller terms hold while the version in effect is the one
  *   accepted, with the same text.
  */
@@ -33,6 +34,19 @@ export interface SaleCard {
   suggested?: number | null;
   maximum?: number | null;
   /**
+   * A shipped product (#349): every price it sells at, one for each size
+   * or colour, as shipped.ts's choicesText writes them. The card shows
+   * their range, so a change to any of them asks for a new press. Null or
+   * left out for anything not shipped.
+   */
+  choices?: string | null;
+  /**
+   * How long one booking lasts, in minutes, for a call (#369): the card
+   * shows it, so a new length asks for a new press, as a new price does.
+   * Null or left out for anything not booked by time.
+   */
+  minutes?: number | null;
+  /**
    * Custom work (#348): its packages, deposit, delivery time and questions
    * as one text (services.ts serviceText). Null or left out for anything
    * else.
@@ -52,6 +66,8 @@ export const CARD_KEYS = [
   'minimum',
   'suggested',
   'maximum',
+  'choices',
+  'minutes',
   'service',
 ] as const satisfies readonly (keyof SaleCard)[];
 
@@ -84,6 +100,8 @@ const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
       : key === 'minimum' ||
           key === 'suggested' ||
           key === 'maximum' ||
+          key === 'choices' ||
+          key === 'minutes' ||
           key === 'service'
         ? (card[key] ?? null)
         : card[key];
@@ -120,6 +138,18 @@ export function cardCurrent(
     (key) => compared(card, key) === compared(section, key)
   );
 }
+
+/**
+ * Whether only a call's length changed since the press (#369): the same
+ * thing at the same price, so the line says the length, not the price.
+ */
+export const onlyLengthChanged = (
+  card: SaleCard | null | undefined,
+  section: SaleCard | null | undefined
+): boolean =>
+  Boolean(card && section) &&
+  !cardCurrent(card, section) &&
+  cardCurrent({ ...card!, minutes: null }, { ...section!, minutes: null });
 
 /**
  * Whether only a service's packages, deposit, delivery time or questions

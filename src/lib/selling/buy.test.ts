@@ -214,6 +214,8 @@ test("Buildbase's item is read for the buy page, stock and all", () => {
     buyerCountries: ['US'],
     available: 0,
     soldOut: true,
+    ship: null,
+    sellerId: null,
   });
   assert.equal(readBuyItem({ ...body, status: 'draft' }, 'default'), null);
   assert.equal(readBuyItem({ nope: 1 }, 'default'), null);
@@ -385,6 +387,24 @@ test('on a claim, a limit-style refusal or an unexplained 409 reads as claimed a
   // A paid checkout's 409 is no claim: a busy-style answer, as before.
   assert.equal(checkoutRefusal(409, 'CONFLICT'), 'failed');
   assert.equal(checkoutRefusal(409, 'PER_BUYER_LIMIT'), 'failed');
+});
+
+test('a checkout no rate can send reads as no shipping, never as off sale (#400)', () => {
+  for (const code of [
+    'shipping_no_rate',
+    'shipping_no_common_country',
+    'shipping_quote_required',
+  ])
+    assert.equal(
+      checkoutRefusal(422, 'CHECKOUT_REFUSED', [{ path: 'items', code }]),
+      'no-shipping'
+    );
+  assert.equal(
+    checkoutRefusal(422, 'CHECKOUT_REFUSED', [
+      { path: 'items', code: 'shipping_weight_missing' },
+    ]),
+    'not-taking-orders'
+  );
 });
 
 test('a page preview draws each pinned sale at its confirmed price, linking nowhere (#1280)', () => {

@@ -62,7 +62,8 @@ is set. Every look has a light and a dark version.
   device, each version has its own: choose **Light version** or **Dark
   version** first, then pick the colour for that version. A dark version
   with none of its own keeps its headings in its text colour.
-- **Use … colours again** puts the look's own colours back.
+- **Use Night colours again**, or the name of the look you picked, puts the
+  look's own colours back.
 - If your page matches the visitor's device, choose **Light version** or
   **Dark version** to change that version's colours. The preview shows the
   one you're changing.
@@ -73,10 +74,10 @@ is set. Every look has a light and a dark version.
   colours**, faint **dots**, a faint **grid**, a fine **grain** or
   **stars**, drawn behind your sections.
 - For a glow, choose where it starts.
-- **Two colours** runs from your page colour into your buttons' colour, as
-  softly as your words need. Choose whether it runs down, diagonally or
-  across, and whether it drifts across once as the page opens, in under
-  five seconds.
+- **Two colours** blends your page colour into your buttons' colour. The
+  blend stays pale enough for your words to be easy to read. Choose which
+  way it runs: down, diagonally or across. It can also drift across once as
+  the page opens, in under five seconds.
 - **Stars** are little stars joined by faint lines, like constellations.
   They twinkle twice as the page opens unless you untick **Twinkle as the
   page opens**.
@@ -102,7 +103,8 @@ your page colour so words stay readable.
 - **Soften the picture**: **Sharp**, **Soft** or **Softer** blurs it so the
   words stand out.
 - It never gets so light that words are hard to read.
-- Pick another background and back, and your picture is still there.
+- Your picture is kept if you try another background. Choose the picture
+  again to bring it back.
 
 ## Fonts and text size
 
@@ -125,6 +127,12 @@ page can use 20 free font families.
 Choose the language your words are in under **Page language**, at the top of
 the Fonts group. Screen readers then read the page in that language, and the
 font picker and warnings know which letters you need.
+
+The words Levuche writes for you, like a form's button, its messages and the
+foot of your page, change to that language too, in Hindi, Spanish, German,
+French and Portuguese. In other languages they stay in English. Words you
+typed yourself never change, and the pages where people pay are in English
+for now.
 
 If a free font you picked doesn't have the letters of your page's language,
 a line under it says so, and those words show in another font.

@@ -10,12 +10,16 @@
  * text format with `## ` headings, drawn by its PolicyPage, never as HTML.
  */
 
-/** The kinds of policy: four Levuche suggests, and anything else. */
+/**
+ * The kinds of policy: five Levuche suggests, and anything else. Shipping
+ * (#349) is needed only by a page that ships what it sells.
+ */
 export const POLICY_KINDS = [
   'privacy',
   'terms',
   'refund',
   'notice',
+  'shipping',
   'other',
 ] as const;
 export type PolicyKind = (typeof POLICY_KINDS)[number];
@@ -64,6 +68,12 @@ export const POLICY_SUGGESTIONS: Record<
     slug: 'legal-notice',
     description: 'Who runs this page and how to reach me.',
     hint: 'Who runs this page and how to reach you, where your country asks for one.',
+  },
+  shipping: {
+    title: 'Shipping and returns',
+    slug: 'shipping-and-returns',
+    description: 'How I send orders, and how to return one.',
+    hint: 'When you send orders, how long they take and how buyers return one. Your page needs it to sell something you ship.',
   },
 };
 
@@ -135,6 +145,20 @@ export const STARTING_TEXT: Record<PolicyKind, string> = {
     '',
     '## Registration',
     'Add a company or tax number if you have one and your country asks for it.',
+  ].join('\n'),
+  shipping: [
+    '## When I send orders',
+    'Say how soon after buying you post an order.',
+    '',
+    '## Where I ship and how long it takes',
+    'List where you send orders and about how long each takes to arrive.',
+    'If you ship to other countries, say who pays import duties.',
+    '',
+    '## If a parcel is late, lost or damaged',
+    'Say what you do, and how buyers tell you.',
+    '',
+    '## Returns',
+    'Say what buyers can send back, for how long, who pays the postage and when they get their money.',
   ].join('\n'),
   other: ['## A heading', 'Write here.'].join('\n'),
 };

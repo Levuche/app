@@ -61,7 +61,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { block, tab, made } = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, can, paid, memberNames, packs, ownerName } = access;
+  const { site, can, paid, memberNames, packs, ownerName, guest } = access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const home = (await store.pages(site.id)).find((page) => page.isHome);
@@ -178,6 +178,7 @@ export default async function EditPage({ params, searchParams }: Props) {
                     previewUrl: preview
                       ? previewAddress(site.handle, preview.code)
                       : null,
+                    guest,
                   }
                 : undefined
             }

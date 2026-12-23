@@ -13,6 +13,7 @@
  * fee (D2, read from Buildbase's fee rule, never written here). The values
  * below are the plan's proposals, marked OPEN, until decided.
  */
+import { CALL_TYPE } from './calls.ts';
 
 /**
  * Who sells on a page: its Buildbase workspace, with a pinned account
@@ -60,6 +61,12 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   // (website), so until then the link opens the Seller terms at the top
   // of the page, as a browser does for an anchor it can't find.
   tip: 'tips',
+  // Shipped products (#349): `#goods`, with the prohibited list, is still
+  // to be written there too, so the link opens the top until then.
+  physical: 'goods',
+  // Calls (#369), free ones included: `#bookings` is still to be written
+  // on levuche.com too, so the link opens the top of the page until then.
+  call: 'bookings',
   // Custom work (#348): `#services` is still to be written there too.
   service: 'services',
 };
@@ -75,7 +82,8 @@ export function sellerTermsHref(
   priceMode?: string
 ): string {
   const page = `${websiteUrl}/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
-  const key = priceMode === 'free' ? 'free' : typeKey;
+  // A free call is still a booking, with the bookings section's rules.
+  const key = priceMode === 'free' && typeKey !== CALL_TYPE ? 'free' : typeKey;
   const section =
     key && Object.hasOwn(SELLER_TERMS_SECTIONS, key)
       ? SELLER_TERMS_SECTIONS[key]
@@ -97,10 +105,14 @@ export type FreeClaimDelivery = 'email' | 'right-away';
 export const FREE_CLAIM_DELIVERY: FreeClaimDelivery = 'email';
 
 /**
- * What a buyer agrees to on /buy (buyer_consents.kind): the EU
- * digital-content waiver, by its wording version.
+ * What a buyer agrees to on /buy (buyer_consents.kind), by its wording
+ * version: the EU digital-content waiver, and emails from the seller
+ * (#279, buyer-news.ts).
  */
-export const BUYER_CONSENTS = ['digital-content-waiver'] as const;
+export const BUYER_CONSENTS = [
+  'digital-content-waiver',
+  'seller-news',
+] as const;
 
 export type BuyerConsentKind = (typeof BUYER_CONSENTS)[number];
 

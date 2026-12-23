@@ -329,6 +329,17 @@ Access bypass for this one path on app-dev.
     marked) at `<link>/<slug>`, the footer's links under the link. Nothing
     is for sale (no sales are passed), no sharing picture, no pings and no
     visit counted, and it's never cached.
+  - Page states work as on the live page ([Page states](#page-states)): a
+    tap on a link to `?state=` changes which sections show. The cookie is
+    kept to the link's own address and ends with the link. Once any state
+    is on, the note at the top has "Start over as a new visitor", which
+    turns every one off. A state only a form turns on (`setsState`) can't
+    be reached by sending it, since a preview sends no form.
+  - The app's security policy names the preview's host in `form-action`
+    (`previewOrigin` in `next.config.ts`): the Preview button is a form
+    whose answer redirects there, and browsers check that redirect too.
+    Only app.levuche.com enforces the policy, so a missing host shows there
+    alone, as a blank tab.
   - Headers (`previewHeaders`): `no-store`, `noindex, nofollow, noarchive`,
     `no-referrer`, and the page's own policy with `form-action 'none'` and
     a `sandbox` that allows only links, so no form is sent and the page has
@@ -389,6 +400,15 @@ Page views and clicks also go to Analytics Engine
   creator's colours: the creator's own small links, copyright line and
   credits when they wrote some, the creator's own policy links, then
   Levuche's in small print ([Policies](#policies)).
+- **Built-in words (#1335).** `CreatorPage` takes `words`, ui's word set in
+  the page's language: `wordsForPage` (`src/lib/page-words.ts`) on a server
+  and in this Worker, `usePageLanguageWords` in the editor and the small
+  previews, which download only that language. Lines the app writes itself
+  (the line under a form, "Back to top", the badge, "Open in your browser")
+  are in `src/lib/visitor-words.ts`, in the same languages. English, and any
+  language ui has no set for, draws as before. Still English on every page:
+  the buy and order pages, a sale card's price words, and the pages for an
+  address with nothing to show.
 - **States.** A handle nobody has says it's free, with the same intro as
   `levuche.page` and Make it yours, which opens the app with the name
   filled in. A name kept for Levuche, or an address no handle
@@ -489,6 +509,42 @@ and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
 
+### Emails from the seller (#279)
+
+With `BUYER_EMAILS` set to `on` (a plain variable, in the app and the sites
+Worker), the buy page asks "Email me news from [seller]. I can stop it any
+time." with a box that starts empty and never holds the sale back. A tick is
+kept once Buildbase started the checkout, as a `seller-news` row in
+`buyer_consents`: the order, the section and the version of the words
+(`NEWS_WORDING_VERSION`), never the buyer's name or email. A yes that can't
+be kept never stops the sale and counts as a no. Only a buyer with that row
+may ever be emailed by the seller; buyers from before the box may not.
+
+A free claim never shows the box: nothing proves the email typed there is
+the claimer's. The code is `src/lib/selling/buyer-news.ts`; the words are
+`BUYER_SELLING_WORDS.checkout.news`. Anywhere it's unset, nothing is asked
+and a tick posted anyway is ignored.
+
+The creator writes to them in Selling > Emails, and the sites Worker sends
+it: [SELLING.md](SELLING.md#emails-to-buyers-279).
+
+### A page's own affiliates (app#1024)
+
+Someone in a page owner's own affiliate program shares the page as
+`?ref=<their code>`. Creator pages run no script and set no cookie, so the
+code rides only on the page's own links (`sites/src/owner-affiliates.ts`):
+the kept copy never has it, and that visitor's answer gets it added to the
+links to the page's buy pages and its other pages, then isn't kept anywhere
+(`private, no-store`). Closing the tab forgets it. The buy page keeps the
+code on its form's address, and the press asks Buildbase for a signed
+referral (`POST /api/v1/server/commerce/guest/referrals/click`, the org key
+and `buyerIp`) and sends it with the checkout.
+
+A code nobody has, too many clicks, or no answer in 2.5 seconds sells
+without a referral: a link never costs a sale. A free claim asks for none.
+The code is never logged, and never in the page's own address or its share
+card. Off until `OWNER_AFFILIATES` is `on` ([DEPLOY.md](DEPLOY.md)).
+
 ### Free claims (#365)
 
 A free product is its own Buildbase item type, `free-download` (the
@@ -551,6 +607,10 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
+- Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
+  ([below](#emails-from-the-seller-279)) and sends what creators write to
+  them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
+  is the most copies sent in a UTC day over every page; 0 pauses sending.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.
@@ -596,6 +656,97 @@ once only for a `free` price (and a coupon of 100%), not for pay what you
 want at 0, so `priceTerms` keeps refusing a minimum of 0 until that is
 checked on dev (#342 2.c).
 
+### Shipped products (#349)
+
+A shipped product is a Buildbase item of type `physical` (`SHIPPED_TYPE` in
+`src/lib/selling/shipped.ts`, where every reading and rule below lives). The
+owner sets the type up in Buildbase, with the countries it may go to; until
+it exists, Products has no New shipped product and Selling has no Shipping.
+Featured product and Product in a list sell one, at fixed prices only.
+
+- **Every size is confirmed.** The sale card shows each different price's
+  split, and Put on sale keeps every variant's price as `choices`
+  (`choicesText`). A size added, removed or repriced since needs a new press
+  (the `choices-changed` gate). The live page shows "From" and the lowest
+  price when the sizes differ.
+- **Rates.** Selling > Shipping is Buildbase's own rates editor. The buyer
+  picks a rate on the payment page, so an order can only go to a country
+  **every** rate in the product's currency covers (`shippingOptions`, the
+  same sum as Buildbase's `shippingForSeller`, which `shipped.test.ts`
+  compares it with). A product no rate can send, or one with a rate by
+  weight and a size with no weight, can't go on sale (`no-shipping`,
+  `no-weight`) or publish (`shipping-missing`).
+- **Policy.** A page that ships needs a Shipping and returns policy, written
+  in Levuche, beside the other three (`policies-missing`).
+- **The buy page (#400)** asks for the options, how many and the country,
+  with an Update button that draws the form again for what's picked (no
+  script, and no checkout started). It says what shipping costs; the buyer
+  picks the rate and types the address on the payment page, so Levuche is
+  never sent the street. The size, price, number and country are each checked
+  again on the press (`src/lib/selling/ship-buy.ts`). A size that sold out
+  meanwhile is turned off and the buyer picks another.
+- **The order page** shows what was bought with its options, how it ships,
+  the city and country, and each parcel with a tracking link, never the
+  street or name. An order to somewhere the seller doesn't ship is refunded
+  by Buildbase, and the page says so.
+- **Orders to ship (#401)** are in Selling > Orders: To ship, Shipped and
+  Delivered filter by each line's fulfilment, which Buildbase's list of
+  sales carries (parcels come only when one order is opened). The sheet
+  shows the address, read live and never kept, logged or put in the CSV,
+  and makes and moves parcels by hand. Buildbase emails the buyer. Mark
+  shipped makes the parcel and moves it to on its way, two calls: when only
+  the first works, the parcel stays with Mark on its way beside it.
+- **What the owner sets up:** the `physical` type's countries leave out the
+  EU and the UK (while Levuche's pages don't sell there, a type that lists
+  one takes no orders), and the org key's API role reads
+  `marketplace_items`, for the rates.
+
+### Calls and sessions
+
+A Booking section (ui's `booking-card`) is a free card with a link of the
+creator's own, and sells once its creator picks a call (#369): a `call`
+item, which Buildbase books by time (`checkoutMode: booking`).
+`LINK_OR_SELL_BLOCKS` in `src/lib/blocks.ts` names it, and `sellsHere(block)`
+is the one check for "this section sells": use it wherever a section, not
+only its type, is at hand. Without a call nothing about selling is read or
+asked (rule 14), and it draws, saves and publishes as it always did.
+
+With one, its price and length come from the product and its press goes to
+`<page>/buy/<section id>`; its own price, length and booking page stay saved
+but don't show (`panelSettings`), so taking the call off brings them back.
+The length is part of the Put on sale press (`sale_confirmations.minutes`,
+migration 0062): a new length makes the press stale, says so
+(`length-changed`), and the live page shows the length that was confirmed.
+`src/lib/selling/calls.ts` reads the item's calendar (`readCallTimes`: zone,
+slot, seats and the buyer's cancel and move rules) and holds the hours and
+rules a new call starts with (`newCallTimes`). The creator picks the time
+zone themselves; the browser's is only named beside a button.
+
+A call may be free. Two gates are its own: `sell-kind` refuses anything but a
+call on a Booking section (and a call on any other), and `call-place` holds
+back one whose product has no meeting link or place, which a buyer sees only
+after booking.
+
+Its buy page (#370) first shows the free times, then the usual form for the
+time picked. The page runs no script, so every choice is a link or a plain
+form: `?day=`, `?slot=` (a start in UTC), `?from=` (the first of the 14 days
+shown) and `?tz=`. Times show in the zone chosen, else the buyer's
+(`cf.timezone`), else the creator's, with the creator's beside each when
+their clocks differ. `src/lib/selling/times.ts` reads those (nothing in the
+address is trusted: a zone, date or time that isn't one falls back) and
+`callPages` in `sites/src/buy.ts` puts the page together. Free times come
+from Buildbase (`items.slots.list`), kept at most 30 seconds; when the next
+two weeks have none the page opens on the first date that does, and with
+none in about two months it says there are no free times.
+
+The press reads the times again and starts a checkout (`slotStart`) only for
+one still free, with room for the places asked in a group session. Buildbase
+holds it while the buyer pays. A time that went meanwhile, before or at
+Buildbase's hold, brings the times back with a line saying so, never a
+reason. The checkout's return addresses keep the zone. A free call has no
+payment and lands straight on its order page, whatever
+`FREE_CLAIM_DELIVERY` says, since its time is there.
+
 ### Services
 
 A Service (#348, ui's `service-card`) sells one item of Buildbase's `service`
@@ -631,6 +782,30 @@ come only from the order page or a receipt link, at most 20 a minute per
 visitor. A refund, a dispute or a payment that never finished is said in
 words. It is served even while the page is paused, and
 never kept, listed or sent on as a referrer.
+
+A call's order shows its booking too (#371): when, in the zone from the
+link (`?tz=`) or else the creator's, with the creator's time beside it, how
+long, where to join and an entry for the buyer's own calendar. What the
+buyer may do now is Buildbase's answer (`actions` on
+`storefront.orders.booking.list`), never worked out here.
+`<page>/order/move` lists the free times and asks before it moves;
+`<page>/order/cancel` says what comes back before it cancels. Both post a
+plain form that only this page may send, counted per visitor, and nothing
+about money is read from it: Buildbase refunds by the creator's rule. A
+refusal (too late, moved too often, already started) is said on the order
+page in plain words with who to ask. `src/lib/selling/booking.ts` has the
+words' codes; the reads are in `sites/src/order.ts`.
+
+The creator sees booked calls in Selling > Bookings (#372): Buildbase's own
+`SellerBookings`, with a line over it when a booking took a time already
+full. Under it they can make a private address,
+`<app>/api/calendar/<code>/bookings.ics`, for their own calendar app
+(`src/lib/selling/booking-feed.ts`, table `booking_feeds`). One works at a
+time, a new one ends the last, and it says only when, what and a first name.
+It is read from Buildbase each time with the org key, whose role must read
+`marketplace_orders`: Buildbase's list has no seller filter, so it's asked
+for each call the page has put on sale and every answer's seller is checked.
+When Buildbase can't be read it answers 503, so a calendar keeps what it has.
 
 For receipts to be sent, the org's **Order page** setting in Buildbase's
 console (Billing, Selling, Settings, "Your terms and policies") must name
@@ -754,8 +929,10 @@ part is `src/lib/page-states.ts`.
   "Shows only once “answered” is on", or a form's "Turns on “answered” once
   sent". Its Preview's "Show as" switch shows the page as a new visitor,
   or with one state or every state on, sees it (`stateViews`), never
-  saved. The private preview link shows the page as a new visitor sees it,
-  or in the states its own `?state=` names, kept nowhere.
+  saved. A preview link opens as a new visitor sees the page and then
+  follows its state links as the live page does, with a way to start over
+  (see Preview links under [Publishing](#publishing)). An old `/draft/`
+  link shows the states its own `?state=` names, kept nowhere.
 
 ## Page stats
 
@@ -879,7 +1056,9 @@ editors (viewers see it with nothing to change). The rules are in
 `src/lib/sharing.ts`.
 
 - **Title and description** for search results and shared links. Left
-  empty, the profile block's name (or the handle) and tagline are used.
+  empty, the profile block's name (or the handle) and tagline are used, and
+  the home page's `<title>` is "Name: tagline", cut at a word (`searchTitle`,
+  #682); the sharing card's title stays the name.
   Up to 70 and 200 characters, one line each. They're part of the home
   page's draft (`pages.share_title`, `pages.share_description`), so they
   go live with the next publish.
@@ -944,7 +1123,11 @@ editors (viewers see it with nothing to change). The rules are in
   the site's address; and `sameAs` with the full https links of the page's
   Social icons and Social card sections, each account once, paid links
   left out). The home page also has a `WebSite` with the name its title
-  shows. A page kept to its link and a site hidden from search (the pages
+  shows. Each finished Map card adds its place, which the page `mentions`
+  (#1000): name, address, pin, and the opening hours that read one way only
+  (`sites/src/opening-hours.ts`; "9–5" or "By appointment" is left out,
+  never guessed). It is a `LocalBusiness` with an address and such hours,
+  else a `Place`. A page kept to its link and a site hidden from search (the pages
   that say `noindex`) carry none, nor do policy pages, the preview link or
   any page that isn't live. Every `<`, `>` and `&` in it is written as a
   `\u` escape, so a creator's words can't end the element. Products and
