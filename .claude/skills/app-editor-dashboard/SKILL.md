@@ -446,7 +446,13 @@ set to write; see "On levuche.com too" below). So its words are public
 with the release, read on a screen or not. Say so in the pull request, and
 never write that levuche.com's docs have no page for it: `guides/selling`
 was created in the dev docs by the merge of app#1360, whose description
-said the opposite (Dec 2026).
+said the opposite (Dec 2026). Production's copy does write: the release
+of 22 Dec 2026 published `guides/selling` there. But a later change to a
+guide does not follow: the copy only updates docs tagged `synced`, the
+docs it made read back with no tags, and every deploy since 7 Dec 2026 has
+skipped each existing guide as "written by hand" (cause not found yet).
+Until that is fixed, a guide's words on levuche.com are the ones it was
+first published with.
 
 States (app#842): a whole screen that can't show (not found, no longer on
 the team, an error) is `ScreenState` inside the shell, so the menu still
