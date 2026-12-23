@@ -670,6 +670,17 @@ refusal (too late, moved too often, already started) is said on the order
 page in plain words with who to ask. `src/lib/selling/booking.ts` has the
 words' codes; the reads are in `sites/src/order.ts`.
 
+The creator sees booked calls in Selling > Bookings (#372): Buildbase's own
+`SellerBookings`, with a line over it when a booking took a time already
+full. Under it they can make a private address,
+`<app>/api/calendar/<code>/bookings.ics`, for their own calendar app
+(`src/lib/selling/booking-feed.ts`, table `booking_feeds`). One works at a
+time, a new one ends the last, and it says only when, what and a first name.
+It is read from Buildbase each time with the org key, whose role must read
+`marketplace_orders`: Buildbase's list has no seller filter, so it's asked
+for each call the page has put on sale and every answer's seller is checked.
+When Buildbase can't be read it answers 503, so a calendar keeps what it has.
+
 For receipts to be sent, the org's **Order page** setting in Buildbase's
 console (Billing, Selling, Settings, "Your terms and policies") must name
 the receipt's address; the owner sets it there, in each environment:

@@ -50,6 +50,9 @@
 //   the releases of the workspace's file series, by `seriesId` and
 //   `status`. A file item has one release, published unless its content is
 //   draft-file.
+// - GET /api/v1/public/workspaces/:id/sales/bookings and GET
+//   /api/v1/server/commerce/bookings (#372): the seller's booked calls, for
+//   the Bookings screen and the calendar address. Read only here.
 // - GET /api/v1/public/workspaces/:id/sales (workspaces.sales.list): the
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
@@ -1444,6 +1447,52 @@ export function createSelling({
           hasNextPage: false,
           hasPrevPage: false,
           limit: Number(params.get('limit') ?? 20),
+          nextPage: null,
+          page: 1,
+          pagingCounter: 1,
+          prevPage: null,
+          totalDocs: docs.length,
+          totalPages: 1,
+        },
+      };
+    }
+
+    // A seller's bookings (#372): the workspace's own, for its members, and
+    // every seller's for the org key, which filters by item only.
+    const [, bookingsWorkspace] =
+      path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/bookings$/) ??
+      [];
+    const everySeller = path === '/api/v1/server/commerce/bookings';
+    if ((bookingsWorkspace || everySeller) && method === 'GET') {
+      if (everySeller && headers.authorization !== `Bearer ${apiToken}`)
+        return { status: 401, body: 'Unauthorized' };
+      const refused = bookingsWorkspace && member?.(bookingsWorkspace);
+      if (refused) return refused;
+      const itemId = params.get('itemId');
+      const status = params.get('status');
+      const from = Date.parse(params.get('from') ?? '');
+      const to = Date.parse(params.get('to') ?? '');
+      const docs = [...orders.values()]
+        .filter((kept) => everySeller || kept.workspaceId === bookingsWorkspace)
+        .map(guestBooking)
+        .filter(
+          (one) =>
+            one &&
+            (!itemId || one.itemId === itemId) &&
+            (!status || one.status === status) &&
+            !(Date.parse(one.start) < from) &&
+            !(Date.parse(one.start) >= to)
+        )
+        .map(({ actions: _actions, ...one }) => ({ ...one, overbooked: false }))
+        .sort((a, b) => (a.start < b.start ? -1 : 1));
+      if (params.get('sort') === '-start') docs.reverse();
+      return {
+        status: 200,
+        body: {
+          docs,
+          hasNextPage: false,
+          hasPrevPage: false,
+          limit: 100,
           nextPage: null,
           page: 1,
           pagingCounter: 1,

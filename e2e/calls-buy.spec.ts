@@ -7,7 +7,8 @@ import {
   test,
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
-import { livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
+import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
+import { STAND_IN_ORG } from './stand-in-selling.mjs';
 
 // Booking a call from a creator page (#370), in Chromium, Firefox and WebKit
 // (the buy-* projects): the free times as links, another zone, the press
@@ -319,4 +320,69 @@ test('a buyer moves a booking, cancels in time for the money back, and not after
   await expect(main).toContainText('$20 went back to how you paid.');
   await expect(main.getByRole('link', { name: 'Join online' })).toHaveCount(0);
   await expectNoA11yViolations(page);
+});
+
+test('the creator sees a booking and gives their calendar a private address', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id } = await livePage(page, request, 'Bookings to run');
+  const { itemId } = await callOnSale(request, id, 0);
+  // A free call, booked as the sites Worker books one: made up throughout.
+  const from = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const times = await request.get(
+    `${MOCK}/api/v1/public/items/${itemId}/slots?from=${from}`,
+    { headers: { 'x-session-id': 'e2e-buyer' } }
+  );
+  const [slot] = ((await times.json()) as { slots: { start: string }[] }).slots;
+  const booked = await request.post(
+    `${MOCK}/api/v1/server/commerce/guest/items/${itemId}/checkout`,
+    {
+      headers: { authorization: `Bearer ${STAND_IN_ORG}:e2e-not-a-key` },
+      data: {
+        slotStart: slot.start,
+        successUrl: `${SITES}/order`,
+        cancelUrl: SITES,
+        name: 'Ana Example',
+        email: 'ana@example.com',
+        buyerIp: '203.0.113.9',
+      },
+    }
+  );
+  expect(booked.ok()).toBe(true);
+
+  await page.goto(`${APP}/sites/${id}/selling/bookings`);
+  const list = page.locator('[data-seller-bookings]');
+  await expect(list).toContainText('Test call');
+  await expect(page.locator('[data-bookings-overbooked]')).toHaveCount(0);
+  const feed = page.locator('[data-booking-feed]');
+  await expect(feed).toHaveAttribute('data-booking-feed', 'off');
+  await feed.getByRole('button', { name: 'Make an address' }).click();
+  const shown = feed.locator('[data-booking-feed-address]');
+  await expect(shown).toContainText('/api/calendar/');
+  await expectNoA11yViolations(page, '[data-selling-area]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page, '[data-selling-area]');
+
+  // Read with no session, as a calendar app does.
+  const pathOf = async () => new URL((await shown.innerText()).trim()).pathname;
+  const first = await pathOf();
+  const read = await fetch(`${APP}${first}`);
+  expect(read.status).toBe(200);
+  expect(read.headers.get('content-type')).toContain('text/calendar');
+  const file = await read.text();
+  expect(file).toContain('SUMMARY:Test call with Ana');
+  expect(file).not.toContain('Example');
+
+  // A new address ends the first; turned off, none works.
+  await feed.getByRole('button', { name: 'Make a new address' }).click();
+  await expect(shown).not.toContainText(first);
+  expect((await fetch(`${APP}${first}`)).status).toBe(410);
+  const second = await pathOf();
+  await feed.getByRole('button', { name: 'Turn it off' }).click();
+  await expect(feed).toHaveAttribute('data-booking-feed', 'off');
+  expect((await fetch(`${APP}${second}`)).status).toBe(410);
 });

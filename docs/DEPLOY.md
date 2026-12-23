@@ -217,7 +217,8 @@ API roles are per environment, so give the dev key's role the same.
 
 - **Emails** (report alerts, billing, team, form answers, own-domain
   reminders): create `emails_api_sends`, read `workspaces` and `users`.
-- **Selling**: create `marketplace_orders` (guest checkout, #350), admin
+- **Selling**: create `marketplace_orders` (guest checkout, #350) and read
+  them (a creator's bookings in their own calendar, #372), admin
   rights on marketplace sellers (the staff pause), `docs:read` (Seller
   terms), and a session from `token.exchange`.
 - **Help guides** (#469): create, read and update `docs`, `docs_folders`,

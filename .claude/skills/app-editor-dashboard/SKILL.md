@@ -970,6 +970,11 @@ so Home still draws when stats can't be read.
   (`SellerProducts`, `sell`), Files buyers download (`DownloadFiles`,
   `sell`, see below) and Orders and refunds (`SellerOrders`, `sell`), from
   `selling/seller-screens.tsx`; Buildbase checks each again),
+  Selling > Bookings (#372, `selling/bookings/page.tsx`): Buildbase's
+  `SellerBookings` in `SellerCalls`, with our line over it for overbooked
+  ones still to come, then the private calendar address (`setBookingFeed`,
+  `sell`, refuses an agent's token). Its menu row shows only once Buildbase
+  has the `call` type,
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the

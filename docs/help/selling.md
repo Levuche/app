@@ -113,6 +113,24 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+## Bookings
+
+Every call booked on your page, soonest first. Open one to move it, to
+cancel it, which gives the buyer all their money back, or, once it has
+started, to mark whether they came. The buyer is told by email when a call
+moves or is cancelled.
+
+If a booking took a time that was already full, the screen says so at the
+top. Move it or cancel it. This can happen when someone pays just after
+their held time ran out.
+
+**Add your bookings to your calendar** makes a private address your own
+calendar app can read. Copy it, then add a calendar by address (or URL) in
+the app. It shows the time, the call's name and the buyer's first name.
+Keep the address to yourself. **Make a new address** ends the old one, and
+**Turn it off** ends it with none after. Changes can take a few hours to
+show, as each app looks when it likes.
+
 ## Payouts
 
 **Payouts** shows your balance and every payout to your bank account.

@@ -47,7 +47,12 @@ test('the script sets no cookies, records nothing and hides tokens', () => {
       (out, rule, i) =>
         out.replace(
           rule,
-          ['/draft/*', '/api/uploads/*', '/api/font-uploads/*'][i]
+          [
+            '/draft/*',
+            '/api/uploads/*',
+            '/api/calendar/*',
+            '/api/font-uploads/*',
+          ][i]
         ),
       s
     );
@@ -56,6 +61,10 @@ test('the script sets no cookies, records nothing and hides tokens', () => {
     'https://app.levuche.com/draft/*/home?x=1'
   );
   assert.equal(hide('/api/uploads/tok_9 failed'), '/api/uploads/* failed');
+  assert.equal(
+    hide('GET /api/calendar/ab12/bookings.ics'),
+    'GET /api/calendar/*/bookings.ics'
+  );
   assert.equal(
     hide('PUT /api/font-uploads/ab12 410'),
     'PUT /api/font-uploads/* 410'

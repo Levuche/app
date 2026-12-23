@@ -481,6 +481,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
       },
+      bookings: {
+        name: 'Bookings',
+        intro:
+          'Calls people booked on your page. Move one, cancel it with a full refund, or mark who came.',
+      },
       payouts: {
         name: 'Payouts',
         intro: 'Your balance, and every payout to your bank account.',
@@ -523,6 +528,7 @@ export const CREATOR_SELLING_WORDS = {
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
+        bookings: 'Booked calls show here once your page can sell them.',
         payouts: 'Your balance and payouts show here once payments are set up.',
         documents:
           'Tax forms and statements show here once payments are set up.',
@@ -563,6 +569,29 @@ export const CREATOR_SELLING_WORDS = {
       all: 'See all orders',
       none: 'No orders yet. They show here as soon as a buyer pays.',
       cantLoad: 'Can’t show your latest orders right now.',
+    },
+  },
+
+  /** Selling > Bookings (#372). Not on a board; the list is Buildbase's. */
+  bookings: {
+    /** Paid after their hold ran out, when the time was full. */
+    overbooked: (count: number) =>
+      count === 1
+        ? 'One booking took a time that was already full. Move it or cancel it: the buyer is told by email.'
+        : `${count} bookings took a time that was already full. Move or cancel them: each buyer is told by email.`,
+    feed: {
+      title: 'Add your bookings to your calendar',
+      lead: 'Your calendar app can read your bookings from a private address: the time, the call’s name and the buyer’s first name. In the app, choose to add a calendar by its address or URL and paste it. Most apps look for changes every few hours.',
+      keepPrivate:
+        'Keep it to yourself: anyone with this address can see these bookings. A new address ends this one.',
+      make: 'Make an address',
+      again: 'Make a new address',
+      end: 'Turn it off',
+      /** The calendar's name in the app, by the page's address. */
+      calendar: (page: string) =>
+        page ? `Levuche bookings: ${page}` : 'Levuche bookings',
+      event: (title: string, buyer: string) =>
+        [title || 'Booked call', buyer].filter(Boolean).join(' with '),
     },
   },
 
