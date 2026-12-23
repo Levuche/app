@@ -308,7 +308,11 @@ export function ProductsTable({
             </TableRow>
           </TableHeader>
           {firstLoad ? (
-            <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            // In a body of its own: the server draws these rows, and a browser
+            // puts bare rows in one, which React then finds changed.
+            <TableBody>
+              <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            </TableBody>
           ) : (
             <TableBody>
               {error ? (
