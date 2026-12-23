@@ -1219,7 +1219,8 @@ screen at `/staff/showcases`.
   offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
   exact copy of its home page, sections, words, look, frame and
   arrangement, with its pictures and fonts copied into the new page
-  (`src/lib/showcase-copy.ts`), left-out sections still out. With `quick=1`
+  (`src/lib/showcase-copy.ts`, four pictures at a time), left-out sections
+  still out. With `quick=1`
   (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
   is made at once, signed in or as a guest, named after the example and at
   a generated free address (`<handle>-k3f9`), and opens in the editor
