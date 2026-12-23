@@ -60,6 +60,9 @@ export interface GuideEntry {
   body: string;
 }
 
+/** A guide's address and name, all a link to it needs. */
+export type GuideTitle = Pick<GuideEntry, 'slug' | 'title'>;
+
 export interface Guide extends GuideEntry {
   /** The guide below its title. */
   blocks: Block[];

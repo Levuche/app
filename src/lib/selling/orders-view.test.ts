@@ -34,6 +34,7 @@ const order = (n: number, over: Partial<SaleDetail> = {}): SaleDetail => ({
   ],
   appFee: n * 4,
   sellerAmount: n * 96,
+  paid: n * 100,
   refundable: n * 100,
   seller: null,
   items: [],

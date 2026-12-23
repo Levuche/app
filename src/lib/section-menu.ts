@@ -224,6 +224,12 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     hint: CREATOR_SELLING_WORDS.section.tip.hint,
     group: 'selling',
   },
+  {
+    type: 'service-card',
+    label: CREATOR_SELLING_WORDS.section.service.name,
+    hint: CREATOR_SELLING_WORDS.section.service.hint,
+    group: 'selling',
+  },
 ];
 
 /**

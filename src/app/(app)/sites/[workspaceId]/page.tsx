@@ -3,6 +3,7 @@ import { LocalTime } from '@/components/local-time';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { after } from 'next/server';
+import { Suspense } from 'react';
 import { PowerIcon, PublishIcon } from '@/components/app-icons';
 import { AffiliateLine } from '@/components/affiliate-line';
 import { CopyAddress } from '@/components/copy-address';
@@ -24,7 +25,6 @@ import { domainState } from '@/lib/domains';
 import { policyCount } from '@/lib/legal';
 import { pauseNotice } from '@/lib/moderation';
 import { aRole, ROLE, ROLE_LETS_YOU } from '@/lib/permissions';
-import { siteStats } from '@/lib/page-stats-env';
 import { myAffiliate } from '@/lib/my-affiliate';
 import { policiesChanged, policyStore } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
@@ -53,7 +53,7 @@ import { FirstSteps } from './first-steps';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
 import { SellingNotices } from './selling-notices';
-import { StatsSummary } from './stats-summary';
+import { StatsSummary, StatsWaiting } from './stats-summary';
 import { TermsChange } from './terms-change';
 import { askWho, ReadOnlyNotice } from '@/components/role-notice';
 import { WaitingRequests } from '@/components/waiting-requests';
@@ -126,53 +126,97 @@ export default async function SitePage({ params, searchParams }: Props) {
   if (site.status === 'deleted')
     return <DeletedSite site={site} isOwner={isOwner} />;
   const workspaceId = site.workspaceId;
-  // Its own domain, once it shows the page, is its link (#591).
-  const domain = await domainStore(await database(), site.id).get();
+  const db = await database();
+  const store = siteStore(db, { workspaceId });
+  const editor = can(SITE_EDIT);
+  const said = Array.isArray(done) ? done[0] : done;
+  // Everything Home shows, asked for at once: the database is a long way
+  // from the app, so each read that waits for another adds a quarter of a
+  // second. The stats aren't here: StatsSummary comes in when they do.
+  const [
+    domain,
+    paused,
+    hold,
+    selling,
+    { home, blocks },
+    legal,
+    theme,
+    written,
+    affiliate,
+    termsChange,
+    agentAsks,
+    agreedTo,
+  ] = await Promise.all([
+    // Its own domain, once it shows the page, is its link (#591).
+    domainStore(db, site.id).get(),
+    site.status === 'paused' ? pauseNotice(db, workspaceId, site.id) : null,
+    // Taken offline because Buildbase took its payment back (#282).
+    site.status === 'offline' ? billingHold(db, workspaceId, site.id) : null,
+    // A dispute or a payout the bank turned down (#351): money notices, so
+    // only for the owner and admins (`seeSales`). Home still draws if the
+    // events can't be read.
+    allows('seeSales')
+      ? sellingNotices(db, workspaceId, site.id).catch((error: unknown) => {
+          console.error(
+            JSON.stringify({
+              message: 'Could not read the selling notices',
+              error: error instanceof Error ? error.message : 'unknown',
+            })
+          );
+          return null;
+        })
+      : null,
+    store.pages(site.id).then(async (pages) => {
+      const home = pages.find((page) => page.isHome);
+      return { home, blocks: home ? await store.blocks(home.id) : [] };
+    }),
+    store.legal(site.id),
+    store.theme(site.id),
+    policyStore(db, { workspaceId }).list(site.id),
+    // Their own affiliate link, or a line to join, under Your link once the
+    // page is live: about the person, so any role sees their own.
+    site.status === 'live' ? myAffiliate() : null,
+    // A new Seller terms or fee version to agree to (#198), for a page that
+    // agreed to the Seller terms before; any other page reads nothing more,
+    // the draft included.
+    editor
+      ? currentSessionId()
+          .then((sessionId) =>
+            loadTermsChange({
+              db,
+              workspaceId,
+              site,
+              draft: () => store.draft(site.id),
+              sources: sellingSources({
+                serverUrl: buildbase.serverUrl,
+                sessionId,
+              }),
+              env: process.env,
+            })
+          )
+          .catch((error: unknown) => {
+            console.error(
+              JSON.stringify({
+                message: 'Could not check the Seller terms',
+                error: error instanceof Error ? error.message : 'unknown',
+              })
+            );
+            return null;
+          })
+      : null,
+    // Agents' requests on this page that wait on them, or that their own
+    // agent asked and wait on someone else (#786).
+    waitingRequests([
+      { workspaceId, seat: { isOwner, canSell: allows('sell') } },
+    ]),
+    said === 'terms-agreed'
+      ? sellingRecords(db, workspaceId).consents(site.id)
+      : null,
+  ]);
   const domainNow = domain ? domainState(domain) : null;
   const address =
     domain && domainNow === 'live' ? domain.hostname : siteAddress(site.handle);
   const status = SITE_STATUS[site.status];
-  const paused =
-    site.status === 'paused'
-      ? await pauseNotice(await database(), workspaceId, site.id)
-      : null;
-
-  const db = await database();
-  // Taken offline because Buildbase took its payment back (#282).
-  const hold =
-    site.status === 'offline'
-      ? await billingHold(db, workspaceId, site.id)
-      : null;
-  // A dispute or a payout the bank turned down (#351): money notices, so
-  // only for the owner and admins (`seeSales`). Home still draws if the
-  // events can't be read.
-  const selling = allows('seeSales')
-    ? await sellingNotices(db, workspaceId, site.id).catch((error: unknown) => {
-        console.error(
-          JSON.stringify({
-            message: 'Could not read the selling notices',
-            error: error instanceof Error ? error.message : 'unknown',
-          })
-        );
-        return null;
-      })
-    : null;
-  const store = siteStore(db, { workspaceId });
-  const home = (await store.pages(site.id)).find((page) => page.isHome);
-  const [blocks, legal, theme, written, stats, affiliate] = await Promise.all([
-    home ? store.blocks(home.id) : [],
-    store.legal(site.id),
-    store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
-    // The last 7 days, once the page has been live (#461). Home still
-    // draws if they can't be read.
-    site.liveVersion !== null
-      ? siteStats(site.id, 7).catch(() => null)
-      : undefined,
-    // Their own affiliate link, or a line to join, under Your link once the
-    // page is live: about the person, so any role sees their own.
-    site.status === 'live' ? myAffiliate() : null,
-  ]);
   // The preview's selling sections at the live version's prices (#1280).
   const previewSold =
     site.liveVersion !== null && blocks.some((block) => sellsHere(block))
@@ -182,44 +226,11 @@ export default async function SitePage({ params, searchParams }: Props) {
             .catch(() => [])
         )
       : undefined;
-  const editor = can(SITE_EDIT);
-  // A new Seller terms or fee version to agree to (#198), for a page that
-  // agreed to the Seller terms before; any other page reads nothing more.
-  const termsChange = editor
-    ? await loadTermsChange({
-        db,
-        workspaceId,
-        site,
-        draft: await store.draft(site.id),
-        sources: sellingSources({
-          serverUrl: buildbase.serverUrl,
-          sessionId: await currentSessionId(),
-        }),
-        env: process.env,
-      }).catch((error: unknown) => {
-        console.error(
-          JSON.stringify({
-            message: 'Could not check the Seller terms',
-            error: error instanceof Error ? error.message : 'unknown',
-          })
-        );
-        return null;
-      })
-    : null;
-  // Agents' requests on this page that wait on them, or that their own
-  // agent asked and wait on someone else (#786).
-  const agentAsks = await waitingRequests([
-    { workspaceId, seat: { isOwner, canSell: allows('sell') } },
-  ]);
   const agentToConfirm = toConfirm(agentAsks);
-  const said = Array.isArray(done) ? done[0] : done;
   const agreedWords = termsOutcome(
     said,
-    said === 'terms-agreed'
-      ? ((await sellingRecords(db, workspaceId).consents(site.id))
-          .filter((one) => one.kind === 'seller-terms')
-          .at(-1)?.version ?? null)
-      : null
+    agreedTo?.filter((one) => one.kind === 'seller-terms').at(-1)?.version ??
+      null
   );
   const live = site.status === 'live';
   const offline = site.status === 'offline';
@@ -443,12 +454,19 @@ export default async function SitePage({ params, searchParams }: Props) {
               ) : null}
             </section>
 
-            {stats !== undefined ? (
-              <StatsSummary
-                workspaceId={workspaceId}
-                answer={stats}
-                className={card}
-              />
+            {/* The last 7 days, once the page has been live (#461). */}
+            {site.liveVersion !== null ? (
+              <Suspense
+                fallback={
+                  <StatsWaiting workspaceId={workspaceId} className={card} />
+                }
+              >
+                <StatsSummary
+                  workspaceId={workspaceId}
+                  siteId={site.id}
+                  className={card}
+                />
+              </Suspense>
             ) : null}
 
             {editor && !paused ? (

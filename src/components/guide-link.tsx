@@ -21,8 +21,7 @@ export function GuideLink({
   guide: GuideSlug;
   /**
    * A heading's id in the guide, to open it at this screen's part
-   * (app#1040). Without one, or if the guide has no such heading, the
-   * guide opens at its top.
+   * (app#1040). Without one the guide opens at its top.
    */
   place?: string;
   className?: string;
@@ -30,18 +29,14 @@ export function GuideLink({
   const help = useHelpPanel();
   const found = help?.guides.find((one) => one.slug === guide);
   if (!found) return null;
-  const at =
-    place &&
-    found.blocks.some((block) => block.type === 'heading' && block.id === place)
-      ? place
-      : undefined;
   return (
     <Link
-      href={`/help/${found.slug}${at ? `#${at}` : ''}`}
+      href={`/help/${found.slug}${place ? `#${place}` : ''}`}
       aria-label={`Help: ${found.title}`}
       aria-haspopup="dialog"
       data-guide-link={found.slug}
       className={buttonClasses('quiet', className)}
+      onPointerEnter={() => help?.fetchGuides()}
       onClick={(event) => {
         if (
           event.button !== 0 ||
@@ -52,7 +47,7 @@ export function GuideLink({
         )
           return;
         event.preventDefault();
-        help?.openHelp(found.slug, event.currentTarget, at);
+        help?.openHelp(found.slug, event.currentTarget, place);
       }}
     >
       <HelpIcon />

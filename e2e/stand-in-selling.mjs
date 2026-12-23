@@ -38,6 +38,15 @@
 //   PDF. The first download issues it and keeps `invoice` ({ number,
 //   issuedAt }) on the order, as Buildbase does. An unpaid order, a wrong
 //   token or another org's order is 404 { success: false, message }.
+// - POST /api/v1/guest/:orgId/orders/:id/parts/:index/pay with
+//   x-order-token (#395): the checkout page of a deposit order's second
+//   part, only once its card was refused. A price with a deposit opens its
+//   checkout for the first part, as Buildbase does; paid, the order is
+//   partially_paid, then paid.
+// - GET /api/v1/public/workspaces/:id/sales/:orderId, and POST its /refund,
+//   /lines/1/fulfil and /parts/1/charge (#395), as the page's seller.
+// - POST /e2e/order { orderId, rest?, refunded?, refuseCharge? } sets how such an order
+//   goes on: rest 'failed' or 'paid', refunded true for all of it. Test only.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
@@ -114,6 +123,10 @@
 //   Buildbase's item has them.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
 //   item with amount 0 is typeKey free-download unless given one (#365).
+//   A service (#348) is service { days?, tiers: [{ label?, amount, deposit?,
+//   stock? }], questions? }: one variant for each package (deposit in basis
+//   points), its own `delivery_days` and questions, as Buildbase's item
+//   carries them, with content manual. Sent again, it replaces them.
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
@@ -226,7 +239,7 @@ export const SHIPPED_ITEM_TYPE = {
     key: 'physical',
     name: 'Physical product',
     sellers: ['workspace'],
-    pricing: { modes: ['fixed'] },
+    pricing: { modes: ['fixed'], currencies: ['usd'], oneTime: true },
     maxVariants: 60,
     optionAxes: true,
     stock: { modes: ['none', 'single', 'counted'], perBuyerLimit: true },
@@ -292,7 +305,14 @@ export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
 const MADE_UP_LINK = 'https://example.com/made-up';
 
 /** What an item gives buyers (POST /e2e/item's content). */
-export const ITEM_CONTENTS = ['file', 'draft-file', 'link', 'message', 'none'];
+export const ITEM_CONTENTS = [
+  'file',
+  'draft-file',
+  'link',
+  'message',
+  'manual',
+  'none',
+];
 
 /** The one file a paid order delivers. MADE UP. */
 const MADE_UP_FILE = {
@@ -556,6 +576,8 @@ export function createSelling({
       return [{ id: 'link', kind: 'link', url: MADE_UP_LINK }];
     if (content === 'message')
       return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
+    // Work the seller does after the sale (#348).
+    if (content === 'manual') return [{ id: 'work', kind: 'manual' }];
     return [];
   }
 
@@ -640,6 +662,7 @@ export function createSelling({
     const at = iso();
     const typeKey =
       given.typeKey ??
+      (given.service ? 'service' : undefined) ??
       (given.amount === 0 && !given.pwyw ? 'free-download' : 'download');
     const item = {
       _id: id,
@@ -677,6 +700,30 @@ export function createSelling({
     return id;
   }
 
+  /** Makes an item a service (#348), or changes one. */
+  function setService(entry, { days, tiers, questions }) {
+    const { item } = entry;
+    item.typeKey = 'service';
+    if (tiers)
+      item.variants = tiers.map((tier, at) => ({
+        id: `package-${at + 1}`,
+        ...(tier.label ? { label: tier.label } : {}),
+        prices: [
+          {
+            ...price(tier.amount, tier.currency ?? 'usd'),
+            ...(tier.deposit ? { deposit: { percentBps: tier.deposit } } : {}),
+          },
+        ],
+        stock:
+          tier.stock === undefined
+            ? { mode: 'none' }
+            : { mode: 'counted', available: tier.stock },
+        data: {},
+      }));
+    if (days !== undefined) item.data = { delivery_days: days };
+    if (questions) item.questions = questions;
+  }
+
   /** Changes an item as POST /e2e/item asks. */
   function changeItem(entry, given) {
     const { item } = entry;
@@ -687,6 +734,7 @@ export function createSelling({
       const one = item.variants.find((each) => each.id === id);
       if (one) one.stock = { mode: 'counted', available: left };
     }
+    if (given.service) setService(entry, given.service);
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
@@ -707,6 +755,7 @@ export function createSelling({
         ),
       ];
     }
+    if (given.service && given.content === undefined) given.content = 'manual';
     if (given.content !== undefined) {
       entry.content = given.content;
       // Buyers see each benefit's kind and title only.
@@ -962,6 +1011,44 @@ export function createSelling({
     };
   }
 
+  /** A price with a deposit as the order's two parts, none paid yet. */
+  function depositParts(order, chosen) {
+    if (!chosen.deposit) return;
+    const first = Math.round((order.total * chosen.deposit.percentBps) / 10000);
+    const part = (index, amount) => ({
+      index,
+      amount,
+      status: 'due',
+      label: null,
+      dueAt: null,
+      paidAt: null,
+      failedAt: null,
+      failureCode: null,
+      graceUntil: null,
+    });
+    order.partPlan = {
+      kind: 'deposit',
+      percentBps: chosen.deposit.percentBps,
+    };
+    order.parts = [part(0, first), part(1, order.total - first)];
+  }
+
+  /** The part a deposit order's checkout page is for, or null. */
+  const openPart = ({ order, payingPart }) =>
+    order.parts ? order.parts[payingPart ?? 0] : null;
+
+  /** Marks a part paid, and the order as its parts now stand. */
+  function payPart(order, index) {
+    const part = order.parts[index];
+    part.status = 'paid';
+    part.paidAt = iso();
+    part.failedAt = null;
+    part.failureCode = null;
+    const all = order.parts.every((one) => one.status === 'paid');
+    order.paymentStatus = all ? 'paid' : 'partially_paid';
+    if (all) order.paidAt = iso();
+  }
+
   /** A guest's checkout, as Buildbase checks it, in Buildbase's order. */
   function guestCheckout(id, body) {
     if (!isHex24(id)) return invalid('id', 'Not a valid id');
@@ -1085,6 +1172,9 @@ export function createSelling({
       },
       body.amount
     );
+    depositParts(order, chosen);
+    // Work done by hand is owed until the seller marks it done.
+    if (entry.content === 'manual') order.lines[0].fulfilment = 'due';
     if (slot.run) {
       takePlaces(id, slot.run, quantity);
       order.lines[0].booking = {
@@ -1188,10 +1278,11 @@ export function createSelling({
   /** What the stand-in's /item-checkout page needs to show an order. */
   function checkoutPage(orderId) {
     const kept = orders.get(orderId);
-    if (!kept || kept.order.checkout !== 'open') return undefined;
+    if (!kept || (kept.order.checkout !== 'open' && !kept.payingPart))
+      return undefined;
     return {
       title: kept.order.lines[0].itemTitle,
-      total: kept.order.total,
+      total: openPart(kept)?.amount ?? kept.order.total,
       currency: kept.order.currency,
       cancelUrl: kept.cancelUrl,
     };
@@ -1200,11 +1291,19 @@ export function createSelling({
   /** Pay (or cancel) an open order on the stand-in's checkout page. */
   function finishCheckout(orderId, paid) {
     const kept = orders.get(orderId);
-    if (!kept || kept.order.checkout !== 'open') return undefined;
+    if (!kept || (kept.order.checkout !== 'open' && !kept.payingPart))
+      return undefined;
     const at = iso();
     const booked = kept.order.lines[0].booking;
     if (booked) booked.status = paid ? 'confirmed' : 'expired';
-    if (paid) {
+    if (kept.payingPart) {
+      // The rest of a deposit: left, it can be paid again.
+      if (paid) payPart(kept.order, kept.payingPart);
+      delete kept.payingPart;
+    } else if (paid && kept.order.parts) {
+      kept.order.checkout = 'complete';
+      payPart(kept.order, 0);
+    } else if (paid) {
       kept.order.checkout = 'complete';
       kept.order.paymentStatus = 'paid';
       kept.order.paidAt = at;
@@ -1360,6 +1459,28 @@ export function createSelling({
       else limited.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/order') {
+      const { orderId, rest, refunded, refuseCharge } = await read();
+      const kept = orders.get(orderId);
+      if (!kept) return { status: 404, body: { success: false } };
+      if (refuseCharge !== undefined) kept.refuseCharge = refuseCharge;
+      if (rest === 'paid') payPart(kept.order, 1);
+      if (rest === 'failed')
+        Object.assign(kept.order.parts[1], {
+          status: 'failed',
+          failedAt: iso(),
+          failureCode: 'card_declined',
+        });
+      if (refunded) {
+        kept.order.paymentStatus = 'refunded';
+        kept.order.refunded = kept.order.parts
+          ? kept.order.parts
+              .filter((one) => one.status === 'paid')
+              .reduce((all, one) => all + one.amount, 0)
+          : kept.order.total;
+      }
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'GET' && path === '/e2e/reads') {
       const workspaceId = params.get('workspaceId');
       return {
@@ -1374,7 +1495,8 @@ export function createSelling({
       const receipts = [];
       for (const [orderId, kept] of orders) {
         if (workspaceId && kept.workspaceId !== workspaceId) continue;
-        if (kept.order.paymentStatus !== 'paid') continue;
+        if (!['paid', 'partially_paid'].includes(kept.order.paymentStatus))
+          continue;
         const link = new URL(kept.successUrl);
         link.searchParams.set('order', orderId);
         link.searchParams.set('token', kept.token);
@@ -1502,7 +1624,9 @@ export function createSelling({
         headers['x-order-token'] !== kept.token
       )
         return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
-      const paid = kept.order.paymentStatus === 'paid';
+      const paid = ['paid', 'partially_paid'].includes(
+        kept.order.paymentStatus
+      );
       return {
         status: 200,
         // The order, with its holdings beside it, as Buildbase answers.
@@ -1512,6 +1636,25 @@ export function createSelling({
           subscription: null,
         },
       };
+    }
+
+    const [, partOrg, partOrder, partIndex] =
+      path.match(
+        /^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/parts\/(\d+)\/pay$/
+      ) ?? [];
+    if (partOrder && method === 'POST') {
+      if (!isHex24(partOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(partOrder);
+      if (partOrg !== orgId || !kept || headers['x-order-token'] !== kept.token)
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      // A deposit's rest is the seller's to ask for; the buyer pays it
+      // themselves only once the card they left was refused.
+      if (kept.order.parts?.[partIndex]?.status !== 'failed')
+        return refusal(409, 'PART_REFUSED', 'That part cannot be paid now');
+      kept.payingPart = Number(partIndex);
+      const partPage = new URL('/item-checkout', host);
+      partPage.searchParams.set('order', partOrder);
+      return { status: 200, body: { order: kept.order, url: partPage.href } };
     }
 
     const [, bookingOrg, bookingOrder, change] =
@@ -1913,6 +2056,70 @@ export function createSelling({
           totalPages,
         },
       };
+    }
+
+    // One sale and the work on it (#395): read, a line fulfilled, the rest
+    // of a deposit charged and a payment refunded, as its seller.
+    const [, saleWorkspace, saleId, saleAct] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/([a-f0-9]{24})(?:\/(refund|lines\/1\/fulfil|parts\/1\/charge))?$/
+      ) ?? [];
+    if (saleId && method === (saleAct ? 'POST' : 'GET')) {
+      const refused = member?.(saleWorkspace);
+      if (refused) return refused;
+      const kept = orders.get(saleId);
+      if (!kept || kept.workspaceId !== saleWorkspace)
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      const { order } = kept;
+      // Each payment toward the order, the deposit and the rest apart.
+      const paidParts = order.parts?.filter((one) => one.status === 'paid');
+      const payments = (paidParts ?? [{ index: 0, amount: order.total }]).map(
+        (one) => ({
+          id: hex24(`payment:${saleId}:${one.index}`),
+          amount: one.amount,
+          refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
+        })
+      );
+      const view = () => ({ ...order, payments });
+      if (!saleAct) return { status: 200, body: view() };
+      const given = (await read()) ?? {};
+      log({
+        kind: `sale-${saleAct.split('/').pop()}`,
+        workspaceId: saleWorkspace,
+        orderId: saleId,
+        asked: given,
+      });
+      if (saleAct === 'refund') {
+        if (order.parts && !given.paymentId)
+          return refusal(422, 'REFUND_REFUSED', 'Name the payment to refund');
+        kept.refunds = (kept.refunds ?? []).concat(
+          payments.findIndex(
+            (one) => !given.paymentId || one.id === given.paymentId
+          )
+        );
+        if (kept.refunds.length >= payments.length) {
+          order.paymentStatus = 'refunded';
+          order.refunded = payments.reduce((all, one) => all + one.amount, 0);
+        }
+        return { status: 200, body: view() };
+      }
+      if (saleAct === 'parts/1/charge') {
+        if (!['due', 'failed'].includes(order.parts?.[1].status))
+          return refusal(409, 'PART_REFUSED', 'That part cannot be charged');
+        if (kept.refuseCharge)
+          Object.assign(order.parts[1], {
+            status: 'failed',
+            failedAt: iso(),
+            failureCode: 'card_declined',
+          });
+        else payPart(order, 1);
+        return { status: 200, body: { order: view(), url: null } };
+      }
+      if (order.lines[0].fulfilment === 'fulfilled')
+        return refusal(409, 'FULFILMENT_REFUSED', 'Already fulfilled');
+      order.lines[0].fulfilment = given.status ?? 'fulfilled';
+      order.lines[0].fulfilmentNote = given.note ?? null;
+      return { status: 200, body: view() };
     }
 
     // A sale's parcels, as its seller reads, makes and moves them (#401).

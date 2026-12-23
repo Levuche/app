@@ -12,22 +12,26 @@ import {
   type ReactNode,
 } from 'react';
 import { ArrowLeftIcon, CloseIcon } from '@/components/app-icons';
+import { Skeleton, useSkeleton } from '@/components/app-ui/loading';
 import { HelpMarkdown } from '@/components/help-markdown';
 import { HelpSearch } from '@/components/help-search';
 import { buttonClasses } from '@/lib/button';
-import type { Guide, GuideEntry } from '@/lib/help';
+import type { Guide, GuideTitle } from '@/lib/help';
 import { Tip } from '@/components/app-ui/tooltip';
 
 /** What the panel shows: the list of guides, or one guide. */
 type View = { guide?: string; hash?: string };
 
 type HelpPanel = {
-  guides: readonly Guide[];
+  /** Every guide's address and title; the guides come when Help opens. */
+  guides: readonly GuideTitle[];
   /**
    * Opens the panel on a guide, or on the list with no slug. `place` is a
    * heading's id in that guide, to open it there.
    */
   openHelp: (guide?: string, from?: HTMLElement | null, place?: string) => void;
+  /** Fetches the guides ahead, for a pointer on its way to a Help link. */
+  fetchGuides: () => void;
 };
 
 const HelpPanelContext = createContext<HelpPanel | null>(null);
@@ -39,7 +43,7 @@ export const useHelpPanel = () => useContext(HelpPanelContext);
 const SIDE_PANEL = '(min-width: 64rem)';
 
 /** /help, or /help/<slug> with an optional #place, as a view. */
-function helpView(href: string, guides: readonly Guide[]): View | null {
+function helpView(href: string, guides: readonly GuideTitle[]): View | null {
   const match = /^\/help(?:\/([a-z0-9-]+))?\/?(#[A-Za-z0-9_-]+)?$/.exec(href);
   if (!match) return null;
   const [, slug, hash] = match;
@@ -47,6 +51,28 @@ function helpView(href: string, guides: readonly Guide[]): View | null {
   return guides.some((guide) => guide.slug === slug)
     ? { guide: slug, hash }
     : null;
+}
+
+/** The guides, fetched once and kept while the app is open. */
+let fetched: Promise<Guide[]> | null = null;
+
+/**
+ * Every guide, from /help/guides.json. About 50 KB on the wire, which used to
+ * travel with every screen, opened or not. A failed try isn't kept, so the
+ * next one asks again.
+ */
+function readGuides(): Promise<Guide[]> {
+  fetched ??= fetch('/help/guides.json')
+    .then((response) => {
+      if (!response.ok)
+        throw new Error(`The guides answered ${response.status}`);
+      return response.json() as Promise<Guide[]>;
+    })
+    .catch((error: unknown) => {
+      fetched = null;
+      throw error;
+    });
+  return fetched;
 }
 
 /**
@@ -59,12 +85,15 @@ function helpView(href: string, guides: readonly Guide[]): View | null {
  * Links to other guides open in the panel too; a link to a screen in the
  * app goes there and closes the panel. /help and /help/<slug> stay as
  * pages, for a new tab and for anyone signed out.
+ *
+ * `guides` is their names alone; what they say is fetched when the panel
+ * first opens (readGuides), and the panel says when that fails.
  */
 export function HelpPanelProvider({
   guides,
   children,
 }: {
-  guides: readonly Guide[];
+  guides: readonly GuideTitle[];
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -72,17 +101,17 @@ export function HelpPanelProvider({
   const body = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [view, setView] = useState<View | null>(null);
+  const [full, setFull] = useState<Guide[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const entries: GuideEntry[] = useMemo(
-    () =>
-      guides.map(({ slug, title, summary, headings, body }) => ({
-        slug,
-        title,
-        summary,
-        headings,
-        body,
-      })),
-    [guides]
+  const load = useCallback(() => {
+    setFailed(false);
+    readGuides().then(setFull, () => setFailed(true));
+  }, []);
+  // Ahead of the press, so a failure is nobody's news yet.
+  const fetchGuides = useCallback(
+    () => void readGuides().catch(() => undefined),
+    []
   );
 
   const openHelp = useCallback(
@@ -90,19 +119,25 @@ export function HelpPanelProvider({
       const element = dialog.current;
       if (!element) return;
       if (from) opener.current = from;
+      load();
       setView(guide && place ? { guide, hash: `#${place}` } : { guide });
       if (!element.open) {
         if (window.matchMedia(SIDE_PANEL).matches) element.show();
         else element.showModal();
       }
     },
-    []
+    [load]
   );
 
   const close = useCallback(() => dialog.current?.close(), []);
 
-  // Each new view starts at its top with its title read out, or at the
-  // place a link pointed to.
+  // Each new view has its title read out.
+  useEffect(() => {
+    if (view) heading.current?.focus({ preventScroll: true });
+  }, [view]);
+
+  // It starts at its top, or at the place a link pointed to, once the guide
+  // is there to have places.
   useEffect(() => {
     if (!view) return;
     const target = view.hash
@@ -112,12 +147,14 @@ export function HelpPanelProvider({
       : null;
     if (target) target.scrollIntoView({ block: 'start' });
     else body.current?.scrollTo({ top: 0 });
-    heading.current?.focus({ preventScroll: true });
-  }, [view]);
+  }, [view, full]);
 
   const guide = view?.guide
     ? guides.find((one) => one.slug === view.guide)
     : undefined;
+  const words = guide && full?.find((one) => one.slug === guide.slug);
+  const waiting = view !== null && !full && !failed;
+  const skeleton = useSkeleton(waiting);
 
   // Guide links stay in the panel; links to a screen go there and close it.
   // On the way down (capture), before next/link's own click handler, which
@@ -143,7 +180,10 @@ export function HelpPanelProvider({
     } else if (href.startsWith('/')) close();
   };
 
-  const value = useMemo(() => ({ guides, openHelp }), [guides, openHelp]);
+  const value = useMemo(
+    () => ({ guides, openHelp, fetchGuides }),
+    [guides, openHelp, fetchGuides]
+  );
 
   return (
     <HelpPanelContext.Provider value={value}>
@@ -207,19 +247,53 @@ export function HelpPanelProvider({
           >
             {guide ? guide.title : 'Help'}
           </h2>
-          {view && guide ? (
+          {view && failed ? (
+            <div role="alert" className="flex flex-col items-start gap-3">
+              <p className="m-0">
+                The guides didn’t load. Check your connection and try again.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  load();
+                  heading.current?.focus({ preventScroll: true });
+                }}
+                className={buttonClasses('outline')}
+              >
+                Try again
+              </button>
+            </div>
+          ) : view && !full ? (
+            <GuidesWaiting shown={skeleton} />
+          ) : view && guide && words ? (
             <article
               aria-labelledby="help-panel-title"
               className="flex flex-col gap-4"
               data-guide={guide.slug}
             >
-              <HelpMarkdown blocks={guide.blocks} headingLevel={3} />
+              <HelpMarkdown blocks={words.blocks} headingLevel={3} />
             </article>
-          ) : view ? (
-            <HelpSearch guides={entries} initialQuery="" inPanel />
+          ) : view && full ? (
+            <HelpSearch guides={full} initialQuery="" inPanel />
           ) : null}
         </div>
       </dialog>
     </HelpPanelContext.Provider>
+  );
+}
+
+/** The panel while its guides are on their way: lines where words will be. */
+function GuidesWaiting({ shown }: { shown: boolean }) {
+  return (
+    <div data-help-waiting className="flex flex-col gap-3">
+      <p role="status" className="sr-only">
+        Getting the guides…
+      </p>
+      {shown
+        ? ['w-full', 'w-11/12', 'w-4/5', 'w-full', 'w-2/3'].map((width, i) => (
+            <Skeleton key={i} className={`h-4 ${width}`} />
+          ))
+        : null}
+    </div>
   );
 }

@@ -39,6 +39,7 @@ import { BOOKING_CARD, type CallTimes, lengthWords } from './calls.ts';
 import {
   cardCurrent,
   onlyLengthChanged,
+  onlyServiceChanged,
   type SaleCard,
   type TermsState,
 } from './current.ts';
@@ -53,6 +54,7 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import { SERVICE_TYPE, type ServiceTerms } from './services.ts';
 import {
   isShipped,
   type ShippedFacts,
@@ -192,6 +194,12 @@ export interface LiveItem {
   ships?: ShippedFacts;
   /** A call's times (#369): its length, zone and rules; none otherwise. */
   call?: CallTimes | null;
+  /**
+   * Custom work (#348): its packages, deposit, delivery time and
+   * questions; null when a page can't sell it as it is. Left out for any
+   * other type.
+   */
+  service?: ServiceTerms | null;
   variants: {
     id: string;
     prices: LivePrice[];
@@ -353,6 +361,13 @@ function checkSection(
     return { gate: { code: 'sell-kind' } };
   if (section.type === BOOKING_CARD && !item.call)
     return { gate: { code: 'sell-kind' } };
+  // Buyers must be able to pick a package, answer and know when it's due,
+  // and the creator to mark it delivered (each package's `ready`).
+  if (
+    item.typeKey === SERVICE_TYPE &&
+    (!item.service || item.variants.some((one) => one.ready === false))
+  )
+    return { gate: { code: 'service-setup' } };
   const variant = item.variants.find((one) => one.id === variantId);
   if (!variant) return { gate: { code: 'product-gone' } };
   // A download with no published file, link, key or message: buyers
@@ -456,6 +471,8 @@ function checkSection(
     return {
       gate: { code: 'length-changed', newLength: lengthWords(card.minutes) },
     };
+  if (terms && onlyServiceChanged(confirmed, card))
+    return { gate: { code: 'service-changed' } };
   return sameProduct
     ? { gate: { code: 'price-changed', newPrice: priceWords(price) } }
     : { gate: { code: 'section-unconfirmed' } };
@@ -695,6 +712,7 @@ export function gateLine(
     case 'product-empty':
     case 'free-countries':
     case 'call-place':
+    case 'service-setup':
       // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');
     default:

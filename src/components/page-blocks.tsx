@@ -67,6 +67,7 @@ import {
   VideoTile,
   AudioPlayer,
   GitHubProfile,
+  ServiceCard,
   blockGridSize,
   customStyleSheet,
 } from '@levuche/ui';
@@ -93,8 +94,11 @@ import {
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_LENGTH_SHOWN,
   PRODUCT_PRICE_SHOWN,
+  PRODUCT_SERVICE_SHOWN,
 } from '@/lib/selling/products';
 import { lengthWords } from '@/lib/selling/calls';
+import { serviceCardProps } from '@/lib/selling/service-words';
+import { SERVICE_CARD, type ServiceTerms } from '@/lib/selling/services';
 import { livePresets, presetAmounts, TIP_JAR } from '@/lib/selling/tips';
 import type { PictureSize } from '@/lib/picture-sizes';
 import { sizedProps } from '@/lib/sized-pictures';
@@ -401,6 +405,8 @@ export interface SectionSale {
   choices?: string | null;
   /** A call's confirmed length in minutes (#369). */
   minutes?: number | null;
+  /** Custom work (#348): its confirmed packages, deposit and delivery. */
+  service?: ServiceTerms;
 }
 
 /**
@@ -507,6 +513,56 @@ function callCard(props: Record<string, unknown>, sale: SectionSale | null) {
   );
 }
 
+/**
+ * What a Service's ServiceCard takes as its `sell` (#348): like a Free
+ * download's, a stand-in, since the page never carries the item's ids. ui
+ * draws the link only for an item; the buy page reads the real one.
+ */
+const SERVICE_SELL = {
+  itemId: 'service',
+  variantId: 'service',
+  priceId: 'service',
+};
+
+/**
+ * A Service (#348): ui's ServiceCard with its packages, deposit and
+ * delivery time. On a live page, on sale: what the Put on sale press
+ * confirmed, and a plain link to its buy page. In the editor: the picked
+ * product's own, with "Not on sale yet" in place of the link.
+ */
+function serviceSection(
+  {
+    [PRODUCT_PRICE_SHOWN]: _shown,
+    [PRODUCT_CURRENCY_SHOWN]: picked,
+    [PRODUCT_SERVICE_SHOWN]: draft,
+    sell: _sell,
+    ...props
+  }: Record<string, unknown>,
+  sale: SectionSale | null
+) {
+  const terms = sale ? sale.service : (draft as ServiceTerms | undefined);
+  const currency = sale?.currency ?? (typeof picked === 'string' ? picked : '');
+  return (
+    <ServiceCard
+      {...(props as ComponentProps<typeof ServiceCard>)}
+      {...(terms && currency
+        ? serviceCardProps(terms, currency, BUYER_SELLING_WORDS.service.deposit)
+        : {})}
+      sell={SERVICE_SELL}
+      buyHref={sale?.buyHref}
+      {...(sale
+        ? {}
+        : {
+            sellState: 'unavailable' as const,
+            sellLabels: {
+              unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet,
+            },
+          })}
+      headingAs="p"
+    />
+  );
+}
+
 /** One ready block's section, as pageBlocks and the pop-ups draw it. */
 function drawReady(
   block: ReadyBlock,
@@ -525,6 +581,7 @@ function drawReady(
       sales && Object.hasOwn(sales, block.id) ? sales[block.id] : null;
     if (block.sells) return callCard(block.props, sale);
     if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
+    if (block.type === SERVICE_CARD) return serviceSection(block.props, sale);
     if (block.type === 'pack-row')
       return (
         <PackRow

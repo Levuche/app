@@ -89,6 +89,12 @@ const price: Schema = {
     minimum: integer,
     suggested: integer,
     maximum: integer,
+    // Part now, the rest when the seller asks (docs: Items, Deposits).
+    deposit: {
+      type: 'object',
+      required: ['percentBps'],
+      properties: { percentBps: integer },
+    },
     retired: { type: 'boolean', const: false },
   },
 };
@@ -176,6 +182,31 @@ export const item: Schema = {
       },
     },
     restricted: { type: 'boolean' },
+    // The seller's own questions, where the type takes them (#348). Guest
+    // checkout has no field for the answers.
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['slug', 'type'],
+        properties: {
+          slug: { type: 'string', pattern: '^[a-z][a-z0-9_-]*$' },
+          title: string,
+          type: string,
+          helpText: string,
+          required: { type: 'boolean' },
+          max: integer,
+          options: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['value', 'label'],
+              properties: { value: string, label: string },
+            },
+          },
+        },
+      },
+    },
     /** An item booked by time (#369): its hours, zone and rules. */
     booking: {
       type: 'object',

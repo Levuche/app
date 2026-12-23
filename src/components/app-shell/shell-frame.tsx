@@ -559,6 +559,7 @@ function Place({
       aria-current={here ? 'page' : undefined}
       aria-haspopup={isHelp && help ? 'dialog' : undefined}
       data-place={item.key}
+      onPointerEnter={isHelp ? () => help?.fetchGuides() : undefined}
       onClick={(event) => {
         if (
           !isHelp ||

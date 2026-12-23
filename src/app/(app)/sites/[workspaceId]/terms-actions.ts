@@ -41,7 +41,7 @@ async function agree(site: SiteAccess['site'], userId: string, form: FormData) {
         db,
         workspaceId,
         site,
-        draft: await siteStore(db, { workspaceId }).draft(site.id),
+        draft: () => siteStore(db, { workspaceId }).draft(site.id),
         sources: sellingSources({
           serverUrl: buildbase.serverUrl,
           sessionId: await currentSessionId(),

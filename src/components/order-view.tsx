@@ -21,6 +21,7 @@ import {
   type OrderView as Order,
   orderFilePath,
   orderInvoicePath,
+  orderWorkPath,
 } from '@/lib/selling/order';
 import {
   type CallNote,
@@ -29,11 +30,25 @@ import {
 } from '@/lib/selling/booking';
 import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, SLOT_FIELD, timesHref } from '@/lib/selling/times';
+import type { KeptAnswer } from '@/lib/selling/service-orders';
+import type {
+  ServiceOrder,
+  ServiceState,
+} from '@/lib/selling/service-progress';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { countryName } from '@/lib/stats-words';
 
 const WORDS = BUYER_SELLING_WORDS.order;
+
+/** The order's number and where its receipt went. */
+const receiptLine = (order: Order) =>
+  order.email
+    ? (order.standing === 'part-paid' ? SERVICE.receiptLater : WORDS.paid.line)(
+        shortNumber(order.id),
+        order.email
+      )
+    : undefined;
 
 /** The words a standing puts in place of thanks and the receipt line. */
 function standingWords(order: Order): { title?: string; line?: string } {
@@ -61,11 +76,7 @@ function standingWords(order: Order): { title?: string; line?: string } {
         line: order.shipped ? WORDS.shipped.disputed : WORDS.disputed.body,
       };
     default:
-      return {
-        line: order.email
-          ? WORDS.paid.line(shortNumber(order.id), order.email)
-          : undefined,
-      };
+      return { line: receiptLine(order) };
   }
 }
 
@@ -270,6 +281,62 @@ function ChangeView({
 export type CallChangeView =
   { kind: 'cancel' } | { kind: 'move'; times: CallView | null; tooSoon?: true };
 
+/** Custom work (#395), as the Worker read it for this order. */
+export interface OrderService {
+  state: ServiceState;
+  order: ServiceOrder;
+  answers: readonly KeptAnswer[];
+}
+
+const SERVICE = BUYER_SELLING_WORDS.service.order;
+
+/** A due day as a buyer reads it: in UTC, as the page has no script. */
+const dueDay = (at: string | null) =>
+  at
+    ? new Intl.DateTimeFormat('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(at))
+    : '';
+
+/** What ui's OrderSummary takes for custom work: state, words, delivery. */
+function serviceParts(
+  { state, order, answers }: OrderService,
+  link: OrderLink,
+  orderPath: string
+) {
+  const day = dueDay(order.dueAt);
+  const delivered = state === 'delivered';
+  return {
+    state,
+    answers: answers.map((one) => ({ label: one.question, value: one.answer })),
+    note: (delivered ? order.deliveryNote : order.startNote) ?? undefined,
+    downloads:
+      delivered && order.file
+        ? [{ name: order.file.name, href: orderWorkPath(orderPath, link) }]
+        : [],
+    deliveries:
+      delivered && order.deliveryLink
+        ? [
+            {
+              kind: 'link' as const,
+              title: SERVICE.yourLink,
+              href: order.deliveryLink,
+            },
+          ]
+        : [],
+    detailLabels: day
+      ? {
+          requestedHint: SERVICE.requested(day),
+          inProgressHint: SERVICE.inProgress(day),
+          lateHint: SERVICE.late(day),
+        }
+      : undefined,
+  };
+}
+
 /** A plain page that says why there's no order to show. */
 function Said({
   title,
@@ -321,6 +388,7 @@ export function OrderView({
   orderPath,
   consent = false,
   fileNote,
+  service,
   zone,
   change,
   callNote,
@@ -338,6 +406,8 @@ export function OrderView({
   consent?: boolean;
   /** A download that wasn't given, said above the order (#357). */
   fileNote?: FileNote;
+  /** Custom work (#395): how it's going, the answers and the delivery. */
+  service?: OrderService | null;
   /** A call (#371): the zone to show its time in. */
   zone?: string;
   /** Its cancel or move page, in place of the order. */
@@ -398,6 +468,19 @@ export function OrderView({
         : order.notes;
     const paid = order.standing !== 'confirming';
     const tip = order.typeKey === TIP_TYPE;
+    const work = service ? serviceParts(service, link, orderPath) : null;
+    const declined = service?.state === 'refunded' && service.order.declinedAt;
+    const cur = order.total.currency;
+    const parts = order.standing === 'part-paid' ? order.parts : null;
+    const left = parts
+      ? formatPrice({ amount: parts.left, currency: cur })
+      : '';
+    // A refund in part or a dispute has no state of its own beside how the
+    // work is going, so it's said above it.
+    const aside =
+      work && work.state !== 'refunded' && said.title && said.line
+        ? { title: said.title, line: said.line }
+        : null;
     // A tip's thank-you is headed with who it's from, unless the message
     // has a title of its own: the item's name, which a message with no
     // title of its own carries, is already the order's heading above it.
@@ -412,6 +495,18 @@ export function OrderView({
             {WORDS.file[fileNote]}
           </SiteText>
         ) : null}
+        {aside ? (
+          <SiteText data-order-aside={order.standing}>
+            <strong>{aside.title}.</strong> {aside.line}
+          </SiteText>
+        ) : null}
+        {parts?.payNow ? (
+          <SiteText data-order-rest="refused">
+            {SERVICE.refused(
+              formatPrice({ amount: parts.payNow.amount, currency: cur })
+            )}
+          </SiteText>
+        ) : null}
         {callNote ? (
           <SiteText role="alert" data-order-call-note={callNote}>
             {WORDS.call.note[callNote](order.seller)}
@@ -423,7 +518,12 @@ export function OrderView({
             // A free claim (#365) reads "Free", never "$0.00".
             order.total.amount === 0
               ? BUYER_SELLING_WORDS.price.free
-              : formatPrice(order.total)
+              : parts
+                ? SERVICE.paidOf(
+                    formatPrice({ amount: parts.paid, currency: cur }),
+                    formatPrice(order.total)
+                  )
+                : formatPrice(order.total)
           }
           seller={order.seller}
           state={
@@ -433,13 +533,32 @@ export function OrderView({
                 ? order.standing === 'refunded'
                   ? 'refunded'
                   : 'cancelled'
-                : 'paid'
+                : (work?.state ?? 'paid')
           }
           booking={booking}
-          downloads={order.files.map((file) => ({
-            name: file.name,
-            href: orderFilePath(orderPath, link, file),
-          }))}
+          downloads={[
+            ...(work?.downloads ?? []),
+            ...order.files.map((file) => ({
+              name: file.name,
+              href: orderFilePath(orderPath, link, file),
+            })),
+          ]}
+          deliveries={work?.deliveries}
+          answers={work?.answers.length ? work.answers : undefined}
+          note={work?.note}
+          balance={
+            parts?.payNow
+              ? {
+                  amount: formatPrice({
+                    amount: parts.payNow.amount,
+                    currency: cur,
+                  }),
+                  action: `${orderPath}/pay`,
+                  fields: { order: link.orderId, token: link.token },
+                }
+              : undefined
+          }
+          detailLabels={work?.detailLabels}
           consentLine={consent ? WORDS.paid.waiverGiven : undefined}
           {...shippedParts(order)}
           backHref={home}
@@ -460,10 +579,26 @@ export function OrderView({
             cancelled: WORDS.call.cancelled.title,
             cancelledHint: WORDS.call.cancelled.body(order.seller),
             download: `${WORDS.paid.download} {name}`,
-            receipt: said.line ?? '',
+            receipt: (aside ? receiptLine(order) : said.line) ?? '',
+            ...(declined
+              ? {
+                  refunded: SERVICE.declined.title(order.seller),
+                  refundedHint: SERVICE.declined.body,
+                }
+              : {}),
             back: BUYER_SELLING_WORDS.backToPage,
           }}
         />
+        {parts && !parts.payNow && parts.left ? (
+          <SiteText data-order-rest="later">
+            {SERVICE.left(left, order.seller)}
+          </SiteText>
+        ) : null}
+        {declined && service.order.declineNote ? (
+          <SiteText className="whitespace-pre-line" data-order-decline-note>
+            {service.order.declineNote}
+          </SiteText>
+        ) : null}
         {paid && notes.length ? (
           // Links and messages the order gives (ui#160 will draw every kind).
           <ul

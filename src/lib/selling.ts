@@ -21,6 +21,7 @@ import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
 import { callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
+import { readService, SERVICE_TYPE } from './selling/services.ts';
 import {
   isShipped,
   readItemShipping,
@@ -176,6 +177,7 @@ export function readItem(body: unknown): LiveItem | null {
           (code): code is string => typeof code === 'string'
         )
       : [],
+    ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     ...(isShipped(body.typeKey) ? { ships: readItemShipping(body) } : {}),
     // A call's times (#369), for its length, zone and rules.
     ...(callOf(body) ? { call: callOf(body) } : {}),
@@ -245,7 +247,12 @@ export function readContents(
       url: typeof one.url === 'string' ? one.url : undefined,
       text: typeof one.text === 'string' ? one.text : undefined,
     }));
+  // Custom work (#348) is the seller's own step after paying: only a
+  // `manual` benefit gives the order something to mark Started and
+  // Delivered.
+  const service = body.typeKey === SERVICE_TYPE;
   const gives = (one: SellerBenefit) => {
+    if (service) return one.kind === 'manual';
     if (one.kind === 'file')
       return one.seriesId !== undefined && published.has(one.seriesId);
     if (one.kind === 'link') return Boolean(one.url?.trim());
@@ -757,9 +764,9 @@ async function readContext(
       ...(skipped
         ? { terms: true, refund: true, privacy: true }
         : sellingPolicies(load.legal, load.policies)),
-      ...(ships
-        ? { shipping: skipped || hasShippingPolicy(load.policies) }
-        : {}),
+      // Never skipped: the buy page itself shows it, and takes no order for
+      // something shipped without one (sites/src/buy.ts).
+      ...(ships ? { shipping: hasShippingPolicy(load.policies) } : {}),
     },
     ...(ships ? { shipping } : {}),
     // Never skipped: buyers always need a way to reach the seller.
@@ -771,8 +778,11 @@ export interface TermsChangeLoad {
   db: D1Database;
   workspaceId: string;
   site: { id: string; liveVersion: number | null };
-  /** The draft, to name each live section as the editor does. */
-  draft: DraftLike | null;
+  /**
+   * Reads the draft, to name each live section as the editor does. Asked
+   * only when there is something to agree to.
+   */
+  draft: () => Promise<DraftLike | null>;
   sources: Pick<SellingSources, 'feeRule' | 'termsVersions'>;
   /** The deploy's settings: STRIPE_FEE_ESTIMATE. */
   env: Readonly<Record<string, string | undefined>>;
@@ -801,7 +811,8 @@ export async function loadTermsChange(
   // Nothing to agree to: stop before asking Buildbase anything.
   if (!termsChangeCard({ ...asked, live: null, estimate: null, sales: [] }))
     return null;
-  const [pinned, live] = await Promise.all([
+  const [draft, pinned, live] = await Promise.all([
+    load.draft(),
     site.liveVersion === null
       ? []
       : records.pinnedSales(site.id, site.liveVersion),
@@ -819,7 +830,7 @@ export async function loadTermsChange(
       }),
   ]);
   const types = new Map(
-    (load.draft?.pages ?? []).flatMap((page) =>
+    (draft?.pages ?? []).flatMap((page) =>
       page.blocks.map((block) => [block.id, block.type] as const)
     )
   );
