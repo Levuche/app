@@ -160,7 +160,7 @@ export function ShareLookSettings({
             className="text-lv-text-2 text-app-small m-0"
           >
             Shown with your link and in search results. Left empty, it’s your
-            name.
+            name, with your tagline after it in search results.
           </p>
         </div>
         <div className="flex flex-col gap-1.5">

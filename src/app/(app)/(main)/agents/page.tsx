@@ -20,8 +20,11 @@ import {
   TablePagination,
   TableRow,
 } from '@/components/data-table';
+import { GuestFirst } from '@/components/guest-first';
 import { requireUser } from '@/lib/buildbase';
 import { agentsOn } from '@/lib/buildbase-config';
+import { GUEST_WORDS, isGuest } from '@/lib/guest';
+import { guestSaveHref } from '@/lib/guest-save-href';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { policyDay } from '@/lib/policies';
 import { database, listSites } from '@/lib/sites';
@@ -45,11 +48,24 @@ const PER_PAGE = 10;
  * The creator's AI agents (docs/AGENTS.md): what agents may do without
  * asking, one choice per group, and what agents asked for and did lately.
  * The agents themselves are listed, and disconnected, in Buildbase's own
- * screen, opened from here.
+ * screen, opened from here. A guest can't connect one (`isGuestGrant`), so
+ * they see only that saving their page comes first (#1264).
  */
 export default async function AgentsPage({ searchParams }: Props) {
   if (!agentsOn) notFound();
   const user = await requireUser();
+  if (isGuest(user))
+    return (
+      <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 p-4 md:p-6">
+        <ScreenHeader title="AI agents">
+          <p className="text-lv-text-2 m-0 basis-full md:basis-auto">
+            An agent you connect, like Claude or ChatGPT, can build your page’s
+            draft whenever you ask.
+          </p>
+        </ScreenHeader>
+        <GuestFirst words={GUEST_WORDS.agents} href={await guestSaveHref()} />
+      </main>
+    );
   const store = agentRequests(await database());
   const [settings, recent, sites] = await Promise.all([
     store.settings(user.id),

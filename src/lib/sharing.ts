@@ -187,6 +187,27 @@ export function shareText(page: SharedPage, handle: string) {
 }
 
 /**
+ * The home page's title in a browser's tab and in search results (#682):
+ * the creator's own, or else their name and what they do ("Nova Lane:
+ * Designer, teacher and maker"), since a name alone tells a searcher
+ * nothing. A long tagline is cut at a word. The sharing card keeps the name
+ * (`shareText`), as its description is the tagline already.
+ */
+export function searchTitle(page: SharedPage, handle: string): string {
+  const { title } = shareText(page, handle);
+  const { name, tagline } = profile(page);
+  const line = tagline?.replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  if (text(page.shareTitle) || !name || !line) return title;
+  const whole = `${name}: ${line}`;
+  if (whole.length <= MAX_SHARE_TITLE) return whole;
+  const cut = whole.slice(0, MAX_SHARE_TITLE);
+  const at = cut.lastIndexOf(' ');
+  // Not even one word of it fits.
+  if (at <= name.length + 1) return name;
+  return `${cut.slice(0, at).replace(/[\s,;:–—-]+$/, '')}…`;
+}
+
+/**
  * The creator's own sharing look (C17), site-wide and part of the draft:
  *
  * - picture: shown when the site's link is shared, in place of the one

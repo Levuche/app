@@ -11,23 +11,23 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                           |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                              |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                              |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                           |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts` (`structured-data.test.ts`)                                         |
-| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                     |
-| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`) |
-| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                     |
-| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`             |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                              |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                   |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                           |
+| File                                  | Role                                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                                   |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                                              |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                                                 |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                                                 |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                                              |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts`, `mapPlaces` (`structured-data.test.ts`); Map card hours in `opening-hours.ts` (#1000) |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                                        |
+| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`)                    |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                                        |
+| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`                                |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                                   |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                                                 |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                                   |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                                      |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                                              |
 
 ## Request → page
 

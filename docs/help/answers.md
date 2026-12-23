@@ -5,7 +5,8 @@ Only your page's owner and admins can see answers.
 
 ## Where answers come from
 
-Every **Form**, **Contact form** and **Newsletter sign-up** on your live page
+Every [Form](https://levuche.com/components/form-section), [Contact form](https://levuche.com/components/contact-form) and
+[Newsletter sign-up](https://levuche.com/components/newsletter-band) on your live page
 keeps what visitors send on your page's **Answers** tab. The page's owner
 and admins also get each one by email, and a Form can send each answer to
 a webhook too ([Editing your page](editing.md)).
@@ -40,10 +41,30 @@ Choose **Download CSV** to get every answer as a spreadsheet file. When
 you've searched or picked a section or days, the button says **Download
 these as CSV** and the file holds just those, on every page of the list.
 
-The file has a row for each answer: when it was sent (in UTC), its section,
-the page it came from, then a column for each question. Newsletter sign-ups
-and contact forms share one **Email** column, so you can import the file
-into your newsletter tool.
+The file has a row for each answer: when it was sent, its section, the page
+it came from, then a column for each question.
+
+The screen shows times in your own time zone. The file gives them in UTC,
+the same for everyone who opens it, so a time can look some hours off and
+an answer sent late at night can fall on another day.
+
+## Put sign-ups in your newsletter tool
+
+Newsletter sign-ups and contact forms share one **Email** column, so tools
+such as Mailchimp and Kit can read the file.
+
+1. Under **Section and days**, choose your newsletter section, so the file
+   holds only people who asked for your newsletter.
+2. Choose **Download these as CSV**.
+3. In your newsletter tool, open its contacts or subscribers and look for
+   **Import**. Choose the file.
+4. When it asks which column is which, match **Email** to the email address.
+
+Import only people who signed up for your newsletter. Someone who used your
+contact form asked you a question, not for emails.
+
+To send each new answer on by itself instead, give a Form a webhook in
+[Editing your page](editing.md).
 
 ## Delete answers
 

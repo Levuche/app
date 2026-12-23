@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  agentBuyNeedsEmail,
+  agentRequestNeedsEmail,
   buyNeedsEmail,
   codeDigits,
   upgradeRefusalLine,
@@ -46,8 +46,10 @@ test('a guest’s buy always stops for an email', () => {
 });
 
 test("a guest confirming an agent's buy gives an email first", () => {
-  assert.equal(agentBuyNeedsEmail('billing', { guest: true }), true);
-  assert.equal(agentBuyNeedsEmail('billing', { guest: false }), false);
-  assert.equal(agentBuyNeedsEmail('live', { guest: true }), false);
-  assert.equal(agentBuyNeedsEmail(undefined, { guest: true }), false);
+  assert.equal(agentRequestNeedsEmail('billing', { guest: true }), true);
+  assert.equal(agentRequestNeedsEmail('billing', { guest: false }), false);
+  assert.equal(agentRequestNeedsEmail('team', { guest: true }), true);
+  assert.equal(agentRequestNeedsEmail('team', { guest: false }), false);
+  assert.equal(agentRequestNeedsEmail('live', { guest: true }), false);
+  assert.equal(agentRequestNeedsEmail(undefined, { guest: true }), false);
 });

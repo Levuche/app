@@ -94,10 +94,11 @@ export function buyNeedsEmail(access: { guest: boolean }): boolean {
  * Whether confirming an agent's request stops for an email (#1108): a
  * buy (the `billing` group) confirmed by a guest goes to the email step
  * first, as the Buy button does, so no checkout opens without an address.
+ * So does anything about the team (`team`, #1273): a guest invites nobody.
  */
-export function agentBuyNeedsEmail(
+export function agentRequestNeedsEmail(
   group: string | null | undefined,
   access: { guest: boolean }
 ): boolean {
-  return group === 'billing' && buyNeedsEmail(access);
+  return (group === 'billing' || group === 'team') && buyNeedsEmail(access);
 }
