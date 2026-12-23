@@ -25,8 +25,11 @@ import { IconButton } from './icon-button';
  *   product, #1035): it comes in from the end of the screen, up to 44rem
  *   wide, and the whole screen on a phone.
  */
+// The top layer already puts an open dialog over everything; the z-index
+// says so too, for anything that ranks by it (the accessibility check's
+// target size, against the phone's fixed tab bar).
 const surface =
-  'font-app bg-lv-surface text-lv-text border-lv-line text-app-body border shadow-app-lg backdrop:bg-lv-overlay p-0 overscroll-contain';
+  'z-[var(--lv-z-dialog)] font-app bg-lv-surface text-lv-text border-lv-line text-app-body border shadow-app-lg backdrop:bg-lv-overlay p-0 overscroll-contain';
 
 // Open: 240 ms on the sheet's own curve; closing is quicker (180 ms).
 const motion =

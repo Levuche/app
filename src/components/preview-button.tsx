@@ -3,9 +3,9 @@ import { EyeIcon } from './app-icons';
 import { Tip } from './app-ui/tooltip';
 
 /**
- * Preview: opens the draft as visitors would see it, in a new tab, turning
- * its private preview link on first when it's off (sites/[workspaceId]/
- * preview/route.ts). A plain form, so it works before the page's script
+ * Preview: opens the draft as visitors would see it, in a new tab, at its
+ * preview link, making one for a day when none is working
+ * (sites/[workspaceId]/preview/route.ts). A plain form, so it works before the page's script
  * has loaded and never asks for payment. Show it only to someone who may
  * publish the page, and never on a showcase.
  */

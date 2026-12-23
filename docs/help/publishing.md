@@ -23,8 +23,14 @@ it (see [Working as a team](team.md)).
 
 ![The Publish screen, with Your draft, the note My first page and the Publish button](pictures/publishing-publish.png)
 
-On a wide screen, **Your page** beside it shows your draft as it looks on a
-phone, so you see what you're about to put live.
+Beside it (under it on a smaller screen), **Before and after** shows the
+page visitors see now on the left and your draft on the right, so you see
+what you're about to put live. Scroll either one and the other keeps up.
+Choose **Phone**, **Tablet** or **Computer** to see them at that size. On a
+phone there's room for one: switch between **Before** and **After**. Before
+your first publish there's nothing live, so **Your page** shows your draft
+alone. **Earlier versions** opens the
+[Preview screen](versions.md#look-at-a-version).
 
 6. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
    new version, with your link to copy or share.

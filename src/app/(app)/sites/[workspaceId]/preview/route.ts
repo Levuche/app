@@ -1,10 +1,11 @@
-// Preview: opens the draft at its private preview link, turning the link
-// on first when it's off, in one press from the editor or Publish
-// (preview-button.tsx). Whoever may publish the page may do it, as they
-// may turn the link on in Settings; a showcase has no such link. A form
+// Preview: opens the draft at its preview link on the sites Worker
+// (src/lib/preview-link.ts), making one for a day first when none is
+// working, in one press from the editor or Publish (preview-button.tsx). Whoever may publish the page may do it, as they
+// may make a link in Settings; a showcase has no such link. A form
 // post from this app only, so another site can't turn a link on.
 import { refuseCrossSiteFormPost } from '@/lib/same-origin';
 import { siteStore } from '@/lib/db';
+import { previewAddress } from '@/lib/preview-link';
 import { database, getSite } from '@/lib/sites';
 
 export const dynamic = 'force-dynamic';
@@ -18,18 +19,18 @@ export async function POST(
   const refused = refuseCrossSiteFormPost(request);
   if (refused) return refused;
   const { workspaceId } = await params;
-  const { site, allows } = await getSite(workspaceId);
+  const { site, allows, userId } = await getSite(workspaceId);
   const back = new URL(`/sites/${workspaceId}/edit`, request.url);
   if (!allows('publish') || site.showcaseFor)
     return Response.redirect(back, 303);
   const store = siteStore(await database(), { workspaceId });
-  const token = await store.openPreview(site.id);
-  if (!token) return Response.redirect(back, 303);
+  const link = await store.openPreview(site.id, userId);
+  if (!link) return Response.redirect(back, 303);
   return new Response(null, {
     status: 303,
     headers: {
       ...headers,
-      Location: new URL(`/draft/${token}`, request.url).toString(),
+      Location: previewAddress(site.handle, link.code),
     },
   });
 }

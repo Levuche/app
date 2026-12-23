@@ -1,5 +1,7 @@
 'use server';
 
+import { isPreviewDays, type PreviewDays } from '@/lib/preview-link';
+import { viewPath } from '@/lib/page-view';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
@@ -58,13 +60,16 @@ const PUBLISH = { workspace: fromForm, refused: refusedByThrowing };
 function done(
   workspaceId: string,
   outcome: string,
-  from: 'publish' | 'versions' = 'publish'
+  from: 'publish' | 'versions' | { view: number } = 'publish'
 ): never {
   revalidatePath(`/sites/${workspaceId}`, 'layout');
   redirect(
     from === 'publish'
       ? `/sites/${workspaceId}/publish?done=${outcome}`
-      : `/sites/${workspaceId}/settings?open=versions&done=${outcome}#versions`
+      : from === 'versions'
+        ? `/sites/${workspaceId}/settings?open=versions&done=${outcome}#versions`
+        : // Back on the Preview screen, at the version it was pressed on.
+          `${viewPath(workspaceId, from.view)}&done=${outcome}`
   );
 }
 
@@ -274,10 +279,15 @@ export const rollbackSite = siteAction(
     if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
     if (!paid) done(workspaceId, 'needs-buying');
     const number = Number(form.get('number'));
+    // Pressed on the Preview screen (page-view.ts), the answer shows there.
+    const from =
+      form.get('from') === 'view' && Number.isInteger(number) && number > 0
+        ? { view: number }
+        : 'versions';
     const version = Number.isInteger(number)
       ? await store.versionSnapshot(site.id, number)
       : null;
-    if (!version) done(workspaceId, 'not-changed', 'versions');
+    if (!version) done(workspaceId, 'not-changed', from);
     if (needsSellingCheck(version)) {
       const db = await database();
       const { check } = await loadSellingContext({
@@ -297,24 +307,34 @@ export const rollbackSite = siteAction(
         }),
       });
       if (check.state === 'cant-check')
-        done(workspaceId, 'rollback-cant-check', 'versions');
-      if (sellingRefusal(check)) done(workspaceId, 'rollback-held', 'versions');
+        done(workspaceId, 'rollback-cant-check', from);
+      if (sellingRefusal(check)) done(workspaceId, 'rollback-held', from);
     }
     const changed = await store.rollback(site.id, number);
-    done(workspaceId, changed ? `live-${number}` : 'not-changed', 'versions');
+    done(workspaceId, changed ? `live-${number}` : 'not-changed', from);
   }
 );
 
-/** Turns the private preview link on, with a new address, or off. */
+/**
+ * Makes a new preview link for a day or a week (the one before ends), or
+ * ends the link now, an old /draft link with it.
+ */
 export const setPreviewLink = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, store } = await publishing(access, form);
-    const on = form.get('on') === 'true';
+    const { workspaceId, site, store, user } = await publishing(access, form);
+    if (form.get('do') === 'end') {
+      await store.endPreviewLink(site.id);
+      done(workspaceId, 'preview-off', 'versions');
+    }
     // A showcase (#565) is seen only at its share links, with its banner.
-    if (on && site.showcaseFor) done(workspaceId, 'showcase', 'versions');
-    await store.setPreview(site.id, on);
-    done(workspaceId, on ? 'preview-on' : 'preview-off', 'versions');
+    if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
+    const days = form.get('days');
+    await store.makePreviewLink(site.id, {
+      days: isPreviewDays(days) ? (Number(days) as PreviewDays) : 1,
+      by: user.id,
+    });
+    done(workspaceId, 'preview-on', 'versions');
   }
 );

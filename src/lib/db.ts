@@ -22,6 +22,12 @@ import {
   unkeptPictures,
 } from './kept-copies.ts';
 import { UI_VERSION } from './ui-version.ts';
+import {
+  DAY_MS,
+  newPreviewCode,
+  type PreviewDays,
+  type PreviewLink,
+} from './preview-link.ts';
 import { sellingRecords } from './selling/records.ts';
 import type { StarterBlock } from './starter';
 
@@ -334,11 +340,49 @@ const NEWEST_PUBLISHED = `(SELECT pv.id FROM policy_versions pv
 /** Sites a version can be published to or made live on. */
 const PUBLISHABLE = "('unpublished', 'live', 'offline')";
 
-/** A new preview token: 32 random bytes, as letters and digits. */
-const newToken = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('');
-};
+/**
+ * Ends a site's preview links and its old /draft link, kept to its
+ * workspace: a link's end moves to `at`. The second statement changes the
+ * workspace's site row even with no link to end, so it says whether the
+ * site was theirs.
+ */
+const endPreviews = (
+  db: D1Database,
+  workspaceId: string,
+  siteId: string,
+  at: string
+) => [
+  db
+    .prepare(
+      `UPDATE preview_links SET ends_at = ?3
+       WHERE site_id = ?2 AND workspace_id = ?1 AND ends_at > ?3`
+    )
+    .bind(workspaceId, siteId, at),
+  db
+    .prepare(
+      `UPDATE sites SET preview_token = NULL, preview_token_ends_at = NULL
+       WHERE id = ?2 AND workspace_id = ?1`
+    )
+    .bind(workspaceId, siteId),
+];
+
+/**
+ * Ends every preview link of a site, whichever workspace made it: for a
+ * page that becomes a showcase (showcase-store.ts).
+ */
+export async function endPreviewLinks(
+  db: D1Database,
+  siteId: string,
+  now = new Date()
+) {
+  const at = now.toISOString();
+  await db
+    .prepare(
+      'UPDATE preview_links SET ends_at = ?2 WHERE site_id = ?1 AND ends_at > ?2'
+    )
+    .bind(siteId, at)
+    .run();
+}
 
 /** Reads a site's draft: every page not removed, its blocks and layouts. */
 export async function readDraft(
@@ -1502,6 +1546,47 @@ export function siteStore(
     },
 
     /**
+     * What the Preview screen shows (src/lib/page-view.ts): the draft, the
+     * live version, or version `shown` when it's one that keeps its
+     * pictures (KEPT_VERSIONS, #1201), as it would go live again. `none`
+     * when nothing is live yet or there's no such version, `too-old` for a
+     * version whose pictures are cleared. Null for another's site.
+     */
+    async shown(
+      siteId: string,
+      shown: 'draft' | 'live' | number
+    ): Promise<
+      | null
+      | { kind: 'none' | 'too-old' }
+      | { kind: 'shown'; snapshot: SiteSnapshot; version: number | null }
+    > {
+      const site = await get(siteId);
+      if (!site || site.status === 'deleted') return null;
+      if (shown === 'draft') {
+        const snapshot = await readDraft(db, siteId);
+        return snapshot
+          ? { kind: 'shown', snapshot, version: null }
+          : { kind: 'none' };
+      }
+      const number = shown === 'live' ? site.liveVersion : shown;
+      if (number === null) return { kind: 'none' };
+      const row = await db
+        .prepare(
+          `SELECT v.snapshot, ${KEPT_VERSION_SQL} AS kept FROM versions v
+           WHERE v.site_id = ?1 AND v.number = ?2`
+        )
+        .bind(siteId, number)
+        .first<{ snapshot: string; kept: number }>();
+      if (!row) return { kind: 'none' };
+      if (!row.kept) return { kind: 'too-old' };
+      return {
+        kind: 'shown',
+        snapshot: JSON.parse(row.snapshot) as SiteSnapshot,
+        version: number,
+      };
+    },
+
+    /**
      * Makes an older (or newer) version the live one. The draft stays as it
      * is. False when there's no such version, it is too old to keep its
      * pictures (KEPT_VERSIONS, #1201), or the site can't change.
@@ -1808,51 +1893,101 @@ export function siteStore(
       }
     },
 
-    /** The site's private preview token, or null while the link is off. */
-    async previewToken(siteId: string) {
-      const row = await db
+    /**
+     * The site's preview link that's working now (sites/src/preview.ts), or
+     * null: none was made, it ended, or the site is another workspace's.
+     */
+    async previewLink(
+      siteId: string,
+      now = new Date()
+    ): Promise<PreviewLink | null> {
+      return db
         .prepare(
-          'SELECT preview_token AS token FROM sites WHERE id = ?2 AND workspace_id = ?1'
+          `SELECT l.code, l.made_at AS madeAt, l.ends_at AS endsAt
+           FROM preview_links l JOIN sites s ON s.id = l.site_id
+           WHERE l.site_id = ?2 AND s.workspace_id = ?1
+           AND l.workspace_id = ?1 AND l.ends_at > ?3
+           ORDER BY l.ends_at DESC LIMIT 1`
         )
-        .bind(workspaceId, siteId)
-        .first<{ token: string | null }>();
-      return row?.token ?? null;
+        .bind(workspaceId, siteId, now.toISOString())
+        .first<PreviewLink>();
     },
 
     /**
-     * The private preview link's token, turning the link on first when
-     * it’s off (the Preview button): a link already on keeps its address, so
-     * pressing Preview again never ends a link already shared. Null for a
-     * showcase (#565), whose link stays off, or another workspace's site.
+     * A new preview link, working for `days` (PREVIEW_DAYS): a new code,
+     * and the one before ends at once, as does an old private link at the
+     * app's /draft address. Null for a showcase (#565), which is seen only
+     * at its share links, or another workspace's site.
      */
-    async openPreview(siteId: string): Promise<string | null> {
-      const row = await db
-        .prepare(
-          `UPDATE sites SET preview_token = coalesce(preview_token, ?3)
-           WHERE id = ?2 AND workspace_id = ?1 AND showcase_for IS NULL
-           RETURNING preview_token AS token`
-        )
-        .bind(workspaceId, siteId, newToken())
-        .first<{ token: string }>();
-      return row?.token ?? null;
+    async makePreviewLink(
+      siteId: string,
+      {
+        days,
+        by,
+        now = new Date(),
+      }: { days: PreviewDays; by: string; now?: Date }
+    ): Promise<PreviewLink | null> {
+      const code = newPreviewCode();
+      const madeAt = now.toISOString();
+      const endsAt = new Date(now.getTime() + days * DAY_MS).toISOString();
+      const [, , made] = await db.batch([
+        ...endPreviews(db, workspaceId, siteId, madeAt),
+        db
+          .prepare(
+            `INSERT INTO preview_links
+             (code, site_id, workspace_id, made_by, made_at, ends_at)
+             SELECT ?3, id, workspace_id, ?4, ?5, ?6 FROM sites
+             WHERE id = ?2 AND workspace_id = ?1 AND showcase_for IS NULL`
+          )
+          .bind(workspaceId, siteId, code, by, madeAt, endsAt),
+      ]);
+      return made.meta.changes > 0 ? { code, madeAt, endsAt } : null;
     },
 
     /**
-     * Turns the private preview link on (with a new token, so an old link
-     * stays dead) or off. Answers the new token, or null.
+     * The preview link working now, or a new one for a day when there's
+     * none (the Preview button): pressing Preview again never ends a link
+     * already shared. Null where makePreviewLink refuses.
      */
-    async setPreview(siteId: string, on: boolean) {
-      const token = on ? newToken() : null;
-      // A showcase (#565) shows only at its share links, with its banner:
-      // its preview link stays off.
-      const { meta } = await db
+    async openPreview(
+      siteId: string,
+      by: string,
+      now = new Date()
+    ): Promise<PreviewLink | null> {
+      return (
+        (await this.previewLink(siteId, now)) ??
+        this.makePreviewLink(siteId, { days: 1, by, now })
+      );
+    },
+
+    /**
+     * Ends the preview link now, and an old private link at /draft with
+     * it. False for another workspace's site.
+     */
+    async endPreviewLink(siteId: string, now = new Date()) {
+      const [, site] = await db.batch(
+        endPreviews(db, workspaceId, siteId, now.toISOString())
+      );
+      return site.meta.changes > 0;
+    },
+
+    /**
+     * An old private link at the app's /draft/<token> that still works,
+     * for the notice in Settings: it ends 7 days after preview links came
+     * (migration 0061). Null once it's ended or off.
+     */
+    async oldPreviewLink(
+      siteId: string,
+      now = new Date()
+    ): Promise<{ token: string; endsAt: string } | null> {
+      return db
         .prepare(
-          `UPDATE sites SET preview_token = ?3 WHERE id = ?2 AND workspace_id = ?1
-           AND (?3 IS NULL OR showcase_for IS NULL)`
+          `SELECT preview_token AS token, preview_token_ends_at AS endsAt
+           FROM sites WHERE id = ?2 AND workspace_id = ?1
+           AND preview_token IS NOT NULL AND preview_token_ends_at > ?3`
         )
-        .bind(workspaceId, siteId, token)
-        .run();
-      return meta.changes > 0 ? token : null;
+        .bind(workspaceId, siteId, now.toISOString())
+        .first<{ token: string; endsAt: string }>();
     },
 
     /**
@@ -2488,11 +2623,13 @@ export async function takenHandles(
  * The draft behind a private preview link, for /draft/<token>, which
  * anyone with the link can open. Like takenHandles, this one read isn't kept
  * to one workspace: the token is the key. Null for an unknown token and
- * for a site that's paused or deleted.
+ * for a site that's paused or deleted. Since preview links (migration
+ * 0061) no new token is made, and one already shared ends 7 days after.
  */
 export async function draftByPreviewToken(
   db: D1Database,
-  token: string
+  token: string,
+  now = new Date()
 ): Promise<{ siteId: string; handle: string; draft: SiteSnapshot } | null> {
   if (!/^[0-9a-z]{64}$/.test(token)) return null;
   const site = await db
@@ -2500,11 +2637,63 @@ export async function draftByPreviewToken(
       `SELECT s.id, h.handle FROM sites s
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
        WHERE s.preview_token = ?1 AND s.status NOT IN ('paused', 'deleted')
-       AND s.showcase_for IS NULL`
+       AND s.showcase_for IS NULL AND s.preview_token_ends_at > ?2`
     )
-    .bind(token)
+    .bind(token, now.toISOString())
     .first<{ id: string; handle: string }>();
   if (!site) return null;
   const draft = await readDraft(db, site.id);
   return draft && { siteId: site.id, handle: site.handle, draft };
+}
+
+/** What a preview link's address shows (sites/src/preview.ts). */
+export type PreviewFound =
+  | {
+      kind: 'open';
+      siteId: string;
+      handle: string;
+      endsAt: string;
+      draft: SiteSnapshot;
+    }
+  /** It was made, and has ended; or its page is paused, deleted, a
+   * showcase or in another workspace now. Nothing of the page is shown. */
+  | { kind: 'ended' };
+
+/**
+ * The draft behind a preview link, for anyone with it. Like
+ * draftByPreviewToken, not kept to one workspace: the code is the key, and
+ * the handle in the address must be the page's own. Null for a code never
+ * made for this handle, which shows as an address with no page.
+ */
+export async function previewByCode(
+  db: D1Database,
+  handle: string,
+  code: string,
+  now = new Date()
+): Promise<PreviewFound | null> {
+  if (!/^[0-9a-z]{32}$/.test(code)) return null;
+  const row = await db
+    .prepare(
+      `SELECT s.id, h.handle, l.ends_at AS endsAt,
+       (l.ends_at > ?3 AND l.workspace_id = s.workspace_id
+        AND s.status NOT IN ('paused', 'deleted')
+        AND s.showcase_for IS NULL) AS open
+       FROM preview_links l
+       JOIN sites s ON s.id = l.site_id
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE l.code = ?1 AND h.handle = ?2`
+    )
+    .bind(code, handle, now.toISOString())
+    .first<{ id: string; handle: string; endsAt: string; open: number }>();
+  if (!row) return null;
+  if (!row.open) return { kind: 'ended' };
+  const draft = await readDraft(db, row.id);
+  if (!draft) return { kind: 'ended' };
+  return {
+    kind: 'open',
+    siteId: row.id,
+    handle: row.handle,
+    endsAt: row.endsAt,
+    draft,
+  };
 }

@@ -677,7 +677,8 @@ CSP, and keep it true in the same pull request.
   their addresses, so a rollback to one published before copying shows
   them from where they were, and blocked with the switch on until the
   next publish.
-- Every page under `/draft/` and `/showcase/` (a preview's subpages too)
+- Every page under `/draft/`, `/showcase/` and `/view/` (the signed-in
+  Preview screen's frame, app-editor-dashboard; a preview's subpages too)
   sends `PRIVATE_PAGE_HEADERS` from `src/lib/private-paths.ts`, matched
   with `:path*` in next.config.ts: no-store, no-referrer, noindex. A new
   private route goes under one of those prefixes or into `PRIVATE_PATHS`.
@@ -1017,6 +1018,30 @@ things watch for that:
   class or token means in CSS does not.
 - The drawings are in `.prettierignore`: they are the Worker's HTML as
   drawn, one tag to a line.
+
+## Preview links
+
+- `<sites>/preview/<handle>/<code>` (`sites/src/preview.ts`,
+  `drawPreview` in `serve.ts`) answers only on levuche.page itself and
+  the dev host (`SITES_PATH_HOST`), before the intro and every site
+  lookup, whatever state the page is in. The app builds the address with
+  `previewAddress` (`src/lib/preview-link.ts`) from the same settings,
+  plus `NEXT_PUBLIC_SITES_ORIGIN` for the browser tests' local Worker.
+- It draws the draft with the live renderer, `preview` set: a note at the
+  top and the "Preview only" badge, outside `CreatorPage` and after it,
+  `!important` styles, the top layer. A creator's custom style is scoped
+  to the page's own element and can't reach them; keep them outside it.
+- No `sales`, no sharing picture, no `addPings`, no stats point, never
+  cached. `previewHeaders` adds `form-action 'none'` and a `sandbox`
+  without `allow-forms` or `allow-same-origin`. It keeps `allow-scripts`:
+  the policy has no `script-src`, so nothing runs, and without it
+  Playwright can't read the page (its locators and the accessibility
+  check hang).
+- Footer and policy links under a preview are full addresses, so
+  `SiteLink` opens them in a new tab, as on a live page: a test that
+  follows one waits for the new page.
+- Ended (or paused, deleted, showcase, another workspace now): 410 "This
+  preview has ended", nothing of the page. Unknown code: 404 `none`.
 
 ## Pitfalls
 

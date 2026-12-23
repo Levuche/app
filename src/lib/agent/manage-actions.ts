@@ -6,6 +6,11 @@
 // for RESTORE_DAYS, and bring it back. The same rules as the dashboard's
 // buttons: admins change the address, delete and bring back; admins and
 // editors do the rest. Nothing here deletes for good.
+import {
+  isPreviewDays,
+  PREVIEW_DAYS,
+  type PreviewDays,
+} from '../preview-link.ts';
 import { McpToolError } from '@buildbase/sdk/mcp';
 import {
   HOLD_DAYS,
@@ -208,43 +213,54 @@ export const changeAddress: HeldAction = {
 export const setPreviewLink: HeldAction = {
   tool: 'set_preview_link',
   group: 'manage',
-  title: 'Turn the private preview link on or off',
+  title: 'Make or end the preview link',
   description:
-    'Turns on a private link to the draft that anyone with the link can open, or turns it off. Turning it on again makes a new link and the old one stops working. The creator finds and shares the link on the Publish screen; it isn’t given to agents.',
+    'Makes a preview link to the draft that anyone with the link can open until it ends, a day or a week from now, marked as a preview, where forms don’t send; or ends it now. A new link ends the one before. The creator finds and shares the link in Settings; it isn’t given to agents.',
   properties: {
     site_id: siteIdInput,
     on: {
       type: 'boolean',
+      description: 'true to make a new link, false to end the link now.',
+    },
+    days: {
+      type: 'integer',
+      enum: [...PREVIEW_DAYS],
       description:
-        'true to turn the link on (or make a new one), false to turn it off.',
+        'How long a new link works: 1 (a day, the default) or 7 (a week, for showing a client).',
     },
   },
   required: ['site_id', 'on'],
   destructive: false,
   async prepare(actor, env, input) {
     const on = flag(input.on, 'on');
+    const days = previewDays(input.days);
     const { site, store } = await actorSite(actor, env.db, input.site_id, {
       allow: 'publish',
     });
     // A showcase (#565) is seen only at its share links, with its banner.
     if (on && site.showcaseFor)
       throw new McpToolError(
-        'This page is a showcase the Levuche team made for a creator: it stays unpublished, with no private link, until the creator claims it.',
+        'This page is a showcase the Levuche team made for a creator: it stays unpublished, with no preview link, until the creator claims it.',
         { code: 'not_now' }
       );
-    const now = Boolean(await store.previewToken(site.id));
+    const [link, old] = await Promise.all([
+      store.previewLink(site.id),
+      store.oldPreviewLink(site.id),
+    ]);
+    const now = Boolean(link || old);
     if (!on && !now)
-      throw new McpToolError('The preview link is already off.', {
+      throw new McpToolError('No preview link is working now.', {
         code: 'nothing_to_change',
       });
+    const how = days === 7 ? 'a week' : 'a day';
     return {
       workspaceId: site.workspaceId,
-      args: { site_id: site.workspaceId, on },
+      args: { site_id: site.workspaceId, on, days },
       summary: on
-        ? now
-          ? `Make a new private preview link for the draft of ${address(site.handle)}. The link you have now stops working.`
-          : `Turn on a private preview link for the draft of ${address(site.handle)}. Anyone you give the link to can see the draft.`
-        : `Turn off the private preview link for ${address(site.handle)}. The link stops working.`,
+        ? link
+          ? `Make a new preview link for the draft of ${address(site.handle)}, working for ${how}. The link you have now stops working.`
+          : `Make a preview link for the draft of ${address(site.handle)}, working for ${how}. Anyone you give the link to can see the draft until then.`
+        : `End the preview link for ${address(site.handle)} now. The link stops working.`,
       basis: { preview_on: now },
     };
   },
@@ -253,13 +269,34 @@ export const setPreviewLink: HeldAction = {
     const { site, store } = await actorSite(actor, env.db, args.site_id, {
       allow: 'publish',
     });
-    await store.setPreview(site.id, on);
+    if (!on) {
+      await store.endPreviewLink(site.id);
+      return {
+        preview_on: false,
+        settings: `${appUrl}/sites/${site.workspaceId}/settings?open=private`,
+      };
+    }
+    const link = await store.makePreviewLink(site.id, {
+      days: previewDays(args.days),
+      by: actor.userId,
+    });
     return {
-      preview_on: on,
-      publish_screen: `${appUrl}/sites/${site.workspaceId}/publish`,
+      preview_on: Boolean(link),
+      ends_at: link?.endsAt ?? null,
+      settings: `${appUrl}/sites/${site.workspaceId}/settings?open=private`,
     };
   },
 };
+
+/** A preview link's length from an agent's input: 1 unless 7 was asked. */
+function previewDays(value: unknown): PreviewDays {
+  if (value === undefined || value === null) return 1;
+  if (!isPreviewDays(value))
+    throw new McpToolError('days is 1 (a day) or 7 (a week).', {
+      code: 'invalid_arguments',
+    });
+  return Number(value) as PreviewDays;
+}
 
 /** The note argument for a look-again request, or the refusal. */
 function noteOf(value: unknown) {
