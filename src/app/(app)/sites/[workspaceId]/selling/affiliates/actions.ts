@@ -10,6 +10,7 @@ import {
 } from '@/lib/selling/owner-affiliates';
 import { ownerAffiliatesOn } from '@/lib/selling/switches';
 import { database, siteAction } from '@/lib/sites';
+import { affiliateTermsFor } from './terms';
 
 const TIMEOUT_MS = 5000;
 
@@ -33,7 +34,11 @@ export const joinLinks = siteAction(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async ({ site }, _workspaceId: string): Promise<JoinLinks> => {
     const failed: JoinLinks = { ok: false, error: '' };
-    if (!ownerAffiliatesOn(process.env)) return failed;
+    if (
+      !ownerAffiliatesOn(process.env) ||
+      (await affiliateTermsFor(site)) !== 'agreed'
+    )
+      return failed;
     const sessionId = await currentSessionId();
     if (!sessionId) return failed;
     try {

@@ -205,3 +205,24 @@ export function newCallTimes(timeZone: string) {
     reminders: [{ minutesBefore: 1440 }, { minutesBefore: 60 }],
   };
 }
+
+/**
+ * A new call's variants with its first price set, in the currency's
+ * smallest unit; 0 makes it a free call. Buildbase refuses to save even a
+ * draft whose fixed price has no amount above 0, and its empty draft is
+ * exactly that, so New call asks for the price before it saves.
+ */
+export function withCallPrice<
+  P extends { mode: string; amount?: number },
+  V extends { prices: P[] },
+>(variants: readonly V[], amount: number): V[] {
+  return variants.map((variant) => ({
+    ...variant,
+    prices: variant.prices.map((price) => {
+      const next: P = { ...price, mode: amount > 0 ? 'fixed' : 'free' };
+      if (amount > 0) next.amount = amount;
+      else delete next.amount;
+      return next;
+    }),
+  }));
+}

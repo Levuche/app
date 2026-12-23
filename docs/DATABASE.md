@@ -154,7 +154,7 @@ sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 | `agent_requests`         | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                                                                                                                                                       |
 | `agent_settings`         | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`               | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
-| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0068); insert-only                                      |
+| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080); insert-only                                      |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279): order, section, wording version; once per order; no buyer details                                                                                                                                                               |
 | `tip_messages`           | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
@@ -168,6 +168,7 @@ sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 | `link_card_reads`        | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                                                                                                                                                    |
 | `affiliate_codes`        | signed-in person (Buildbase user id): their active Levuche affiliate code, or none, as read from Buildbase with their own session, and when                                                                                                                                                                                              |
 | `owner_programs`         | a page owner's own affiliate program (Buildbase program id, app#1018): the page it is for, as Buildbase listed it for the page's workspace, and when                                                                                                                                                                                     |
+| `fan_agreements`         | someone agreeing to the terms for sharing a creator's page, for one program, before joining it (0068, app#1018): who, version, hash of the text shown, country, when; insert-only                                                                                                                                                        |
 | `form_answers`           | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                                                                                                                                                    |
 | `billing_events`         | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                                                                                                                                                             |
 | `selling_events`         | Buildbase selling event by its id: name, time, site, order, payout or seller id, one word of state, whether a page matched; never the buyer; replays change nothing; insert-only (#351)                                                                                                                                                  |
@@ -251,14 +252,14 @@ deletes its rows. A buyer's erasure request is handled by hand for now, by
 deleting their row by order id, because Buildbase's guest erasure doesn't
 say which orders it erased.
 
-`service_orders` and `order_answers` (0069) keep what a buyer of custom work
+`service_orders` and `order_answers` (0081) keep what a buyer of custom work
 answered (#395), because Buildbase's guest checkout has no field for it.
 `service_orders` has the Buildbase order id, page, section, service and
 package names, the delivery time the buyer was told, and the token that
 opens the buyer's own order page (for the "your order is ready" email, never
 shown or logged). `order_answers` has each question as it was asked and its
 answer, up to 2000 characters. `service_orders` also has how the work is
-going (0070): when it was paid, is due, started, delivered, turned down and
+going (0082): when it was paid, is due, started, delivered, turned down and
 refunded, the creator's notes, and the delivered link and file (its bytes
 are in R2 under `service-files/`). The buy page writes both together, after
 Buildbase answered the checkout and before the buyer pays. No name, email or
