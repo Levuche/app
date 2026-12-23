@@ -1,7 +1,7 @@
 import { ToastProvider } from '@/components/app-ui/toast';
 import { HelpPanelProvider } from '@/components/help-panel';
 import { requireUser } from '@/lib/buildbase';
-import { GUIDES } from '@/lib/help-guides';
+import { GUIDE_TITLES } from '@/lib/help-guides';
 
 /**
  * Every page in (app) is for signed-in creators, with the help panel that
@@ -18,7 +18,7 @@ export default async function AppLayout({
 }) {
   await requireUser();
   return (
-    <HelpPanelProvider guides={GUIDES}>
+    <HelpPanelProvider guides={GUIDE_TITLES}>
       <ToastProvider>
         <div className="text-body flex min-h-dvh flex-col">{children}</div>
       </ToastProvider>
