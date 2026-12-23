@@ -188,6 +188,11 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   `FILES` R2 binding (the app's picture bucket) on the sites Worker and
   logs `skipped: 'no-bucket'` without it. Don't export a non-class value
   from `worker.ts`: Cloudflare reads named exports as entrypoints.
+- Emails to buyers (#279, `src/lib/selling/buyer-email-run.ts`) have a
+  Cron Trigger of their own, every five minutes (`BUYER_EMAIL_CRON`): any
+  new cron goes in both `triggers` in `sites/wrangler.jsonc` and in
+  `scheduled`, or it runs the nightly job. Locally, run one with
+  `curl "localhost:<port>/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"`.
 - Renewal reminders (#590) run in the nightly `scheduled` job, not in a
   Buildbase workflow: workflows have no add-on trigger and a wait is
   cleared after 30 days. `sendDomainReminders`
@@ -714,11 +719,21 @@ CSP, and keep it true in the same pull request.
   (not drawn), which `unkeptPictures` puts back: a left-out picture is no
   change either, and Discard never clears it from the draft. Links are never touched, even to the
   same address. Pages published before: `keepLivePictures`, by a Levuche
-  admin with `POST /api/staff/kept-pictures` (`{ after, limit, run }`, a
-  dry run without `run: true`), writes the live version over in place;
-  the Worker's cache is keyed by build, so pages show it from the next
-  deploy. Then, and only then, set `PICTURES_FROM_APP_ONLY` to `on` on the
-  sites Worker: `securityHeaders` narrows `img-src` to `'self'`, the app
+  admin with `POST /api/staff/kept-pictures` (`{ after, limit, check, run }`):
+  with neither it only counts; `check: true` fetches each picture and lists
+  in `left` those that couldn't be copied, with a `reason` (`refused` with
+  its `status`, `unreachable`, `not-a-picture`, `too-big`, `cut-off`,
+  `wrong-type` for a GIF or SVG, `too-large`, `broken`, `full`, or `later`
+  past `MAX_NEW_COPIES`), writing nothing (`checkOutsidePictures`); `run:
+true` writes the live version over in place, showing each copy
+  (`withCopiesShown`). Unlike publish, the run never takes a picture away:
+  one it can't copy stays as it was, is listed in `left`, and the next run
+  tries only what is still on another site. The Worker's cache is keyed by
+  build, so pages show copies from the next deploy. Then, and only once a
+  check lists nothing left (or the owner has accepted what is), set
+  `PICTURES_FROM_APP_ONLY` to `on` on the sites Worker; a picture still on
+  another site then stops loading. Order: DEPLOY.md, "Copy the pictures of
+  pages published before copying". The switch: `securityHeaders` narrows `img-src` to `'self'`, the app
   and `data:`. Videos (`media-src`) are unchanged. Older versions keep
   their addresses, so a rollback to one published before copying shows
   them from where they were, and blocked with the switch on until the

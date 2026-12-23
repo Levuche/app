@@ -168,6 +168,27 @@ Keep the address to yourself. **Make a new address** ends the old one, and
 **Turn it off** ends it with none after. Changes can take a few hours to
 show, as each app looks when it likes.
 
+## Emails to buyers
+
+If your page offers it, **Emails** lets you write to people who bought
+from you. The buy page asks each buyer, with an empty box, whether you may
+email them your news. Only those who tick it, and haven't stopped since,
+get your emails. People who bought before the box was there aren't
+included, and neither are free downloads.
+
+1. Add your address under **Seller details**. Every email shows it.
+2. Choose who gets it: everyone who said yes, or one product's buyers.
+3. Write a subject and a message, and choose **Send me a test** to see it.
+4. Choose **Send email**. It starts about 5 minutes later, and you can
+   cancel it until then.
+
+You can send one email a day and four in 30 days, each to 500 people at
+most. Large emails go out bit by bit, so the last copy can arrive an hour
+or more after the first. Every email has a link that stops your emails to
+that buyer at once. Replies don't reach you, so each email shows the
+address buyers can write to. Only the page's owner and admins can send,
+and an AI assistant can't.
+
 ## Payouts
 
 **Payouts** shows your balance and every payout to your bank account.

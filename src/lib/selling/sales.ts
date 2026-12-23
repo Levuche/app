@@ -152,6 +152,10 @@ export interface SaleShip {
 
 /** An order as its sheet shows it (#1036): the row, then the money. */
 export interface SaleDetail extends SaleRow {
+  /** The seller's name as the buyer saw it; null when not given. */
+  seller: string | null;
+  /** What was bought: each line's item id, and its title as sold. */
+  items: { id: string; title: string }[];
   lines: SaleLine[];
   /** The app's fee and what the seller keeps, before Stripe's fees. */
   appFee: number;
@@ -246,6 +250,14 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     .filter((refund) => refund.amount > 0);
   return {
     ...row,
+    seller: text(record(order.seller).displayName, 200) || null,
+    items: (Array.isArray(order.lines) ? order.lines : [])
+      .map(record)
+      .map((line) => ({
+        id: text(line.itemId, 64),
+        title: text(line.itemTitle, 200),
+      }))
+      .filter((item) => HEX24.test(item.id)),
     lines,
     appFee: count(order.appFee),
     sellerAmount: count(order.sellerAmount),
