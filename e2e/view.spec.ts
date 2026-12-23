@@ -215,6 +215,11 @@ test('a viewer looks, without going back; someone off the page sees nothing', as
   await page.locator('[data-view-version="1"]').click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/view\\?show=1$`));
 
+  // Someone else, in the same browser, while the screen above is still
+  // loading. Left as it is on purpose: a page left half loaded used to be
+  // kept as the place to come back to, and the next page was sent there
+  // (src/lib/read-session.ts), which cut the second address below off on
+  // a phone. Don't wait for the screen first: this is what catches it.
   await signInAs(page, stranger);
   for (const path of [`sites/${id}/view`, `view/${id}/draft`, `view/${id}/1`]) {
     expect((await page.goto(`${APP}/${path}`))?.status(), path).toBe(404);

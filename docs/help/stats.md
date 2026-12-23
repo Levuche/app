@@ -16,6 +16,24 @@ new version went live. Choose **Show as a table** to read the numbers.
 
 ![Stats for the last 7 days: Views, Link clicks and Click rate at the top, views by day under them, then where visitors come from](pictures/stats-top.png)
 
+## Every number on the screen
+
+- **Views**: times your page was opened. A reload is another view.
+- **Link clicks**: times a link on your page, or one of your short links, was pressed.
+- **Click rate**: link clicks for every hundred views.
+- **Where visitors come from**: views by the kind of app or site: social, search, email, QR codes.
+- **Referring sites**: views by the site itself, such as instagram.com.
+- **Campaigns**: views by the tags on the links you share.
+- **What visitors press**: presses for each link and short link.
+- **Pages**: views for each page of your site.
+- **Countries**: views by country.
+- **Devices**: views on phones, tablets and computers.
+- **Your own visits**: your own views, opened from Levuche. They aren't in any number above.
+
+An example: 200 views and 30 link clicks is a click rate of 15%. If most
+views come from Instagram but few people press your first link, try moving
+the link they came for to the top.
+
 ## Where visitors come from
 
 **Where visitors come from** sorts visits by the app or site they came
@@ -58,7 +76,8 @@ Choose **Download CSV** to save every list as a spreadsheet file.
 
 ## If something goes wrong
 
-- **"No visits yet"**: share your page, or make a short link with a QR
-  code, and check again in a few minutes.
+- **"No visits yet"**: share your page, or make a
+  [short link with a QR code](short-links.md), and check again in a few
+  minutes.
 - **"Stats can't be read right now"**: try again in a few minutes. If it
   can, Levuche shows the daily totals kept so far, up to yesterday.

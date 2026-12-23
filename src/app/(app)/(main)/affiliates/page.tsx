@@ -1,7 +1,10 @@
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { Metadata } from 'next';
+import { GuestFirst } from '@/components/guest-first';
 import { readAffiliateProgram } from '@/lib/affiliate-program';
 import { requireUser } from '@/lib/buildbase';
+import { GUEST_WORDS, isGuest } from '@/lib/guest';
+import { guestSaveHref } from '@/lib/guest-save-href';
 import { refreshMyAffiliate } from '@/lib/my-affiliate';
 import { buildbase } from '@/lib/buildbase-config';
 import { websiteUrl } from '@/lib/site';
@@ -19,10 +22,12 @@ export const dynamic = 'force-dynamic';
  * (src/lib/affiliate-program.ts); with none open, the screen says so and
  * offers nothing to join. Each visit, and each join, also asks Buildbase
  * for the person's own code on the server and puts it on the "Get your own
- * page" badge of every page they own (src/lib/my-affiliate.ts).
+ * page" badge of every page they own (src/lib/my-affiliate.ts). A guest
+ * joins once they give an email, so they see that in place of the join card,
+ * whose "Sign in to join" asks for what they can't do (#1265).
  */
 export default async function AffiliatesPage() {
-  await requireUser();
+  const guest = isGuest(await requireUser());
   const [program] = await Promise.all([
     readAffiliateProgram({
       serverUrl: buildbase.serverUrl,
@@ -46,7 +51,12 @@ export default async function AffiliatesPage() {
           </p>
         </div>
       </ScreenHeader>
-      {program ? (
+      {program && guest ? (
+        <GuestFirst
+          words={GUEST_WORDS.affiliates}
+          href={await guestSaveHref()}
+        />
+      ) : program ? (
         <AffiliateScreen
           programId={program.id}
           linkUrl={websiteUrl}
