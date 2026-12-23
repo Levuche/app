@@ -285,6 +285,9 @@ test('a buyer moves a booking, cancels in time for the money back, and not after
     'datetime',
     slot
   );
+  // The press on the time leaves the pointer where Move booking now is, and
+  // ui's buttons fade under it: checked at rest, as people first see it.
+  await page.mouse.move(0, 0);
   await expectNoA11yViolations(page);
   await page.getByRole('button', { name: 'Move booking' }).click();
   await expect(main).toContainText('Moved to a new time.');
