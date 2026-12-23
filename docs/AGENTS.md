@@ -565,6 +565,9 @@ Levuche.
 A Tip jar (#361) an agent may add, never fill: the product tools draft and
 list downloads only, so `pick_product` refuses a Tip jar
 (`invalid_arguments`) and the creator picks its tip product in Levuche.
+A Booking section (#369) an agent may add and fill with the creator's own
+booking link; `pick_product` refuses it too, since a call is the creator's to
+pick, and once one is picked its price, length and link are refused.
 Fans' private messages with tips (`tip_messages`) are never read by any
 agent tool; `tips.test.ts` fails if a file under `src/lib/agent/` names the
 table or its store.

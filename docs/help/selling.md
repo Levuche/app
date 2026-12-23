@@ -33,8 +33,8 @@ under **Still to set up**, and each line opens **Start selling**.
 ## Products
 
 What your page sells. **New product** makes a download sold for a price.
-Where your page offers them, **New free download** and **New tip** make
-the other two kinds; a product can't switch kinds later. See
+Where your page offers them, **New free download**, **New tip** and
+**New call** make the other kinds; a product can't switch kinds later. See
 [Free downloads](free-downloads.md) for giving a file away.
 
 Open a product to change it. Its price is set here, and your page always
@@ -46,6 +46,14 @@ shows that price.
 
 The toast after a change says what happened: **Saved** when only its
 details changed, or its new status, such as **On sale**.
+
+### A call's hours
+
+**New call** asks for its name and your time zone, then opens the rest: how
+long a call is, the hours you take them, the price, and whether buyers can
+cancel or move one. Under **What a buyer gets**, add the meeting link, or a
+message with the place. Only people who book see it, and a call can't go on
+sale without one.
 
 ### A download's files
 
@@ -64,7 +72,9 @@ A product reaches buyers through a section of your page.
 
 1. In the editor, choose **Add a section**, then **Featured product** or
    **Product in a list** for a download, **Free download** for a free
-   one, or **Tip jar** for tips.
+   one, **Tip jar** for tips, or **Booking** for a call. A Booking section
+   can also link to a booking page you have elsewhere; then it sells
+   nothing here.
 2. Open the section and pick your product. If it's still a draft,
    publish it in **Selling**, under **Products**, first.
 3. Read the card under it. **How the price splits** shows what the buyer
@@ -76,7 +86,8 @@ A product reaches buyers through a section of your page.
 
 **See what buyers see** walks through the section, the checkout summary
 and the order page as a buyer meets them. Changing the product or its
-price asks you to confirm again: the card says **Confirm new price**.
+price asks you to confirm again: the card says **Confirm new price**. So
+does a new length for a call.
 
 The page's owner or an admin picks the product and puts it on sale.
 

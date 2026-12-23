@@ -5,7 +5,7 @@ import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
 import { PolicyView } from '@/components/policy-view';
 import { SiteFooter } from '@/components/site-footer';
-import { isSellingBlock } from '@/lib/blocks';
+import { sellsHere } from '@/lib/blocks';
 import { siteStore } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
@@ -93,7 +93,7 @@ export default async function ViewFrame({ params }: Props) {
   // draft's at the live version's, the rest "Not on sale yet", as on
   // Publish (#1280). Read only for a page that has one.
   const pricedBy = version ?? site.liveVersion;
-  const sells = page.blocks.some((block) => isSellingBlock(block.type));
+  const sells = page.blocks.some((block) => sellsHere(block));
   const sales =
     sells && pricedBy !== null
       ? previewSales(

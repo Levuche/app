@@ -73,6 +73,8 @@
 //   draft-file (a release not yet published), link, message or none.
 //   pwyw { minimum, suggested?, maximum? } makes the price pay what you
 //   want instead (#357), and retires the old one as a new amount does.
+//   booking gives a call (#369, typeKey call) its hours and rules, as
+//   Buildbase's item has them.
 //   A tip (#361) is typeKey tip, content message and a pwyw price. A new
 //   item with amount 0 is typeKey free-download unless given one (#365).
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
@@ -494,6 +496,11 @@ export function createSelling({
     // One claim per buyer on a new free download, as the app makes them
     // (#1279); changeItem sets or takes off another.
     if (typeKey === 'free-download') item.variants[0].stock.perBuyerLimit = 1;
+    // A call is booked by time (#369): it has a calendar and no stock count.
+    if (given.booking) {
+      item.booking = given.booking;
+      item.variants[0].stock = { mode: 'none' };
+    }
     items.set(id, { workspaceId, state: 'on_sale', content: 'file', item });
     return id;
   }
@@ -504,6 +511,7 @@ export function createSelling({
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
+    if (given.booking !== undefined) item.booking = given.booking;
     if (
       given.amount !== undefined ||
       given.currency !== undefined ||
@@ -680,7 +688,11 @@ export function createSelling({
       return refusal(422, 'CHECKOUT_REFUSED', 'The amount is out of range', [
         { path: 'amount', code: 'out_of_range', message: 'Out of range' },
       ]);
-    if (entry.state === 'sold_out' || variant.stock.available < quantity)
+    const counted = variant.stock.mode === 'counted';
+    if (
+      entry.state === 'sold_out' ||
+      (counted && variant.stock.available < quantity)
+    )
       return refusal(409, 'OUT_OF_STOCK', 'Sold out');
     const claim =
       chosen.mode === 'free'
@@ -699,7 +711,7 @@ export function createSelling({
       ]);
     if (claim) claims.set(claim, (claims.get(claim) ?? 0) + 1);
 
-    variant.stock.available -= quantity;
+    if (counted) variant.stock.available -= quantity;
     const order = newOrder(
       entry.workspaceId,
       entry,
@@ -756,7 +768,8 @@ export function createSelling({
       const variant = entry?.item.variants.find(
         (one) => one.id === kept.order.lines[0].variantId
       );
-      if (variant) variant.stock.available += kept.quantity;
+      if (variant?.stock.mode === 'counted')
+        variant.stock.available += kept.quantity;
     }
     kept.order.updatedAt = at;
     if (!paid) return kept.cancelUrl;

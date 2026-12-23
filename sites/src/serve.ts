@@ -360,6 +360,8 @@ export interface ForSale {
   minimum?: number | null;
   /** Pay what you want's most (#361): a Tip jar links only amounts within it. */
   maximum?: number | null;
+  /** A call's confirmed length in minutes (#369). */
+  minutes?: number | null;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -1893,6 +1895,8 @@ const forSale = (
               maximum: sale.maximum ?? null,
             }
           : {}),
+        // A call's length, as its press confirmed it (#369).
+        ...(sale.minutes ? { minutes: sale.minutes } : {}),
       },
     ])
   );

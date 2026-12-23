@@ -64,9 +64,20 @@ export function copiedBlocks(
   draft: SiteSnapshot,
   isSelling: (type: string) => boolean = () => false
 ) {
-  return (showcaseHome(draft)?.blocks ?? []).filter(
-    (block) => !leftOutOfShowcase(block.type) && !isSelling(block.type)
-  );
+  return (showcaseHome(draft)?.blocks ?? [])
+    .filter((block) => !leftOutOfShowcase(block.type) && !isSelling(block.type))
+    .map(withoutProduct);
+}
+
+/**
+ * A Booking section (#369) sells once it has a product, and is a plain card
+ * without one: a copy never carries another page's product.
+ */
+function withoutProduct<T extends { props: unknown }>(block: T): T {
+  const props = block.props as Record<string, unknown> | null;
+  if (typeof props !== 'object' || !props || !('sell' in props)) return block;
+  const { sell: _sell, ...kept } = props;
+  return { ...block, props: kept };
 }
 
 /** Every file id named anywhere in `value`, once each. */

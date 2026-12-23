@@ -186,7 +186,7 @@ export async function versionSales(
       `SELECT c.block_id AS blockId, c.item_id AS itemId,
        c.variant_id AS variantId, c.price_id AS priceId, c.amount,
        c.currency, c.type_key AS typeKey, c.price_mode AS priceMode,
-       c.minimum, c.suggested, c.maximum
+       c.minimum, c.suggested, c.maximum, c.minutes
        FROM version_sales p
        JOIN sale_confirmations c ON c.id = p.confirmation_id
        WHERE p.site_id = ?1 AND p.version = ?2`

@@ -1676,6 +1676,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   name, line ("One product with a Buy button", PackLockFlow) and group
   label come from `src/lib/selling-copy.ts` (below). The kill switch never
   hides them; it only stops orders.
+  Booking (`booking-card`, #369) is not in `SELLING_BLOCKS`: it is a free
+  card with a link that sells once a `call` is picked
+  (`LINK_OR_SELL_BLOCKS`). Ask `sellsHere(block)`, not `isSellingBlock(type)`,
+  wherever the section's props are at hand, and `takesProduct(type)` for "can a
+  product be picked here". `CallPanel` shows its picker above the settings,
+  and nothing when there's no call to pick or make; `panelSettings` hides the
+  price, length and link the call brings. `new-call.tsx` is the first step of
+  New call: the creator picks the time zone, then `ItemEditor` opens on the
+  draft made with `newCallTimes`.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price

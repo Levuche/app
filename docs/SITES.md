@@ -596,6 +596,32 @@ once only for a `free` price (and a coupon of 100%), not for pay what you
 want at 0, so `priceTerms` keeps refusing a minimum of 0 until that is
 checked on dev (#342 2.c).
 
+### Calls and sessions
+
+A Booking section (ui's `booking-card`) is a free card with a link of the
+creator's own, and sells once its creator picks a call (#369): a `call`
+item, which Buildbase books by time (`checkoutMode: booking`).
+`LINK_OR_SELL_BLOCKS` in `src/lib/blocks.ts` names it, and `sellsHere(block)`
+is the one check for "this section sells": use it wherever a section, not
+only its type, is at hand. Without a call nothing about selling is read or
+asked (rule 14), and it draws, saves and publishes as it always did.
+
+With one, its price and length come from the product and its press goes to
+`<page>/buy/<section id>`; its own price, length and booking page stay saved
+but don't show (`panelSettings`), so taking the call off brings them back.
+The length is part of the Put on sale press (`sale_confirmations.minutes`,
+migration 0062): a new length makes the press stale, says so
+(`length-changed`), and the live page shows the length that was confirmed.
+`src/lib/selling/calls.ts` reads the item's calendar (`readCallTimes`: zone,
+slot, seats and the buyer's cancel and move rules) and holds the hours and
+rules a new call starts with (`newCallTimes`). The creator picks the time
+zone themselves; the browser's is only named beside a button.
+
+A call may be free. Two gates are its own: `sell-kind` refuses anything but a
+call on a Booking section (and a call on any other), and `call-place` holds
+back one whose product has no meeting link or place, which a buyer sees only
+after booking.
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `<page>/order` with the order and

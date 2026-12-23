@@ -14,7 +14,7 @@ import { refuseCrossSiteAuthPost } from '@buildbase/sdk';
 import { type NextRequest, NextResponse } from 'next/server';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
-import { isSellingBlock } from '@/lib/blocks';
+import { takesProduct } from '@/lib/blocks';
 import { siteStore } from '@/lib/db';
 import { WHO_CAN } from '@/lib/permissions';
 import { sellingSources } from '@/lib/selling';
@@ -67,7 +67,7 @@ export async function POST(
   const block = page
     ? (await store.blocks(page)).find((b) => b.id === blockId)
     : undefined;
-  if (!block || !isSellingBlock(block.type))
+  if (!block || !takesProduct(block.type))
     return answer(404, { error: 'gone', message: WORDS.reload });
 
   const loaded = await loadSaleCard({

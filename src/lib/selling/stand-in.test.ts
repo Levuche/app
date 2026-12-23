@@ -25,7 +25,8 @@ import {
   SELLING_STATES,
   STAND_IN_ORG,
 } from '../../../e2e/stand-in-selling.mjs';
-import { CLAIMED_AGAIN_PROBLEMS, checkoutRefusal } from './buy.ts';
+import { CLAIMED_AGAIN_PROBLEMS, checkoutRefusal, readBuyItem } from './buy.ts';
+import { newCallTimes } from './calls.ts';
 import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
@@ -123,6 +124,17 @@ test('an item on sale reads as Buildbase answers it', async () => {
   };
   assert.equal(item.title, 'Wallpaper pack');
   assert.deepEqual(item.seller.subject, { type: 'workspace', id: workspaceId });
+});
+
+test('a call reads with its hours, zone and rules, and no stock count (#369)', async () => {
+  const booking = newCallTimes('Europe/London');
+  const { id } = await shop({ title: 'A call', typeKey: 'call', booking });
+  const answer = await getItem(id);
+  fits('items.get', answer, 200);
+  const read = readBuyItem(answer.body, 'default');
+  assert.equal(read?.live.call?.timeZone, 'Europe/London');
+  assert.equal(read?.live.call?.slotMinutes, 30);
+  assert.equal(read?.buy.available, null);
 });
 
 test('an item read without a credential is refused, as Buildbase does', async () => {

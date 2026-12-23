@@ -176,6 +176,25 @@ export const item: Schema = {
       },
     },
     restricted: { type: 'boolean' },
+    /** An item booked by time (#369): its hours, zone and rules. */
+    booking: {
+      type: 'object',
+      required: ['timeZone', 'slotMinutes', 'weekly'],
+      properties: {
+        timeZone: string,
+        slotMinutes: integer,
+        bufferMinutes: integer,
+        bufferBeforeMinutes: integer,
+        minNoticeMinutes: integer,
+        maxDaysAhead: integer,
+        seatsPerSlot: integer,
+        weekly: { type: 'object' },
+        exceptions: { type: 'array', items: { type: 'object' } },
+        buyerCancel: { type: 'object' },
+        buyerReschedule: { type: 'object' },
+        reminders: { type: 'array', items: { type: 'object' } },
+      },
+    },
   },
 };
 

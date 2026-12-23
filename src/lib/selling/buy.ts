@@ -11,6 +11,7 @@
  * checkout at another price.
  */
 import type { BuyStateCode } from '../selling-copy.ts';
+import { callOf, slotsOf } from './calls.ts';
 import { cardCurrent, modeOf, type SaleCard } from './current.ts';
 import type { LiveItem } from './gates.ts';
 import {
@@ -57,6 +58,7 @@ export function previewSales(
     priceMode?: 'pwyw';
     minimum?: number | null;
     maximum?: number | null;
+    minutes?: number;
   }
 > {
   return Object.fromEntries(
@@ -73,6 +75,8 @@ export function previewSales(
               maximum: sale.maximum ?? null,
             }
           : {}),
+        // A call's length, as its press confirmed it (#369).
+        ...(sale.minutes ? { minutes: sale.minutes } : {}),
       },
     ])
   );
@@ -398,8 +402,11 @@ export function readBuyItem(
     title: typeof body.title === 'string' ? body.title : '',
     typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    // A call's times (#369), for its length, zone and rules.
+    ...(callOf(body) ? { call: callOf(body) } : {}),
     variants: variants.map((variant) => ({
       id: String(variant.id ?? ''),
+      ...slotsOf(variant),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)

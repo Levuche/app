@@ -4,6 +4,7 @@ import { isArrangeScreen, readArrangement } from '@/lib/arrange';
 import {
   isEditorBlock,
   isSellingBlock,
+  takesProduct,
   keepAppOwned,
   newBlockProps,
   saveProblem,
@@ -409,7 +410,7 @@ async function productsFor(
   type: string,
   picked?: string | null
 ): Promise<ProductsResult> {
-  if (!isSellingBlock(type) || !sellingVisible(access.site, process.env))
+  if (!takesProduct(type) || !sellingVisible(access.site, process.env))
     return { error: 'That section isn’t offered yet.' };
   let ok: PageProduct[];
   try {
@@ -501,7 +502,7 @@ export const pickProduct = siteAction(
     const current = page
       ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
       : undefined;
-    if (!current || !isSellingBlock(current.type)) return { error: GONE };
+    if (!current || !takesProduct(current.type)) return { error: GONE };
     let sell: Record<string, unknown> | null = null;
     let title: string | undefined;
     if (itemId !== null) {
@@ -551,7 +552,7 @@ async function saleCardFor(
   const block = page
     ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
     : undefined;
-  if (!block || !isSellingBlock(block.type)) return { error: GONE };
+  if (!block || !takesProduct(block.type)) return { error: GONE };
   return loadSaleCard({
     db: await database(),
     workspaceId: access.site.workspaceId,

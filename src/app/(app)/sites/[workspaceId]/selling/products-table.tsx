@@ -44,6 +44,7 @@ import {
   givesFiles,
   priceModesOf,
 } from '@/lib/selling/download-files';
+import { CALL_TYPE, newCallTimes, readCallTimes } from '@/lib/selling/calls';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import { productChange } from '@/lib/selling/product-toast';
@@ -62,13 +63,18 @@ import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
+import { NewCall } from './new-call';
 
 const WORDS = CREATOR_SELLING_WORDS.productsTable;
 const PRICE = CREATOR_SELLING_WORDS.price;
+/** What a new call lets buyers do, in the sale card's words (#369). */
+const NEW_CALL_RULES = CREATOR_SELLING_WORDS.saleCard.call.rules(
+  readCallTimes(newCallTimes('UTC'))!
+);
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
-type Open = string | 'new' | 'new-tip' | 'new-free' | null;
+type Open = string | 'new' | 'new-tip' | 'new-free' | 'new-call' | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
@@ -79,6 +85,8 @@ const NEW_TIP = 'new-tip';
  * item's type can't change and the download type never takes free here.
  */
 const NEW_FREE = 'new-free';
+/** A new call (#369), offered once the org has the call item type. */
+const NEW_CALL = 'new-call';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -236,6 +244,16 @@ export function ProductsTable({
                 data-products-new-tip
               >
                 {WORDS.newTip}
+              </button>
+            ) : null}
+            {itemTypes.some((one) => one.key === CALL_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_CALL)}
+                className={buttonClasses('outline')}
+                data-products-new-call
+              >
+                {WORDS.newCall}
               </button>
             ) : null}
             <button
@@ -426,7 +444,9 @@ function ProductSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
-  const isNew = open === NEW || open === NEW_TIP || open === NEW_FREE;
+  const newCall = open === NEW_CALL;
+  const isNew =
+    open === NEW || open === NEW_TIP || open === NEW_FREE || newCall;
   const newTip = open === NEW_TIP;
   const newFree = open === NEW_FREE;
   const id = open && !isNew ? open : '';
@@ -465,9 +485,11 @@ function ProductSheet({
     ? TIP_TYPE
     : newFree
       ? FREE_DOWNLOAD_TYPE
-      : isNew
-        ? DOWNLOAD_TYPE
-        : item?.typeKey;
+      : newCall
+        ? CALL_TYPE
+        : isNew
+          ? DOWNLOAD_TYPE
+          : item?.typeKey;
   // A new tip or free download takes only its own type: never another in
   // its place.
   const found =
@@ -519,7 +541,9 @@ function ProductSheet({
       ? WORDS.sheet.newTipTitle
       : newFree
         ? WORDS.sheet.newFreeTitle
-        : WORDS.sheet.newTitle
+        : newCall
+          ? WORDS.sheet.newCallTitle
+          : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
@@ -559,7 +583,17 @@ function ProductSheet({
                 {kindLead}
               </p>
             ) : null}
-            {type ? (
+            {type && newCall ? (
+              <NewCall
+                workspaceId={workspaceId}
+                type={type}
+                canManage={canManage}
+                onMade={(item) => {
+                  onChanged();
+                  onCreated(item._id);
+                }}
+              />
+            ) : type ? (
               <ItemEditor
                 // Its own key for each kind of new product, so the form
                 // starts again for its type.
@@ -583,7 +617,9 @@ function ProductSheet({
             className="xl:border-lv-line flex min-w-0 flex-col gap-6 xl:sticky xl:top-0 xl:border-s xl:ps-8"
             aria-label={WORDS.sheet.aside}
           >
-            {isNew ? (
+            {newCall ? (
+              <p className={hint}>{WORDS.sheet.call.starts(NEW_CALL_RULES)}</p>
+            ) : isNew ? (
               <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
             ) : (
               <>
