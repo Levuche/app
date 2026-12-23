@@ -2,7 +2,6 @@ import { ScreenHeader } from '@/components/app-ui/screen-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
 import {
   agentRequests,
   GROUP_TEXT,
@@ -22,7 +21,6 @@ import {
   TableRow,
 } from '@/components/data-table';
 import { GuestFirst } from '@/components/guest-first';
-import { ScreenLoading } from '@/components/screen-loading';
 import { requireUser } from '@/lib/buildbase';
 import { agentsOn } from '@/lib/buildbase-config';
 import { GUEST_WORDS, isGuest } from '@/lib/guest';
@@ -53,17 +51,8 @@ const PER_PAGE = 10;
  * screen, opened from here. A guest can't connect one (`isGuestGrant`), so
  * they see only that saving their page comes first (#1264).
  */
-export default async function AgentsPage(props: Props) {
+export default async function AgentsPage({ searchParams }: Props) {
   if (!agentsOn) notFound();
-  await requireUser();
-  return (
-    <Suspense fallback={<ScreenLoading />}>
-      <Agents {...props} />
-    </Suspense>
-  );
-}
-
-async function Agents({ searchParams }: Props) {
   const user = await requireUser();
   if (isGuest(user))
     return (

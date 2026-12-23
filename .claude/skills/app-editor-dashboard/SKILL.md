@@ -138,19 +138,15 @@ covers the card, and tests find cards with `getByRole`, which skips it.
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
   screens) is `components/levuche-logo.tsx`, never the word typed alone
   (`levuche-brand`).
-- Loading: a press on a place shows `ScreenLoading`
-  (`components/screen-loading.tsx`, `[data-screen-loading]`, nothing for
-  the first 300 ms) in the shell until the screen is ready, from
-  `loading.tsx` in `sites/[workspaceId]` and its `selling`. Once a
-  `loading.tsx` starts the answer, its status can't change: a `notFound()`
-  or `redirect()` in the screen below becomes a 200 that the browser acts
-  on. So the site layout asks `getSite` itself, which keeps the 404 for a
-  page that isn't theirs (`sites/not-found.tsx` draws it), and AI agents and
-  the Affiliate program use a `<Suspense>` after their checks instead.
-  Don't put one over `/` (it redirects) or the team's screens (404 for
-  anyone else). A link to a page from outside it has `prefetch={false}`:
-  with a loading screen there, a prefetch would draw that page's shell, two
-  questions to Buildbase for each card on the list.
+- Loading: from 300 ms after a link with `<LinkPending />` is pressed, the
+  shell shows a grey outline (`components/screen-area.tsx`,
+  `[data-screen-loading]`) in place of the old screen, until the new one is
+  ready; `src/lib/opening.ts` carries it from the link to the shell. Don't
+  add a `loading.tsx` or a `<Suspense>` around a whole screen for this: it
+  also cuts the first screen of a visit in two parts, React drew that one
+  twice for a moment and lost a press made in it, and a `notFound()` or
+  `redirect()` below it is no longer a real 404 or 307. A new link to a
+  screen that takes a while gets a `<LinkPending />` inside.
 - The app shell (app#839, `components/app-shell/`): `(app)/layout.tsx`
   holds the help panel only; `(app)/(main)/layout.tsx` (Your pages, Make
   a page, AI agents, Affiliate program, the team's screens) and
@@ -866,7 +862,8 @@ so Home still draws when stats can't be read.
   the first section after the header), not the profile, and counts as done
   only when something is typed in (`filled` looks inside lists and groups,
   so a link added and left empty doesn't count).
-- A Link that opens a slow screen (the shell's places, first steps) holds
+- A Link that opens a slow screen (the shell's places, first steps, a page
+  in Your pages) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
 - Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,

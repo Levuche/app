@@ -325,7 +325,6 @@ function PageCards({ rows }: { rows: Row[] }) {
                 <h2 className="text-app-body-strong m-0 font-semibold break-words">
                   <Link
                     href={`/sites/${site.workspaceId}`}
-                    prefetch={false}
                     className="text-lv-text inline-flex max-w-full items-center gap-2 underline-offset-4 hover:underline"
                   >
                     <span className="min-w-0 break-words">{site.name}</span>
@@ -382,7 +381,6 @@ function PagesTable({ rows }: { rows: Row[] }) {
                   <div className="flex min-w-0 flex-col">
                     <Link
                       href={`/sites/${site.workspaceId}`}
-                      prefetch={false}
                       className="text-lv-text inline-flex max-w-full items-center gap-2 font-semibold underline-offset-4 hover:underline"
                     >
                       <span className="min-w-0 break-words">{site.name}</span>
