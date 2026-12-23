@@ -232,15 +232,54 @@ export async function fetchLinkPicture(
   limit: number,
   options: FetchOptions = {}
 ): Promise<Uint8Array | null> {
-  const got = await fetchChecked(link, 'image/*', options);
-  if (!got) return null;
+  const got = await readLinkPicture(link, limit, options);
+  return 'bytes' in got ? got.bytes : null;
+}
+
+/** Why a picture at an address couldn't be read (readLinkPicture). */
+export type PictureFetchProblem =
+  /** Its site answered with an error, as 404 or 403 (`status`). */
+  | 'refused'
+  /** No answer in time, no answer at all, or an address never fetched. */
+  | 'unreachable'
+  /** An answer that isn't a picture, or an empty one. */
+  | 'not-a-picture'
+  /** More than the limit, as its site said. */
+  | 'too-big'
+  /** Its answer broke off, or ran past the limit without saying its size. */
+  | 'cut-off';
+
+/**
+ * fetchLinkPicture, saying why when it gets nothing: for a caller that
+ * tells someone which pictures it couldn't read (kept-pictures.ts).
+ */
+export async function readLinkPicture(
+  link: string,
+  limit: number,
+  options: FetchOptions = {}
+): Promise<
+  { bytes: Uint8Array } | { problem: PictureFetchProblem; status?: number }
+> {
+  let status: number | undefined;
+  const got = await fetchChecked(link, 'image/*', {
+    ...options,
+    onRefused: (code) => {
+      status = code;
+      options.onRefused?.(code);
+    },
+  });
+  if (!got)
+    return status ? { problem: 'refused', status } : { problem: 'unreachable' };
   const type = got.response.headers.get('content-type') ?? '';
   if (!/^image\//i.test(type)) {
     await got.response.body?.cancel().catch(() => {});
-    return null;
+    return { problem: 'not-a-picture' };
   }
+  const declared = Number(got.response.headers.get('content-length') ?? 0);
   const bytes = await readUpTo(got.response, limit, true);
-  return bytes && bytes.length > 0 ? bytes : null;
+  if (bytes === null)
+    return { problem: declared > limit ? 'too-big' : 'cut-off' };
+  return bytes.length > 0 ? { bytes } : { problem: 'not-a-picture' };
 }
 
 /** A file fetched for a download product (#787). */
