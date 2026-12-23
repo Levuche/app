@@ -216,7 +216,33 @@ test('a viewer looks, without going back; someone off the page sees nothing', as
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/view\\?show=1$`));
 
   await signInAs(page, stranger);
+  // TEMPORARY (to find why the next navigation is aborted on a phone):
+  // every navigation of this page, said in the test's output. Removed
+  // before this goes into a pull request.
+  const say = (...words: unknown[]) => console.log('[view-diag]', ...words);
+  page.on('framenavigated', (one) =>
+    say('navigated', one === page.mainFrame() ? 'main' : 'sub', one.url())
+  );
+  page.on('request', (one) => {
+    if (one.isNavigationRequest())
+      say('asks', one.frame() === page.mainFrame() ? 'main' : 'sub', one.url());
+  });
+  page.on('requestfailed', (one) => {
+    if (one.isNavigationRequest())
+      say('failed', one.url(), one.failure()?.errorText);
+  });
+  page.on('response', (one) => {
+    if (one.request().isNavigationRequest())
+      say('answer', one.status(), one.url(), JSON.stringify(one.headers()));
+  });
+  page.on('console', (one) =>
+    say('console', one.type(), one.text().slice(0, 300))
+  );
+  page.on('pageerror', (one) => say('pageerror', String(one).slice(0, 300)));
+  page.on('download', (one) => say('download', one.url()));
+  page.on('popup', (one) => say('popup', one.url()));
   expect((await page.goto(`${APP}/sites/${id}/view`))?.status()).toBe(404);
+  say('after the first goto', page.url());
   expect((await page.goto(`${APP}/view/${id}/draft`))?.status()).toBe(404);
   expect((await page.goto(`${APP}/view/${id}/1`))?.status()).toBe(404);
 });

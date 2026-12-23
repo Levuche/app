@@ -491,7 +491,7 @@ async function askToDiscard(page: Page) {
 const confirmDiscard = (page: Page) =>
   discardDialog(page).getByRole('button', { name: 'Discard changes' }).click();
 
-test('changes are discarded after a confirm, and can be put back', async ({
+test('discarding asks first, and keeping changes nothing', async ({
   page,
   request,
 }) => {
@@ -529,6 +529,17 @@ test('changes are discarded after a confirm, and can be put back', async ({
   await expect(discardDialog(page)).toBeHidden();
   await page.goto(`/sites/${id}/edit`);
   await expect(page.getByLabel(NAME)).toHaveValue('Second thoughts, edited');
+});
+
+// The second half of the test above, with a page of its own: together they
+// ran at the 30 s limit on a phone once Publish drew the page before and
+// after (#1364), and timed out at whichever step the time ran out on.
+test('discarded changes leave the live version, and can be put back', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await changedSinceLive(page, request, 'Second thoughts');
 
   // Discarding puts the live name back, and nothing is left to publish.
   await page.goto(`/sites/${id}/publish`);
@@ -886,6 +897,22 @@ test('What changed lists each part, and Discard puts back one and keeps the rest
   await expect(page.getByRole('status').first()).toHaveText(
     'Your changes are back in your draft.'
   );
+  await expect(whatChanged(page).getByRole('listitem')).toHaveCount(3);
+  await expect(discardedSection(page)).toHaveCount(0);
+});
+
+// The second half of the test above, with a page of its own, for the same
+// reason as the discard tests: one test was as long as its time limit.
+test('each part can be discarded in turn, down to the live version', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  // A real change (the name), a test (a Text section) and the footer.
+  const id = await changedSinceLive(page, request, 'Some of it');
+  await addText(page, id, 'Only a test');
+  await changeFooter(page, id, 'Photos by Ana');
+  await page.goto(`/sites/${id}/publish`);
   await expect(whatChanged(page).getByRole('listitem')).toHaveCount(3);
   await expect(discardedSection(page)).toHaveCount(0);
 
