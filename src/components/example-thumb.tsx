@@ -1,15 +1,21 @@
 'use client';
 
-import {
-  PreviewMode,
-  examplePicturesFrom,
-  exampleTheme,
-  type Example,
-} from '@levuche/ui';
+import { exampleTheme, type Example } from '@levuche/ui';
 import { useEffect, useRef, useState } from 'react';
-import { CreatorPage } from '@/components/creator-page';
-import { pageBlocks } from '@/components/page-blocks';
-import { examplesOrigin } from '@/lib/site';
+import { onDemand } from '@/components/on-demand';
+
+/**
+ * The page itself, with every section's drawing: loaded with the first
+ * picture that comes near the screen. Without it the box stays empty.
+ */
+const ExampleDrawing = onDemand<{ example: Example }>(
+  () =>
+    import('./example-drawing').then(
+      (module) => module.ExampleDrawing,
+      () => () => null
+    ),
+  () => null
+);
 
 /** The phone width an example is drawn at, as the overview's preview. */
 const PHONE_WIDTH = 390;
@@ -71,21 +77,7 @@ export function ExampleThumb({
             transform: `scale(${scale})`,
           }}
         >
-          <PreviewMode>
-            <CreatorPage
-              blocks={pageBlocks(
-                examplePicturesFrom(example.blocks, examplesOrigin).map(
-                  (block, index) => ({
-                    id: `${example.slug}-${index}`,
-                    ...block,
-                  })
-                )
-              )}
-              frame="column"
-              theme={theme}
-              preview
-            />
-          </PreviewMode>
+          <ExampleDrawing example={example} />
         </div>
       ) : null}
     </div>

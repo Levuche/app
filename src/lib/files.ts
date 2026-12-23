@@ -22,6 +22,7 @@ import {
   readClip,
   type ClipType,
 } from './clips.ts';
+import { isFileId } from './file-id.ts';
 import { readFontInfo, type FontInfo } from './font-meta.ts';
 import {
   FONT_FILES,
@@ -169,8 +170,7 @@ export const fontUploadKey = (id: string) => `font-uploads/${id}`;
 export const fileUrl = (appUrl: string, id: string) =>
   `${appUrl.replace(/\/$/, '')}/files/${id}`;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const isFileId = (id: string) => UUID.test(id);
+export { isFileId };
 
 export const isoIn = (minutes: number) =>
   new Date(Date.now() + minutes * 60_000).toISOString();

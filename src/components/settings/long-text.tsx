@@ -2,6 +2,7 @@
 
 import { customStyleIssues, type CustomStyleScope } from '@levuche/ui';
 import { useEffect, useId, useRef, useState } from 'react';
+import { onDemand } from '@/components/on-demand';
 import { buttonClasses } from '@/lib/button';
 import {
   cssScope,
@@ -21,11 +22,35 @@ import {
   partIds,
   type ControlProps,
 } from './parts';
-import { RichTextControl } from './rich-text';
 import { useStylePreview } from './style-preview';
 
 /** How long typing pauses before custom style is checked again (#729). */
 export const STYLE_CHECK_PAUSE = 400;
+
+/**
+ * The rich text editor, with Tiptap in it (141 KB zipped): only for the few
+ * sections with a rich field. The editor loads it once it's idle
+ * (section-settings.tsx), so it's there before it's needed.
+ */
+export const RichText = onDemand(
+  () => import('./rich-text').then((module) => module.RichTextControl),
+  RichTextWaiting
+);
+
+/** The rich field's row at about its size, while its editor loads. */
+function RichTextWaiting({ field }: ControlProps) {
+  const id = useId();
+  return (
+    <FieldRow id={id} field={field} layout="stacked">
+      <p
+        role="status"
+        className="border-lv-line rounded-app-md text-lv-text-2 text-app-small m-0 grid min-h-36 place-items-center border"
+      >
+        Loading the text box…
+      </p>
+    </FieldRow>
+  );
+}
 
 /**
  * Words on several lines: the label above a box that starts two lines tall
@@ -39,7 +64,7 @@ export function LongTextControl(props: ControlProps) {
   if (scope) return <CustomStyleControl {...props} scope={scope} />;
   // A field drawn as rich text gets the rich text editor (app#1151).
   if (props.field.type === 'longText' && props.field.rich)
-    return <RichTextControl {...props} />;
+    return <RichText {...props} />;
   return <PlainLongText {...props} />;
 }
 
