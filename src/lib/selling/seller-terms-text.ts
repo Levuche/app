@@ -19,8 +19,8 @@
  * Plain functions with no Next.js in them (unit test:
  * seller-terms-text.test.ts).
  */
-import { versionInEffect } from './current.ts';
-import { CREATOR_AGREEMENTS, type SellerTermsVersion } from './decisions.ts';
+import { type AgreementVersion, versionInEffect } from './current.ts';
+import { CREATOR_AGREEMENTS } from './decisions.ts';
 
 /** Where the doc is kept in Buildbase's Docs: `legal/<slug>`. */
 export const SELLER_TERMS_DOC_PATH = `legal/${CREATOR_AGREEMENTS['seller-terms'].docSlug}`;
@@ -90,16 +90,19 @@ export class TermsUnreadable extends Error {
 export function sellerTermsDoc({
   serverUrl,
   token,
+  path = SELLER_TERMS_DOC_PATH,
   fetchFn = fetch,
 }: {
   serverUrl: string;
   token: string | undefined;
+  /** Another legal doc, as the fans' terms (affiliate-terms.ts). */
+  path?: string;
   fetchFn?: typeof fetch;
 }): () => Promise<string | null> {
   return async () => {
     if (!token?.includes(':')) throw new TermsUnreadable('no token');
     const url = new URL(`${serverUrl.replace(/\/+$/, '')}/api/docs/path`);
-    url.searchParams.set('path', SELLER_TERMS_DOC_PATH);
+    url.searchParams.set('path', path);
     const answer = await fetchFn(url, {
       headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
       cache: 'no-store',
@@ -145,7 +148,7 @@ export type ShownTerms =
  */
 export async function shownTerms(
   markdown: string | null,
-  versions: readonly SellerTermsVersion[],
+  versions: readonly AgreementVersion[],
   now: Date = new Date()
 ): Promise<ShownTerms> {
   const inEffect = versionInEffect(versions, now);
