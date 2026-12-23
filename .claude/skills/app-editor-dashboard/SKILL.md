@@ -199,7 +199,13 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   and Save my page in place of Sign out (`guest-banner.tsx`,
   `account-menu.tsx`); a new screen that names the person uses
   `shownName`/`shownEmail`, and a new way to buy keeps the email step
-  first. The creator guide is docs/help/guest.md.
+  first. The creator guide is docs/help/guest.md. Selling waits for the
+  email too (#1275): `siteAction('sell' | 'connectPayouts', …)` refuses a
+  guest with `GUEST_WORDS.selling` (`emailFirst` in `src/lib/guest.ts`), and
+  the sale-card route asks the same. A `sell` action that only reads passes
+  `guest: 'may'`; a selling form takes `saveFirst` (`savePageHref`) and
+  turns its fields off. A new action that waits for an email is one line in
+  `EMAIL_FIRST`.
 - On a phone (below `sm`) the account button is a person mark (`UserIcon`)
   with the name kept for screen readers (`max-sm:sr-only`), and the
   header's right side is `shrink-0`: a name beside the switcher overlapped

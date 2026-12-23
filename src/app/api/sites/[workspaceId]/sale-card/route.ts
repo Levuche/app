@@ -16,6 +16,7 @@ import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { isSellingBlock } from '@/lib/blocks';
 import { siteStore } from '@/lib/db';
+import { emailFirst } from '@/lib/guest';
 import { WHO_CAN } from '@/lib/permissions';
 import { sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -43,9 +44,13 @@ export async function POST(
   if (agent) return agent;
   const refused = refuseCrossSiteAuthPost(request);
   if (refused) return refused;
-  const { site, allows, userId } = await getSite((await params).workspaceId);
+  const access = await getSite((await params).workspaceId);
+  const { site, allows, userId } = access;
   if (!allows('sell'))
     return answer(403, { error: 'not_allowed', message: WHO_CAN.sell });
+  // A guest gives an email before anything goes on sale (#1275).
+  const email = emailFirst(access, 'sell');
+  if (email) return answer(403, { error: 'email_needed', message: email });
   if (!sellingVisible(site, process.env))
     return answer(409, { error: 'not_offered', message: WORDS.notOffered });
 
