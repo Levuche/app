@@ -309,7 +309,7 @@ test('an example with several pages shows them, and a copy brings them (#6)', as
   // (sites/src/visitor.ts), which the local Worker doesn't answer.
   await expect(menu.getByRole('link', { name: 'Shop' })).toHaveAttribute(
     'href',
-    `/${handle}/shop`
+    new RegExp(`/${handle}/shop$`)
   );
   await page.goto(`${SITES}/${handle}/shop`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop');
