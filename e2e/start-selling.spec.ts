@@ -247,6 +247,13 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(page.locator('[data-selling-left]')).toHaveCount(0);
   await expectNoA11yViolations(page, '[data-selling-area]');
 
+  // The page's own affiliate programs (app#1022) are switched off in this
+  // build: not in the menu, and their address leads back here.
+  await expect(menu('affiliates')).toHaveCount(0);
+  await page.goto(`${APP}/sites/${id}/selling/affiliates`);
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling$`));
+  await expect(page.locator('[data-owner-affiliates]')).toHaveCount(0);
+
   // Orders and refunds.
   await menu('orders').click();
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/orders$`));
