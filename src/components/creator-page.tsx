@@ -95,6 +95,7 @@ export function CreatorPage({
    */
   title?: string | null;
 }) {
+  const toTop = <BackToTop targetId={PAGE_TOP_ID} />;
   return (
     <CreatorTheme
       theme={theme}
@@ -141,10 +142,10 @@ export function CreatorPage({
       ) : null}
       {overlays}
       {menu ? <SiteMenuSheet {...menu} /> : null}
-      {preview ? null : (
-        <div className={cn('contents', menu && 'max-sm:*:bottom-22')}>
-          <BackToTop targetId={PAGE_TOP_ID} />
-        </div>
+      {preview ? null : menu ? (
+        <div className="contents max-sm:*:bottom-22">{toTop}</div>
+      ) : (
+        toTop
       )}
     </CreatorTheme>
   );
