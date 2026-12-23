@@ -256,6 +256,11 @@ test('the product form’s lists open over it, and Escape closes one thing at a 
   // The page under it can't be used while it's open.
   await expect(page.locator('body > [inert]').first()).toBeAttached();
   await sheet.locator('#bb-item-title').fill('Counted shirt');
+  // Buildbase asks for a price and stock once there's an option to sell.
+  await sheet.getByTestId('bb-item-options').getByRole('button').click();
+  const option = sheet.getByTestId('bb-item-option-axis');
+  await option.locator('[id$="-name"]').fill('Size');
+  await option.locator('[id$="-value-v1"]').fill('Small');
   const stock = sheet.getByRole('combobox', { name: 'Stock' });
   await stock.click();
   // A real press: it fails when the sheet covers the list.
