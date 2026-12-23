@@ -97,6 +97,8 @@ export const BUY_STATES = [
   'not-on-sale',
   'not-taking-orders',
   'busy',
+  // A call with no free time on any date (#370).
+  'no-times',
 ] as const;
 
 export type BuyStateCode = (typeof BUY_STATES)[number];
@@ -1202,6 +1204,8 @@ export const BUYER_SELLING_WORDS = {
       body: () => 'Try again in a minute.',
       button: 'Try again',
     },
+    /** A call with nothing free (#370). Not on a board. */
+    'no-times': { title: 'No free times right now. Check back soon.' },
   } satisfies Record<
     BuyStateCode,
     { title: string; body?: (creator: string) => string; button?: string }
@@ -1223,6 +1227,38 @@ export const BUYER_SELLING_WORDS = {
   claim: {
     hosted: (creator: string) =>
       `${creator} gives this away through Levuche, which hosts the page.`,
+  },
+  /**
+   * A call or session (#370). Not on a board. ui's BuyTimes and BuySummary
+   * word the rest: Pick a time, Change time, the zones and the length.
+   */
+  call: {
+    /** The time a buyer picked, or pressed for, was taken meanwhile. */
+    taken: 'That time isn’t free any more. Pick another.',
+    /** A group session's price is for each place. */
+    each: (price: string) => `${price} each`,
+    places: 'Places',
+    rules: (
+      call: Pick<CallTimes, 'cancel' | 'move'>,
+      seller: string,
+      free: boolean
+    ) => {
+      if (!call.cancel && !call.move)
+        return `Need to cancel or move it? Ask ${seller}.`;
+      const cancel = call.cancel
+        ? `You can cancel until ${spanWords(call.cancel.minutesBefore)} before${
+            free
+              ? ''
+              : call.cancel.refund === 'full'
+                ? ' for a full refund'
+                : ', with no refund'
+          }.`
+        : `To cancel, ask ${seller}.`;
+      const move = call.move
+        ? `You can move it until ${spanWords(call.move.minutesBefore)} before.`
+        : `To move it, ask ${seller}.`;
+      return `${cancel} ${move}`;
+    },
   },
   backToPage: 'Back to the page',
 

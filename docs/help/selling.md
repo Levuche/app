@@ -55,6 +55,10 @@ cancel or move one. Under **What a buyer gets**, add the meeting link, or a
 message with the place. Only people who book see it, and a call can't go on
 sale without one.
 
+Buyers pick from your free times, shown in their own time zone with yours
+beside it, then pay. The time is held for them while they do, and nobody
+else can take it.
+
 ### A download's files
 
 Save the product first, then add its files in the same sheet. Upload the

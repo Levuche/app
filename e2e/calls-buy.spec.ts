@@ -1,0 +1,249 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
+import { expectNoA11yViolations } from './a11y';
+import { livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
+
+// Booking a call from a creator page (#370), in Chromium, Firefox and WebKit
+// (the buy-* projects): the free times as links, another zone, the press
+// that pays for the time picked, a time someone else takes meanwhile, no
+// times at all, and a free call. The page runs no script, so each choice is
+// a page of its own. Skipped on a deployed preview. All made up.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'Needs the stand-in Buildbase server, a local database and the sites Worker.'
+);
+
+/** Every day 9 to 5 in London, half-hour calls, booked an hour ahead. */
+const HOURS = {
+  timeZone: 'Europe/London',
+  slotMinutes: 30,
+  minNoticeMinutes: 60,
+  maxDaysAhead: 60,
+  weekly: Object.fromEntries(
+    ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [
+      day,
+      [{ from: '09:00', to: '17:00' }],
+    ])
+  ),
+  buyerCancel: { minutesBefore: 1440, refund: 'full' },
+  buyerReschedule: { minutesBefore: 120, maxTimes: 2 },
+};
+
+/** Puts a call on sale on the live page, as buy.spec.ts's onSale does. */
+async function callOnSale(
+  request: APIRequestContext,
+  id: string,
+  amount: number
+) {
+  const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
+  await request.post(`${MOCK}/e2e/seller`, {
+    data: { workspaceId: id, state: 'ready' },
+  });
+  const made = await request.post(`${MOCK}/e2e/item`, {
+    data: {
+      workspaceId: id,
+      title: 'Test call',
+      typeKey: 'call',
+      content: 'link',
+      amount,
+      booking: HOURS,
+    },
+  });
+  expect(made.ok()).toBe(true);
+  const { item } = (await made.json()) as {
+    item: { _id: string; variants: { id: string; prices: { id: string }[] }[] };
+  };
+  const [variant] = item.variants;
+  const blockId = `call-${randomUUID().slice(0, 8)}`;
+  const confirmation = randomUUID();
+  const block = JSON.stringify({
+    id: blockId,
+    type: 'booking-card',
+    props: {
+      title: 'Book a test call',
+      sell: {
+        itemId: item._id,
+        variantId: variant.id,
+        priceId: variant.prices[0].id,
+      },
+    },
+  });
+  const legal = JSON.stringify({
+    contact: { email: 'seller@example.com' },
+    terms: 'https://seller.example/terms',
+    refund: 'https://seller.example/refund',
+  });
+  execFileSync(
+    'npx',
+    [
+      'wrangler',
+      'd1',
+      'execute',
+      'DB',
+      '--local',
+      '--command',
+      `INSERT INTO versions (site_id, number, snapshot, published_by)
+         SELECT site_id, 2,
+           json_set(
+             json_insert(snapshot, '$.pages[0].blocks[#]', json('${block}')),
+             '$.legal',
+             json_patch(coalesce(json_extract(snapshot, '$.legal'), '{}'),
+               json('${legal}'))
+           ),
+           'e2e'
+         FROM versions WHERE site_id = ${site} AND number = 1;
+       INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+         variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+         terms_version, user_id, minutes)
+         VALUES ('${confirmation}', ${site}, '${blockId}', '${item._id}',
+         '${variant.id}', '${variant.prices[0].id}', ${amount}, 'usd', 'call',
+         '${'a'.repeat(64)}', 'e2e-1', 'e2e', 30);
+       INSERT INTO version_sales (site_id, version, confirmation_id)
+         VALUES (${site}, 2, '${confirmation}');
+       UPDATE sites SET live_version = 2, selling_allowed = 1
+         WHERE id = ${site};
+       UPDATE ops_flags SET value = 1 WHERE name = 'selling';`,
+    ],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  );
+  return { itemId: item._id, blockId };
+}
+
+/** A live page with a call on sale, seen by a visitor with no account. */
+async function callPage(
+  page: Page,
+  request: APIRequestContext,
+  name: string,
+  amount: number
+) {
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, name);
+  const { itemId, blockId } = await callOnSale(request, id, amount);
+  await page.context().clearCookies();
+  const pageUrl = `${SITES}/${handle}`;
+  return { id, itemId, pageUrl, buyUrl: `${pageUrl}/buy/${blockId}` };
+}
+
+const fill = async (page: Page) => {
+  await page.getByLabel('Your name').fill('Test Buyer');
+  await page.getByLabel('Your email').fill('buyer@example.com');
+};
+
+test('a visitor picks a time in their zone and pays for it', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const { itemId, pageUrl, buyUrl } = await callPage(
+    page,
+    request,
+    'Calls on sale',
+    2000
+  );
+  await page.goto(pageUrl);
+  await page
+    .locator(`a[href$="${new URL(buyUrl).pathname}"]`)
+    .first()
+    .click();
+  const main = page.locator('main');
+  await expect(main.locator('[data-buy-state="times"]')).toBeVisible();
+  await expect(main).toContainText('Test call');
+  await expect(main).toContainText('$20');
+  await expect(main).toContainText('You can cancel until 24 hours before');
+  await expectNoA11yViolations(page);
+
+  // Another zone, with a plain form: the creator's time shows beside each.
+  await page.getByLabel('Time zone').selectOption('Asia/Kolkata');
+  await page.getByRole('button', { name: 'Show times' }).click();
+  await expect(main).toContainText('Times are in Kolkata time.');
+  await expect(main.locator('[data-slot]').first()).toContainText('in London');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page);
+
+  // The second day, then its first time: the form shows it.
+  await main
+    .getByRole('navigation', { name: 'Days' })
+    .getByRole('link')
+    .nth(1)
+    .click();
+  const time = main.locator('[data-slot]').first();
+  const slot = (await time.getAttribute('data-slot'))!;
+  await time.click();
+  await expect(main.locator('[data-booking] time')).toHaveAttribute(
+    'datetime',
+    slot
+  );
+  await expect(main.locator('[data-creator-time]')).toContainText('in London');
+  await expectNoA11yViolations(page);
+  await fill(page);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Pay 20.00 USD' })
+  ).toBeVisible();
+
+  // Cancelled, the times are back in the same zone.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(main).toContainText('Times are in Kolkata time.');
+
+  // Picked again, but someone else takes it before the press.
+  await page.goto(
+    `${buyUrl}?tz=Asia%2FKolkata&slot=${encodeURIComponent(slot)}`
+  );
+  await fill(page);
+  await request.post(`${MOCK}/e2e/take-slot`, {
+    data: { id: itemId, slotStart: slot },
+  });
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(main.locator('[data-time-taken]')).toHaveText(
+    'That time isn’t free any more. Pick another.'
+  );
+  await expect(main.locator(`[data-slot="${slot}"]`)).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  // The next one is free: paid, it goes on to the order page.
+  await main.locator('[data-slot]').first().click();
+  await fill(page);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page).toHaveURL(
+    /\/order\?tz=Asia%2FKolkata&order=[a-f0-9]{24}&/
+  );
+});
+
+test('a free call books with no payment; with no hours left the page says so', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const { itemId, buyUrl } = await callPage(page, request, 'Free calls', 0);
+  await page.goto(buyUrl);
+  const main = page.locator('main');
+  await expect(main).toContainText('Free');
+  await main.locator('[data-slot]').first().click();
+  await fill(page);
+  await page.getByRole('button', { name: 'Get it free' }).click();
+  await expect(page).toHaveURL(
+    /\/order\?tz=[^&]+&order=[a-f0-9]{24}&token=\w+$/
+  );
+
+  await request.post(`${MOCK}/e2e/item`, {
+    data: {
+      id: itemId,
+      booking: { ...HOURS, maxDaysAhead: 1, minNoticeMinutes: 43200 },
+    },
+  });
+  await expect(async () => {
+    await page.goto(buyUrl);
+    await expect(main).toContainText(
+      'No free times right now. Check back soon.',
+      { timeout: 1000 }
+    );
+  }).toPass({ timeout: 40_000 });
+  await expectNoA11yViolations(page);
+});

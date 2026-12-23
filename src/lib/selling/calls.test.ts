@@ -64,6 +64,7 @@ test('an item’s times are read as Buildbase gives them, or not at all', () => 
     slotMinutes: 45,
     gapMinutes: 15,
     seats: 1,
+    daysAhead: 60,
     cancel: { minutesBefore: 1440, refund: 'full' },
     move: { minutesBefore: 120, maxTimes: 1 },
   });

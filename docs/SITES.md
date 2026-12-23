@@ -622,6 +622,26 @@ call on a Booking section (and a call on any other), and `call-place` holds
 back one whose product has no meeting link or place, which a buyer sees only
 after booking.
 
+Its buy page (#370) first shows the free times, then the usual form for the
+time picked. The page runs no script, so every choice is a link or a plain
+form: `?day=`, `?slot=` (a start in UTC), `?from=` (the first of the 14 days
+shown) and `?tz=`. Times show in the zone chosen, else the buyer's
+(`cf.timezone`), else the creator's, with the creator's beside each when
+their clocks differ. `src/lib/selling/times.ts` reads those (nothing in the
+address is trusted: a zone, date or time that isn't one falls back) and
+`callPages` in `sites/src/buy.ts` puts the page together. Free times come
+from Buildbase (`items.slots.list`), kept at most 30 seconds; when the next
+two weeks have none the page opens on the first date that does, and with
+none in about two months it says there are no free times.
+
+The press reads the times again and starts a checkout (`slotStart`) only for
+one still free, with room for the places asked in a group session. Buildbase
+holds it while the buyer pays. A time that went meanwhile, before or at
+Buildbase's hold, brings the times back with a line saying so, never a
+reason. The checkout's return addresses keep the zone. A free call has no
+payment and lands straight on its order page, whatever
+`FREE_CLAIM_DELIVERY` says, since its time is there.
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `<page>/order` with the order and

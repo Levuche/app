@@ -18,6 +18,7 @@ export const CALL: CallTimes = {
   slotMinutes: 30,
   gapMinutes: 0,
   seats: 1,
+  daysAhead: 60,
   cancel: { minutesBefore: 1440, refund: 'full' },
   move: { minutesBefore: 120, maxTimes: 2 },
 };

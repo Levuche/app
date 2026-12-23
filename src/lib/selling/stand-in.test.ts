@@ -32,6 +32,7 @@ import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
 import { sellerTermsDoc, shownTerms } from './seller-terms-text.ts';
+import { readFreeTimes } from './times.ts';
 
 type Answer = { status: number; body: unknown };
 type Item = {
@@ -135,6 +136,73 @@ test('a call reads with its hours, zone and rules, and no stock count (#369)', a
   assert.equal(read?.live.call?.timeZone, 'Europe/London');
   assert.equal(read?.live.call?.slotMinutes, 30);
   assert.equal(read?.buy.available, null);
+});
+
+test('a call’s free times, held while a buyer pays and given back after (#370)', async () => {
+  const booking = {
+    ...newCallTimes('Europe/London'),
+    weekly: Object.fromEntries(
+      ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [
+        day,
+        [{ from: '09:00', to: '17:00' }],
+      ])
+    ),
+  };
+  const { id } = await shop({ typeKey: 'call', booking, amount: 2000 });
+  const times = async (query = '') =>
+    call('GET', `/api/v1/public/items/${id}/slots`, {
+      headers: session,
+      query,
+    });
+  const starts = async () =>
+    readFreeTimes((await times('variantId=default')).body)!.map(
+      (one) => one.start
+    );
+  const listed = await times('variantId=default');
+  fits('items.slots.list', listed, 200);
+  const [slotStart, next] = await starts();
+  assert.ok(next > slotStart);
+
+  // No time, or one off the hours, is refused; so is a time on a download.
+  const pay = 'server.commerce.guest.items.checkout.create';
+  for (const [body, code] of [
+    [{}, 'slot_required'],
+    [{ slotStart: '2099-01-01T03:07:00.000Z' }, 'slot_invalid'],
+  ] as const) {
+    const refused = await checkout(id, body);
+    fits(pay, refused, 422);
+    const { problems } = refused.body as { problems: { code: string }[] };
+    assert.equal(problems[0].code, code);
+    assert.equal(
+      checkoutRefusal(422, 'CHECKOUT_REFUSED', problems),
+      'slot-taken'
+    );
+  }
+  const other = await shop();
+  fits(pay, await checkout(other.id, { slotStart }), 422);
+  fits(
+    'items.slots.list',
+    await call('GET', `/api/v1/public/items/${other.id}/slots`, {
+      headers: session,
+    }),
+    422
+  );
+
+  // Held while Stripe's page is open: nobody else gets it.
+  const held = await checkout(id, { slotStart });
+  fits(pay, held, 200);
+  assert.ok(!(await starts()).includes(slotStart));
+  const second = await checkout(id, { slotStart });
+  fits(pay, second, 409);
+  assert.equal((second.body as { code: string }).code, 'SLOT_UNAVAILABLE');
+  // Left unpaid, it's free again; paid, it stays taken.
+  selling.finishCheckout((held.body as Checkout).order._id, false);
+  assert.ok((await starts()).includes(slotStart));
+  const paid = await checkout(id, { slotStart });
+  selling.finishCheckout((paid.body as Checkout).order._id, true);
+  assert.ok(!(await starts()).includes(slotStart));
+  await call('POST', '/e2e/take-slot', { body: { id, slotStart: next } });
+  assert.ok(!(await starts()).includes(next));
 });
 
 test('an item read without a credential is refused, as Buildbase does', async () => {

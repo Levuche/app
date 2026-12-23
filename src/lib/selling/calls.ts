@@ -40,6 +40,8 @@ export interface CallTimes {
   gapMinutes: number;
   /** People a time takes: 1 for a call, more for a group session. */
   seats: number;
+  /** How far ahead buyers can book, in days. */
+  daysAhead: number;
   /** Null when buyers can't cancel, or can't move, themselves. */
   cancel: CallCancel | null;
   move: CallMove | null;
@@ -75,6 +77,8 @@ export function readCallTimes(booking: unknown): CallTimes | null {
       0
     ),
     seats: whole(booking.seatsPerSlot, 1) ? booking.seatsPerSlot : 1,
+    // Buildbase's own when unset.
+    daysAhead: whole(booking.maxDaysAhead, 1) ? booking.maxDaysAhead : 60,
     cancel:
       isRecord(buyerCancel) && whole(buyerCancel.minutesBefore, 0)
         ? {

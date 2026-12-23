@@ -244,6 +244,60 @@ const orderLine: Schema = {
     refunded: integer,
     fulfilledAt: stringOrNull,
     fulfilmentNote: stringOrNull,
+    // A line that books a time (#370) carries its booking.
+    booking: {
+      type: ['object', 'null'],
+      required: ['bookingId', 'start', 'end', 'timeZone', 'status'],
+      properties: {
+        bookingId: id24,
+        start: string,
+        end: string,
+        timeZone: string,
+        status: {
+          type: 'string',
+          enum: ['held', 'confirmed', 'cancelled', 'expired'],
+        },
+      },
+    },
+  },
+};
+
+/** items.slots.list, 200 (#370): an item's free times over the range read. */
+export const itemSlots: Schema = {
+  type: 'object',
+  required: [
+    'itemId',
+    'variantId',
+    'bookingSlots',
+    'timeZone',
+    'slotMinutes',
+    'calendarId',
+    'from',
+    'to',
+    'slots',
+  ],
+  properties: {
+    itemId: string,
+    variantId: stringOrNull,
+    bookingSlots: integer,
+    timeZone: string,
+    slotMinutes: integer,
+    calendarId: stringOrNull,
+    from: string,
+    to: string,
+    slots: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['start', 'end', 'remaining', 'seats'],
+        properties: {
+          start: string,
+          end: string,
+          remaining: integer,
+          seats: integer,
+        },
+      },
+    },
   },
 };
 
@@ -681,6 +735,17 @@ export const OPERATIONS = {
       503: commerceRefusal('SELLING_UNAVAILABLE'),
     },
   },
+  // A call's free times (#370), read by the sites Worker for /buy.
+  'items.slots.list': {
+    path: 'GET /api/v1/public/items/{id}/slots',
+    answers: {
+      200: itemSlots,
+      400: validationRefusal,
+      404: commerceRefusal('ITEM_NOT_FOUND'),
+      422: commerceRefusal('CHECKOUT_REFUSED'),
+      503: commerceRefusal('SELLING_UNAVAILABLE'),
+    },
+  },
   // Guest checkout from the app's server (#350): the org API key and the
   // buyer's own address, so the guest limits count each buyer. The body
   // and answers are the browser route's.
@@ -690,7 +755,11 @@ export const OPERATIONS = {
       200: guestCheckout,
       400: validationRefusal,
       404: commerceRefusal('ITEM_NOT_FOUND'),
-      409: commerceRefusal('OUT_OF_STOCK', 'SELLER_CANNOT_SELL'),
+      409: commerceRefusal(
+        'OUT_OF_STOCK',
+        'SELLER_CANNOT_SELL',
+        'SLOT_UNAVAILABLE'
+      ),
       422: commerceRefusal('CHECKOUT_REFUSED'),
       429: commerceRefusal('GUEST_CHECKOUT_LIMITED'),
       503: commerceRefusal('SELLING_UNAVAILABLE'),
