@@ -30,6 +30,7 @@ import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
+import { readService } from './services.ts';
 import { sellerTermsDoc, shownTerms } from './seller-terms-text.ts';
 
 type Answer = { status: number; body: unknown };
@@ -123,6 +124,62 @@ test('an item on sale reads as Buildbase answers it', async () => {
   };
   assert.equal(item.title, 'Wallpaper pack');
   assert.deepEqual(item.seller.subject, { type: 'workspace', id: workspaceId });
+});
+
+test('a service reads with its packages, deposit, delivery time and questions (#348)', async () => {
+  const { id } = await shop({
+    service: {
+      days: 7,
+      tiers: [
+        { label: 'Small', amount: 4000, deposit: 5000 },
+        { label: 'Large', amount: 9000, stock: 2 },
+      ],
+      questions: [
+        { slug: 'brief', title: 'What do you need?', type: 'text', max: 2000 },
+      ],
+    },
+  });
+  const answer = await getItem(id);
+  fits('items.get', answer, 200);
+  assert.deepEqual(readService(answer.body), {
+    days: 7,
+    tiers: [
+      {
+        variantId: 'package-1',
+        priceId: 'usd-4000',
+        name: 'Small',
+        amount: 4000,
+        depositBps: 5000,
+      },
+      {
+        variantId: 'package-2',
+        priceId: 'usd-9000',
+        name: 'Large',
+        amount: 9000,
+        depositBps: null,
+      },
+    ],
+    questions: [
+      {
+        key: 'brief',
+        label: 'What do you need?',
+        kind: 'longText',
+        required: false,
+      },
+    ],
+  });
+});
+
+test('guest checkout has no field for a buyer’s answers (#348)', async () => {
+  // Why Levuche keeps the answers: Buildbase refuses any field it doesn't
+  // know, and it knows none for them.
+  const { id } = await shop();
+  for (const field of ['answers', 'questions', 'metadata'])
+    assert.equal(
+      (await checkout(id, { [field]: { brief: 'Made-up answer' } })).status,
+      400,
+      field
+    );
 });
 
 test('an item read without a credential is refused, as Buildbase does', async () => {

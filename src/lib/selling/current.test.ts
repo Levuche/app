@@ -34,6 +34,7 @@ const changed: { [K in keyof SaleCard]: SaleCard[K] } = {
   minimum: 500,
   suggested: 900,
   maximum: 5000,
+  service: 'another service’s details',
 };
 
 /** A pay what you want card (#357): every amount made up. */
@@ -66,6 +67,7 @@ test('changing any one key of the card makes the press stale', () => {
       'minimum',
       'suggested',
       'maximum',
+      'service',
     ]
   );
   for (const key of CARD_KEYS)

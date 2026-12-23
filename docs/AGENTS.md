@@ -483,7 +483,8 @@ What an agent may do:
   visible (`sellingVisible`: the deploy's `SELLING` and the page's own
   switch, on unless staff turned selling off for it), `list_sections` and `get_section_catalog` list Featured product
   (`featured-pack`), Product in a list (`pack-row`), Free download
-  (`lead-magnet`, #365) and Tip jar (`tip-jar`, #361) under
+  (`lead-magnet`, #365), Tip jar (`tip-jar`, #361) and Service
+  (`service-card`, #348) under
   `selling_sections` with `can_add: true`, as the
   editor's Add a section lists it, and `add_section` adds it. Anywhere else
   it is refused (`invalid_arguments`). The section's panel leaves out what

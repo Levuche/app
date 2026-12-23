@@ -118,6 +118,7 @@ export default async function BuyersPage({ params }: Props) {
               amount={{
                 amount: card.ok.shown.card.amount,
                 currency: card.ok.shown.card.currency,
+                service: card.ok.service?.terms,
               }}
               buyAmount={buyAmount(card.ok.shown.card)}
               claim={card.ok.shown.card.priceMode === 'free'}

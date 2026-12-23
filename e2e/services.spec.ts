@@ -1,0 +1,226 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { type APIRequestContext, expect, test } from '@playwright/test';
+import { serviceText } from '../src/lib/selling/services';
+import { expectNoA11yViolations } from './a11y';
+import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
+
+// Custom work (#348): a Service section picks a service product and goes on
+// sale with a sale card that lists its packages, deposit, delivery time and
+// questions; the live page then shows what the press confirmed. Against the
+// stand-in Buildbase server, a local D1 and the sites Worker. Skipped on a
+// deployed preview. Every amount here is made up.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'Needs the stand-in Buildbase server, a local database and the sites Worker.'
+);
+
+/** Made up: two packages with half now, a week to deliver, two questions. */
+const SERVICE = {
+  days: 7,
+  tiers: [
+    { label: 'Small', amount: 4000, deposit: 5000 },
+    { label: 'Large', amount: 9000, deposit: 5000 },
+  ],
+  questions: [
+    {
+      slug: 'brief',
+      title: 'What do you need?',
+      type: 'text',
+      required: true,
+      max: 2000,
+    },
+    { slug: 'photo', title: 'A link to your photo', type: 'link' },
+  ],
+};
+
+/** Runs SQL on the app's local D1, as e2e/tips.spec.ts does. */
+function d1(sql: string) {
+  return execFileSync(
+    'npx',
+    ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', sql],
+    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+  ).toString();
+}
+
+/** A ready seller and a service on sale. */
+async function serviceProduct(request: APIRequestContext, workspaceId: string) {
+  const seller = await request.post(`${MOCK}/e2e/seller`, {
+    data: { workspaceId, state: 'ready' },
+  });
+  expect(seller.ok()).toBe(true);
+  const made = await request.post(`${MOCK}/e2e/item`, {
+    data: { workspaceId, title: 'Test portrait', service: SERVICE },
+  });
+  expect(made.ok()).toBe(true);
+  return (await made.json()) as { id: string };
+}
+
+/**
+ * The Service on sale on the live page, as a Put on sale press and a
+ * publish leave it, made in the database as e2e/tips.spec.ts does:
+ * publishing a page that sells needs Seller terms and payments that no
+ * test agrees to.
+ */
+function serviceOnSale(workspaceId: string, itemId: string) {
+  const site = `(SELECT id FROM sites WHERE workspace_id = '${workspaceId}')`;
+  const blockId = `service-${randomUUID().slice(0, 8)}`;
+  const confirmation = randomUUID();
+  const service = serviceText({
+    days: SERVICE.days,
+    tiers: SERVICE.tiers.map((tier, at) => ({
+      variantId: `package-${at + 1}`,
+      priceId: `usd-${tier.amount}`,
+      name: tier.label,
+      amount: tier.amount,
+      depositBps: tier.deposit,
+    })),
+    questions: [
+      {
+        key: 'brief',
+        label: 'What do you need?',
+        kind: 'longText',
+        required: true,
+      },
+      {
+        key: 'photo',
+        label: 'A link to your photo',
+        kind: 'link',
+        required: false,
+      },
+    ],
+  });
+  const block = JSON.stringify({
+    id: blockId,
+    type: 'service-card',
+    props: {
+      title: 'A portrait of your pet',
+      includes: ['One high-resolution picture'],
+      sell: { itemId, variantId: 'package-1', priceId: 'usd-4000' },
+    },
+  });
+  const legal = JSON.stringify({
+    contact: { email: 'seller@example.com' },
+    terms: 'https://seller.example/terms',
+    refund: 'https://seller.example/refund',
+  });
+  d1(
+    `INSERT INTO versions (site_id, number, snapshot, published_by)
+       SELECT site_id, 2,
+         json_set(
+           json_insert(snapshot, '$.pages[0].blocks[#]', json('${block}')),
+           '$.legal',
+           json_patch(coalesce(json_extract(snapshot, '$.legal'), '{}'),
+             json('${legal}'))
+         ),
+         'e2e'
+       FROM versions WHERE site_id = ${site} AND number = 1;
+     INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, service)
+       VALUES ('${confirmation}', ${site}, '${blockId}', '${itemId}',
+       'package-1', 'usd-4000', 4000, 'usd', 'service',
+       '${'a'.repeat(64)}', 'e2e-1', 'e2e', '${service}');
+     INSERT INTO version_sales (site_id, version, confirmation_id)
+       VALUES (${site}, 2, '${confirmation}');
+     UPDATE sites SET live_version = 2, selling_allowed = 1
+       WHERE id = ${site};
+     UPDATE ops_flags SET value = 1 WHERE name = 'selling';`
+  );
+  return blockId;
+}
+
+test('a Service is added, picks a service and goes on sale from its card', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id } = await livePage(page, request, 'Services in the editor');
+  const { id: itemId } = await serviceProduct(request, id);
+
+  // Add a section lists it beside the other selling sections.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  const choice = sheet.locator('[data-section="service-card"]');
+  await expect(choice).toContainText('Service');
+  await choice.click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+
+  const panel = page.locator('button[aria-controls^="section-"]', {
+    hasText: 'Service',
+  });
+  if ((await panel.getAttribute('aria-expanded')) !== 'true')
+    await panel.click();
+  const settings = page.locator(
+    `#${await panel.getAttribute('aria-controls')}`
+  );
+  await settings
+    .getByLabel('Product', { exact: true })
+    .selectOption({ value: itemId });
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+
+  // The card lists everything a press confirms.
+  const card = settings.locator('[data-sale-card]');
+  await expect(card).toHaveAttribute('data-sale-card', 'ready');
+  await expect(card).toContainText('Seller terms: services');
+  await expect(card.locator('[data-sale-card-package]')).toHaveText([
+    /Small, \$40.*\$20 when they order, \$20 when it’s ready/,
+    /Large, \$90.*\$45 when they order, \$45 when it’s ready/,
+  ]);
+  await expect(card).toContainText('Delivered within 7 days');
+  await expect(card.locator('[data-sale-card-question]')).toHaveText([
+    'What do you need?',
+    'A link to your photo',
+  ]);
+  await expectNoA11yViolations(page);
+  await settings.locator('[data-sale-card-confirm]').check();
+  await settings.getByRole('button', { name: 'Put on sale' }).click();
+  await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
+
+  // A new delivery time asks for a new press, and says it isn't the price.
+  await request.post(`${MOCK}/e2e/item`, {
+    data: { id: itemId, service: { days: 9 } },
+  });
+  await page.reload();
+  if ((await panel.getAttribute('aria-expanded')) !== 'true')
+    await panel.click();
+  await expect(card).toHaveAttribute('data-sale-card', 'stale');
+  await expect(card.locator('[data-sale-card-stale]')).toContainText(
+    'delivery time or questions changed'
+  );
+});
+
+test('a visitor sees the packages, deposit and delivery time on the live page', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Services on the page');
+  const { id: itemId } = await serviceProduct(request, id);
+  const blockId = serviceOnSale(id, itemId);
+
+  await page.context().clearCookies();
+  await page.goto(`${SITES}/${handle}`);
+  const section = page.locator('[data-block="service-card"]').first();
+  await expect(section).toContainText('A portrait of your pet');
+  await expect(section).toContainText('From $40');
+  await expect(section).toContainText('Large');
+  await expect(section).toContainText('$90');
+  await expect(section).toContainText('Delivered within 7 days');
+  await expect(section).toContainText('50% now, the rest when it’s ready');
+  await expect(section.locator(`a[href$="/buy/${blockId}"]`)).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page);
+});

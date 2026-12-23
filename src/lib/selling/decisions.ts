@@ -60,6 +60,8 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   // (website), so until then the link opens the Seller terms at the top
   // of the page, as a browser does for an anchor it can't find.
   tip: 'tips',
+  // Custom work (#348): `#services` is still to be written there too.
+  service: 'services',
 };
 
 /**

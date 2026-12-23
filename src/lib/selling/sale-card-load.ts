@@ -8,7 +8,12 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SellingSources } from '../selling.ts';
 import { versionInEffect } from './current.ts';
-import { feeRuleHash, feeSplitForNow, stripeEstimateFor } from './fees.ts';
+import {
+  feeRuleHash,
+  type FeeSplit,
+  feeSplitForNow,
+  stripeEstimateFor,
+} from './fees.ts';
 import {
   itemSellOf,
   pageProduct,
@@ -21,6 +26,7 @@ import {
   cardOf,
   feePercentWords,
   saleCardState,
+  staleByDetails,
   type SaleCardView,
 } from './sale-card.ts';
 
@@ -128,6 +134,16 @@ export async function loadSaleCard(
           stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
         )
       : null;
+  // Custom work (#348): the lines for each package, at its whole price.
+  const splits = item.service?.tiers.map((tier) =>
+    feeSplitForNow(
+      tier.amount,
+      card.currency,
+      rule,
+      stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
+    )
+  );
+  if (splits?.some((one) => !one)) return { missing: 'no-fees' };
   const terms = versionInEffect(versions, load.now ?? new Date());
   if (!terms) return { missing: 'no-terms' };
   const latest = await sellingRecords(load.db, workspaceId).latestConfirmation(
@@ -141,6 +157,12 @@ export async function loadSaleCard(
       split,
       ...(suggestedSplit ? { suggestedSplit } : {}),
       feePercent: feePercentWords(rule),
+      ...(item.service && splits
+        ? { service: { terms: item.service, splits: splits as FeeSplit[] } }
+        : {}),
+      ...(staleByDetails(latest, card)
+        ? { detailsChanged: true as const }
+        : {}),
       shown: {
         card,
         feeRuleHash: await feeRuleHash(rule),

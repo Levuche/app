@@ -21,6 +21,8 @@ import type { SellingSources } from '../selling.ts';
 import type { LiveItem } from './gates.ts';
 import type { SellerTermsVersion } from './decisions.ts';
 import { migratedD1 } from '../../test/d1.ts';
+import { madeUpService } from '../../test/selling-gates.ts';
+import { serviceText } from './services.ts';
 
 const { loadSellingContext, NO_PACKS_SOLD } = await import('../selling.ts');
 const {
@@ -410,6 +412,54 @@ const TURN_ON: Record<
       amounts: [MADE_UP_AMOUNT - 1],
     });
     assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
+  'service-setup': async () => {
+    // A Service (#348) with no delivery time: a section of its own.
+    world.items.service1 = {
+      ...liveItem('service1'),
+      typeKey: 'service',
+      service: null,
+    };
+    world.contents.service1 = { v1: true };
+    const block = await store().addBlock(homeId, 'service-card', {
+      title: 'Made-up service',
+      sell: { ...SELL, itemId: 'service1' },
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
+  'service-changed': async () => {
+    // Put on sale at 7 days, and its delivery time is 9 now.
+    world.items.service2 = {
+      ...liveItem('service2'),
+      typeKey: 'service',
+      service: madeUpService(9),
+    };
+    world.contents.service2 = { v1: true };
+    const block = await store().addBlock(homeId, 'service-card', {
+      title: 'Made-up service',
+      sell: { ...SELL, itemId: 'service2' },
+    });
+    assert.ok(block);
+    const pressed = await sellingRecords(db, SELLS).recordSaleConfirmation(
+      { userId: HOLDER, via: 'dashboard' },
+      siteId,
+      {
+        blockId: block.id,
+        card: {
+          ...SELL,
+          itemId: 'service2',
+          amount: MADE_UP_AMOUNT,
+          currency: 'usd',
+          typeKey: 'service',
+          service: serviceText(madeUpService(7)),
+        },
+        feeRuleHash: 'f'.repeat(64),
+        termsVersion: TERMS.version,
+      }
+    );
+    assert.ok(pressed);
     return () => store().removeBlock(block.id);
   },
   'policies-missing': async () => {

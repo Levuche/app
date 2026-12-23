@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { control } from '@/components/settings/parts';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingPaths } from '@/lib/selling/gates';
-import { priceWords } from '@/lib/selling/price-terms';
+import { productPriceWords } from '@/lib/selling/service-words';
 import type { PageProduct, UnlistedProduct } from '@/lib/selling/products';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
@@ -124,13 +124,13 @@ export function ProductPicker({
         ) : null}
         {products.map((one) => (
           <option key={one.id} value={one.id}>
-            {one.title} · {priceWords(one, CREATOR_SELLING_WORDS.price)}
+            {one.title} · {productPriceWords(one, CREATOR_SELLING_WORDS.price)}
           </option>
         ))}
       </select>
       <p id={`${id}-product-hint`} className={hint}>
         {current
-          ? `${WORDS.priceLocked(priceWords(current, CREATOR_SELLING_WORDS.price))}. ${WORDS.priceSetInProducts}`
+          ? `${WORDS.priceLocked(productPriceWords(current, CREATOR_SELLING_WORDS.price))}. ${WORDS.priceSetInProducts}`
           : WORDS.priceSetInProducts}
       </p>
     </div>

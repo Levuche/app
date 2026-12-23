@@ -7,13 +7,14 @@ import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { sellerTermsHref } from '@/lib/selling/decisions';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
-import { priceWords } from '@/lib/selling/price-terms';
 import type { SaleCardView } from '@/lib/selling/sale-card';
 import type {
   SaleCardLoaded,
   SaleCardMissing,
 } from '@/lib/selling/sale-card-load';
 import { site } from '@/lib/site';
+import { payNow } from '@/lib/selling/services';
+import { productPriceWords } from '@/lib/selling/service-words';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { readSaleCard } from './actions';
 
@@ -128,7 +129,14 @@ export function SaleCard({
     );
 
   const { card } = read;
-  const price = priceWords(card.shown.card, CREATOR_SELLING_WORDS.price);
+  // Custom work (#348): its packages, delivery time and questions.
+  const { service } = card;
+  const price = productPriceWords(
+    { ...card.shown.card, service: service?.terms },
+    CREATOR_SELLING_WORDS.price
+  );
+  const money = (amount: number) =>
+    formatPrice({ amount, currency: card.shown.card.currency });
   const pwyw = card.shown.card.priceMode === 'pwyw';
   // A tip (#361): its own facts and Seller terms heading.
   const tip = card.shown.card.typeKey === TIP_TYPE;
@@ -196,8 +204,40 @@ export function SaleCard({
       </p>
       {stale ? (
         <p className="m-0" role="alert" data-sale-card-stale>
-          {WORDS.priceChanged(price)}
+          {card.detailsChanged
+            ? WORDS.service.changed
+            : WORDS.priceChanged(price)}
         </p>
+      ) : null}
+      {service ? (
+        <ul
+          className="m-0 flex list-none flex-col gap-1 p-0"
+          data-sale-card-service
+        >
+          {service.terms.tiers.map((tier) => {
+            const { now, later } = payNow(tier);
+            return (
+              <li key={tier.variantId} data-sale-card-package>
+                {WORDS.service.packageSplit(tier.name, money(tier.amount))}
+                {later ? (
+                  <span className={`${hint} block`}>
+                    {WORDS.service.deposit(money(now), money(later))}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+          <li className={hint}>
+            {WORDS.service.delivery(service.terms.days)}.{' '}
+            {WORDS.service.questions(service.terms.questions.length)}
+            {service.terms.questions.length ? ':' : '.'}
+          </li>
+          {service.terms.questions.map((one) => (
+            <li key={one.key} className={hint} data-sale-card-question>
+              {one.label}
+            </li>
+          ))}
+        </ul>
       ) : null}
       {pwyw ? (
         <p className="m-0" data-sale-card-price>
@@ -221,7 +261,24 @@ export function SaleCard({
           {WORDS.howItSplits}
         </summary>
         <div className="mt-2 flex flex-col gap-2">
-          <SaleSplit split={{ ...card.split, free }} labels={labels} />
+          {service && service.splits.length > 1 ? (
+            service.splits.map((split, at) => (
+              <div
+                key={service.terms.tiers[at].variantId}
+                className="flex flex-col gap-1"
+              >
+                <p className={hint} data-sale-card-split="package">
+                  {WORDS.service.packageSplit(
+                    service.terms.tiers[at].name,
+                    money(service.terms.tiers[at].amount)
+                  )}
+                </p>
+                <SaleSplit split={{ ...split, free: false }} labels={labels} />
+              </div>
+            ))
+          ) : (
+            <SaleSplit split={{ ...card.split, free }} labels={labels} />
+          )}
           {pwyw && card.suggestedSplit && card.shown.card.suggested ? (
             <>
               <p className={hint} data-sale-card-split="suggested">
@@ -258,14 +315,18 @@ export function SaleCard({
               ? WORDS.free.termsHeading
               : tip
                 ? WORDS.tipTermsHeading
-                : WORDS.termsHeading}
+                : service
+                  ? WORDS.service.termsHeading
+                  : WORDS.termsHeading}
           </p>
           <p className={hint}>
             {free
               ? WORDS.free.facts
               : tip
                 ? WORDS.tipFacts
-                : WORDS.downloadFacts}
+                : service
+                  ? WORDS.service.facts
+                  : WORDS.downloadFacts}
           </p>
           <p className={hint}>
             {small.before}{' '}
@@ -291,7 +352,11 @@ export function SaleCard({
             onClick={press}
             data-sale-card-press
           >
-            {stale ? WORDS.confirmNewPrice : WORDS.putOnSale}
+            {stale
+              ? card.detailsChanged
+                ? WORDS.service.confirmNew
+                : WORDS.confirmNewPrice
+              : WORDS.putOnSale}
           </button>
         </>
       )}

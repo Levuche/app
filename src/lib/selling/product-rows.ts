@@ -10,6 +10,7 @@ import type { DraftLike } from './gates.ts';
 import { sellingSections } from './gates.ts';
 import { livePriceWords, readLivePrice } from './price-terms.ts';
 import { itemSellOf } from './products.ts';
+import { SERVICE_TYPE } from './services.ts';
 import {
   matchesSearch,
   pageOf,
@@ -22,14 +23,15 @@ import {
 
 /**
  * The kind of product an item type is, for the words of its sheet (#1280):
- * a free download, a tip or (any other) a download. Each kind has its own
+ * a free download, a tip, custom work (#348) or (any other) a download. Each kind has its own
  * sections on the page.
  */
-export type ProductKind = 'download' | 'free' | 'tip';
+export type ProductKind = 'download' | 'free' | 'tip' | 'service';
 
 export function productKind(typeKey: string | undefined): ProductKind {
   if (typeKey === 'free-download') return 'free';
   if (typeKey === 'tip') return 'tip';
+  if (typeKey === SERVICE_TYPE) return 'service';
   return 'download';
 }
 

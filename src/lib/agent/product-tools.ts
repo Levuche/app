@@ -30,6 +30,7 @@ import {
   typeTakesMode,
   withFiles,
 } from '../selling/download-files.ts';
+import { SERVICE_CARD } from '../selling/services.ts';
 import { TIP_JAR } from '../selling/tips.ts';
 import { sellingPaths } from '../selling/gates.ts';
 import {
@@ -927,6 +928,14 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
     if (block.type === TIP_JAR)
       throw new McpToolError(
         'A Tip jar’s tip product is the creator’s to pick, in Levuche. Tell them the section is there and waits for it.',
+        { code: 'invalid_arguments' }
+      );
+
+    // Nor a Service's (#348): its packages, deposit, delivery time and
+    // questions are the creator's to set.
+    if (block.type === SERVICE_CARD)
+      throw new McpToolError(
+        'A Service’s product is the creator’s to make and pick, in Levuche. Tell them the section is there and waits for it.',
         { code: 'invalid_arguments' }
       );
 

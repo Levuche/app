@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import type { SellingGateCode } from '../lib/selling-copy.ts';
 import type { DraftBlock, SellingContext } from '../lib/selling/gates.ts';
+import { serviceText, type ServiceTerms } from '../lib/selling/services.ts';
 
 /** Made up: no real price or fee is ever written down. */
 export const MADE_UP_AMOUNT = 4321;
@@ -18,6 +19,22 @@ export const sellingBlock = (
   id,
   type: 'booking-card',
   props,
+});
+/** A service with one package and one question, at made-up terms (#348). */
+export const madeUpService = (days: number): ServiceTerms => ({
+  days,
+  tiers: [
+    {
+      variantId: 'v1',
+      priceId: 'p1',
+      name: '',
+      amount: MADE_UP_AMOUNT,
+      depositBps: null,
+    },
+  ],
+  questions: [
+    { key: 'brief', label: 'Made-up question?', kind: 'text', required: true },
+  ],
 });
 export const draftOf = (...blocks: DraftBlock[]) => ({ pages: [{ blocks }] });
 
@@ -148,6 +165,29 @@ export const ONLY: Record<
       type: 'tip-jar',
       props: { sell, amounts: [MADE_UP_AMOUNT - 1, MADE_UP_AMOUNT] },
     });
+  },
+  'service-setup': (context) => {
+    // A Service (#348) whose item has no delivery time yet: made up.
+    const item = context.items.item1;
+    assert.ok(item);
+    item.typeKey = 'service';
+    item.service = null;
+    return draftOf({ id: 'b1', type: 'service-card', props: { sell } });
+  },
+  'service-changed': (context) => {
+    // Its delivery time changed since the press; its price didn't.
+    const item = context.items.item1;
+    assert.ok(item);
+    item.typeKey = 'service';
+    item.service = madeUpService(9);
+    context.confirmations = {
+      b1: {
+        ...context.confirmations.b1,
+        typeKey: 'service',
+        service: serviceText(madeUpService(7)),
+      },
+    };
+    return draftOf({ id: 'b1', type: 'service-card', props: { sell } });
   },
   'policies-missing': (context) => {
     context.policies = { terms: true, refund: false, privacy: true };

@@ -6,8 +6,9 @@
  * - A sale card's Put on sale press holds while the section sells the same
  *   thing at the same price: item, variant, price, amount, currency, type
  *   and, for pay what you want (#357), its mode, minimum, suggested amount
- *   and maximum. Nothing else makes it stale, a new terms or fee version
- *   included.
+ *   and maximum, and for custom work (#348) its packages, deposit,
+ *   delivery time and questions. Nothing else makes it stale, a new terms
+ *   or fee version included.
  * - The page's Seller terms hold while the version in effect is the one
  *   accepted, with the same text.
  */
@@ -31,6 +32,12 @@ export interface SaleCard {
   minimum?: number | null;
   suggested?: number | null;
   maximum?: number | null;
+  /**
+   * Custom work (#348): its packages, deposit, delivery time and questions
+   * as one text (services.ts serviceText). Null or left out for anything
+   * else.
+   */
+  service?: string | null;
 }
 
 /** The keys a press is held to, and nothing else. */
@@ -45,6 +52,7 @@ export const CARD_KEYS = [
   'minimum',
   'suggested',
   'maximum',
+  'service',
 ] as const satisfies readonly (keyof SaleCard)[];
 
 /**
@@ -73,7 +81,10 @@ const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
     ? card.currency.toLowerCase()
     : key === 'priceMode'
       ? modeOf(card)
-      : key === 'minimum' || key === 'suggested' || key === 'maximum'
+      : key === 'minimum' ||
+          key === 'suggested' ||
+          key === 'maximum' ||
+          key === 'service'
         ? (card[key] ?? null)
         : card[key];
 
@@ -109,6 +120,19 @@ export function cardCurrent(
     (key) => compared(card, key) === compared(section, key)
   );
 }
+
+/**
+ * Whether only a service's packages, deposit, delivery time or questions
+ * changed since the press (#348): its own price is the same, so the line
+ * says the details changed, not the price.
+ */
+export const onlyServiceChanged = (
+  card: SaleCard | null | undefined,
+  section: SaleCard | null | undefined
+): boolean =>
+  Boolean(card && section) &&
+  !cardCurrent(card, section) &&
+  cardCurrent({ ...card!, service: null }, { ...section!, service: null });
 
 /** One published version of an agreement, as levuche.com publishes it. */
 export interface AgreementVersion {

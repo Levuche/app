@@ -10,10 +10,11 @@
  * when anything differs (`pressHolds`), so a creator never confirms a
  * price, fee or terms version they weren't shown.
  */
-import { cardCurrent, type SaleCard } from './current.ts';
+import { cardCurrent, onlyServiceChanged, type SaleCard } from './current.ts';
 import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
 import type { LiveItem } from './gates.ts';
 import { cardFor, priceTerms, type PriceMode } from './price-terms.ts';
+import { readServiceText, type ServiceTerms } from './services.ts';
 
 /** What a Put on sale press agrees to, as the card showed it. */
 export interface SaleCardShown {
@@ -44,6 +45,10 @@ export interface SaleCardView {
   suggestedSplit?: FeeSplit;
   /** Levuche's fee as a percent, in words: "5", "4.5". */
   feePercent: string;
+  /** Custom work (#348): what the card lists, and each package's lines. */
+  service?: { terms: ServiceTerms; splits: FeeSplit[] };
+  /** Stale only because a service's details changed, not its price. */
+  detailsChanged?: true;
   shown: SaleCardShown;
 }
 
@@ -98,6 +103,12 @@ export function saleCardState(
   return cardCurrent(latest, now) ? 'confirmed' : 'stale';
 }
 
+/** Whether a stale card differs from its press only by a service's details. */
+export const staleByDetails = (
+  latest: SaleCard | null | undefined,
+  now: SaleCard
+) => onlyServiceChanged(latest, now);
+
 /** Whether a press still matches the card as the server works it out now. */
 export function pressHolds(shown: SaleCardShown, now: SaleCardShown) {
   return (
@@ -125,7 +136,11 @@ export function readShown(value: unknown): SaleCardShown | null {
       !free) ||
     (free && card.amount !== 0) ||
     ![card.minimum, card.suggested, card.maximum].every(amountOrNull) ||
-    (pwyw && typeof card.minimum !== 'number')
+    (pwyw && typeof card.minimum !== 'number') ||
+    // Custom work (#348): exactly the text serviceText writes, or none.
+    (card.service !== undefined &&
+      card.service !== null &&
+      !readServiceText(card.service))
   )
     return null;
   if (
@@ -156,6 +171,7 @@ export function readShown(value: unknown): SaleCardShown | null {
       minimum: pwyw ? (card.minimum as number) : null,
       suggested: pwyw ? ((card.suggested as number | null) ?? null) : null,
       maximum: pwyw ? ((card.maximum as number | null) ?? null) : null,
+      ...(typeof card.service === 'string' ? { service: card.service } : {}),
     },
     feeRuleHash: value.feeRuleHash,
     termsVersion: value.termsVersion,

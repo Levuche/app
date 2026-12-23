@@ -19,6 +19,7 @@
 import { formatPrice } from '../billing.ts';
 import { modeOf, type SaleCard } from './current.ts';
 import type { LivePrice } from './gates.ts';
+import { serviceText, type ServiceTerms } from './services.ts';
 
 export type PriceMode = 'fixed' | 'pwyw' | 'free';
 
@@ -126,7 +127,7 @@ export function priceTerms(
 
 /** The card a section selling `price` of the item's variant would show. */
 export function cardFor(
-  item: { id: string; typeKey: string },
+  item: { id: string; typeKey: string; service?: ServiceTerms | null },
   variantId: string,
   price: LivePrice,
   terms: PriceTerms
@@ -138,6 +139,8 @@ export function cardFor(
     currency: price.currency.toLowerCase(),
     typeKey: item.typeKey,
     ...terms,
+    // Custom work (#348): everything else its card confirms.
+    ...(item.service ? { service: serviceText(item.service) } : {}),
   };
 }
 

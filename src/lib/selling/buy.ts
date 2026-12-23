@@ -26,6 +26,12 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import {
+  readService,
+  SERVICE_TYPE,
+  serviceOf,
+  type ServiceTerms,
+} from './services.ts';
 
 /** A section id as the address holds it (ui's ids, and the editor's). */
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -57,6 +63,7 @@ export function previewSales(
     priceMode?: 'pwyw';
     minimum?: number | null;
     maximum?: number | null;
+    service?: ServiceTerms;
   }
 > {
   return Object.fromEntries(
@@ -73,9 +80,16 @@ export function previewSales(
               maximum: sale.maximum ?? null,
             }
           : {}),
+        ...pinnedService(sale),
       },
     ])
   );
+}
+
+/** A service's confirmed packages, deposit and delivery time (#348). */
+export function pinnedService(sale: SaleCard): { service?: ServiceTerms } {
+  const service = serviceOf(sale);
+  return service ? { service } : {};
 }
 
 /** A section of a published page, as the version's snapshot keeps it. */
@@ -145,6 +159,9 @@ export function buyState({
 }): 'open' | BuyStateCode {
   if (!open) return 'not-taking-orders';
   if (!sale || !section) return 'not-on-sale';
+  // Custom work's packages, questions and answers come to this page next
+  // (#395); until then it takes no order it couldn't deliver.
+  if (sale.typeKey === SERVICE_TYPE) return 'not-taking-orders';
   const sell = itemSellOf((section.props as Record<string, unknown>)?.sell);
   if (
     !sell ||
@@ -398,6 +415,8 @@ export function readBuyItem(
     title: typeof body.title === 'string' ? body.title : '',
     typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    // Custom work (#348): compared with what its press confirmed.
+    ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     variants: variants.map((variant) => ({
       id: String(variant.id ?? ''),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])

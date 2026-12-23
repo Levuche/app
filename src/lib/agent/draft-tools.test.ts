@@ -252,6 +252,14 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
+          // #348.
+          {
+            type: 'service-card',
+            name: 'Service',
+            shows: 'Work you do for one buyer, with your questions',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
         ]
       );
     }
@@ -1344,6 +1352,7 @@ const SELLING_SECTIONS = [
   ['featured-pack', 'Featured product'],
   ['pack-row', 'Product in a list'],
   ['tip-jar', 'Tip jar'],
+  ['service-card', 'Service'],
 ] as const;
 
 test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {

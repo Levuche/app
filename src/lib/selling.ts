@@ -20,6 +20,7 @@ import { legalLinks, type WrittenPolicy } from './legal.ts';
 import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
 import { readLivePrice } from './selling/price-terms.ts';
+import { readService, SERVICE_TYPE } from './selling/services.ts';
 import { pageTermsCurrent, pressedCard } from './selling/current.ts';
 import {
   type BuildbaseFeeRule,
@@ -159,6 +160,7 @@ export function readItem(body: unknown): LiveItem | null {
           (code): code is string => typeof code === 'string'
         )
       : [],
+    ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     variants: variants.filter(isRecord).map((variant) => ({
       id: String(variant.id ?? ''),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
@@ -223,7 +225,12 @@ export function readContents(
       url: typeof one.url === 'string' ? one.url : undefined,
       text: typeof one.text === 'string' ? one.text : undefined,
     }));
+  // Custom work (#348) is the seller's own step after paying: only a
+  // `manual` benefit gives the order something to mark Started and
+  // Delivered.
+  const service = body.typeKey === SERVICE_TYPE;
   const gives = (one: SellerBenefit) => {
+    if (service) return one.kind === 'manual';
     if (one.kind === 'file')
       return one.seriesId !== undefined && published.has(one.seriesId);
     if (one.kind === 'link') return Boolean(one.url?.trim());

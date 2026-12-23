@@ -58,6 +58,12 @@
  *   .message), the tip order page (order.tip), the message in an order's
  *   sheet (ordersTable.sheet.message) and New tip (productsTable.newTip).
  *   Copy says tip and support, never the words banned in the test.
+ * - Not on a board, added for custom work (#348): the Service section's
+ *   name and hint (section.service), its two Needs a fix lines
+ *   (needsAFix 'service-setup' and 'service-changed'), the sale card's
+ *   lines (saleCard.service), New service and the sheet's deposit and
+ *   questions (productsTable.newService, sheet.service), and the deposit
+ *   line on the section (BUYER_SELLING_WORDS.service).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -113,6 +119,8 @@ export const SELLING_GATES = [
   'product-empty',
   'free-countries',
   'tip-amounts',
+  'service-setup',
+  'service-changed',
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
@@ -146,6 +154,8 @@ const PRICE = {
   payWhatYouWant: (least: Money) => `Pay what you want, from ${least}`,
   /** A free claim (#365), in place of a price. */
   free: 'Free',
+  /** A service whose packages differ (#348): "From $40.00". */
+  from: (least: Money) => `From ${least}`,
 };
 
 const SALE_SPLIT = {
@@ -220,6 +230,16 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its amounts must fit its product’s least and most price. Change them to fit.`,
     fix: () => 'Open the section',
   },
+  'service-setup': {
+    line: (section) =>
+      `${section}: its service isn’t complete. It needs up to 3 packages with a fixed price each, a delivery time of 1 to 60 days, and up to 5 questions.`,
+    fix: () => 'Open your products',
+  },
+  'service-changed': {
+    line: (section) =>
+      `${section}: its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.`,
+    fix: () => 'Open the section',
+  },
   'policies-missing': {
     line: () =>
       'Your page sells, so it needs your Terms, Refund policy and Privacy policy.',
@@ -267,6 +287,11 @@ export const CREATOR_SELLING_WORDS = {
           : 'Type each amount as fans read it, like 3 or 2.50. The currency comes from the product you pick.',
       /** An amount box with something that isn't an amount of that currency. */
       amountProblem: 'Type an amount, like 3 or 2.50.',
+    },
+    /** A Service, ui's ServiceCard selling custom work (#348). Not on a board. */
+    service: {
+      name: 'Service',
+      hint: 'Work you do for one buyer, with your questions',
     },
     /**
      * Before the sale card comes (#186): a selling section is listed but
@@ -596,6 +621,8 @@ export const CREATOR_SELLING_WORDS = {
     newTip: 'New tip',
     /** Shown when the page's selling has a free download type (#365). */
     newFree: 'New free download',
+    /** Shown when the page's selling has a service type (#348). */
+    newService: 'New service',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -639,6 +666,7 @@ export const CREATOR_SELLING_WORDS = {
       newTitle: 'New product',
       newTipTitle: 'New tip',
       newFreeTitle: 'New free download',
+      newServiceTitle: 'New service',
       /**
        * What kind of product the sheet holds (#365): a download and a free
        * download are kinds of their own, and one never becomes the other.
@@ -649,6 +677,9 @@ export const CREATOR_SELLING_WORDS = {
         free: 'Given away for a name and email, in a Free download section of your page. A free download stays free: to sell one, make a New product.',
         /** A tip (#1280): what fans see, as New free download has its line. */
         tip: 'Fans choose what to pay, with an optional private message, in a Tip jar section of your page.',
+        /** Custom work (#348). */
+        service:
+          'Work you do for one buyer after they pay, such as a review or a portrait. Give it up to 3 packages and a delivery time, then add your questions beside this form once it’s saved.',
       },
       /** A price its kind of product can't take (#365), and what to do. */
       crossed: {
@@ -677,8 +708,54 @@ export const CREATOR_SELLING_WORDS = {
           'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
         free: 'Not on your page yet. Add a Free download section in the editor and pick it there.',
         tip: 'Not on your page yet. Add a Tip jar section in the editor and pick it there.',
+        service:
+          'Not on your page yet. Add a Service section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
+      /** A service's deposit and questions (#348), beside its form. */
+      service: {
+        title: 'Deposit and questions',
+        saveFirst: 'Save the service first, then add your questions here.',
+        lead: 'Buyers answer your questions before they pay. Only you and your admins see the answers.',
+        notReady:
+          'This can’t go on sale yet. Give it 1 to 3 packages with their own names, a fixed price each in one currency, and a delivery time of 1 to 60 days.',
+        deposit: 'Take a deposit',
+        depositHint:
+          'Buyers pay part now. You ask for the rest when the work is ready.',
+        percent: 'Deposit, as a percent of the price',
+        percentProblem: (least: number, most: number) =>
+          `Type a whole number from ${least} to ${most}.`,
+        questions: 'Questions for the buyer',
+        none: 'No questions yet. Buyers give only their name and email.',
+        add: 'Add a question',
+        full: (most: number) =>
+          `That’s ${most} questions, the most you can ask.`,
+        remove: 'Remove',
+        removeOne: (label: string) => `Remove the question “${label}”`,
+        question: (n: number) => `Question ${n}`,
+        label: 'Question',
+        help: 'Help text (optional)',
+        kind: 'Answer',
+        kinds: {
+          text: 'A short answer',
+          longText: 'A long answer',
+          choice: 'Pick one',
+          link: 'A link',
+        },
+        options: 'Choices, one on each line',
+        required: 'Buyers must answer it',
+        problem: {
+          label: 'Write the question.',
+          options: (least: number, most: number) =>
+            `Write ${least} to ${most} different choices.`,
+        },
+        /** The form beside it keeps what it opened with, so it goes first. */
+        formFirst:
+          'Save your changes in the form first: saving here opens it again as saved.',
+        save: 'Save deposit and questions',
+        saving: 'Saving…',
+        failed: 'Couldn’t save that. Check it and try again.',
+      },
       /**
        * The toast after a change in the sheet (#1040): what changed, in
        * the status column's own words (`productChange`).
@@ -809,6 +886,28 @@ export const CREATOR_SELLING_WORDS = {
     tipFacts:
       'Taking tips: fans choose what to pay, you’re the seller and handle refunds.',
     tipTermsHeading: 'Seller terms: tips',
+    /** A Service (#348). Not on a board. */
+    service: {
+      facts:
+        'Selling your work: you’re the seller, you deliver it in time and you handle refunds.',
+      termsHeading: 'Seller terms: services',
+      delivery: (days: number) =>
+        days === 1 ? 'Delivered within 1 day' : `Delivered within ${days} days`,
+      questions: (count: number) =>
+        count === 0
+          ? 'No questions for the buyer'
+          : count === 1
+            ? '1 question for the buyer'
+            : `${count} questions for the buyer`,
+      deposit: (now: Money, later: Money) =>
+        `${now} when they order, ${later} when it’s ready`,
+      /** A package's fee lines, under its name. */
+      packageSplit: (name: string, price: Money) =>
+        name ? `${name}, ${price}` : price,
+      changed:
+        'Its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.',
+      confirmNew: 'Confirm the changes',
+    },
     /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
     smallPrint: (feePercent: string) => ({
       before:
@@ -1133,6 +1232,14 @@ export const BUYER_SELLING_WORDS = {
 
   /** How a price reads on /buy (#357). */
   price: PRICE,
+
+  /** A service (#348), on its section and /buy. Not on a board. */
+  service: {
+    deposit: {
+      amount: (now: Money) => `${now} now, the rest when it’s ready`,
+      share: (percent: string) => `${percent}% now, the rest when it’s ready`,
+    },
+  },
 
   /** /buy: the checkout summary. */
   checkout: {

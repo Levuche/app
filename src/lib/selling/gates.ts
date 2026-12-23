@@ -34,13 +34,19 @@ import {
   SELLING_GATES,
   type SellingGateCode,
 } from '../selling-copy.ts';
-import { cardCurrent, type SaleCard, type TermsState } from './current.ts';
+import {
+  cardCurrent,
+  onlyServiceChanged,
+  type SaleCard,
+  type TermsState,
+} from './current.ts';
 import { cardFor, livePriceWords, priceTerms } from './price-terms.ts';
 import {
   pickRefusal,
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import { SERVICE_CARD, SERVICE_TYPE, type ServiceTerms } from './services.ts';
 import { presetAmounts, presetsFit, TIP_JAR } from './tips.ts';
 import { sellingTabPath } from './tabs.ts';
 
@@ -167,6 +173,12 @@ export interface LiveItem {
    * decision 7): Buildbase refuses such a claim, so free-countries.
    */
   buyerCountries?: readonly string[];
+  /**
+   * Custom work (#348): its packages, deposit, delivery time and
+   * questions; null when a page can't sell it as it is. Left out for any
+   * other type.
+   */
+  service?: ServiceTerms | null;
   variants: {
     id: string;
     prices: LivePrice[];
@@ -295,6 +307,16 @@ function checkSection(
     item.seller.id !== context.workspaceId
   )
     return { gate: { code: 'sell-kind' } };
+  // A Service section sells only custom work, and only it does (#348).
+  if ((section.type === SERVICE_CARD) !== (item.typeKey === SERVICE_TYPE))
+    return { gate: { code: 'sell-kind' } };
+  // Buyers must be able to pick a package, answer and know when it's due,
+  // and the creator to mark it delivered (each package's `ready`).
+  if (
+    item.typeKey === SERVICE_TYPE &&
+    (!item.service || item.variants.some((one) => one.ready === false))
+  )
+    return { gate: { code: 'service-setup' } };
   const variant = item.variants.find((one) => one.id === variantId);
   if (!variant) return { gate: { code: 'product-gone' } };
   // A download with no published file, link, key or message: buyers
@@ -360,6 +382,8 @@ function checkSection(
         confirmationId: confirmed.id,
       },
     };
+  if (terms && onlyServiceChanged(confirmed, card))
+    return { gate: { code: 'service-changed' } };
   return sameProduct
     ? { gate: { code: 'price-changed', newPrice: priceWords(price) } }
     : { gate: { code: 'section-unconfirmed' } };
@@ -572,6 +596,7 @@ export function gateLine(
       return to(paths.sellerDetails, words.fix?.() ?? '');
     case 'product-empty':
     case 'free-countries':
+    case 'service-setup':
       // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');
     default:

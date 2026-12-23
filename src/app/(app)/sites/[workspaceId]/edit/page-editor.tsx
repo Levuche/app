@@ -55,6 +55,7 @@ import {
   pickedPrice,
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_PRICE_SHOWN,
+  PRODUCT_SERVICE_SHOWN,
   productItem,
 } from '@/lib/selling/products';
 import { priceWords } from '@/lib/selling/price-terms';
@@ -1616,10 +1617,8 @@ export function PageEditor({
         : { ...shown, props: { ...shown.props, customCss: tried } };
     const itemId = isSellingBlock(block.type) ? pickedItem(block.props) : null;
     if (!itemId) return block;
-    const price = pickedPrice(
-      block.props,
-      productsPicked[itemId] ?? publishing.selling?.items[itemId]
-    );
+    const item = productsPicked[itemId] ?? publishing.selling?.items[itemId];
+    const price = pickedPrice(block.props, item);
     return price
       ? {
           ...block,
@@ -1631,6 +1630,8 @@ export function PageEditor({
             ),
             // A Tip jar's amounts are minor units of this (#361).
             [PRODUCT_CURRENCY_SHOWN]: price.currency.toUpperCase(),
+            // A service's packages, deposit and delivery time (#348).
+            ...(item?.service ? { [PRODUCT_SERVICE_SHOWN]: item.service } : {}),
           },
         }
       : block;
