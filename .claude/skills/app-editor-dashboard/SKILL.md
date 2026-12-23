@@ -133,6 +133,22 @@ It draws the example's own links and buttons, so never put it inside a
 link or button: it sits beside one whose `after:absolute after:inset-0`
 covers the card, and tests find cards with `getByRole`, which skips it.
 
+**Heavy parts load when they're needed.** `onDemand`
+(`src/components/on-demand.tsx`) draws a waiting state until a part's code
+has come, draws it at once when `load()` fetched it ahead, and says so in
+its own place when the download fails, so nothing typed around it is lost.
+On it: the rich text editor (`RichText` in `settings/long-text.tsx`, 141 KB
+zipped; an open section loads it once the browser is idle), an idea's sheet
+on the overview (`idea-sheet.tsx`; `idea-cards.tsx` gets only names, picked
+on the server) and `ExampleThumb`'s drawing (`example-drawing.tsx`). Import
+those files only through it: `src/lib/browser-code.test.ts` walks what each
+screen imports and fails on a plain import, and on browser code that
+reaches `lib/files.ts` (ask `isFileId` from `lib/file-id.ts`). Not worth
+splitting when measured (Dec 2026): the arrange board, Ask an AI agent, the
+font picker and the Design tab, 3 to 11 KB zipped each. To see a screen's
+size, run `npm run e2e:build` and add up its `entryJSFiles` in
+`.next/server/app/**/page_client-reference-manifest.js`.
+
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-canvas text-lv-text`.
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
