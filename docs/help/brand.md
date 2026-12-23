@@ -139,7 +139,13 @@ page and press **Add the font**. Its name, weight and style are read from
 each file, so a family's regular, bold and italic files can go in
 together. Type a name, or pick a weight or style, only to change what the
 file says. Choose a file for each weight and style, or one variable font
-for every weight.
+for every weight. Several files are each checked by themselves: if one
+can't be added, the others still are, and a line under the button says
+which went in and why the others didn't.
+
+Once added, your font is in every font picker: for the page's words,
+headings and words set apart, for one section's own font on its **Style**
+tab, for a text style, and for a few words you select in a text.
 
 Some fonts' makers don't let them be used on web pages. Those fonts can't
 be added: ask the maker for a web licence, or pick another font.
@@ -154,8 +160,8 @@ more fonts, [contact us](https://levuche.com/contact).
 
 Under **Text styles** you set how every section's words of one kind look:
 **Title**, **Subtitle**, **Body**, **Small** and **Button**. For each, pick a
-font (the page's heading or words font, which can be your own font, or
-another from the font picker), a size, a weight, letter spacing, line
+font (the page's heading or words font, or another from the font picker,
+your own fonts among them), a size, a weight, letter spacing, line
 height, capitals, italic and a colour. **Start from the look's styles** fills
 them in from your look, and **Back to the look's own** clears them. They
 stay when you change looks.

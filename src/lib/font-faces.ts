@@ -19,7 +19,7 @@ import { appUrl } from './site.ts';
 /** The font's name as a creator typed it, tidied, or null if it can't be one. */
 export function cleanFontName(name: unknown): string | null {
   if (typeof name !== 'string') return null;
-  const tidy = name.trim().replace(/\s+/g, ' ');
+  const tidy = name.normalize('NFC').trim().replace(/\s+/g, ' ');
   return isSafeFontFamily(tidy) ? tidy : null;
 }
 

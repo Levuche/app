@@ -22,10 +22,13 @@ const {
   getDesign,
   listFontsTool,
   setDesign,
+  removeFont,
   setPageLayout,
   setSharing,
   uploadFont,
 } = await import('./design-tools.ts');
+const { addSection, getSectionSchema, updateSection } =
+  await import('./draft-tools.ts');
 const { readDesign } = await import('../design.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
@@ -1339,6 +1342,198 @@ test('upload_font keeps a font file, reads what it holds and adds it to the desi
     'forbidden',
     VIEWING
   );
+});
+
+test('an uploaded font goes in a section’s font, a text style and rich text by its name, and remove_font takes it out', async () => {
+  // The upload test above left “Inter Tight” (one file for every weight)
+  // among the site's own fonts, as its heading font.
+  const bucket = memoryBucket();
+  const withFiles = () =>
+    ({ ...(ctx() as object), custom: { db, files: bucket } }) as never;
+  type Section = {
+    section: { section_id: string; settings: Record<string, unknown> };
+  };
+  const rich = (font: string) =>
+    JSON.stringify({
+      v: 1,
+      blocks: [
+        {
+          type: 'paragraph',
+          lines: [
+            [{ type: 'font', font, children: [{ type: 'text', text: 'Hi' }] }],
+          ],
+        },
+      ],
+    });
+  const added = await call<Section>(addSection, {
+    site_id: MINE,
+    type: 'text-block',
+    settings: {
+      text: rich('u:Inter Tight'),
+      // By its name, or as the reference a text style keeps.
+      font: 'Inter Tight',
+      headingFont: 'u:Inter Tight',
+      textStyles: { text: { family: 'Inter Tight', weight: '700' } },
+    },
+  });
+  const { settings } = added.section;
+  assert.match(String(settings.font), /^'Inter Tight', /);
+  assert.equal(settings.headingFont, settings.font);
+  assert.deepEqual(settings.textStyles, {
+    text: { family: 'u:Inter Tight', weight: '700' },
+  });
+  assert.equal(settings.text, rich('u:Inter Tight'));
+  const id = added.section.section_id;
+  // A font the page hasn't got, or a font mark that names no font the page
+  // can draw, is refused with the fonts it has: nothing is saved half-read.
+  for (const wrong of [
+    { font: 'Ghost Sans' },
+    { headingFont: 'u:Ghost Sans' },
+    { font: "'Ghost Sans', system-ui, sans-serif" },
+    { textStyles: { text: { family: 'u:Ghost Sans' } } },
+    { text: rich('u:Ghost Sans') },
+    { text: rich('Inter Tight') },
+  ])
+    await assert.rejects(
+      async () =>
+        updateSection.execute(
+          { site_id: MINE, section_id: id, settings: wrong } as never,
+          ctx()
+        ),
+      (error: unknown) =>
+        error instanceof McpToolError && error.code === 'invalid_settings',
+      JSON.stringify(wrong).slice(0, 80)
+    );
+  // A button's font takes device fonts only, so an own font is refused
+  // there in so many words, never saved and then left undrawn.
+  await assert.rejects(
+    async () =>
+      updateSection.execute(
+        {
+          site_id: MINE,
+          section_id: id,
+          settings: { buttonStyle: { family: 'u:Inter Tight' } },
+        } as never,
+        ctx()
+      ),
+    (error: unknown) =>
+      error instanceof McpToolError && error.code === 'invalid_settings'
+  );
+  // The schema says how to name an own font, and no closed list of options
+  // turns one away before the tool sees it.
+  type FontSetting = { enum?: unknown; description?: string };
+  const schema = await call<{
+    settings: {
+      properties: {
+        font: FontSetting;
+        headingFont: FontSetting;
+        textStyles: {
+          properties: { text: { properties: { family: FontSetting } } };
+        };
+        buttonStyle: { properties: { family: FontSetting } };
+      };
+    };
+  }>(getSectionSchema, { type: 'text-block' });
+  const settingsOf = schema.settings.properties;
+  for (const setting of [settingsOf.font, settingsOf.headingFont]) {
+    assert.equal(setting.enum, undefined);
+    assert.match(setting.description ?? '', /own uploaded fonts, by its name/);
+    assert.match(setting.description ?? '', /"g:inter"/);
+  }
+  const styleFont = settingsOf.textStyles.properties.text.properties.family;
+  assert.equal(styleFont.enum, undefined);
+  assert.match(styleFont.description ?? '', /as "u:" and its name/);
+  assert.ok(Array.isArray(settingsOf.buttonStyle.properties.family.enum));
+
+  // A free font and a device font's id still go in as before.
+  const free = await call<Section>(updateSection, {
+    site_id: MINE,
+    section_id: id,
+    settings: { font: 'g:inter', text: rich('g:lora') },
+  });
+  assert.equal(free.section.settings.font, 'g:inter');
+
+  // The page's own text styles take it by name too, saved as "u:<name>".
+  const scaled = await call<{
+    design: { type_scale: Record<string, { family?: string }> | null };
+  }>(setDesign, {
+    site_id: MINE,
+    type_scale: { title: { family: 'Inter Tight', weight: '800' } },
+  });
+  assert.equal(scaled.design.type_scale?.title.family, 'u:Inter Tight');
+  await fails(
+    setDesign,
+    { site_id: MINE, type_scale: { title: { family: 'u:Ghost Sans' } } },
+    'invalid_arguments'
+  );
+
+  // A font whose name isn't in Latin letters is a page font like any other.
+  const named = (await uploadFont.execute(
+    {
+      site_id: MINE,
+      licence_confirmed: true,
+      data: woff2(),
+      name: 'Schrift Größe 字体',
+    } as never,
+    withFiles()
+  )) as { font: string };
+  assert.equal(named.font, 'Schrift Größe 字体');
+  const worded = await call<{
+    design: { body_font: string | null; highlight_font: string | null };
+  }>(setDesign, {
+    site_id: MINE,
+    body_font: 'Schrift Größe 字体',
+    highlight_font: 'Schrift Größe 字体',
+  });
+  assert.equal(worded.design.body_font, 'Schrift Größe 字体');
+  assert.equal(worded.design.highlight_font, 'Schrift Größe 字体');
+
+  // remove_font: one file by weight and style, or the whole font by name.
+  type Removed = {
+    removed: { font: string; files: { weight: unknown; style: string }[] };
+    design: {
+      heading_font: string | null;
+      body_font: string | null;
+      own_fonts: { name: string; files: unknown[] }[];
+    };
+  };
+  await fails(removeFont, { site_id: MINE, name: 'Ghost Sans' }, 'not_found');
+  await fails(removeFont, { site_id: MINE, name: '' }, 'invalid_arguments');
+  await fails(
+    removeFont,
+    { site_id: MINE, name: 'Inter Tight', weight: 'heavy' },
+    'invalid_arguments'
+  );
+  // “Inter Tight” has one file for every weight: there is no 700 alone.
+  await fails(
+    removeFont,
+    { site_id: MINE, name: 'Inter Tight', weight: '700' },
+    'not_found'
+  );
+  await fails(
+    removeFont,
+    { site_id: VIEWING, name: 'Inter Tight' },
+    'forbidden'
+  );
+  const gone = await call<Removed>(removeFont, {
+    site_id: MINE,
+    name: 'inter tight',
+    weight: 'variable',
+    italic: false,
+  });
+  assert.equal(gone.removed.font, 'Inter Tight');
+  assert.equal(gone.removed.files.length, 1);
+  assert.ok(!gone.design.own_fonts.some((one) => one.name === 'Inter Tight'));
+  // It was the heading font: headings go back to the font for words.
+  assert.equal(gone.design.heading_font, null);
+  assert.equal(gone.design.body_font, 'Schrift Größe 字体');
+  const worded2 = await call<Removed>(removeFont, {
+    site_id: MINE,
+    name: 'Schrift Größe 字体',
+  });
+  assert.notEqual(worded2.design.body_font, 'Schrift Größe 字体');
+  // Removing it again finds nothing.
+  await fails(removeFont, { site_id: MINE, name: 'Inter Tight' }, 'not_found');
 });
 
 test('arrange_sections places sections on one screen, fits them and says what it changed (#533)', async () => {

@@ -57,6 +57,7 @@ const {
   designHeadingFont,
   designTextSize,
   fontRoom,
+  ownFontNames,
   pageFontPreloads,
   withBodyFont,
   withHeadingFont,
@@ -1341,4 +1342,24 @@ test('a page can be set to another language, and back to English (ui#471)', () =
   // Every choice the Design tab offers is a tag a page keeps.
   for (const { tag } of PAGE_LANGUAGE_CHOICES)
     assert.equal(readDesign({ language: tag }).language, tag);
+});
+
+test('an uploaded font named in any script can be the page’s font, and survives a save', () => {
+  // The stress test's font: it uploaded and was listed, but picking it for
+  // words cleared the page's font, because the saved font list was read
+  // with Latin letters only.
+  for (const family of ['Schrift Größe Ñandú 字体', 'नोटो सान्स', 'خط عربي']) {
+    const own = withOwnFont({}, { ...INTER, family });
+    assert.deepEqual(ownFontNames(own), [family], family);
+    const picked = withHighlightFont(
+      withHeadingFont(withBodyFont(own, family), family),
+      family
+    );
+    // As it's saved and read back, and as agents and the editor see it.
+    const saved = readDesign(JSON.parse(JSON.stringify(picked)));
+    assert.equal(designBodyFont(saved), family, family);
+    assert.equal(designHeadingFont(saved), family, family);
+    assert.equal(designHighlightFont(saved), family, family);
+    assert.match(String(designTheme(saved).font), new RegExp(`^'${family}', `));
+  }
 });

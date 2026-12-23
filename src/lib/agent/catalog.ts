@@ -131,6 +131,7 @@ const GROUP_OF: Record<string, Group> = {
   list_fonts: 'design',
   set_design: 'design',
   upload_font: 'design',
+  remove_font: 'design',
   set_page_layout: 'design',
   arrange_sections: 'design',
   set_sharing: 'design',

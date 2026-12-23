@@ -575,6 +575,21 @@ export async function keepFont(
   };
 }
 
+/**
+ * Takes a kept font away, file and row: for one kept a moment ago that
+ * nothing will name (an upload refused for its name). A font a page used
+ * goes with sweepFiles instead, once no kept version names it.
+ */
+export async function removeFont(
+  db: D1Database,
+  bucket: FileBucket,
+  id: string
+) {
+  if (!isFileId(id)) return;
+  await bucket.delete(fontKey(id));
+  await db.prepare('DELETE FROM site_fonts WHERE id = ?1').bind(id).run();
+}
+
 /** A kept font, to serve it: only one that still has its row. */
 export async function storedFont(db: D1Database, id: string) {
   if (!isFileId(id)) return null;

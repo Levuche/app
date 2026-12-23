@@ -15,6 +15,7 @@ import {
   cleanSellRef,
   fitsSetting,
   isRichDocText,
+  ownFontRefName,
   richTextProblems,
   isAppStoreLink,
   isSafeHref,
@@ -50,6 +51,7 @@ import {
 } from './field-limits.ts';
 import { contactAdvice, linkLogin } from './full-link.ts';
 import { detailsKindOf } from './legal.ts';
+import { ownFontStackName } from './own-font-refs.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
 import {
@@ -894,8 +896,40 @@ function fitsValue(field: SettingField, value: unknown): boolean {
     return typeof value === 'string' && value.trim() !== '';
   if (field.type === 'number' && wholeOnly(field) && !Number.isInteger(value))
     return false;
+  // One of the page's own uploaded fonts (C11): a section's font as that
+  // font's list, a text style's font as "u:<name>" (own-font-refs.ts).
+  // Whether the page has a font of that name is the caller's to check
+  // (ownFontProblems); a name it hasn't draws in the fonts after it.
+  if (field.type === 'choice' && field.options === SECTION_FONT_OPTIONS)
+    return Boolean(ownFontStackName(value)) || fitsSetting(field, value);
+  if (isTextStyleFamily(field) && ownFontRefName(value)) return true;
   return fitsSetting(field, value);
 }
+
+/**
+ * Whether a field is a text style's font (ui's TEXT_STYLE_FIELDS): the one
+ * that takes free fonts, and so the page's own. A button style's font
+ * (ui's button-style.ts) takes neither.
+ */
+const isTextStyleFamily = (field: SettingField) =>
+  field.name === 'family' &&
+  field.type === 'choice' &&
+  field.options.includes('heading') &&
+  field.options.includes('text') &&
+  field.options.some((option) => String(option).startsWith('g:'));
+
+/**
+ * How a font setting names one of the page's own uploaded fonts, for the
+ * settings that take one: a section's font or heading font by its name
+ * ('name'), a text style's font as "u:" and its name ('ref'). Null for
+ * every other setting.
+ */
+export const ownFontNaming = (field: SettingField): 'name' | 'ref' | null =>
+  field.type === 'choice' && field.options === SECTION_FONT_OPTIONS
+    ? 'name'
+    : isTextStyleFamily(field)
+      ? 'ref'
+      : null;
 
 type NumberField = Extract<SettingField, { type: 'number' }>;
 
@@ -1649,7 +1683,9 @@ function hint(field: SettingField): string {
     case 'choice':
       // Sixty-odd fonts read better as where to find them (app#1138).
       if (field.options === SECTION_FONT_OPTIONS)
-        return 'use a free font as "g:" and its id, such as "g:inter" (get_design lists them in catalogue_fonts), or a device font’s list from get_design’s font_list.';
+        return 'use a free font as "g:" and its id, such as "g:inter" (get_design lists them in catalogue_fonts), a device font’s list from get_design’s font_list, or the name of one of the page’s own fonts (get_design’s own_fonts).';
+      if (isTextStyleFamily(field))
+        return 'use "heading", "text", a device font’s id, a free font as "g:" and its id, such as "g:inter", or one of the page’s own fonts as "u:" and its name (get_design’s own_fonts).';
       return `use one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}.`;
     case 'number':
       return `use ${numberWords(field)}.`;
