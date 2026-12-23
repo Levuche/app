@@ -189,6 +189,9 @@ export const SELLER_STATES = {
 };
 
 export const ITEM_STATES = ['on_sale', 'sold_out', 'removed'];
+/** The link an item of content link gives. */
+const MADE_UP_LINK = 'https://example.com/made-up';
+
 /** What an item gives buyers (POST /e2e/item's content). */
 export const ITEM_CONTENTS = ['file', 'draft-file', 'link', 'message', 'none'];
 
@@ -375,11 +378,23 @@ export function createSelling({
     content: { text: 'Made-up thanks.' },
   });
 
+  /** A paid order's link grant (a call's fixed meeting link, #371). */
+  const linkHolding = (kept) => ({
+    _id: hex24(`grant:${kept.order._id}`),
+    kind: 'link',
+    state: 'available',
+    title: 'Link',
+    itemTitle: kept.order.lines[0].itemTitle,
+    content: { url: MADE_UP_LINK },
+  });
+
   /** What a paid order holds: by its item's content. */
-  const holdingsOf = (kept) =>
-    items.get(kept.order.lines[0].itemId)?.content === 'message'
-      ? [messageHolding(kept)]
-      : [fileHolding(kept)];
+  const holdingsOf = (kept) => {
+    const content = items.get(kept.order.lines[0].itemId)?.content;
+    if (content === 'message') return [messageHolding(kept)];
+    if (content === 'link') return [linkHolding(kept)];
+    return [fileHolding(kept)];
+  };
 
   /** The workspace's seller account, null before it starts selling. */
   function sellerAccount(workspaceId) {
@@ -437,7 +452,7 @@ export function createSelling({
         },
       ];
     if (content === 'link')
-      return [{ id: 'link', kind: 'link', url: 'https://example.com/made-up' }];
+      return [{ id: 'link', kind: 'link', url: MADE_UP_LINK }];
     if (content === 'message')
       return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
     return [];
