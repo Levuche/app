@@ -1551,6 +1551,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   sheet's bottom button "partially obscured" whenever the page behind is
   scrolled part way (it showed when Publish grew taller, with Before and
   after).
+  A sheet that holds one of Buildbase's forms (`ItemEditor`) is a
+  `FormSheet` (`src/components/form-sheet.tsx`), never a modal one: the SDK
+  draws its lists and dialogs in `#saas-os-portal` at the end of the page,
+  which a modal dialog covers and makes inert. FormSheet isn't modal, makes
+  the rest of the page inert itself, and globals.css puts that element over
+  it.
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
     with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),
@@ -2829,7 +2835,9 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
   `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
   and the three policies in `loadSellingContext` and `loadStartSelling`, so
-  a dev test page sells without them. It never applies in a build for
+  a dev test page sells without them. Something shipped still needs its
+  Shipping and returns policy there: its buy page takes no order without
+  one. It never applies in a build for
   production's Buildbase environment or at production's app address; tests
   in `current.test.ts` and `start-selling.test.ts`.
 

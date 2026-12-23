@@ -757,9 +757,9 @@ async function readContext(
       ...(skipped
         ? { terms: true, refund: true, privacy: true }
         : sellingPolicies(load.legal, load.policies)),
-      ...(ships
-        ? { shipping: skipped || hasShippingPolicy(load.policies) }
-        : {}),
+      // Never skipped: the buy page itself shows it, and takes no order for
+      // something shipped without one (sites/src/buy.ts).
+      ...(ships ? { shipping: hasShippingPolicy(load.policies) } : {}),
     },
     ...(ships ? { shipping } : {}),
     // Never skipped: buyers always need a way to reach the seller.

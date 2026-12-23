@@ -226,7 +226,7 @@ export const SHIPPED_ITEM_TYPE = {
     key: 'physical',
     name: 'Physical product',
     sellers: ['workspace'],
-    pricing: { modes: ['fixed'] },
+    pricing: { modes: ['fixed'], currencies: ['usd'], oneTime: true },
     maxVariants: 60,
     optionAxes: true,
     stock: { modes: ['none', 'single', 'counted'], perBuyerLimit: true },
