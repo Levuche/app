@@ -42,7 +42,11 @@ async function pictures(page: Page, testInfo: TestInfo, name: string) {
 async function addPage(page: Page, kind: string, name?: string) {
   await strip(page).getByRole('button', { name: 'Add a page' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a page' });
-  await dialog.getByRole('radio', { name: new RegExp(`^${kind}`) }).check();
+  // The words, as a person presses them: the radio itself is under them.
+  await dialog.getByText(kind, { exact: true }).click();
+  await expect(
+    dialog.getByRole('radio', { name: new RegExp(`^${kind}`) })
+  ).toBeChecked();
   if (name) await dialog.getByLabel('Page name').fill(name);
   await dialog.getByRole('button', { name: 'Add page', exact: true }).click();
   await expect(dialog).toBeHidden();
