@@ -104,6 +104,14 @@ Conventions: TEXT ids, ISO timestamps
   (up to 3 times) and takes the next one, so the newer is live. Covered by
   db.test "two publishes at once…" and e2e publish.spec "two people who
   publish at once…" (two browser contexts, an admin and an editor).
+- **Every trip to the database is a wait** (about a quarter of a second in
+  production, Dec 2026), so a save reads once and writes once: put a write
+  and the read that checks it in one `db.batch`, and read one section with
+  `block(id)`, or its page's order with `blockOrder(id)`, not `blockPage`
+  then `blocks`. `publish`, `draft` and `sinceLive` read the site, its draft
+  and what they compare it with in one batch (`withDraft`), which is also
+  one moment: a discard is checked against the changed time of the very
+  draft it read. `save-trips.test.ts` counts the trips and fails on more.
 - Block positions stay 0, 1, 2… through add, move and remove.
 - `layouts` is written only by `siteStore.saveLayout(pageId, screen,
 items | null)` (#9): an upsert per page and screen, null deletes it (back
@@ -212,7 +220,11 @@ seen)`, and on `shortLinkStore` `update(…, seen)` / `remove(…, seen)` with
   `tag-links`, `footer`, `policy:<id>`, `policy-links`, `short-link:<id>`).
   Dashboard actions write through `savePart(access, PART.x(), write)`
   (`src/lib/saved-part.ts`), which stamps a save and words a `'changed'`
-  from the row ("Sam changed the footer a minute ago…"). AI agents stamp
+  from the row ("Sam changed the footer a minute ago…"). `write` is given
+  `note()`, the stamp as a statement for its own batch, right after the
+  statement that saves (`changes() > 0`, so a refused save notes nobody);
+  a write that takes it spares a trip, any other is stamped after it. A
+  section's saves, adds, moves and removals take it. AI agents stamp
   through `recordAgentChange` (`agentPart` maps the change). A new shared
   part gets its `PART` entry, a `seen` argument on its store write, and goes
   through `savePart`; `purgeDeletedSites` clears its rows.
