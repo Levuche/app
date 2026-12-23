@@ -10,6 +10,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { hasDraftChanges, siteStore } from './db.ts';
 import { MAX_POLICIES, STARTING_TEXT, type PolicyFields } from './policies.ts';
+import { newestPolicies } from './policy-pins.ts';
 import { policyStore } from './policy-store.ts';
 import { migratedD1 } from '../test/d1.ts';
 
@@ -42,6 +43,48 @@ async function newSite(workspaceId: string, handle: string) {
   assert.ok(site);
   return { site, store: policyStore(db, { workspaceId }) };
 }
+
+test('a page’s policies, held addresses and reports are looked up, not searched for', async () => {
+  const { site, store } = await newSite('ws-pol-plan', 'polplan');
+  const asked: string[] = [];
+  const watched = {
+    prepare: (sql: string) => {
+      asked.push(sql);
+      return db.prepare(sql);
+    },
+    batch: (statements: Parameters<D1Database['batch']>[0]) =>
+      db.batch(statements),
+  } as D1Database;
+  const made = await store.create(site.id, 'privacy', privacy);
+  assert.ok(made && typeof made === 'object');
+  const reads = policyStore(watched, { workspaceId: 'ws-pol-plan' });
+  assert.equal((await reads.list(site.id)).length, 1);
+  assert.ok(await reads.get(site.id, made.id));
+  await reads.takenSlugs(site.id);
+  await newestPolicies(watched, site.id);
+  await siteStore(watched, { workspaceId: 'ws-pol-plan' }).heldHandles(site.id);
+  asked.push('SELECT 1 FROM reports r WHERE r.site_id = ?1');
+  assert.ok(asked.length >= 7);
+  for (const sql of asked) {
+    const { results } = await db
+      .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .bind(
+        ...(sql.match(/\?\d/g) ?? []).reduce<string[]>(
+          (args, one) =>
+            args.length < Number(one.slice(1))
+              ? [
+                  ...args,
+                  ...Array(Number(one.slice(1)) - args.length).fill('x'),
+                ]
+              : args,
+          []
+        )
+      )
+      .all<{ detail: string }>();
+    // Every table by an index, never row by row through everyone's.
+    for (const { detail } of results) assert.doesNotMatch(detail, /^SCAN/, sql);
+  }
+});
 
 test('a new policy starts as a draft, not on the page', async () => {
   const { site, store } = await newSite('ws-pol-new', 'polnew');

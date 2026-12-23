@@ -26,7 +26,7 @@ import { pauseNotice } from '@/lib/moderation';
 import { aRole, ROLE, ROLE_LETS_YOU } from '@/lib/permissions';
 import { siteStats } from '@/lib/page-stats-env';
 import { myAffiliate } from '@/lib/my-affiliate';
-import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { policiesChanged } from '@/lib/policy-store';
 import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
@@ -43,6 +43,7 @@ import {
   SITE_EDIT,
   SITE_MANAGE,
   SITE_PUBLISH,
+  sitePolicies,
 } from '@/lib/sites';
 import { ownVisitHref } from '@/lib/visit-marks';
 import { setSiteOffline } from './actions';
@@ -163,7 +164,7 @@ export default async function SitePage({ params, searchParams }: Props) {
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
     store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
     // The last 7 days, once the page has been live (#461). Home still
     // draws if they can't be read.
     site.liveVersion !== null
