@@ -154,6 +154,18 @@ const flatEditor = [
   '[&_legend]:mb-2 [&_legend]:px-0 [&_legend]:text-app-body [&_legend]:font-semibold',
 ].join(' ');
 
+/**
+ * The item types, still loading until they've been asked for: the SDK says
+ * "not loading" with none while the session is read, and a sheet opened by
+ * its address would say the form can't open in that moment.
+ */
+function useItemTypesAsked() {
+  const { itemTypes, loading } = useItemTypes();
+  const [asked, setAsked] = useState(loading);
+  if (loading && !asked) setAsked(true);
+  return { itemTypes, loading: loading || !asked };
+}
+
 export function ProductsTable({
   workspaceId,
   canManage,
@@ -507,7 +519,7 @@ function ProductSheet({
   const newShipped = open === NEW_SHIPPED;
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
-  const { itemTypes, loading: typesLoading } = useItemTypes();
+  const { itemTypes, loading: typesLoading } = useItemTypesAsked();
   const { save } = useSaveItem(workspaceId);
 
   /**
@@ -624,7 +636,9 @@ function ProductSheet({
           data-product-sheet={isNew ? NEW : id}
           className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]"
         >
-          <div className={flatEditor}>
+          {/* New call is Levuche's own form: the SDK's root would strip
+              the fill from its button. */}
+          <div className={newCall ? 'min-w-0' : flatEditor}>
             {crossed ? (
               <p
                 role="alert"

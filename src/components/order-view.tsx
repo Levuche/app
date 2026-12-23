@@ -252,6 +252,7 @@ function ChangeView({
             ) : null}
             <BuyTimes
               headingAs="h3"
+              labels={{ title: WORDS.call.freeTimes }}
               slots={pick.slots}
               zone={times.zone}
               creatorZone={times.creatorZone}

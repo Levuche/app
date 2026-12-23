@@ -266,6 +266,10 @@ test('a buyer moves a booking, cancels in time for the money back, and not after
   // Moved: pick a time, confirm it, and the order shows the new one.
   await main.getByRole('link', { name: 'Move booking' }).click();
   await expect(main.locator('[data-move-step="pick"]')).toBeVisible();
+  // One "pick a time" heading, not two.
+  await expect(
+    main.getByRole('heading', { name: 'Pick a', exact: false })
+  ).toHaveText(['Pick a new time']);
   await expectNoA11yViolations(page);
   const to = main.locator('[data-slot]').last();
   const slot = (await to.getAttribute('data-slot'))!;

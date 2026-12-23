@@ -259,7 +259,7 @@ export function SaleCard({
           {[
             WORDS.call.length(minutes, call.timeZone),
             call.seats > 1 ? WORDS.call.seats(call.seats) : '',
-            WORDS.call.rules(call),
+            WORDS.call.rules(call, free),
           ]
             .filter(Boolean)
             .join(' ')}
