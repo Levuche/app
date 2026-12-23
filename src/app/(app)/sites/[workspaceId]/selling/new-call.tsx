@@ -11,7 +11,7 @@ import {
 import { type FormEvent, useId, useMemo, useState } from 'react';
 import { control } from '@/components/settings/parts';
 import { buttonClasses } from '@/lib/button';
-import { isZone, newCallTimes } from '@/lib/selling/calls';
+import { allZones, isZone, newCallTimes, zoneNow } from '@/lib/selling/calls';
 import { PRODUCT_LIMITS } from '@/lib/selling/seller-items';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
@@ -42,11 +42,11 @@ export function NewCall({
   const [name, setName] = useState('');
   const [zone, setZone] = useState('');
   const [tried, setTried] = useState(false);
-  const device = useMemo(() => browserTimeZone(), []);
-  const zones = useMemo(() => {
-    const known = Intl.supportedValuesOf('timeZone');
-    return [...new Set([...known, 'UTC', device])].sort();
-  }, [device]);
+  const device = useMemo(() => zoneNow(browserTimeZone()), []);
+  const zones = useMemo(
+    () => [...new Set([...allZones(), device])].sort(),
+    [device]
+  );
 
   const noName = tried && !name.trim();
   const noZone = tried && !isZone(zone);

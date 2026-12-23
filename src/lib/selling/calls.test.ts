@@ -8,7 +8,9 @@ import '../../test/load-ui.ts';
 import {
   callMinutes,
   callOf,
+  allZones,
   isZone,
+  zoneNow,
   lengthWords,
   newCallTimes,
   readCallTimes,
@@ -111,6 +113,19 @@ test('a new call starts with rules the app can read, in the zone given', () => {
     'Buyers can’t cancel on their own. They can’t move it to another time.'
   );
   assert.equal(isZone(''), false);
+});
+
+test('zones are offered once each, by the name in use now', () => {
+  assert.equal(zoneNow('Asia/Calcutta'), 'Asia/Kolkata');
+  assert.equal(zoneNow('Europe/Kiev'), 'Europe/Kyiv');
+  assert.equal(zoneNow('Europe/London'), 'Europe/London');
+  assert.equal(zoneNow('toString'), 'toString');
+  const zones = allZones();
+  for (const zone of ['Asia/Kolkata', 'Europe/London', 'UTC'])
+    assert.ok(zones.includes(zone), zone);
+  assert.ok(!zones.includes('Asia/Calcutta'));
+  assert.equal(new Set(zones).size, zones.length);
+  assert.ok(zones.every(isZone));
 });
 
 test('a Booking section is a plain card until it has a call', () => {

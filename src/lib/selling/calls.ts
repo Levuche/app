@@ -63,6 +63,41 @@ export function isZone(value: unknown): value is string {
   }
 }
 
+/**
+ * Zones an engine may still list by an older name, by the name in use now:
+ * Chrome and the sites Worker say Asia/Calcutta, never Asia/Kolkata.
+ */
+const ZONE_NOW: Record<string, string> = {
+  'Africa/Asmera': 'Africa/Asmara',
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'America/Godthab': 'America/Nuuk',
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'Pacific/Enderbury': 'Pacific/Kanton',
+  'Pacific/Ponape': 'Pacific/Pohnpei',
+  'Pacific/Truk': 'Pacific/Chuuk',
+};
+
+/** A zone by the name in use now, where the runtime knows that name. */
+export function zoneNow(zone: string): string {
+  const name = Object.hasOwn(ZONE_NOW, zone) ? ZONE_NOW[zone] : zone;
+  return isZone(name) ? name : zone;
+}
+
+let zoneList: readonly string[] | undefined;
+
+/** Every zone the runtime knows and UTC, each once, by its name now. */
+export function allZones(): readonly string[] {
+  zoneList ??= [
+    ...new Set([...Intl.supportedValuesOf('timeZone').map(zoneNow), 'UTC']),
+  ].sort();
+  return zoneList;
+}
+
 /** An item's `booking` as the app needs it, or null when it has none. */
 export function readCallTimes(booking: unknown): CallTimes | null {
   if (!isRecord(booking)) return null;
@@ -70,7 +105,7 @@ export function readCallTimes(booking: unknown): CallTimes | null {
   if (!isZone(timeZone) || !whole(slotMinutes, 1)) return null;
   const gap = [booking.bufferMinutes, booking.bufferBeforeMinutes];
   return {
-    timeZone,
+    timeZone: zoneNow(timeZone),
     slotMinutes,
     gapMinutes: gap.reduce<number>(
       (sum, one) => sum + (whole(one, 0) ? one : 0),
