@@ -151,8 +151,8 @@ and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
 nothing is ever purged by hand. Copies (page, link table, pictures) are
 put through `later` (the Worker's `waitUntil`), never awaited, so a miss
 answers without waiting on the write. A plain copy is also kept as the
-page's last copy (`lastKey`, no version): when `findSite` throws because
-D1 is out of reach, that copy answers with `X-Levuche-Cache: fallback`
+page's last copy (`lastKey`, by address, no handle or version): when
+`findSite` or an own domain's `byHostname` throws because D1 is out of reach, that copy answers with `X-Levuche-Cache: fallback`
 and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok, …) get an "open in your browser" bar.
 
 ## Own domains (#593)
@@ -165,6 +165,10 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   canonical, sitemap and robots name the domain. Anything else: 302 to the
   same path at `handleBase(handle)`, five minutes, never a 301, so renewing
   brings it back. An unknown host is "No page here".
+  The row is read once, at the top of `serve` (`own`), and passed to
+  `countPing`, so a link press on an own domain counts too: `locate` knows
+  only Levuche's hosts, so ask `shownAtDomain` as well wherever a request's
+  page is worked out.
 - `findSite` also returns `domain` (ready and paid only); the handle
   address then answers 301 to it with `max-age=3600`.
 - Cloudflare serves HTTP validation itself; the Worker never answers
