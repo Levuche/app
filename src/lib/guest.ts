@@ -16,14 +16,14 @@ export const GUEST_WORDS = {
   /** The banner's line before a guest has made a page (#1261). */
   noPage: 'Make a page, then add your email to keep it.',
   save: 'Save my page',
-  /** Refused to an agent sign-in made as a guest (#1108). */
-  agents: 'Save your page first, then connect an agent.',
   /** In place of Settings > Team's invite button (#1273). */
   team: 'Add your email first, then invite people to help.',
   /** In place of Settings > Payment's receipts button (#1274). */
   payment: 'Add your email to buy your page. Your receipts go there too.',
   /** In place of joining the affiliate program (#1265). */
   affiliates: 'Save your page with an email to join.',
+  /** Refused to an agent sign-in made as a guest (#1108). */
+  agents: 'Save your page first, then connect an agent.',
 } as const;
 
 interface Person {
