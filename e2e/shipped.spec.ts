@@ -232,7 +232,7 @@ test('Shipping says where a new rate reaches as soon as it is saved', async ({
   await form.locator('button[type="submit"]').click();
   await expect(form).toBeHidden();
   await expect(reach).toContainText(
-    'Buyers can order from: United States, Canada.'
+    'Buyers can order from: United States, Canada, Australia.'
   );
 });
 

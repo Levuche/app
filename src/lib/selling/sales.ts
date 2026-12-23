@@ -116,7 +116,11 @@ export interface SaleLine {
   variant: string | null;
   typeKey: string;
   quantity: number;
-  /** What the buyer paid for the line, and what was refunded of it. */
+  /**
+   * What the buyer paid for the line, and what was refunded of it. A line
+   * that ships leaves out its shipping, which the sheet names on its own
+   * and Buildbase counts in the line's total (#349).
+   */
   total: number;
   refunded: number;
   /** Whether it goes out in a parcel (#401), and the options picked. */
@@ -229,7 +233,10 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     variant: text(line.variantLabel, 200) || null,
     typeKey: text(line.typeKey, 100),
     quantity: count(line.quantity) || 1,
-    total: count(line.total),
+    total:
+      line.ships === true && count(line.subtotal)
+        ? count(line.subtotal) - count(line.discount)
+        : count(line.total),
     refunded: count(line.refunded),
     ships: line.ships === true,
     options: (Array.isArray(line.options) ? line.options : [])

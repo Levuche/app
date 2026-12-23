@@ -739,6 +739,32 @@ test('a page that ships what it sells needs a Shipping and returns policy (#349)
   }
 });
 
+test('dev’s skip never covers the Shipping and returns policy, which the buy page needs (#349)', async () => {
+  reset();
+  const saved = { ...process.env };
+  const off = await addShirt({ policy: false });
+  process.env.SELLING_SKIP_AGREEMENTS = 'on';
+  process.env.NEXT_PUBLIC_BUILDBASE_ENVIRONMENT = 'devenvir';
+  process.env.NEXT_PUBLIC_APP_URL = 'https://app-dev.example.com';
+  try {
+    const { check } = await serverCheck();
+    assert.ok(check.state === 'checked');
+    assert.deepEqual(
+      check.gates.map((gate) => gate.code),
+      ['policies-missing']
+    );
+  } finally {
+    for (const name of [
+      'SELLING_SKIP_AGREEMENTS',
+      'NEXT_PUBLIC_BUILDBASE_ENVIRONMENT',
+      'NEXT_PUBLIC_APP_URL',
+    ])
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    await off();
+  }
+});
+
 test('payouts paused only warns, everywhere', async () => {
   reset();
   world.seller = { canSell: true, payoutsPaused: true };

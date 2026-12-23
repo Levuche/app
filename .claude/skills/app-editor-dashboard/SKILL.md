@@ -2825,7 +2825,9 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
   `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
   and the three policies in `loadSellingContext` and `loadStartSelling`, so
-  a dev test page sells without them. It never applies in a build for
+  a dev test page sells without them. Something shipped still needs its
+  Shipping and returns policy there: its buy page takes no order without
+  one. It never applies in a build for
   production's Buildbase environment or at production's app address; tests
   in `current.test.ts` and `start-selling.test.ts`.
 
