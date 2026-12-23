@@ -1,7 +1,11 @@
 import {
   type BuyAmount,
   BuySummary,
+  BuyTimes,
   OrderSummary,
+  SiteHeading,
+  SiteLink,
+  SiteText,
   type SiteTheme,
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
@@ -9,13 +13,20 @@ import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { allZones, lengthWords } from '@/lib/selling/calls';
+import { type CallView, refIn, timesHref } from '@/lib/selling/times';
 import { TIP_MESSAGE_MAX } from '@/lib/selling/tips';
 
 /** What a buyer can't do, beyond the states every buy page has (#190). */
 export type BuyViewNote = keyof typeof BUYER_SELLING_WORDS.buyNote;
 
 type BuyViewState =
-  'open' | 'sold-out' | 'not-on-sale' | 'not-taking-orders' | 'busy';
+  | 'open'
+  | 'sold-out'
+  | 'not-on-sale'
+  | 'not-taking-orders'
+  | 'busy'
+  | 'no-times';
 
 const isNote = (state: string): state is BuyViewNote =>
   Object.hasOwn(BUYER_SELLING_WORDS.buyNote, state);
@@ -35,6 +46,9 @@ const isNote = (state: string): state is BuyViewNote =>
  * no price, "Get it free", and a hidden field a person never fills. After
  * a claim, `check-email` says the link went to the email given (OrderSummary),
  * without the address, the order or its token.
+ *
+ * A call (#370) first shows its free times (ui's BuyTimes), every one a
+ * link back to this page, then the same form with the time picked.
  */
 export function BuyView({
   state: given,
@@ -54,6 +68,8 @@ export function BuyView({
   values,
   invalid,
   tip = false,
+  call,
+  news = false,
   home,
   theme,
   footer,
@@ -85,9 +101,15 @@ export function BuyView({
     amount?: 'not-an-amount' | 'too-low' | 'too-high';
     /** A tip's message past TIP_MESSAGE_MAX characters. */
     message?: boolean;
+    /** A group session's places, more than the time has left. */
+    places?: boolean;
   };
+  /** A call (#370): its free times, or the time picked. */
+  call?: CallView;
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
+  /** Ask, with an unticked box, whether the seller may email them (#279). */
+  news?: boolean;
   /** The creator's page, for Back to the page. */
   home: string;
   theme?: SiteTheme;
@@ -119,6 +141,36 @@ export function BuyView({
   const note = isNote(given) ? given : null;
   const state: BuyViewState = note ? 'not-on-sale' : (given as BuyViewState);
   const message = BUYER_SELLING_WORDS.checkout.message;
+  const rules = call
+    ? BUYER_SELLING_WORDS.call.rules(call, seller, Boolean(claim))
+    : null;
+  if (call?.pick && state === 'open')
+    return (
+      <CreatorPage
+        frame="column"
+        theme={theme}
+        footer={footer}
+        blocks={[
+          {
+            id: 'buy',
+            kind: 'band',
+            children: (
+              <PickTime
+                title={title}
+                detail={detail}
+                price={claim ? BUYER_SELLING_WORDS.price.free : price}
+                seller={seller}
+                call={call}
+                pick={call.pick}
+                rules={rules}
+                action={action}
+                home={home}
+              />
+            ),
+          },
+        ]}
+      />
+    );
   return (
     <CreatorPage
       frame="column"
@@ -143,7 +195,25 @@ export function BuyView({
               privacyHref={privacyHref}
               refundText={refundText || undefined}
               state={state}
-              action={action}
+              booking={
+                call?.booking
+                  ? {
+                      ...call.booking,
+                      zone: call.zone,
+                      creatorZone: call.creatorZone,
+                    }
+                  : undefined
+              }
+              quantity={
+                call?.places
+                  ? {
+                      label: BUYER_SELLING_WORDS.call.places,
+                      ...call.places,
+                    }
+                  : undefined
+              }
+              deliveryLine={rules ?? undefined}
+              action={call ? timesHref(action, { tz: call.zone }) : action}
               values={{
                 name: values?.name,
                 email: values?.email,
@@ -155,6 +225,7 @@ export function BuyView({
                 name: invalid?.name,
                 email: invalid?.email,
                 amount: invalid?.amount,
+                quantity: invalid?.places,
                 ...(tip && invalid?.message
                   ? { answers: { message: true } }
                   : {}),
@@ -170,6 +241,11 @@ export function BuyView({
                         maxLength: TIP_MESSAGE_MAX,
                       },
                     ]
+                  : undefined
+              }
+              newsConsent={
+                news && !claim
+                  ? BUYER_SELLING_WORDS.checkout.news(seller)
                   : undefined
               }
               detailLabels={
@@ -210,5 +286,83 @@ export function BuyView({
         },
       ]}
     />
+  );
+}
+
+/** A call's free times (#370): what it is, then the times as links. */
+function PickTime({
+  title,
+  detail,
+  price,
+  seller,
+  call,
+  pick,
+  rules,
+  action,
+  home,
+}: {
+  title: string;
+  detail?: string | null;
+  price?: string | null;
+  seller: string;
+  call: CallView;
+  pick: NonNullable<CallView['pick']>;
+  rules: string | null;
+  action: string;
+  home: string;
+}) {
+  const tz = call.zone;
+  const { from } = pick;
+  const ref = refIn(action);
+  const at = (choice: { from?: string; day?: string; slot?: string }) =>
+    timesHref(action, { tz, ...choice });
+  return (
+    <section
+      data-checkout="buy"
+      data-buy-state="times"
+      className="text-site-text flex flex-col gap-5"
+    >
+      <div className="flex flex-col gap-2">
+        <SiteHeading as="h1">{title}</SiteHeading>
+        {detail ? <SiteText>{detail}</SiteText> : null}
+        {price ? (
+          <p className="m-0 text-2xl font-bold tabular-nums" data-price="">
+            {price}
+          </p>
+        ) : null}
+        <SiteText muted className="text-sm">
+          {lengthWords(call.minutes)} ·{' '}
+          {BUYER_SELLING_WORDS.checkout.soldBy(seller)}
+        </SiteText>
+      </div>
+      {pick.taken ? (
+        <p role="status" className="m-0 font-semibold" data-time-taken="">
+          {BUYER_SELLING_WORDS.call.taken}
+        </p>
+      ) : null}
+      <BuyTimes
+        slots={pick.slots}
+        zone={tz}
+        creatorZone={call.creatorZone}
+        zones={allZones()}
+        day={pick.day}
+        dayHref={(day) => at({ from, day })}
+        slotHref={(slot) => at({ slot })}
+        zoneAction={action}
+        // A form that asks drops its address's own query, so an affiliate's
+        // code (app#1024) goes along as a field.
+        zoneFields={{ from, ...(ref ? { ref } : {}) }}
+        earlierHref={pick.earlier ? at({ from: pick.earlier }) : undefined}
+        laterHref={pick.later ? at({ from: pick.later }) : undefined}
+      />
+      {rules ? <SiteText className="text-sm">{rules}</SiteText> : null}
+      <SiteLink
+        href={home}
+        newTab={false}
+        className="text-site-link inline-flex min-h-11 items-center self-start text-sm font-semibold"
+      >
+        {BUYER_SELLING_WORDS.backToPage}
+      </SiteLink>
+    </section>
   );
 }

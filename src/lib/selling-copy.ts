@@ -58,6 +58,12 @@
  *   .message), the tip order page (order.tip), the message in an order's
  *   sheet (ordersTable.sheet.message) and New tip (productsTable.newTip).
  *   Copy says tip and support, never the words banned in the test.
+ * - Not on a board, added for calls (#369): the sale card's call lines
+ *   (saleCard.call, lengthChanged, picker.noCalls), the length-changed and
+ *   call-place gates, sell-kind's line for a product of another kind, and
+ *   New call with its time zone step (productsTable.newCall, sheet.call).
+ * - Not on a board, added for emails to buyers (#279): the buy page's box
+ *   (BUYER_SELLING_WORDS.checkout.news).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -66,6 +72,7 @@
  */
 
 import type { SellState } from '@levuche/ui';
+import { type CallTimes, lengthWords, spanWords } from './selling/calls.ts';
 
 /** Money already written for people (the product's price, or a feeSplit line). */
 type Money = string;
@@ -92,6 +99,8 @@ export const BUY_STATES = [
   'not-on-sale',
   'not-taking-orders',
   'busy',
+  // A call with no free time on any date (#370).
+  'no-times',
 ] as const;
 
 export type BuyStateCode = (typeof BUY_STATES)[number];
@@ -109,8 +118,10 @@ export const SELLING_GATES = [
   'terms-stale',
   'section-unconfirmed',
   'price-changed',
+  'length-changed',
   'product-gone',
   'product-empty',
+  'call-place',
   'free-countries',
   'tip-amounts',
   'policies-missing',
@@ -147,6 +158,27 @@ const PRICE = {
   /** A free claim (#365), in place of a price. */
   free: 'Free',
 };
+
+/** A call's cancel and move rules, as its creator reads them (#369). */
+function callRules(call: Pick<CallTimes, 'cancel' | 'move'>): string {
+  const cancel = call.cancel
+    ? `Buyers can cancel until ${spanWords(call.cancel.minutesBefore)} before${
+        call.cancel.refund === 'full'
+          ? ' and get all their money back'
+          : ', with no refund'
+      }.`
+    : 'Buyers can’t cancel on their own.';
+  const times =
+    call.move?.maxTimes === 1
+      ? 'once'
+      : call.move?.maxTimes === 2
+        ? 'twice'
+        : `${call.move?.maxTimes} times`;
+  const move = call.move
+    ? `They can move it until ${spanWords(call.move.minutesBefore)} before, ${times}.`
+    : 'They can’t move it to another time.';
+  return `${cancel} ${move}`;
+}
 
 const SALE_SPLIT = {
   buyerPays: 'Buyer pays',
@@ -198,6 +230,11 @@ const NEEDS_A_FIX: Readonly<
       `${section}: its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     fix: () => 'Confirm new price',
   },
+  'length-changed': {
+    line: (section, newLength) =>
+      `${section}: its length changed to ${newLength}. Confirm the new length to put it back on sale.`,
+    fix: () => 'Confirm new length',
+  },
   'product-gone': {
     // True for a product taken off sale and for one never put on sale,
     // such as a draft an agent picked (#1039).
@@ -208,6 +245,11 @@ const NEEDS_A_FIX: Readonly<
   'product-empty': {
     line: (section) =>
       `${section}: its product has nothing for buyers to get yet. Add a file, link or message to it.`,
+    fix: () => 'Open your products',
+  },
+  'call-place': {
+    line: (section) =>
+      `${section}: buyers can’t tell where the call is yet. Add a meeting link, or a message with the place, to its product.`,
     fix: () => 'Open your products',
   },
   'free-countries': {
@@ -231,7 +273,10 @@ const NEEDS_A_FIX: Readonly<
     fix: () => 'Add your contact details',
   },
   'sell-kind': {
-    line: (section) => `${section}: it can only sell a product from this page.`,
+    // Another page's product, or one of the wrong kind, as a download in a
+    // Booking section (#369).
+    line: (section) =>
+      `${section}: it can’t sell that product. Pick one of this page’s products that fits it.`,
     fix: () => 'Pick a product',
   },
 };
@@ -438,6 +483,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
       },
+      bookings: {
+        name: 'Bookings',
+        intro:
+          'Calls people booked on your page. Move one, cancel it with a full refund, or mark who came.',
+      },
       affiliates: {
         name: 'Affiliates',
         intro:
@@ -485,6 +535,7 @@ export const CREATOR_SELLING_WORDS = {
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
+        bookings: 'Booked calls show here once your page can sell them.',
         affiliates:
           'You can start an affiliate program once your page can sell.',
         payouts: 'Your balance and payouts show here once payments are set up.',
@@ -544,6 +595,29 @@ export const CREATOR_SELLING_WORDS = {
       all: 'See all orders',
       none: 'No orders yet. They show here as soon as a buyer pays.',
       cantLoad: 'Can’t show your latest orders right now.',
+    },
+  },
+
+  /** Selling > Bookings (#372). Not on a board; the list is Buildbase's. */
+  bookings: {
+    /** Paid after their hold ran out, when the time was full. */
+    overbooked: (count: number) =>
+      count === 1
+        ? 'One booking took a time that was already full. Move it or cancel it: the buyer is told by email.'
+        : `${count} bookings took a time that was already full. Move or cancel them: each buyer is told by email.`,
+    feed: {
+      title: 'Add your bookings to your calendar',
+      lead: 'Your calendar app can read your bookings from a private address: the time, the call’s name and the buyer’s first name. In the app, choose to add a calendar by its address or URL and paste it. Most apps look for changes every few hours.',
+      keepPrivate:
+        'Keep it to yourself: anyone with this address can see these bookings. A new address ends this one.',
+      make: 'Make an address',
+      again: 'Make a new address',
+      end: 'Turn it off',
+      /** The calendar's name in the app, by the page's address. */
+      calendar: (page: string) =>
+        page ? `Levuche bookings: ${page}` : 'Levuche bookings',
+      event: (title: string, buyer: string) =>
+        [title || 'Booked call', buyer].filter(Boolean).join(' with '),
     },
   },
 
@@ -620,6 +694,8 @@ export const CREATOR_SELLING_WORDS = {
     newTip: 'New tip',
     /** Shown when the page's selling has a free download type (#365). */
     newFree: 'New free download',
+    /** Shown when the page's selling has a call type (#369). */
+    newCall: 'New call',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -663,6 +739,29 @@ export const CREATOR_SELLING_WORDS = {
       newTitle: 'New product',
       newTipTitle: 'New tip',
       newFreeTitle: 'New free download',
+      newCallTitle: 'New call',
+      /**
+       * The first step of a new call (#369): its name and the time zone its
+       * hours are in, which the creator picks themselves.
+       */
+      call: {
+        lead: 'A call or session buyers book by picking a time. Name it and choose your time zone; next you set its hours, price and where you meet.',
+        name: 'Name',
+        nameHint: 'What buyers read, like “Portfolio review”.',
+        nameProblem: 'Give it a name.',
+        zone: 'Your time zone',
+        zoneHint: 'Your hours are in this time zone. Buyers see theirs.',
+        zoneChoose: 'Choose your time zone',
+        zoneProblem: 'Choose the time zone your hours are in.',
+        takeZone: (zone: string) => `Use ${zone}`,
+        thisDevice: (zone: string) => `This device is set to ${zone}.`,
+        next: 'Next: hours and price',
+        saving: 'Making it…',
+        failed: 'Couldn’t make the call. Try again.',
+        /** What it starts with, said before it's made. */
+        starts: (rules: string) =>
+          `It starts as a draft: half an hour long, weekdays 9 to 5. ${rules} You can change all of it next.`,
+      },
       /**
        * What kind of product the sheet holds (#365): a download and a free
        * download are kinds of their own, and one never becomes the other.
@@ -671,6 +770,8 @@ export const CREATOR_SELLING_WORDS = {
         download:
           'Sold for a price. To give a download away for a name and email, make a New free download instead: a product can’t switch between the two later.',
         free: 'Given away for a name and email, in a Free download section of your page. A free download stays free: to sell one, make a New product.',
+        /** A call (#369): where the place goes, since the form has no name for it. */
+        call: 'Buyers pick a time from your hours in a Booking section of your page. Under “What a buyer gets”, add the meeting link, or a message with the place: only people who book see it.',
         /** A tip (#1280): what fans see, as New free download has its line. */
         tip: 'Fans choose what to pay, with an optional private message, in a Tip jar section of your page.',
       },
@@ -701,6 +802,7 @@ export const CREATOR_SELLING_WORDS = {
           'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
         free: 'Not on your page yet. Add a Free download section in the editor and pick it there.',
         tip: 'Not on your page yet. Add a Tip jar section in the editor and pick it there.',
+        call: 'Not on your page yet. Add a Booking section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
       /**
@@ -833,6 +935,21 @@ export const CREATOR_SELLING_WORDS = {
     tipFacts:
       'Taking tips: fans choose what to pay, you’re the seller and handle refunds.',
     tipTermsHeading: 'Seller terms: tips',
+    /** A call or session (#369). Not on a board. */
+    call: {
+      facts:
+        'Selling a call: buyers pick a time from your hours, you’re the seller and handle refunds.',
+      freeFacts:
+        'Giving away a call: people give their name and email and pick a time from your hours.',
+      termsHeading: 'Seller terms: bookings',
+      /** "30 min each, in Europe/London time". */
+      length: (minutes: number, zone: string) =>
+        `${lengthWords(minutes)} each. Your hours are in ${zone.replaceAll('_', ' ')} time.`,
+      /** A group session: more than one person to a time. */
+      seats: (seats: number) => `Up to ${seats} people can book the same time.`,
+      /** The buyer's cancel and move rules, in one or two sentences. */
+      rules: callRules,
+    },
     /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
     smallPrint: (feePercent: string) => ({
       before:
@@ -851,6 +968,10 @@ export const CREATOR_SELLING_WORDS = {
     priceChanged: (newPrice: Money) =>
       `Its price changed to ${newPrice}. Confirm the new price to put it back on sale.`,
     confirmNewPrice: 'Confirm new price',
+    /** A call's new length (#369). */
+    lengthChanged: (newLength: string) =>
+      `Its length changed to ${newLength}. Confirm it to put it back on sale.`,
+    confirmNewLength: 'Confirm new length',
     onSale: 'On sale',
     /** Pay what you want (#357), above each SaleSplit. Not on a board. */
     atLeast: (least: Money) => `When a buyer pays the least, ${least}`,
@@ -888,6 +1009,13 @@ export const CREATOR_SELLING_WORDS = {
     cardLoading: 'Checking this product…',
     picker: {
       choose: 'Pick a product',
+      /** A Booking section (#369): a call to sell, or its own link. */
+      call: 'Call to sell',
+      chooseCall: 'None: use my own booking page',
+      callHint:
+        'Pick a call and buyers choose a time and pay on your page. Or leave it and link to your own booking page below.',
+      noCalls: 'To take bookings and payment on your page,',
+      makeCall: 'make a call in Products',
       loading: 'Getting your products…',
       cantCheck: 'Can’t check your products right now.',
       tryAgain: 'Try again',
@@ -1131,6 +1259,8 @@ export const BUYER_SELLING_WORDS = {
       body: () => 'Try again in a minute.',
       button: 'Try again',
     },
+    /** A call with nothing free (#370). Not on a board. */
+    'no-times': { title: 'No free times right now. Check back soon.' },
   } satisfies Record<
     BuyStateCode,
     { title: string; body?: (creator: string) => string; button?: string }
@@ -1152,6 +1282,38 @@ export const BUYER_SELLING_WORDS = {
   claim: {
     hosted: (creator: string) =>
       `${creator} gives this away through Levuche, which hosts the page.`,
+  },
+  /**
+   * A call or session (#370). Not on a board. ui's BuyTimes and BuySummary
+   * word the rest: Pick a time, Change time, the zones and the length.
+   */
+  call: {
+    /** The time a buyer picked, or pressed for, was taken meanwhile. */
+    taken: 'That time isn’t free any more. Pick another.',
+    /** A group session's price is for each place. */
+    each: (price: string) => `${price} each`,
+    places: 'Places',
+    rules: (
+      call: Pick<CallTimes, 'cancel' | 'move'>,
+      seller: string,
+      free: boolean
+    ) => {
+      if (!call.cancel && !call.move)
+        return `Need to cancel or move it? Ask ${seller}.`;
+      const cancel = call.cancel
+        ? `You can cancel until ${spanWords(call.cancel.minutesBefore)} before${
+            free
+              ? ''
+              : call.cancel.refund === 'full'
+                ? ' for a full refund'
+                : ', with no refund'
+          }.`
+        : `To cancel, ask ${seller}.`;
+      const move = call.move
+        ? `You can move it until ${spanWords(call.move.minutesBefore)} before.`
+        : `To move it, ask ${seller}.`;
+      return `${cancel} ${move}`;
+    },
   },
   backToPage: 'Back to the page',
 
@@ -1218,6 +1380,12 @@ export const BUYER_SELLING_WORDS = {
       line: `${creator} sells this through Levuche, which hosts the page.`,
       link: 'Buying from a creator',
     }),
+    /**
+     * The unticked box for the seller's emails (#279). Not on a board.
+     * Changing it raises NEWS_WORDING_VERSION (selling/buyer-news.ts).
+     */
+    news: (creator: string) =>
+      `Email me news from ${creator}. I can stop it any time.`,
     /** Shown only when the waiver is turned on (after the pilot). */
     waiver:
       'I want to download now and understand I lose my 14-day right to cancel.',
@@ -1275,6 +1443,50 @@ export const BUYER_SELLING_WORDS = {
     notFound: {
       title: 'We can’t find that order',
       body: 'Open the link in your receipt again, or ask the seller.',
+    },
+    /** A booked call (#371). Not on a board; ui words the rest. */
+    call: {
+      title: 'You’re booked',
+      freeLine: (order: string, email: string) =>
+        `Order ${order}. The details are on their way to ${email}.`,
+      places: (places: number) => `${places} places`,
+      cancelled: {
+        title: 'This booking is cancelled',
+        body: (seller: string) => `Questions? Ask ${seller}.`,
+      },
+      /** What the buyer may still do, by the creator's rules. */
+      rule: (
+        can: { cancel: boolean; move: boolean; refund: 'full' | 'none' | null },
+        seller: string
+      ) =>
+        can.cancel
+          ? can.refund === 'full'
+            ? 'You can still cancel for a full refund.'
+            : can.refund === 'none'
+              ? 'You can still cancel, with no refund.'
+              : 'You can still cancel.'
+          : can.move
+            ? `You can still move it. To cancel, ask ${seller}.`
+            : `Can’t make it? Ask ${seller}.`,
+      refund: {
+        full: (amount: Money) => `You get ${amount} back to how you paid.`,
+        none: 'You don’t get money back if you cancel now.',
+      },
+      /** Above the new times, when the one picked can't be had. */
+      tooSoon: 'That time is too soon to move to. Pick a later one.',
+      note: {
+        'cancel-closed': (seller: string) =>
+          `This booking can’t be cancelled here any more. Ask ${seller}.`,
+        'move-closed': (seller: string) =>
+          `This booking can’t be moved here any more. Ask ${seller}.`,
+        'move-limit': (seller: string) =>
+          `You’ve moved this booking as often as you can. Ask ${seller}.`,
+        started: () => 'This booking has already started.',
+        'not-active': () => 'This booking isn’t active any more.',
+        changed: () => 'This booking changed a moment ago. Look again below.',
+        'refund-failed': (seller: string) =>
+          `Your booking is cancelled, but your money didn’t go back by itself. Ask ${seller} for your refund.`,
+      },
     },
     /** Not on a board yet (#357): under the order, once it's paid. */
     invoice: 'Download the invoice',

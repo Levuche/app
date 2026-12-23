@@ -1,9 +1,11 @@
 'use client';
 
+import { useItemTypes } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BagIcon,
+  CalendarIcon,
   CardIcon,
   ChartIcon,
   BulletListIcon,
@@ -20,6 +22,7 @@ import {
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
+import { CALL_TYPE } from '@/lib/selling/calls';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const AREA = CREATOR_SELLING_WORDS.area;
@@ -28,6 +31,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   overview: <ChartIcon />,
   products: <StoreIcon />,
   orders: <BagIcon />,
+  bookings: <CalendarIcon />,
   affiliates: <UsersIcon />,
   payouts: <CardIcon />,
   documents: <PagesIcon />,
@@ -45,6 +49,7 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
       'overview',
       'products',
       'orders',
+      'bookings',
       'affiliates',
       'payouts',
       'documents',
@@ -56,7 +61,8 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
- * smaller screens. The screen open now is lit.
+ * smaller screens. The screen open now is lit. Bookings (#372) shows only
+ * where pages can sell calls, once Buildbase has the type, as New call does.
  */
 export function SellingMenu({
   workspaceId,
@@ -67,9 +73,13 @@ export function SellingMenu({
   affiliates: boolean;
 }) {
   const current = sellingTabAt(usePathname() ?? '');
+  const { itemTypes } = useItemTypes();
+  const calls =
+    current === 'bookings' || itemTypes.some((one) => one.key === CALL_TYPE);
   const groups = GROUPS.map((group) => ({
     title: group.title,
     items: group.tabs
+      .filter((tab) => tab !== 'bookings' || calls)
       .filter((tab) => affiliates || tab !== 'affiliates')
       .map((tab) => ({
         key: tab,

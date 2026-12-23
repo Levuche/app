@@ -495,6 +495,9 @@ test('changes are discarded after a confirm, and can be put back', async ({
   page,
   request,
 }) => {
+  // Many screens in a row: it runs at 20 to 30 s in CI, at the edge of the
+  // 30 s default.
+  test.setTimeout(60_000);
   await signInAs(page, newCreator());
   const id = await changedSinceLive(page, request, 'Second thoughts');
 
@@ -838,6 +841,9 @@ test('What changed lists each part, and Discard puts back one and keeps the rest
   page,
   request,
 }) => {
+  // Many screens in a row: it runs at 20 to 30 s in CI, at the edge of the
+  // 30 s default.
+  test.setTimeout(60_000);
   await signInAs(page, newCreator());
   // A real change (the name), a test (a Text section) and the footer.
   const id = await changedSinceLive(page, request, 'Some of it');

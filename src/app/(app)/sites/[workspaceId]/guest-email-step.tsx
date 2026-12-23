@@ -95,7 +95,8 @@ export function GuestEmailStep({
       }
       track('guest_move_started');
       await signOut();
-      await signIn('/move');
+      // Buildbase's page starts with the address they just typed (#1126).
+      await signIn('/move', { loginHint: email.trim() });
     } catch {
       setMoveRefused('That didn’t work. Try again in a moment.');
       setMoving(false);

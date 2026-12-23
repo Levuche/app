@@ -100,7 +100,8 @@ test('a form links the written Privacy policy, else the linked one, else none', 
       linked,
       ''
     ),
-    { label: 'Privacy policy', href: 'https://a.com/p' }
+    // No title of its own, so it's named in the page's language (#1335).
+    { label: 'Privacy policy', href: 'https://a.com/p', linked: true }
   );
   assert.equal(privacyPolicyLink([], linked.slice(0, 1), ''), null);
 });

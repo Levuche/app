@@ -361,6 +361,7 @@ test('a page not bought yet starts with buying it', async ({
     '',
     '/products',
     '/orders',
+    '/bookings',
     '/payouts',
     '/documents',
     '/bank',

@@ -1,6 +1,8 @@
-import { isSafeHref, SiteLink } from '@levuche/ui';
+import { isSafeHref, SiteLink, usePageLocale, usePageWords } from '@levuche/ui';
 import { Fragment } from 'react';
 import { checkoutLinks, type LegalLink } from '@/lib/legal';
+import type { FormPrivacy } from '@/lib/policy-pins';
+import { visitorWords } from '@/lib/visitor-words';
 
 /*
  * The creator's own policies beside what asks visitors for something (#10),
@@ -29,29 +31,27 @@ function joined(links: LegalLink[]) {
 /**
  * "How your details are used: Privacy policy", under a form. `privacy` is the
  * page's own (privacyPolicyLink): written on the page, or the creator's link.
+ * In the page's language (#1335); a policy written here keeps its title.
  */
-export function FormPrivacyNote({
-  privacy,
-}: {
-  privacy: { label: string; href: string; levuche?: boolean };
-}) {
+export function FormPrivacyNote({ privacy }: { privacy: FormPrivacy }) {
+  const say = visitorWords(usePageLocale());
+  const words = usePageWords('props');
   // No policy of the creator's own (#662): say who gets the answers, and
   // link Levuche's.
   if (privacy.levuche)
     return (
       <p data-legal-note="form" data-levuche-privacy className={note}>
-        Your answers go to the person who runs this page. How Levuche handles
-        them:{' '}
+        {say.formPrivacyLevuche}{' '}
         <SiteLink href={privacy.href} className={link}>
-          {privacy.label}
+          {words.levuchePrivacy}
         </SiteLink>
       </p>
     );
   return (
     <p data-legal-note="form" className={note}>
-      How your details are used:{' '}
+      {say.formPrivacy}{' '}
       <SiteLink href={privacy.href} className={link}>
-        {privacy.label}
+        {privacy.linked ? words.privacyPolicy : privacy.label}
       </SiteLink>
     </p>
   );
