@@ -12,6 +12,7 @@ export const SELLING_TABS = [
   'overview',
   'products',
   'orders',
+  'bookings',
   'payouts',
   'documents',
   'details',

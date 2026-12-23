@@ -10,7 +10,8 @@
  * when anything differs (`pressHolds`), so a creator never confirms a
  * price, fee or terms version they weren't shown.
  */
-import { cardCurrent, type SaleCard } from './current.ts';
+import type { CallTimes } from './calls.ts';
+import { cardCurrent, onlyLengthChanged, type SaleCard } from './current.ts';
 import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
 import type { LiveItem } from './gates.ts';
 import { cardFor, priceTerms, type PriceMode } from './price-terms.ts';
@@ -59,6 +60,10 @@ export interface SaleCardView {
   };
   /** Levuche's fee as a percent, in words: "5", "4.5". */
   feePercent: string;
+  /** A call's zone, seats and rules (#369), for the card's own lines. */
+  call?: CallTimes;
+  /** Stale only because the call's length changed, not its price. */
+  lengthChanged?: true;
   shown: SaleCardShown;
 }
 
@@ -113,6 +118,12 @@ export function saleCardState(
   return cardCurrent(latest, now) ? 'confirmed' : 'stale';
 }
 
+/** Whether a stale card differs from its press only by a call's length. */
+export const staleByLength = (
+  latest: SaleCard | null | undefined,
+  now: SaleCard
+) => onlyLengthChanged(latest, now);
+
 /** Whether a press still matches the card as the server works it out now. */
 export function pressHolds(shown: SaleCardShown, now: SaleCardShown) {
   return (
@@ -139,7 +150,9 @@ export function readShown(value: unknown): SaleCardShown | null {
       !pwyw &&
       !free) ||
     (free && card.amount !== 0) ||
-    ![card.minimum, card.suggested, card.maximum].every(amountOrNull) ||
+    ![card.minimum, card.suggested, card.maximum, card.minutes].every(
+      amountOrNull
+    ) ||
     (pwyw && typeof card.minimum !== 'number') ||
     // A shipped product's press always names every price it showed (#349),
     // and nothing else's does.
@@ -176,6 +189,9 @@ export function readShown(value: unknown): SaleCardShown | null {
       suggested: pwyw ? ((card.suggested as number | null) ?? null) : null,
       maximum: pwyw ? ((card.maximum as number | null) ?? null) : null,
       ...(typeof card.choices === 'string' ? { choices: card.choices } : {}),
+      ...(typeof card.minutes === 'number' && card.minutes > 0
+        ? { minutes: card.minutes }
+        : {}),
     },
     feeRuleHash: value.feeRuleHash,
     termsVersion: value.termsVersion,

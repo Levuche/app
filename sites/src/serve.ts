@@ -78,7 +78,8 @@ import type {
   OrderLink,
   OrderView,
 } from '../../src/lib/selling/order.ts';
-import type { OrderAnswer } from './order.ts';
+import type { CallNote } from '../../src/lib/selling/booking.ts';
+import type { OrderAnswer, OrderChange } from './order.ts';
 import {
   formBlockId,
   SENT_QUERY,
@@ -309,6 +310,10 @@ export interface Renderer {
     consent: boolean;
     /** A download that wasn't given, said above the order. */
     fileNote?: FileNote;
+    /** A call's zone, its move or cancel page, or why not (#371). */
+    zone?: string;
+    change?: OrderChange;
+    callNote?: CallNote;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -362,6 +367,8 @@ export interface ForSale {
   maximum?: number | null;
   /** A shipped product (#349): every size's price, for "From" the lowest. */
   choices?: string | null;
+  /** A call's confirmed length in minutes (#369). */
+  minutes?: number | null;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -689,6 +696,12 @@ async function orderAnswer(
       ...NO_CACHE,
       'X-Robots-Tag': 'noindex, nofollow',
       'Referrer-Policy': 'no-referrer',
+      // Move and cancel post a form (#371): with no-referrer a browser
+      // sends it with Origin: null, which our own check refuses. Nothing of
+      // the address goes to another site either way.
+      ...(outcome.kind === 'page' && outcome.change
+        ? { 'Referrer-Policy': 'same-origin' }
+        : {}),
       ...extra,
     });
   if (outcome.kind === 'go')
@@ -710,7 +723,7 @@ async function orderAnswer(
     });
   if (outcome.kind === 'slow')
     return new Response(
-      head ? null : 'That’s a lot of downloads at once. Try again in a minute.',
+      head ? null : 'That’s a lot at once. Try again in a minute.',
       {
         status: 429,
         headers: init('text/plain; charset=utf-8', { 'Retry-After': '60' }),
@@ -747,6 +760,9 @@ async function orderAnswer(
     link: outcome.link,
     consent: outcome.consent,
     fileNote: outcome.fileNote,
+    zone: outcome.zone,
+    change: outcome.change,
+    callNote: outcome.callNote,
   });
   return new Response(head ? null : html, {
     status: outcome.status,
@@ -788,7 +804,12 @@ export async function serve(
     request.method === 'POST' &&
     !post &&
     /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
-  if (request.method !== 'GET' && !head && !post && !buyPost)
+  // A booking's move or cancel (#371), at /order/move and /order/cancel.
+  const changePost =
+    request.method === 'POST' &&
+    !post &&
+    /\/order\/(move|cancel)$/.test(new URL(request.url).pathname);
+  if (request.method !== 'GET' && !head && !post && !buyPost && !changePost)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -1074,7 +1095,9 @@ export async function serve(
   if (
     site.path === 'order' ||
     site.path === 'order/file' ||
-    site.path === 'order/invoice'
+    site.path === 'order/invoice' ||
+    site.path === 'order/move' ||
+    site.path === 'order/cancel'
   ) {
     if (state.kind !== 'site' || state.status === 'deleted')
       return missing(state.kind === 'site' ? 'removed' : state.kind);
@@ -1086,6 +1109,13 @@ export async function serve(
       siteId: state.siteId,
       file: site.path === 'order/file',
       invoice: site.path === 'order/invoice',
+      change:
+        site.path === 'order/move'
+          ? 'move'
+          : site.path === 'order/cancel'
+            ? 'cancel'
+            : null,
+      orderPath: `${new URL(site.base).pathname.replace(/\/+$/, '')}/order`,
     });
     return orderAnswer(outcome, {
       env,
@@ -1896,6 +1926,8 @@ const forSale = (
             }
           : {}),
         ...(sale.choices ? { choices: sale.choices } : {}),
+        // A call's length, as its press confirmed it (#369).
+        ...(sale.minutes ? { minutes: sale.minutes } : {}),
       },
     ])
   );

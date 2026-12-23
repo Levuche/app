@@ -3,6 +3,7 @@
 // on each gate code alone. Every amount and id here is made up.
 import assert from 'node:assert/strict';
 import type { SellingGateCode } from '../lib/selling-copy.ts';
+import type { CallTimes } from '../lib/selling/calls.ts';
 import type { DraftBlock, SellingContext } from '../lib/selling/gates.ts';
 import type { ShippingRate } from '../lib/selling/shipped.ts';
 
@@ -12,6 +13,30 @@ export const MADE_UP_NEW_AMOUNT = 5432;
 export const WORKSPACE = 'a'.repeat(24);
 
 export const sell = { itemId: 'item1', variantId: 'v1', priceId: 'p1' };
+/** A call's times, made up: half an hour, in London (#369). */
+export const CALL: CallTimes = {
+  timeZone: 'Europe/London',
+  slotMinutes: 30,
+  gapMinutes: 0,
+  seats: 1,
+  daysAhead: 60,
+  cancel: { minutesBefore: 1440, refund: 'full' },
+  move: { minutesBefore: 120, maxTimes: 2 },
+};
+
+/** The same page selling a download from a Featured product instead. */
+export function download(context: SellingContext, ready = true) {
+  const item = context.items.item1;
+  assert.ok(item);
+  item.title = 'Made-up guide';
+  item.typeKey = 'download';
+  delete item.call;
+  item.variants[0].ready = ready;
+  const { minutes: _minutes, ...confirmed } = context.confirmations.b1;
+  context.confirmations = { b1: { ...confirmed, typeKey: 'download' } };
+  return draftOf({ id: 'b1', type: 'featured-pack', props: { sell } });
+}
+
 export const sellingBlock = (
   id = 'b1',
   props: unknown = { sell }
@@ -41,14 +66,16 @@ export function clear(): SellingContext {
         priceId: 'p1',
         amount: MADE_UP_AMOUNT,
         currency: 'usd',
-        typeKey: 'download',
+        typeKey: 'call',
+        minutes: CALL.slotMinutes,
       },
     },
     items: {
       item1: {
         id: 'item1',
-        title: 'Made-up guide',
-        typeKey: 'download',
+        title: 'Made-up call',
+        typeKey: 'call',
+        call: { ...CALL },
         seller: { type: 'workspace', id: WORKSPACE },
         variants: [
           {
@@ -175,7 +202,15 @@ export const ONLY: Record<
     context.items = { item1: null };
     return draftOf(sellingBlock());
   },
-  'product-empty': (context) => {
+  'length-changed': (context) => {
+    const item = context.items.item1;
+    assert.ok(item?.call);
+    item.call = { ...item.call, slotMinutes: 45 };
+    return draftOf(sellingBlock());
+  },
+  'product-empty': (context) => download(context, false),
+  'call-place': (context) => {
+    // A call with no meeting link or place yet (#369).
     const item = context.items.item1;
     assert.ok(item);
     item.variants[0].ready = false;
@@ -185,6 +220,8 @@ export const ONLY: Record<
     // A Free download (#365) whose free item is limited to some countries.
     const item = context.items.item1;
     assert.ok(item);
+    delete item.call;
+    item.typeKey = 'free-download';
     item.buyerCountries = ['US'];
     item.variants[0].prices[0] = {
       id: 'p1',
@@ -193,7 +230,13 @@ export const ONLY: Record<
       mode: 'free',
     };
     context.confirmations = {
-      b1: { ...context.confirmations.b1, amount: 0, priceMode: 'free' },
+      b1: {
+        ...context.confirmations.b1,
+        amount: 0,
+        priceMode: 'free',
+        typeKey: 'free-download',
+        minutes: null,
+      },
     };
     return draftOf({ id: 'b1', type: 'lead-magnet', props: { sell } });
   },
@@ -203,6 +246,7 @@ export const ONLY: Record<
     const item = context.items.item1;
     assert.ok(item);
     item.typeKey = 'tip';
+    delete item.call;
     item.variants[0].prices[0] = {
       id: 'p1',
       currency: 'usd',

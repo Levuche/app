@@ -11,6 +11,7 @@
  * checkout at another price.
  */
 import type { BuyStateCode } from '../selling-copy.ts';
+import { callOf, slotsOf } from './calls.ts';
 import { cardCurrent, modeOf, type SaleCard } from './current.ts';
 import type { LiveItem } from './gates.ts';
 import {
@@ -59,6 +60,7 @@ export function previewSales(
     minimum?: number | null;
     maximum?: number | null;
     choices?: string | null;
+    minutes?: number;
   }
 > {
   return Object.fromEntries(
@@ -76,6 +78,8 @@ export function previewSales(
             }
           : {}),
         ...(sale.choices ? { choices: sale.choices } : {}),
+        // A call's length, as its press confirmed it (#369).
+        ...(sale.minutes ? { minutes: sale.minutes } : {}),
       },
     ])
   );
@@ -258,6 +262,8 @@ const LIMIT_LIKE =
 export type CheckoutRefusal =
   | BuyStateCode
   | BuyNote
+  /** A call's time went meanwhile (#370): pick another. */
+  | 'slot-taken'
   /** The email didn't pass Buildbase's check: draw the form again. */
   | 'email'
   /** Anything else: a busy-style answer with a way to try again. */
@@ -268,6 +274,18 @@ export interface CheckoutProblem {
   code?: string;
   path?: string;
 }
+
+/**
+ * The problems that say a time can't be booked (#370): too soon or too far
+ * ahead by now, or not one of the item's times. The buyer picks another.
+ * `slot_not_bookable` isn't one: the item has no times at all.
+ */
+const SLOT_PROBLEMS = new Set([
+  'slot_required',
+  'slot_invalid',
+  'slot_too_soon',
+  'slot_too_far',
+]);
 
 /** The codes that say the seller can't take this sale now. */
 const NOT_TAKING = new Set([
@@ -291,6 +309,11 @@ export function checkoutRefusal(
   problems: readonly CheckoutProblem[] = [],
   claim = false
 ): CheckoutRefusal {
+  if (
+    code === 'SLOT_UNAVAILABLE' ||
+    problems.some((one) => one.code && SLOT_PROBLEMS.has(one.code))
+  )
+    return 'slot-taken';
   if (code === 'OUT_OF_STOCK') return 'sold-out';
   if (code === 'BUY_OWN_ITEM') return 'own-product';
   if (code === 'ITEM_NOT_FOUND') return 'not-on-sale';
@@ -404,8 +427,11 @@ export function readBuyItem(
     title: typeof body.title === 'string' ? body.title : '',
     typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
+    // A call's times (#369), for its length, zone and rules.
+    ...(callOf(body) ? { call: callOf(body) } : {}),
     variants: variants.map((variant) => ({
       id: String(variant.id ?? ''),
+      ...slotsOf(variant),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)

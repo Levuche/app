@@ -32,6 +32,7 @@ import {
   cardOf,
   feePercentWords,
   saleCardState,
+  staleByLength,
   type SaleCardView,
 } from './sale-card.ts';
 
@@ -193,6 +194,8 @@ export async function loadSaleCard(
       ...(splits.length ? { splits } : {}),
       ...(ships ? { ships } : {}),
       feePercent: feePercentWords(rule),
+      ...(item.call ? { call: item.call } : {}),
+      ...(staleByLength(latest, card) ? { lengthChanged: true as const } : {}),
       shown: {
         card,
         feeRuleHash: await feeRuleHash(rule),

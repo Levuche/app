@@ -43,6 +43,8 @@ export const NEW_RELIC_CONNECT_ORIGINS = Object.values(NEW_RELIC_BEACONS).map(
 const OBFUSCATE = [
   { regex: '/draft/[^/?#\\s"\']+', replacement: '/draft/*' },
   { regex: '/api/uploads/[^/?#\\s"\']+', replacement: '/api/uploads/*' },
+  // A bookings calendar's private address (#372).
+  { regex: '/api/calendar/[^/?#\\s"\']+', replacement: '/api/calendar/*' },
   {
     regex: '/api/font-uploads/[^/?#\\s"\']+',
     replacement: '/api/font-uploads/*',

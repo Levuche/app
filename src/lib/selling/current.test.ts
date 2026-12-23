@@ -8,6 +8,7 @@ import {
   CARD_KEYS,
   cardCurrent,
   nextTermsToAgree,
+  onlyLengthChanged,
   pageTermsCurrent,
   pressedCard,
   type SaleCard,
@@ -35,6 +36,7 @@ const changed: { [K in keyof SaleCard]: SaleCard[K] } = {
   suggested: 900,
   maximum: 5000,
   choices: 'default:usd-1200:1200,large:usd-1500:1500',
+  minutes: 45,
 };
 
 /** A pay what you want card (#357): every amount made up. */
@@ -68,6 +70,7 @@ test('changing any one key of the card makes the press stale', () => {
       'suggested',
       'maximum',
       'choices',
+      'minutes',
     ]
   );
   for (const key of CARD_KEYS)
@@ -76,6 +79,17 @@ test('changing any one key of the card makes the press stale', () => {
       false,
       `${key} changed`
     );
+});
+
+test('a call’s new length alone is named, not its price (#369)', () => {
+  const call: SaleCard = { ...card, typeKey: 'call', minutes: 30 };
+  assert.equal(onlyLengthChanged(call, { ...call }), false);
+  assert.equal(onlyLengthChanged(call, { ...call, minutes: 45 }), true);
+  assert.equal(
+    onlyLengthChanged(call, { ...call, minutes: 45, amount: 1300 }),
+    false
+  );
+  assert.equal(onlyLengthChanged(null, call), false);
 });
 
 test('pay what you want: each of its keys makes the press stale (#357)', () => {

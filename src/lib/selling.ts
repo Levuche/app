@@ -19,6 +19,7 @@ import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
 import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
+import { callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
 import {
   isShipped,
@@ -176,9 +177,12 @@ export function readItem(body: unknown): LiveItem | null {
         )
       : [],
     ...(isShipped(body.typeKey) ? { ships: readItemShipping(body) } : {}),
+    // A call's times (#369), for its length, zone and rules.
+    ...(callOf(body) ? { call: callOf(body) } : {}),
     variants: variants.filter(isRecord).map((variant) => ({
       id: String(variant.id ?? ''),
       ...(isShipped(body.typeKey) ? shippedVariant(variant) : {}),
+      ...slotsOf(variant),
       prices: (Array.isArray(variant.prices) ? variant.prices : [])
         .filter(isRecord)
         .filter((price) => price.retired !== true)

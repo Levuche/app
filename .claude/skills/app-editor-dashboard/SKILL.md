@@ -974,6 +974,11 @@ so Home still draws when stats can't be read.
   (`SellerProducts`, `sell`), Files buyers download (`DownloadFiles`,
   `sell`, see below) and Orders and refunds (`SellerOrders`, `sell`), from
   `selling/seller-screens.tsx`; Buildbase checks each again),
+  Selling > Bookings (#372, `selling/bookings/page.tsx`): Buildbase's
+  `SellerBookings` in `SellerCalls`, with our line over it for overbooked
+  ones still to come, then the private calendar address (`setBookingFeed`,
+  `sell`, refuses an agent's token). Its menu row shows only once Buildbase
+  has the `call` type,
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the
@@ -1687,6 +1692,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   name, line ("One product with a Buy button", PackLockFlow) and group
   label come from `src/lib/selling-copy.ts` (below). The kill switch never
   hides them; it only stops orders.
+  Booking (`booking-card`, #369) is not in `SELLING_BLOCKS`: it is a free
+  card with a link that sells once a `call` is picked
+  (`LINK_OR_SELL_BLOCKS`). Ask `sellsHere(block)`, not `isSellingBlock(type)`,
+  wherever the section's props are at hand, and `takesProduct(type)` for "can a
+  product be picked here". `CallPanel` shows its picker above the settings,
+  and nothing when there's no call to pick or make; `panelSettings` hides the
+  price, length and link the call brings. `new-call.tsx` is the first step of
+  New call: the creator picks the time zone, then `ItemEditor` opens on the
+  draft made with `newCallTimes`.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
@@ -1719,7 +1733,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   with `perBuyerLimit: 1` after each create or save (`withFreeLimit`,
   `useSaveItem`; docs/SELLING.md, #1279); one made before gets it on its
   next Save. The table shows only loading rows before its first answer:
-  `TablePagination loading` hides "No products" under them (#1280). Selling > Orders shows a fan's
+  `TablePagination loading` hides "No products" under them (#1280), and a
+  list that hasn't started loading yet is a wait too (`productsWaiting`):
+  Buildbase's hooks aren't `loading` while their session loads. Selling > Orders shows a fan's
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.

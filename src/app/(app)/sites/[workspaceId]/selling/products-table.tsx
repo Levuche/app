@@ -13,7 +13,7 @@ import {
 } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import { OpenRow } from '@/components/data-table/open-row';
@@ -46,6 +46,7 @@ import {
 } from '@/lib/selling/download-files';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { sellingTabPath } from '@/lib/selling/tabs';
+import { CALL_TYPE, newCallTimes, readCallTimes } from '@/lib/selling/calls';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import { productChange } from '@/lib/selling/product-toast';
@@ -57,6 +58,7 @@ import {
   productKind,
   productRows,
   productsShown,
+  productsWaiting,
   soldByItem,
   soldSince,
 } from '@/lib/selling/product-rows';
@@ -64,13 +66,25 @@ import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
+import { NewCall } from './new-call';
 
 const WORDS = CREATOR_SELLING_WORDS.productsTable;
 const PRICE = CREATOR_SELLING_WORDS.price;
+/** What a new call lets buyers do, in the sale card's words (#369). */
+const NEW_CALL_RULES = CREATOR_SELLING_WORDS.saleCard.call.rules(
+  readCallTimes(newCallTimes('UTC'))!
+);
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
-type Open = string | 'new' | 'new-tip' | 'new-free' | 'new-shipped' | null;
+type Open =
+  | string
+  | 'new'
+  | 'new-tip'
+  | 'new-free'
+  | 'new-shipped'
+  | 'new-call'
+  | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
@@ -83,6 +97,8 @@ const NEW_TIP = 'new-tip';
 const NEW_FREE = 'new-free';
 /** Something the creator posts (#349), once the org has its type (#402). */
 const NEW_SHIPPED = 'new-shipped';
+/** A new call (#369), offered once the org has the call item type. */
+const NEW_CALL = 'new-call';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -252,6 +268,16 @@ export function ProductsTable({
                 {WORDS.newTip}
               </button>
             ) : null}
+            {itemTypes.some((one) => one.key === CALL_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_CALL)}
+                className={buttonClasses('outline')}
+                data-products-new-call
+              >
+                {WORDS.newCall}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => show(NEW)}
@@ -273,7 +299,14 @@ export function ProductsTable({
   );
 
   // Before the first answer: loading rows only, no "No products" (#1280).
-  const firstLoad = loading && rows.length === 0;
+  const [started, setStarted] = useState(loading);
+  if (loading && !started) setStarted(true);
+  const firstLoad = productsWaiting({
+    loading,
+    started,
+    error,
+    count: rows.length,
+  });
 
   const footer = (
     <div className="flex flex-col gap-1">
@@ -314,7 +347,11 @@ export function ProductsTable({
             </TableRow>
           </TableHeader>
           {firstLoad ? (
-            <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            // In a body of its own: the server draws these rows, and a browser
+            // puts bare rows in one, which React then finds changed.
+            <TableBody>
+              <TableLoading columns={PRODUCT_COLUMNS.length} rows={3} />
+            </TableBody>
           ) : (
             <TableBody>
               {error ? (
@@ -440,11 +477,13 @@ function ProductSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
+  const newCall = open === NEW_CALL;
   const isNew =
     open === NEW ||
     open === NEW_TIP ||
     open === NEW_FREE ||
-    open === NEW_SHIPPED;
+    open === NEW_SHIPPED ||
+    newCall;
   const newTip = open === NEW_TIP;
   const newFree = open === NEW_FREE;
   const newShipped = open === NEW_SHIPPED;
@@ -486,6 +525,8 @@ function ProductSheet({
       ? FREE_DOWNLOAD_TYPE
       : newShipped
         ? SHIPPED_TYPE
+        : newCall
+          ? CALL_TYPE
         : isNew
           ? DOWNLOAD_TYPE
           : item?.typeKey;
@@ -542,6 +583,8 @@ function ProductSheet({
         ? WORDS.sheet.newFreeTitle
         : newShipped
           ? WORDS.sheet.newShippedTitle
+          : newCall
+            ? WORDS.sheet.newCallTitle
           : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
@@ -582,7 +625,17 @@ function ProductSheet({
                 {kindLead}
               </p>
             ) : null}
-            {type ? (
+            {type && newCall ? (
+              <NewCall
+                workspaceId={workspaceId}
+                type={type}
+                canManage={canManage}
+                onMade={(item) => {
+                  onChanged();
+                  onCreated(item._id);
+                }}
+              />
+            ) : type ? (
               <ItemEditor
                 // Its own key for each kind of new product, so the form
                 // starts again for its type.
@@ -620,7 +673,9 @@ function ProductSheet({
                 </Link>
               </section>
             ) : null}
-            {isNew ? (
+            {newCall ? (
+              <p className={hint}>{WORDS.sheet.call.starts(NEW_CALL_RULES)}</p>
+            ) : isNew ? (
               kind === 'shipped' ? null : (
                 <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
               )

@@ -31,8 +31,20 @@ US, Stripe may send you a Form 1099-K for the payments it handled for you.
 
 ## Charging tax at checkout
 
-Levuche doesn't add tax to your prices yet. The price you set is the price
-your buyer pays.
+Unless you turn it on, no tax is added: the price you set is the price your
+buyer pays.
+
+To add tax, open **Selling**, then **Tax at checkout**, and choose **Stripe
+Tax**. Stripe then works out the tax on each sale and adds it to what your
+buyer pays.
+
+- Finish the Stripe Tax settings in your own Stripe account first. Until
+  then, Levuche can't save the choice.
+- You're the seller, so registering for a tax and sending it to the tax
+  office stay yours to do.
+- If the screen says there's nothing to choose, it also says whether tax is
+  added.
+- Only the page's owner can change it.
 
 ## When to ask an accountant
 
