@@ -29,6 +29,11 @@ test('the zone is the one chosen, then where the buyer is, then the creator’s'
   );
   assert.equal(buyerZone(null, undefined, 'Europe/London'), 'Europe/London');
   assert.equal(buyerZone('', 7, 'Europe/London'), 'Europe/London');
+  // An older name for a place shows as the one in use now.
+  assert.equal(
+    buyerZone(null, 'Asia/Calcutta', 'Europe/London'),
+    'Asia/Kolkata'
+  );
 });
 
 test('a date starts when its zone’s clock says, also when the clocks change', () => {
