@@ -124,7 +124,7 @@ export function NewCall({
               className="text-lv-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold"
               data-new-call-use-zone
             >
-              {WORDS.useZone(device.replaceAll('_', ' '))}
+              {WORDS.takeZone(device.replaceAll('_', ' '))}
             </button>
           </p>
         )}

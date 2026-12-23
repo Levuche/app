@@ -696,7 +696,7 @@ export const CREATOR_SELLING_WORDS = {
         zoneHint: 'Your hours are in this time zone. Buyers see theirs.',
         zoneChoose: 'Choose your time zone',
         zoneProblem: 'Choose the time zone your hours are in.',
-        useZone: (zone: string) => `Use ${zone}`,
+        takeZone: (zone: string) => `Use ${zone}`,
         thisDevice: (zone: string) => `This device is set to ${zone}.`,
         next: 'Next: hours and price',
         saving: 'Making it…',
