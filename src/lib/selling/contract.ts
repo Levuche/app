@@ -967,6 +967,15 @@ export const OPERATIONS = {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
     answers: { 200: workspaceItems },
   },
+  // A new draft (#369). The OpenAPI answers are "not described yet"; the
+  // description names the refusals, and the SDK's types the item.
+  'workspaces.items.create': {
+    path: 'POST /api/v1/public/workspaces/{workspaceId}/items',
+    answers: {
+      201: sellerItem,
+      422: commerceRefusal('ITEM_INVALID'),
+    },
+  },
   'workspaces.items.get': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/items/{id}',
     answers: {
