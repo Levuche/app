@@ -329,6 +329,17 @@ Access bypass for this one path on app-dev.
     marked) at `<link>/<slug>`, the footer's links under the link. Nothing
     is for sale (no sales are passed), no sharing picture, no pings and no
     visit counted, and it's never cached.
+  - Page states work as on the live page ([Page states](#page-states)): a
+    tap on a link to `?state=` changes which sections show. The cookie is
+    kept to the link's own address and ends with the link. Once any state
+    is on, the note at the top has "Start over as a new visitor", which
+    turns every one off. A state only a form turns on (`setsState`) can't
+    be reached by sending it, since a preview sends no form.
+  - The app's security policy names the preview's host in `form-action`
+    (`previewOrigin` in `next.config.ts`): the Preview button is a form
+    whose answer redirects there, and browsers check that redirect too.
+    Only app.levuche.com enforces the policy, so a missing host shows there
+    alone, as a blank tab.
   - Headers (`previewHeaders`): `no-store`, `noindex, nofollow, noarchive`,
     `no-referrer`, and the page's own policy with `form-action 'none'` and
     a `sandbox` that allows only links, so no form is sent and the page has
@@ -897,8 +908,10 @@ part is `src/lib/page-states.ts`.
   "Shows only once “answered” is on", or a form's "Turns on “answered” once
   sent". Its Preview's "Show as" switch shows the page as a new visitor,
   or with one state or every state on, sees it (`stateViews`), never
-  saved. The private preview link shows the page as a new visitor sees it,
-  or in the states its own `?state=` names, kept nowhere.
+  saved. A preview link opens as a new visitor sees the page and then
+  follows its state links as the live page does, with a way to start over
+  (see Preview links under [Publishing](#publishing)). An old `/draft/`
+  link shows the states its own `?state=` names, kept nowhere.
 
 ## Page stats
 

@@ -6,6 +6,7 @@ import {
   isPreviewDays,
   newPreviewCode,
   previewAddress,
+  previewOrigin,
   timeLeft,
 } from './preview-link.ts';
 
@@ -43,6 +44,8 @@ test('the address comes from the environment, the same code on each', () => {
     previewAddress('maya', code),
     `http://localhost:3102/preview/maya/${code}`
   );
+  // The app's security policy names the same host.
+  assert.equal(previewOrigin(), 'http://localhost:3102');
 });
 
 test('a code is 32 letters and digits, new each time', () => {

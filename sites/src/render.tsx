@@ -352,17 +352,29 @@ function Missing({
  */
 const PREVIEW_STYLE = `
 #lv-preview-note{all:initial!important;display:block!important;box-sizing:border-box!important;width:100%!important;padding:10px 16px!important;background:#1e1b4b!important;color:#fff!important;font:600 14px/1.4 system-ui,-apple-system,sans-serif!important;text-align:center!important}
+#lv-preview-note a{all:revert!important;display:inline-block!important;padding:4px!important;color:#fde68a!important;font:inherit!important;text-decoration:underline!important;cursor:pointer!important}
+#lv-preview-note a:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important}
 #lv-preview-badge{all:initial!important;position:fixed!important;z-index:2147483647!important;left:50%!important;bottom:max(16px,env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;display:flex!important;visibility:visible!important;opacity:1!important;align-items:center!important;gap:8px!important;max-width:calc(100vw - 32px)!important;box-sizing:border-box!important;padding:8px 14px!important;border-radius:999px!important;background:#1e1b4b!important;color:#fff!important;font:600 14px/1.3 system-ui,-apple-system,sans-serif!important;box-shadow:0 4px 16px rgba(0,0,0,.25)!important;pointer-events:none!important;white-space:nowrap!important}
 #lv-preview-badge strong{all:initial!important;color:#fde68a!important;font:700 14px/1.3 system-ui,-apple-system,sans-serif!important;white-space:nowrap!important}
 #lv-preview-badge time{all:initial!important;color:#fff!important;font:400 14px/1.3 system-ui,-apple-system,sans-serif!important;white-space:nowrap!important}
 #lv-preview-room{all:initial!important;display:block!important;height:72px!important}
 `;
 
-function PreviewNote({ address }: { address: string }) {
+function PreviewNote({
+  address,
+  startOver,
+}: Pick<PreviewBadge, 'address' | 'startOver'>) {
   return (
     <p id="lv-preview-note" data-preview-note="" role="note">
       A preview of {address} before it’s published. Forms don’t send and nothing
       can be bought here.
+      {/* Taps changed what shows: the way back to a new visitor's view. */}
+      {startOver ? (
+        <>
+          {' '}
+          <a href={startOver}>Start over as a new visitor</a>
+        </>
+      ) : null}
     </p>
   );
 }
@@ -385,7 +397,7 @@ function withPreview(preview: PreviewBadge | undefined, page: ReactNode) {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: PREVIEW_STYLE }} />
-      <PreviewNote address={preview.address} />
+      <PreviewNote {...preview} />
       {page}
       <PreviewBadgeMark {...preview} />
     </>

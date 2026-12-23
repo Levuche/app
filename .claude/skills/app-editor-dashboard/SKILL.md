@@ -556,6 +556,11 @@ text-lv-success` (good), `bg-lv-accent-soft text-lv-on-accent-soft`
   once the page's script has loaded. Never put it inside another form,
   and don't reuse `data-preview-page`: the editor's preview box has it
   (the button is `data-open-preview`).
+  Its redirect leaves the app's host, so `form-action` in
+  `next.config.ts` must name the preview's (`previewOrigin`): production
+  enforces the policy and app-dev only reports, so a missing host shows as
+  a blank tab on app.levuche.com alone. The same goes for any new form
+  whose answer redirects to another host.
 - A row action that can't be taken back in one press (like **Make
   ordinary**, which ends every share link) opens an "Are you sure?" Sheet
   that says what changes, with a danger button and a Keep button
