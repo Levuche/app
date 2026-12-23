@@ -489,6 +489,23 @@ and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
 
+### A page's own affiliates (app#1024)
+
+Someone in a page owner's own affiliate program shares the page as
+`?ref=<their code>`. Creator pages run no script and set no cookie, so the
+code rides only on the page's own links (`sites/src/owner-affiliates.ts`):
+the kept copy never has it, and that visitor's answer gets it added to the
+links to the page's buy pages and its other pages, then isn't kept anywhere
+(`private, no-store`). Closing the tab forgets it. The buy page keeps the
+code on its form's address, and the press asks Buildbase for a signed
+referral (`POST /api/v1/server/commerce/guest/referrals/click`, the org key
+and `buyerIp`) and sends it with the checkout.
+
+A code nobody has, too many clicks, or no answer in 2.5 seconds sells
+without a referral: a link never costs a sale. A free claim asks for none.
+The code is never logged, and never in the page's own address or its share
+card. Off until `OWNER_AFFILIATES` is `on` ([DEPLOY.md](DEPLOY.md)).
+
 ### Free claims (#365)
 
 A free product is its own Buildbase item type, `free-download` (the

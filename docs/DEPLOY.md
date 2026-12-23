@@ -430,6 +430,12 @@ the staff pause to pause a page's seller in Buildbase too, the API role of
 without them the pause still works on levuche.page and `/staff` says the
 seller was not paused.
 
+`OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
+affiliate programs: set it to `on` on both Workers, dev first. On the sites
+Worker, a `?ref=` code on a creator's page then rides to the buy page and
+the checkout (app#1024). Leave it off until Buildbase's sellers' programs
+are on for the same environment, with their limits set (app#1021).
+
 `STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
 estimate the app takes off each sale when it shows a creator "You get
 about": JSON `{"percentBps":…,"fixedMinor":…,"currency":"usd"}`. Optional:
