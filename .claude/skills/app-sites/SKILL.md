@@ -76,7 +76,8 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    only where `sellingOpen(site)` is true.
 3. Not a valid handle address → "No page here" (404).
 4. `findSite(db, handle)` (for a visitor's GET, `findSiteNearby`: the
-   nearest D1 read replica first, and only a live site is taken from it;
+   nearest D1 read replica first, and only a live site or a permanent
+   showcase is taken from it;
    any other state is asked again of the primary, as is a form or a buy):
 
 | State      | Shows                                                         | HTTP |
@@ -513,6 +514,40 @@ held by `form-action`.
 - The minimum stays above 0: Buildbase documents a free claim only for
   `free` mode, a 100% coupon and BuyButton free, not for a checkout with
   amount 0. A dev check of amount 0 is still to do.
+
+### Services (#348)
+
+- A Service (`service-card`) sells an item of type `service`: up to 3
+  packages at fixed prices, an optional deposit (`price.deposit
+.percentBps`), `delivery_days` 1 to 60 and up to 5 of its own questions.
+  `readService` (`src/lib/selling/services.ts`) is the one reader; null
+  means a page can't sell it (gate `service-setup`).
+- The press keeps all of it as one text (`sale_confirmations.service`,
+  `serviceText`), compared as a whole in `cardCurrent` (gate
+  `service-changed`). `forSale` hands it to the page as `sale.service`; the
+  live page never reads Buildbase for it, and never says spots left.
+- `/buy` (#395): `serviceSummary` draws the packages, deposit, delivery
+  line, spots left (5 or fewer) and questions; `readServiceForm` checks the
+  press. The tier's price and variant come from the press's card, never the
+  form. `readForm` takes `SERVICE_FORM_BYTES` for a service only.
+- The answers are kept (`serviceOrderStore.start`) after the checkout
+  answers and before the redirect; if they can't be, the buyer gets `busy`
+  and never pays. Log only `error.name`.
+- The order page (`sites/src/service-order.ts`): `shownService` reads the
+  state (`serviceStateOf`: the money first, then the work) and sets
+  `paid_at`/`due_at` on the first look at a paid order. `/order/work` streams
+  the delivered file, as an octet-stream attachment, after the token is
+  checked again. `/order/pay` (POST only) pays a deposit's rest, which
+  Buildbase allows a guest only once the part is `failed`
+  (`order.parts.payNow`). The order page is `no-referrer`, so its form says
+  `Origin: null`: `Sec-Fetch-Site` and the token guard it.
+- `runServiceNight` (`service-night.ts`, in `nightly`): emails not sent yet,
+  payments nothing noticed, unpaid checkouts and old answers. It reads each
+  order again with its token before telling anyone. docs/SELLING.md.
+- A part-paid order is `part-paid` (`standingOf`), never `not-completed`;
+  only what came in is refundable (`orderPartsOf`).
+- Buildbase's field names are lower case with `_` or `-`; ui's question
+  keys take no `-`, so `readService` turns it into `_`.
 
 ## The order page (#191)
 
@@ -1120,7 +1155,7 @@ things watch for that:
 
 - A visitor's page lookup reads a D1 read replica (`findSiteNearby`,
   scale check Dec 2026), which can lag the primary by a moment. Only a
-  live answer is trusted from it; paused, taken down, redirected or not
+  live page or a permanent showcase is trusted from it; paused, taken down, redirected or not
   found is asked again of the primary, so nobody is turned away or sent a
   cached 301 on an old answer. What lag can still do: a page just
   published may show its previous version, or a page just taken down
@@ -1181,8 +1216,11 @@ things watch for that:
   it's claimed: `siteStore.publish` and `setPreview` refuse it in SQL, so
   any new way to make a page live must check `showcase_for IS NULL` too.
   The one exception is a permanent showcase: its address shows its draft
-  as an example (never published, never cached, `noindex`, home path only;
-  `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Keep the
+  as an example (never published, `no-store` for browsers, `noindex`, home
+  path only; `drawExample` in `sites/src/serve.ts`, docs/SITES.md). Its
+  drawing is kept in the Cache API under `findSite`'s `draftAt`
+  (`draft_changed_at` and `updated_at`), so a new write that changes what a
+  draft looks like must move one of them. Keep the
   `showcase_permanent = 1 AND showcase_removed_at IS NULL` check in
   `findSite` if you touch it, or every showcase leaks.
 - Make a page like this on a permanent showcase is a quick copy (#1110):

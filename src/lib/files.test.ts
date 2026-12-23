@@ -23,6 +23,7 @@ import {
   storedFile,
   storedFont,
   sweepFiles,
+  sweptIfFull,
   withPublicFonts,
 } from './files.ts';
 import {
@@ -31,7 +32,7 @@ import {
   MAX_SITE_FONTS,
   publicFontKey,
 } from './fonts.ts';
-import { KEPT_VERSIONS } from './versions-kept.ts';
+import { KEPT_VERSION_SQL, KEPT_VERSIONS } from './versions-kept.ts';
 import { holds, mp4, MP4_PLACE, webm } from '../test/clips.ts';
 import { MAX_CLIP_BYTES } from './clips.ts';
 import { MAX_PICTURE_BYTES, MAX_SIDE, SITE_STORAGE_BYTES } from './pictures.ts';
@@ -538,6 +539,164 @@ test('a site’s own sharing picture and icon (C17) are kept while set', async (
     })
   );
   assert.equal(await sweepFiles(db, bucket, site.id), 2);
+});
+
+test('the sweep takes the same pictures as asking every version, in one trip', async () => {
+  const site = await newSite('files-sweep-plan');
+  const other = await newSite('files-sweep-other');
+  const store = siteStore(db, { workspaceId: 'files-sweep-plan' });
+  const { bucket } = memoryBucket();
+  const [home] = await store.pages(site.id);
+  const block = await store.addBlock(home.id, 'site-image', { src: '' });
+  assert.ok(block);
+  // One picture a version, for more versions than are kept.
+  const pictures: string[] = [];
+  const picture = async () => {
+    const kept = await upload(site.id, png(), bucket);
+    assert.ok('file' in kept);
+    pictures.push(kept.file.id);
+    return kept.file.id;
+  };
+  const show = async (id: string) =>
+    store.updateBlock(block.id, {
+      src: `https://app.levuche.com/files/${id}`,
+    });
+  for (let number = 1; number <= KEPT_VERSIONS + 4; number++) {
+    assert.ok(await show(await picture()));
+    assert.equal(await store.publish(site.id, 'creator-1', null), number);
+  }
+  // An old version is live again, the draft shows its own picture, and one
+  // was never used at all.
+  await db
+    .prepare('UPDATE sites SET live_version = 2 WHERE id = ?1')
+    .bind(site.id)
+    .run();
+  assert.ok(await show(await picture()));
+  await picture();
+  // Another page's unused picture isn't this sweep's business.
+  const theirs = await upload(other.id, png(), bucket);
+  assert.ok('file' in theirs);
+  await db
+    .prepare("UPDATE files SET created_at = '2000-01-01T00:00:00.000Z'")
+    .run();
+
+  // What the query answered before the kept versions were picked first.
+  const { results: before } = await db
+    .prepare(
+      `SELECT f.id FROM files f WHERE f.site_id = ?1
+         AND NOT EXISTS (
+           SELECT 1 FROM blocks b JOIN pages p ON p.id = b.page_id
+           WHERE p.site_id = ?1 AND instr(b.props, f.id) > 0)
+         AND NOT EXISTS (
+           SELECT 1 FROM versions v
+           WHERE v.site_id = ?1 AND instr(v.snapshot, f.id) > 0
+             AND ${KEPT_VERSION_SQL})`
+    )
+    .bind(site.id)
+    .all<{ id: string }>();
+  // Versions 1, 3 and 4 are too old; version 2 is live.
+  assert.deepEqual(
+    before.map((row) => row.id).sort(),
+    [pictures[0], pictures[2], pictures[3], pictures.at(-1)!].sort()
+  );
+
+  const asked: string[] = [];
+  let trips = 0;
+  const counted = {
+    prepare: (sql: string) => {
+      asked.push(sql);
+      return db.prepare(sql);
+    },
+    batch: (statements: Parameters<D1Database['batch']>[0]) => {
+      trips++;
+      return db.batch(statements);
+    },
+  } as unknown as D1Database;
+  assert.equal(await sweepFiles(counted, bucket, site.id), before.length);
+  // One to find them, one to take them away.
+  assert.equal(trips, 2);
+  for (const id of pictures)
+    assert.equal(
+      Boolean(await storedFile(db, id)),
+      !before.some((row) => row.id === id)
+    );
+  assert.ok(await storedFile(db, theirs.file.id));
+
+  // The kept versions are read once, not once a picture.
+  const searches = asked.filter((sql) => sql.includes('kept'));
+  assert.equal(searches.length, 2);
+  for (const sql of searches) {
+    const { results: plan } = await db
+      .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .bind(site.id, new Date().toISOString())
+      .all<{ detail: string }>();
+    const steps = plan.map((row) => row.detail).join('\n');
+    assert.match(steps, /MATERIALIZE kept/);
+    assert.doesNotMatch(steps, /SCAN v\b/);
+  }
+});
+
+test('an upload with no room left clears out unused files first, then tries again', async () => {
+  const { bucket } = memoryBucket();
+  const site = await newSite('files-room');
+  const unused = await upload(site.id, png(), bucket);
+  assert.ok('file' in unused);
+  await db
+    .prepare(
+      `UPDATE files SET created_at = '2000-01-01T00:00:00.000Z', bytes = ?2
+       WHERE id = ?1`
+    )
+    .bind(unused.file.id, SITE_STORAGE_BYTES)
+    .run();
+  const start = () =>
+    startUpload(db, {
+      siteId: site.id,
+      type: 'image/png',
+      bytes: 100,
+      by: 'creator-1',
+    });
+  assert.deepEqual(await start(), { error: 'full' });
+  assert.ok('token' in (await sweptIfFull(db, bucket, site.id, start)));
+  assert.equal(await storedFile(db, unused.file.id), null);
+
+  // Still no room: the refusal stands, after one more try and no more.
+  let tries = 0;
+  assert.deepEqual(
+    await sweptIfFull(db, bucket, site.id, async () => {
+      tries++;
+      return { error: 'too-many' };
+    }),
+    { error: 'too-many' }
+  );
+  assert.equal(tries, 2);
+  // Any other refusal, or a file kept, waits for no sweep.
+  for (const answered of [{ error: 'broken' }, { font: 'kept' }]) {
+    tries = 0;
+    assert.deepEqual(
+      await sweptIfFull(db, bucket, site.id, async () => {
+        tries++;
+        return answered;
+      }),
+      answered
+    );
+    assert.equal(tries, 1);
+  }
+});
+
+test('no upload or publish keeps the creator waiting for the sweep', () => {
+  for (const path of [
+    'api/uploads/[token]/route.ts',
+    'api/sites/[workspaceId]/fonts/route.ts',
+    'api/sites/[workspaceId]/fonts/uploads/route.ts',
+    '(app)/sites/[workspaceId]/publish/actions.ts',
+  ]) {
+    const code = readFileSync(
+      new URL(`../app/${path}`, import.meta.url),
+      'utf8'
+    );
+    assert.match(code, /after\(\(\) => sweepFiles\(/, path);
+    assert.doesNotMatch(code, /await sweepFiles\(/, path);
+  }
 });
 
 test("a page's own pictures are kept for it, and only for it", async () => {

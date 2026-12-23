@@ -16,6 +16,7 @@ import {
 } from '@/components/app-icons';
 import { Tip } from '@/components/app-ui/tooltip';
 import { buttonClasses } from '@/lib/button';
+import { openPageName } from '@/lib/shell-places';
 import { cn } from '@levuche/kit';
 
 /** The workspace (site) of the page, from /sites/<workspace id>. */
@@ -134,10 +135,10 @@ export function SiteSwitcher({
     >
       <WorkspaceSwitcher
         trigger={(loading, workspace) => {
-          const here =
-            workspace && workspace._id === pageWorkspace ? workspace : null;
-          const shown = here && page?.workspaceId === here._id ? page : null;
-          const name = here ? here.name : 'Your pages';
+          const open = openPageName(pageWorkspace, workspace, page);
+          const shown =
+            open && page?.workspaceId === pageWorkspace ? page : null;
+          const name = open ?? 'Your pages';
           return (
             <Tip label={name} side="right" whenWordsHidden>
               <span
@@ -154,7 +155,7 @@ export function SiteSwitcher({
                   aria-hidden
                   className="bg-lv-brand-soft text-lv-on-brand-soft text-app-small rounded-app-sm flex size-8 shrink-0 items-center justify-center font-semibold"
                 >
-                  {here ? initials(here.name) : <PagesIcon size={16} />}
+                  {open ? initials(open) : <PagesIcon size={16} />}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
                   <span className="text-app-label truncate font-semibold">

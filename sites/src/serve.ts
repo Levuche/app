@@ -79,14 +79,20 @@ import type {
   OrderView,
 } from '../../src/lib/selling/order.ts';
 import type { CallNote } from '../../src/lib/selling/booking.ts';
+import { downloadAs } from '../../src/lib/selling/service-progress.ts';
 import type { OrderAnswer, OrderChange } from './order.ts';
+import type { ShownService } from './service-order.ts';
 import {
   formBlockId,
   SENT_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
-import { buyBlockId, buyPath } from '../../src/lib/selling/buy.ts';
+import {
+  buyBlockId,
+  buyPath,
+  pinnedService,
+} from '../../src/lib/selling/buy.ts';
 import {
   type BuyEnv,
   buyFormAction,
@@ -146,8 +152,9 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   /** Cloudflare's API; set only by tests to a stand-in. */
   CF_API_BASE?: string;
   /**
-   * The app's pictures (R2), for the nightly link-card refresh only (#5).
-   * Missing in local dev and tests, where the refresh doesn't run.
+   * The app's files (R2): for the nightly link-card refresh (#5), and for
+   * the file delivered for custom work on the order page (#395). Missing in
+   * most tests, where neither runs.
    */
   FILES?: FileBucket;
   /**
@@ -316,6 +323,8 @@ export interface Renderer {
     consent: boolean;
     /** A download that wasn't given, said above the order. */
     fileNote?: FileNote;
+    /** Custom work (#395): how it's going, its answers and delivery. */
+    service?: ShownService | null;
     /** A call's zone, its move or cancel page, or why not (#371). */
     zone?: string;
     change?: OrderChange;
@@ -411,6 +420,13 @@ type SiteState =
        * draft's home page shows here as an example, never indexed.
        */
       example: boolean;
+      /**
+       * When the site's draft or its settings last changed. Any change to a
+       * page, section or arrangement moves it (migration 0001's triggers),
+       * and so does each change to the look, so a showcase's kept copy is
+       * only ever of the draft as it is now.
+       */
+      draftAt: string;
     };
 
 /** A handle's site and its state, in one read. */
@@ -426,6 +442,7 @@ export async function findSite(
          s.badge_ref AS badgeRef,
          (s.showcase_for IS NOT NULL AND s.showcase_permanent = 1
           AND s.showcase_removed_at IS NULL) AS example,
+         s.draft_changed_at || '_' || s.updated_at AS draftAt,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
@@ -450,6 +467,7 @@ export async function findSite(
       badgeRef: string | null;
       domain: string | null;
       example: 0 | 1 | null;
+      draftAt: string | null;
     }>();
   // A name the app won't let anyone claim (kept for Levuche in code, or
   // read as "levuche") isn't free, so it never offers "Make it yours".
@@ -479,6 +497,7 @@ export async function findSite(
     badgeRef: row.badgeRef ? refCode(row.badgeRef) : null,
     domain: row.domain ?? null,
     example: row.example === 1,
+    draftAt: row.draftAt ?? '',
   };
 }
 
@@ -486,13 +505,13 @@ export async function findSite(
  * `findSite` for a visitor's page view, asked of the nearest read replica
  * first, so page views spread over D1's copies instead of all queueing on
  * the one primary (D1 runs one query at a time per instance, about 1,000
- * small ones a second). Only a live site is taken from the copy, which may
- * be a little behind: anything else (free, moved, removed, paused,
- * offline) is asked again of the primary, so a copy that hasn't caught up
- * never turns a visitor away or caches a redirect. A copy that fails is
- * asked of the primary too. A page published or taken down a moment ago
- * may show its previous state for as long as the copy lags (usually well
- * under a second).
+ * small ones a second). Only a live site or a permanent showcase is taken
+ * from the copy, which may be a little behind: anything else (free, moved,
+ * removed, paused, offline) is asked again of the primary, so a copy that
+ * hasn't caught up never turns a visitor away or caches a redirect. A copy
+ * that fails is asked of the primary too. A page published or taken down a
+ * moment ago may show its previous state for as long as the copy lags
+ * (usually well under a second).
  */
 export async function findSiteNearby(
   db: D1Database,
@@ -507,8 +526,8 @@ export async function findSiteNearby(
     const state = await findSite(nearby, handle).catch(() => null);
     if (
       state?.kind === 'site' &&
-      state.status === 'live' &&
-      state.liveVersion !== null
+      ((state.status === 'live' && state.liveVersion !== null) ||
+        (state.status === 'unpublished' && state.example))
     )
       return state;
   }
@@ -715,6 +734,15 @@ async function orderAnswer(
       status: 303,
       headers: init('text/plain', { Location: outcome.location }),
     });
+  if (outcome.kind === 'work')
+    // Always saved, never opened here: a creator may send any file type.
+    return new Response(head ? null : outcome.body, {
+      status: 200,
+      headers: init('application/octet-stream', {
+        'Content-Disposition': downloadAs(outcome.name),
+        'Content-Length': String(outcome.size),
+      }),
+    });
   if (outcome.kind === 'invoice')
     return new Response(head ? null : outcome.pdf, {
       status: 200,
@@ -766,16 +794,27 @@ async function orderAnswer(
     link: outcome.link,
     consent: outcome.consent,
     fileNote: outcome.fileNote,
+    service: outcome.service,
     zone: outcome.zone,
     change: outcome.change,
     callNote: outcome.callNote,
   });
+  const shown = init(
+    'text/html; charset=utf-8',
+    outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
+  );
+  // Pay the rest (#395) goes on to the checkout, as /buy does.
+  if (outcome.order?.parts?.payNow)
+    shown.set(
+      'Content-Security-Policy',
+      (shown.get('Content-Security-Policy') ?? '').replace(
+        "form-action 'self'",
+        `form-action ${buyFormAction(env.CHECKOUT_HOSTS)}`
+      )
+    );
   return new Response(head ? null : html, {
     status: outcome.status,
-    headers: init(
-      'text/html; charset=utf-8',
-      outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
-    ),
+    headers: shown,
   });
 }
 
@@ -810,12 +849,13 @@ export async function serve(
     request.method === 'POST' &&
     !post &&
     /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
-  // A booking's move or cancel (#371), at /order/move and /order/cancel.
-  const changePost =
+  // A booking's move or cancel (#371), at /order/move and /order/cancel, and
+  // paying the rest of a deposit (#395), at /order/pay.
+  const orderPost =
     request.method === 'POST' &&
     !post &&
-    /\/order\/(move|cancel)$/.test(new URL(request.url).pathname);
-  if (request.method !== 'GET' && !head && !post && !buyPost && !changePost)
+    /\/order\/(move|cancel|pay)$/.test(new URL(request.url).pathname);
+  if (request.method !== 'GET' && !head && !post && !buyPost && !orderPost)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -1114,6 +1154,8 @@ export async function serve(
     site.path === 'order' ||
     site.path === 'order/file' ||
     site.path === 'order/invoice' ||
+    site.path === 'order/work' ||
+    site.path === 'order/pay' ||
     site.path === 'order/move' ||
     site.path === 'order/cancel'
   ) {
@@ -1127,6 +1169,9 @@ export async function serve(
       siteId: state.siteId,
       file: site.path === 'order/file',
       invoice: site.path === 'order/invoice',
+      work: site.path === 'order/work',
+      pay: site.path === 'order/pay',
+      later,
       change:
         site.path === 'order/move'
           ? 'move'
@@ -1154,13 +1199,38 @@ export async function serve(
     // A permanent showcase shows its draft's home page as an example.
     if (state.example && state.status === 'unpublished') {
       if (site.path !== '') return missing('no-page');
-      const html = await drawExample(env, render, site, state.siteId, {
-        inApp,
-        url: url.href,
-        app,
-        website,
-      });
+      // Drawn once per data centre and browser kind for each state of the
+      // draft, then kept there as a live page's version is. The site's row
+      // is read on every visit first, so a showcase that was removed or
+      // isn't permanent any more never gets here, kept copy or not.
+      // Browsers still keep nothing.
+      const key = new Request(
+        `https://cache.levuche.invalid/${site.handle}/example/?b=${inApp ?? 'web'}&draft=${encodeURIComponent(state.draftAt)}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
+      );
+      const kept = await cache?.match(key);
+      const html = kept
+        ? await kept.text()
+        : await drawExample(env, render, site, state.siteId, {
+            inApp,
+            url: url.href,
+            app,
+            website,
+          });
       if (!html) return missing('not-live');
+      if (cache && !kept)
+        later(
+          cache
+            .put(
+              key,
+              new Response(html, {
+                headers: {
+                  'Content-Type': 'text/html; charset=utf-8',
+                  'Cache-Control': 'public, max-age=86400',
+                },
+              })
+            )
+            .catch(() => undefined)
+        );
       return answer(
         html,
         200,
@@ -1168,6 +1238,7 @@ export async function serve(
           ...NO_CACHE,
           'X-Robots-Tag': 'noindex, nofollow, noarchive',
           Vary: 'User-Agent',
+          'X-Levuche-Cache': kept ? 'hit' : 'miss',
         })
       );
     }
@@ -1918,7 +1989,7 @@ async function drawPreview(
 /**
  * A permanent showcase's draft home page (owner, 9 Dec 2026): an example
  * the Levuche team keeps, shown at its own address with the "Example page"
- * badge in place of "Get your own page", never indexed, kept, counted or
+ * badge in place of "Get your own page", never indexed, counted or
  * pinged. The sections a showcase leaves out stay out (forms, Save contact,
  * message buttons), and selling sections aren't drawn (no sales).
  */
@@ -1986,6 +2057,7 @@ const forSale = (
         ...(sale.choices ? { choices: sale.choices } : {}),
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
+        ...pinnedService(sale),
       },
     ])
   );

@@ -272,8 +272,10 @@ export function RichTextControl({
     last.current = saved;
     editor.commands.setContent(toEditorDoc(saved), { emitUpdate: false });
   }, [editor, saved]);
+  // Without its `false`, Tiptap reports this as a change to the words, and
+  // only opening a section would save it and mark the draft changed.
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   const state = useEditorState({

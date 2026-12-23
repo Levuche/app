@@ -491,7 +491,8 @@ environment (`NEXT_PUBLIC_BUILDBASE_ENVIRONMENT` empty) or at production's
 address (`NEXT_PUBLIC_APP_URL`), both inlined at build
 (`agreementsSkipped`, `src/lib/selling/switches.ts`). Never set it on
 production; Stripe onboarding, the section's product and Put on sale are
-still needed.
+still needed, and so is the Shipping and returns policy for something
+shipped, which its buy page won't sell without.
 
 ### Emails to buyers (#279)
 

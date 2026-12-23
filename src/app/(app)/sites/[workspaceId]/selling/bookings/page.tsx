@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
-import { Button } from '@/components/app-ui/button';
 import { Card } from '@/components/app-ui/card';
 import { CopyAddress } from '@/components/copy-address';
+import { PressOnce } from '@/components/press-once';
+import { buttonClasses } from '@/lib/button';
 import { appUrl } from '@/lib/site';
 import { bookingFeedStore, feedAddress } from '@/lib/selling/booking-feed';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -72,16 +73,26 @@ export default async function SellingBookings({ params }: Props) {
             {address ? <CopyAddress address={address} url={address} /> : null}
             <form action={setBookingFeed}>
               <input type="hidden" name="workspaceId" value={workspaceId} />
-              <Button type="submit" name="do" value="new" look="outline">
+              <PressOnce
+                name="do"
+                value="new"
+                busy="Making it…"
+                className={buttonClasses('outline')}
+              >
                 {address ? FEED.again : FEED.make}
-              </Button>
+              </PressOnce>
             </form>
             {address ? (
               <form action={setBookingFeed}>
                 <input type="hidden" name="workspaceId" value={workspaceId} />
-                <Button type="submit" name="do" value="end" look="ghost">
+                <PressOnce
+                  name="do"
+                  value="end"
+                  busy="Turning it off…"
+                  className={buttonClasses('ghost')}
+                >
                   {FEED.end}
-                </Button>
+                </PressOnce>
               </form>
             ) : null}
           </div>

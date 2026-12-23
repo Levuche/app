@@ -2,6 +2,7 @@
 
 import { useActionState, useId } from 'react';
 import { SeenField, useSeen } from '@/components/seen-field';
+import { PressOnce } from '@/components/press-once';
 import type { BadgeShown } from '@/lib/badge';
 import { dayWords } from '@/lib/domains';
 import { NO_BADGE_FEATURE } from '@/lib/billing';
@@ -114,13 +115,13 @@ export function BadgeSetting({
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="workspaceId" value={workspaceId} />
-          <button
-            type="submit"
+          <PressOnce
+            busy="Opening checkout…"
             data-badge-renew=""
             className={buttonClasses('outline', 'self-start')}
           >
             Renew for another year
-          </button>
+          </PressOnce>
           <p className="text-lv-text-2 text-app-small m-0">
             Renewing costs {shown.price}; the new year starts when this one
             ends.
@@ -140,13 +141,13 @@ export function BadgeSetting({
             className="flex flex-col gap-2"
           >
             <input type="hidden" name="workspaceId" value={workspaceId} />
-            <button
-              type="submit"
+            <PressOnce
+              busy="Opening checkout…"
               data-badge-buy=""
               className={buttonClasses('outline', 'self-start')}
             >
               Hide the badge for {shown.price}
-            </button>
+            </PressOnce>
             <p className="text-lv-text-2 text-app-small m-0">
               {guest
                 ? 'You add your email first, then pay on a secure checkout page.'

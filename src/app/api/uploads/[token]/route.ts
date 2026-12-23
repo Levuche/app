@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { MAX_CLIP_BYTES, MAX_CLIP_SECONDS } from '@/lib/clips';
 import {
   finishUpload,
@@ -65,8 +66,9 @@ export async function PUT(
       },
       result.error === 'expired' ? 410 : 422
     );
-  // A good moment to clear out what this site no longer uses.
-  await sweepFiles(db, bucket, result.file.siteId);
+  // A good moment to clear out what this site no longer uses, once the
+  // creator has their picture.
+  after(() => sweepFiles(db, bucket, result.file.siteId));
   return answer({
     url: fileUrl(appUrl, result.file.id),
   });

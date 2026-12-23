@@ -104,6 +104,7 @@ test('forms, contact cards, message buttons and selling are left out', () => {
     'featured-pack',
     'pack-row',
     'tip-jar',
+    'service-card',
   ])
     assert.ok(leftOutOfShowcase(type), type);
   for (const type of [

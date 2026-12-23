@@ -28,14 +28,25 @@ export async function keptSources(
   siteId: string,
   app: string = appUrl
 ): Promise<Map<string, string>> {
-  const { results } = await db
+  const { results } = await keptSourcesRead(db, siteId).all<SourceRow>();
+  return keptSourcesOf(results, app);
+}
+
+type SourceRow = { source: string; file: string };
+
+/** keptSources' read, to go in a batch with others. */
+export const keptSourcesRead = (db: D1Database, siteId: string) =>
+  db
     .prepare(
       'SELECT source, file_id AS file FROM kept_pictures WHERE site_id = ?1'
     )
-    .bind(siteId)
-    .all<{ source: string; file: string }>();
-  return new Map(results.map((row) => [fileUrl(app, row.file), row.source]));
-}
+    .bind(siteId);
+
+/** keptSources' answer, from what keptSourcesRead read. */
+export const keptSourcesOf = (
+  rows: readonly SourceRow[],
+  app: string = appUrl
+) => new Map(rows.map((row) => [fileUrl(app, row.file), row.source]));
 
 /** `value` with every string that is a key of `copies` swapped for its value. */
 function unkept(value: unknown, copies: ReadonlyMap<string, string>): unknown {

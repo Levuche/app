@@ -43,16 +43,6 @@ const stores = async (workspaceId: string) => {
   };
 };
 
-/** A section of this page, as saved, or null. */
-const sectionOf = async (
-  sites: ReturnType<typeof siteStore>,
-  blockId: string
-) => {
-  const page = await sites.blockPage(blockId);
-  if (!page) return null;
-  return (await sites.blocks(page)).find((b) => b.id === blockId) ?? null;
-};
-
 /**
  * Saves a section's look as a new preset, named `name`, and makes the
  * section follow it. `props` is the section's settings as the editor has
@@ -71,7 +61,7 @@ export const savePreset = siteAction(
     const problem = presetNameProblem(name);
     if (problem) return { error: problem };
     const { sites, presets } = await stores(access.site.workspaceId);
-    const section = await sectionOf(sites, blockId);
+    const section = await sites.block(blockId);
     if (!section) return { error: GONE };
     if (!takesPresets(section.type))
       return { error: 'This section has no style to save.' };
@@ -108,7 +98,7 @@ export const pickPreset = siteAction(
     EditResult<{ props: Record<string, unknown>; updatedAt: string } | null>
   > => {
     const { sites, presets } = await stores(access.site.workspaceId);
-    const section = await sectionOf(sites, blockId);
+    const section = await sites.block(blockId);
     if (!section) return { error: GONE };
     if (presetId === null) {
       await presets.link(blockId, null);
@@ -122,8 +112,8 @@ export const pickPreset = siteAction(
     const props = withPreset(section.type, section.props, preset.props);
     const typed = savedProps(section.type, props);
     if (!typed) return { error: saveProblem(section.type, props) };
-    const saved = await savePart(access, PART.block(blockId), async () => {
-      const done = await sites.updateBlockIf(blockId, typed, savedAt);
+    const saved = await savePart(access, PART.block(blockId), async (note) => {
+      const done = await sites.updateBlockIf(blockId, typed, savedAt, note());
       return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
     });
     if (!saved.ok) return { error: saved.changed ?? GONE };
@@ -151,7 +141,7 @@ export const updatePreset = siteAction(
     const preset = await presets.get(String(presetId));
     if (!preset || preset.siteId !== access.site.id)
       return { error: NO_PRESET };
-    const section = await sectionOf(sites, blockId);
+    const section = await sites.block(blockId);
     if (!section || section.type !== preset.type) return { error: GONE };
     const typed = savedProps(section.type, props);
     if (!typed) return { error: saveProblem(section.type, props) };

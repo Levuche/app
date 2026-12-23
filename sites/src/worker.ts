@@ -14,6 +14,7 @@ import { appPerDay } from '../../src/lib/selling/buyer-emails';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
+import { runServiceNight } from './service-night';
 import { finish } from './visitor';
 
 async function answer(
@@ -40,7 +41,8 @@ async function answer(
  * The nightly job (#460, Cron Trigger at 03:00 UTC): yesterday's page stats
  * from Analytics Engine into D1's daily totals, then the 25-month
  * clean-up, then the own-domain reminder emails (#590,
- * src/lib/domain-reminders.ts). Logs one line each; a failed night can be run again for its day
+ * src/lib/domain-reminders.ts), then orders of custom work (#395,
+ * ./service-night.ts). Logs one line each; a failed night can be run again for its day
  * while Analytics Engine still has it (docs/SITES.md "Reading").
  */
 async function nightly(env: SitesEnv) {
@@ -70,6 +72,14 @@ async function nightly(env: SitesEnv) {
   });
   console.log(
     JSON.stringify({ message: 'Own-domain reminders', ...reminders })
+  );
+  // Custom work (#395): requests due soon or late, emails that didn't go,
+  // checkouts nobody paid, and answers kept long enough.
+  console.log(
+    JSON.stringify({
+      message: 'Service orders',
+      ...(await runServiceNight(env)),
+    })
   );
 }
 

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { type APIRequestContext, expect, test } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { d1 } from './database';
 import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
@@ -167,16 +172,7 @@ test('Shipping says which countries every rate reaches', async ({
   await signInAs(page, newCreator());
   const { id } = await livePage(page, request, 'Shipping rates');
   await shirt(request, id);
-  // The stand-in lists no item types, so only this page offers shipping.
-  await page.route('**/api/v1/public/item-types', (route) =>
-    route.fulfill({
-      json: { itemTypes: [SHIPPED_ITEM_TYPE] },
-      headers: {
-        'access-control-allow-origin': APP,
-        'access-control-allow-credentials': 'true',
-      },
-    })
-  );
+  await offerShipped(page);
   // Two rates that share no country: nobody could order.
   await rates(request, id, [
     { name: 'Home', amount: 500, countries: [MADE_UP_SHIPS_TO[0]] },
@@ -196,6 +192,95 @@ test('Shipping says which countries every rate reaches', async ({
   await page.waitForLoadState('networkidle');
   await expect(page).toHaveTitle(/\S/);
   await expectNoA11yViolations(page);
+});
+
+/** Lets this page offer shipped products: the stand-in lists no types. */
+const offerShipped = (page: Page) =>
+  page.route('**/api/v1/public/item-types', (route) =>
+    route.fulfill({
+      json: { itemTypes: [SHIPPED_ITEM_TYPE] },
+      headers: {
+        'access-control-allow-origin': APP,
+        'access-control-allow-credentials': 'true',
+      },
+    })
+  );
+
+test('Shipping says where a new rate reaches as soon as it is saved', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'First rate');
+  await shirt(request, id);
+  await offerShipped(page);
+  await page.goto(`${APP}/sites/${id}/selling/shipping`);
+  const reach = page.locator('[data-shipping-reach]');
+  await expect(reach).toContainText('Add a rate to start selling');
+  await expect(page.locator('[data-shipping="not-offered"]')).toHaveCount(0);
+  await page
+    .getByTestId('bb-shipping-rates')
+    .getByRole('button')
+    .first()
+    .click();
+  const form = page.getByRole('dialog');
+  await form.locator('#bb-rate-name').fill('Standard');
+  await form.locator('#bb-rate-amount').fill('5');
+  await form.locator('#bb-rate-currency').fill('usd');
+  await form.locator('#bb-rate-countries').fill(MADE_UP_SHIPS_TO.join(', '));
+  await form.locator('button[type="submit"]').click();
+  await expect(form).toBeHidden();
+  await expect(reach).toContainText(
+    'Buyers can order from: United States, Canada, Australia.'
+  );
+});
+
+test('the product form’s lists open over it, and Escape closes one thing at a time', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'Counted stock');
+  await shirt(request, id);
+  await offerShipped(page);
+  await page.goto(`${APP}/sites/${id}/selling/products`);
+  const opener = page.locator('[data-products-new-shipped]');
+  await opener.click();
+  const sheet = page.getByRole('dialog', {
+    name: 'New shipped product',
+    exact: true,
+  });
+  await expect(sheet).toBeVisible();
+  // The page under it can't be used while it's open.
+  await expect(page.locator('body > [inert]').first()).toBeAttached();
+  await sheet.locator('#bb-item-title').fill('Counted shirt');
+  // Buildbase asks for a price and stock once there's an option to sell.
+  await sheet.getByTestId('bb-item-options').getByRole('button').click();
+  const option = sheet.getByTestId('bb-item-option-axis');
+  await option.locator('[id$="-name"]').fill('Size');
+  await option.locator('[id$="-value-v1"]').fill('Small');
+  const stock = sheet.getByRole('combobox', { name: 'Stock' });
+  await stock.click();
+  // A real press: it fails when the sheet covers the list.
+  await page.getByRole('option', { name: 'Limited', exact: true }).click();
+  await expect(stock).toHaveText('Limited');
+  await expect(sheet.locator('[id$="-available"]')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveTitle(/\S/);
+  await expectNoA11yViolations(page, '[data-form-sheet]');
+
+  await stock.click();
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('#bb-item-title')).toHaveValue('Counted shirt');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('body > [inert]')).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 /**

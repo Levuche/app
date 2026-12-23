@@ -848,6 +848,36 @@ async function changeFooter(page: Page, id: string, credits: string) {
   );
 }
 
+// Opening a Text section used to save it again 0.7 s later, so a Discard on
+// a page opened meanwhile was refused as "Your draft changed".
+test('opening a Text section to look at it leaves the draft as it was', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Only looking');
+  await addText(page, id, 'Read, not changed');
+  const read = () =>
+    d1<{ block: string; at: string }>(
+      `SELECT b.id AS block, s.draft_changed_at AS at FROM blocks b JOIN pages p ON p.id = b.page_id JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}' AND b.type = 'text-block'`
+    );
+  const before = read();
+  expect(before).toHaveLength(1);
+
+  const saves: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.headers()['next-action'])
+      saves.push(request.url());
+  });
+  await page.goto(`/sites/${id}/edit?block=${before[0].block}`);
+  await expect(page.getByRole('textbox', { name: /^Text/ })).toHaveText(
+    'Read, not changed'
+  );
+  // Past the wait before a save goes out.
+  await page.waitForTimeout(1500);
+  expect(saves).toEqual([]);
+  expect(read()).toEqual(before);
+});
+
 test('What changed lists each part, and Discard puts back one and keeps the rest', async ({
   page,
   request,

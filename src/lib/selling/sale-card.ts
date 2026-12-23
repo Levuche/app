@@ -11,10 +11,16 @@
  * price, fee or terms version they weren't shown.
  */
 import type { CallTimes } from './calls.ts';
-import { cardCurrent, onlyLengthChanged, type SaleCard } from './current.ts';
+import {
+  cardCurrent,
+  onlyLengthChanged,
+  onlyServiceChanged,
+  type SaleCard,
+} from './current.ts';
 import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
 import type { LiveItem } from './gates.ts';
 import { cardFor, priceTerms, type PriceMode } from './price-terms.ts';
+import { readServiceText, type ServiceTerms } from './services.ts';
 import { isShipped, readChoices } from './shipped.ts';
 
 /** What a Put on sale press agrees to, as the card showed it. */
@@ -64,6 +70,10 @@ export interface SaleCardView {
   call?: CallTimes;
   /** Stale only because the call's length changed, not its price. */
   lengthChanged?: true;
+  /** Custom work (#348): what the card lists, and each package's lines. */
+  service?: { terms: ServiceTerms; splits: FeeSplit[] };
+  /** Stale only because a service's details changed, not its price. */
+  detailsChanged?: true;
   shown: SaleCardShown;
 }
 
@@ -124,6 +134,12 @@ export const staleByLength = (
   now: SaleCard
 ) => onlyLengthChanged(latest, now);
 
+/** Whether a stale card differs from its press only by a service's details. */
+export const staleByDetails = (
+  latest: SaleCard | null | undefined,
+  now: SaleCard
+) => onlyServiceChanged(latest, now);
+
 /** Whether a press still matches the card as the server works it out now. */
 export function pressHolds(shown: SaleCardShown, now: SaleCardShown) {
   return (
@@ -157,7 +173,11 @@ export function readShown(value: unknown): SaleCardShown | null {
     // A shipped product's press always names every price it showed (#349),
     // and nothing else's does.
     isShipped(card.typeKey) !== (typeof card.choices === 'string') ||
-    (typeof card.choices === 'string' && !readChoices(card.choices))
+    (typeof card.choices === 'string' && !readChoices(card.choices)) ||
+    // Custom work (#348): exactly the text serviceText writes, or none.
+    (card.service !== undefined &&
+      card.service !== null &&
+      !readServiceText(card.service))
   )
     return null;
   if (
@@ -192,6 +212,7 @@ export function readShown(value: unknown): SaleCardShown | null {
       ...(typeof card.minutes === 'number' && card.minutes > 0
         ? { minutes: card.minutes }
         : {}),
+      ...(typeof card.service === 'string' ? { service: card.service } : {}),
     },
     feeRuleHash: value.feeRuleHash,
     termsVersion: value.termsVersion,

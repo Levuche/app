@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0068, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0083, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -74,8 +74,12 @@ payment details.
 | `0062_sale_card_minutes`      | #369. `sale_confirmations.minutes`: how long one booking of a call lasts, as its Put on sale press confirmed it; NULL for anything not booked by time and every press before it. Part of `CARD_KEYS`, so a new length makes the press stale.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `0063_booking_feeds`          | #372. `booking_feeds` (code PK 32 chars, site → `sites` ON DELETE CASCADE, the workspace that made it, `made_by`, `made_at`, `ended_at`; one open per site by a partial unique index): the private address a creator's calendar app reads bookings from (`src/lib/selling/booking-feed.ts`). No booking is kept.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `0065_buyer_emails`           | #279. `buyer_emails` (site, `sent_by`, `seller_name`, subject 1–120, body 1–5000, `item_id` NULL for all, status queued/sending/sent/cancelled/stopped, `send_after`), `buyer_email_recipients` (id = 32-hex stop code, email, site, order, `yes_at`, status waiting/sent/skipped/failed, `tries`, `email_key`; UNIQUE(email, order)), `buyer_email_stops` (PK site + `email_key`). `email_key` is `emailKeyOf(site, address)`, a sha256; never an address. Store: `src/lib/selling/buyer-email-store.ts`. Limits are checked inside `queue`'s INSERT. `purgeDeletedSites` deletes all three.                                                                                                                                                                                                                                                                                                                                                                       |
-| `0067_owner_programs`         | app#1018. `owner_programs` (Buildbase program id 24 hex, site → `sites` ON DELETE CASCADE, `seen_at`): which page a page owner's own affiliate program is for, written only from Buildbase's list for the page's workspace (`keepOwnerPrograms`); read as `pagesOfPrograms`, live pages only. (0064 is services', still open.)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `0067_owner_programs`         | app#1018. `owner_programs` (Buildbase program id 24 hex, site → `sites` ON DELETE CASCADE, `seen_at`): which page a page owner's own affiliate program is for, written only from Buildbase's list for the page's workspace (`keepOwnerPrograms`); read as `pagesOfPrograms`, live pages only. (0064 is unused; services start at 0080.)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `0068_fan_agreements`         | app#1018. `fan_agreements` (`user_id`, `program_id`, doc slug, version, `text_hash`, country, `accepted_at`; insert-only): a fan's yes to the fans' terms before joining a page owner's program. Written only by `fanAgreements` in `src/lib/selling/affiliate-terms.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `0080_services`               | #348. `sale_confirmations` gains `service` (JSON text of 2 to 20000 characters, or NULL for anything but a service): the packages, deposit, delivery time and questions a Put on sale press showed (`serviceText`, `src/lib/selling/services.ts`). No buyer's details.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `0081_service_orders`         | #395. `service_orders` (Buildbase order id PK, 24 hex; site → `sites`; section, title, package, `delivery_days` 1–60, `order_token`) and `order_answers` (order → `service_orders` ON DELETE CASCADE, position 0–4, question key and words, answer 1–2000 characters): what a buyer of custom work answered on `/buy`. No name or email. Written together by `serviceOrderStore.start` after the checkout answers. Deleted with the site. No agent reads them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `0082_service_progress`       | #395. `service_orders` gains how the work is going: `paid_at`, `due_at` (paid plus whole days), `started_at`, `start_note`, `delivered_at`, `delivery_note`, `delivery_link` (https), `file_id`/`file_name`/`file_type`/`file_bytes` (bytes in R2 at `serviceFileKey`, deleted with the site), `file_replaced_at`, `declined_at`, `decline_note`, `refunded_at`. Notes are 1–500 characters.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `0083_service_mails`          | #395. `service_mails` (order → `service_orders` ON DELETE CASCADE, `kind` CHECKed to new, due, late (creator), requested, ready, rest, declined (buyer); `sent_at`; key both): each email about an order of custom work once, noted after Buildbase took it (`noteMail`). No address.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -104,6 +108,14 @@ Conventions: TEXT ids, ISO timestamps
   (up to 3 times) and takes the next one, so the newer is live. Covered by
   db.test "two publishes at once…" and e2e publish.spec "two people who
   publish at once…" (two browser contexts, an admin and an editor).
+- **Every trip to the database is a wait** (about a quarter of a second in
+  production, Dec 2026), so a save reads once and writes once: put a write
+  and the read that checks it in one `db.batch`, and read one section with
+  `block(id)`, or its page's order with `blockOrder(id)`, not `blockPage`
+  then `blocks`. `publish`, `draft` and `sinceLive` read the site, its draft
+  and what they compare it with in one batch (`withDraft`), which is also
+  one moment: a discard is checked against the changed time of the very
+  draft it read. `save-trips.test.ts` counts the trips and fails on more.
 - Block positions stay 0, 1, 2… through add, move and remove.
 - `layouts` is written only by `siteStore.saveLayout(pageId, screen,
 items | null)` (#9): an upsert per page and screen, null deletes it (back
@@ -214,7 +226,11 @@ seen)`, and on `shortLinkStore` `update(…, seen)` / `remove(…, seen)` with
   `tag-links`, `footer`, `policy:<id>`, `policy-links`, `short-link:<id>`).
   Dashboard actions write through `savePart(access, PART.x(), write)`
   (`src/lib/saved-part.ts`), which stamps a save and words a `'changed'`
-  from the row ("Sam changed the footer a minute ago…"). AI agents stamp
+  from the row ("Sam changed the footer a minute ago…"). `write` is given
+  `note()`, the stamp as a statement for its own batch, right after the
+  statement that saves (`changes() > 0`, so a refused save notes nobody);
+  a write that takes it spares a trip, any other is stamped after it. A
+  section's saves, adds, moves and removals take it. AI agents stamp
   through `recordAgentChange` (`agentPart` maps the change). A new shared
   part gets its `PART` entry, a `seen` argument on its store write, and goes
   through `savePart`; `purgeDeletedSites` clears its rows.
@@ -321,9 +337,12 @@ with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
 checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
 metadata out, room left). `sweepFiles` removes
-unused pictures after uploads and publishes (keeps anything a draft,
+unused pictures after uploads and publishes, in Next's `after()`, never
+awaited by a route or server action (it searches every kept version; only
+an upload refused for room waits for one, then tries once more,
+`sweptIfFull`, and agent tools still await it). It keeps anything a draft,
 kept version, theme, report's copy or discarded draft that can still be
-put back names (app#1061), and anything under an hour old). Only the
+put back names (app#1061), and anything under an hour old. Only the
 last `KEPT_VERSIONS` (10) versions and the live one are kept
 (`src/lib/versions-kept.ts`, #1201): `KEPT_VERSION_SQL` is the one rule,
 used by `sweepFiles`, `versions()` (`canGoBack`) and `rollback`, which
@@ -394,8 +413,8 @@ What the Dec 2026 stress test changed (`font-uploads.ts`, `font-meta.ts`,
 - The Design tab sends several files one by one through `addFontFiles`: a
   refused file no longer stops the ones after it, and `fontBatchWords`
   says which were added and why the others weren't.
-- Leftovers are by design, not leaks: `sweepFiles` (run when an upload
-  starts and on publish) removes a font no draft, kept version, report or
+- Leftovers are by design, not leaks: `sweepFiles` (run once an upload
+  has started and after a publish, in `after()`) removes a font no draft, kept version, report or
   discarded draft names once it's an hour old, and a `font_uploads` row
   with any `font-uploads/<id>` file after a day. A presigned address can
   be used again within its ten minutes, after `finish`; the file it leaves

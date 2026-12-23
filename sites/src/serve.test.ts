@@ -4047,7 +4047,8 @@ test('a permanent showcase shows its draft at its address as an example, never i
   response = await get('https://our-example.levuche.page/');
   assert.equal(response.status, 200);
   const text = await response.text();
-  // The form is left out, as on the share link; never indexed or kept.
+  // The form is left out, as on the share link; never indexed, and never
+  // kept by a browser.
   assert.match(text, new RegExp(`blocks=${blocks - 1} noindex=true`));
   assert.match(text, / nobadge example$/);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -4064,6 +4065,117 @@ test('a permanent showcase shows its draft at its address as an example, never i
     .bind(site.id)
     .run();
   assert.equal((await get('https://our-example.levuche.page/')).status, 404);
+});
+
+test('a permanent showcase is drawn once for each state of its draft, then kept in the data centre', async () => {
+  const store = siteStore(env.DB, { workspaceId: 'ws-kept-example' });
+  const site = await store.create(
+    'kept-example',
+    starterBlocks('kept-example')
+  );
+  assert.ok(site);
+  await env.DB.prepare(
+    `UPDATE sites SET showcase_for = 'instagram:kept', showcase_by = 'staff',
+     showcase_ends_at = '2000-01-01T00:00:00.000Z', showcase_permanent = 1
+     WHERE id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  // A database that counts its trips, so a kept copy is seen to need one.
+  let trips = 0;
+  const counting = (db: Pick<D1Database, 'prepare'>) => ({
+    prepare(sql: string) {
+      trips += 1;
+      return db.prepare(sql);
+    },
+  });
+  const counted = {
+    ...env,
+    DB: {
+      ...counting(env.DB),
+      batch: env.DB.batch.bind(env.DB),
+      withSession: () => counting(env.DB),
+    } as unknown as D1Database,
+  };
+  const cache = memoryCache();
+  const ask = async (
+    over: { build?: string; agent?: string; cache?: Cache } = {}
+  ) => {
+    const work: Promise<unknown>[] = [];
+    trips = 0;
+    const response = await serve(
+      new Request('https://kept-example.levuche.page/', {
+        headers: over.agent ? { 'User-Agent': over.agent } : {},
+      }),
+      { ...counted, BUILD_ID: over.build ?? 'test' },
+      renderer,
+      over.cache ?? cache,
+      (one) => work.push(one)
+    );
+    await Promise.all(work);
+    return {
+      status: response.status,
+      kept: response.headers.get('X-Levuche-Cache'),
+      browser: response.headers.get('Cache-Control'),
+      robots: response.headers.get('X-Robots-Tag'),
+      text: await response.text(),
+      trips,
+    };
+  };
+
+  const first = await ask();
+  assert.equal(first.kept, 'miss');
+  const again = await ask();
+  assert.equal(again.kept, 'hit');
+  assert.equal(again.text, first.text);
+  // The site's row, and nothing else.
+  assert.equal(again.trips, 1);
+  // What the visitor's browser and search engines are told is as before.
+  assert.equal(again.browser, 'no-store');
+  assert.equal(again.robots, 'noindex, nofollow, noarchive');
+
+  // Each change to the draft shows at once: a section added, changed, moved
+  // or taken off, and the look.
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  const pause = () => new Promise((done) => setTimeout(done, 5));
+  let added = '';
+  const changes: [string, () => Promise<unknown>][] = [
+    [
+      'added',
+      async () => {
+        const block = await store.addBlock(home.id, 'text', { text: 'New' });
+        added = block!.id;
+      },
+    ],
+    ['changed', () => store.updateBlock(added, { text: 'Newer' })],
+    ['moved', () => store.moveBlock(added, 0)],
+    ['taken off', () => store.removeBlock(added)],
+    ['look', () => store.setTheme(site.id, { accent: '#123456' })],
+  ];
+  for (const [what, change] of changes) {
+    await pause();
+    await change();
+    assert.equal((await ask()).kept, 'miss', what);
+    assert.equal((await ask()).kept, 'hit', what);
+  }
+  // So does a deploy, and an app's own browser has its own copy.
+  assert.equal((await ask({ build: 'next' })).kept, 'miss');
+  assert.equal((await ask({ agent: INSTAGRAM })).kept, 'miss');
+
+  // No longer permanent, or removed: the kept copy is never shown.
+  await env.DB.prepare('UPDATE sites SET showcase_permanent = 0 WHERE id = ?1')
+    .bind(site.id)
+    .run();
+  const ended = await ask();
+  assert.equal(ended.status, 404);
+  assert.equal(ended.text, 'missing not-live');
+  await env.DB.prepare(
+    `UPDATE sites SET showcase_permanent = 1,
+     showcase_removed_at = '2026-01-01T00:00:00.000Z' WHERE id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  assert.equal((await ask()).status, 404);
 });
 
 test('a player in a sheet may load from the players’ own sites, and nowhere else (app#996)', async () => {
