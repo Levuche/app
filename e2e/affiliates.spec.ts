@@ -27,3 +27,14 @@ test('signed out, /affiliates asks to sign in first', async ({ page }) => {
   expect(answer?.status()).toBe(401);
   await expect(page.locator('[data-affiliate-closed]')).toHaveCount(0);
 });
+
+test('a page owner’s link to join isn’t found while their programs are off (app#1023)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const answer = await page.goto(`${APP}/affiliates/join/${'a'.repeat(24)}`);
+  expect(answer?.status()).toBe(404);
+  await expect(page.locator('[data-join-program]')).toHaveCount(0);
+  await page.goto(`${APP}/affiliates`);
+  await expect(page.locator('[data-pages-you-share]')).toHaveCount(0);
+});
