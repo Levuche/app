@@ -44,9 +44,12 @@ async function addPage(page: Page, kind: string, name?: string) {
   await strip(page).getByRole('button', { name: 'Add a page' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a page' });
   // Its row, as a person presses it: the radio itself is hidden under it.
-  const radio = page.getByRole('radio', { name: new RegExp(`^${kind}`) });
-  await dialog.locator('label').filter({ has: radio }).click();
-  await expect(radio).toBeChecked();
+  const radio = { name: new RegExp(`^${kind}`) };
+  await dialog
+    .locator('label')
+    .filter({ has: page.getByRole('radio', radio) })
+    .click();
+  await expect(dialog.getByRole('radio', radio)).toBeChecked();
   if (name) await dialog.getByLabel('Page name').fill(name);
   await dialog.getByRole('button', { name: 'Add page', exact: true }).click();
   await expect(dialog).toBeHidden();
