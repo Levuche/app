@@ -13,6 +13,7 @@ import {
   readRecent,
   reportCsv,
   selfSql,
+  visitsOf,
   utcDay,
 } from './page-stats.ts';
 
@@ -390,7 +391,27 @@ test('Home’s card asks for its totals and three lists, not the whole report', 
   const asked = fetcher.calls.filter((c) =>
     c.url.endsWith('/analytics_engine/sql')
   ).length;
-  assert.equal(asked, 4 + 12);
+  assert.equal(asked, 4 + 13);
+});
+
+test('going from page to page is a page opened, not another visit (#22)', async () => {
+  const answer = await readRecent(
+    config([
+      point('2026-12-06', { channel: 'instagram' }),
+      point('2026-12-06', { channel: 'internal', path: '/shop' }),
+      point('2026-12-06', { channel: 'internal', path: '/about' }),
+      point('2026-11-29', { channel: 'direct' }),
+      point('2026-11-29', { channel: 'internal', path: '/shop' }),
+    ]),
+    SITE,
+    7,
+    NOW
+  );
+  assert.ok(answer.ok);
+  assert.equal(answer.report.totals.views, 3);
+  assert.equal(answer.report.previous.views, 2);
+  assert.deepEqual(visitsOf(answer.report), { now: 1, before: 1 });
+  assert.match(reportCsv(answer.report), /\nvisits,,1,,\n/);
 });
 
 test('a question Cloudflare takes too long over is given up on', async () => {

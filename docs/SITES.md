@@ -379,7 +379,10 @@ Page views and clicks also go to Analytics Engine
   Hidden pages aren't in it, open from their address and say `noindex`. A
   page that got a new address keeps its old ones: each publish notes where
   every page went out (`page_addresses`), and an old address answers 301 to
-  the new one until another page takes it.
+  the new one until another page takes it. Every section on such a site has
+  a name to link to, the creator's own or one made from its id
+  (`src/lib/section-anchor.ts`), and "Link and QR code" above the editor
+  gives a page's or a section's.
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it

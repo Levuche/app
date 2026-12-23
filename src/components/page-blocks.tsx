@@ -80,6 +80,7 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { madeAnchor } from '@/lib/section-anchor';
 import { FormPrivacyNote } from '@/components/legal-note';
 import { isPostingBlock, visitorSendProps, type FormState } from '@/lib/forms';
 import { namedSocialLinks, withIcons } from '@/lib/link-icons';
@@ -690,6 +691,7 @@ export function pageBlocks(
     privacy,
     pictures,
     preview = false,
+    anchors = false,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -734,6 +736,12 @@ export function pageBlocks(
      * "Not on sale yet", where a plain drawing would leave them all out.
      */
     preview?: boolean;
+    /**
+     * Give every section a name to link to (madeAnchor), where its creator
+     * gave it none: on a site with several pages (#6), so one-page sites
+     * draw as they did.
+     */
+    anchors?: boolean;
   } = {}
 ): PageBlock[] {
   const shownSales = forVisitors || preview ? sales : undefined;
@@ -768,11 +776,25 @@ export function pageBlocks(
               drawn,
               playsInOverlay(block.type, block.props)
             )
-          : drawn,
+          : anchors && !(typeof block.props.id === 'string' && block.props.id)
+            ? anchored(block.id, drawn)
+            : drawn,
       },
     ];
   });
 }
+
+/** A section with the place its link jumps to, which takes no room. */
+const anchored = (id: string, section: ReactNode) => (
+  <>
+    <span
+      id={madeAnchor(id)}
+      aria-hidden="true"
+      className="absolute scroll-mt-6 sm:scroll-mt-26"
+    />
+    {section}
+  </>
+);
 
 /**
  * The sheets and pop-ups a page's links open (C6), each holding the

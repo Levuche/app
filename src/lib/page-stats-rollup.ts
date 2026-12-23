@@ -264,6 +264,11 @@ export async function readRollups(
       from
     ),
     self,
+    innerBefore: results
+      .filter(
+        (r) => r.day < from && r.dim === 'channel' && r.value === 'internal'
+      )
+      .reduce((sum, r) => sum + r.count, 0),
     values,
     sampled: false,
   });

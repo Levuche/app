@@ -1,9 +1,15 @@
 'use server';
 
-import type { Page } from '@/lib/db';
+import { blockPanel } from '@/lib/blocks';
+import { sectionHint } from '@/lib/arrange-hint';
+import { type Page, siteStore } from '@/lib/db';
 import { PART } from '@/lib/draft-saves';
 import { type PageFields, pageStore } from '@/lib/page-store';
 import { type PartSaved, savePart } from '@/lib/saved-part';
+import { siteAddress } from '@/lib/handle';
+import { linkName } from '@/lib/publish';
+import { qrDataAddress } from '@/lib/qr-codes';
+import { madeAnchor } from '@/lib/section-anchor';
 import { fromFirst } from '@/lib/site-action';
 import {
   isPageKind,
@@ -179,5 +185,62 @@ export const setPageRemoved = siteAction(
     );
     if (!saved.ok) return { error: saved.changed ?? GONE };
     return saved.value === 'full' ? { error: FULL } : { ok: true };
+  }
+);
+
+/** A page's link, or one of its sections', with its QR code to save. */
+export interface PageLink {
+  href: string;
+  qr: string;
+  /** Every section it can point at instead, in the page's order. */
+  sections: { id: string; label: string }[];
+}
+
+/**
+ * The link and QR code of a page, or of the section `blockId` on it (#6).
+ * Drawn here, so the page sends no encoder to the browser. It only reads.
+ */
+export const pageLink = siteAction(
+  'edit',
+  { ...EDIT, guest: 'may' as const },
+  async (
+    access,
+    workspaceId: string,
+    pageId: string,
+    blockId: string | null
+  ): Promise<EditResult<PageLink>> => {
+    const { site } = access;
+    const store = siteStore(await database(), {
+      workspaceId: site.workspaceId,
+    });
+    const page = (await store.pages(site.id)).find(
+      (one) => one.id === pageId && !one.removed
+    );
+    if (!page) return { error: GONE };
+    // A section that opens in a sheet isn't on the page to jump to.
+    const blocks = (await store.blocks(page.id)).filter(
+      (block) => !block.props.overlay
+    );
+    const block = blocks.find((one) => one.id === blockId);
+    if (blockId && !block)
+      return { error: 'This section is gone. Pick another.' };
+    const anchor = block
+      ? `#${linkName(block.type, block.props) || madeAnchor(block.id)}`
+      : '';
+    const href = `https://${siteAddress(site.handle)}/${page.path}${anchor}`;
+    return {
+      ok: {
+        href,
+        qr: qrDataAddress(href),
+        sections: blocks.map((one) => {
+          const holds = sectionHint(one.props).holds;
+          const name = blockPanel(one.type)?.label ?? one.type;
+          return {
+            id: one.id,
+            label: holds ? `${name}: ${holds.slice(0, 40)}` : name,
+          };
+        }),
+      },
+    };
   }
 );

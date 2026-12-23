@@ -202,8 +202,26 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
     contentType: 'image/png',
   });
 
-  // A page with a new address sends visitors on from the old one.
+  // A link and a QR code for a page, and for one section on it.
   await page.goto(`${APP}/sites/${id}/edit`);
+  await card(page, 'Shop').click();
+  await expect(card(page, 'Shop')).toHaveAttribute('aria-current', 'page');
+  await option(page, 'Shop', 'Link and QR code');
+  const linking = page.getByRole('dialog', { name: 'Link to Shop' });
+  const address = linking.locator('[data-page-link]');
+  await expect(address).toHaveText(/\/shop$/);
+  await expectNoA11yViolations(page, 'dialog[open]');
+  await linking.getByLabel('Where it opens').selectOption({ index: 1 });
+  await expect(address).toHaveText(/\/shop#s-[a-z0-9]+$/);
+  const anchor = (await address.textContent())!.split('#')[1];
+  expect(await html('/shop')).toContain(`id="${anchor}"`);
+  await testInfo.attach('page-link', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+  await page.keyboard.press('Escape');
+
+  // A page with a new address sends visitors on from the old one.
   await card(page, 'Recipes').click();
   await expect(card(page, 'Recipes')).toHaveAttribute('aria-current', 'page');
   await option(page, 'Recipes', 'Page settings');

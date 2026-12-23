@@ -10,6 +10,7 @@ import {
   EyeIcon,
   GearIcon,
   HomeIcon,
+  LinkIcon,
   PlusIcon,
   TrashIcon,
 } from '@/components/app-icons';
@@ -22,12 +23,15 @@ import {
   Menu,
   type MenuItem,
   Radio,
+  SelectField,
   StatusChip,
   TextField,
   useToast,
 } from '@/components/app-ui';
+import { CopyAddress } from '@/components/copy-address';
 import { LinkPending } from '@/components/link-pending';
 import type { ChipTone } from '@/lib/app-ui';
+import { buttonClasses } from '@/lib/button';
 import type { PageFields } from '@/lib/page-store';
 import {
   freePagePath,
@@ -45,6 +49,8 @@ import {
   addPage,
   copyPage,
   movePage,
+  type PageLink,
+  pageLink,
   savePageSettings,
   setPageRemoved,
 } from './page-actions';
@@ -100,6 +106,8 @@ export function PageStrip({
   const [failed, setFailed] = useState('');
   const adding = useRef<HTMLDialogElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
+  const linking = useRef<HTMLDialogElement>(null);
+  const [link, setLink] = useState<PageLink | null>(null);
   /** A new form each time a dialog opens, so it starts from what's saved. */
   const [opened, setOpened] = useState(0);
   const id = useId();
@@ -149,11 +157,23 @@ export function PageStrip({
       openPage(page.id);
     });
 
+  const findLink = (blockId: string | null) =>
+    run(pageLink(workspaceId, open.id, blockId), setLink);
+
   const items: MenuItem[] = [
     {
       label: 'Page settings',
       icon: <GearIcon />,
       onSelect: () => show(settings),
+    },
+    {
+      label: 'Link and QR code',
+      icon: <LinkIcon />,
+      onSelect: () => {
+        setLink(null);
+        show(linking);
+        findLink(null);
+      },
     },
     ...(open.isHome
       ? []
@@ -338,6 +358,26 @@ export function PageStrip({
                 openPage(page);
               })
             }
+          />
+        </Dialog>
+      ) : null}
+      {canEdit ? (
+        <Dialog
+          ref={linking}
+          id={`${id}-link`}
+          title={`Link to ${open.title}`}
+          wide
+          onClose={() => setFailed('')}
+        >
+          <LinkPanel
+            key={`link-${opened}`}
+            link={link}
+            busy={busy}
+            failed={failed}
+            live={open.live}
+            name={open.path || 'home'}
+            shortLinks={`/sites/${workspaceId}/settings?open=links#links`}
+            onPick={findLink}
           />
         </Dialog>
       ) : null}
@@ -558,5 +598,90 @@ function SettingsForm({
         </Button>
       </DialogActions>
     </form>
+  );
+}
+
+/** A page's address and QR code, or one section's, to copy and save. */
+function LinkPanel({
+  link,
+  busy,
+  failed,
+  live,
+  name,
+  shortLinks,
+  onPick,
+}: {
+  link: PageLink | null;
+  busy: boolean;
+  failed: string;
+  live: boolean;
+  /** For the saved picture's file name. */
+  name: string;
+  shortLinks: string;
+  onPick: (blockId: string | null) => void;
+}) {
+  const [picked, setPicked] = useState('');
+  return (
+    <div className="flex flex-col gap-4" aria-busy={busy}>
+      <SelectField
+        label="Where it opens"
+        value={picked}
+        onChange={(event) => {
+          setPicked(event.target.value);
+          onPick(event.target.value || null);
+        }}
+      >
+        <option value="">The top of the page</option>
+        {(link?.sections ?? []).map((section) => (
+          <option key={section.id} value={section.id}>
+            {section.label}
+          </option>
+        ))}
+      </SelectField>
+      {failed ? <Banner tone="err" title={failed} /> : null}
+      {link && !failed ? (
+        <div className="flex flex-wrap items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={link.qr}
+            alt="QR code for this link"
+            width={144}
+            height={144}
+            data-page-qr
+            className="border-lv-line rounded-app-md size-36 shrink-0 border bg-white"
+          />
+          <div className="flex min-w-0 flex-1 basis-52 flex-col gap-3">
+            <code className="text-app-small break-all" data-page-link>
+              {link.href}
+            </code>
+            <div className="flex flex-wrap gap-2">
+              <CopyAddress address={link.href} url={link.href} />
+              <a
+                href={link.qr}
+                download={`${name}-qr-code.svg`}
+                className={buttonClasses('outline')}
+              >
+                Download QR code
+              </a>
+            </div>
+          </div>
+        </div>
+      ) : failed ? null : (
+        <p role="status" className="text-lv-text-2 m-0">
+          Making the link…
+        </p>
+      )}
+      <p className="text-app-small text-lv-text-2 m-0">
+        {live ? '' : 'It works once you publish this page. '}
+        Printing it? Use the QR code of a{' '}
+        <Link
+          href={shortLinks}
+          className="text-lv-link font-semibold underline-offset-4 hover:underline"
+        >
+          short link
+        </Link>
+        , so you can change where it opens later.
+      </p>
+    </div>
   );
 }

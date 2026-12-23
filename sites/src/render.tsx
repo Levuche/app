@@ -651,6 +651,7 @@ export const render: Renderer = {
         preview,
         <CreatorPage
           blocks={pageBlocks(blocks, undefined, {
+            anchors: snapshot.pages.length > 1,
             forVisitors: true,
             forms: { state: form },
             states,
