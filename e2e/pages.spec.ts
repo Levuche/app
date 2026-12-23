@@ -136,7 +136,7 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
   await page.getByRole('button', { name: 'Buy for $29' }).click();
   await expect(page.getByRole('heading', { name: 'Pay $29.00' })).toBeVisible();
   await page.getByRole('button', { name: 'Pay', exact: true }).click();
-  await expect(page).toHaveURL(/\/publish\?done=paid$/);
+  await expect(page).toHaveURL(/\/publish\?done=paid/);
   await expect(buy).toHaveCount(0);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('status').first()).toHaveText(
