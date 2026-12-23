@@ -148,6 +148,7 @@ test('a showcase opens only at its share link, which doesn’t end', async () =>
   assert.equal(listed.madeAt, now.toISOString());
   assert.equal(row.by, 'staff1');
   assert.deepEqual(row.leftOut, ['Form']);
+  assert.deepEqual(listed.leftOut, ['Form']);
 
   // Turn off links: the page stays a showcase, opening at no link.
   assert.equal(await turnOffShowcaseLinks(db, site.id), 1);
@@ -713,4 +714,28 @@ test('a showcase someone holds at the checkout is never made permanent (app#739)
     await setShowcasePermanent(db, other.site.id, true),
     'not-changed'
   );
+});
+
+test('the sections of showcases are found from the showcases, not from every page’s', async () => {
+  const asked: string[] = [];
+  const watched = {
+    prepare: (sql: string) => {
+      asked.push(sql);
+      return db.prepare(sql);
+    },
+    batch: (statements: Parameters<D1Database['batch']>[0]) =>
+      db.batch(statements),
+  } as D1Database;
+  await showcases(watched);
+  await showcaseList(watched);
+  const sections = asked.filter((sql) => sql.includes('b.type'));
+  assert.equal(sections.length, 2);
+  for (const sql of sections) {
+    const { results } = await db
+      .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .all<{ detail: string }>();
+    const plan = results.map((row) => row.detail).join('\n');
+    assert.match(plan, /SEARCH b USING/);
+    assert.doesNotMatch(plan, /SCAN b/);
+  }
 });

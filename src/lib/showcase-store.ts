@@ -401,6 +401,17 @@ export interface ShowcaseRow {
   permanent: boolean;
 }
 
+/**
+ * The kind of every section on a showcase's draft, in order. CROSS JOIN
+ * keeps SQLite to this order: the few showcases, their pages, their
+ * sections. On its own it read every section of every creator's page.
+ */
+const SHOWCASE_BLOCKS = `SELECT p.site_id AS siteId, b.type FROM sites s
+  CROSS JOIN pages p ON p.site_id = s.id AND p.removed = 0
+  CROSS JOIN blocks b ON b.page_id = p.id
+  WHERE s.showcase_for IS NOT NULL
+  ORDER BY b.position`;
+
 /** Every showcase, by address, for the staff screen. */
 export async function showcases(
   db: D1Database,
@@ -424,13 +435,7 @@ export async function showcases(
          ORDER BY h.handle`
       )
       .bind(at),
-    db.prepare(
-      `SELECT p.site_id AS siteId, b.type FROM blocks b
-       JOIN pages p ON p.id = b.page_id
-       JOIN sites s ON s.id = p.site_id
-       WHERE s.showcase_for IS NOT NULL AND p.removed = 0
-       ORDER BY b.position`
-    ),
+    db.prepare(SHOWCASE_BLOCKS),
   ]);
   const types = blocks.results as unknown as { siteId: string; type: string }[];
   return (
@@ -860,13 +865,7 @@ export async function showcaseList(
        LEFT JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
        WHERE c.status = 'claimed' AND s.status != 'deleted'`
     ),
-    db.prepare(
-      `SELECT p.site_id AS siteId, b.type FROM blocks b
-       JOIN pages p ON p.id = b.page_id
-       JOIN sites s ON s.id = p.site_id
-       WHERE s.showcase_for IS NOT NULL AND p.removed = 0
-       ORDER BY b.position`
-    ),
+    db.prepare(SHOWCASE_BLOCKS),
   ]);
   const types = blocks.results as unknown as { siteId: string; type: string }[];
   type Row = Record<string, string | number | null>;
