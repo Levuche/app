@@ -33,7 +33,7 @@ export interface NewServiceOrder {
   answers: readonly AskedAnswer[];
 }
 
-/** The emails sent about an order, each once (0071_service_mails.sql). */
+/** The emails sent about an order, each once (0083_service_mails.sql). */
 export type ServiceMail =
   'new' | 'due' | 'late' | 'requested' | 'ready' | 'rest' | 'declined';
 
