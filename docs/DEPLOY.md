@@ -483,6 +483,12 @@ writes the Buildbase dev environment, `main` writes production. It only
 changes docs tagged `synced`, never deletes, and leaves out the AI agents
 guide where agents are off.
 
+It finds its own docs by asking Buildbase for the docs that carry the
+`synced` tag: a doc read by itself comes back without that tag, as it
+isn't public. If the job's log says "skip ...: it isn't tagged synced, so
+it was written by hand" for a guide the copy made, that lookup is where to
+look.
+
 To turn it on (the owner):
 
 1. Save each environment's `BUILDBASE_API_TOKEN` as a secret of this
