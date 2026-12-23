@@ -538,10 +538,9 @@ function SettingsForm({
       />
       {!page.isHome && page.live && path !== page.path ? (
         <Banner
-          tone="warn"
-          title={`Links to ${address}/${page.path} stop working when you publish`}
+          title={`Links to ${address}/${page.path} go on to the new address`}
         >
-          Change them where you shared them.
+          From when you publish, unless another page takes the old one.
         </Banner>
       ) : null}
       {page.isHome ? null : (

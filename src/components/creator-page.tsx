@@ -1,4 +1,5 @@
 import {
+  cn,
   CreatorTheme,
   SiteGrid,
   SitePage,
@@ -10,6 +11,8 @@ import {
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/back-to-top';
+import { SiteMenu, SiteMenuSheet } from '@/components/site-menu';
+import type { SiteMenuContent } from '@/lib/site-menu';
 import {
   besideLayouts,
   isSideBlock,
@@ -51,6 +54,8 @@ export function CreatorPage({
   footer,
   badge,
   overlays,
+  menu,
+  title,
 }: {
   blocks: PageBlock[];
   frame: PageFrame;
@@ -82,14 +87,29 @@ export function CreatorPage({
    * creator's theme so they take its colours.
    */
   overlays?: ReactNode;
+  /** The menu between the site's pages (siteMenu), when it has several. */
+  menu?: SiteMenuContent | null;
+  /**
+   * The page's name, as its one h1 for screen readers and search engines,
+   * where it has no profile to be it (#287): a page beside Home.
+   */
+  title?: string | null;
 }) {
   return (
     <CreatorTheme
       theme={theme}
       words={words}
       sectionCss={blocks.map((block) => block.customCss)}
-      className="min-h-dvh px-4 py-6 sm:px-6 sm:py-10"
+      className={cn(
+        'min-h-dvh px-4 py-6 sm:px-6 sm:py-10',
+        // Room for the menu: its bar at the bottom of a phone, and on top
+        // of a bigger screen, where a profile that stays in view starts
+        // under it.
+        menu && 'max-sm:pb-24 sm:[&_[data-grid-block]]:top-26'
+      )}
     >
+      {menu ? <SiteMenu {...menu} /> : null}
+      {title ? <h1 className="sr-only">{title}</h1> : null}
       {frame === 'column' ? (
         <OneColumn blocks={blocks} preview={preview} />
       ) : (
@@ -112,12 +132,20 @@ export function CreatorPage({
         </div>
       ) : null}
       {badge ? (
-        <div data-page-footer="" className="h-14 sm:h-12">
+        <div
+          data-page-footer=""
+          className={cn('h-14 sm:h-12', menu && 'max-sm:*:bottom-22')}
+        >
           {badge}
         </div>
       ) : null}
       {overlays}
-      {preview ? null : <BackToTop targetId={PAGE_TOP_ID} />}
+      {menu ? <SiteMenuSheet {...menu} /> : null}
+      {preview ? null : (
+        <div className={cn('contents', menu && 'max-sm:*:bottom-22')}>
+          <BackToTop targetId={PAGE_TOP_ID} />
+        </div>
+      )}
     </CreatorTheme>
   );
 }

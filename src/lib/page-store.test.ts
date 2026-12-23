@@ -10,7 +10,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { hasDraftChanges, siteStore } from './db.ts';
 import { draftSaveStore, PART } from './draft-saves.ts';
-import { pageStore } from './page-store.ts';
+import { movedPage, pageStore } from './page-store.ts';
 import { policyStore } from './policy-store.ts';
 import { MAX_PAGES, pageStart } from './site-pages.ts';
 import { starterBlocks } from './starter.ts';
@@ -274,6 +274,36 @@ test('discarding puts the pages back as visitors see them, and that can be undon
   assert.ok(await store.discarded(siteId));
   assert.ok((await store.putBackDraft(siteId, 'sam')).ok);
   assert.deepEqual(await store.draft(siteId), changed);
+});
+
+test('a page with a new address is found from its old ones', async () => {
+  const { pages, store, siteId, add } = await site();
+  const shop = await add('Shop');
+  const publish = () => store.publish(siteId, 'sam', null);
+  const goesTo = async (path: string) =>
+    movedPage(db, siteId, (await store.draft(siteId))!.pages, path);
+  await publish();
+  await pages.save(
+    shop,
+    { title: 'Shop', path: 'store', hidden: true },
+    { title: 'Shop', path: 'shop', hidden: true }
+  );
+  await publish();
+  assert.equal(await goesTo('shop'), 'store');
+  assert.equal(await goesTo('nothing'), null);
+  // An address another page takes is that page's from then on.
+  const other = await pages.add(
+    siteId,
+    { title: 'New shop', path: 'shop' },
+    []
+  );
+  assert.ok(other && typeof other === 'object');
+  await publish();
+  assert.equal(await goesTo('shop'), 'shop');
+  // A page taken off the site leads nowhere.
+  await pages.setRemoved(shop, true);
+  await publish();
+  assert.equal(await goesTo('store'), null);
 });
 
 test('discarding a page removed and already gone brings it back whole', async () => {

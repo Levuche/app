@@ -1635,6 +1635,25 @@ export function siteStore(
                 number,
                 JSON.stringify(confirmationIds)
               ),
+            // Where each page went out, so its old addresses go on (#22).
+            ...(snapshot.pages.length > 1
+              ? [
+                  db
+                    .prepare(
+                      `INSERT INTO page_addresses (site_id, path, page_id)
+                       SELECT ?2, json_extract(p.value, '$.path'),
+                         json_extract(p.value, '$.id')
+                       FROM versions v, json_each(v.snapshot, '$.pages') p
+                       WHERE v.site_id = ?2 AND v.number = ?3
+                       AND v.site_id IN (SELECT id FROM sites
+                         WHERE workspace_id = ?1)
+                       AND json_extract(p.value, '$.path') != ''
+                       ON CONFLICT (site_id, path)
+                       DO UPDATE SET page_id = excluded.page_id`
+                    )
+                    .bind(workspaceId, siteId, number),
+                ]
+              : []),
           ]);
           return inserted.meta.changes > 0 ? number : null;
         } catch (error) {

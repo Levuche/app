@@ -22,6 +22,7 @@ import {
 import { previewSales } from '@/lib/selling/buy';
 import { sellingRecords } from '@/lib/selling/records';
 import { shareText } from '@/lib/sharing';
+import { siteMenu, untitled } from '@/lib/site-menu';
 import { site as levuche } from '@/lib/site';
 import { database, getSite } from '@/lib/sites';
 import { pagePictureSizes } from '@/lib/sized-pictures';
@@ -65,6 +66,11 @@ export default async function ViewFrame({ params }: Props) {
   const page = snapshot.pages.find((one) => one.path === at);
   const design = readDesign(snapshot.theme);
   const words = await wordsForPage(design);
+  const menu = siteMenu(snapshot.pages, {
+    base,
+    at,
+    handle: site.handle,
+  });
 
   if (!page) {
     const policy = at && policies.find((one) => one.slug === at);
@@ -81,6 +87,7 @@ export default async function ViewFrame({ params }: Props) {
             home ? shareText(home, site.handle).title : siteAddress(site.handle)
           }
           home={base}
+          menu={menu}
           footer={
             <SiteFooter
               legal={snapshot.legal}
@@ -132,6 +139,8 @@ export default async function ViewFrame({ params }: Props) {
         layouts={page.layouts as PageLayouts}
         theme={pageTheme(design, page.blocks)}
         words={words}
+        menu={menu}
+        title={untitled(page)}
         footer={
           <SiteFooter legal={snapshot.legal} policies={policies} base={base} />
         }

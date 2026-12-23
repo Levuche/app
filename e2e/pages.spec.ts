@@ -153,3 +153,69 @@ test('a viewer opens each page and changes none (#22)', async ({
   await expect(strip(page).getByRole('button')).toHaveCount(0);
   await expectNoA11yViolations(page, '[data-page-strip]');
 });
+
+test('visitors move between a site’s pages with its menu, with no script (#6)', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.slow();
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Lena Cole');
+  const html = async (path = '') =>
+    (await request.get(`${SITES}/${handle}${path}`)).text();
+  // One page: no menu, and nothing of one in the page.
+  expect(await html()).not.toContain('<header data-page-menu');
+  await page.goto(`${APP}/sites/${id}/edit`);
+  for (const name of ['Shop', 'Classes', 'Recipes', 'About', 'Press']) {
+    await addPage(page, 'Something else', name);
+    await option(page, name, 'Show in the menu');
+    await expect(card(page, name)).toContainText('Draft');
+  }
+  const publish = async (version: number) => {
+    await page.goto(`${APP}/sites/${id}/publish`);
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByRole('status').first()).toHaveText(
+      `Version ${version} is live.`
+    );
+  };
+  await publish(2);
+
+  await page.goto(`${SITES}/${handle}/shop`);
+  const menu = page.getByRole('navigation', { name: 'Pages' });
+  await expect(menu.getByRole('link', { name: 'Shop' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop');
+  await expectNoA11yViolations(page);
+  await expectCleanLayout(page, testInfo, 'menu-shop');
+  await pictures(page, testInfo, 'menu-shop');
+  // The rest are under More, which the browser opens by itself.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(menu.getByRole('link', { name: 'About' })).toBeHidden();
+  await menu.getByRole('button', { name: 'More' }).click();
+  const all = page.getByRole('dialog', { name: 'Pages' });
+  await expect(all.getByRole('link')).toHaveCount(6);
+  await expectNoA11yViolations(page, 'dialog[open]');
+  await testInfo.attach('menu-more-390', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+
+  // A page with a new address sends visitors on from the old one.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await card(page, 'Recipes').click();
+  await expect(card(page, 'Recipes')).toHaveAttribute('aria-current', 'page');
+  await option(page, 'Recipes', 'Page settings');
+  const settings = page.getByRole('dialog', { name: 'Recipes settings' });
+  await settings.getByLabel('Page address').fill('free-recipes');
+  await expect(settings).toContainText('go on to the new address');
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settings).toBeHidden();
+  await publish(3);
+  const old = await request.get(`${SITES}/${handle}/recipes`, {
+    maxRedirects: 0,
+  });
+  expect(old.status()).toBe(301);
+  expect(old.headers().location).toMatch(/\/free-recipes$/);
+});

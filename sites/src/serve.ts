@@ -38,6 +38,7 @@ import {
   refCode,
   type ShareCard,
 } from '../../src/lib/sharing.ts';
+import { movedPage } from '../../src/lib/page-store.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
 import { shortLinkName, shortLinkTarget } from '../../src/lib/short-links.ts';
 import {
@@ -1851,9 +1852,11 @@ async function draw(
     ? undefined
     : policies.find((one) => site.path && one.slug === site.path);
   if (!page && !policy) {
-    // A policy whose address changed keeps its old one, sending visitors on.
+    // A page or policy whose address changed keeps its old one, sending
+    // visitors on.
     const moved = site.path
-      ? await movedPolicy(env.DB, siteId, version, site.path)
+      ? ((await movedPage(env.DB, siteId, snapshot.pages, site.path)) ??
+        (await movedPolicy(env.DB, siteId, version, site.path)))
       : null;
     return moved ? { moved } : null;
   }

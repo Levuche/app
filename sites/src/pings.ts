@@ -1,6 +1,6 @@
 // Counting each link pressed on a live page (#457), with the link's `ping`
 // attribute and no script: the Worker adds `ping="/_c/<version>/<key>"` to
-// every link in a section or the footer when it draws a version, and keeps
+// every link in a section, the menu or the footer when it draws a version, and keeps
 // a table of what each key is (docs/ANALYTICS.md section 6).
 //
 // The page is our own React output (renderToStaticMarkup: every attribute
@@ -11,6 +11,8 @@
 const BLOCK_ATTRS = ['data-grid-block', 'data-page-block'] as const;
 /** The wrapper around SiteFooter in CreatorPage. */
 export const FOOTER_ATTR = 'data-page-footer';
+/** On the menu between a site's pages (SiteMenu). */
+export const MENU_ATTR = 'data-page-menu';
 /** Where a ping is sent, under the site's own address. */
 export const PING_PATH = '_c';
 
@@ -111,12 +113,13 @@ interface Open {
   name: string;
   block?: string;
   footer?: boolean;
+  menu?: boolean;
 }
 
 /**
- * Adds a ping to every link in a section or the footer, and returns the
+ * Adds a ping to every link in a section, the menu or the footer, and returns the
  * page with them and the table of keys. `n` counts a section's links in
- * order from 0. Skipped: `#` jumps, links outside a section or the footer
+ * order from 0. Skipped: `#` jumps, links outside any of those
  * (the open-in-browser bar), and sections whose id isn't a safe key.
  * `pings: false` draws the same table and leaves the page as it was, for
  * visitors from a country where pings are off (D9).
@@ -138,6 +141,7 @@ export function addPings(
   const links: LinkTable = {};
   const counts = new Map<string, number>();
   let footerOthers = 0;
+  let menuLinks = 0;
   const stack: Open[] = [];
   let out = '';
   let i = 0;
@@ -147,6 +151,7 @@ export function addPings(
   const inside = () => {
     for (let k = stack.length - 1; k >= 0; k -= 1) {
       if (stack[k].block !== undefined) return { block: stack[k].block! };
+      if (stack[k].menu) return { menu: true };
       if (stack[k].footer) return { footer: true };
     }
     return null;
@@ -218,6 +223,9 @@ export function addPings(
           counts.set(where.block, n + 1);
           key = `${where.block}.${n}`;
           blockType = blockTypes[where.block] ?? '';
+        } else if (where.menu) {
+          key = `menu.${menuLinks++}`;
+          blockType = 'menu';
         } else {
           key = `footer.${footerSlot(href, base, () => footerOthers++)}`;
           blockType = 'footer';
@@ -247,6 +255,7 @@ export function addPings(
       name,
       ...(block !== undefined ? { block } : {}),
       ...(attrs.has(FOOTER_ATTR) ? { footer: true } : {}),
+      ...(attrs.has(MENU_ATTR) ? { menu: true } : {}),
     });
   }
   return { html: out, links };

@@ -371,6 +371,27 @@ export function pageStore(
   };
 }
 
+/**
+ * Where the page that once had `path` on a site is in `pages`, the version
+ * being served, or null: a page that got a new address keeps sending
+ * visitors on from its old ones (#22). Any site's: the sites Worker's read.
+ */
+export async function movedPage(
+  db: D1Database,
+  siteId: string,
+  pages: readonly { id: string; path: string }[],
+  path: string
+): Promise<string | null> {
+  if (pages.length < 2) return null;
+  const row = await db
+    .prepare(
+      'SELECT page_id AS id FROM page_addresses WHERE site_id = ?1 AND path = ?2'
+    )
+    .bind(siteId, path)
+    .first<{ id: string }>();
+  return (row && pages.find((page) => page.id === row.id)?.path) || null;
+}
+
 /** A copied section's settings with no product in them. */
 function withoutSale(props: Record<string, unknown>) {
   const copy = { ...props };

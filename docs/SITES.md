@@ -370,6 +370,16 @@ short link's clicks and to keep a form section's answers ([Forms](#forms)).
 Page views and clicks also go to Analytics Engine
 ([Page stats](#page-stats)).
 
+- **Several pages (#22, #6).** A site with a page to show beside Home has a
+  menu on every page and policy: the names on top, and at the bottom of a
+  phone, by the thumb. Up to 4 show (6 where it's wide); the rest are under
+  More, the browser's own dialog, as creator pages run no script. Under a
+  name is a fact read from that page: its next event's date, else how many
+  things it offers (`src/lib/site-menu.ts`, `src/components/site-menu.tsx`).
+  Hidden pages aren't in it, open from their address and say `noindex`. A
+  page that got a new address keeps its old ones: each publish notes where
+  every page went out (`page_addresses`), and an old address answers 301 to
+  the new one until another page takes it.
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it

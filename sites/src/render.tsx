@@ -56,6 +56,7 @@ import { withRef } from './owner-affiliates';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
 import { creatorJsonLd } from './structured-data';
+import { siteMenu, untitled } from '../../src/lib/site-menu.ts';
 
 function document({
   title,
@@ -358,6 +359,7 @@ const PREVIEW_STYLE = `
 #lv-preview-badge strong{all:initial!important;color:#fde68a!important;font:700 14px/1.3 system-ui,-apple-system,sans-serif!important;white-space:nowrap!important}
 #lv-preview-badge time{all:initial!important;color:#fff!important;font:400 14px/1.3 system-ui,-apple-system,sans-serif!important;white-space:nowrap!important}
 #lv-preview-room{all:initial!important;display:block!important;height:72px!important}
+@media(max-width:639px){:has(header[data-page-menu])~#lv-preview-badge{bottom:84px!important}}
 `;
 
 function PreviewNote({
@@ -666,6 +668,12 @@ export const render: Renderer = {
           theme={pageTheme(design, blocks)}
           words={await wordsForPage(design)}
           layouts={page.layouts as PageLayouts}
+          title={untitled(page)}
+          menu={siteMenu(snapshot.pages, {
+            base: site.base,
+            at: page.path,
+            handle: site.handle,
+          })}
           badge={
             example ? (
               <PageBadge app={app} handle={site.handle} example />
@@ -727,6 +735,11 @@ export const render: Renderer = {
           words={await wordsForPage(design)}
           pageName={siteName}
           home={`${site.base}/`}
+          menu={siteMenu(snapshot.pages, {
+            base: site.base,
+            at: policy.slug,
+            handle: site.handle,
+          })}
           badge={
             badge ? (
               <PageBadge app={app} handle={site.handle} affiliate={affiliate} />

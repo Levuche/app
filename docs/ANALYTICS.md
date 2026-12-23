@@ -144,31 +144,31 @@ Analytics Engine allows 20 blobs, 20 doubles, one index (96 bytes) and
 16 KB of blobs per point, 250 points per request, kept 3 months
 (Cloudflare limits page, read 6 Dec 2026).
 
-| Field   | Meaning                                                                                                                                  | Example                    |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| index1  | site id (the sampling key)                                                                                                               | `5b0c…`                    |
-| blob1   | kind: `view`, `click` (short link), `link` (a link on the page). Reserved for selling, not built: `buy_view`, `checkout_start` (app#354) | `view`                     |
-| blob2   | path of the page (for `link`, the page the link is on)                                                                                   | `/`, `/shop`, `/go/spring` |
-| blob3   | country (`request.cf.country`)                                                                                                           | `GB`                       |
-| blob4   | `phone`, `tablet`, `desktop`                                                                                                             | `phone`                    |
-| blob5   | referrer host only                                                                                                                       | `l.instagram.com`          |
-| blob6   | utm_source (cleaned)                                                                                                                     | `ig`                       |
-| blob7   | utm_medium                                                                                                                               | `bio`                      |
-| blob8   | utm_campaign                                                                                                                             | `spring`                   |
-| blob9   | utm_content                                                                                                                              | ``                         |
-| blob10  | utm_term                                                                                                                                 | ``                         |
-| blob11  | in-app browser: `instagram`, `facebook`, `tiktok`, `threads`, `snapchat`, `linkedin`, `pinterest`, `line` or empty                       | `instagram`                |
-| blob12  | channel (derived, see 4.1)                                                                                                               | `instagram`                |
-| blob13  | ad click id seen, never its value: `meta`, `google`, `tiktok`, `microsoft` or empty                                                      | `meta`                     |
-| blob14  | link key: `<block id>.<n>` for `link`, `footer.<slot>` for footer links, the short link's name for `click`                               | `b_7Kq2.1`                 |
-| blob15  | block type from the registry (`link`)                                                                                                    | `link-list`                |
-| blob16  | target host (`link`, `click`)                                                                                                            | `shop.example`             |
-| blob17  | target path, no query or fragment, max 200 chars                                                                                         | `/hat`                     |
-| blob18  | link label: the creator's own words on the link, max 100 chars                                                                           | `Shop my hats`             |
-| blob19  | how it was counted: `get`, `ping`, `redirect`                                                                                            | `get`                      |
-| blob20  | schema version                                                                                                                           | `2`                        |
-| double1 | live version number                                                                                                                      | `7`                        |
-| double2 | reserved (was GPC; GPC and DNT visits are now not counted at all, see 10.3)                                                              | `0`                        |
+| Field   | Meaning                                                                                                                                           | Example                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| index1  | site id (the sampling key)                                                                                                                        | `5b0c…`                    |
+| blob1   | kind: `view`, `click` (short link), `link` (a link on the page). Reserved for selling, not built: `buy_view`, `checkout_start` (app#354)          | `view`                     |
+| blob2   | path of the page (for `link`, the page the link is on)                                                                                            | `/`, `/shop`, `/go/spring` |
+| blob3   | country (`request.cf.country`)                                                                                                                    | `GB`                       |
+| blob4   | `phone`, `tablet`, `desktop`                                                                                                                      | `phone`                    |
+| blob5   | referrer host only                                                                                                                                | `l.instagram.com`          |
+| blob6   | utm_source (cleaned)                                                                                                                              | `ig`                       |
+| blob7   | utm_medium                                                                                                                                        | `bio`                      |
+| blob8   | utm_campaign                                                                                                                                      | `spring`                   |
+| blob9   | utm_content                                                                                                                                       | ``                         |
+| blob10  | utm_term                                                                                                                                          | ``                         |
+| blob11  | in-app browser: `instagram`, `facebook`, `tiktok`, `threads`, `snapchat`, `linkedin`, `pinterest`, `line` or empty                                | `instagram`                |
+| blob12  | channel (derived, see 4.1)                                                                                                                        | `instagram`                |
+| blob13  | ad click id seen, never its value: `meta`, `google`, `tiktok`, `microsoft` or empty                                                               | `meta`                     |
+| blob14  | link key: `<block id>.<n>` for `link`, `footer.<slot>` for footer links, `menu.<n>` for the menu between pages, the short link's name for `click` | `b_7Kq2.1`                 |
+| blob15  | block type from the registry (`link`)                                                                                                             | `link-list`                |
+| blob16  | target host (`link`, `click`)                                                                                                                     | `shop.example`             |
+| blob17  | target path, no query or fragment, max 200 chars                                                                                                  | `/hat`                     |
+| blob18  | link label: the creator's own words on the link, max 100 chars                                                                                    | `Shop my hats`             |
+| blob19  | how it was counted: `get`, `ping`, `redirect`                                                                                                     | `get`                      |
+| blob20  | schema version                                                                                                                                    | `2`                        |
+| double1 | live version number                                                                                                                               | `7`                        |
+| double2 | reserved (was GPC; GPC and DNT visits are now not counted at all, see 10.3)                                                                       | `0`                        |
 
 Count with `SUM(_sample_interval)`, never `COUNT()`.
 
@@ -252,6 +252,7 @@ every section's clicks. Three kinds:
 | Short link `/go/<name>`                                                 | the Worker's redirect (today)                 | yes                       |
 | Any other `http(s)` link in a section, social icons, buttons            | the link's `ping` attribute (recommended, D1) | most browsers (see below) |
 | Footer links (creator's policies, Made with Levuche, Report)            | `ping`, key `footer.<slot>`                   | as above                  |
+| The menu between a site's pages (#6)                                    | `ping`, key `menu.<n>`, block type `menu`     | as above                  |
 | `mailto:`, `tel:`, `sms:`, WhatsApp/`intent:` and calendar downloads    | `ping` where the browser sends it             | as above                  |
 | In-page jumps (`#faq`), `<details>` toggles (FAQ, Add to calendar menu) | not counted (no request is made)              | —                         |
 | Play on a player's cover (YouTube, Spotify, Amazon Music and the rest)  | not counted since ui 0.30.0 (see below)       | —                         |
@@ -289,7 +290,7 @@ when it draws the page (before it's cached), it runs the HTML through
 `HTMLRewriter`: for each `a[href]` inside `[data-grid-block]` or
 `[data-page-block]` it sets `ping="/_c/<version>/<block id>.<n>"`, where
 `n` counts that block's links in order; footer links get
-`footer.<slot>`. It also writes a small link table for that version
+`footer.<slot>`, and the menu's `menu.<n>`. It also writes a small link table for that version
 (key → block type, target host and path, label) into the Cache API next
 to the page.
 
