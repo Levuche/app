@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PlusIcon } from '@/components/app-icons';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { canRestore, restoreUntil } from '@/lib/db';
 import { siteAddress } from '@/lib/handle';
@@ -49,9 +50,12 @@ export function DeletedSite({
                 name="workspaceId"
                 value={site.workspaceId}
               />
-              <button type="submit" className={buttonClasses('primary')}>
+              <PressOnce
+                busy="Bringing it back…"
+                className={buttonClasses('primary')}
+              >
                 Bring it back
-              </button>
+              </PressOnce>
             </form>
           ) : (
             <p className="text-lv-text-2 m-0">{WHO_CAN.delete}</p>

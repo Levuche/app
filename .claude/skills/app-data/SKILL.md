@@ -108,6 +108,14 @@ Conventions: TEXT ids, ISO timestamps
   (up to 3 times) and takes the next one, so the newer is live. Covered by
   db.test "two publishes at once…" and e2e publish.spec "two people who
   publish at once…" (two browser contexts, an admin and an editor).
+- **Every trip to the database is a wait** (about a quarter of a second in
+  production, Dec 2026), so a save reads once and writes once: put a write
+  and the read that checks it in one `db.batch`, and read one section with
+  `block(id)`, or its page's order with `blockOrder(id)`, not `blockPage`
+  then `blocks`. `publish`, `draft` and `sinceLive` read the site, its draft
+  and what they compare it with in one batch (`withDraft`), which is also
+  one moment: a discard is checked against the changed time of the very
+  draft it read. `save-trips.test.ts` counts the trips and fails on more.
 - Block positions stay 0, 1, 2… through add, move and remove.
 - `layouts` is written only by `siteStore.saveLayout(pageId, screen,
 items | null)` (#9): an upsert per page and screen, null deletes it (back
@@ -216,7 +224,11 @@ seen)`, and on `shortLinkStore` `update(…, seen)` / `remove(…, seen)` with
   `tag-links`, `footer`, `policy:<id>`, `policy-links`, `short-link:<id>`).
   Dashboard actions write through `savePart(access, PART.x(), write)`
   (`src/lib/saved-part.ts`), which stamps a save and words a `'changed'`
-  from the row ("Sam changed the footer a minute ago…"). AI agents stamp
+  from the row ("Sam changed the footer a minute ago…"). `write` is given
+  `note()`, the stamp as a statement for its own batch, right after the
+  statement that saves (`changes() > 0`, so a refused save notes nobody);
+  a write that takes it spares a trip, any other is stamped after it. A
+  section's saves, adds, moves and removals take it. AI agents stamp
   through `recordAgentChange` (`agentPart` maps the change). A new shared
   part gets its `PART` entry, a `seen` argument on its store write, and goes
   through `savePart`; `purgeDeletedSites` clears its rows.
@@ -323,9 +335,12 @@ with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
 checks `finishUpload` ends with (type from the bytes, ≤5 MB, ≤4096 px,
 metadata out, room left). `sweepFiles` removes
-unused pictures after uploads and publishes (keeps anything a draft,
+unused pictures after uploads and publishes, in Next's `after()`, never
+awaited by a route or server action (it searches every kept version; only
+an upload refused for room waits for one, then tries once more,
+`sweptIfFull`, and agent tools still await it). It keeps anything a draft,
 kept version, theme, report's copy or discarded draft that can still be
-put back names (app#1061), and anything under an hour old). Only the
+put back names (app#1061), and anything under an hour old. Only the
 last `KEPT_VERSIONS` (10) versions and the live one are kept
 (`src/lib/versions-kept.ts`, #1201): `KEPT_VERSION_SQL` is the one rule,
 used by `sweepFiles`, `versions()` (`canGoBack`) and `rollback`, which
@@ -396,8 +411,8 @@ What the Dec 2026 stress test changed (`font-uploads.ts`, `font-meta.ts`,
 - The Design tab sends several files one by one through `addFontFiles`: a
   refused file no longer stops the ones after it, and `fontBatchWords`
   says which were added and why the others weren't.
-- Leftovers are by design, not leaks: `sweepFiles` (run when an upload
-  starts and on publish) removes a font no draft, kept version, report or
+- Leftovers are by design, not leaks: `sweepFiles` (run once an upload
+  has started and after a publish, in `after()`) removes a font no draft, kept version, report or
   discarded draft names once it's an hour old, and a `font_uploads` row
   with any `font-uploads/<id>` file after a day. A presigned address can
   be used again within its ten minutes, after `finish`; the file it leaves

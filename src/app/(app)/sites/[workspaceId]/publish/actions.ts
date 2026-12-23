@@ -4,6 +4,7 @@ import { isPreviewDays, type PreviewDays } from '@/lib/preview-link';
 import { viewPath } from '@/lib/page-view';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
@@ -200,16 +201,18 @@ export const publishSite = siteAction(
     // changed the draft after the list was shown, or discarded part of it
     // (#1083), nothing goes out. The editor's own sheet sends no list, so
     // any agent change, and an agent's discard that still stands, stops it.
-    const [agentChanges, discarded] = await Promise.all([
+    // Read with which of the draft's pictures are still kept, for the check
+    // after it.
+    const [agentChanges, discarded, kept] = await Promise.all([
       store.agentChanges(site.id, site.livePublishedAt),
       store.discarded(site.id),
+      draft ? keptFiles(db, site.id, draftFiles(draft)) : null,
     ]);
     if (
       String(form.get('agentSeen') ?? '') !==
       agentSeenMark(agentChanges.at(-1)?.changedAt, discarded)
     )
       done(workspaceId, 'agent-changed');
-    const kept = draft ? await keptFiles(db, site.id, draftFiles(draft)) : null;
     if (!draft || publishProblems(draft, kept ?? undefined).length > 0)
       redirect(`/sites/${workspaceId}/publish`);
     // What goes on sale is what the creator was shown: the Put on sale
@@ -248,8 +251,12 @@ export const publishSite = siteAction(
       covers,
       (snapshot) => withKeptPictures(snapshot, pictures.kept)
     );
-    // Pictures the new version and the draft no longer use can go (#24).
-    if (number) await sweepFiles(await database(), await fileBucket(), site.id);
+    // Pictures the new version and the draft no longer use can go (#24),
+    // once the creator has their answer.
+    if (number) {
+      const bucket = await fileBucket();
+      after(() => sweepFiles(db, bucket, site.id));
+    }
     done(
       workspaceId,
       !number

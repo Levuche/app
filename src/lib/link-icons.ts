@@ -23,11 +23,8 @@ import {
   Thumb,
   VideoIcon,
 } from '@levuche/ui';
+import { isFileId } from './file-id.ts';
 import { appUrl } from './site.ts';
-
-/** A kept file's id (files.ts isFileId), here so the editor's code stays small. */
-const FILE_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** What a link's icon shows. */
 export type LinkIconKind = 'email' | 'platform' | 'video' | 'favicon' | 'globe';
@@ -52,7 +49,7 @@ export function isKeptPicture(src: unknown): src is string {
         url.hostname.endsWith('.levuche.com')));
   if (!ours) return false;
   const match = /^\/files\/([^/]+)$/.exec(url.pathname);
-  return Boolean(match && FILE_ID.test(match[1]));
+  return Boolean(match && isFileId(match[1]));
 }
 
 /** What `href`'s icon shows, given the site icon the app keeps for it. */

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cn } from '@levuche/kit';
 import { LocalTime } from '@/components/local-time';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
 import type { LeadPage } from '@/lib/lead-pages';
@@ -72,9 +73,9 @@ export function PagePanel({
               , then link it here.
             </p>
             <div>
-              <button type="submit" className={buttonClasses('primary')}>
+              <PressOnce busy="Linking…" className={buttonClasses('primary')}>
                 Link page
-              </button>
+              </PressOnce>
             </div>
           </form>
         )
@@ -108,12 +109,12 @@ export function PagePanel({
             {locked ? null : (
               <form action={unlinkLeadPage}>
                 <input type="hidden" name="id" value={id} />
-                <button
-                  type="submit"
+                <PressOnce
+                  busy="Unlinking…"
                   className={buttonClasses('quiet', 'px-0')}
                 >
                   Unlink this page
-                </button>
+                </PressOnce>
               </form>
             )}
           </div>
@@ -173,9 +174,12 @@ export function PagePanel({
                     {primary ?? 'the account to message first'}.
                   </p>
                   <div>
-                    <button type="submit" className={buttonClasses('primary')}>
+                    <PressOnce
+                      busy="Making it…"
+                      className={buttonClasses('primary')}
+                    >
                       Make showcase
-                    </button>
+                    </PressOnce>
                   </div>
                 </form>
               )}
@@ -213,12 +217,12 @@ export function PagePanel({
                       />
                     </label>
                     <div>
-                      <button
-                        type="submit"
+                      <PressOnce
+                        busy="Recording…"
                         className={buttonClasses('outline')}
                       >
                         Record the check
-                      </button>
+                      </PressOnce>
                     </div>
                   </form>
                 )}
@@ -263,14 +267,14 @@ export function PagePanel({
                     {page.link ? (
                       <input type="hidden" name="fresh" value="1" />
                     ) : null}
-                    <button
-                      type="submit"
+                    <PressOnce
+                      busy="Making the link…"
                       className={buttonClasses(
                         page.link ? 'outline' : 'primary'
                       )}
                     >
                       {page.link ? 'Make a new link' : 'Make share link'}
-                    </button>
+                    </PressOnce>
                     <span className="text-lv-text-2 text-app-small ml-2">
                       {page.link
                         ? 'A new link turns this one off.'

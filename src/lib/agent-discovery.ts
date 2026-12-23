@@ -132,7 +132,10 @@ export function homeMarkdown(site: DiscoverySite): string {
   return [
     '# Sign in to Levuche',
     '',
-    `Build your page, publish it and see how it's going. This is the Levuche app; every page here is for the signed-in creator. New here? Signing in creates your account.`,
+    // The sign-in screen's own line (sign-in-words.ts). Written out, since
+    // next.config.ts loads this file and it imports nothing of the app's;
+    // agent-discovery.test.ts holds the two together.
+    `Build your page for free and pay once, when you publish. This is the Levuche app; every page here is for the signed-in creator. New here? Signing in creates your account.`,
     '',
     '## For AI agents',
     '',

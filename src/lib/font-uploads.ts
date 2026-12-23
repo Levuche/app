@@ -27,6 +27,7 @@ import {
   removeFont,
   sha256,
   storageUsed,
+  sweptIfFull,
 } from './files.ts';
 import { cleanFontName, fontFace } from './font-faces.ts';
 import type { FontAxis, FontScript } from './font-meta.ts';
@@ -293,12 +294,15 @@ export async function processFontUpload(
     bytes = new Uint8Array(await new Response(file.body).arrayBuffer());
   }
   await bucket.delete(fontUploadKey(id));
-  const kept = await keepFont(db, bucket, {
+  const font = {
     siteId: row.site_id,
     by: row.uploaded_by,
     bytes,
     licenceBy: row.licence_by,
-  });
+  };
+  const kept = await sweptIfFull(db, bucket, row.site_id, () =>
+    keepFont(db, bucket, font)
+  );
   if ('error' in kept)
     return refuseFontUpload(
       db,

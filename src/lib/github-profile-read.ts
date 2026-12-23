@@ -59,10 +59,7 @@ export const readGitHubProfileInto = siteAction(
     const store = siteStore(await database(), {
       workspaceId: access.site.workspaceId,
     });
-    const page = await store.blockPage(blockId);
-    const current = page
-      ? (await store.blocks(page)).find((b) => b.id === blockId)
-      : undefined;
+    const current = await store.block(blockId);
     if (!current || current.type !== 'github-profile') return { error: GONE };
     const link = String(current.props.profile ?? '');
     const user = await getUser();
@@ -84,8 +81,8 @@ export const readGitHubProfileInto = siteAction(
     if (typeof data === 'string') return { error: MISSES[data] };
     const updatedAt = new Date().toISOString();
     const props = { ...current.props, data, updatedAt };
-    const result = await savePart(access, PART.block(blockId), async () => {
-      const done = await store.updateBlockIf(blockId, props, savedAt);
+    const result = await savePart(access, PART.block(blockId), async (note) => {
+      const done = await store.updateBlockIf(blockId, props, savedAt, note());
       return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
     });
     return result.ok

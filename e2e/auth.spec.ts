@@ -26,6 +26,10 @@ test('a signed-out visitor sees only the sign-in screen', async ({ page }) => {
   await expect(page.locator('[data-sign-in-how]')).toContainText(
     'a one-time code we send to your email'
   );
+  // It says building is free and that paying comes at publish (#691).
+  await expect(page.locator('[data-sign-in-lead]')).toContainText(
+    'Build your page for free and pay once, when you publish.'
+  );
   await expect(page.locator('a[data-levuche-logo]')).toHaveAttribute(
     'href',
     /^https?:\/\//

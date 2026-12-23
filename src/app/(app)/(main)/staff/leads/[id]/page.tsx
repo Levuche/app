@@ -13,6 +13,7 @@ import {
 } from '@/components/data-table';
 import { TablePagination } from '@/components/data-table';
 import { LocalTime } from '@/components/local-time';
+import { PressOnce } from '@/components/press-once';
 import { pageOf, readTableQuery } from '@/lib/table';
 import { buttonClasses } from '@/lib/button';
 import { leadPage, leadTest, syncLeadShowcases } from '@/lib/lead-pages';
@@ -269,12 +270,12 @@ export default async function LeadPage({ params, searchParams }: Props) {
                                 name="accountId"
                                 value={account.id}
                               />
-                              <button
-                                type="submit"
+                              <PressOnce
+                                busy="Removing…"
                                 className={buttonClasses('danger')}
                               >
                                 Remove this account
-                              </button>
+                              </PressOnce>
                             </form>
                           ) : null}
                         </details>

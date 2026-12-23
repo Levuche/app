@@ -14,6 +14,7 @@ import {
 
 const {
   buildbaseSelling,
+  readAllSales,
   readContents,
   readItem,
   readSeller,
@@ -304,5 +305,101 @@ test('a selling policy with only a draft reads as a draft, not as missing', () =
       { kind: 'privacy', newest: null, draft: true },
     ] as never),
     { terms: false, refund: true, privacy: false }
+  );
+});
+
+/** A made-up sales list of `total` orders, 50 a page, and what was asked. */
+function salesList(total: number, { says = true } = {}) {
+  const pages: number[] = [];
+  let open = 0;
+  let together = 0;
+  const fetchFn: typeof fetch = async (input) => {
+    const page = Number(new URL(String(input)).searchParams.get('page'));
+    pages.push(page);
+    together = Math.max(together, ++open);
+    // Later pages answer first, so the order can't come from the timing.
+    await new Promise((done) => setTimeout(done, 20 - page));
+    open--;
+    const from = (page - 1) * 50;
+    return Response.json({
+      docs: Array.from({ length: Math.min(50, total - from) }, (_, at) => ({
+        _id: (from + at + 1).toString(16).padStart(24, '0'),
+        paymentStatus: 'paid',
+        buyer: { type: 'guest', email: 'buyer@example.com', name: 'Test' },
+        currency: 'USD',
+        total: MADE_UP_AMOUNT,
+        refunded: 0,
+        dispute: null,
+        lines: [{ itemId: '5'.padStart(24, '0'), itemTitle: 'Test' }],
+        paidAt: '2026-12-08T04:00:00.000Z',
+        createdAt: '2026-12-08T03:59:00.000Z',
+      })),
+      hasNextPage: page * 50 < total,
+      ...(says ? { totalDocs: total } : {}),
+    });
+  };
+  const read = (max: number) =>
+    readAllSales({
+      serverUrl: HOST,
+      sessionId: 'made-up-session',
+      workspaceId: 'ws1',
+      max,
+      fetchFn,
+    });
+  return { read, pages, together: () => together };
+}
+
+test('all the orders come in order, a few pages at a time', async () => {
+  const ids = (orders: { id: string }[]) =>
+    orders.map((order) => parseInt(order.id, 16));
+  const upTo = (n: number) => Array.from({ length: n }, (_, at) => at + 1);
+
+  const many = salesList(430);
+  const all = await many.read(1000);
+  assert.deepEqual(ids(all.orders), upTo(430));
+  assert.equal(all.more, false);
+  // Each page once, none past the last, and never more than five at once.
+  assert.deepEqual(
+    [...many.pages].sort((a, b) => a - b),
+    upTo(9)
+  );
+  assert.equal(many.together(), 5);
+
+  // Past the most it reads, it stops there and says there are more.
+  const past = salesList(430);
+  const some = await past.read(200);
+  assert.deepEqual(ids(some.orders), upTo(200));
+  assert.equal(some.more, true);
+  assert.equal(past.pages.length, 4);
+
+  // One page, or none, is one ask.
+  for (const total of [0, 7, 50]) {
+    const few = salesList(total);
+    const read = await few.read(1000);
+    assert.deepEqual(ids(read.orders), upTo(total));
+    assert.equal(read.more, false);
+    assert.deepEqual(few.pages, [1]);
+  }
+
+  // Not told how many there are, it goes on a page at a time.
+  const silent = salesList(120, { says: false });
+  assert.deepEqual(ids((await silent.read(1000)).orders), upTo(120));
+  assert.equal(silent.together(), 1);
+});
+
+test('one page of orders failing fails the read, never a list with a hole', async () => {
+  const { read } = salesList(0);
+  assert.ok(await read(50));
+  await assert.rejects(
+    readAllSales({
+      serverUrl: HOST,
+      sessionId: 'made-up-session',
+      workspaceId: 'ws1',
+      max: 1000,
+      fetchFn: async (input) =>
+        new URL(String(input)).searchParams.get('page') === '3'
+          ? new Response(null, { status: 503 })
+          : Response.json({ docs: [], hasNextPage: true, totalDocs: 400 }),
+    })
   );
 });

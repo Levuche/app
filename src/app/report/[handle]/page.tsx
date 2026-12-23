@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PageShell } from '@/components/page-shell';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { isHandle, siteAddress } from '@/lib/handle';
 import {
@@ -113,15 +114,15 @@ export default async function ReportPage({ params, searchParams }: Props) {
               className="border-lv-line-strong bg-lv-surface text-lv-text rounded-app-md border p-3 font-[inherit]"
             />
           </div>
-          <button
-            type="submit"
+          <PressOnce
+            busy="Sending…"
             className={buttonClasses(
               'primary',
               'w-full sm:w-auto sm:self-start'
             )}
           >
             Send report
-          </button>
+          </PressOnce>
         </form>
       )}
     </PageShell>

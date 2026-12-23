@@ -1,4 +1,5 @@
 import { Banner } from '@/components/app-ui';
+import { PressOnce } from '@/components/press-once';
 import { fieldBox } from '@/lib/app-ui';
 import { buttonClasses } from '@/lib/button';
 import { MAX_NOTE, REPORT_REASONS, type ReportReason } from '@/lib/moderation';
@@ -79,12 +80,12 @@ export function PausedNotice({
               Up to {MAX_NOTE} characters.
             </p>
           </div>
-          <button
-            type="submit"
+          <PressOnce
+            busy="Sending…"
             className={buttonClasses('primary', 'self-start')}
           >
             Ask us to look again
-          </button>
+          </PressOnce>
         </form>
       ) : (
         <p className="text-app-small text-lv-text-3 m-0">

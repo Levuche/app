@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   isHere,
+  openPageName,
   screenTitle,
   siteInPath,
   sitePlace,
@@ -9,6 +10,21 @@ import {
 } from './shell-places.ts';
 
 const id = '0123456789abcdef01234567';
+
+test('the switcher names the open page at once, and never with nothing', () => {
+  const page = { workspaceId: 'w1', name: 'Tamarind Table' };
+  // Buildbase's list is still loading, or gives no name.
+  assert.equal(openPageName('w1', null, page), 'Tamarind Table');
+  assert.equal(openPageName('w1', { _id: 'w1' }, page), 'Tamarind Table');
+  assert.equal(openPageName('w1', { _id: 'w1', name: ' ' }, page), page.name);
+  // A name just changed in Buildbase's settings shows first.
+  assert.equal(openPageName('w1', { _id: 'w1', name: 'New' }, page), 'New');
+  // Buildbase is still on the page before: never that page's name.
+  assert.equal(openPageName('w1', { _id: 'w2', name: 'Old' }, page), page.name);
+  assert.equal(openPageName('w1', { _id: 'w2', name: 'Old' }, null), null);
+  // Away from a page there is none to name.
+  assert.equal(openPageName(null, { _id: 'w1', name: 'New' }, null), null);
+});
 
 test("a page's Home is its own address only", () => {
   const home = sitePlace(id, 'home');

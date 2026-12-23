@@ -4,9 +4,9 @@
 // GET it until its status is done or refused (font-uploads.ts). url is a
 // presigned R2 address when the Worker has its S3 keys, and otherwise the
 // app's own one-time address.
-import { type NextRequest, NextResponse } from 'next/server';
+import { after, type NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/buildbase';
-import { fontUploadKey, sweepFiles } from '@/lib/files';
+import { fontUploadKey, sweepFiles, sweptIfFull } from '@/lib/files';
 import { FONT_START_WORDS } from '@/lib/font-upload-words';
 import { FONT_UPLOAD_MINUTES, startFontUpload } from '@/lib/font-uploads';
 import { FONT_WEIGHTS, type FontWeightId } from '@/lib/fonts';
@@ -57,16 +57,19 @@ export async function POST(
     FontWeightId | undefined;
   const user = await requireUser();
   const db = await database();
+  const bucket = await fileBucket();
+  const started = await sweptIfFull(db, bucket, site.id, () =>
+    startFontUpload(db, {
+      siteId: site.id,
+      by: user.id,
+      bytes: body.bytes,
+      name: typeof body.name === 'string' ? body.name : undefined,
+      weight,
+      italic: typeof body.italic === 'boolean' ? body.italic : undefined,
+    })
+  );
   // A good moment to clear out what this site no longer uses.
-  await sweepFiles(db, await fileBucket(), site.id);
-  const started = await startFontUpload(db, {
-    siteId: site.id,
-    by: user.id,
-    bytes: body.bytes,
-    name: typeof body.name === 'string' ? body.name : undefined,
-    weight,
-    italic: typeof body.italic === 'boolean' ? body.italic : undefined,
-  });
+  after(() => sweepFiles(db, bucket, site.id));
   if ('error' in started)
     return answer(
       { error: FONT_START_WORDS[started.error] },

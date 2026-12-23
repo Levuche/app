@@ -1,5 +1,5 @@
-// Page views read a nearby D1 copy, and only a live site is taken from it
-// (scale check, Dec 2026). Run with `npm test`.
+// Page views read a nearby D1 copy, and only a live site or a permanent
+// showcase is taken from it (scale check, Dec 2026). Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
@@ -62,6 +62,29 @@ test('a paused site on the copy is checked on the primary', async () => {
   const state = await findSiteNearby(db, 'maya');
   assert.equal(state.kind === 'site' && state.status, 'live');
   assert.deepEqual(asked, { copy: 1, primary: 1 });
+});
+
+test('a permanent showcase comes from the nearby copy alone, any other draft does not', async () => {
+  const example = {
+    ...LIVE,
+    status: 'unpublished',
+    liveVersion: null,
+    example: 1,
+  };
+  const shown = fakeDb(example, example);
+  const state = await findSiteNearby(shown.db, 'maya');
+  assert.equal(state.kind === 'site' && state.example, true);
+  assert.deepEqual(shown.asked, { copy: 1, primary: 0 });
+  // Taken down or paused, or a draft that was never a showcase: asked again.
+  for (const row of [
+    { ...example, status: 'deleted' },
+    { ...example, status: 'paused' },
+    { ...example, example: 0 },
+  ]) {
+    const { db, asked } = fakeDb(row, row);
+    await findSiteNearby(db, 'maya');
+    assert.deepEqual(asked, { copy: 1, primary: 1 });
+  }
 });
 
 test('a copy that fails falls back to the primary', async () => {

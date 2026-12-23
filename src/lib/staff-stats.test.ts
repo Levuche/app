@@ -194,6 +194,42 @@ test('the staff view: totals with today, activation, growing pages, folded lists
   assert.deepEqual(stats.levucheLinks, [{ value: 'made_with', count: 1 }]);
 });
 
+test('the staff view waits for the database twice, and Analytics Engine beside it', async () => {
+  const batches: number[] = [];
+  let prepared = 0;
+  let answering = false;
+  const counted = {
+    prepare: (sql: string) => {
+      prepared++;
+      return db.prepare(sql);
+    },
+    batch: async (statements: Parameters<D1Database['batch']>[0]) => {
+      batches.push(statements.length);
+      answering = true;
+      const answer = await db.batch(statements);
+      answering = false;
+      return answer;
+    },
+  } as D1Database;
+  const real = reader();
+  const besideD1: boolean[] = [];
+  const config: ReaderConfig = {
+    ...real,
+    fetch: (...args: Parameters<typeof fetch>) => {
+      besideD1.push(answering);
+      return real.fetch!(...args);
+    },
+  };
+  assert.deepEqual(
+    await readStaffStats(config, counted, 30, NOW),
+    await readStaffStats(reader(), db, 30, NOW)
+  );
+  // Eight in one trip, then the growing pages' channels.
+  assert.deepEqual(batches, [8]);
+  assert.equal(prepared, 9);
+  assert.deepEqual(besideD1, [true]);
+});
+
 test('activation: 10 views and a click within 7 days of the first publish', async () => {
   const store = siteStore(db, { workspaceId: 'ws-active' });
   const site = await store.create('active');
