@@ -366,3 +366,56 @@ test('everyone on the team sees stats; anyone else gets not found', async ({
   const response = await page.goto(`${APP}/sites/${id}/stats`);
   expect(response?.status()).toBe(404);
 });
+
+test('days are in the creator’s own time zone, and the page says which (#689)', async ({
+  browser,
+  request,
+}) => {
+  // A device 14 hours ahead of UTC: its day changes at 10:00 UTC.
+  const zone = 'Pacific/Kiritimati';
+  const context = await browser.newContext({ timezoneId: zone });
+  const page = await context.newPage();
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'Far east page');
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(Date.now());
+  await loadStats(request, {
+    points: [
+      {
+        ...point(siteIdOf(id), 'view', 0),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  });
+
+  // Nobody tells the test server where the visitor is, so it starts in UTC
+  // and offers the device's own zone.
+  await page.goto(`${APP}/sites/${id}/stats?range=7`);
+  await expect(page.locator('[data-stats-zone]')).toHaveText(
+    'Days are in UTC.'
+  );
+  await page.locator('[data-stats-zone-switch] a').click();
+  await expect(page).toHaveURL(/tz=Pacific/);
+  await expect(page.locator('[data-stats-zone]')).toHaveText(
+    `Days are in your time zone, ${zone}.`
+  );
+  await expect(page.locator('[data-stats-zone-switch]')).toHaveCount(0);
+  await expect(
+    page.locator(`[data-stats-chart="day"] [data-bar="${today}"]`)
+  ).toHaveAttribute('data-views', '1');
+  await expect(
+    page.locator(`[data-stats-chart="day"] [data-published="${today}"]`)
+  ).toHaveCount(1);
+  await expectNoA11yViolations(page);
+
+  // The other ranges keep the zone; 12 months say they are in UTC.
+  await page.locator('[data-range="365"]').click();
+  await expect(page).toHaveURL(/range=365&tz=Pacific/);
+  await expect(page.locator('[data-stats-zone]')).toContainText('in UTC here');
+  await expect(page.locator('[data-stats-zone-switch]')).toHaveCount(0);
+  await context.close();
+});

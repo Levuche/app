@@ -661,13 +661,21 @@ button per screen.
 ## Stats (`/sites/[workspaceId]/stats`, #461)
 
 Everyone on the team (membership, the "traffic stats" row in ROLES.md),
-viewers included; the CSV too. Server-drawn, no client script.
+viewers included; the CSV too. Server-drawn; the only client script is
+`ZoneSwitch`.
 
 - `page.tsx` reads `?range` (7, 30, 90, 365; 30 when missing or wrong)
   and calls `siteStats` (`src/lib/page-stats-env.ts`: settings from the
   Worker env or `process.env`, the Cache API when there is one) and the
   versions for publish-day dots. 365 reads D1's `page_stats_daily`; the
   rest read Analytics Engine, falling back to D1 with `answer.history`.
+- Days are the person's own (#689): `requestZone` takes `?tz=`, else
+  Cloudflare's `cf.timezone`, else UTC, for the tab and Home's card. No
+  cookie. `report.zone` is the zone the numbers are really in (12 months and
+  the D1 fallback are UTC) and `daysIn` says so (`[data-stats-zone]`); mark
+  days with `report.zone`, never `slice(0, 10)`. `ZoneSwitch`
+  (`[data-stats-zone-switch]`) offers the device's zone when its clock
+  differs, and `statsHref` keeps a chosen one on the range links.
 - `stats-view.tsx`: range links (`[data-stats-range]`, `data-range`,
   `aria-current`), top numbers (`[data-stats-top] [data-stat=views|clicks|rate]`
   with `[data-value]`, `[data-change]` from `changeWords` in
