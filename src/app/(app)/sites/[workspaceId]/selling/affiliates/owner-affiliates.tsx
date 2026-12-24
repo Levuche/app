@@ -95,13 +95,16 @@ export function OwnerAffiliates({
 
   const form = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<AffiliateProgramView | null>(null);
-  // A new number each time it opens, so the form starts again.
+  // A new number each time it opens, so the form starts again: it's a new
+  // dialog then, so it opens once that one is on the page.
   const [opened, setOpened] = useState(0);
+  useEffect(() => {
+    if (opened) form.current?.showModal();
+  }, [opened]);
   const openForm = (program: AffiliateProgramView | null) => {
     programs.resetError();
     setEditing(program);
     setOpened((n) => n + 1);
-    form.current?.showModal();
   };
 
   const remove = useRef<HTMLDialogElement>(null);
