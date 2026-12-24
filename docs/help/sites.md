@@ -90,7 +90,7 @@ whether it's live at the top. On a phone, the bar at the bottom has **Home**,
   to do next. Beside the status, **Bought** or **Not bought yet** says
   whether the page is paid for, and opens **Payment** in Settings.
 - **Page**: change what's on your page, then publish. **Design** there has
-  your logo, look, colours, font and background ([Your brand](brand.md)).
+  your look, colours, font, background and logo ([Your brand](brand.md)).
 - **Settings**: things you set once or rarely, like how your link looks when
   it's shared, your policies, payment and your team. Earlier versions, the
   private link, search engines and taking your page down are under

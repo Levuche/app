@@ -104,8 +104,7 @@ many of your first steps are done. **See your steps** opens the full list on
 ## Change how your page looks
 
 Choose **Design** above your sections (**Sections** takes you back). You can
-set your logo and pick a look, light or dark, colours, a background, a font
-and a layout, and the preview changes as you pick. [Your brand](brand.md) goes through each one.
+pick a look, light or dark, colours, a background, a font and a layout, and the preview changes as you pick. [Your brand](brand.md) goes through each one.
 
 ## Use the same look on several sections
 

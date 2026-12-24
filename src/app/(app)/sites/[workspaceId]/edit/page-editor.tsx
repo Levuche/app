@@ -366,7 +366,7 @@ export function PageEditor({
   initialTab?: 'sections' | 'design';
   /** A page just made (#18): the Design tab asks for its look first. */
   firstLook?: boolean;
-  /** The page's logo (logo-field.tsx), first on the Design tab. */
+  /** The page's logo (logo-field.tsx), last on the Design tab. */
   logo?: ReactNode;
   /** The Help link to the design guide, on the Design tab. */
   designHelp?: ReactNode;
@@ -1987,7 +1987,6 @@ export function PageEditor({
                   </h2>
                   {designHelp}
                 </div>
-                {logo}
                 <StylePreview.Provider value={previewStyle('site')}>
                   <PageFonts.Provider value={pageFonts}>
                     <DesignPanel
@@ -2009,6 +2008,7 @@ export function PageEditor({
                     />
                   </PageFonts.Provider>
                 </StylePreview.Provider>
+                {logo}
               </section>
             ) : (
               <section

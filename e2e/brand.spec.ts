@@ -50,14 +50,12 @@ test('a creator sets their logo, look and background under Design, and Brand’s
   // Not a page just made, so nothing asks for its look.
   await expect(page.locator('[data-first-look]')).toHaveCount(0);
 
-  // No logo yet: the page shows the first letters of its name, as the
-  // bubble here does (#702), and the site's settings change it. The button
-  // is never switched off while Buildbase loads.
+  // No logo yet, and the words say visitors see the profile's photo, not
+  // this (#702). The site's settings change it, and the button is never
+  // switched off while Buildbase loads.
   const logo = page.getByRole('region', { name: 'Logo' });
   await expect(
-    logo.getByText(
-      'No logo yet. Your page shows the first letters of its name.'
-    )
+    logo.getByText('Visitors see the photo in your Profile section instead.')
   ).toBeVisible();
   await expect(logo.getByText('BN', { exact: true })).toBeVisible();
   await expect(logo.getByRole('button', { name: 'Add a logo' })).toBeEnabled();

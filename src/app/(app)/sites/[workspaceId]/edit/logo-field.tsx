@@ -3,10 +3,10 @@
 import { initials, SiteSettingButton } from '@/components/site-switcher';
 
 /**
- * The page's logo, first on the Design tab (#702, #865): the site's picture
+ * The page's logo, last on the Design tab (#702, #865): the site's picture
  * in Buildbase, changed in its own settings screen, so nothing of it is in
- * the draft. Without one the page shows the first letters of its name, as
- * the square here does.
+ * the draft. No page draws it: visitors see the Profile section's photo
+ * (`profile` in lib/sharing.ts), so the words say so.
  */
 export function LogoField({
   name,
@@ -44,8 +44,9 @@ export function LogoField({
         )}
         <p className="text-lv-text-2 text-app-small m-0 min-w-0 flex-1 basis-48">
           {logo
-            ? 'Your page’s picture, shown in its header and when it’s shared. A new one shows on your live page at once.'
-            : 'No logo yet. Your page shows the first letters of its name.'}
+            ? 'Stands for this page in your account. '
+            : 'No logo yet. It stands for this page in your account. '}
+          Visitors see the photo in your Profile section instead.
         </p>
         {!readOnly ? (
           <SiteSettingButton tab="general">

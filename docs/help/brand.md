@@ -1,14 +1,14 @@
 # Your brand
 
-Your brand is how your page looks: its logo, look, colours, background and
-font. Changes save as you go, and visitors see them once you
+Your brand is how your page looks: its look, colours, background, font and
+logo. Changes save as you go, and visitors see them once you
 [publish](publishing.md).
 
 ## Where to change it
 
-Open the page editor and choose **Design** above your sections. Your logo is
-at the top. Under it is a short list of groups, from **Look** to **Custom
-style**, each with a line on what is in it. **Look** is open; press another
+Open the page editor and choose **Design** above your sections. It is a short
+list of groups, from **Look** to **Custom style**, each with a line on what is
+in it, with your logo under them. **Look** is open; press another
 group to open it, and press it again to fold it away. The groups you leave
 open stay open on that device the next time. The preview beside them changes
 as you pick, and **Sections** takes you back.
@@ -16,14 +16,6 @@ as you pick, and **Sections** takes you back.
 A new page opens on Design first, as **Make it look like yours**. Nothing has
 to be picked there: the starting look stays until you change it. **Next: fill
 in your page** takes you on to your sections.
-
-## Your logo
-
-Your logo shows in your page's header and when your page is shared. Choose
-**Add a logo**, or **Change logo**: your page's settings open, where you
-upload a JPEG, PNG or WebP picture. Until you add one, your page shows the
-first letters of its name. A new logo doesn't wait for you to publish: it
-shows on your live page at once.
 
 ## Look
 
@@ -297,11 +289,19 @@ sections** opens the
 board in the preview, where you move each section and set its size on a
 phone, a tablet and a computer. It needs **Profile beside the rest**.
 
+## Your logo
+
+At the bottom of **Design**, your logo stands for the page in your account.
+Choose **Add a logo**, or **Change logo**: your page's settings open, where you
+upload a JPEG, PNG or WebP picture. Visitors don't see it. They see the photo
+in your **Profile** section, on your page and when it's shared, so change that
+one in the [editor](editing.md).
+
 ## If something goes wrong
 
 - **"Your last change didn't save. Check your connection."**: check that
   you're online, then make the change again.
-- **"You can look at your brand, but not change it."**: you're a viewer on
+- **"You can look at this page, but not change it."**: you're a viewer on
   this page. Ask an admin to make you an editor.
 - **"This picture is too big"** or **"couldn't be opened"**: use a JPEG, PNG
   or WebP picture under 5 MB.

@@ -1516,11 +1516,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
 
 - Brand is gone (#702, #865; owner's yes, 24 Dec 2026): everything it had is
   on the editor's Design tab, and `/sites/id/brand` redirects to
-  `/edit?tab=design` (`?start=1` kept). The logo comes first there
+  `/edit?tab=design` (`?start=1` kept). The logo comes last there
   (`edit/logo-field.tsx`, `[data-design-logo]`: the site's Buildbase picture,
-  `site.image`, changed through `SiteSettingButton tab="general"`, live at
-  once and never in the draft; with none, the bubble shows `initials(name)`
-  and the words say "the first letters of its name", as the page does). The
+  `site.image`, changed through `SiteSettingButton tab="general"`, never in
+  the draft). No page draws it: visitors see the Profile section's photo, or
+  the initials of its name (`profile` in `lib/sharing.ts`), so its words say
+  that and never promise it on the page, as the Brand screen's did. The
   tab's own Help is `GuideLink brand` (`docs/help/brand.md`, "Your brand"),
   which holds every Design choice in detail; the editing guide only points
   there, so a new Design choice is written up in brand.md and the editing
