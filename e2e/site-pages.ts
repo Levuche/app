@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import { d1 } from './database';
 
 // Several pages on one site (#22), as the specs use them: the strip of pages
 // above the editor, adding one, and what can be done with the one that's
@@ -45,4 +47,22 @@ export async function option(page: Page, name: string, item: string) {
     .getByRole('button', { name: `Options for ${name}` })
     .click();
   await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** Adds pages in the database, with a heading on each, shown in the menu. */
+export function seedPages(workspaceId: string, titles: string[]) {
+  d1(
+    titles
+      .map((title, at) => {
+        const id = randomUUID();
+        const props = JSON.stringify({ title }).replaceAll("'", "''");
+        return `INSERT INTO pages (id, site_id, path, title, position)
+            SELECT '${id}', id, '${title.toLowerCase().replaceAll(' ', '-')}',
+              '${title}', ${at + 1} FROM sites
+            WHERE workspace_id = '${workspaceId}';
+          INSERT INTO blocks (id, page_id, type, props, position)
+            VALUES ('${randomUUID()}', '${id}', 'section-heading', '${props}', 0);`;
+      })
+      .join('\n')
+  );
 }

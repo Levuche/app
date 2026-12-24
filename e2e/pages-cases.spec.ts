@@ -7,7 +7,6 @@ import {
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { signedEvent } from './billing-event';
-import { d1 } from './database';
 import { expectCleanLayout } from './layout';
 import {
   APP,
@@ -20,7 +19,14 @@ import {
   SITES,
   teamPage,
 } from './live-page';
-import { addPage, card, option, pictures, strip } from './site-pages';
+import {
+  addPage,
+  card,
+  option,
+  pictures,
+  seedPages,
+  strip,
+} from './site-pages';
 
 // Every way a site goes from one page to several (#6), and back: what it
 // costs in each order, what a refund takes away, who may buy, the most
@@ -123,25 +129,6 @@ async function refund(
   });
   expect(answer.status()).toBe(200);
   return ((await answer.json()) as { outcome: string }).outcome;
-}
-
-/** Adds pages in the database, with a heading on each, shown in the menu. */
-function seedPages(workspaceId: string, titles: string[]) {
-  d1(
-    titles
-      .map((title, at) => {
-        const id = randomUUID();
-        const props = JSON.stringify({ title }).replaceAll("'", "''");
-        return `INSERT INTO pages (id, site_id, path, title, position)
-            SELECT '${id}', id, '${title.toLowerCase().replaceAll(' ', '-')}',
-              '${title}', ${at + 1} FROM sites
-            WHERE workspace_id = '${workspaceId}';
-          INSERT INTO blocks (id, page_id, type, props, position)
-            VALUES ('${randomUUID()}', '${id}', 'section-heading', '${props}', 0);`;
-      })
-
-      .join('\n')
-  );
 }
 
 test('$9 first, then more pages: $20 is all that’s asked, once', async ({
@@ -518,6 +505,100 @@ test('a site holds ten pages, however the last one gets there', async ({
     '/page-2-copy': 200,
     '/about': 404,
   });
+});
+
+test('a short link opens one of the pages, and a policy has the menu too', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Links and rules');
+  await holds(request, id, 'pages', true);
+  seedPages(id, ['Shop', 'About']);
+
+  // A policy is a page of its own, so it can't take a page's address.
+  await page.goto(`${APP}/sites/${id}/settings?open=policies#policies`);
+  const add = page.getByRole('form', { name: 'Add another page', exact: true });
+  await add.getByLabel('Title').fill('House rules');
+  await add.getByRole('button', { name: 'Write one here' }).click();
+  const policy = page.getByRole('form', { name: 'Your policy' });
+  await expect(policy.getByLabel('Address')).toHaveValue('house-rules');
+  await policy
+    .getByLabel('Text', { exact: true })
+    .fill('## Our rules\nBe kind to each other.');
+  await policy.getByLabel('Address').fill('shop');
+  await policy.getByRole('button', { name: 'Save draft' }).click();
+  await expect(policy.locator('[data-policy-error="slug"]')).toBeVisible();
+  await policy.getByLabel('Address').fill('house-rules');
+  await policy.getByRole('button', { name: 'Publish this version' }).click();
+  await page
+    .getByRole('dialog', { name: 'Publish version 1?' })
+    .getByRole('button', { name: 'Publish version 1' })
+    .click();
+  await expect(page).toHaveURL(/\?done=published$/);
+
+  await page.goto(`${APP}/sites/${id}/settings?open=links`);
+  const form = page.getByRole('form', { name: 'New short link' });
+  await form.getByLabel('Name').fill('our-shop');
+  await form.getByLabel('Goes to').fill(`https://${handle}.levuche.page/shop`);
+  await form.getByRole('button', { name: 'Make short link' }).click();
+  await expect(form.getByRole('status')).toHaveText(/^Made \/go\/our-shop\./);
+  await publish(page, id, 2);
+
+  const went = await request.get(`${SITES}/${handle}/go/our-shop`, {
+    maxRedirects: 0,
+  });
+  expect(went.status()).toBe(302);
+  expect(new URL(went.headers().location).pathname).toBe('/shop');
+
+  await page.goto(`${SITES}/${handle}/house-rules`);
+  await expect(page.getByText('Be kind to each other.')).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Pages' });
+  await expect(nav.getByRole('link', { name: 'Shop' })).toHaveAttribute(
+    'href',
+    new RegExp(`/${handle}/shop$`)
+  );
+  // It's none of the menu's pages, so none is marked as the open one.
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});
+
+test('discarding changes brings a removed page back, and drops a new one', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Changed my mind');
+  await holds(request, id, 'pages', true);
+  seedPages(id, ['Shop', 'About']);
+  await publish(page, id, 2);
+
+  await openEditor(page, id);
+  await card(page, 'Shop').click();
+  await expect(card(page, 'Shop')).toHaveAttribute('aria-current', 'page');
+  await option(page, 'Shop', 'Remove page');
+  await expect(page.locator('[data-removed-pages]')).toContainText('Shop');
+  await addPage(page, 'Something else', 'Later');
+
+  await openPublish(page, id);
+  await page.locator('[data-discard-changes] > button').click();
+  await page
+    .getByRole('dialog', { name: 'Discard your changes?' })
+    .getByRole('button', { name: 'Discard changes' })
+    .click();
+  await expect(said(page)).toHaveText(
+    'Your changes are discarded. Your draft is the live version again.'
+  );
+  await openEditor(page, id);
+  await expect(strip(page).getByRole('link')).toHaveText([
+    /^Home/,
+    /^Shop/,
+    /^About/,
+  ]);
+  await expect(page.locator('[data-removed-pages]')).toHaveCount(0);
+  await visitorsGet(request, handle, { '/shop': 200, '/later': 404 });
 });
 
 const NAMES = ['Shop', 'Classes', 'Free recipes', 'About me', 'Press'];
