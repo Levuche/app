@@ -12,6 +12,7 @@ import { siteStore } from '../db.ts';
 import {
   joinProgramPath,
   keepOwnerPrograms,
+  livePageOfProgram,
   openProgramsOf,
   ownerProgramsFrom,
   pagesOfPrograms,
@@ -86,14 +87,21 @@ test('a program names its page only while the page is live', async () => {
   // Again, as each look at the links does.
   await keepOwnerPrograms(db, site.id, [kept]);
   assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'not live yet');
+  assert.equal(await livePageOfProgram(db, ID), null, 'not live yet');
 
   assert.equal(await store.publish(site.id, 'user-1', null), 1);
   assert.deepEqual(
     [...(await pagesOfPrograms(db, [ID, ID, 'f'.repeat(24), "x' OR 1=1"]))],
     [[ID, { handle: 'fan-page' }]]
   );
+  // Its page to join takes the live version's look.
+  const live = await livePageOfProgram(db, ID);
+  assert.equal(live?.handle, 'fan-page');
+  assert.ok(Array.isArray(JSON.parse(live?.snapshot ?? '{}').pages));
+  assert.equal(await livePageOfProgram(db, "x' OR 1=1"), null);
   await store.setOffline(site.id, true);
   assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'offline');
+  assert.equal(await livePageOfProgram(db, ID), null, 'offline');
   assert.equal((await pagesOfPrograms(db, [])).size, 0);
 });
 

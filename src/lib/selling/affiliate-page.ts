@@ -128,3 +128,98 @@ export function publicProgramFrom(
       : [],
   };
 }
+
+/**
+ * One program from Buildbase's public answer: null when it isn't open to
+ * everyone; throws when it can't be read. `init` is how the caller fetches
+ * (its timeout, and a Worker's cache rules).
+ */
+export async function readPublicProgram(
+  { server, orgId }: { server: string; orgId: string },
+  id: string,
+  init: RequestInit
+): Promise<PublicProgram | null> {
+  const answer = await fetch(
+    `${server}/api/v1/guest/${encodeURIComponent(orgId)}/affiliate-programs/${id}`,
+    { headers: { accept: 'application/json' }, ...init }
+  );
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw new Error(`status ${answer.status}`);
+  return publicProgramFrom(await answer.json(), id);
+}
+
+/** A fan's own row in one program, as their page to join shows it. */
+export interface FanRow {
+  /** Upper case, as Buildbase gave it. */
+  code: string;
+  status: 'pending' | 'active' | 'paused' | 'banned';
+  /** By currency, in its smallest unit: held, ready to pay, and paid. */
+  totals: { currency: string; held: number; ready: number; paid: number }[];
+}
+
+const FAN_STATUS: readonly string[] = ['pending', 'active', 'paused', 'banned'];
+
+/**
+ * The signed-in person's row for `programId` in Buildbase's list of theirs
+ * (`GET /me/affiliates`), or null when they haven't joined it.
+ */
+export function fanRowFrom(answer: unknown, programId: string): FanRow | null {
+  const docs =
+    isRecord(answer) && Array.isArray(answer.docs) ? answer.docs : [];
+  const row = docs.find(
+    (one) => isRecord(one) && one.programId === programId
+  ) as Record<string, unknown> | undefined;
+  if (
+    !row ||
+    typeof row.code !== 'string' ||
+    !/^[\w-]{3,32}$/.test(row.code) ||
+    !FAN_STATUS.includes(row.status as string)
+  )
+    return null;
+  return {
+    code: row.code,
+    status: row.status as FanRow['status'],
+    totals: (Array.isArray(row.totals) ? row.totals : []).flatMap((one) =>
+      isRecord(one) &&
+      typeof one.currency === 'string' &&
+      /^[a-z]{3}$/i.test(one.currency) &&
+      whole(one.pending) &&
+      whole(one.approved) &&
+      whole(one.paid)
+        ? [
+            {
+              currency: one.currency,
+              held: one.pending,
+              ready: one.approved,
+              paid: one.paid,
+            },
+          ]
+        : []
+    ),
+  };
+}
+
+/** What stopped someone joining, in words of ours (FAN_AFFILIATE_WORDS). */
+export type JoinRefusal = 'own' | 'code' | 'taken' | 'closed' | 'failed';
+
+/** Why Buildbase refused a join, from the SDK's error (`problems`). */
+export function joinRefusalFrom(error: unknown): JoinRefusal {
+  const { status, problems } = (error ?? {}) as Record<string, unknown>;
+  if (status === 404) return 'closed';
+  for (const one of Array.isArray(problems) ? problems : []) {
+    if (!isRecord(one)) continue;
+    if (one.code === 'affiliate_is_seller') return 'own';
+    if (one.path === 'code')
+      return one.code === 'invalid_code' ? 'code' : 'taken';
+  }
+  return 'failed';
+}
+
+/** Whether Buildbase's list of a person's invitations has one to answer here. */
+export const invitedTo = (answer: unknown, programId: string): boolean =>
+  isRecord(answer) &&
+  Array.isArray(answer.docs) &&
+  answer.docs.some(
+    (one) =>
+      isRecord(one) && one.programId === programId && one.status === 'pending'
+  );

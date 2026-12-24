@@ -33,7 +33,8 @@ const oneOf = (ways: readonly string[]) =>
 /**
  * A page's own affiliate program at `/affiliates` on the creator's address
  * (app#1018), in the page's look: what each open program pays, when it's
- * paid, who may join, and Join, which leads to Levuche's app to sign in.
+ * paid, who may join, and Join, which leads to its page to join in the same
+ * look (src/app/affiliates/join), where people sign in with their email.
  * With `programs` null, Buildbase couldn't be asked and it says so.
  */
 export function ProgramView({
@@ -93,12 +94,24 @@ export function ProgramView({
               {programs ? (
                 <>
                   {programs.map((program) => (
-                    <Program
+                    <ProgramCard
                       key={program.id}
                       program={program}
                       named={several}
-                      joinHref={joinHref(program.id)}
-                    />
+                    >
+                      <div className="flex flex-col items-start gap-2">
+                        <SiteLinkButton
+                          href={joinHref(program.id)}
+                          newTab={false}
+                          data-program-join=""
+                        >
+                          {WORDS.join}
+                        </SiteLinkButton>
+                        <SiteText muted className="text-sm">
+                          {WORDS.account}
+                        </SiteText>
+                      </div>
+                    </ProgramCard>
                   ))}
                   <div className="flex flex-col gap-2">
                     <SiteText muted className="text-sm">
@@ -127,15 +140,16 @@ export function ProgramView({
   );
 }
 
-function Program({
+/** What one program pays and when, with what the reader can do under it. */
+export function ProgramCard({
   program,
-  named,
-  joinHref,
+  named = false,
+  children,
 }: {
   program: PublicProgram;
   /** More than one is open, so each says its name. */
-  named: boolean;
-  joinHref: string;
+  named?: boolean;
+  children?: ReactNode;
 }) {
   const lines = [
     ...(program.rises ? [WORDS.rises] : []),
@@ -172,14 +186,7 @@ function Program({
         ))}
         <li>{FAN_AFFILIATE_WORDS.say}</li>
       </ul>
-      <div className="flex flex-col items-start gap-2">
-        <SiteLinkButton href={joinHref} newTab={false} data-program-join="">
-          {WORDS.join}
-        </SiteLinkButton>
-        <SiteText muted className="text-sm">
-          {WORDS.account}
-        </SiteText>
-      </div>
+      {children}
     </section>
   );
 }

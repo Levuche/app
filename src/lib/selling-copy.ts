@@ -2271,7 +2271,6 @@ export const STAFF_SELLING_WORDS = {
  */
 export const FAN_AFFILIATE_WORDS = {
   title: 'Share a page and earn',
-  intro: 'Share this page. When someone buys through your link, you earn:',
   closed:
     'This link isn’t open right now. Ask the person who sent it for a new one.',
   /** Agreed to once for each program, before the Join button shows. */
@@ -2281,13 +2280,53 @@ export const FAN_AFFILIATE_WORDS = {
     summary: 'Read the terms',
     version: (version: string) => `Version ${version}`,
     box: 'I’m 18 or older and I agree to the terms for sharing a creator’s page.',
-    button: 'Agree and continue',
     outcome: {
       'not-ticked': 'Tick the box to agree.',
       changed:
         'The terms changed while you were reading. Please read them again.',
       failed: 'That didn’t save. Please try again.',
     },
+  },
+  /** On its page to join, in the creator's look (app#1018). */
+  join: {
+    signIn: 'Join with your email',
+    signingIn: 'Opening…',
+    how: 'You sign in by email, with no password. It’s free.',
+    as: (email: string) => `You’re signed in as ${email}.`,
+    other: 'Use another email',
+    guest: 'Add your email to your Levuche page first, then come back to join.',
+    invited: 'The page’s owner invited you to share this page and earn.',
+    button: 'Join the program',
+    agree: 'Agree and join',
+    busy: 'Joining…',
+    code: 'Choose your own code (optional)',
+    codeHint:
+      '3 to 32 letters, numbers, - or _. It goes at the end of your link.',
+    refused: {
+      own: 'You help run this page, so you can’t join its program.',
+      code: 'A code is 3 to 32 letters, numbers, - or _.',
+      taken: 'Someone else has that code. Try another one.',
+      closed: 'This program just closed, so you can’t join it.',
+      failed: 'That didn’t work. Please try again.',
+    },
+  },
+  joined: {
+    title: (name: string) => `You share ${name}`,
+    pending:
+      'You asked to join. The page’s owner says yes to each person, so come back here to see their answer and get your link.',
+    paused: 'The page’s owner paused you, so new sales don’t earn right now.',
+    banned: 'You’re no longer in this program, so new sales don’t earn.',
+    link: 'Your link',
+    linkHint:
+      'When someone opens it and buys in the same visit, you earn. Come back to this page any time to see it.',
+    copy: 'Copy your link',
+    copied: 'Copied.',
+    byHand: 'Select the link to copy it.',
+    earned: 'What you’ve earned',
+    none: 'Nothing yet. Your first sale shows here.',
+    held: 'Held',
+    ready: 'Ready to pay',
+    paid: 'Paid',
   },
   paid: 'How you’re paid',
   /** The rule on saying so, on its own. */
@@ -2325,7 +2364,7 @@ export const PROGRAM_PAGE_WORDS = {
   open: 'You can share as soon as you join.',
   who: 'You need to be 18 or older, and you don’t earn on what you buy yourself.',
   join: 'Join the program',
-  account: 'You sign in to Levuche to join. It’s free.',
+  account: 'You join with your email. It’s free.',
   terms: 'Read the terms',
   termsTitle: 'Terms for sharing this page',
   version: (version: string) => `Version ${version}`,

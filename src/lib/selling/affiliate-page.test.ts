@@ -2,7 +2,14 @@
 // Buildbase's public answer. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { programPageOpen, publicProgramFrom } from './affiliate-page.ts';
+import {
+  fanRowFrom,
+  invitedTo,
+  joinRefusalFrom,
+  programPageOpen,
+  publicProgramFrom,
+  readPublicProgram,
+} from './affiliate-page.ts';
 
 const ID = 'a'.repeat(24);
 const row = (over: Record<string, unknown> = {}) => ({
@@ -101,4 +108,75 @@ test('programs show only once fans can agree to the terms and join', () => {
     programPageOpen({ ...skip, BUILDBASE_ENVIRONMENT: 'dev' }, now),
     'skipped'
   );
+});
+
+test('a fan sees only their own row in this program', () => {
+  const mine = (over: Record<string, unknown> = {}) => ({
+    programId: ID,
+    code: 'MAYA_1',
+    status: 'active',
+    totals: [{ currency: 'usd', pending: 100, approved: 50, paid: 0 }],
+    ...over,
+  });
+  assert.deepEqual(
+    fanRowFrom({ docs: [mine({ programId: 'b'.repeat(24) }), mine()] }, ID),
+    {
+      code: 'MAYA_1',
+      status: 'active',
+      totals: [{ currency: 'usd', held: 100, ready: 50, paid: 0 }],
+    }
+  );
+  assert.deepEqual(
+    fanRowFrom({ docs: [mine({ totals: [{ currency: 'usd' }] })] }, ID)?.totals,
+    [],
+    'money it can’t read is left out'
+  );
+  for (const answer of [
+    null,
+    { docs: [] },
+    { docs: [mine({ programId: 'b'.repeat(24) })] },
+    { docs: [mine({ status: 'odd' })] },
+    { docs: [mine({ code: '"><script>' })] },
+  ])
+    assert.equal(fanRowFrom(answer, ID), null);
+});
+
+test('a refused join says why in our own words', () => {
+  const why = (code: string, path = 'affiliate') =>
+    joinRefusalFrom({ status: 422, problems: [{ path, code }] });
+  assert.equal(why('affiliate_is_seller'), 'own');
+  assert.equal(why('invalid_code', 'code'), 'code');
+  assert.equal(why('code_taken', 'code'), 'taken');
+  assert.equal(joinRefusalFrom({ status: 404 }), 'closed');
+  assert.equal(joinRefusalFrom(new Error('timeout')), 'failed');
+  assert.equal(joinRefusalFrom(undefined), 'failed');
+});
+
+test('an invitation counts only for its program, and only unanswered', () => {
+  const one = { programId: ID, status: 'pending' };
+  assert.equal(invitedTo({ docs: [one] }, ID), true);
+  assert.equal(
+    invitedTo({ docs: [{ ...one, status: 'declined' }] }, ID),
+    false
+  );
+  assert.equal(invitedTo({ docs: [one] }, 'b'.repeat(24)), false);
+  assert.equal(invitedTo(null, ID), false);
+});
+
+test('the public read: gone is null, and no answer throws', async (t) => {
+  const key = { server: 'https://api.example', orgId: 'org-dev' };
+  let status = 200;
+  const asked: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify(row()), { status });
+  });
+  assert.equal((await readPublicProgram(key, ID, {}))?.id, ID);
+  assert.deepEqual(asked, [
+    `https://api.example/api/v1/guest/org-dev/affiliate-programs/${ID}`,
+  ]);
+  status = 404;
+  assert.equal(await readPublicProgram(key, ID, {}), null);
+  status = 503;
+  await assert.rejects(readPublicProgram(key, ID, {}), /503/);
 });
