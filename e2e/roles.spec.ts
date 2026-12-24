@@ -101,11 +101,17 @@ test('each role sees and may do what the matrix says, on one page', async ({
     const want = EXPECTED[role];
     await test.step(role, async () => {
       await signInAs(page, people[role]);
-      // Brand: the same notice as Settings for a viewer.
+      // Design, at Brand's old address: only someone who changes the page
+      // may pick a look or change the logo.
       await page.goto(`/sites/${id}/brand`);
-      await expect(page.locator('[data-read-only-notice]'), role).toHaveCount(
-        want.edits ? 0 : 1
+      await expect(page).toHaveURL(/\/edit\?tab=design$/);
+      await expect(page.locator('[data-look="night"] input'), role).toBeEnabled(
+        { enabled: want.edits }
       );
+      await expect(
+        page.locator('[data-design-logo] [data-site-setting]'),
+        role
+      ).toHaveCount(want.edits ? 1 : 0);
       // The editor: Publish for those who change the page, the read-only
       // words for everyone else (#436).
       await page.goto(`/sites/${id}/edit`);

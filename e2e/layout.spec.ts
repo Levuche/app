@@ -97,7 +97,7 @@ test.describe('layout', () => {
       `${APP}/agents`,
       site,
       `${site}/edit`,
-      `${site}/brand`,
+      `${site}/edit?tab=design`,
       `${site}/stats`,
       `${site}/answers`,
       `${site}/settings`,
@@ -217,8 +217,8 @@ test.describe('layout', () => {
       );
     await page.getByLabel('Address').fill(handle);
     await page.getByRole('button', { name: 'Make the page' }).click();
-    await expect(page).toHaveURL(/\/brand\?start=1$/);
-    const site = page.url().replace(/\/brand\?start=1$/, '');
+    await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
+    const site = page.url().replace(/\/edit\?tab=design&start=1$/, '');
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(site);
@@ -255,7 +255,7 @@ test.describe('layout', () => {
     await page.getByLabel('Page name').fill('Side menu check');
     await page.getByLabel('Address').fill(newHandle());
     await page.getByRole('button', { name: 'Make the page' }).click();
-    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${APP}/`);
     const menu = page.locator('[data-side-menu]');
@@ -387,7 +387,7 @@ async function sharedShowcase(page: Page) {
   await page.getByLabel('Page name').fill(`Removed ${handle}`);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
   await page.goto(`${APP}/staff/showcases`);
   const make = page.locator('[data-make-showcase]');
   if ((await make.getAttribute('open')) === null)
@@ -422,7 +422,7 @@ async function permanentShowcase(page: Page) {
   await page.getByLabel('Page name').fill(`Example ${handle}`);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
   await page.goto(`${APP}/staff/showcases`);
   const make = page.locator('[data-make-showcase]');
   if ((await make.getAttribute('open')) === null)

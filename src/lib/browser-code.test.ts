@@ -88,11 +88,8 @@ test('no browser code reaches the kept files’ store and its font reader', () =
       assert.equal(wayTo(file, target)?.join(' → '), undefined);
 });
 
-test('the editor, Brand and Settings load the rich text editor on its own', () => {
-  for (const file of [
-    'sites/[workspaceId]/edit/page-editor.tsx',
-    'sites/[workspaceId]/brand/brand-screen.tsx',
-  ])
+test('the editor and Settings load the rich text editor on its own', () => {
+  for (const file of ['sites/[workspaceId]/edit/page-editor.tsx'])
     assert.equal(
       wayTo(inApp(file), 'settings/rich-text.tsx')?.join(' → '),
       undefined

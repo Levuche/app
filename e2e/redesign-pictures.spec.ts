@@ -115,11 +115,11 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     await page.getByLabel('Page name').fill(name);
     await page.getByLabel('Address').fill(handle);
     await page.getByRole('button', { name: 'Make the page' }).click();
-    await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+    await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
     return page
       .url()
       .split('/sites/')[1]
-      .replace(/\/brand\?start=1$/, '');
+      .replace(/\/edit\?tab=design&start=1$/, '');
   };
   const handle = `t-${randomUUID().slice(0, 8)}`;
   const id = await makePage('Corner Bakery', handle);
@@ -131,7 +131,7 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     ['new-page', '/new'],
     ['home', `/sites/${id}`],
     ['edit', `/sites/${id}/edit`],
-    ['brand', `/sites/${id}/brand`],
+    ['design', `/sites/${id}/edit?tab=design`],
     ['stats', `/sites/${id}/stats`],
     ['answers', `/sites/${id}/answers`],
     ['publish', `/sites/${id}/publish`],
@@ -286,7 +286,7 @@ test('pictures of the team’s tables for the redesign', async ({
     await page.getByLabel('Page name').fill(`Maya makes ${handle}`);
     await page.getByLabel('Address').fill(handle);
     await page.getByRole('button', { name: 'Make the page' }).click();
-    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
     await page.goto('/staff/showcases');
     const make = page.locator('[data-make-showcase]');
     if ((await make.getAttribute('open')) === null)

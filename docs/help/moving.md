@@ -13,7 +13,7 @@ few minutes to copy over.
 4. Copy each link's address from your old page and paste it into Levuche.
    Check it opens the real site. Some tools give you their own address that
    sends people on, and it may stop working when you close your account.
-5. Pick a look and colours on the [Brand](brand.md) tab.
+5. Pick a look and colours under [Design](brand.md) in the editor.
 
 An AI app can do the copying for you: [connect it](ai-agents.md), then give it
 your old page's address and ask it to add the same links to your draft.

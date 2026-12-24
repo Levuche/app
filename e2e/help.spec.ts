@@ -230,9 +230,9 @@ test.describe('from the app', () => {
     await page.getByLabel('Page name').fill('Help test');
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
     await page.getByRole('button', { name: 'Make the page' }).click();
-    // A new page opens on its brand step (#18).
-    await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-    const overview = page.url().replace(/\/brand\?start=1$/, '');
+    // A new page opens on its design (#18).
+    await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+    const overview = page.url().replace(/\/edit\?tab=design&start=1$/, '');
     await page.goto(overview);
     await expect(
       page.getByRole('link', { name: 'Help: Your pages' })
@@ -243,7 +243,7 @@ test.describe('from the app', () => {
       page.getByRole('link', { name: 'Help: Editing your page' })
     ).toHaveAttribute('href', '/help/editing');
 
-    await page.goto(`${overview}/brand`);
+    await page.goto(`${overview}/edit?tab=design`);
     await expect(
       page.getByRole('link', { name: 'Help: Your brand' })
     ).toHaveAttribute('href', '/help/brand');

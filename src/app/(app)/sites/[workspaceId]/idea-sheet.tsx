@@ -82,15 +82,15 @@ export function IdeaSheet({
           <p className="m-0 font-semibold">{doneWords(done)}</p>
           <p className="text-lv-text-2 m-0">
             {done.how === 'look'
-              ? 'Change it any time on the Brand tab.'
+              ? 'Change it any time in the editor, under Design.'
               : 'Its words, links and pictures are made up: change them to your own on the Page tab.'}{' '}
             Visitors see nothing new until you publish.
           </p>
           <Link
-            href={`/sites/${workspaceId}/${done.how === 'look' ? 'brand' : 'edit'}`}
+            href={`/sites/${workspaceId}/edit${done.how === 'look' ? '?tab=design' : ''}`}
             className={buttonClasses('primary', 'self-start')}
           >
-            {done.how === 'look' ? 'Open the Brand tab' : 'Open the Page tab'}
+            {done.how === 'look' ? 'Open Design' : 'Open the Page tab'}
           </Link>
         </div>
       ) : asking ? (

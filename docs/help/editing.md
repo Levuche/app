@@ -28,7 +28,7 @@ many of your first steps are done. **See your steps** opens the full list on
   shows), **Style** (its colours, size, corners, how it lines up and its
   shadow) and **More** (words for screen readers, how links open,
   **Hide on** to hide it on some screens, and **Custom style (advanced)**
-  for your own CSS on that section: see Brand and design). The tabs stay at the top while
+  for your own CSS on that section: see [Your brand](brand.md#custom-style)). The tabs stay at the top while
   you scroll a long one.
 - Choices show every option at once: tap one, or **Auto** to leave it to
   the section. A colour has a swatch: tap it for your page's own colours,
@@ -103,10 +103,8 @@ many of your first steps are done. **See your steps** opens the full list on
 
 ## Change how your page looks
 
-Choose **Design** above your sections (**Sections** takes you back), or
-the **Brand** tab, which has the same choices and your logo. You can pick a
-look, light or dark, colours, a background, a font and a layout, and the
-preview changes as you pick. [Your brand](brand.md) goes through each one.
+Choose **Design** above your sections (**Sections** takes you back). You can
+pick a look, light or dark, colours, a background, a font and a layout, and the preview changes as you pick. [Your brand](brand.md) goes through each one.
 
 ## Use the same look on several sections
 
