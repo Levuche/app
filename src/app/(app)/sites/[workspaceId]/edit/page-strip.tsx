@@ -129,7 +129,7 @@ export function PageStrip({
     startBusy(async () => {
       setFailed('');
       const done = await change.catch(() => ({
-        error: 'That didn’t save. Check your connection and try again.',
+        error: 'That didn’t work. Reload the page and try again.',
       }));
       if ('error' in done) {
         setFailed(done.error);
@@ -260,7 +260,7 @@ export function PageStrip({
       className="font-app flex flex-col gap-2"
     >
       <div className="flex items-center gap-2">
-        <nav aria-label="Pages on your site" className="min-w-0 flex-1">
+        <nav aria-label="Pages on your site" className="min-w-0">
           <ul className="m-0 flex list-none gap-2 overflow-x-auto p-1">
             {shown.map((page) => {
               const state = pageState(page);
@@ -394,7 +394,9 @@ export function PageStrip({
           onClose={() => setFailed('')}
         >
           <SettingsForm
-            key={`settings-${opened}-${open.id}`}
+            // Starts again when the page itself changes under it, so it never
+            // saves back what it showed before.
+            key={`settings-${opened}-${open.id}-${open.path}-${open.hidden}`}
             page={open}
             address={address}
             taken={taken.filter((path) => path !== open.path)}

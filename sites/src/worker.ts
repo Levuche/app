@@ -11,6 +11,7 @@ import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
 import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
 import { appPerDay } from '../../src/lib/selling/buyer-emails';
+import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
@@ -81,6 +82,11 @@ async function nightly(env: SitesEnv) {
       ...(await runServiceNight(env)),
     })
   );
+  // Used links and ended sign-ins of buyers (#381) that no longer matter.
+  const cleared = await clearBuyerAccess(env.DB).catch((error: unknown) => ({
+    failed: error instanceof Error ? error.name : 'unknown',
+  }));
+  console.log(JSON.stringify({ message: 'Buyer sign-ins', ...cleared }));
 }
 
 /**

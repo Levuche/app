@@ -366,8 +366,7 @@ export function SearchSetting({
       <p data-search-state className="m-0">
         {hideFromSearch
           ? 'Hidden: your page asks search engines not to list it. People with the link can still open it.'
-          : 'Search engines like Google can list your page.'}{' '}
-        This changes your live page straight away.
+          : 'Search engines like Google can list your page.'}
       </p>
       {editable ? (
         <div className="flex flex-wrap items-center gap-3">

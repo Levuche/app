@@ -10,6 +10,7 @@ import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { InvitationsWaiting } from '@/components/invitations-waiting';
+import { paidWords, paymentHref } from '@/lib/billing';
 import { billingHold } from '@/lib/billing-events';
 import { bannerToneClasses, chipToneClasses } from '@/lib/app-ui';
 import { buttonClasses } from '@/lib/button';
@@ -118,10 +119,8 @@ const badge =
  * editors, a few example pages to borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, isOwner, can, allows, paid, ownerName } = await getSite(
-    (await params).workspaceId,
-    true
-  );
+  const { site, role, isOwner, can, allows, paid, paidKnown, ownerName } =
+    await getSite((await params).workspaceId, true);
   const done = (await searchParams)?.done;
   // Now and then, pages deleted long enough ago go for good (#26).
   after(purgeOldSites);
@@ -289,6 +288,18 @@ export default async function SitePage({ params, searchParams }: Props) {
                 >
                   Changes not live yet
                 </span>
+              ) : null}
+              {/* Whether the page is bought (#699), in Settings' words, and
+                  the way to Payment there. Said only when Buildbase
+                  answered: no answer isn't "Not bought yet". */}
+              {paidKnown && allows('seeBought') ? (
+                <Link
+                  href={paymentHref(workspaceId)}
+                  data-paid={paid ? 'yes' : 'no'}
+                  className="text-lv-link text-app-small font-semibold underline-offset-4 hover:underline"
+                >
+                  {paidWords(paid)}
+                </Link>
               ) : null}
             </p>
             {site.liveVersion !== null && site.livePublishedAt ? (

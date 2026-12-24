@@ -30,7 +30,6 @@ import {
   LogoTile,
   MapCard,
   MembershipCard,
-  MessageCard,
   NewsletterBand,
   QrCode,
   QuoteBlock,
@@ -75,6 +74,7 @@ import {
   customStyleSheet,
 } from '@levuche/ui';
 import type { PageBlock } from '@/components/creator-page';
+import { MessageCard } from '@/components/message-card';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import {
   isSellingBlock,
@@ -793,7 +793,11 @@ export function pageBlocks(
               drawn,
               playsInOverlay(block.type, block.props)
             )
-          : anchors && !(typeof block.props.id === 'string' && block.props.id)
+          : (anchors &&
+                !(typeof block.props.id === 'string' && block.props.id)) ||
+              // The form just sent: its own address comes back here
+              // (formAction), whatever name its creator gave it.
+              (isPostingBlock(block.type) && forms?.state?.blockId === block.id)
             ? anchored(block.id, drawn)
             : drawn,
       },

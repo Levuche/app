@@ -24,6 +24,7 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                                                                                                                                                              |
 | `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`                                                                                                                                                      |
 | `affiliate-page.ts`                   | `/affiliates` and `/affiliates/terms` (app#1018): `servePrograms`, `serveFanTerms`; pure reads and the switch in `src/lib/selling/affiliate-page.ts`. `render.tsx` may not import a path with "selling" in it (`selling-copy.test.ts`), so its words come through `program-view.tsx` |
+| `account.ts`                          | `/access` and `/account` (#381): `serveAccount`; links, cookies and the switch in `src/lib/selling/buyer-access.ts`, the answers read in `buyer-account.ts`, words through `page-account-view.tsx`                                                                                   |
 | `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                                                                                                                                                         |
 | `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                                                                                                                                                                       |
 | `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                                                                                                                                                         |
@@ -1257,6 +1258,11 @@ things watch for that:
   opens the same copy (`ownCopyOf`, by the person's own Buildbase id). Build
   any new link to it with `quickCopyHref` (`src/lib/quick-copy.ts`), which
   keeps only `utm_*` and `ref`.
+- A copy leaves out the example's own "Make yours" band (#1107): any section
+  that links to `/new` or `/like/` on the app, found by its link
+  (`withoutMakeYours`, `src/lib/make-yours.ts`), so no showcase needs
+  marking. A list loses only the items that lead there. A band that links
+  anywhere else, such as levuche.com, is copied.
 - A plain form POST (one that works without a script) can't use the SDK's
   `refuseCrossSiteAuthPost`: it answers "Content-Type must be
   application/json". Use `refuseCrossSiteFormPost` in

@@ -25,6 +25,10 @@ export function SiteMenu({ name, photo, home, pages }: SiteMenuContent) {
   const few = pages.length <= FEW;
   // With More there, it takes the last place.
   const onPhone = few ? FEW : FEW - 1;
+  // The open page may be under More, which then says so: at every width
+  // when it's past the wide bar's names too, else only below that.
+  const open = pages.findIndex((page) => page.current);
+  const under = open >= onPhone;
   return (
     <header
       data-page-menu=""
@@ -85,8 +89,10 @@ export function SiteMenu({ name, photo, home, pages }: SiteMenuContent) {
               type="button"
               {...overlayOpener(MORE_ID)}
               className={cn(
-                place(false),
-                'cursor-pointer border-0 bg-transparent font-[inherit]',
+                'bg-transparent',
+                place(under),
+                under && open < MANY && 'lg:bg-transparent lg:text-inherit',
+                'cursor-pointer border-0 [font-family:inherit]',
                 pages.length <= MANY && 'lg:hidden'
               )}
             >

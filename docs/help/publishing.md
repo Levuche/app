@@ -17,8 +17,11 @@ it (see [Working as a team](team.md)).
    to example.com) or sample pictures. Visitors would see them as yours, so
    choose **Change** beside a section to open it and put in your own. It's
    a reminder: you can publish anyway if you mean to keep something.
-4. The first time, [buy your page](#buy-your-page).
-5. Add a note about what changed if you like. It shows in your
+4. If your page shows prices and has no Refund policy or Legal notice, a
+   reminder says which is missing and opens your [policies](policies.md).
+   You can publish without them.
+5. The first time, [buy your page](#buy-your-page).
+6. Add a note about what changed if you like. It shows in your
    [versions](versions.md).
 
 ![The Publish screen, with Your draft, the note My first page and the Publish button](pictures/publishing-publish.png)
@@ -119,16 +122,6 @@ Only the page's owner and admins can buy it. An editor sees who to ask.
 3. You come back to the Publish screen. Choose **Publish**.
 
 Your receipt is in **Settings**, under **Payment**.
-
-## Section packs (coming soon)
-
-Sections with a lock will come in packs, such as the **Growth pack**. A pack
-will be bought once for one page and work only there. Packs are coming soon:
-until then, sections with a lock can't go on a page, and everything without a
-lock is free.
-
-In **Settings**, **Section packs** shows what's in each pack. The players a
-pasted link adds, such as a song or a video, stay free, so no pack lists them.
 
 ## If something goes wrong
 

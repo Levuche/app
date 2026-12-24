@@ -87,7 +87,8 @@ whether it's live at the top. On a phone, the bar at the bottom has **Home**,
 **Page**, **Stats** and **Answers**, and **More** has the rest. The places are:
 
 - **Home**: whether your page is live, your link to copy or share, and what
-  to do next.
+  to do next. Beside the status, **Bought** or **Not bought yet** says
+  whether the page is paid for, and opens **Payment** in Settings.
 - **Page**: change what's on your page, then publish.
 - **Brand**: your logo, look, colours, font and background, with a small
   look at your page. It has the same choices as **Design** in the editor
@@ -192,6 +193,10 @@ Under **More** in **Settings**:
 - **Search engines**: choose **Hide from search** to ask search engines like
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
+
+Each setting says when visitors see a change: some wait until you publish,
+and some, such as **Search engines** and **Short links and QR codes**, change
+your live page straight away.
 
 ## Your footer
 
