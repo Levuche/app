@@ -46,6 +46,15 @@ type Read =
 /** readSaleCard's answer, as the card shows it. */
 export type SaleCardAnswer = SaleCardLoaded | { error: string };
 
+/**
+ * A press that moved the section to its product's price now (#1444): the
+ * section's new `sell` and saved time, as pickProduct answers a pick.
+ */
+export interface SaleMoved {
+  sell: Record<string, unknown>;
+  updatedAt: string;
+}
+
 function cardRead(answer: SaleCardAnswer): Read {
   if ('ok' in answer) return { state: 'card', card: answer.ok };
   if ('missing' in answer)
@@ -85,9 +94,10 @@ export function SaleCard({
   canSell: boolean;
   /**
    * After a press is recorded (#803): the editor reads the page's selling
-   * checks again, so its Publish sheet knows the section is on sale.
+   * checks again, so its Publish sheet knows the section is on sale. With
+   * `moved`, the press also changed which price the section names (#1444).
    */
-  onPutOnSale?: () => void;
+  onPutOnSale?: (moved?: SaleMoved) => void;
 }) {
   const id = useId();
   const toast = useToast();
@@ -187,14 +197,18 @@ export function SaleCard({
       const body = (await res.json().catch(() => ({}))) as {
         card?: SaleCardView;
         message?: string;
+        moved?: SaleMoved;
       };
       if (body.card) setRead({ state: 'card', card: body.card });
-      if (!res.ok) setMessage(body.message ?? WORDS.press.failed);
-      else {
+      if (!res.ok) {
+        setMessage(body.message ?? WORDS.press.failed);
+        // The section was saved even so: the editor keeps its saved time.
+        if (body.moved) onPutOnSale?.(body.moved);
+      } else {
         // The press confirms itself (#1040), with the step that's left:
         // it reaches buyers when the page is published.
         toast.show(WORDS.goesOnSale);
-        onPutOnSale?.();
+        onPutOnSale?.(body.moved);
       }
       setTicked(false);
     } catch {

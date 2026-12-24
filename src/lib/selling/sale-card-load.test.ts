@@ -129,3 +129,78 @@ test('with no estimate set, the card still has its lines (production sets none)'
   assert.ok('ok' in card, JSON.stringify(card));
   assert.equal(card.ok.split.currency, 'usd');
 });
+
+// A sold price that changed (#1444): Buildbase retired `p1` and the
+// variant sells at `p2` now. The section still names `p1`, and the latest
+// press was made at `p2`. The publish checks and the buy page go by the
+// section's price, so the card must not say it goes on sale.
+test('a press at the new price reads as stale while the section names the retired one', async () => {
+  const PRESSED = {
+    id: 'c1',
+    confirmedAt: '2026-12-14T00:00:00.000Z',
+    itemId: ITEM_ID,
+    variantId: 'default',
+    priceId: 'p2',
+    amount: 1500,
+    currency: 'usd',
+    typeKey: 'download',
+    priceMode: 'fixed',
+    minimum: null,
+    suggested: null,
+    maximum: null,
+    choices: null,
+    minutes: null,
+    service: null,
+  };
+  const pressed = {
+    prepare: () => ({ bind: () => ({ first: async () => PRESSED }) }),
+  } as unknown as D1Database;
+  const card = (priceId: string) =>
+    loadSaleCard({
+      db: pressed,
+      workspaceId: WORKSPACE,
+      siteId: 'site-1',
+      block: {
+        id: 'b1',
+        type: 'featured-pack',
+        props: { sell: { ...SELL, priceId } },
+      },
+      sources: {
+        item: async () => ({
+          ...item('USD', 1500),
+          variants: [
+            {
+              id: 'default',
+              prices: [{ id: 'p2', currency: 'USD', amount: 1500 }],
+            },
+          ],
+        }),
+        feeRule: async () => ({
+          percentBps: 777,
+          fixed: [],
+          minimum: [],
+          maximum: [],
+        }),
+        termsVersions: () => [
+          {
+            version: '1',
+            effectiveAt: '2026-01-01T00:00:00.000Z',
+            textHash: 'a'.repeat(64),
+            announcedAt: '2025-12-01T00:00:00.000Z',
+            changes: [],
+          },
+        ],
+        shipping: async () => null,
+      },
+      env: {},
+      now: new Date('2026-12-15T00:00:00.000Z'),
+    });
+  const stuck = await card('p1');
+  assert.ok('ok' in stuck, JSON.stringify(stuck));
+  assert.equal(stuck.ok.shown.card.priceId, 'p2');
+  assert.equal(stuck.ok.state, 'stale');
+  // The section moved to the new price: the same press holds.
+  const moved = await card('p2');
+  assert.ok('ok' in moved, JSON.stringify(moved));
+  assert.equal(moved.ok.state, 'confirmed');
+});

@@ -11,6 +11,7 @@ import {
   readShown,
   saleCardState,
   type SaleCardShown,
+  sellFollowing,
 } from './sale-card.ts';
 
 const ITEM: LiveItem = {
@@ -87,6 +88,29 @@ test('a card is ready, confirmed or stale by its latest press', () => {
   assert.equal(saleCardState(now, now), 'confirmed');
   assert.equal(saleCardState({ ...now, amount: 900 }, now), 'stale');
   assert.equal(saleCardState({ ...now, typeKey: 'course' }, now), 'stale');
+});
+
+// A sold price that changes is retired by Buildbase, and a new one takes
+// its place (#1444). The card follows the new price, but the publish
+// checks and the buy page go by the price the section names.
+test('a card whose section still names a retired price is stale, press or not', () => {
+  const retired = { ...SELL, priceId: 'usd-900' };
+  const now = cardOf(retired, ITEM)!;
+  assert.equal(now.priceId, 'usd-1200');
+  // Pressed at the new price, and the section not moved to it yet.
+  assert.equal(saleCardState(now, now, retired), 'stale');
+  assert.equal(saleCardState(null, now, retired), 'ready');
+  // Once the section names the card's price, the press holds.
+  assert.equal(saleCardState(now, now, SELL), 'confirmed');
+});
+
+test('a press moves the section to the price its card sells', () => {
+  const now = cardOf(SELL, ITEM)!;
+  assert.deepEqual(sellFollowing({ ...SELL, priceId: 'usd-900' }, now), SELL);
+  // Already there, or another product or option: nothing to move.
+  assert.equal(sellFollowing(SELL, now), null);
+  assert.equal(sellFollowing({ ...SELL, itemId: 'other' }, now), null);
+  assert.equal(sellFollowing({ ...SELL, variantId: 'big' }, now), null);
 });
 
 test('a press holds only for the card, fee and terms it showed', () => {

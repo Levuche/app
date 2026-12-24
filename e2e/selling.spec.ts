@@ -242,6 +242,31 @@ test('selling sections show unless staff turned selling off for the page', async
   await confirmNew.click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
 
+  // Buildbase retired the old price and the product sells at a new one.
+  // The press moved the section to it (#1444), so nothing asks to confirm
+  // the price again: the publish checks go by the price the section names.
+  await page.locator('[data-open-publish]').click();
+  await expect(
+    publishSheet.locator('[data-selling-gate]').first()
+  ).toBeVisible();
+  await expect(
+    publishSheet.locator('[data-selling-gate="price-changed"]')
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(publishSheet).toBeHidden();
+  // The section took its new saved time with the press: its next save
+  // isn't refused as changed by someone else.
+  await page.getByLabel(/^Title/).fill('Pilot wallpapers pack');
+  await saved(page);
+  // Both hold after a reload, at the new price.
+  await page.reload();
+  await openFeatured(page);
+  await expect(page.getByLabel(/^Title/)).toHaveValue('Pilot wallpapers pack');
+  await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
+  await expect(page.locator('[data-preview-screen]')).toContainText('$15');
+  await page.getByLabel(/^Title/).fill('Pilot wallpapers');
+  await saved(page);
+
   // See what buyers see (#189): the four steps a buyer goes through, at
   // the new price and in the page's look, then what each sale leaves the
   // creator, the same split as the card. Nothing in it sells.
