@@ -494,6 +494,22 @@ visitors read it, the place and a ticket link. With a **Date and time**,
 visitors can add it to their calendar. Take past events out yourself; they
 don't leave the page on their own.
 
+For one big date, add **Event card** instead. Type its **Title** and when it
+**Starts**, then add the **Venue** and **City** (or turn on **Online**), a
+**Picture** and your ticket link under **Event page or tickets**. Pick the
+**Time zone** where it happens, so visitors elsewhere read the right time.
+Visitors get an **Add to calendar** button, which you can turn off. Turn on
+**Sold out** when the tickets are gone, and remove the card once the event is
+over.
+
+## Lead visitors to one thing
+
+Add **Action card** when you want visitors to do one thing above all, such as
+book a call or see your new shop. Type a **Title**, the **Words on the bar**
+and the **Link**. The whole card is one press, in your page's highlight
+colour. A **Description**, a picture beside the words, a price and a
+**Ribbon** such as "Most popular" are optional. One on a page works best.
+
 ## Let visitors write to you
 
 Three sections in **Contact** take what visitors type on your live page:

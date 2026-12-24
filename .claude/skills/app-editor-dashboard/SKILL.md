@@ -1714,7 +1714,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
     sells nothing, so `sellingSections` skips a section in that group that
     `isEditorBlock` offers; Events' `data` is typed by the creator, and
-    `ASKED_HERE` (blocks.ts) makes it needed; a Locked link's `code` is in
+    `ASKED_HERE` (blocks.ts) makes it needed. Action card and Event card
+    joined on 24 Dec 2026 (#1187), from ui's core pack: they sell nothing
+    here (not in `takesProduct`), so `ASKED_HERE` asks for an Action card's
+    link and an Event card's title and start. An Event card's "In 4 months"
+    and "Ended" wait for a script, so a live page never shows them, and a
+    past event stays until its creator takes it off. Pricing table stays
+    out, for the selling plan. A Locked link's `code` is in
     the panel (`SERVER_ONLY`) but `readyProps` never gives it, nor the link
     behind it, to a page (docs/SITES.md "Locked links"). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
