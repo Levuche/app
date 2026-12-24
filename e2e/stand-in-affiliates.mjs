@@ -11,6 +11,7 @@
 // - GET /api/v1/guest/:orgId/affiliate-programs/:id: an open one, by anyone.
 // - GET, POST /api/v1/public/me/affiliates, GET .../me/affiliate-invitations
 //   and .../me/affiliates/commissions and /payouts: the signed-in fan.
+// - PUT .../me/affiliates/:id/payout-method: how they're paid.
 // - POST /e2e/fan { workspaceId, programId, name, status?, totals? } puts a
 //   fan in a program. Test only.
 import { createHash } from 'node:crypto';
@@ -217,6 +218,27 @@ export function createAffiliates({ now = () => new Date() } = {}) {
           status: 200,
           body: already?.view ?? join(program, user, { code: given.code }),
         };
+      }
+      const [, ownId] =
+        path.match(/\/me\/affiliates\/([^/]+)\/payout-method$/) ?? [];
+      if (method === 'PUT' && ownId) {
+        const fan = fans.get(ownId);
+        if (!fan || fan.view.user.id !== user.id)
+          return refusal(404, 'AFFILIATE_NOT_FOUND', 'No such affiliate');
+        const given = await read();
+        const { view } = programs.get(fan.programId);
+        if (!view.payoutMethods.includes(given.method))
+          return refusal(422, 'PAYOUT_METHOD_NOT_OPEN', 'Not offered');
+        fan.view = {
+          ...fan.view,
+          payoutMethod: given.method,
+          payoutDestination: {
+            paypalEmail: given.paypalEmail ?? null,
+            bank: null,
+            problem: null,
+          },
+        };
+        return { status: 200, body: fan.view };
       }
       return undefined;
     }

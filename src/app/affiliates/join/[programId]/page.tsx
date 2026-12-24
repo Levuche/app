@@ -28,7 +28,8 @@ import { FAN_AFFILIATE_WORDS, PROGRAM_PAGE_WORDS } from '@/lib/selling-copy';
 import { shareText } from '@/lib/sharing';
 import { database } from '@/lib/sites';
 import { joinProgram } from './actions';
-import { CopyLink, HowPaid, OtherEmail } from './fan-controls';
+import { CopyLink, OtherEmail } from './fan-controls';
+import { HowPaid } from './how-paid';
 import { fanLink, fanRow, invited, programNow } from './reads';
 import { fanTermsFor } from './terms';
 

@@ -226,18 +226,30 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await comeBackAs(fanCookies);
   await page.goto(joinLink);
   await expect(page.locator('[data-join-link]')).toContainText(`ref=${code}`);
-  // Buildbase's part for getting paid is drawn with its own look.
-  const setUp = page
-    .locator('[data-join-payout]')
-    .getByRole('button', { name: 'Set up payouts' });
-  await expect(setUp).toBeVisible();
-  await expect(setUp).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  // A new program offers PayPal beside Stripe, for fans Stripe can't pay.
-  await expect(
-    page.locator('[data-join-payout]').getByRole('radio', { name: 'PayPal' })
-  ).toBeVisible();
+  // They're paid through Stripe, or PayPal where Stripe can't pay them.
+  const paid = page.locator('[data-join-payout]');
+  await paid.getByRole('button', { name: 'Set up with Stripe' }).click();
+  await expect(paid).toContainText('Choose the country of your bank account.');
   await expectNoA11yViolations(page, '[data-join-program]');
   await shot('join-active');
+  await paid
+    .getByLabel('Country of your bank account')
+    .selectOption({ label: 'Another country' });
+  await expect(paid).toContainText('Stripe can’t pay people there.');
+  await paid.getByRole('button', { name: 'Use PayPal' }).click();
+  await expect(paid.getByRole('radio', { name: /^PayPal/ })).toBeChecked();
+  await paid.getByLabel('PayPal email', { exact: true }).fill('fan@e2e.test');
+  await paid.getByLabel('PayPal email again').fill('fan@e2e.tes');
+  await paid.getByRole('button', { name: 'Save' }).click();
+  await expect(paid).toContainText('The two emails don’t match.');
+  await expectNoA11yViolations(page, '[data-join-payout]');
+  await shot('join-paypal');
+  await paid.getByLabel('PayPal email again').fill('fan@e2e.test');
+  await paid.getByRole('button', { name: 'Save' }).click();
+  const goesTo = 'Your share goes to fan@e2e.test on PayPal.';
+  await expect(paid).toContainText(goesTo);
+  await page.reload();
+  await expect(paid).toContainText(goesTo);
 
   // Paused: nobody new can join, and the page's own link to it closes.
   await signInAs(page, creator);
