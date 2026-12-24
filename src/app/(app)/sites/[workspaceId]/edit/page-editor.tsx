@@ -175,6 +175,7 @@ import { PageFonts } from '@/components/settings/font';
 import { pageCatalogueFonts, pageTheme } from '@/lib/page-fonts';
 import { pictureUploader } from './picture-uploader';
 import { READ_PROFILE_AGAIN, ReadAgain, type Rereading } from './read-again';
+import { FirstLook } from './first-look';
 import { SetupStrip } from './setup-strip';
 import { AskAgent, type AskAgentPage } from './ask-agent';
 import {
@@ -323,6 +324,9 @@ export function PageEditor({
   initialLayouts = {},
   initialSelected,
   initialTab = 'sections',
+  firstLook = false,
+  logo,
+  designHelp,
   missingFiles,
   readOnly,
   canPublish = !readOnly,
@@ -356,6 +360,12 @@ export function PageEditor({
   initialSelected?: string;
   /** The left column to open with: Design for the publish checks' colours. */
   initialTab?: 'sections' | 'design';
+  /** A page just made (#18): the Design tab asks for its look first. */
+  firstLook?: boolean;
+  /** The page's logo (logo-field.tsx), first on the Design tab. */
+  logo?: ReactNode;
+  /** The Help link to the design guide, on the Design tab. */
+  designHelp?: ReactNode;
   /**
    * Uploaded pictures the page shows that are no longer kept for it
    * (keptFiles), for the Publish sheet's checks.
@@ -473,6 +483,8 @@ export function PageEditor({
   const sideBySideFits = useSideBySideFits();
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
+  // Until they go on to the sections: then it's an ordinary Design tab.
+  const [looking, setLooking] = useState(firstLook);
   const [design, setDesign] = useState(initialDesign);
   // The free fonts the page uses, for the section font picker's limit
   // (app#1138).
@@ -1543,7 +1555,11 @@ export function PageEditor({
     setTab(next);
     const url = new URL(window.location.href);
     if (next === 'design') url.searchParams.set('tab', 'design');
-    else url.searchParams.delete('tab');
+    else {
+      url.searchParams.delete('tab');
+      url.searchParams.delete('start');
+      setLooking(false);
+    }
     if (url.href !== window.location.href)
       window.history.replaceState(null, '', url);
   };
@@ -1876,7 +1892,16 @@ export function PageEditor({
         />
       )}
 
-      {setup && !readOnly && !publishing.published ? (
+      {looking && !readOnly && tab === 'design' ? (
+        <FirstLook
+          workspaceId={workspaceId}
+          onNext={() => {
+            chooseTab('sections');
+            setView('edit');
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      ) : setup && !readOnly && !publishing.published ? (
         <SetupStrip
           workspaceId={workspaceId}
           steps={firstSteps({
@@ -1953,12 +1978,16 @@ export function PageEditor({
                 aria-labelledby="editor-design"
                 className="flex flex-col gap-3"
               >
-                <h2
-                  id="editor-design"
-                  className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
-                >
-                  Design
-                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2
+                    id="editor-design"
+                    className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+                  >
+                    Design
+                  </h2>
+                  {designHelp}
+                </div>
+                {logo}
                 <StylePreview.Provider value={previewStyle('site')}>
                   <PageFonts.Provider value={pageFonts}>
                     <DesignPanel
@@ -1971,7 +2000,6 @@ export function PageEditor({
                       onDesign={changeDesign}
                       onFrame={changeFrame}
                       onVersion={setVersion}
-                      folded
                       arranging={arranging}
                       onArrange={() => {
                         // On a phone the preview is its own view: go to it.

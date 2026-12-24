@@ -22,8 +22,8 @@ teammates. You can have up to 5 pages.
 
 5. Choose **Make the page**.
 6. Pick a look, colours and a background, or keep the one it starts with.
-   You can change them any time on the **Brand** tab.
-7. Choose **Next: fill in your page**. The editor opens, ready to fill in.
+   You can change them any time under **Design** in the editor.
+7. Choose **Next: fill in your page**. Your sections open, ready to fill in.
 
 If the address is taken, pick another; your page name stays filled in.
 
@@ -89,10 +89,8 @@ whether it's live at the top. On a phone, the bar at the bottom has **Home**,
 - **Home**: whether your page is live, your link to copy or share, and what
   to do next. Beside the status, **Bought** or **Not bought yet** says
   whether the page is paid for, and opens **Payment** in Settings.
-- **Page**: change what's on your page, then publish.
-- **Brand**: your logo, look, colours, font and background, with a small
-  look at your page. It has the same choices as **Design** in the editor
-  (see [Editing your page](editing.md)).
+- **Page**: change what's on your page, then publish. **Design** there has
+  your logo, look, colours, font and background ([Your brand](brand.md)).
 - **Settings**: things you set once or rarely, like how your link looks when
   it's shared, your policies, payment and your team. Earlier versions, the
   private link, search engines and taking your page down are under

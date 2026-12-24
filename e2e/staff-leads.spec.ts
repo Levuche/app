@@ -207,7 +207,7 @@ test('C1, C4 to C7, B9: a lead’s page, its showcase for TikTok, the check and 
   await page.getByLabel('Page name').fill('Page Creator');
   await page.getByLabel('Address').fill(address);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
 
   await page.goto(`${APP}/staff/leads/${id}`);
   const panel = page.locator('[data-lead-page]');

@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -618,7 +618,7 @@ button per screen.
 - The app shell (`src/components/app-shell/`, app#839) draws them, from
   the layout `sites/[workspaceId]/layout.tsx`, not from each screen:
   **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish and Buyers
-  count as Page), **Brand** `/sites/id/brand` (#3), **Stats**
+  count as Page), **Stats**
   `/sites/id/stats` (#461), **Answers** `/sites/id/answers` (with the
   unread count), **Sales** `/sites/id/sales` (#438: only on a page that
   sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
@@ -1499,26 +1499,25 @@ Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
 sheet, a phone bar, creators' words on screen ("section", "Style",
 "Saved", "Update your page").
 
-- Brand (`brand/page.tsx`, `brand/brand-screen.tsx`): the logo (the
-  site's Buildbase picture, `site.image`, changed through
-  `SiteSettingButton tab="general"`; with none, the bubble shows
-  `initials(name)` and the words say "the first letters of its name", as
-  the page does, #702), then the editor's own `DesignPanel`
-  beside the overview's `PagePreview`, saving through `saveDesign` (after
-  700 ms, as the editor) and `savePageFrame`; its status line is
-  `[data-brand-saving]`. Both screens share the draft theme, so a change on
-  one shows on the other after a load. `pictureUploader` lives in
-  `edit/picture-uploader.ts` for both. Leaving the screen inside the app
-  saves a pick still waiting on its 700 ms. Its Help is `GuideLink brand`
-  (`docs/help/brand.md`, "Your brand"), which holds every Design choice in
-  detail; the editing guide only points there, so a new Design choice is
-  written up in brand.md and the editing guide is left alone.
-- First run (#18): `createSite` redirects to `/sites/id/brand?start=1`, the
-  Brand screen with h1 "Make it look like yours", `[data-first-run-step]`
-  "Step 2 of 2" (`/new` says "Step 1 of 2") and the primary link "Next:
-  fill in your page" to `/edit`. Nothing has to be picked. e2e helpers that
-  make a page expect `/brand\?start=1$` and strip it to get the id; a new
-  helper must too.
+- Brand is gone (#702, #865; owner's yes, 24 Dec 2026): everything it had is
+  on the editor's Design tab, and `/sites/id/brand` redirects to
+  `/edit?tab=design` (`?start=1` kept). The logo comes first there
+  (`edit/logo-field.tsx`, `[data-design-logo]`: the site's Buildbase picture,
+  `site.image`, changed through `SiteSettingButton tab="general"`, live at
+  once and never in the draft; with none, the bubble shows `initials(name)`
+  and the words say "the first letters of its name", as the page does). The
+  tab's own Help is `GuideLink brand` (`docs/help/brand.md`, "Your brand"),
+  which holds every Design choice in detail; the editing guide only points
+  there, so a new Design choice is written up in brand.md and the editing
+  guide is left alone.
+- First run (#18): `createSite` redirects to `/edit?tab=design&start=1`,
+  where `FirstLook` (`edit/first-look.tsx`, `[data-first-look]`) takes the
+  setup strip's place: h2 "Make it look like yours", `[data-first-run-step]`
+  "Step 2 of 2" (`/new` says "Step 1 of 2") and "Next: fill in your page",
+  which shows the sections in place and drops `tab` and `start` from the
+  address. Nothing has to be picked. e2e helpers that make a page expect
+  `/edit\?tab=design&start=1$` and strip it to get the id; a new helper
+  must too.
 - Page (`edit/page.tsx`): inside the app shell, `PageEditor` with
   `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
   (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
@@ -2460,8 +2459,7 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   **Layout** group in the editor (#706). The button is the same switch as
   the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
   phone it also moves to the preview view), is off with a reason under One
-  column, and only shows where `onArrange` is given, so the Brand tab's
-  `DesignPanel` has none. A new layout setting goes in this run, not
+  column. A new layout setting goes in this run, not
   elsewhere in the panel: the owner's complaint was setting the layout in
   one place and arranging in another, with nothing saying so. An e2e test
   checks the order.

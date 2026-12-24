@@ -7,7 +7,7 @@ import { useCheckedSaves } from '@/lib/use-checked-saves';
 import { type EditResult, saveDesign, savePageFrame } from './actions';
 
 /**
- * Saves shared by the editor and the Brand screen (#437): each names the
+ * The editor's saves of the design and the page's frame (#437): each names the
  * value this screen last knew was saved, so one saved meanwhile elsewhere
  * (a teammate, another tab, an AI agent) is refused and named, not
  * overwritten.
