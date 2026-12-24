@@ -48,9 +48,10 @@ function changeOut(
     change_key: change.key,
     part: line.label,
     ...(line.holds ? { holds: line.holds } : {}),
+    ...(line.page ? { page: line.page } : {}),
     what: line.what,
     kind: change.kind,
-    ...(page ? { path: page.path ?? '' } : {}),
+    ...(page && change.kind !== 'page-order' ? { path: page.path ?? '' } : {}),
     ...(change.blockId
       ? { section_id: change.blockId, section_type: change.blockType ?? null }
       : {}),
@@ -75,7 +76,7 @@ const publishUrl = (workspaceId: string) =>
 const NOT_LIVE =
   'Nothing is live yet, so there is no live version to go back to. Change the draft with the section and design tools instead.';
 const NOT_COMPARABLE =
-  'The draft and the live version don’t hold the same pages, so the draft can’t be put back part by part. The creator can roll back to a version in Levuche.';
+  'The live version can’t be read right now, so the draft can’t be compared with it. The creator can roll back to a version in Levuche.';
 
 export const listDraftChanges = defineMcpTool<never, AgentContext>({
   name: 'list_draft_changes',

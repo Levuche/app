@@ -7,6 +7,7 @@
 import { McpToolError } from '@buildbase/sdk/mcp';
 import { hasDraftChanges } from '../db.ts';
 import { keptFiles, sweepFiles } from '../files.ts';
+import { mustBuyFor } from '../billing.ts';
 import { siteAddress } from '../handle.ts';
 import { policiesChanged, policyStore } from '../policy-store.ts';
 import { draftFiles, publishProblems } from '../publish.ts';
@@ -32,6 +33,12 @@ const NOTE_LENGTH = 200;
 const needsBuying = () =>
   new McpToolError(
     `This page hasn't been bought yet, so it can't go live. The creator can buy it on the Publish screen in Levuche.`,
+    { code: 'needs_buying' }
+  );
+
+const needsPages = () =>
+  new McpToolError(
+    'This site has several pages, which takes buying them once before they can go live. The creator can buy them on the Publish screen in Levuche.',
     { code: 'needs_buying' }
   );
 
@@ -81,6 +88,7 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
     throw new McpToolError('This page has no draft to publish.', {
       code: 'not_now',
     });
+  if (mustBuyFor(access, draft.pages.length)) throw needsPages();
   // A page that sells, or has sections from a pack, is published by a
   // person on the Publish screen, after the selling checks (#192): never by
   // an agent, even with the creator's Confirm (levuche-selling, D10).
@@ -254,6 +262,8 @@ async function rollbackable(
       `Version ${number} is too old to go back to: only the last ${KEPT_VERSIONS} versions and the live one keep their pictures. Call list_versions for the ones with can_go_back.`,
       { code: 'not_now' }
     );
+  const older = await store.versionSnapshot(site.id, number);
+  if (older && mustBuyFor(access, older.pages.length)) throw needsPages();
   await refuseSellingVersions(env, site, [site.liveVersion, number]);
   return { access, number };
 }

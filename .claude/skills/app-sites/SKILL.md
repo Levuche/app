@@ -795,7 +795,9 @@ true` writes the live version over in place, showing each copy
   `null` and `refuseCrossSiteFormPost` refuses it; the page itself is an
   `<iframe sandbox>` (`SHOWCASE_FRAME` in showcase-view.tsx) of the same
   address with `?frame=1`, which sends the page alone, sandboxed, with
-  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. The site's
+  other pages are the same address with `&page=<path>` too, which the menu
+  inside the frame links (#6).
   `privatePageHeaderRules({ policy, enforced })` writes them: Next.js keeps
   only the last header of a name, so where the app's CSP is enforced the
   sandbox is added to it, never sent beside it. Build files send
@@ -873,6 +875,23 @@ the page colour, as on Night, #285), both in `src/lib/design.ts`.
 isn't enough, because `@levuche/kit`'s theme gives a root without
 `data-lv` Levuche's light colours and `color-scheme: light`. Intro and
 missing pages are Levuche's own: English and light.
+
+## The menu between pages (#6)
+
+- `siteMenu(pages, { base, at, handle })` (`src/lib/site-menu.ts`) answers
+  what the menu says, or null when only Home shows, so a one-page site's
+  HTML doesn't change. Pass it to `CreatorPage` or `PolicyView` as `menu`,
+  with the `base` that page is served at: a typed "/shop" breaks on the dev
+  host and in previews.
+- `SiteMenu` is the bar and `SiteMenuSheet` the list under More, which comes
+  after the page so its h2 isn't above the page's h1. Its presses aren't
+  pinged: the page they open is a view with the channel `internal`.
+- The bar is fixed at the bottom of a phone, so whatever else sits there
+  moves up while there is a menu: the badge and Back to top in
+  `CreatorPage`, the "Preview only" mark in `render.tsx`. A new thing fixed
+  at the bottom has to as well.
+- A page beside Home with no profile gets its name as a hidden h1
+  (`untitled`, CreatorPage's `title`).
 
 ## Drawing creator pages (shared by editor, overview, draft, live)
 

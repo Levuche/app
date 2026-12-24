@@ -6,7 +6,7 @@
  * reaches every intro without a deploy. Plain functions, so the sites
  * Worker and the tests run them.
  */
-import { formatPrice, SITE_FEATURE } from './billing.ts';
+import { formatPrice, PAGES_FEATURE, SITE_FEATURE } from './billing.ts';
 import { DOMAIN_FEATURE } from './domains.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -36,12 +36,31 @@ export function sitePriceFrom(answer: unknown): string | null {
   return priceOfFeature(
     answer,
     SITE_FEATURE,
-    // "Pay once": a lifetime add-on, or a one-time one that never runs out.
-    (offer) =>
-      offer.shape === 'lifetime' ||
-      (offer.shape === 'one_time' && !offer.validityDays)
+    // One page's price, never the add-on's with several (#6).
+    (offer) => paidOnce(offer) && !grants(offer, PAGES_FEATURE)
   );
 }
+
+/** The price of a new site with several pages (#6), as sitePriceFrom. */
+export function pagesPriceFrom(answer: unknown): string | null {
+  return priceOfFeature(
+    answer,
+    PAGES_FEATURE,
+    (offer) => paidOnce(offer) && grants(offer, SITE_FEATURE)
+  );
+}
+
+/** "Pay once": a lifetime add-on, or a one-time one that never runs out. */
+const paidOnce = (offer: Record<string, unknown>) =>
+  offer.shape === 'lifetime' ||
+  (offer.shape === 'one_time' && !offer.validityDays);
+
+const grants = (offer: Record<string, unknown>, feature: string) =>
+  Array.isArray(offer.items) &&
+  offer.items.some(
+    (item) =>
+      isRecord(item) && item.itemSlug === feature && item.itemKind === 'feature'
+  );
 
 /**
  * The price of a page's own-domain year (#590), the add-on that switches on
@@ -69,18 +88,10 @@ function priceOfFeature(
   const body = isRecord(answer) && 'data' in answer ? answer.data : answer;
   const addOns =
     isRecord(body) && Array.isArray(body.addOns) ? body.addOns : [];
-  const offer = addOns.find(
-    (one) =>
-      isRecord(one) &&
-      Array.isArray(one.items) &&
-      one.items.some(
-        (item) =>
-          isRecord(item) &&
-          item.itemSlug === feature &&
-          item.itemKind === 'feature'
-      )
-  );
-  if (!isRecord(offer) || !shapeFits(offer)) return null;
+  const offer = addOns
+    .filter(isRecord)
+    .find((one) => grants(one, feature) && shapeFits(one));
+  if (!offer) return null;
   const variants = Array.isArray(offer.pricingVariants)
     ? offer.pricingVariants.filter(isRecord)
     : [];
@@ -125,7 +136,8 @@ const DEFAULT_SERVER = 'https://api.console.buildbase.app';
  */
 export async function sitePrice(
   env: PriceConfig,
-  fetcher: typeof fetch = fetch
+  fetcher: typeof fetch = fetch,
+  priceFrom: (answer: unknown) => string | null = sitePriceFrom
 ): Promise<string | null> {
   const orgId = env.BUILDBASE_ORG_ID?.trim();
   if (!orgId) return null;
@@ -143,7 +155,7 @@ export async function sitePrice(
       } as RequestInit
     );
     if (!response.ok) return null;
-    return sitePriceFrom(await response.json());
+    return priceFrom(await response.json());
   } catch {
     return null;
   }

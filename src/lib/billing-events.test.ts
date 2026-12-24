@@ -77,6 +77,17 @@ const CATALOG: CatalogAddOn[] = [
       },
     ],
   },
+  // Several pages (#6), named before the page on purpose.
+  {
+    id: 'offer-pages',
+    slug: 'pages-offer',
+    items: ['pages', 'site'].map((itemSlug) => ({
+      itemSlug,
+      itemKind: 'feature',
+      quantityPerUnit: 1,
+      mode: 'add',
+    })),
+  },
 ];
 const catalog = async () => CATALOG;
 
@@ -321,6 +332,30 @@ test('addon.expired for the page holds an offline page down', async () => {
     (await billingHold(db, 'ws-bill-expired', site.id))?.reason,
     'expired'
   );
+});
+
+test('a refund of a site with several pages takes it offline, more pages alone does not (#6)', async () => {
+  const whole = await liveSite('ws-bill-pages', 'bill-pages');
+  const revoked = (workspaceId: string, more: Record<string, unknown>) =>
+    delivery('addon.revoked', {
+      workspaceId,
+      grantId: `g-${workspaceId}`,
+      reason: 'refunded',
+      ...more,
+    });
+  let answer = await send(
+    revoked('ws-bill-pages', { offerSlug: 'pages-offer' }),
+    { catalog: async () => CATALOG }
+  );
+  assert.equal(answer.body.outcome, 'offline');
+  assert.equal((await siteRow(whole.site.id))?.status, 'offline');
+
+  const more = await liveSite('ws-bill-more', 'bill-more');
+  answer = await send(revoked('ws-bill-more', { itemSlug: 'pages' }), {
+    catalog: async () => CATALOG,
+  });
+  assert.equal(answer.body.outcome, 'logged');
+  assert.equal((await siteRow(more.site.id))?.status, 'live');
 });
 
 test('the no-badge add-on ending shows the badge again, at once (#8)', async () => {

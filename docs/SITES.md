@@ -253,7 +253,10 @@ Access bypass for this one path on app-dev.
   who hold `workspace:billing:manage`) opens Buildbase's checkout and
   comes back to the publish page with `?done=paid` or `?done=not-paid`;
   editors are asked to get an admin to buy it. Building, editing and the
-  preview links stay free. Receipts are under "Payment and
+  preview links stay free. A draft with more than one page needs the
+  `pages` feature too (`mustBuyFor`, #6), so Publish offers that add-on
+  instead; without it, one page still goes live once the others are
+  removed. Receipts are under "Payment and
   receipts" in Settings, Buildbase's own subscription screen. The
   levuche.page Worker checks the same feature before serving a live site
   (#23).
@@ -370,6 +373,19 @@ short link's clicks and to keep a form section's answers ([Forms](#forms)).
 Page views and clicks also go to Analytics Engine
 ([Page stats](#page-stats)).
 
+- **Several pages (#22, #6).** A site with a page to show beside Home has a
+  menu on every page and policy: the names on top, and at the bottom of a
+  phone, by the thumb. Up to 4 show (6 where it's wide); the rest are under
+  More, the browser's own dialog, as creator pages run no script. Under a
+  name is a fact read from that page: its next event's date, else how many
+  things it offers (`src/lib/site-menu.ts`, `src/components/site-menu.tsx`).
+  Hidden pages aren't in it, open from their address and say `noindex`. A
+  page that got a new address keeps its old ones: each publish notes where
+  every page went out (`page_addresses`), and an old address answers 301 to
+  the new one until another page takes it. Every section on such a site has
+  a name to link to, the creator's own or one made from its id
+  (`src/lib/section-anchor.ts`), and "Link and QR code" above the editor
+  gives a page's or a section's.
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
@@ -1310,7 +1326,8 @@ screen at `/staff/showcases`.
   Levuche as an example for @name…", and instead of Claim and Remove it
   offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
   exact copy of its home page, sections, words, look, frame and
-  arrangement, with its pictures and fonts copied into the new page
+  arrangement, with its pictures and fonts copied into the new page, and
+  its other pages where `SITE_PAGES` is on (#6)
   (`src/lib/showcase-copy.ts`, four pictures at a time), left-out sections
   still out. With `quick=1`
   (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
@@ -1334,7 +1351,9 @@ screen at `/staff/showcases`.
   a browser, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
   opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
-  handle as well as a token). Only the home path; other paths 404. A
+  handle as well as a token). Its other pages answer at their own paths,
+  with the menu between them, as they do at its share link (`?page=<path>`,
+  inside the frame) (#6); any other path 404s. A
   showcase that isn't permanent, or a removed one, still 404s there. The
   share picture and site icon of a page that isn't live may not serve
   (known, minor). The owner chose permanent ones only.
@@ -1498,8 +1517,18 @@ to delete or bring back.
 
 ## The page editor
 
-`/sites/<workspace id>/edit` edits the site's home page (#20), under the
-Page tab. On the left, the page's blocks ("sections" on screen) in reading
+`/sites/<workspace id>/edit` edits one of the site's pages (#20), under the
+Page tab: the one `?page=<id>` names, else the one the `?block=` section is
+on, else Home. A site with several pages (#22) has them in a strip above the
+editor (`edit/page-strip.tsx`), up to 10 with Home (`MAX_PAGES` in
+`src/lib/site-pages.ts`): add one of a few kinds, name it, give it an
+address, show or hide it in the menu, move, copy and remove it. A new page
+starts hidden: its address opens it, no menu lists it and search engines are
+told to leave it out. Home stays first, shown and at the site's own address.
+All of it is the draft's until Publish, which sends every page out together
+from the publish screen; a removed page can be put back until then. Adding
+and copying need `SITE_PAGES`
+([DEPLOY.md](DEPLOY.md#several-pages-on-one-site)). On the left, the page's blocks ("sections" on screen) in reading
 order, each opening in place with its settings, Up, Down, Duplicate and
 Remove (at once, with Undo), and one "Add a section" that opens a sidebar; on
 the right, the page as visitors will see it, on a phone, a tablet or a

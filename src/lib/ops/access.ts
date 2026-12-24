@@ -6,7 +6,7 @@
 // answer back, never a redirect.
 import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
-import { isPaid } from '../billing.ts';
+import { hasPages, isPaid } from '../billing.ts';
 import { holds, meets, type Need, ownerMembership } from '../permissions.ts';
 import { ownedPacks } from '../owned-packs.ts';
 import type { OwnedPacks } from '../packs.ts';
@@ -122,6 +122,8 @@ export type SiteAccess =
       ownerId: string | null;
       /** Whether the site has been bought (#19): it can't go live until then. */
       paid: boolean;
+      /** Whether it may go live with several pages (#6). */
+      pagesOwned: boolean;
       /** The section packs it owns (#196), read with strictAbsent. */
       packs: OwnedPacks;
       /** A permission as Buildbase resolves it; admins hold every one. */
@@ -188,6 +190,7 @@ export async function siteAccess(
     isOwner: me.isOwner === true,
     ownerId: ownerIdOf(workspace),
     paid: isPaid(workspace),
+    pagesOwned: hasPages(workspace),
     packs: ownedPacks(workspace.entitlement),
     can: (permission) => holds(me, permission),
     may: (need) => meets(me, need),

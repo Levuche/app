@@ -6,6 +6,7 @@
 @import '@levuche/ui/tokens.css';
 @source '../../node_modules/@levuche/ui/src';
 @source '../../src/components/creator-page.tsx';
+@source '../../src/components/site-menu.tsx';
 @source '../../src/components/page-blocks.tsx';
 @source '../../src/lib/link-icons.ts';
 @source '../../src/components/back-to-top.tsx';

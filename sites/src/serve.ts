@@ -38,6 +38,7 @@ import {
   refCode,
   type ShareCard,
 } from '../../src/lib/sharing.ts';
+import { movedPage } from '../../src/lib/page-store.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
 import { shortLinkName, shortLinkTarget } from '../../src/lib/short-links.ts';
 import {
@@ -1269,16 +1270,15 @@ export async function serve(
 
   if (!live) {
     if (state.kind !== 'site') return missing(state.kind);
-    // A permanent showcase shows its draft's home page as an example.
+    // A permanent showcase shows its draft's pages as an example.
     if (state.example && state.status === 'unpublished') {
-      if (site.path !== '') return missing('no-page');
       // Drawn once per data centre and browser kind for each state of the
       // draft, then kept there as a live page's version is. The site's row
       // is read on every visit first, so a showcase that was removed or
       // isn't permanent any more never gets here, kept copy or not.
       // Browsers still keep nothing.
       const key = new Request(
-        `https://cache.levuche.invalid/${site.handle}/example/?b=${inApp ?? 'web'}&draft=${encodeURIComponent(state.draftAt)}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
+        `https://cache.levuche.invalid/${site.handle}/example/${encodeURIComponent(site.path)}?b=${inApp ?? 'web'}&draft=${encodeURIComponent(state.draftAt)}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
       );
       const kept = await cache?.match(key);
       const html = kept
@@ -1289,7 +1289,7 @@ export async function serve(
             app,
             website,
           });
-      if (!html) return missing('not-live');
+      if (!html) return missing(site.path ? 'no-page' : 'not-live');
       if (cache && !kept)
         later(
           cache
@@ -1992,9 +1992,11 @@ async function draw(
     ? undefined
     : policies.find((one) => site.path && one.slug === site.path);
   if (!page && !policy) {
-    // A policy whose address changed keeps its old one, sending visitors on.
+    // A page or policy whose address changed keeps its old one, sending
+    // visitors on.
     const moved = site.path
-      ? await movedPolicy(env.DB, siteId, version, site.path)
+      ? ((await movedPage(env.DB, siteId, snapshot.pages, site.path)) ??
+        (await movedPolicy(env.DB, siteId, version, site.path)))
       : null;
     return moved ? { moved } : null;
   }
@@ -2150,7 +2152,7 @@ async function drawPreview(
 }
 
 /**
- * A permanent showcase's draft home page (owner, 9 Dec 2026): an example
+ * A page of a permanent showcase's draft (owner, 9 Dec 2026): an example
  * the Levuche team keeps, shown at its own address with the "Example page"
  * badge in place of "Get your own page", never indexed, counted or
  * pinged. The sections a showcase leaves out stay out (forms, Save contact,
@@ -2165,13 +2167,16 @@ async function drawExample(
 ): Promise<string | null> {
   const { readDraft } = await import('../../src/lib/db.ts');
   const draft = await readDraft(env.DB, siteId);
-  const home = draft?.pages.find((one) => one.path === '');
-  if (!draft || !home) return null;
-  const page = {
-    ...home,
-    blocks: home.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+  if (!draft) return null;
+  const snapshot = {
+    ...draft,
+    pages: draft.pages.map((one) => ({
+      ...one,
+      blocks: one.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+    })),
   };
-  const snapshot = { ...draft, pages: [page] };
+  const page = snapshot.pages.find((one) => one.path === site.path);
+  if (!page) return null;
   const [picture, look] = await Promise.all([
     sitePicture(snapshot, site, page),
     pageLook(snapshot, site),

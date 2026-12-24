@@ -7,6 +7,7 @@ import {
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
+import type { SiteMenuContent } from '@/lib/site-menu';
 import {
   PROGRAM_PATH,
   PROGRAM_TERMS_PATH,
@@ -44,6 +45,7 @@ export function ProgramView({
   theme,
   footer,
   badge,
+  menu,
 }: {
   programs: readonly PublicProgram[] | null;
   /** The creator's page, for the title and "Back to {name}". */
@@ -57,6 +59,8 @@ export function ProgramView({
   footer?: ReactNode;
   /** The floating badge (PageBadge). */
   badge?: ReactNode;
+  /** The menu between the site's pages, as CreatorPage's. */
+  menu?: SiteMenuContent | null;
 }) {
   const several = (programs?.length ?? 0) > 1;
   return (
@@ -65,6 +69,7 @@ export function ProgramView({
       theme={theme}
       footer={footer}
       badge={badge}
+      menu={menu}
       blocks={[
         {
           id: 'program',

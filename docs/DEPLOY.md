@@ -519,6 +519,29 @@ The dev app is behind Cloudflare Access, so a stop link from a dev email
 opens only for the team: on dev, email only the team's own addresses. In
 production `/stop-emails/*` must stay open to everyone.
 
+## Several pages on one site
+
+Off until the owner turns it on, on dev first (#22). Set the plain variable
+`SITE_PAGES` to `on` on the app's Worker, in the dashboard. It only lets
+people add and copy pages; a site that has several already serves and edits
+them either way.
+
+Going live with several takes the Buildbase feature `pages`, checked on
+every publish. In this order, dev then production:
+
+1. Deploy an app that knows the feature (`PAGES_FEATURE` in
+   `src/lib/billing.ts`). An older one takes any add-on that grants `site`
+   for one page's, so it could sell several pages from the one-page button,
+   or name their price on the intro.
+2. **Buildbase**, Billing > Add-ons: a lifetime add-on, bought once by a
+   workspace, granting **both** `site` and `pages`, at the price for several
+   pages. A site not bought yet gets both with it. One bought with a single
+   page gets the same add-on at the same price, unless there's another that
+   grants `pages` alone, which is offered first.
+3. Set `SITE_PAGES` to `on`.
+
+The one-page add-on stays as it is, granting `site` alone.
+
 ## Help guides on levuche.com
 
 After each deploy, the deploy workflow copies `docs/help/*.md` into

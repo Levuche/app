@@ -4,7 +4,6 @@
 // words. Against a local D1 with the real migrations for the store. Every
 // amount and id here is made up. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,6 +27,7 @@ import {
   tipMessagesShown,
 } from './tips.ts';
 import { clear, draftOf, sell } from '../../test/selling-gates.ts';
+import { migratedD1 } from '../../test/d1.ts';
 
 // gates.ts reads ui's registry, which load-ui.ts makes loadable.
 const { sellingGates, sellingSections } = await import('./gates.ts');
@@ -220,20 +220,7 @@ let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
