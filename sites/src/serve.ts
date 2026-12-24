@@ -5,6 +5,7 @@
 // and is tested on its own (sites/src/serve.test.ts).
 import type { D1Database } from '@cloudflare/workers-types';
 import type { FileBucket } from '../../src/lib/files.ts';
+import { withLiveReads } from '../../src/lib/live-refresh.ts';
 import type {
   PageSnapshot,
   SiteSnapshot,
@@ -163,6 +164,12 @@ export interface SitesEnv
    * database. That lets a domain connected on app-dev show the dev page.
    */
   DEV_SITES?: { fetch(request: Request): Promise<Response> };
+  /**
+   * Secret: GitHub's key for reading public repositories (docs/DEPLOY.md),
+   * the same as the app's, to keep live sections up to date (#253). Without
+   * it GitHub answers far fewer reads.
+   */
+  GITHUB_TOKEN?: string;
   /** Secret: a Cloudflare token with Account Analytics Read (#460). */
   CF_ANALYTICS_TOKEN?: string;
   /** The account id, passed at deploy from the CLOUDFLARE_ACCOUNT_ID variable. */
@@ -486,6 +493,8 @@ type SiteState =
       badgeRef: string | null;
       /** The page's owner has an affiliate program open (app#1018). */
       hasProgram: boolean;
+      /** When what a live section shows last changed by itself (#253). */
+      liveReadAt: string | null;
       /** Its own domain, when it's ready and its year is paid (#593). */
       domain: string | null;
       /**
@@ -529,6 +538,8 @@ export async function findSite(
           WHERE p.site_id = s.id AND p.is_open = 1) AS hasProgram,
          (s.showcase_for IS NOT NULL AND s.showcase_permanent = 1
           AND s.showcase_removed_at IS NULL) AS example,
+         (SELECT max(l.changed_at) FROM live_reads l
+          WHERE l.site_id = s.id) AS liveReadAt,
          s.draft_changed_at || '_' || s.updated_at AS draftAt,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
@@ -553,6 +564,7 @@ export async function findSite(
       showBadge: 0 | 1 | null;
       badgeRef: string | null;
       hasProgram: 0 | 1;
+      liveReadAt: string | null;
       domain: string | null;
       example: 0 | 1 | null;
       draftAt: string | null;
@@ -584,6 +596,7 @@ export async function findSite(
     // Only a code's own shape: the page's own row, so never per visitor.
     badgeRef: row.badgeRef ? refCode(row.badgeRef) : null,
     hasProgram: row.hasProgram === 1,
+    liveReadAt: row.liveReadAt ?? null,
     domain: row.domain ?? null,
     example: row.example === 1,
     draftAt: row.draftAt ?? '',
@@ -1972,8 +1985,11 @@ export async function serve(
       : body;
     return ref ? carryRef(tagged, ref, site.base) : tagged;
   };
+  // What a live section shows changed since the version went out (#253):
+  // the copies drawn before that aren't this page any more.
+  const readTag = live.liveReadAt ? `${Date.parse(live.liveReadAt)}` : '';
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}${readTag ? `-l${readTag}` : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': forVisitor
       ? 'private, no-store'
@@ -2036,7 +2052,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -2060,6 +2076,7 @@ export async function serve(
     pings: !noPings,
     sentForm,
     states: keptStates,
+    liveReadAt: live.liveReadAt,
   });
   if (!drawn) return missing('no-page');
   if ('moved' in drawn)
@@ -2152,18 +2169,26 @@ async function draw(
     sentForm?: string | null;
     /** The visitor's page states (C14). */
     states?: readonly string[];
+    /** When a live section on the site last changed by itself (#253). */
+    liveReadAt?: string | null;
   }
 ): Promise<
   | { html: string; unlisted: boolean; page: boolean; links: LinkTable }
   | { moved: string }
   | null
 > {
-  const [snapshot, policies, pinnedSales] = await Promise.all([
+  const [published, policies, pinnedSales] = await Promise.all([
     versionSnapshot(env.DB, siteId, version),
     pinnedPolicies(env.DB, siteId, version),
     versionSales(env.DB, siteId, version),
   ]);
-  if (!snapshot) return null;
+  if (!published) return null;
+  const snapshot = await withLiveReads(
+    env.DB,
+    siteId,
+    published,
+    how.liveReadAt ?? null
+  );
   const page = snapshot.pages.find((one) => one.path === site.path);
   const sales = forSale(pinnedSales, site);
   // A page's address comes first; a policy can't take one (#10).
@@ -2551,6 +2576,7 @@ async function countPing(
           hidden: state.hideFromSearch,
           // With the badge, so its press has a key in the table (#8).
           badge: true,
+          liveReadAt: state.liveReadAt,
           pings: true,
         }
       );

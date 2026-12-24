@@ -69,6 +69,7 @@ export async function purgeDeletedSites(
     const pages = 'SELECT id FROM pages WHERE site_id = ?1';
     await db.batch([
       db.prepare('DELETE FROM link_card_reads WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM live_reads WHERE site_id = ?1').bind(id),
       db.prepare(`DELETE FROM layouts WHERE page_id IN (${pages})`).bind(id),
       db.prepare(`DELETE FROM blocks WHERE page_id IN (${pages})`).bind(id),
       db.prepare('DELETE FROM pages WHERE site_id = ?1').bind(id),

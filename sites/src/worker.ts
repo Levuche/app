@@ -2,10 +2,11 @@
 // <handle>.levuche.page, apart from the app (docs/SITES.md, "Serving
 // sites"). It reads the app's database, and writes only a short link's
 // click count, the answers a form section takes (C7), the nightly
-// page stats totals, the link-card refresh's drafts (#5) and how far the
-// emails to buyers got (#279).
+// page stats totals, the link-card refresh's drafts (#5), what live
+// sections show (#253) and how far the emails to buyers got (#279).
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
+import { runLiveRefresh } from '../../src/lib/live-refresh';
 import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
@@ -132,6 +133,27 @@ async function buyerEmails(env: SitesEnv) {
     console.log(JSON.stringify({ message: 'Emails to buyers', ...result }));
 }
 
+/**
+ * Live sections (#253), every 15 minutes: the newest videos, posts,
+ * episodes, stars and downloads on live pages, each read again every few
+ * hours (src/lib/live-refresh.ts). Quiet when nothing was due.
+ */
+const LIVE_CRON = '*/15 * * * *';
+
+async function liveSections(env: SitesEnv) {
+  if (!env.FILES) return;
+  const run = await runLiveRefresh({
+    db: env.DB,
+    bucket: env.FILES,
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    token: env.GITHUB_TOKEN,
+  }).catch((error: unknown) => ({
+    stopped: error instanceof Error ? error.message : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Live sections', ...run }));
+}
+
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
 
 /** The org API key and server for emails, or null when they're off. */
@@ -188,9 +210,11 @@ const worker = {
     context.waitUntil(
       controller.cron === BUYER_EMAIL_CRON
         ? buyerEmails(env)
-        : controller.cron === LINK_CARD_CRON
-          ? linkCardNight(env)
-          : nightly(env)
+        : controller.cron === LIVE_CRON
+          ? liveSections(env)
+          : controller.cron === LINK_CARD_CRON
+            ? linkCardNight(env)
+            : nightly(env)
     );
   },
 };

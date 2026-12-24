@@ -1,11 +1,12 @@
-// Reads the GitHub profile a GitHub profile section links to and keeps it
-// on the section, for the page editor (#12): POST { blockId, savedAt }
+// Reads what a section shows from its own site (a GitHub profile, a
+// channel's videos, a blog's posts: blocks.ts READ_BLOCKS) and keeps it on
+// the section, for the page editor (#12, #253): POST { blockId, savedAt }
 // answers { ok: { data, updatedAt, savedAt } } or { error }. A route
-// rather than a server action, so a slow GitHub doesn't hold up the
-// editor's saves (lib/github-profile-read.ts).
+// rather than a server action, so a slow site doesn't hold up the
+// editor's saves (lib/section-read.ts).
 import { refuseCrossSiteAuthPost } from '@buildbase/sdk';
 import { type NextRequest, NextResponse } from 'next/server';
-import { readGitHubProfileInto } from '@/lib/github-profile-read';
+import { readSectionInto } from '@/lib/section-read';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ export async function POST(
     blockId?: unknown;
     savedAt?: unknown;
   } | null;
-  const answer = await readGitHubProfileInto(
+  const answer = await readSectionInto(
     workspaceId,
     body?.blockId,
     body?.savedAt
