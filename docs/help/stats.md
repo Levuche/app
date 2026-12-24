@@ -71,7 +71,11 @@ Choose **Download CSV** to save every list as a spreadsheet file.
   Levuche about it. Use the player's own site for its plays.
 - Robots, link previews and scripts aren't counted. A reload is another
   view.
-- Days are in UTC, so a day may end at a different hour where you are.
+- Days are in your time zone for the last 7, 30 and 90 days, and the line at
+  the bottom of the screen says which. If it isn't the one your device is
+  set to, press **Use your device's time zone** under it.
+- **Last 12 months** is in UTC, so a day there may end at a different hour
+  where you are.
 - On very busy days the numbers come from a sample and are estimates.
 
 ## If something goes wrong

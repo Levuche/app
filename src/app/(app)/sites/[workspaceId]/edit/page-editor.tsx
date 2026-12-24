@@ -52,6 +52,7 @@ import {
 } from '@/lib/selling/products';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { LiveItem } from '@/lib/selling/gates';
+import type { SectionRead } from '@/lib/section-read';
 import { ClipUploads, PictureUploads } from '@/components/settings-fields';
 import { MoneyFields, type MoneySettings } from '@/components/settings/money';
 import { control } from '@/components/settings/parts';
@@ -64,6 +65,7 @@ import {
   isPlayerBlock,
   isSellingBlock,
   panelSettings,
+  READ_BLOCKS,
   readyProps,
   sellsHere,
   takesProduct,
@@ -94,7 +96,6 @@ import {
 } from '@/components/settings/style-preview';
 import { pathsUp, readAt, setAt } from '@/lib/edit-paths';
 import { firstSteps } from '@/lib/first-steps';
-import type { GitHubProfileRead } from '@/lib/github-profile-read';
 import type { LinkCardRead } from '@/lib/link-card';
 import { fillLinkCard, fillPlayer, refreshLinkCard } from '@/lib/link-details';
 import type { PageFrame } from '@/lib/page-layout';
@@ -174,7 +175,8 @@ import { clipUploader } from './clip-uploader';
 import { PageFonts } from '@/components/settings/font';
 import { pageCatalogueFonts, pageTheme } from '@/lib/page-fonts';
 import { pictureUploader } from './picture-uploader';
-import { READ_PROFILE_AGAIN, ReadAgain, type Rereading } from './read-again';
+import { ReadAgain, readWords, type Rereading } from './read-again';
+import { FirstLook } from './first-look';
 import { SetupStrip } from './setup-strip';
 import { AskAgent, type AskAgentPage } from './ask-agent';
 import {
@@ -242,8 +244,11 @@ type Pasted =
       needs?: { name: string; label: string };
       /** A link card reading its page (#5): while it does, and how it went. */
       reading?: 'busy' | 'filled' | 'failed';
-      /** Read from GitHub, not the page: a GitHub profile (#12). */
-      fromGitHub?: boolean;
+      /**
+       * Read from its own site, not a page's title: whose, and the button
+       * that reads it again (a GitHub profile, #12, a live section, #253).
+       */
+      from?: { site: string; button: string };
     }
   | { kind: 'removed'; label: string }
   /** A short Share link being opened for its full link (#249), or not. */
@@ -323,6 +328,9 @@ export function PageEditor({
   initialLayouts = {},
   initialSelected,
   initialTab = 'sections',
+  firstLook = false,
+  logo,
+  designHelp,
   missingFiles,
   readOnly,
   canPublish = !readOnly,
@@ -356,6 +364,12 @@ export function PageEditor({
   initialSelected?: string;
   /** The left column to open with: Design for the publish checks' colours. */
   initialTab?: 'sections' | 'design';
+  /** A page just made (#18): the Design tab asks for its look first. */
+  firstLook?: boolean;
+  /** The page's logo (logo-field.tsx), last on the Design tab. */
+  logo?: ReactNode;
+  /** The Help link to the design guide, on the Design tab. */
+  designHelp?: ReactNode;
   /**
    * Uploaded pictures the page shows that are no longer kept for it
    * (keptFiles), for the Publish sheet's checks.
@@ -473,6 +487,8 @@ export function PageEditor({
   const sideBySideFits = useSideBySideFits();
   /** The left column: the page's sections, or its design (#3). */
   const [tab, setTab] = useState(initialTab);
+  // Until they go on to the sections: then it's an ordinary Design tab.
+  const [looking, setLooking] = useState(firstLook);
   const [design, setDesign] = useState(initialDesign);
   // The free fonts the page uses, for the section font picker's limit
   // (app#1138).
@@ -1106,51 +1122,47 @@ export function PageEditor({
         ? 'card'
         : isPlayerBlock(choice.type)
           ? 'player'
-          : choice.type === 'github-profile'
-            ? 'github'
+          : READ_BLOCKS.includes(choice.type)
+            ? 'source'
             : null;
+    const from = readWords(choice.type, choice.props);
     setPasted({
       kind: 'added',
       id: block.id,
       label: blockPanel(choice.type)?.label ?? choice.label,
       needs: needs && { name: needs.name, label: needs.label },
       ...(reads ? { reading: 'busy' as const } : {}),
-      ...(reads === 'github' ? { fromGitHub: true } : {}),
+      ...(from ? { from: { site: from.site, button: from.words.button } } : {}),
     });
     if (reads === 'card') await fillFromPage(block, choice.props);
     if (reads === 'player') await fillPlayerFromLink(block, choice.props);
-    if (reads === 'github') await readGitHub(block, true);
+    if (reads === 'source') await readSource(block, true);
   };
 
   /**
-   * Reads the GitHub profile a GitHub profile section links to (#12): the
-   * server reads it from GitHub and keeps it on the section, as one of its
-   * saves, so it goes after the section's waiting change (a link just
-   * typed) and names the saved time that change gave back. A pasted link
-   * says how it went in the pasted note, "Read the profile again" under
-   * its own button.
+   * Reads what a section shows from its own site, a GitHub profile (#12) or
+   * a live section (#253): the server reads it and keeps it on the section,
+   * as one of its saves, so it goes after the section's waiting change (a
+   * link just typed) and names the saved time that change gave back. A
+   * pasted link says how it went in the pasted note, the section's button
+   * under itself.
    */
-  const readGitHub = async (block: Block, pasted = false) => {
+  const readSource = async (block: Block, pasted = false) => {
     if (!pasted) setRereading({ id: block.id, state: 'busy' });
     await settle(block);
     const next = (saving.current.get(block.id) ?? Promise.resolve()).then(
       async () => {
-        let read: GitHubProfileRead | null = null;
+        let read: SectionRead | null = null;
         try {
-          const answer = await fetch(
-            `/api/sites/${workspaceId}/github-profile`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                blockId: block.id,
-                savedAt: savedAt.current.get(block.id) ?? '',
-              }),
-            }
-          );
-          read = answer.ok
-            ? ((await answer.json()) as GitHubProfileRead)
-            : null;
+          const answer = await fetch(`/api/sites/${workspaceId}/read-section`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              blockId: block.id,
+              savedAt: savedAt.current.get(block.id) ?? '',
+            }),
+          });
+          read = answer.ok ? ((await answer.json()) as SectionRead) : null;
         } catch {
           read = null;
         }
@@ -1543,7 +1555,11 @@ export function PageEditor({
     setTab(next);
     const url = new URL(window.location.href);
     if (next === 'design') url.searchParams.set('tab', 'design');
-    else url.searchParams.delete('tab');
+    else {
+      url.searchParams.delete('tab');
+      url.searchParams.delete('start');
+      setLooking(false);
+    }
     if (url.href !== window.location.href)
       window.history.replaceState(null, '', url);
   };
@@ -1876,7 +1892,16 @@ export function PageEditor({
         />
       )}
 
-      {setup && !readOnly && !publishing.published ? (
+      {looking && !readOnly && tab === 'design' ? (
+        <FirstLook
+          workspaceId={workspaceId}
+          onNext={() => {
+            chooseTab('sections');
+            setView('edit');
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      ) : setup && !readOnly && !publishing.published ? (
         <SetupStrip
           workspaceId={workspaceId}
           steps={firstSteps({
@@ -1953,12 +1978,15 @@ export function PageEditor({
                 aria-labelledby="editor-design"
                 className="flex flex-col gap-3"
               >
-                <h2
-                  id="editor-design"
-                  className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
-                >
-                  Design
-                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2
+                    id="editor-design"
+                    className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
+                  >
+                    Design
+                  </h2>
+                  {designHelp}
+                </div>
                 <StylePreview.Provider value={previewStyle('site')}>
                   <PageFonts.Provider value={pageFonts}>
                     <DesignPanel
@@ -1971,7 +1999,6 @@ export function PageEditor({
                       onDesign={changeDesign}
                       onFrame={changeFrame}
                       onVersion={setVersion}
-                      folded
                       arranging={arranging}
                       onArrange={() => {
                         // On a phone the preview is its own view: go to it.
@@ -1981,6 +2008,7 @@ export function PageEditor({
                     />
                   </PageFonts.Provider>
                 </StylePreview.Provider>
+                {logo}
               </section>
             ) : (
               <section
@@ -2012,6 +2040,7 @@ export function PageEditor({
                     );
                     const shows = stateNote(block);
                     const open = block.id === selected;
+                    const readFrom = readWords(block.type, block.props);
                     return (
                       <li
                         key={block.id}
@@ -2124,14 +2153,14 @@ export function PageEditor({
                                 onRead={() => void readAgain(block)}
                               />
                             ) : null}
-                            {block.type === 'github-profile' && !readOnly ? (
+                            {readFrom && !readOnly ? (
                               <ReadAgain
-                                href={String(block.props.profile ?? '')}
+                                href={readFrom.href}
                                 state={
                                   rereading?.id === block.id ? rereading : null
                                 }
-                                onRead={() => void readGitHub(block)}
-                                words={READ_PROFILE_AGAIN}
+                                onRead={() => void readSource(block)}
+                                words={readFrom.words}
                               />
                             ) : null}
                             {isSellingBlock(block.type) ? (
@@ -2875,12 +2904,12 @@ export function PageEditor({
               ? null
               : pastedNote?.kind === 'added'
                 ? pastedNote.reading === 'busy'
-                  ? `Added ${pastedNote.label}. Reading ${pastedNote.fromGitHub ? 'it from GitHub' : 'the page'}…`
+                  ? `Added ${pastedNote.label}. Reading ${pastedNote.from ? `it from ${pastedNote.from.site}` : 'the page'}…`
                   : pastedNote.reading === 'filled'
-                    ? `Added ${pastedNote.label}, filled in from ${pastedNote.fromGitHub ? 'GitHub' : 'the page'}.`
+                    ? `Added ${pastedNote.label}, filled in from ${pastedNote.from?.site ?? 'the page'}.`
                     : pastedNote.reading === 'failed'
-                      ? pastedNote.fromGitHub
-                        ? `Added ${pastedNote.label}. GitHub didn’t answer, so choose Read the profile again in it.`
+                      ? pastedNote.from
+                        ? `Added ${pastedNote.label}. It couldn’t be read from ${pastedNote.from.site}, so choose ${pastedNote.from.button} in it.`
                         : `Added ${pastedNote.label}. The page couldn’t be read, so check its title.`
                       : `Added ${pastedNote.label}.`
                 : pastedNote?.kind === 'removed' ||

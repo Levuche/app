@@ -164,20 +164,20 @@ test('a picture of each main screen, for the guides', async ({
     await page.getByLabel('Page name').fill(name);
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
     await page.getByRole('button', { name: 'Make the page' }).click();
-    await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+    await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
     return page
       .url()
       .split('/sites/')[1]
-      .replace(/\/brand\?start=1$/, '');
+      .replace(/\/edit\?tab=design&start=1$/, '');
   };
   const id = await makePage('Corner Bakery');
   await makePage('Weekend Market');
 
-  await page.goto(`/sites/${id}/brand`);
+  await page.goto(`/sites/${id}/edit?tab=design`);
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Brand' })
+    page.getByRole('heading', { level: 2, name: 'Design' })
   ).toBeVisible();
-  await picture(page, 'brand-tab');
+  await picture(page, 'design-tab');
 
   await page.goto('/');
   await expect(
@@ -511,7 +511,7 @@ test('pictures of the guest flow, for its guide', async ({
     .fill(`Christmas gifts ${handle.slice(-4)}`);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   await page.goto('/staff/showcases');
   const make = page.locator('[data-make-showcase]');
   if ((await make.getAttribute('open')) === null)

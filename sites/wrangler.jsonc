@@ -79,7 +79,11 @@
   // At 03:30, the link-card refresh (#5, worker.ts LINK_CARD_CRON).
   // Every five minutes, emails to buyers (#279, BUYER_EMAIL_CRON): does
   // nothing until BUYER_EMAILS is "on" (docs/DEPLOY.md).
-  "triggers": { "crons": ["0 3 * * *", "30 3 * * *", "*/5 * * * *"] },
+  // Every 15 minutes, live sections that are due (#253, LIVE_CRON). Its
+  // GitHub ones want the secret GITHUB_TOKEN (docs/DEPLOY.md).
+  "triggers": {
+    "crons": ["0 3 * * *", "30 3 * * *", "*/5 * * * *", "*/15 * * * *"],
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -159,7 +163,9 @@
         "AD_TAGS_SITES": "",
         "PAGE_STATS_DATASET": "levuche_page_stats_dev",
       },
-      "triggers": { "crons": ["0 3 * * *", "30 3 * * *", "*/5 * * * *"] },
+      "triggers": {
+        "crons": ["0 3 * * *", "30 3 * * *", "*/5 * * * *", "*/15 * * * *"],
+      },
       "d1_databases": [
         {
           "binding": "DB",

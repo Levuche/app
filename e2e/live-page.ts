@@ -35,8 +35,8 @@ export async function livePage(
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens on its brand step (#18).
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  // A new page opens on its design (#18).
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`${APP}/sites/${id}/edit`);
   for (const block of ['Social icons', 'Links']) {
@@ -74,7 +74,7 @@ export async function teamPage(
   await page.getByLabel('Page name').fill('Team page');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   for (const [session, role] of Object.entries(team))
     await setRole(request, id, session, role);

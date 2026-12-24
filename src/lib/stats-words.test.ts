@@ -2,7 +2,13 @@
 // (#689). Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeWords, channelName, countryName } from './stats-words.ts';
+import {
+  changeWords,
+  channelName,
+  countryName,
+  daysIn,
+  sameClock,
+} from './stats-words.ts';
 
 test('a visit with no channel reads as typed or unknown, never blank', () => {
   assert.equal(channelName(''), 'Typed or unknown');
@@ -33,4 +39,26 @@ test('the change against the range before reads on its own (#708)', () => {
   assert.equal(changeWords(3, 0, 365), 'none in the 12 months before');
   // Nothing in either range: no line at all.
   assert.equal(changeWords(0, 0, 7), '');
+});
+
+test('the screen says which time zone its days are in (#689)', () => {
+  assert.equal(
+    daysIn('Asia/Kolkata', 7),
+    'Days are in your time zone, Asia/Kolkata.'
+  );
+  assert.equal(
+    daysIn('America/New_York', 30),
+    'Days are in your time zone, America/New York.'
+  );
+  assert.equal(daysIn('UTC', 90), 'Days are in UTC.');
+  // 12 months are UTC whoever looks.
+  assert.match(daysIn('UTC', 365), /^Days are in UTC here/);
+});
+
+test('zones with the same clock count as one (#689)', () => {
+  const winter = new Date('2026-12-06T10:00:00Z');
+  assert.ok(sameClock('Europe/Paris', 'Europe/Berlin', winter));
+  assert.ok(sameClock('Europe/London', 'UTC', winter));
+  assert.ok(!sameClock('Europe/London', 'UTC', new Date('2026-07-01T10:00Z')));
+  assert.ok(!sameClock('Asia/Kolkata', 'UTC', winter));
 });

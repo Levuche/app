@@ -16,7 +16,7 @@ async function makeSite(page: import('@playwright/test').Page) {
   await page.getByLabel('Page name').fill('Bio links');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   return { id: page.url().split('/sites/')[1].split('/')[0], handle };
 }
 

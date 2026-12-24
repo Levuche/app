@@ -3,52 +3,40 @@
 import { AffiliatesApi, ApiVersion } from '@buildbase/sdk';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
-import { siteAddress } from '@/lib/handle';
 import {
   keepOwnerPrograms,
-  type OwnerProgram,
   ownerProgramsFrom,
 } from '@/lib/selling/owner-affiliates';
-import { PROGRAM_PATH } from '@/lib/selling/affiliate-page';
 import { ownerAffiliatesOn } from '@/lib/selling/switches';
 import { database, siteAction } from '@/lib/sites';
 import { affiliateTermsFor } from './terms';
 
 const TIMEOUT_MS = 5000;
 
-export type JoinLinks =
-  | {
-      ok: true;
-      programs: OwnerProgram[];
-      /** The programs' own page on the creator's address. */
-      page: string;
-    }
-  | { ok: false; error: string };
-
 /**
- * The page's own programs, for their links to join (app#1022), read from
- * Buildbase with the person's own session, which checks them again. Which
- * page each program is for is kept from that answer (`owner_programs`), so
- * the join page can name the page: nothing the browser sent is.
+ * Keeps which programs are the page's and which are open (app#1022), read
+ * from Buildbase with the person's own session, which checks them again:
+ * the join page names the page by it, and the page's footer links to its
+ * affiliate page while one is open. Nothing the browser sent is kept.
+ * False when it couldn't be done, so the screen can say so.
  */
-export const joinLinks = siteAction(
+export const keepPageInStep = siteAction(
   'seeSales',
   {
     workspace: (workspaceId: string) => workspaceId,
-    refused: (whoCan): JoinLinks => ({ ok: false, error: whoCan }),
+    refused: () => false,
     limited: false,
   },
   // The page comes from the guard's answer, never from the argument.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async ({ site }, _workspaceId: string): Promise<JoinLinks> => {
-    const failed: JoinLinks = { ok: false, error: '' };
+  async ({ site }, _workspaceId: string): Promise<boolean> => {
     if (
       !ownerAffiliatesOn(process.env) ||
       (await affiliateTermsFor(site)) !== 'agreed'
     )
-      return failed;
+      return false;
     const sessionId = await currentSessionId();
-    if (!sessionId) return failed;
+    if (!sessionId) return false;
     try {
       const api = new AffiliatesApi({
         serverUrl: buildbase.serverUrl,
@@ -63,11 +51,7 @@ export const joinLinks = siteAction(
         )
       );
       await keepOwnerPrograms(await database(), site.id, programs);
-      return {
-        ok: true,
-        programs,
-        page: `https://${siteAddress(site.handle)}/${PROGRAM_PATH}`,
-      };
+      return true;
     } catch (error) {
       console.error(
         JSON.stringify({
@@ -76,7 +60,7 @@ export const joinLinks = siteAction(
           error: error instanceof Error ? error.name : 'unknown',
         })
       );
-      return failed;
+      return false;
     }
   }
 );

@@ -38,6 +38,7 @@ import {
 import { SELLING_MANAGE } from '@/lib/permissions';
 import { stylePresetStore } from '@/lib/style-preset-store';
 import { FreshEditor } from './fresh-editor';
+import { LogoField } from './logo-field';
 import { PageEditor } from './page-editor';
 import { PageStrip } from './page-strip';
 
@@ -48,6 +49,7 @@ type Props = {
     block?: string | string[];
     tab?: string | string[];
     made?: string | string[];
+    start?: string | string[];
   }>;
 };
 
@@ -62,13 +64,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * with several pages, or one that may add them, has them in a strip above
  * it (#22). `?block=<id>` opens with that section open, and `?tab=design` on the
  * Design tab, as the publish checks' "Fix" links do. `?made=1` is a page
- * a quick copy just made (#1110): it counts as `site_created`, as the
- * Brand tab's `?start=1` does for the form. Publish is a sheet in the editor; the publish screen stays for
+ * a quick copy just made (#1110), and `?start=1` one the form just made,
+ * which opens on the Design tab asking for its look first (#18): both count
+ * as `site_created`. Publish is a sheet in the editor; the publish screen stays for
  * buying the page and for what happened after.
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { page: wanted, block, tab, made } = await searchParams;
+  const { page: wanted, block, tab, made, start } = await searchParams;
   const access = await getSite(workspaceId);
   const { site, can, paid, pagesOwned, memberNames, packs, ownerName, guest } =
     access;
@@ -185,7 +188,7 @@ export default async function EditPage({ params, searchParams }: Props) {
 
   return (
     <>
-      {made === '1' ? (
+      {made === '1' || start === '1' ? (
         <TrackOnce name="site_created" trackKey={`${workspaceId}:created`} />
       ) : null}
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
@@ -214,6 +217,15 @@ export default async function EditPage({ params, searchParams }: Props) {
             initialLayouts={layouts as PageLayouts}
             initialSelected={typeof block === 'string' ? block : undefined}
             initialTab={tab === 'design' ? 'design' : 'sections'}
+            firstLook={start === '1'}
+            logo={
+              <LogoField
+                name={site.name}
+                logo={site.image || undefined}
+                readOnly={!can(SITE_EDIT)}
+              />
+            }
+            designHelp={<GuideLink guide="brand" />}
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
             canPublish={can(SITE_PUBLISH)}

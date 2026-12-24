@@ -4,7 +4,7 @@
  * the side menu, the phone's tab bar and the top bar read the same answer,
  * and a test can check it (shell-places.test.ts).
  *
- * The words are dev's: the old tabs' names (Home, Page, Brand, Stats,
+ * The words are dev's: the old tabs' names (Home, Page, Stats,
  * Answers, Settings), the Team menu's names and each screen's own heading.
  * Changes to them wait for app#864.
  */
@@ -48,7 +48,7 @@ export function isHere(pathname: string, place: PlaceMatch): boolean {
 
 /** A page's places, in the order the menu lists them. */
 export type SitePlace =
-  'home' | 'page' | 'brand' | 'stats' | 'answers' | 'sales' | 'settings';
+  'home' | 'page' | 'stats' | 'answers' | 'sales' | 'settings';
 
 /** The address and the addresses under it for each of a page's places. */
 export function sitePlace(workspaceId: string, place: SitePlace): PlaceMatch {
@@ -61,10 +61,11 @@ export function sitePlace(workspaceId: string, place: SitePlace): PlaceMatch {
       // Sales tab's address, which redirects there.
       return { href: `${base}/selling`, also: [`${base}/sales`] };
     case 'page':
-      // The buyers of a section and the publish screen were the Page tab's.
+      // The buyers of a section and the publish screen were the Page tab's;
+      // Brand's old address goes to the editor's Design tab (#865).
       return {
         href: `${base}/edit`,
-        also: [`${base}/buyers`, `${base}/publish`],
+        also: [`${base}/buyers`, `${base}/publish`, `${base}/brand`],
       };
     case 'settings':
       return {

@@ -1,6 +1,12 @@
 'use client';
 
 import { buttonClasses } from '@/lib/button';
+import {
+  isLiveType,
+  LIVE_SECTIONS,
+  liveLink,
+  type LiveType,
+} from '@/lib/live-sections';
 
 /** How the last "Read the page again" on a link card went (#5). */
 export interface Rereading {
@@ -44,10 +50,57 @@ export const READ_PROFILE_AGAIN: ReadAgainWords = {
   kept: 'The section stays as it was.',
 };
 
+/** What each live section's button brings in (#253). */
+const LIVE_BEFORE: Readonly<Record<LiveType, string>> = {
+  'latest-videos':
+    'Reads your channel now. Once published, your page brings in new videos by itself every few hours.',
+  'latest-posts':
+    'Reads your blog now. Once published, your page brings in new posts by itself every few hours.',
+  'podcast-episodes':
+    'Reads your podcast now. Once published, your page brings in new episodes by itself every few hours.',
+  'repo-card':
+    'Reads it now. Once published, your page keeps its stars and forks up to date by itself.',
+  'repo-list':
+    'Reads them now. Once published, your page keeps them up to date by itself.',
+  'package-stats':
+    'Reads it now. Once published, your page keeps its version and downloads up to date by itself.',
+};
+
+/**
+ * What a section the app reads (blocks.ts READ_BLOCKS) says about reading
+ * it, the link it's read from and whose site that is; null for any other section.
+ */
+export function readWords(
+  type: string,
+  props: Record<string, unknown>
+): { href: string; site: string; words: ReadAgainWords } | null {
+  if (type === 'github-profile')
+    return {
+      href: String(props.profile ?? ''),
+      site: 'GitHub',
+      words: READ_PROFILE_AGAIN,
+    };
+  if (!isLiveType(type)) return null;
+  return {
+    href: liveLink(type, props),
+    site: LIVE_SECTIONS[type].site,
+    words: {
+      button: LIVE_SECTIONS[type].button,
+      before: LIVE_BEFORE[type],
+      busy: 'Reading…',
+      updated: 'Up to date as of now.',
+      same: 'Already up to date.',
+      failed: 'That link couldn’t be read.',
+      kept: 'The section stays as it was.',
+    },
+  };
+}
+
 /**
  * "Read the page again" in a link card's settings (#5): what the page says
  * now replaces the card's title, line, picture and icon. A GitHub profile
- * (#12) reads its profile from GitHub the same way. `state` is how the
+ * (#12) and the live sections (#253) are read from their own sites the
+ * same way. `state` is how the
  * last read of this section went, if there was one.
  */
 export function ReadAgain({

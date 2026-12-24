@@ -3,6 +3,7 @@ import { deflateSync } from 'node:zlib';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { APP, livePage, newCreator, signInAs, SITES } from './live-page';
+import { liveSections } from './live-sections';
 import { SETTINGS } from './section-settings';
 
 // A published page that uses every section the app offers, read back from
@@ -137,8 +138,21 @@ const PLAYS_IN_PLACE = [
  * still there, never gone.
  */
 const PLAYERS = new Set(['calendar-embed', 'ticket-embed', 'booking-embed']);
-/** Sections the app reads from their own site before they show (#1014). */
-const READ_FROM_SOURCE = new Set(['github-profile']);
+/** Sections the app reads from their own site before they show (#1014, #253). */
+const READ_FROM_SOURCE = new Set([
+  'github-profile',
+  ...Object.keys(liveSections()),
+]);
+
+/** The most sections one page holds (MAX_BLOCKS in src/lib/db.ts). */
+const PAGE_HOLDS = 60;
+/** Sections the checks below look at by name, so they're on the first page. */
+const LOOKED_AT = new Set([
+  ...PLAYS_IN_PLACE,
+  'creator-header',
+  'social-icons',
+  'locked-link',
+]);
 
 const drawnAs = (types: string[], shown: string[]) =>
   types.map((type, i) =>
@@ -158,49 +172,60 @@ test('a page with every section publishes, and each shows on the live page and i
 
   // Every section the app offers has settings here.
   const { sections } = await tool(request, token, 'get_section_catalog', {});
-  // A GitHub profile shows only once the app has read it from GitHub
-  // (#1014), which this run, reaching no other site, can't do; what it draws
-  // from what's kept is in src/lib/no-script-sections.test.ts.
-  const types: string[] = sections
+  // A section the app reads shows only once it has read it from its site
+  // (#1014, #253), which this run, reaching no other site, can't do; what
+  // each draws from what's kept is in src/lib/no-script-sections.test.ts
+  // and the render check's live-sections page.
+  const offered: string[] = sections
     .map((section: { type: string }) => section.type)
     .filter((type: string) => !READ_FROM_SOURCE.has(type));
-  const {
-    picture: { address: picture },
-  } = await tool(request, token, 'upload_picture', {
-    site_id: id,
-    request_key: `every-section-${info.project.name}`,
-    data: `data:image/png;base64,${png(64, [36, 37, 122])}`,
-  });
-  const settings = SETTINGS(picture);
+  const known = SETTINGS('');
   expect(
-    types.filter((type) => !(type in settings)),
+    offered.filter((type) => !(type in known)),
     'Add settings for each new section to SETTINGS'
   ).toEqual([]);
+  // The app offers more sections than one page holds: the last ones that
+  // nothing below looks at by name get a page of their own at the end.
+  const over = Math.max(0, offered.length - PAGE_HOLDS);
+  const others = offered.filter((type) => !LOOKED_AT.has(type));
+  const later = others.slice(others.length - over);
+  const types = offered.filter((type) => !later.includes(type));
+  expect(types.length).toBeLessThanOrEqual(PAGE_HOLDS);
 
   // The page's own first sections go, so each type shows once, in order.
-  const draft = await tool(request, token, 'get_page', { site_id: id });
-  // get_page answers each section's section_id, as remove_section takes it
-  // (#519).
-  for (const section of draft.sections)
-    await tool(request, token, 'remove_section', {
+  const publishOnly = async (id: string, wanted: string[]) => {
+    const draft = await tool(request, token, 'get_page', { site_id: id });
+    // get_page answers each section's section_id, as remove_section takes it
+    // (#519).
+    for (const section of draft.sections)
+      await tool(request, token, 'remove_section', {
+        site_id: id,
+        section_id: section.section_id,
+      });
+    // A picture belongs to the page it was uploaded to.
+    const { picture } = await tool(request, token, 'upload_picture', {
       site_id: id,
-      section_id: section.section_id,
+      request_key: `every-section-${info.project.name}-${id}`,
+      data: `data:image/png;base64,${png(64, [36, 37, 122])}`,
     });
-  for (const type of types)
-    await tool(request, token, 'add_section', {
-      site_id: id,
-      type,
-      settings: settings[type],
-    });
-  const ready = await tool(request, token, 'publish_site', { site_id: id });
-  expect(ready.needs_fixing, 'every section is filled in').toEqual([]);
+    const settings = SETTINGS(picture.address);
+    for (const type of wanted)
+      await tool(request, token, 'add_section', {
+        site_id: id,
+        type,
+        settings: settings[type],
+      });
+    const ready = await tool(request, token, 'publish_site', { site_id: id });
+    expect(ready.needs_fixing, 'every section is filled in').toEqual([]);
 
-  // Published on the app's own Publish screen, as a creator does.
-  await page.goto(`${APP}/sites/${id}/publish`);
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByRole('status').first()).toHaveText(
-    'Version 2 is live.'
-  );
+    // Published on the app's own Publish screen, as a creator does.
+    await page.goto(`${APP}/sites/${id}/publish`);
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByRole('status').first()).toHaveText(
+      'Version 2 is live.'
+    );
+  };
+  await publishOnly(id, types);
 
   // The live page draws every section, once, in the order they were added.
   const live = await request.get(`${SITES}/${handle}`);
@@ -295,17 +320,37 @@ test('a page with every section publishes, and each shows on the live page and i
 
   // The editor's preview of the same draft draws the same sections.
   await signInAs(page, session);
-  await page.goto(`${APP}/sites/${id}/edit`);
-  const preview = page.locator('[data-preview-screen]').first();
-  if (!(await preview.isVisible()))
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect(preview.locator('[data-block="creator-header"]')).toBeVisible();
-  const shown = await preview
-    .locator('[data-block]')
-    .evaluateAll((all) =>
-      all
-        .filter((one) => !one.parentElement?.closest('[data-block]'))
-        .map((one) => one.getAttribute('data-block'))
-    );
-  expect(shown).toEqual(drawnAs(types, shown as string[]));
+  const expectPreview = async (id: string, wanted: string[]) => {
+    await page.goto(`${APP}/sites/${id}/edit`);
+    const preview = page.locator('[data-preview-screen]').first();
+    if (!(await preview.isVisible()))
+      await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await expect(
+      preview.locator('[data-block="creator-header"]')
+    ).toBeVisible();
+    const shown = await preview
+      .locator('[data-block]')
+      .evaluateAll((all) =>
+        all
+          .filter((one) => !one.parentElement?.closest('[data-block]'))
+          .map((one) => one.getAttribute('data-block'))
+      );
+    expect(shown).toEqual(drawnAs(wanted, shown as string[]));
+  };
+  await expectPreview(id, types);
+
+  // The sections that didn't fit, under the profile of a second page. (Not
+  // on the first one emptied: that's more calls than an agent gets a minute.)
+  if (later.length) {
+    const rest = ['creator-header', ...later];
+    const second = await livePage(page, request, 'The other sections');
+    await publishOnly(second.id, rest);
+    const answer = await request.get(`${SITES}/${second.handle}`);
+    expect(answer.status()).toBe(200);
+    const again = await answer.text();
+    const shownThen = sectionsIn(again);
+    expect(shownThen).toEqual(drawnAs(rest, shownThen));
+    expect(again).not.toMatch(/to show this section/);
+    await expectPreview(second.id, rest);
+  }
 });

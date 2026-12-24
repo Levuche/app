@@ -108,7 +108,7 @@ const OWN_DESIGN = ['language', 'fonts', 'customCss'] as const;
  * The design a page gets from an example's look: the example's colours,
  * fonts, cards, corners, buttons, hover and background in place of the
  * page's, keeping what is the creator's own (the page's language, fonts
- * they uploaded and their CSS). Read as the Brand tab saves one.
+ * they uploaded and their CSS). Read as the Design tab saves one.
  */
 export function exampleLook(
   example: Pick<Example, 'theme'>,

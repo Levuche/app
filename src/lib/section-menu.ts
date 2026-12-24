@@ -51,6 +51,7 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'link-list': 'A list of buttons that go anywhere',
   'link-card': 'One link with its page’s picture and title',
   'featured-link': 'One link shown big, with a picture',
+  'action-card': 'A bold card for your main offer, one press anywhere on it',
   'logo-tile': 'A square link with a big logo',
   'link-chip': 'A small link in its brand’s colour',
   'app-badges': 'Get your app on the App Store and Google Play',
@@ -92,7 +93,14 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'github-profile': 'Your GitHub profile, with followers, repos and stars',
   'top-picks': 'Things you recommend, with affiliate links marked',
   'event-list': 'Your next events or tour dates, with ticket links',
+  'event-card': 'One event with its date, place, tickets and calendar button',
   'locked-link': 'A link behind a code, an age check or a warning',
+  'latest-videos': 'Your YouTube channel’s newest videos',
+  'latest-posts': 'Your blog’s newest posts',
+  'podcast-episodes': 'Your podcast’s newest episodes, each with a player',
+  'repo-card': 'One GitHub repository, with its stars and forks',
+  'repo-list': 'Your GitHub repositories with the most stars',
+  'package-stats': 'An npm package’s version and downloads',
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
@@ -109,8 +117,8 @@ export const PAID_PACKS = BLOCK_PACKS.filter(
  * Sections in a paid pack that stay free for now: the players a pasted
  * link adds (#12), offered to every page before packs (levuche-selling
  * rule 15), and the pack sections the panel offers to every page until
- * the owner sets pack prices (14 Dec 2026): every one that needs no data
- * fetched from another service. The packs deploy that closes the
+ * the owner sets pack prices (14 Dec 2026): every one that needs no key
+ * from another service. The packs deploy that closes the
  * pasted-link leak (#197) keeps the ones already on pages with
  * `pack_grants` and drops this list. Publish's checks
  * (src/lib/selling/gates.ts) and every list of a pack's sections
@@ -139,14 +147,8 @@ export function packSectionTypes(pack: PaidPack): string[] {
  */
 const LOCKED_LABELS: Record<string, string> = {
   'review-summary': 'Reviews',
-  'podcast-episodes': 'Podcast episodes',
-  'latest-videos': 'Latest videos',
-  'latest-posts': 'Latest posts',
   'live-status': 'Live status',
   'contribution-graph': 'Contributions',
-  'repo-card': 'Repository',
-  'repo-list': 'Repositories',
-  'package-stats': 'Package stats',
 };
 
 /**

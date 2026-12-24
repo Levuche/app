@@ -522,7 +522,10 @@ buyer the busy state with Try again.
 No page sells to a buyer in the EU or the UK (the Isle of Man and Monaco
 included, as they share the UK's and France's VAT), or to one whose country
 Cloudflare can't tell: the buy page says it isn't sold there and starts no
-checkout. The list is `BLOCKED_BUYER_COUNTRIES` in
+checkout. Nothing paid is sold in India, Brazil or Mexico either (#1454),
+where tax can be owed from the first sale; a free download or a free call
+still works there. Nothing is sold or given in Cuba, Iran or North Korea,
+which US sanctions cover. The list is `BLOCKED_BUYER_COUNTRIES` in
 `src/lib/selling/buyer-countries.ts`; add a country code there to keep out
 another country. The buy page and the order page show the seller's name
 and the contact details the creator set in Settings > Selling: the email
@@ -956,7 +959,10 @@ live page (`sites/src/forms.ts`):
   draws the form again with "That didn't go through" (429).
 - **Kept.** A good send is one `form_answers` row: the page, the block,
   the live version and the checked answers. No IP, user agent or cookie.
-  Rows go with the site when it's purged.
+  Rows go with the site when it's purged, and before that only when someone
+  deletes them or the page has a time chosen on the Answers tab
+  (`sites.answers_keep_days`, #663; off by default): the nightly job then
+  deletes older ones (`clearOldAnswers`, `src/lib/answers-keep.ts`).
 - **Passed on.** After the visitor has their answer (`waitUntil`), the
   answer is emailed to the page's owner and admins and posted to the form's
   webhook, as the form's "Where answers go" asks. The email reads them from
@@ -1790,6 +1796,38 @@ nobody waits for it: one stays while the draft on any
 page, any published version or the theme names it, and for its first hour
 in any case, so a picture being chosen isn't lost. Storage counts kept
 pictures and uploads still on their way.
+
+## Live sections
+
+Latest videos, Latest posts, Podcast episodes, Repository, Repositories and
+Package stats (#253) show what another site publishes. The app reads it on
+the server, never a visitor's browser: `src/lib/live-read.ts`, from a
+YouTube channel's feed, a blog's or a podcast's, GitHub's public API and
+npm's. Only YouTube, as Twitch lists a channel's videos only to an app with
+a key. Pictures are copied into the site's own (`keepPicture`).
+
+- **In the draft.** The section's button and a pasted link read it through
+  `POST /api/sites/<id>/read-section` (`src/lib/section-read.ts`) and keep
+  it on the section as `data` and `updatedAt`, which only the app writes.
+  `data.of` is what the link named, so a changed link shows nothing until
+  it's read again (`src/lib/live-sections.ts`).
+- **On a live page.** A version never changes, so the sites Worker reads
+  each source again itself (`src/lib/live-refresh.ts`, Cron Trigger
+  `*/15 * * * *`) and keeps it in `live_reads`: videos, posts and episodes
+  every 3 hours, GitHub and npm every 12. When a page is drawn,
+  `withLiveReads` shows whichever is newer, the version's own read or that
+  one. The newest `changed_at` is in the page's cache key and ETag, so a
+  page is drawn again only when what it shows changed.
+- **A run.** Notes the live sections of pages published in the last day,
+  then reads the 25 longest due (`RUN_LIMIT`), four at a time. A read that
+  gets nothing leaves the page as it was and doubles its wait, to two days
+  at most. A section that left the live page is forgotten; one whose link
+  changed starts again. Pictures no page shows any more go with
+  `sweepFiles`, which counts `live_reads` as in use.
+- **Settings.** The secret `GITHUB_TOKEN` on the sites Worker too
+  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried.
+- **Log.** `Live sections`, only when there was something to do, with how
+  many were noted, updated, the same, missed, gone or failed.
 
 ## Link-card refresh
 

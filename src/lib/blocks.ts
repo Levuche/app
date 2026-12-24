@@ -36,6 +36,12 @@ import {
 import { cleanLink } from './clean-link.ts';
 import { githubProfileShown } from './github-profile-data.ts';
 import {
+  isLiveType,
+  LIVE_SECTIONS,
+  LIVE_TYPES,
+  liveSectionShown,
+} from './live-sections.ts';
+import {
   cssScope,
   fitsStyle,
   styleProblems,
@@ -87,6 +93,7 @@ export const EDITOR_BLOCKS = [
   'link-list',
   'link-card',
   'featured-link',
+  'action-card',
   'logo-tile',
   'link-chip',
   'app-badges',
@@ -128,7 +135,14 @@ export const EDITOR_BLOCKS = [
   'github-profile',
   'top-picks',
   'event-list',
+  'event-card',
   'locked-link',
+  'latest-videos',
+  'latest-posts',
+  'podcast-episodes',
+  'repo-card',
+  'repo-list',
+  'package-stats',
 ] as const;
 
 /**
@@ -304,14 +318,15 @@ const sellsProducts = (type: string) =>
 
 /**
  * The details a section shows that the app reads on the server and keeps
- * on it (#1014): a GitHub profile's, read from GitHub (github-profile.ts).
+ * on it (#1014): a GitHub profile's, read from GitHub (github-profile.ts),
+ * and what the other live sections show (#253, live-sections.ts).
  * ui's live props, `data` and when it was read. Like a selling section's
  * `sell`, only the app writes them: a save keeps them as stored.
  */
 export const LIVE_SETTINGS = ['data', 'updatedAt'] as const;
 
 /** The sections whose details the app reads and keeps (LIVE_SETTINGS). */
-export const READ_BLOCKS: readonly string[] = ['github-profile'];
+export const READ_BLOCKS: readonly string[] = ['github-profile', ...LIVE_TYPES];
 
 /** The settings the app owns in a block of `type`, which a save keeps. */
 export const appOwnedSettings = (type: string): readonly string[] =>
@@ -438,11 +453,18 @@ function ownTextStyles(field: SettingField & { type: 'group' }, type: string) {
 
 /**
  * Where the app reads a section's details from itself, from a setting ui
- * marks `forApp`: a GitHub profile's link (#1014). That setting is the
+ * marks `forApp`: a GitHub profile's link (#1014), a channel's, a feed's, a
+ * repository's or a package's (#253). That setting is the
  * creator's to fill in, so it goes in the panel and to agents, but never
  * to the page, which draws what the app read (appReadSettings).
  */
-const APP_READ_SOURCES: ReadonlySet<string> = new Set(['github-user']);
+const APP_READ_SOURCES: ReadonlySet<string> = new Set([
+  'github-user',
+  'github-repo',
+  'npm-package',
+  'channel',
+  'feed',
+]);
 
 const readByApp = (field: SettingField) =>
   Boolean(field.forApp) &&
@@ -511,8 +533,11 @@ const NOT_YET_WORDS: Readonly<
 
 /**
  * What the app asks of a section's settings beyond ui's registry: Events
- * needs an event to show (ui lets an app fetch them instead), and a locked
- * link needs its link, and what its kind of lock asks for (#513).
+ * and an Event card need what to show (ui lets an app fetch it from the
+ * event's link instead, which this one doesn't), an Action card a link, as
+ * it sells nothing here (#1187), and a locked link needs its link, and what
+ * its kind of lock asks for (#513). A live section says what link it's read
+ * from (#253).
  */
 const ASKED_HERE: Readonly<
   Record<
@@ -521,6 +546,30 @@ const ASKED_HERE: Readonly<
   >
 > = {
   'event-list': { data: { required: true } },
+  'event-card': {
+    title: { required: true },
+    start: { required: true },
+    href: { help: 'Where visitors get tickets or read more.' },
+  },
+  'action-card': {
+    href: { required: true, help: 'Where the whole card leads.' },
+  },
+  'latest-videos': {
+    channel: {
+      help: 'Your YouTube channel’s link, such as https://www.youtube.com/@name.',
+    },
+  },
+  'latest-posts': {
+    feed: { help: 'Your blog’s link, or its feed’s (RSS or Atom).' },
+  },
+  'podcast-episodes': {
+    feed: {
+      help: 'Your show’s RSS feed link, from where you host your podcast.',
+    },
+  },
+  'repo-list': {
+    profile: { help: 'Shows its own repositories with the most stars.' },
+  },
   [LOCKED_LINK]: {
     href: {
       required: true,
@@ -650,6 +699,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'link-card': 'Link card',
   'save-contact': 'Save contact',
   'featured-link': 'Featured link',
+  'action-card': 'Action card',
   'logo-tile': 'Logo tile',
   'link-chip': 'Link chip',
   'app-badges': 'App badges',
@@ -687,7 +737,14 @@ const LABELS: Record<EditorBlockType, string> = {
   'github-profile': 'GitHub profile',
   'top-picks': 'Top picks',
   'event-list': 'Events',
+  'event-card': 'Event card',
   'locked-link': 'Locked link',
+  'latest-videos': 'Latest videos',
+  'latest-posts': 'Latest posts',
+  'podcast-episodes': 'Podcast episodes',
+  'repo-card': 'Repository',
+  'repo-list': 'Repositories',
+  'package-stats': 'Package stats',
 };
 
 /**
@@ -1277,8 +1334,22 @@ export function readyProps(type: string, props: unknown): ReadyBlock {
   };
 }
 
-/** What a section the app reads (READ_BLOCKS) misses until it's read. */
+/** What a GitHub profile misses until it's read. */
 export const NOT_READ_YET = 'The profile from GitHub';
+
+/** What a section the app reads (READ_BLOCKS) misses until it's read. */
+export const notReadYet = (type: string): string | null =>
+  type === 'github-profile'
+    ? NOT_READ_YET
+    : isLiveType(type)
+      ? LIVE_SECTIONS[type].missing
+      : null;
+
+/** What to do about a section that isn't read yet, for Publish to say. */
+const notReadAdvice = (type: string) =>
+  isLiveType(type)
+    ? LIVE_SECTIONS[type].fix
+    : 'Choose Read the profile again, so the section shows it from GitHub.';
 
 /**
  * The details the app kept on a section it reads (READ_BLOCKS), as ui
@@ -1291,10 +1362,13 @@ function liveProps(
   value: Record<string, unknown>,
   missing: readonly string[]
 ): { props: Record<string, unknown>; missing: string[] } {
-  if (type !== 'github-profile') return { props: {}, missing: [] };
-  const shown = githubProfileShown(value);
+  const unread = notReadYet(type);
+  if (!unread) return { props: {}, missing: [] };
+  const shown = isLiveType(type)
+    ? liveSectionShown(type, value)
+    : githubProfileShown(value);
   if (shown) return { props: { ...shown }, missing: [] };
-  return { props: {}, missing: missing.length ? [] : [NOT_READ_YET] };
+  return { props: {}, missing: missing.length ? [] : [unread] };
 }
 
 /**
@@ -1452,10 +1526,7 @@ export function blockProblems(type: string, props: unknown): string[] {
   }
   // A list with an unfinished item already says what to do.
   for (const label of readyProps(type, props).missing)
-    if (label === NOT_READ_YET)
-      problems.unshift(
-        'Choose Read the profile again, so the section shows it from GitHub.'
-      );
+    if (label === notReadYet(type)) problems.unshift(notReadAdvice(type));
     else if (!started.has(label))
       problems.unshift(`Fill in ${label.toLowerCase()}.`);
   for (const { field, value: address } of addresses(panel.settings, value)) {

@@ -60,6 +60,8 @@ const CLIENT_WITHOUT_SCRIPT: readonly string[] = [
   'image-carousel',
   // Shows both pictures, split where the creator set it.
   'before-after',
+  // Shows its date and place; only how far away it is waits for a script.
+  'event-card',
   // Opens in the page; a code is posted to the sites Worker (#513).
   'locked-link',
 ];
@@ -87,6 +89,8 @@ test('every section in the panel can be filled in there and needs nothing fetche
       assert.ok(
         !info.appOnly.includes(prop) ||
           (isPostingBlock(type) && prop !== 'data') ||
+          // An Action card's `action` is only its press's name in counting.
+          (type === 'action-card' && prop === 'action') ||
           (READ_BLOCKS.includes(type) && prop === 'data'),
         `${type} needs ${prop}`
       );
@@ -166,15 +170,11 @@ test('every section in a paid pack is listed locked, unless a link adds it', () 
     );
   assert.ok(!SECTION_CHOICES.some((c) => c.pack && canAdd(c)));
   // Locked sections sit after the free ones in their group.
-  const media = findSections('', 'media', { packs: PAID_PACKS });
-  assert.deepEqual(
-    media.slice(0, 2).map((c) => c.type),
-    ['site-image', 'image-grid']
-  );
-  const firstLocked = media.findIndex((c) => c.pack);
+  const code = findSections('', 'developer', { packs: PAID_PACKS });
+  const firstLocked = code.findIndex((c) => c.pack);
   assert.ok(firstLocked > 1);
-  assert.ok(media.slice(firstLocked).every((c) => c.pack === 'media'));
-  assert.ok(media.slice(0, firstLocked).every(canAdd));
+  assert.ok(code.slice(firstLocked).every((c) => c.pack === 'developer'));
+  assert.ok(code.slice(0, firstLocked).every(canAdd));
 });
 
 test('a new section from the panel starts empty', () => {
@@ -216,9 +216,10 @@ test('search finds sections by name, what they are for and group', () => {
   );
   assert.deepEqual(types('fans', 'links'), []);
   // A pack's name finds its sections.
-  assert.ok(types('developer pack').includes('repo-card'));
+  assert.ok(types('developer pack').includes('contribution-graph'));
   // Free ones are found by their own names, not the pack's.
   assert.ok(!types('developer pack').includes('github-profile'));
+  assert.ok(!types('developer pack').includes('repo-card'));
   assert.ok(!types('growth pack').includes('locked-link'));
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });
@@ -230,7 +231,7 @@ test('a locked section is listed only while its pack is on show (#660)', () => {
     sectionChoices(),
     SECTION_CHOICES.filter((c) => !c.pack)
   );
-  assert.deepEqual(findSections('developer pack'), []);
+  assert.ok(findSections('developer pack').every(canAdd));
   assert.ok(!findSections('reviews').some((c) => c.type === 'review-summary'));
   // One pack the page can buy: its sections alone, after the free ones.
   const locked = sectionChoices({ packs: ['growth'] }).filter((c) => c.pack);

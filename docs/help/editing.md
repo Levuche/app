@@ -28,7 +28,7 @@ many of your first steps are done. **See your steps** opens the full list on
   shows), **Style** (its colours, size, corners, how it lines up and its
   shadow) and **More** (words for screen readers, how links open,
   **Hide on** to hide it on some screens, and **Custom style (advanced)**
-  for your own CSS on that section: see Brand and design). The tabs stay at the top while
+  for your own CSS on that section: see [Your brand](brand.md#custom-style)). The tabs stay at the top while
   you scroll a long one.
 - Choices show every option at once: tap one, or **Auto** to leave it to
   the section. A colour has a swatch: tap it for your page's own colours,
@@ -103,10 +103,8 @@ many of your first steps are done. **See your steps** opens the full list on
 
 ## Change how your page looks
 
-Choose **Design** above your sections (**Sections** takes you back), or
-the **Brand** tab, which has the same choices and your logo. You can pick a
-look, light or dark, colours, a background, a font and a layout, and the
-preview changes as you pick. [Your brand](brand.md) goes through each one.
+Choose **Design** above your sections (**Sections** takes you back). You can
+pick a look, light or dark, colours, a background, a font and a layout, and the preview changes as you pick. [Your brand](brand.md) goes through each one.
 
 ## Use the same look on several sections
 
@@ -367,6 +365,38 @@ If you made your page narrow under **Design**, **Page width** (under 1024
 px), a computer shows your **Tablet** arrangement: the page never gets wide
 enough for the Computer one. The board says so when that is the case.
 
+## Show your newest videos, posts and code
+
+Six sections bring in what you make elsewhere. Paste a link, press the
+section's button, and publish.
+
+- **Latest videos**: a YouTube channel's newest videos. Paste the
+  channel's link, such as `https://www.youtube.com/@name`.
+- **Latest posts**: a blog's newest posts. Paste the blog's link, or its
+  feed's (RSS or Atom).
+- **Podcast episodes**: a podcast's newest episodes, each with a player.
+  Paste the show's RSS feed link. Your podcast host has it, often under
+  settings or distribution. An Apple Podcasts or Spotify page isn't a feed.
+- **Repository**: one public GitHub repository, with its stars, forks and
+  language.
+- **Repositories**: a GitHub profile's own repositories with the most
+  stars, up to 6.
+- **Package stats**: an npm package's version, and its downloads each week.
+
+The button (**Get the newest videos**, **Read from GitHub** and so on)
+reads the link right away. Until it has been read, the section stays off
+your live page. Press it again when you change the link.
+
+Once your page is live, it keeps itself up to date. New videos, posts and
+episodes show within a few hours, and GitHub and npm numbers about twice a
+day. You don't need to publish again. The editor shows what was there when
+you last pressed the button.
+
+If the other site is down, your page keeps showing what it had. Pictures
+are copied to your page and count toward its 100 MB; old ones are cleared
+by themselves. An episode's sound plays from your podcast host, once a
+visitor presses play.
+
 ## Add, move and remove sections
 
 - **Add**: choose **Add a section** under the list. A panel opens at the
@@ -374,7 +404,10 @@ enough for the Computer one. The board says so when that is the case.
   **Trust**, each with a small drawing of its shape and a line on what it's
   for. Choose a group, or type in
   **Find a section** (try "questions" or "picture"), then pick one. It goes
-  at the end of your page and opens. You can also paste a link there, or
+  at the end of your page and opens. Some fill themselves in from a link,
+  such as **Latest videos**: see
+  [Show your newest videos, posts and code](#show-your-newest-videos-posts-and-code).
+  You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to,
   with or without `https://` in front. A YouTube link that starts part way
   in (one copied with **Start at**) starts there on your page too; change
@@ -458,6 +491,22 @@ Add **Events** and an entry for each date: a **Title**, the **Date** as
 visitors read it, the place and a ticket link. With a **Date and time**,
 visitors can add it to their calendar. Take past events out yourself; they
 don't leave the page on their own.
+
+For one big date, add **Event card** instead. Type its **Title** and when it
+**Starts**, then add the **Venue** and **City** (or turn on **Online**), a
+**Picture** and your ticket link under **Event page or tickets**. Pick the
+**Time zone** where it happens, so visitors elsewhere read the right time.
+Visitors get an **Add to calendar** button, which you can turn off. Turn on
+**Sold out** when the tickets are gone, and remove the card once the event is
+over.
+
+## Lead visitors to one thing
+
+Add **Action card** when you want visitors to do one thing above all, such as
+book a call or see your new shop. Type a **Title**, the **Words on the bar**
+and the **Link**. The whole card is one press, in your page's highlight
+colour. A **Description**, a picture beside the words, a price and a
+**Ribbon** such as "Most popular" are optional. One on a page works best.
 
 ## Let visitors write to you
 

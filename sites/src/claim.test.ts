@@ -207,18 +207,23 @@ const claim = (
   at: string,
   fields: Record<string, string>,
   claimsEnv: SitesEnv,
-  ip = '203.0.113.9'
+  ip = '203.0.113.9',
+  country = 'US'
 ) =>
   serve(
-    visit(at, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Origin: new URL(at).origin,
-        'CF-Connecting-IP': ip,
+    visit(
+      at,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Origin: new URL(at).origin,
+          'CF-Connecting-IP': ip,
+        },
+        body: new URLSearchParams(fields).toString(),
       },
-      body: new URLSearchParams(fields).toString(),
-    }),
+      country
+    ),
     claimsEnv,
     renderer
   );
@@ -612,6 +617,39 @@ test('a claim from another site, or with Buildbase failing, claims nothing', asy
     assert.equal(paid.status, 409);
     assert.equal(paid.headers.get('Location'), null);
     assert.equal((await viewOf(paid)).state, 'not-on-sale');
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a free download is still given in India, Brazil and Mexico, never in the EU, the UK or a sanctioned country (#1454)', async () => {
+  const { blockId } = await freeSite('claimabroad');
+  const bb = standInBuildbase();
+  try {
+    const at = `https://claimabroad.levuche.page/buy/${blockId}`;
+    for (const [country, state] of [
+      ['IN', 'open'],
+      ['BR', 'open'],
+      ['MX', 'open'],
+      ['DE', 'not-sold-here'],
+      ['GB', 'not-sold-here'],
+      ['CU', 'not-sold-here'],
+      ['IR', 'not-sold-here'],
+      ['KP', 'not-sold-here'],
+    ]) {
+      const view = await viewOf(
+        await serve(visit(at, {}, country), claimEnv(), renderer)
+      );
+      assert.equal(view.state, state, country);
+    }
+    // The press checks the country again.
+    const fields = { name: 'Ana', email: 'ana@example.com' };
+    const given = await claim(at, fields, claimEnv(), '203.0.113.9', 'IN');
+    assert.equal(given.status, 303);
+    assert.equal(bb.checkouts().length, 1);
+    const kept = await claim(at, fields, claimEnv(), '203.0.113.9', 'DE');
+    assert.equal((await viewOf(kept)).state, 'not-sold-here');
+    assert.equal(bb.checkouts().length, 1);
   } finally {
     bb.restore();
   }

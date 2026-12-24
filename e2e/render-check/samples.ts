@@ -1,3 +1,4 @@
+import { liveSections } from '../live-sections';
 import { SETTINGS } from '../section-settings';
 
 // The sample pages e2e/render-check.spec.ts draws (app#1177): made up here,
@@ -12,8 +13,10 @@ const PICTURE = 'http://localhost:3100/files/render-check/blue.png';
 
 type Block = { id: string; type: string; props: Record<string, unknown> };
 
-const blocksOf = (types: string[]): Block[] => {
-  const settings = SETTINGS(PICTURE);
+const blocksOf = (
+  types: string[],
+  settings: Record<string, Record<string, unknown>> = SETTINGS(PICTURE)
+): Block[] => {
   return types.map((type, i) => ({
     id: `s${String(i + 1).padStart(2, '0')}`,
     type,
@@ -66,6 +69,11 @@ export const SAMPLE_PAGES: Record<string, ReturnType<typeof snapshot>> = {
     'Every section, one column',
     blocksOf(Object.keys(SETTINGS(PICTURE))),
     { frame: 'column' }
+  ),
+  // The sections the app reads from other sites (#253), as kept once read.
+  'live-sections': snapshot(
+    'Live sections',
+    blocksOf(Object.keys(liveSections()), liveSections())
   ),
   // A short page in a dark design of its own.
   'night-design': snapshot('Night design', blocksOf(SHORT), {

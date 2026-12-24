@@ -13,6 +13,7 @@ import {
   readRecent,
   reportCsv,
   selfSql,
+  statsZone,
   visitsOf,
   utcDay,
 } from './page-stats.ts';
@@ -481,5 +482,81 @@ test('blank and direct channels are one row (#689)', () => {
       { value: 'direct', count: 177 },
       { value: 'instagram', count: 6 },
     ]
+  );
+});
+
+test('days are in the time zone asked for: its midnights, its days (#689)', async () => {
+  assert.equal(statsZone('Asia/Kolkata', 'Europe/London'), 'Asia/Kolkata');
+  // The name an older engine gives is the same place.
+  assert.equal(statsZone(undefined, 'Asia/Calcutta'), 'Asia/Kolkata');
+  assert.equal(statsZone("x' OR 1=1", undefined), 'UTC');
+  assert.match(
+    dailySql('levuche_page_stats', [SITE], '2026-11-30', '2026-12-07', {
+      zone: 'Asia/Kolkata',
+    }),
+    /^SELECT formatDateTime\(timestamp, '%Y-%m-%d', 'Asia\/Kolkata'\) AS day.*timestamp >= toDateTime\('2026-11-29 18:30:00'\) AND timestamp < toDateTime\('2026-12-06 18:30:00'\)/
+  );
+  assert.throws(() =>
+    dailySql('levuche_page_stats', [SITE], '2026-11-30', '2026-12-07', {
+      zone: "UTC') OR (1=1",
+    })
+  );
+  const at = (timestamp: string) => ({ ...point('2026-12-06'), timestamp });
+  const points = [
+    // 6 Dec in India, though still 5 Dec in UTC.
+    at('2026-12-05T18:30:00Z'),
+    at('2026-12-05T23:59:59Z'),
+    // The last minute of 5 Dec there.
+    at('2026-12-05T18:29:59Z'),
+    // The first of the seven days, and the last moment before them.
+    at('2026-11-29T18:30:00Z'),
+    at('2026-11-29T18:29:59Z'),
+  ];
+  const read = async (zone?: string) => {
+    const answer = await readRecent(
+      config(points),
+      SITE,
+      7,
+      NOW,
+      undefined,
+      zone
+    );
+    assert.ok(answer.ok);
+    return answer.report;
+  };
+  const india = await read('Asia/Kolkata');
+  assert.equal(india.zone, 'Asia/Kolkata');
+  assert.equal(india.days.at(-1)?.day, '2026-12-06');
+  assert.equal(india.days.at(-1)?.views, 2);
+  assert.equal(india.days.at(-2)?.views, 1);
+  assert.equal(india.days[0].views, 1);
+  assert.equal(india.totals.views, 4);
+  assert.equal(india.previous.views, 1);
+  assert.match(reportCsv(india), /time zone of the days,Asia\/Kolkata/);
+  const utc = await read();
+  assert.equal(utc.zone, 'UTC');
+  assert.equal(utc.days.at(-1)?.views, 0);
+  assert.equal(utc.totals.views, 3);
+});
+
+test('today is the zone’s own day, over a clock change too (#689)', async () => {
+  // Late on 6 Dec in UTC is already 7 Dec in Auckland.
+  const late = new Date('2026-12-06T22:00:00Z');
+  const auckland = await readRecent(
+    config([]),
+    SITE,
+    7,
+    late,
+    undefined,
+    'Pacific/Auckland'
+  );
+  assert.ok(auckland.ok);
+  assert.equal(auckland.report.days.at(-1)?.day, '2026-12-07');
+  // London's clocks go back on 25 Oct 2026: 23 h and 24 h from UTC's day.
+  assert.match(
+    dailySql('levuche_page_stats', [SITE], '2026-10-25', '2026-10-26', {
+      zone: 'Europe/London',
+    }),
+    /toDateTime\('2026-10-24 23:00:00'\) AND timestamp < toDateTime\('2026-10-26 00:00:00'\)/
   );
 });

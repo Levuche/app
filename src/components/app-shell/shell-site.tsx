@@ -4,7 +4,6 @@ import {
   BagIcon,
   GearIcon,
   HomeIcon,
-  PaletteIcon,
   PencilIcon,
 } from '@/components/app-icons';
 import { RoleChip } from '@/components/role-notice';
@@ -22,7 +21,6 @@ import type { ShellItem, ShellPage } from './shell-frame';
 const PLACES: { place: SitePlace; label: string; icon: React.ReactNode }[] = [
   { place: 'home', label: 'Home', icon: <HomeIcon /> },
   { place: 'page', label: 'Page', icon: <PencilIcon /> },
-  { place: 'brand', label: 'Brand', icon: <PaletteIcon /> },
   { place: 'stats', label: 'Stats', icon: <ChartIcon /> },
   { place: 'answers', label: 'Answers', icon: <ChatIcon /> },
   {

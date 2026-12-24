@@ -87,7 +87,9 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 version that was live at the discard (#1062), and
 `0047_link_card_refresh.sql` for `link_card_reads`, what the link-card
 refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
-[SITES.md](SITES.md#link-card-refresh)),
+[SITES.md](SITES.md#link-card-refresh)), and
+`0093_answers_keep_days.sql` for `sites.answers_keep_days`, how long a page
+keeps its form answers when its owner chose a time (#663, applies at once),
 `0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
 agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
@@ -174,6 +176,7 @@ addresses a page holds and its reports:
 | `owner_programs`         | a page owner's own affiliate program (Buildbase program id, app#1018): the page it is for, as Buildbase listed it for the page's workspace, when, and whether anyone could join it then (`is_open`, 0084: the page's footer links `/affiliates` while one is)                                                                            |
 | `fan_agreements`         | someone agreeing to the terms for sharing a creator's page, for one program, before joining it (0068, app#1018): who, version, hash of the text shown, country, when; insert-only                                                                                                                                                        |
 | `buyer_access`           | signing in as a buyer on a page (0091, #381): keyed hashes of links used, cookies signed out of and links sent this hour, and when each stops mattering; no email                                                                                                                                                                        |
+| `live_reads`             | live section on a live page: what its link names, what was read from it since the publish, when that last changed, when it is read next and misses in a row (0092, #253)                                                                                                                                                                 |
 | `form_answers`           | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                                                                                                                                                    |
 | `billing_events`         | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                                                                                                                                                             |
 | `selling_events`         | Buildbase selling event by its id: name, time, site, order, payout or seller id, one word of state, whether a page matched; never the buyer; replays change nothing; insert-only (#351)                                                                                                                                                  |

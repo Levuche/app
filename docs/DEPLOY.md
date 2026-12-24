@@ -299,19 +299,24 @@ npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
 ```
 
-GitHub profile sections (#1014) read GitHub's public API from the app
-Worker. Without a key, GitHub allows 60 reads an hour per address, and a
+GitHub profile, Repository and Repositories sections (#1014, #253) read
+GitHub's public API from the app Worker, and the sites Worker reads the last
+two again for live pages. Without a key, GitHub allows 60 reads an hour per address, and a
 Worker shares its addresses with others, so reads soon come back refused
 ("GitHub is limiting how often profiles are read"). A key raises that to
 5,000 an hour. Make a **fine-grained personal access token** on a GitHub
 account that belongs to Levuche (Settings > Developer settings >
 Fine-grained tokens), with **Public repositories** read-only access and no
-other permission, and set it as the app Worker's secret `GITHUB_TOKEN`.
+other permission, and set it as the secret `GITHUB_TOKEN` on both Workers.
 It's sent only to `api.github.com`. Unset, profiles are still read
 without one. The Worker's logs say why a read failed
 (`GitHub profile not read: 403, without GITHUB_TOKEN`).
 
 ```sh
+npx wrangler secret put GITHUB_TOKEN --env dev
+npx wrangler secret put GITHUB_TOKEN
+# The same token on the sites Worker, to keep live pages up to date
+cd sites
 npx wrangler secret put GITHUB_TOKEN --env dev
 npx wrangler secret put GITHUB_TOKEN
 ```
@@ -442,7 +447,9 @@ seller was not paused.
 affiliate programs: set it to `on` on both Workers, dev first. On the sites
 Worker, a `?ref=` code on a creator's page then rides to the buy page and
 the checkout (app#1024). Leave it off until Buildbase's sellers' programs
-are on for the same environment, with their limits set (app#1021). Both
+are on for the same environment, with their limits set (app#1021). The
+program form offers only what those limits allow, so change `LIMITS` in
+`src/lib/selling/owner-program-form.ts` with them. Both
 agreements must be published first, or nothing opens even when it's on: the
 Seller terms version with the section on it (`affiliates: true` in
 `SELLER_TERMS_VERSIONS`), and the fans' terms, Buildbase Docs
@@ -947,6 +954,53 @@ limit Images refuses new copies (error 9422) without charging, and the route
 sends the original with `X-Picture-Copy: original` and an hour's browser
 cache, so pages still work and get small copies again next month. Moving to
 the paid Images plan is the owner's call.
+
+## Where the app runs
+
+By default Cloudflare runs a Worker in the data centre nearest the visitor.
+The app's database (D1) has one primary, in the eastern US, so a visitor in
+India waits about a quarter of a second for each read a screen makes after
+another (measured from Singapore, Dec 2026).
+
+**A trial, on dev only.** `placement` in `env.dev` of `wrangler.jsonc` asks
+Cloudflare to run the dev app near AWS `us-east-1` instead. The visitor's
+request crosses the world once, and the reads behind it are short.
+Production has no `placement` until the numbers say it should. It's a fixed
+region and not Smart Placement (`"mode": "smart"`), which needs steady
+traffic from several places before it moves a Worker, and dev has little.
+
+**To measure it,** signed in on app-dev, in the browser's console, before and
+after the deploy:
+
+```js
+for (const path of ['/', '/', '/', '/api/health']) {
+  const start = performance.now();
+  const answer = await fetch(path, { cache: 'no-store' });
+  await answer.text();
+  console.log(
+    path,
+    Math.round(performance.now() - start),
+    'ms',
+    answer.headers.get('cf-placement')
+  );
+}
+```
+
+`cf-placement` is `remote-` and the data centre's code when the Worker ran
+away from the visitor, and `local-` when it didn't.
+
+**What gets slower:**
+
+- An answer that reads no data, such as `/api/health`: it crosses the world
+  too.
+- A picture at `/files/<id>`: the Worker's copies (`X-Edge-Cache`) are kept
+  where the Worker runs, so a first view comes from there. Build files and
+  backgrounds still come from the data centre nearest the visitor.
+- Calls to Buildbase, if it's nearer the visitor than the eastern US.
+
+**To undo it,** take the `placement` line out of `env.dev` and merge. The
+sites Worker (`levuche.page`) isn't part of this: it serves copies near the
+visitor.
 
 ## Running cost (#549)
 

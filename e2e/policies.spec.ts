@@ -32,9 +32,9 @@ async function makeSite(page: Page, name: string, handle = newHandle()) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens on its brand step (#18); these tests start from Home.
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  await page.goto(page.url().replace(/\/brand\?start=1$/, ''));
+  // A new page opens on its design (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }

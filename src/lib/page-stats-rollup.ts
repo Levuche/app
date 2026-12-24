@@ -15,6 +15,7 @@ import {
   query,
   readRecent,
   shapeReport,
+  UTC,
   utcDay,
   valueOf,
   type Count,
@@ -289,6 +290,11 @@ export type StatsAnswer =
  * One site's report for a range: 7, 30 or 90 days from Analytics Engine
  * (today included); 12 months from D1's daily totals (up to yesterday).
  * When Analytics Engine can't be read, the same days from D1, marked.
+ *
+ * `zone` is the time zone of the days (#689). D1 keeps UTC days, so 12
+ * months and the kept totals are in UTC whatever is asked; the report's
+ * `zone` says which. If Cloudflare turns the zoned question down (a zone it
+ * doesn't know), the days are read in UTC instead of not at all.
  */
 export async function readStats(
   config: ReaderConfig,
@@ -296,7 +302,8 @@ export async function readStats(
   siteId: string,
   range: Range,
   now = new Date(),
-  only?: readonly Dimension[]
+  only?: readonly Dimension[],
+  zone = UTC
 ): Promise<StatsAnswer> {
   if (range === 365) {
     const to = utcDay(now);
@@ -312,7 +319,9 @@ export async function readStats(
       ),
     };
   }
-  const recent = await readRecent(config, siteId, range, now, only);
+  let recent = await readRecent(config, siteId, range, now, only, zone);
+  if (!recent.ok && recent.refused && zone !== UTC)
+    recent = await readRecent(config, siteId, range, now, only);
   if (recent.ok) return recent;
   const report = await readRollups(
     db,

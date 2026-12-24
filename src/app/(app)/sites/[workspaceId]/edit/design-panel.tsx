@@ -81,8 +81,6 @@ import {
   pictureCover,
   pictureFade,
   readableOn,
-  SIZING_KEYS,
-  sizingFields,
   starsTwinkle,
   withAccent,
   withBackground,
@@ -109,7 +107,6 @@ import {
   withPictureFade,
   withPicturePosition,
   withScheme,
-  withSizing,
   withBackgroundDrift,
   withStarsTwinkle,
 } from '@/lib/design';
@@ -117,6 +114,7 @@ import type { PageFrame } from '@/lib/page-layout';
 import { designFoldOpen, type DesignFold } from '@/lib/design-folds';
 import { DesignGroup, keepDesignFold, useDesignFolds } from './design-fold';
 import { FontFields, type UploadFont } from './font-fields';
+import { SizeFields } from './size-fields';
 import { Tip } from '@/components/app-ui/tooltip';
 
 /** A tile for one choice: a hidden radio, drawn as the whole tile. */
@@ -170,7 +168,6 @@ export function DesignPanel({
   onVersion,
   arranging = false,
   onArrange,
-  folded = false,
 }: {
   design: PageDesign;
   frame: PageFrame;
@@ -184,11 +181,6 @@ export function DesignPanel({
   /** Whether the preview shows the Arrange board, and the press that opens or closes it. */
   arranging?: boolean;
   onArrange?: () => void;
-  /**
-   * The editor's Design tab (#706): each group folds to a row, Look open
-   * first. The Brand screen leaves it off and draws the groups as cards.
-   */
-  folded?: boolean;
 }) {
   const scheme = designScheme(design);
   const both = scheme === 'auto';
@@ -235,6 +227,8 @@ export function DesignPanel({
   // Picked "Your own layers": the list stays open, even while it matches a
   // ready-made one.
   const [ownLayers, setOwnLayers] = useState(false);
+  // How many times the sizes went back to the usual ones (SizeFields).
+  const [sizesReset, setSizesReset] = useState(0);
   const shown = designPageBackground(design);
   const background = picking
     ? 'picture'
@@ -248,20 +242,14 @@ export function DesignPanel({
   // its name, so its own heading is kept for screen readers only.
   const kept = useDesignFolds();
   const group = (name: DesignFold, speaks = false) => ({
-    fold: folded,
     name,
     open: designFoldOpen(kept, name, speaks),
     onOpen: (open: boolean) => keepDesignFold(kept, name, open),
   });
-  const top = folded ? 'sr-only' : legend;
+  const top = 'sr-only';
 
   return (
-    <div
-      className={
-        folded ? 'border-lv-line flex flex-col border-t' : 'flex flex-col gap-6'
-      }
-      data-design-panel
-    >
+    <div className="border-lv-line flex flex-col border-t" data-design-panel>
       <DesignGroup {...group('look')}>
         <fieldset disabled={readOnly} className="m-0 border-0 p-0">
           <legend className={top}>Look</legend>
@@ -845,7 +833,6 @@ export function DesignPanel({
           readOnly={readOnly}
           upload={uploadFont}
           onDesign={onDesign}
-          named={folded}
         />
 
         {/* The page's own text styles (ui#465, app#1142): one each for
@@ -1085,31 +1072,25 @@ export function DesignPanel({
             Size and spacing
           </p>
           <p className={`${hint} mb-3`}>
-            In pixels, for every page. Phones always use their whole width.
+            For every page. Custom takes an exact number of pixels.
           </p>
-          <SettingsFields
-            fields={sizingFields(design, frame)}
-            values={sizing}
+          <SizeFields
+            // Drawn afresh for another look, which brings its own corners,
+            // and for "Back to the usual sizes", so an open Custom closes.
+            key={`${design.look} ${sizesReset}`}
+            design={design}
+            frame={frame}
             disabled={readOnly}
-            onChange={(values) => {
-              let next = design;
-              for (const key of SIZING_KEYS) {
-                const px = values[key];
-                next = withSizing(
-                  next,
-                  key,
-                  typeof px === 'number' ? px : undefined,
-                  { typing: true }
-                );
-              }
-              onDesign(next);
-            }}
+            onDesign={onDesign}
           />
           {Object.keys(sizing).length ? (
             <button
               type="button"
               className={buttonClasses('quiet', 'mt-3 self-start px-3')}
-              onClick={() => onDesign(withoutSizing(design))}
+              onClick={() => {
+                setSizesReset((times) => times + 1);
+                onDesign(withoutSizing(design));
+              }}
               disabled={readOnly}
               data-design-sizing-reset
             >

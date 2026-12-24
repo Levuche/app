@@ -40,7 +40,7 @@ async function pilotPage(
   await page.getByLabel('Page name').fill('Start selling');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   if (paid)
     expect(
@@ -227,12 +227,10 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(page.locator('[data-selling-left]')).toHaveCount(0);
   await expectNoA11yViolations(page, '[data-selling-area]');
 
-  // The page's own affiliate programs (app#1022) are switched off in this
-  // build: not in the menu, and their address leads back here.
-  await expect(menu('affiliates')).toHaveCount(0);
-  await page.goto(`${APP}/sites/${id}/selling/affiliates`);
-  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling$`));
-  await expect(page.locator('[data-owner-affiliates]')).toHaveCount(0);
+  // The page's own affiliate programs (app#1022): the terms the owner just
+  // agreed to cover them, so there's one to start (affiliates.spec.ts).
+  await menu('affiliates').click();
+  await expect(page.locator('[data-owner-affiliates-first]')).toBeVisible();
 
   // Orders and refunds.
   await menu('orders').click();
@@ -399,7 +397,7 @@ test('a page staff turned selling off for is told so', async ({ page }) => {
   await page.getByLabel('Page name').fill('Selling turned off');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   // Every new page can sell; staff turn it off for this one, as /staff does.
   d1(`UPDATE sites SET selling_allowed = 0 WHERE workspace_id = '${id}'`);

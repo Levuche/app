@@ -43,7 +43,7 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
   await page.getByLabel('Page name').fill('Guest page');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
 
   // On a page, Save my page opens that page's email step.
@@ -76,7 +76,7 @@ test('away from a page, Save my page keeps the newest page, and what waits for a
   await page.getByLabel('Page name').fill('Guest first');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   const save = `/sites/${id}/publish?save=1`;
   const first = page.locator('[data-guest-first]');
@@ -157,7 +157,7 @@ async function guestPage(page: Page) {
   await page.getByLabel('Page name').fill('Guest buys');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`/sites/${id}/edit`);
   for (const name of ['Social icons', 'Links']) {
@@ -239,7 +239,7 @@ test('Save my page asks for the email while the page still needs a fix', async (
   await page.getByLabel('Page name').fill('Not finished');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
 
   // Its empty sections still need a fix, so it can't be bought yet.
@@ -270,7 +270,7 @@ test('a creator’s Buy has no email step', async ({ page }) => {
   await page.getByLabel('Page name').fill('Creator buys');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`/sites/${id}/publish?save=1`);
   await expect(page.locator('[data-guest-buy]')).toHaveCount(0);

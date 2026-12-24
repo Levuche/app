@@ -18,10 +18,12 @@
  */
 import {
   calendarEmbed,
+  channelOf,
   cleanMessageTarget,
   cleanMessageText,
   cleanUsername,
   embedFor,
+  feedAddress,
   isSafeHref,
   messageHref,
   readComponentLink,
@@ -34,7 +36,9 @@ import {
   type EmbedService,
   type MessageChannel,
   type SocialPlatform,
+  githubRepo,
   githubUser,
+  npmPackage,
 } from '@levuche/ui';
 import { isBookingPage } from './section-links.ts';
 import {
@@ -678,6 +682,70 @@ function githubProfileChoice(link: string): LinkChoice | null {
     : null;
 }
 
+/** A link's path, or '' when it isn't a link. */
+const pathOf = (link: string) => {
+  try {
+    return new URL(link).pathname;
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * A page of someone's work that a live section reads (#253): a GitHub
+ * repository's own page, an npm package, or a YouTube channel.
+ */
+function liveChoice(link: string): LinkChoice | null {
+  const path = pathOf(link).split('/').filter(Boolean);
+  if (path.length === 2 && githubRepo(link))
+    return {
+      type: 'repo-card',
+      label: 'Repository',
+      hint: 'Its stars, forks and language, read from GitHub',
+      props: { repo: link },
+    };
+  if (npmPackage(link))
+    return {
+      type: 'package-stats',
+      label: 'Package stats',
+      hint: 'Its version and downloads, read from npm',
+      props: { package: link },
+    };
+  if (channelOf(link)?.service === 'youtube')
+    return {
+      type: 'latest-videos',
+      label: 'Latest videos',
+      hint: 'Your newest videos, read from YouTube',
+      props: { channel: link },
+    };
+  return null;
+}
+
+/** Whether a link is a feed by its own address: it ends in feed, rss or .xml. */
+const looksLikeFeed = (link: string) => {
+  const path = pathOf(link).replace(/\/+$/, '');
+  return (
+    feedAddress(link) !== null &&
+    /(^|\/)(feed|rss|atom)$|\.(rss|atom|xml)$/i.test(path)
+  );
+};
+
+/** A blog's posts, or a podcast's episodes, from their feed (#253). */
+const feedChoices = (link: string): LinkChoice[] => [
+  {
+    type: 'latest-posts',
+    label: 'Latest posts',
+    hint: 'Its newest posts, read from this link',
+    props: { feed: link },
+  },
+  {
+    type: 'podcast-episodes',
+    label: 'Podcast episodes',
+    hint: 'Its newest episodes, read from this feed',
+    props: { feed: link },
+  },
+];
+
 /**
  * The blocks pasted text can become, the best first. Empty when it isn't a
  * link; one choice when only one block fits, which the editor adds straight
@@ -694,6 +762,10 @@ function githubProfileChoice(link: string): LinkChoice | null {
  * - A Google Maps place or Share link: a Map first, with the place's name
  *   and pin where the link has them.
  * - A GitHub profile's own page: a GitHub profile first, then its card.
+ * - A YouTube channel or a Substack: its card, then its newest videos or
+ *   posts (#253).
+ * - A GitHub repository or an npm package: the section that reads it first
+ *   (#253), and for a feed's address, a blog's posts or a podcast's episodes.
  * - A Luma event's own page: a Link card first.
  * - A booking service's page (Calendly, Cal.com and the like): a booking
  *   page first, then the choices of any other page.
@@ -737,6 +809,11 @@ export function linkChoices(text: string): LinkChoice[] {
   if (profile) {
     const { name } = SOCIAL_PLATFORM_INFO[profile.platform];
     const github = githubProfileChoice(link);
+    // A channel's newest videos, or a Substack's newest posts (#253).
+    const newest =
+      profile.platform === 'substack' && feedAddress(link)
+        ? feedChoices(link)[0]
+        : liveChoice(link);
     return [
       ...(github ? [github] : []),
       {
@@ -749,6 +826,7 @@ export function linkChoices(text: string): LinkChoice[] {
           href: link,
         },
       },
+      ...(newest ? [newest] : []),
       ...(message ? [message] : []),
       linkChoice(link, name),
     ];
@@ -769,6 +847,11 @@ export function linkChoices(text: string): LinkChoice[] {
       linkChoice(link),
       qrChoice(link),
     ];
+
+  const read = liveChoice(link);
+  const reads = read ? [read] : looksLikeFeed(link) ? feedChoices(link) : [];
+  if (reads.length)
+    return [...reads, linkCardChoice(link), linkChoice(link), qrChoice(link)];
 
   if (cardPage(link))
     return [linkCardChoice(link), linkChoice(link), qrChoice(link)];

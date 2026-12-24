@@ -306,7 +306,8 @@ userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
 - **What the app reads itself is never an agent's to write** (#1014): a
   GitHub profile section takes its `profile` link from an agent, but its
   `data` and `updatedAt` only from the app's read of GitHub (the editor's
-  Read the profile again). `settingsProblems` refuses them as settings the
+  Read the profile again). The live sections (#253) are the same: an agent
+  sets the link, the creator presses the section's button. `settingsProblems` refuses them as settings the
   section hasn't got, and `publish_site` lists it to fix until it's read.
 - **Selling is never an agent's to commit** (#186, #193, plan D10; agents
   may draft download products since #787). The rules, by where they live:
@@ -675,7 +676,8 @@ Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset`
   the Worker's settings through `page-stats-env.ts`, imported lazily so
   node tests don't load OpenNext). Checks the numbers match the Stats tab's
   report, another page's points never show, a viewer may read, a non-member
-  gets not_found, a bad range is refused, and the D1 fallback says so.
+  gets not_found, a bad range or `time_zone` is refused, and the D1
+  fallback says so.
 - `src/lib/agent/confirm-run.test.ts`: one Confirm on the request page,
   with stand-ins: runs once for any kind of request, two presses run it
   once, every stop has its outcome, errors before the claim leave it

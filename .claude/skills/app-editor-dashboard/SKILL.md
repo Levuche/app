@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -618,7 +618,7 @@ button per screen.
 - The app shell (`src/components/app-shell/`, app#839) draws them, from
   the layout `sites/[workspaceId]/layout.tsx`, not from each screen:
   **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish and Buyers
-  count as Page), **Brand** `/sites/id/brand` (#3), **Stats**
+  count as Page), **Stats**
   `/sites/id/stats` (#461), **Answers** `/sites/id/answers` (with the
   unread count), **Sales** `/sites/id/sales` (#438: only on a page that
   sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
@@ -661,13 +661,21 @@ button per screen.
 ## Stats (`/sites/[workspaceId]/stats`, #461)
 
 Everyone on the team (membership, the "traffic stats" row in ROLES.md),
-viewers included; the CSV too. Server-drawn, no client script.
+viewers included; the CSV too. Server-drawn; the only client script is
+`ZoneSwitch`.
 
 - `page.tsx` reads `?range` (7, 30, 90, 365; 30 when missing or wrong)
   and calls `siteStats` (`src/lib/page-stats-env.ts`: settings from the
   Worker env or `process.env`, the Cache API when there is one) and the
   versions for publish-day dots. 365 reads D1's `page_stats_daily`; the
   rest read Analytics Engine, falling back to D1 with `answer.history`.
+- Days are the person's own (#689): `requestZone` takes `?tz=`, else
+  Cloudflare's `cf.timezone`, else UTC, for the tab and Home's card. No
+  cookie. `report.zone` is the zone the numbers are really in (12 months and
+  the D1 fallback are UTC) and `daysIn` says so (`[data-stats-zone]`); mark
+  days with `report.zone`, never `slice(0, 10)`. `ZoneSwitch`
+  (`[data-stats-zone-switch]`) offers the device's zone when its clock
+  differs, and `statsHref` keeps a chosen one on the range links.
 - `stats-view.tsx`: range links (`[data-stats-range]`, `data-range`,
   `aria-current`), top numbers (`[data-stats-top] [data-stat=views|clicks|rate]`
   with `[data-value]`, `[data-change]` from `changeWords` in
@@ -744,6 +752,13 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   each opening one inline confirm (`role=alertdialog`,
   `[data-answers-confirm]`) that posts `deleteAnswers` (`actions.ts`,
   `siteAction('manageAudience')`). Outcome `[data-answers-outcome]`.
+- `keep-answers.tsx` (client, last on the tab, with `app:audience:manage`
+  only, #663): **How long answers are kept** (`[data-answers-keep=never|<days>]`),
+  a SelectField and Save posting `keepAnswersFor`. Off by default. When some
+  answers are past the length chosen, the server saves nothing and sends
+  back how many (`[data-answers-keep-ask]`); the second press posts `sure`.
+  The lengths are `KEEP_WORDS` in `src/lib/answers-keep.ts`, which the
+  database checks too: a new one needs a migration.
 - Opening the tab marks every answer read (`markAnswersRead` in `after`).
 - e2e: `e2e/answers.spec.ts` seeds `form_answers` straight into local D1.
 
@@ -1382,10 +1397,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
   it follows the page's), and
   "Size and spacing" (`[data-design-sizing]`, C18:
-  ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
-  `sizingFields(design, frame)` giving each slider the page's usual size
-  from `usualSizing` as its start, so nothing is saved until moved;
-  `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
+  ui's `PAGE_SIZING_SETTINGS` in words (#706), `SizeFields` in
+  `size-fields.tsx`: Small, Medium, Large or Custom for each
+  (`[data-size=<key>]`, `data-size-step`), from `src/lib/size-steps.ts`. The
+  design keeps pixels as before; the page's usual size (`usualSizing`) is
+  always one of the words, picking it saves nothing, and a number that
+  matches none reads as Custom, which opens the slider and box
+  (`sizingFields(design, frame)`); `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
   (`[data-design-sizing-reset]`); `withLook` keeps width and gap, drops
   exact corners), "Custom style" (`[data-design-custom-style]`, C19: ui's
   `PAGE_CUSTOM_STYLE_SETTING` through `SettingsFields`, saved by
@@ -1499,26 +1517,26 @@ Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
 sheet, a phone bar, creators' words on screen ("section", "Style",
 "Saved", "Update your page").
 
-- Brand (`brand/page.tsx`, `brand/brand-screen.tsx`): the logo (the
-  site's Buildbase picture, `site.image`, changed through
-  `SiteSettingButton tab="general"`; with none, the bubble shows
-  `initials(name)` and the words say "the first letters of its name", as
-  the page does, #702), then the editor's own `DesignPanel`
-  beside the overview's `PagePreview`, saving through `saveDesign` (after
-  700 ms, as the editor) and `savePageFrame`; its status line is
-  `[data-brand-saving]`. Both screens share the draft theme, so a change on
-  one shows on the other after a load. `pictureUploader` lives in
-  `edit/picture-uploader.ts` for both. Leaving the screen inside the app
-  saves a pick still waiting on its 700 ms. Its Help is `GuideLink brand`
-  (`docs/help/brand.md`, "Your brand"), which holds every Design choice in
-  detail; the editing guide only points there, so a new Design choice is
-  written up in brand.md and the editing guide is left alone.
-- First run (#18): `createSite` redirects to `/sites/id/brand?start=1`, the
-  Brand screen with h1 "Make it look like yours", `[data-first-run-step]`
-  "Step 2 of 2" (`/new` says "Step 1 of 2") and the primary link "Next:
-  fill in your page" to `/edit`. Nothing has to be picked. e2e helpers that
-  make a page expect `/brand\?start=1$` and strip it to get the id; a new
-  helper must too.
+- Brand is gone (#702, #865; owner's yes, 24 Dec 2026): everything it had is
+  on the editor's Design tab, and `/sites/id/brand` redirects to
+  `/edit?tab=design` (`?start=1` kept). The logo comes last there
+  (`edit/logo-field.tsx`, `[data-design-logo]`: the site's Buildbase picture,
+  `site.image`, changed through `SiteSettingButton tab="general"`, never in
+  the draft). No page draws it: visitors see the Profile section's photo, or
+  the initials of its name (`profile` in `lib/sharing.ts`), so its words say
+  that and never promise it on the page, as the Brand screen's did. The
+  tab's own Help is `GuideLink brand` (`docs/help/brand.md`, "Your brand"),
+  which holds every Design choice in detail; the editing guide only points
+  there, so a new Design choice is written up in brand.md and the editing
+  guide is left alone.
+- First run (#18): `createSite` redirects to `/edit?tab=design&start=1`,
+  where `FirstLook` (`edit/first-look.tsx`, `[data-first-look]`) takes the
+  setup strip's place: h2 "Make it look like yours", `[data-first-run-step]`
+  "Step 2 of 2" (`/new` says "Step 1 of 2") and "Next: fill in your page",
+  which shows the sections in place and drops `tab` and `start` from the
+  address. Nothing has to be picked. e2e helpers that make a page expect
+  `/edit\?tab=design&start=1$` and strip it to get the id; a new helper
+  must too.
 - Page (`edit/page.tsx`): inside the app shell, `PageEditor` with
   `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
   (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
@@ -1687,24 +1705,31 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     ("See section packs") to buy. Adding locked sections to the draft and
     Publish's `pack-missing` line come with #197; until then nothing locked
     can reach a page. The Media pack's players stay unlocked, added from a
-    pasted link as before. Every pack section that needs no data fetched
-    from another service and draws without a script is offered free in
+    pasted link as before. Every pack section that needs no key from
+    another service and draws without a script is offered free in
     `EDITOR_BLOCKS` until the owner sets pack prices (owner, 14 Dec 2026:
     "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
     `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
     out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: the 9 that need fetched data (live data, ui `LiveProps`,
-    which the app doesn't fetch yet, #253). Top picks, Events and Locked
+    Left locked: Reviews, Live status and Contributions, which need a key
+    (#253); the Media pack has nothing locked, so Settings leaves it out.
+    Top picks, Events and Locked
     link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
     sells nothing, so `sellingSections` skips a section in that group that
     `isEditorBlock` offers; Events' `data` is typed by the creator, and
-    `ASKED_HERE` (blocks.ts) makes it needed; a Locked link's `code` is in
+    `ASKED_HERE` (blocks.ts) makes it needed. Action card and Event card
+    joined on 24 Dec 2026 (#1187), from ui's core pack: they sell nothing
+    here (not in `takesProduct`), so `ASKED_HERE` asks for an Action card's
+    link and an Event card's title and start. An Event card's "In 4 months"
+    and "Ended" wait for a script, so a live page never shows them, and a
+    past event stays until its creator takes it off. Pricing table stays
+    out, for the selling plan. A Locked link's `code` is in
     the panel (`SERVER_ONLY`) but `readyProps` never gives it, nor the link
     behind it, to a page (docs/SITES.md "Locked links"). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `repo-card` as the still-paid section, and e2e
+    with `hidden`. Gates fixtures use `contribution-graph` as the still-paid section, and e2e
     uses Reviews (`review-summary`).
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
@@ -1719,14 +1744,23 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     `api.github.com` only, `headers` in `FetchOptions` never follow a
     redirect to another host; a refusal is told apart as no profile (404)
     or GitHub's limit (403, 429), and logged with its status) through
-    `POST /api/sites/<id>/github-profile`
-    (`readGitHubProfileInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
+    `POST /api/sites/<id>/read-section`
+    (`readSectionInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
     the avatar in R2 and stores `data` and `updatedAt` on the section;
     `appOwnedSettings` makes every save, preset and component link keep
     or drop them, and agents can't send them. The page shows them only
     while their login is the link's (`githubProfileShown`), else Publish
     asks for "Read the profile again" (`NOT_READ_YET`). A pasted
     github.com/name offers it first and reads it at once.
+    The six live sections (#253: `latest-videos`, `latest-posts`,
+    `podcast-episodes`, `repo-card`, `repo-list`, `package-stats`) work the
+    same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
+    each one's link setting, words, button and refresh time; `data` is
+    `{ of, via?, shown }` with times as times, which `drawnLive` writes in
+    the page's language (`withDates` in page-blocks.tsx). A new one goes in
+    `LIVE_SECTIONS`, `readLive` and `e2e/live-sections.ts` (the render
+    check's page). Live pages refresh by themselves: docs/SITES.md "Live
+    sections".
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →
@@ -2460,8 +2494,7 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   **Layout** group in the editor (#706). The button is the same switch as
   the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
   phone it also moves to the preview view), is off with a reason under One
-  column, and only shows where `onArrange` is given, so the Brand tab's
-  `DesignPanel` has none. A new layout setting goes in this run, not
+  column. A new layout setting goes in this run, not
   elsewhere in the panel: the owner's complaint was setting the layout in
   one place and arranging in another, with nothing saying so. An e2e test
   checks the order.
@@ -2873,6 +2906,22 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nobody could press it. `SaleDetail.ship` (`sales.ts`) says where an order
   stands and holds the address: draw it only inside `data-clarity-mask`,
   and keep it out of `orderTexts` and `ordersCsv`.
+- Selling > Affiliates (app#1022, `selling/affiliates/`): the page's own
+  affiliate programs, only where `OWNER_AFFILIATES` is on. Levuche's own
+  screen on the SDK's hooks (`useSellerAffiliatePrograms`,
+  `useSellerAffiliateOptions`), never the SDK's `<SellerAffiliatePrograms>`:
+  that one offers fixed amounts, other payout methods, a click window and
+  shares that Levuche's limits in Buildbase always refuse. The form offers
+  only what `LIMITS` (`src/lib/selling/owner-program-form.ts`) allows, so
+  change it with `affiliates.sellerLimits`. After every change
+  `keepPageInStep` keeps `owner_programs`, which the page's footer link and
+  `/affiliates` go by; when it fails the screen says so and offers Try
+  again. Fans are the shared table (`fans-table.tsx`), those waiting first,
+  and their count shows in Selling's menu (`SubMenuItem.count`). A waiting
+  fan also emails the owner and admins (`fan-waiting.ts`). "Approve" is a
+  banned word here: say yes. e2e: `affiliates.spec.ts` with
+  `stand-in-affiliates.mjs`, with a picture of each screen in the
+  help-pictures artifact.
 - Refund in the order sheet gives back all that is left, and an order in
   parts (a service's deposit and rest, #395) goes back one payment at a
   time: Buildbase refuses a refund there that names no payment ("This

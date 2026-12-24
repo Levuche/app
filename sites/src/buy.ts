@@ -736,15 +736,17 @@ export async function serveBuy({
   )
     return page('not-taking-orders', read);
   if (read!.buy.soldOut) return page('sold-out', read);
-  // Where the buyer is: Levuche's own list first (no EU or UK buyers at
-  // launch, and none whose country isn't known), then the item's own.
+  // Where the buyer is: Levuche's own list first (no EU or UK buyers,
+  // nothing paid in India, Brazil or Mexico, nothing at all in Cuba, Iran
+  // or North Korea, and none whose country isn't known), then the item's
+  // own.
   const buyerCountry = buyerCountryOf(
     url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
       ? env.TEST_BUYER_COUNTRY
       : (request as { cf?: { country?: unknown } }).cf?.country
   );
   if (
-    !buyerAllowed(buyerCountry) ||
+    !buyerAllowed(buyerCountry, { free: isClaim(sale) }) ||
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
