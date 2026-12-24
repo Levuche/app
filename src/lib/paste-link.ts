@@ -682,12 +682,21 @@ function githubProfileChoice(link: string): LinkChoice | null {
     : null;
 }
 
+/** A link's path, or '' when it isn't a link. */
+const pathOf = (link: string) => {
+  try {
+    return new URL(link).pathname;
+  } catch {
+    return '';
+  }
+};
+
 /**
  * A page of someone's work that a live section reads (#253): a GitHub
  * repository's own page, an npm package, or a YouTube channel.
  */
 function liveChoice(link: string): LinkChoice | null {
-  const path = URL.parse(link)?.pathname.split('/').filter(Boolean) ?? [];
+  const path = pathOf(link).split('/').filter(Boolean);
   if (path.length === 2 && githubRepo(link))
     return {
       type: 'repo-card',
@@ -714,7 +723,7 @@ function liveChoice(link: string): LinkChoice | null {
 
 /** Whether a link is a feed by its own address: it ends in feed, rss or .xml. */
 const looksLikeFeed = (link: string) => {
-  const path = URL.parse(link)?.pathname.replace(/\/+$/, '') ?? '';
+  const path = pathOf(link).replace(/\/+$/, '');
   return (
     feedAddress(link) !== null &&
     /(^|\/)(feed|rss|atom)$|\.(rss|atom|xml)$/i.test(path)
