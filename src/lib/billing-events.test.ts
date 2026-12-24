@@ -126,6 +126,7 @@ const send = (
     secret?: string;
     catalog?: () => Promise<CatalogAddOn[] | null>;
     onTakenOffline?: (takedown: Takedown) => Promise<unknown>;
+    onFanWaiting?: (waiting: { programId: string }) => Promise<unknown>;
   } = {}
 ) =>
   handleBuildbaseWebhook({
@@ -135,6 +136,7 @@ const send = (
     db,
     catalog: options.catalog ?? catalog,
     onTakenOffline: options.onTakenOffline,
+    onFanWaiting: options.onFanWaiting,
   });
 
 async function liveSite(workspaceId: string, handle: string) {
@@ -818,4 +820,34 @@ test('the email names the address and the reason, with no amounts or ids', () =>
   assert.match(text, /sam\.levuche\.page offline/);
   assert.match(text, /Buy your page, then Put back online/);
   assert.doesNotMatch(text, /\$|\d{2,}/);
+});
+
+test('a fan who waits for a page’s owner is handed on, and nothing is logged (app#1022)', async () => {
+  const told: string[] = [];
+  const onFanWaiting = async ({ programId }: { programId: string }) => {
+    told.push(programId);
+  };
+  const joined = (status: string) =>
+    delivery('affiliate.joined', {
+      affiliate: { programId: 'e'.repeat(24), status, user: { name: 'Ana' } },
+    });
+  const waits = joined('pending');
+  assert.equal((await send(waits, { onFanWaiting })).status, 200);
+  assert.equal((await send(joined('active'), { onFanWaiting })).status, 200);
+  assert.deepEqual(told, ['e'.repeat(24)]);
+  assert.equal(
+    await db
+      .prepare('SELECT 1 FROM billing_events WHERE event_id = ?1')
+      .bind(waits.id)
+      .first(),
+    null
+  );
+  // A throw there never makes Buildbase send it again.
+  const failing = async () => {
+    throw new Error('no');
+  };
+  assert.equal(
+    (await send(joined('pending'), { onFanWaiting: failing })).status,
+    200
+  );
 });

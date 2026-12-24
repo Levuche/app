@@ -8,10 +8,13 @@ import {
   type Count,
   type Range,
   type ReaderConfig,
+  statsZone,
   type StatsReport,
+  UTC,
   visitsOf,
 } from '../page-stats.ts';
 import { readStats } from '../page-stats-rollup.ts';
+import { isZone } from '../selling/calls.ts';
 import {
   channelName,
   clickRate,
@@ -51,6 +54,7 @@ export function statsAnswer(report: StatsReport) {
   const clicks = report.totals.links + report.totals.clicks;
   return {
     range: report.range,
+    time_zone: report.zone,
     from: report.from,
     to: report.days.at(-1)?.day ?? report.to,
     totals: {
@@ -102,7 +106,7 @@ export function statsAnswer(report: StatsReport) {
 export const getPageStats = defineMcpTool<never, AgentContext>({
   name: 'get_page_stats',
   title: 'Get page stats',
-  description: `Gives a site's visits for the last 7, 30 or 90 days or 12 months (range 7, 30, 90 or 365; 30 if left out), as its Stats tab shows them: views (pages opened), visits (views that didn't come from another page of the site), link clicks and click rate (clicks per visit) with the same length of time before, views by day, where visitors came from (channels such as instagram or search, referring sites, campaigns from utm tags), pages, countries, devices, the links pressed most and each short link's clicks by source. Own visits are counted apart. Only daily totals, in UTC; nothing about any one visitor. ${STATS_WORDS.explainer}`,
+  description: `Gives a site's visits for the last 7, 30 or 90 days or 12 months (range 7, 30, 90 or 365; 30 if left out), as its Stats tab shows them: views (pages opened), visits (views that didn't come from another page of the site), link clicks and click rate (clicks per visit) with the same length of time before, views by day, where visitors came from (channels such as instagram or search, referring sites, campaigns from utm tags), pages, countries, devices, the links pressed most and each short link's clicks by source. Own visits are counted apart. Only daily totals; nothing about any one visitor. Days are in time_zone, or UTC if it's left out; 12 months are always in UTC. ${STATS_WORDS.explainer}`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -112,6 +116,12 @@ export const getPageStats = defineMcpTool<never, AgentContext>({
         enum: [7, 30, 90, 365],
         description: 'Days: 7, 30 or 90, or 365 for 12 months.',
       },
+      time_zone: {
+        type: 'string',
+        maxLength: 64,
+        description:
+          'The person’s time zone, such as Europe/London, so days start at their midnight. UTC if left out.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -119,17 +129,29 @@ export const getPageStats = defineMcpTool<never, AgentContext>({
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
   async execute(input, ctx) {
-    const { site_id, range } = inputOf(input, ['site_id', 'range']);
+    const { site_id, range, time_zone } = inputOf(input, [
+      'site_id',
+      'range',
+      'time_zone',
+    ]);
     if (range !== undefined && !isRange(range))
       throw new McpToolError('range is 7, 30, 90 or 365.', {
         code: 'invalid_arguments',
       });
+    if (time_zone !== undefined && !isZone(time_zone))
+      throw new McpToolError(
+        'time_zone is a time zone’s name, such as Europe/London.',
+        { code: 'invalid_arguments' }
+      );
     const { site } = await openSite(ctx, site_id);
     const answer = await readStats(
       await readerOf(ctx),
       ctx.custom.db,
       site.id,
-      (range ?? 30) as Range
+      (range ?? 30) as Range,
+      undefined,
+      undefined,
+      time_zone === undefined ? UTC : statsZone(time_zone)
     );
     if (!answer.ok)
       throw new McpToolError(

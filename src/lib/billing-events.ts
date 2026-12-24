@@ -23,6 +23,8 @@
 // order.fulfilled, payout.failed, payout.paid, seller.status_changed) come
 // to the same endpoint: once the signature and body are checked here, they
 // go to ./selling-events.ts and its own log, `selling_events`.
+// affiliate.joined comes here too, for the email to a page's owner when a
+// fan waits for their yes (./selling/fan-waiting.ts); it isn't logged.
 import {
   type IAddOn,
   verifyStandardWebhook,
@@ -38,6 +40,11 @@ import {
   type GuestPages,
 } from './guest-cleanup.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
+import {
+  FAN_JOINED,
+  type FanWaiting,
+  fanWaitingFrom,
+} from './selling/fan-waiting.ts';
 import {
   isSellingEvent,
   readSellingEvent,
@@ -152,6 +159,12 @@ export interface WebhookInput {
     orderId: string;
     at: string | null;
   }) => Promise<unknown>;
+  /**
+   * Called for each affiliate.joined whose fan waits for a page's owner to
+   * say yes (app#1022, ./selling/fan-waiting.ts), repeats included: its
+   * email is sent once. Best-effort: the fan shows on Selling > Affiliates.
+   */
+  onFanWaiting?: (waiting: FanWaiting) => Promise<unknown>;
 }
 
 /** A live page this event took offline, for the creator's email. */
@@ -538,6 +551,17 @@ export async function handleBuildbaseWebhook(
         console.error('service-paid-failed', 'hook');
       }
     return taken;
+  }
+  // Someone joined an affiliate program: nothing of theirs is kept or logged.
+  if (event.name === FAN_JOINED) {
+    const waiting = fanWaitingFrom(parsed);
+    if (waiting && input.onFanWaiting)
+      try {
+        await input.onFanWaiting(waiting);
+      } catch {
+        console.error('fan-waiting-failed', 'hook');
+      }
+    return answer(200, { received: true });
   }
 
   const seen = await input.db

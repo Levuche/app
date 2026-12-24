@@ -405,3 +405,51 @@ test('a big night is written in few batches, unknown sites left out', async () =
   // Run again for the same day: the same rows, counts replaced.
   assert.equal(await writeRollup(db, many), 1000);
 });
+
+test('a zone Cloudflare turns down is read in UTC; 12 months are UTC (#689)', async () => {
+  const site = await newSite('rollup-zones');
+  const now = new Date('2026-12-06T10:00:00Z');
+  const asked: string[] = [];
+  const stats = {
+    token: 'zone-token',
+    accountId: 'c'.repeat(32),
+    dataset: 'levuche_page_stats',
+    fetch: (async (_url: string, init: RequestInit) => {
+      const sql = String(init.body);
+      asked.push(sql);
+      // As a time zone the SQL API doesn't know would be answered.
+      return sql.includes("'Asia/Kolkata'")
+        ? new Response('unknown time zone', { status: 422 })
+        : Response.json({ data: [] });
+    }) as unknown as typeof fetch,
+  };
+  const error = console.error;
+  console.error = () => undefined;
+  try {
+    const week = await readStats(
+      stats,
+      db,
+      site,
+      7,
+      now,
+      undefined,
+      'Asia/Kolkata'
+    );
+    assert.ok(week.ok && !week.history);
+    assert.equal(week.report.zone, 'UTC');
+    assert.ok(asked.some((sql) => sql.includes("'Asia/Kolkata'")));
+  } finally {
+    console.error = error;
+  }
+  const year = await readStats(
+    stats,
+    db,
+    site,
+    365,
+    now,
+    undefined,
+    'Asia/Kolkata'
+  );
+  assert.ok(year.ok);
+  assert.equal(year.report.zone, 'UTC');
+});

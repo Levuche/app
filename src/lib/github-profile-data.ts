@@ -19,7 +19,7 @@ export const githubProfileUrl = (login: string) =>
   `https://github.com/${login}`;
 
 /** A picture kept in a site's own pictures (files.ts `fileUrl`). */
-const KEPT_PICTURE =
+export const KEPT_PICTURE =
   /^https?:\/\/[a-z0-9.-]+(?::\d+)?\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**

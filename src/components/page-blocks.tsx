@@ -71,6 +71,13 @@ import {
   EventCard,
   EventList,
   LockedLink,
+  LatestVideos,
+  LatestPosts,
+  PodcastEpisodes,
+  RepoCard,
+  RepoList,
+  PackageStats,
+  usePageLocale,
   ServiceCard,
   blockGridSize,
   customStyleSheet,
@@ -90,6 +97,7 @@ import { FormPrivacyNote } from '@/components/legal-note';
 import { isPostingBlock, visitorSendProps, type FormState } from '@/lib/forms';
 import { namedSocialLinks, withIcons } from '@/lib/link-icons';
 import { linkRowHref } from '@/lib/link-rows';
+import { drawnLive } from '@/lib/live-sections';
 import { LOCKED_LINK, unlockProps } from '@/lib/locked-link';
 import {
   overlaySheets,
@@ -122,6 +130,22 @@ type PlainBlock = Exclude<
   EditorBlockType,
   'creator-header' | 'social-icons' | 'link-list' | 'text-block' | 'site-image'
 >;
+
+/**
+ * A section whose data the app keeps with its times as times (#253), drawn
+ * with them in the page's language.
+ */
+function withDates<T extends { data?: unknown }>(
+  type: string,
+  Drawn: ComponentType<T>
+): ComponentType<never> {
+  const Dated = (props: T) => {
+    const language = usePageLocale();
+    return <Drawn {...props} data={drawnLive(type, props.data, language)} />;
+  };
+  Dated.displayName = `Dated(${type})`;
+  return Dated as ComponentType<never>;
+}
 
 /** The blocks that take what readyProps checked as it is. */
 const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
@@ -183,6 +207,12 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'event-list': EventList,
   'event-card': EventCard,
   'locked-link': LockedLink,
+  'latest-videos': withDates('latest-videos', LatestVideos),
+  'latest-posts': withDates('latest-posts', LatestPosts),
+  'podcast-episodes': withDates('podcast-episodes', PodcastEpisodes),
+  'repo-card': RepoCard,
+  'repo-list': RepoList,
+  'package-stats': PackageStats,
 };
 
 /**
