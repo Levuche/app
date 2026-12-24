@@ -1006,6 +1006,7 @@ export const render: Renderer = {
     link,
     consent,
     fileNote,
+    summary,
     service,
     zone,
     change,
@@ -1038,6 +1039,7 @@ export const render: Renderer = {
           )}
           consent={consent}
           fileNote={fileNote}
+          summary={summary}
           service={service}
           zone={zone}
           change={change}

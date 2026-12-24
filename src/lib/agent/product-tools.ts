@@ -39,6 +39,7 @@ import {
   productSell,
   pickRefusal,
   sectionTakes,
+  wordsFromProduct,
 } from '../selling/products.ts';
 import {
   buildbaseSellerItems,
@@ -874,7 +875,7 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
   name: 'pick_product',
   title: 'Show a product in a selling section',
   description:
-    'Sets the download product a Featured product, Product in a list or Free download section of the draft shows, or takes it off (product_id null). The product has to be one of the page’s own downloads with a price, or for a Free download one of its free downloads; a draft product is fine. The section shows the product’s own price, never a typed one, and a section with no title takes the product’s. This changes only the draft section: only the creator offers it to buyers and publishes, in Levuche.',
+    'Sets the download product a Featured product, Product in a list or Free download section of the draft shows, or takes it off (product_id null). The product has to be one of the page’s own downloads with a price, or for a Free download one of its free downloads; a draft product is fine. The section shows the product’s own price, never a typed one, and a section with no title takes the product’s, and one with no detail its summary. This changes only the draft section: only the creator offers it to buyers and publishes, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -953,7 +954,7 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
       );
 
     let sell: Record<string, unknown> | null = null;
-    let title: string | undefined;
+    let words: ReturnType<typeof wordsFromProduct> = {};
     let status = '';
     if (product_id !== null) {
       const api = sellerApi(ctx);
@@ -975,12 +976,11 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
         );
       sell = { ...productSell(product) };
       status = text(item.status);
-      if (!String(block.props.title ?? '').trim()) title = product.title;
+      words = wordsFromProduct(block.props, product);
     }
-    const props: Record<string, unknown> = { ...block.props };
+    const props: Record<string, unknown> = { ...block.props, ...words };
     delete props.sell;
     if (sell) props.sell = sell;
-    if (title) props.title = title;
     // Saved only over the version just read, as update_section does.
     const result = await store.updateBlockIf(block.id, props, block.updatedAt);
     if (!result.ok)
@@ -1004,7 +1004,8 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
       section_id: block.id,
       product_id: product_id ?? null,
       ...(status ? { product_status: status } : {}),
-      ...(title ? { title_filled: title } : {}),
+      ...(words.title ? { title_filled: words.title } : {}),
+      ...(words.detail ? { detail_filled: words.detail } : {}),
       on_sale: false,
       line: product_id
         ? 'The section shows the product in the draft. It isn’t on sale: only the creator puts it on sale and publishes, in Levuche.'

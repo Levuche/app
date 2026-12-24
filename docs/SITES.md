@@ -864,7 +864,9 @@ a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
 The page reads the order fresh from Buildbase each time: what was bought,
 from whom, and a Download for each file the order gives now, through a
-five-minute link from Buildbase. A paid order that isn't refunded in full
+five-minute link from Buildbase. Under it is the product's summary, as the
+seller has it now (#1038): the public item, kept a minute as `/buy` keeps
+it, and left out when it can't be read. A paid order that isn't refunded in full
 links its invoice, `<page>/order/invoice`, a PDF Buildbase issues on the
 first download and the page passes on to save. Downloads and the invoice
 come only from the order page or a receipt link, at most 20 a minute per

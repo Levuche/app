@@ -15,6 +15,7 @@
 import { FREE_DOWNLOAD_TYPE, fileTypeFor } from './download-files.ts';
 import type { LiveItem } from './gates.ts';
 import { priceTerms, readLivePrice } from './price-terms.ts';
+import { summaryOf } from './products.ts';
 
 /** How long one Buildbase answer may take. */
 const TIMEOUT_MS = 5000;
@@ -349,6 +350,7 @@ export function sellerLiveItem(item: Fields): LiveItem | null {
   return {
     id: item._id,
     title: typeof item.title === 'string' ? item.title : '',
+    ...summaryOf(item),
     typeKey: typeof item.typeKey === 'string' ? item.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
     // A free item can't have them (#365): pick_product refuses it.

@@ -632,6 +632,7 @@ test('pick_product shows a draft product in a draft selling section, not on sale
   const made = await call<{ product: { product_id: string } }>(saveProduct, {
     site_id: MINE,
     title: 'Glaze pack',
+    summary: 'Six made-up glazes.',
     price: FIXED,
   });
   const id = made.product.product_id;
@@ -646,6 +647,7 @@ test('pick_product shows a draft product in a draft selling section, not on sale
   assert.equal(picked.on_sale, false);
   assert.equal(picked.product_status, 'draft');
   assert.equal(picked.title_filled, 'Glaze pack');
+  assert.equal(picked.detail_filled, 'Six made-up glazes.');
   const [saved] = (await store.blocks(home.id)).filter(
     (one) => one.id === section.id
   );
@@ -655,6 +657,8 @@ test('pick_product shows a draft product in a draft selling section, not on sale
     priceId: 'price',
   });
   assert.equal(saved.props.title, 'Glaze pack');
+  // Its line is the product's summary (#1038).
+  assert.equal(saved.props.detail, 'Six made-up glazes.');
   // No price is typed into the section: it is the item's.
   assert.equal('price' in saved.props, false);
   const changes = await store.agentChanges(site.id, since);

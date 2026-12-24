@@ -690,7 +690,7 @@ export function PageEditor({
   /**
    * Picks a selling section's product, or takes it off (#188), in line
    * with the section's other saves so each names the saved time the last
-   * one gave back. Its `sell` (and a title it filled) come from the server.
+   * one gave back. Its `sell` (and the words it filled) come from the server.
    */
   const pick = (block: Block, product: PageProduct | null) => {
     if (removed.current.has(block.id)) return;
@@ -717,8 +717,11 @@ export function PageEditor({
             const props = { ...b.props };
             delete props.sell;
             if (done.sell) props.sell = done.sell;
+            // Words typed here since the press stay.
             if (done.title && !String(props.title ?? '').trim())
               props.title = done.title;
+            if (done.detail && !String(props.detail ?? '').trim())
+              props.detail = done.detail;
             return { ...b, props };
           })
         );

@@ -14,7 +14,9 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
   sectionTakes,
+  summaryOf,
   unlistedProduct,
+  wordsFromProduct,
 } from './products.ts';
 
 const WORKSPACE = 'ws-1';
@@ -257,4 +259,33 @@ test('a picked product the picker can’t list keeps its name (#1039)', () => {
     unlistedProduct({ title: 'a'.repeat(500), status: 'draft' })?.title.length,
     120
   );
+});
+
+test('a section takes the product’s title and summary only where it has none (#1038)', () => {
+  const picked = pageProduct(
+    item({ summary: 'Twelve made-up wallpapers.' }),
+    WORKSPACE,
+    TYPES
+  )!;
+  assert.equal(picked.summary, 'Twelve made-up wallpapers.');
+  assert.deepEqual(wordsFromProduct({}, picked), {
+    title: 'Wallpapers',
+    detail: 'Twelve made-up wallpapers.',
+  });
+  // Spaces alone are no words; the creator's own words always stay.
+  assert.deepEqual(wordsFromProduct({ title: 'Mine', detail: '  ' }, picked), {
+    detail: 'Twelve made-up wallpapers.',
+  });
+  assert.deepEqual(
+    wordsFromProduct({ title: 'Mine', detail: 'My own line' }, picked),
+    {}
+  );
+  // A product with no summary leaves the line empty.
+  assert.deepEqual(
+    wordsFromProduct({}, pageProduct(item(), WORKSPACE, TYPES)!),
+    { title: 'Wallpapers' }
+  );
+  assert.deepEqual(summaryOf({ summary: ' A line ' }), { summary: 'A line' });
+  for (const summary of [undefined, null, 7, '', '  '])
+    assert.deepEqual(summaryOf({ summary }), {});
 });
