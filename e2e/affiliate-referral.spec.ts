@@ -39,7 +39,7 @@ test('Make a page sends the affiliate code the browser kept', async ({
   await page.getByLabel('Page name').fill('Referred page');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
 });
 
 test('without a kept referral, Make a page sends none', async ({ page }) => {

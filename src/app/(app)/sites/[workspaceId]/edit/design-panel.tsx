@@ -168,7 +168,6 @@ export function DesignPanel({
   onVersion,
   arranging = false,
   onArrange,
-  folded = false,
 }: {
   design: PageDesign;
   frame: PageFrame;
@@ -182,11 +181,6 @@ export function DesignPanel({
   /** Whether the preview shows the Arrange board, and the press that opens or closes it. */
   arranging?: boolean;
   onArrange?: () => void;
-  /**
-   * The editor's Design tab (#706): each group folds to a row, Look open
-   * first. The Brand screen leaves it off and draws the groups as cards.
-   */
-  folded?: boolean;
 }) {
   const scheme = designScheme(design);
   const both = scheme === 'auto';
@@ -248,20 +242,14 @@ export function DesignPanel({
   // its name, so its own heading is kept for screen readers only.
   const kept = useDesignFolds();
   const group = (name: DesignFold, speaks = false) => ({
-    fold: folded,
     name,
     open: designFoldOpen(kept, name, speaks),
     onOpen: (open: boolean) => keepDesignFold(kept, name, open),
   });
-  const top = folded ? 'sr-only' : legend;
+  const top = 'sr-only';
 
   return (
-    <div
-      className={
-        folded ? 'border-lv-line flex flex-col border-t' : 'flex flex-col gap-6'
-      }
-      data-design-panel
-    >
+    <div className="border-lv-line flex flex-col border-t" data-design-panel>
       <DesignGroup {...group('look')}>
         <fieldset disabled={readOnly} className="m-0 border-0 p-0">
           <legend className={top}>Look</legend>
@@ -845,7 +833,6 @@ export function DesignPanel({
           readOnly={readOnly}
           upload={uploadFont}
           onDesign={onDesign}
-          named={folded}
         />
 
         {/* The page's own text styles (ui#465, app#1142): one each for

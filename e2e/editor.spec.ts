@@ -26,9 +26,9 @@ async function makeSite(page: Page, name: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  // A new page opens on its brand step (#18); these tests start from Home.
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  await page.goto(page.url().replace(/\/brand\?start=1$/, ''));
+  // A new page opens on its design (#18); these tests start from Home.
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, ''));
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   return page.url().split('/sites/')[1];
 }
@@ -76,8 +76,8 @@ test('a creator starts a page from the video layout (#18)', async ({
     layouts.getByRole('radio', { name: 'Video creator' })
   ).toBeChecked();
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, '/edit'));
 
   // The video waits first, then the accounts and links, all empty.
   expect(await blockList(page)).toEqual([
@@ -177,8 +177,8 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await page.getByLabel('Page name').fill('Priya tutors');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, '/edit'));
   await expect(
     page.getByRole('heading', { name: 'Edit your page', level: 1 })
   ).toBeVisible();
@@ -225,8 +225,8 @@ test('a page started from an example page of tiles keeps its tiles where they we
   await page.getByLabel('Page name').fill('Tile copy');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, '/edit'));
   const list = await blockList(page);
   expect(list).toHaveLength(10);
   expect(list[0]).toBe('creator-header');
@@ -246,8 +246,8 @@ test('a page can take an example’s look only, with the usual sections (#582)',
   await page.getByLabel('Page name').fill('Priya looks');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, '/edit'));
   expect(await blockList(page)).toEqual([
     'creator-header',
     'social-icons',

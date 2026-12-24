@@ -42,7 +42,7 @@ async function readyPage(page: Page, request: APIRequestContext) {
   await page.getByLabel('Page name').fill('Selling checks');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`${APP}/sites/${id}/edit`);
   for (const name of ['Social icons', 'Links']) {

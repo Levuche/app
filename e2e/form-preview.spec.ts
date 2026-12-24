@@ -71,7 +71,7 @@ test('forms draw in the editor preview and say they send only live', async ({
   await page.getByLabel('Page name').fill('Forms');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   const token = await editToken(session);
   await tool(request, token, 'add_section', {

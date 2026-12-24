@@ -300,7 +300,7 @@ test('an example with several pages shows them, and a copy brings them (#6)', as
   await page.getByLabel('Page name').fill('Rise Bakery');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`${APP}/sites/${id}/edit`);
   await addPage(page, 'Shop');

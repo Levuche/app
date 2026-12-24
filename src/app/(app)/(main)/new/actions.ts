@@ -77,9 +77,9 @@ export async function createSite(
   const user = await requireUser();
   const made = await makeSite(user, form);
   if (!('workspaceId' in made)) return made;
-  // A new page asks for its look first (#18), on the Brand tab's own
-  // controls, then goes on to the editor and its setup strip.
-  redirect(`/sites/${made.workspaceId}/brand?start=1`);
+  // A new page asks for its look first (#18), on the editor's Design tab,
+  // then goes on to its sections and the setup strip.
+  redirect(`/sites/${made.workspaceId}/edit?tab=design&start=1`);
 }
 
 /** Make a page's work, shared by the form and the quick copy (#1110). */
@@ -163,7 +163,7 @@ async function makeSite(
         ? { pages: pageStore(db, { workspaceId }) }
         : {}),
     });
-  // The example's look, read as the Brand tab saves one.
+  // The example's look, read as the Design tab saves one.
   if (start.theme) await store.setTheme(site.id, readDesign(start.theme));
   // From a live page's badge (#8): its look, unless they chose fresh, and
   // which page it was, either way.

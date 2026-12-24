@@ -47,7 +47,7 @@ async function makeSite(page: Page, name: string, handle: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   return page.url().split('/sites/')[1].split('/')[0];
 }
 
@@ -882,7 +882,7 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await creator.getByLabel('Page name').fill('My copy');
   await creator.getByLabel('Address').fill(mine);
   await creator.getByRole('button', { name: 'Make the page' }).click();
-  await expect(creator).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(creator).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const types = (ws: string) =>
     d1<{ type: string }>(
       `SELECT b.type FROM blocks b JOIN pages p ON p.id = b.page_id

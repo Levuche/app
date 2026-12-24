@@ -19,7 +19,7 @@ It helps to have these ready, though you can add any of them later:
    such as `sam-rivera.levuche.page`.
 3. Choose how it starts: with a few empty sections, or as a copy of
    [an example](sites.md#start-from-an-example).
-4. Pick a look and colours on the [Brand](brand.md) tab.
+4. Pick a look and colours under [Design](brand.md).
 5. [Fill in your sections](editing.md): your photo, your line, your links.
 
 Everything you do is a draft. Nobody but your team sees it yet.
