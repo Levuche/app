@@ -379,6 +379,12 @@ Page views and clicks also go to Analytics Engine
   More, the browser's own dialog, as creator pages run no script. Under a
   name is a fact read from that page: its next event's date, else how many
   things it offers (`src/lib/site-menu.ts`, `src/components/site-menu.tsx`).
+  That is Shelf, every site's to start with. Its creator can pick another in
+  the Design tab, under Layout, once the site has several pages (the
+  design's `menu`, so it's published, discarded and copied with the rest of
+  the look): Big index, one Pages button that opens them all in large
+  letters, or Side, the names in a column beside the page on a computer and
+  wrapped on top of it on a smaller screen.
   Hidden pages aren't in it, open from their address and say `noindex`. A
   page that got a new address keeps its old ones: each publish notes where
   every page went out (`page_addresses`), and an old address answers 301 to

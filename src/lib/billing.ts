@@ -58,7 +58,9 @@ export function mustBuyFor(
   { paid, pagesOwned }: { paid: boolean; pagesOwned: boolean },
   pages: number
 ): typeof SITE_FEATURE | typeof PAGES_FEATURE | null {
-  if (pages > 1 && !(paid && pagesOwned)) return PAGES_FEATURE;
+  if (pages > 1 && !pagesOwned) return PAGES_FEATURE;
+  // Several pages already held, and the page itself refunded: only the page
+  // is missing, never both again.
   return paid ? null : SITE_FEATURE;
 }
 

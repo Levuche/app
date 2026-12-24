@@ -295,6 +295,38 @@ test('with "allow" it happens at once, once, and is kept as the record', async (
     });
     assert.equal((await live(PAID)).status, 'live');
 
+    // A version with several pages comes back only when they're bought (#6).
+    await call('set_offline', {
+      site_id: PAID,
+      offline: true,
+      request_key: 'off-several',
+    });
+    const site = await live(PAID);
+    const pagesOf = (change: string) =>
+      db
+        .prepare(
+          `UPDATE versions SET snapshot = ${change}
+           WHERE site_id = ?1 AND number = ?2`
+        )
+        .bind(site.id, site.liveVersion)
+        .run();
+    await pagesOf(
+      `json_insert(snapshot, '$.pages[#]', json_extract(snapshot, '$.pages[0]'))`
+    );
+    await fails(
+      'set_offline',
+      { site_id: PAID, offline: false, request_key: 'on-several' },
+      'needs_buying'
+    );
+    assert.equal((await live(PAID)).status, 'offline');
+    await pagesOf(`json_remove(snapshot, '$.pages[1]')`);
+    await call('set_offline', {
+      site_id: PAID,
+      offline: false,
+      request_key: 'on-one',
+    });
+    assert.equal((await live(PAID)).status, 'live');
+
     const kept = await store.recent('u1');
     assert.ok(
       kept.some((r) => r.requestKey === 'pub-allow' && r.status === 'done')

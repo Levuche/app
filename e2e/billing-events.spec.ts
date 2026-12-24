@@ -1,6 +1,7 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { signedEvent } from './billing-event';
 import { APP, livePage, MOCK, newCreator, signInAs, SITES } from './live-page';
 
 // Buildbase's billing events (#282): a signed addon.revoked for a page's
@@ -14,32 +15,7 @@ test.skip(
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
 
-const SECRET = 'e2e-webhook-secret-not-a-real-one';
 const STAFF = 'e2e-staff';
-
-function signedEvent(event: string, data: Record<string, unknown>) {
-  const id = `evt_e2e${randomUUID().replaceAll('-', '')}`;
-  const body = JSON.stringify({
-    id,
-    event,
-    timestamp: Math.floor(Date.now() / 1000),
-    data,
-  });
-  const at = String(Math.floor(Date.now() / 1000));
-  return {
-    id,
-    body,
-    headers: {
-      'content-type': 'application/json',
-      'x-buildbase-event': event,
-      'x-buildbase-event-id': id,
-      'x-buildbase-timestamp': at,
-      'x-buildbase-signature': `sha256=${createHmac('sha256', SECRET)
-        .update(`${at}.${body}`)
-        .digest('hex')}`,
-    },
-  };
-}
 
 test('a refunded page payment takes the page offline, and buying again brings it back', async ({
   page,
