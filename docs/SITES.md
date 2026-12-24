@@ -941,7 +941,10 @@ live page (`sites/src/forms.ts`):
   (`saveBlock`) and through agents. Editors build the form itself.
 - **After.** With no `next` link, the visitor goes on (303) to
   `?sent=<block id>`. That page shows the form's thank-you, drawn for them
-  alone: never cached or counted, and `noindex`. With `next`, the Worker
+  alone: never cached or counted, and `noindex`. The form's address ends in
+  the section's own place (`formAction`, `madeAnchor`), which the browser
+  keeps through the redirect, so the visitor lands on the thank-you, or on
+  what to fix, and not at the top of the page. With `next`, the Worker
   answers the thank-you page at once with a `<meta http-equiv="refresh">`
   to it. With `passAnswers`, the answers whose question has a key are added
   to that link (`formNextHref`). A refresh, not a redirect, because a

@@ -15,6 +15,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { FormAnswer, FormAnswerProblem } from '@levuche/ui';
 import { toCsv } from './csv.ts';
 import { canFetchLink } from './link-details.ts';
+import { madeAnchor } from './section-anchor.ts';
 
 /**
  * Who may see answers and where they go (docs/ROLES.md): answers are the
@@ -57,10 +58,13 @@ const BLOCK_ID = /^[\w-]{1,64}$/;
 /**
  * Where a form section posts on a live page: its own page, with the block
  * named. Relative, so it works at <handle>.levuche.page and on the dev
- * host's path addresses alike.
+ * host's path addresses alike. The part after # is the section's own place
+ * (pageBlocks draws it there on the page that follows), so the visitor reads
+ * the thank-you, or what to fix, and not the top of the page. A browser
+ * keeps it through the redirect to the thank-you.
  */
 export const formAction = (blockId: string) =>
-  `?${FORM_QUERY}=${encodeURIComponent(blockId)}`;
+  `?${FORM_QUERY}=${encodeURIComponent(blockId)}#${madeAnchor(blockId)}`;
 
 /** The block a request names in `name`, or null. */
 export function formBlockId(url: URL, name = FORM_QUERY): string | null {
