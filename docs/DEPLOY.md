@@ -950,6 +950,53 @@ sends the original with `X-Picture-Copy: original` and an hour's browser
 cache, so pages still work and get small copies again next month. Moving to
 the paid Images plan is the owner's call.
 
+## Where the app runs
+
+By default Cloudflare runs a Worker in the data centre nearest the visitor.
+The app's database (D1) has one primary, in the eastern US, so a visitor in
+India waits about a quarter of a second for each read a screen makes after
+another (measured from Singapore, Dec 2026).
+
+**A trial, on dev only.** `placement` in `env.dev` of `wrangler.jsonc` asks
+Cloudflare to run the dev app near AWS `us-east-1` instead. The visitor's
+request crosses the world once, and the reads behind it are short.
+Production has no `placement` until the numbers say it should. It's a fixed
+region and not Smart Placement (`"mode": "smart"`), which needs steady
+traffic from several places before it moves a Worker, and dev has little.
+
+**To measure it,** signed in on app-dev, in the browser's console, before and
+after the deploy:
+
+```js
+for (const path of ['/', '/', '/', '/api/health']) {
+  const start = performance.now();
+  const answer = await fetch(path, { cache: 'no-store' });
+  await answer.text();
+  console.log(
+    path,
+    Math.round(performance.now() - start),
+    'ms',
+    answer.headers.get('cf-placement')
+  );
+}
+```
+
+`cf-placement` is `remote-` and the data centre's code when the Worker ran
+away from the visitor, and `local-` when it didn't.
+
+**What gets slower:**
+
+- An answer that reads no data, such as `/api/health`: it crosses the world
+  too.
+- A picture at `/files/<id>`: the Worker's copies (`X-Edge-Cache`) are kept
+  where the Worker runs, so a first view comes from there. Build files and
+  backgrounds still come from the data centre nearest the visitor.
+- Calls to Buildbase, if it's nearer the visitor than the eastern US.
+
+**To undo it,** take the `placement` line out of `env.dev` and merge. The
+sites Worker (`levuche.page`) isn't part of this: it serves copies near the
+visitor.
+
 ## Running cost (#549)
 
 **Where to read it.** `/staff/cost` (the Team menu's Running cost) shows
