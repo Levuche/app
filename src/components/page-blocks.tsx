@@ -30,7 +30,6 @@ import {
   LogoTile,
   MapCard,
   MembershipCard,
-  MessageCard,
   NewsletterBand,
   QrCode,
   QuoteBlock,
@@ -75,6 +74,7 @@ import {
   customStyleSheet,
 } from '@levuche/ui';
 import type { PageBlock } from '@/components/creator-page';
+import { MessageCard } from '@/components/message-card';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import {
   isSellingBlock,

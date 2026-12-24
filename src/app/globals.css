@@ -388,6 +388,16 @@ body:has(> [data-form-sheet='open']) > #saas-os-portal {
   [data-editor-docked] {
     padding-right: 21.5rem;
   }
+  /* What sits above the sections keeps clear of the panel too. */
+  main:has([data-editor-docked])
+    :is(
+      [data-page-strip],
+      [data-privacy-reminder],
+      [data-selling-banner],
+      [data-setup-strip]
+    ) {
+    margin-right: 21.5rem;
+  }
 }
 
 /*
