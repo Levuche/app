@@ -236,7 +236,14 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   // The rest are under More, which the browser opens by itself.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(menu.getByRole('link', { name: 'About' })).toBeHidden();
-  await menu.getByRole('button', { name: 'More' }).click();
+  // More says so when the open page is under it.
+  const more = menu.getByRole('button', { name: 'More' });
+  const colour = () =>
+    more.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const plain = await colour();
+  await page.goto(`${SITES}/${handle}/about`);
+  expect(await colour()).not.toBe(plain);
+  await more.click();
   const all = page.getByRole('dialog', { name: 'Pages' });
   await expect(all.getByRole('link')).toHaveCount(6);
   await expectNoA11yViolations(page, 'dialog[open]');
