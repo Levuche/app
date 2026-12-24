@@ -1337,8 +1337,9 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   apart" select, `withHighlightFont`, null: they follow the headings) and
   colour (`highlightColor`, `HighlightColorField` under the page colours,
   `withHighlightColor`). A colour that fails `highlightColorProblem` (ui's
-  `highlightColorIssue`, text contrast, every version of an auto page) isn't
-  kept and the field says why; `designTheme` drops one a later page colour
+  `highlightColorIssue`, 3 to 1 as a title needs, every version of an auto
+  page) isn't kept and the field says why; one small words draw in a shade
+  says which (`highlightShades`, #731); `designTheme` drops one a later page colour
   made unreadable; a new look clears both. Headings and subheadings (#3)
   take their own colours the same way: `headingColor` and
   `subheadingColor`, two `HeadingColorField`s
@@ -1353,7 +1354,9 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   `designTheme` gives a dark version with none of its own its text colour,
   because ui would otherwise carry over the light colour, checked on light
   only. `withScheme` drops the dark ones off `auto`. A section's own `highlightColor`
-  (in `LOOK_NAMES`) is checked on its tone in `publishProblems`; and
+  (in `LOOK_NAMES`) is checked by the same rule on its tone
+  (`sectionHighlightProblem`, in `publishProblems` and the editor's Publish
+  sheet); and
   "Movement" (`[data-design-motion]`, C12: "How
   sections appear", `[data-design-entrance]`, `DESIGN_ENTRANCES` over ui's
   `SITE_ENTRANCES`, labels from `PAGE_MOTION_SETTINGS`; `withEntrance`
@@ -2707,6 +2710,15 @@ shows a price of the creator's own with no product (`showsOwnPrice`,
 `src/lib/shown-prices.ts`: any `price` setting with an amount above zero,
 but Top picks', which are other sellers') and the site has no Refund policy
 or no Legal notice (`draftPriceReminder`). It never hides Publish either.
+`AccessibilityList` (`src/components/accessibility-list.tsx`, #734) lists
+what may be hard to read or use, folded with its count, under the editor's
+heading, at the top of its Publish sheet and on Publish: the notes come from
+`src/lib/accessibility.ts` over ui's checks, never hide Publish, and each
+opens its setting. In the editor that's `openNote`; from Publish it's
+`?setting=` (`initialSetting`), taken off the address once answered. The
+page's custom style is in a folded Design group, so it's opened with
+`keepDesignFold` first. A new kind of note goes in `accessibility.ts`, so
+the editor, Publish and `check_design` all get it.
 Visitors are
 never left with no notice: with no Privacy policy of the creator's, the
 line under a form links Levuche Privacy instead (`formPrivacyLink`, #662).

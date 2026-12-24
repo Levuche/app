@@ -24,6 +24,7 @@ import {
   wordRingShape,
   type TextScript,
 } from '@levuche/ui';
+import { accessibilityNotes } from './accessibility.ts';
 import {
   designBodyFont,
   designColors,
@@ -350,6 +351,42 @@ function contentFindings(block: CheckedBlock, path: string): DesignFinding[] {
 }
 
 /**
+ * What the creator's own list says is hard to read or use (#734,
+ * accessibility.ts), so an agent finds the same: a picture with no words, a
+ * section's own colours too faint, a hidden focus outline.
+ */
+function hardToUseFindings(
+  blocks: readonly CheckedBlock[],
+  design: PageDesign,
+  path?: string
+): DesignFinding[] {
+  return accessibilityNotes(blocks, design)
+    .filter((note) => blocks.length > 0 === (note.blockId !== null))
+    .map(({ kind, blockId, setting, what }) => ({
+      ...(blockId
+        ? {
+            path,
+            section_id: blockId,
+            section_type: blocks.find(({ id }) => id === blockId)?.type,
+          }
+        : {}),
+      kind: {
+        picture: 'picture-not-described',
+        colour: 'low-contrast',
+        outline: 'focus-outline-hidden',
+      }[kind],
+      severity: kind === 'colour' ? 'high' : 'medium',
+      what,
+      fix:
+        kind === 'picture'
+          ? `update_section with ${setting} saying what the picture shows, in a few words.`
+          : kind === 'colour'
+            ? `update_section with ${setting} as a colour that reads.`
+            : `${blockId ? 'update_section' : 'set_design'} with ${blockId ? setting : 'custom_css'} without that outline rule, or with a :focus-visible outline of its own.`,
+    }));
+}
+
+/**
  * Links marked paid with no label (`sponsored: "hidden"`, #1252): that
  * choice is for a link whose own words say it, as advertising rules in the
  * US and India ask for the disclosure beside the link.
@@ -469,8 +506,10 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
         );
       found.push(...badgeFinding(block, page.path));
       found.push(...contentFindings(block, page.path));
+      found.push(...hardToUseFindings([block], input.design, page.path));
       found.push(...paidLinkFindings(block, page.path, language));
     }
+  found.push(...hardToUseFindings([], input.design));
   found.push(...languageFinding(input.design, input.pages));
   found.push(...fontScriptFindings(input.design, input.pages));
   // The creator's own profiles become the page's sameAs, which ties it to

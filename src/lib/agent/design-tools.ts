@@ -693,7 +693,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       highlight_colour: {
         type: ['string', 'null'],
         description:
-          'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as text does (4.5 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Cards keep their words’ colour; a section can have its own (highlightColor in set_section’s look). null puts them back on the words’ own colour.',
+          'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as a title does (3 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Titles show it as sent, and small words a shade of it that reads at 4.5 to 1. Cards keep their words’ colour; a section can have its own (highlightColor in set_section’s look). null puts them back on the words’ own colour.',
       },
       heading_colour: {
         type: ['string', 'null'],

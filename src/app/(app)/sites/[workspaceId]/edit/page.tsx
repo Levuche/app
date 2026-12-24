@@ -50,6 +50,7 @@ type Props = {
     tab?: string | string[];
     made?: string | string[];
     start?: string | string[];
+    setting?: string | string[];
   }>;
 };
 
@@ -63,7 +64,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * one `?page=<id>` names, else the one `?block=` is on, else Home. A site
  * with several pages, or one that may add them, has them in a strip above
  * it (#22). `?block=<id>` opens with that section open, and `?tab=design` on the
- * Design tab, as the publish checks' "Fix" links do. `?made=1` is a page
+ * Design tab, as the publish checks' "Fix" links do; `&setting=<path>` opens
+ * one of its settings (#734). `?made=1` is a page
  * a quick copy just made (#1110), and `?start=1` one the form just made,
  * which opens on the Design tab asking for its look first (#18): both count
  * as `site_created`. Publish is a sheet in the editor; the publish screen stays for
@@ -71,7 +73,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { page: wanted, block, tab, made, start } = await searchParams;
+  const { page: wanted, block, tab, made, start, setting } = await searchParams;
   const access = await getSite(workspaceId);
   const { site, can, paid, pagesOwned, memberNames, packs, ownerName, guest } =
     access;
@@ -216,6 +218,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             initialBlocks={blocks}
             initialLayouts={layouts as PageLayouts}
             initialSelected={typeof block === 'string' ? block : undefined}
+            initialSetting={typeof setting === 'string' ? setting : undefined}
             initialTab={tab === 'design' ? 'design' : 'sections'}
             firstLook={start === '1'}
             logo={

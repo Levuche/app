@@ -109,6 +109,25 @@ export function linkName(type: string, props: unknown): string {
 }
 
 /**
+ * What to say when a section's own colour for words set apart is too faint
+ * even for a title, by the rule the page's own goes by (#731), or null. The
+ * editor's Publish sheet says it too.
+ */
+export function sectionHighlightProblem(
+  design: PageDesign,
+  props: unknown
+): string | null {
+  const look = (props ?? {}) as Record<string, unknown>;
+  const unread =
+    typeof look.highlightColor === 'string'
+      ? highlightColorProblem(design, look.highlightColor, look)
+      : null;
+  return unread
+    ? `Words set apart in its colour read at ${unread.ratio} to 1 on this section${design.scheme === 'auto' ? ` (${unread.version})` : ''}. Pick a colour that reads at ${unread.needed} to 1, or take it off.`
+    : null;
+}
+
+/**
  * The draft's problems. `kept` is the uploaded pictures still kept for the
  * page (keptFiles); without it, pictures aren't checked.
  */
@@ -131,17 +150,8 @@ export function publishProblems(
           `“#${anchor}” already takes visitors to another section on this page. Give this one another name for links.`
         );
       if (anchor) anchors.add(anchor);
-      // A section's own colour for words set apart has to read on it.
-      const props = block.props as Record<string, unknown> | null;
-      const highlight = props?.highlightColor;
-      const unread =
-        typeof highlight === 'string'
-          ? highlightColorProblem(theme, highlight, props ?? undefined)
-          : null;
-      if (unread)
-        problems.push(
-          `Words set apart in its colour read at ${unread.ratio} to 1 on this section${theme.scheme === 'auto' ? ` (${unread.version})` : ''}. Pick a colour that reads at ${unread.needed} to 1, or take it off.`
-        );
+      const unread = sectionHighlightProblem(theme, block.props);
+      if (unread) problems.push(unread);
       if (kept && ownFiles(block.props).some((id) => !kept.has(id)))
         problems.push(MISSING_PICTURE);
       if (problems.length)

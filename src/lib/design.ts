@@ -15,6 +15,7 @@ import {
   fontPreloads,
   headingColorIssue,
   highlightColorIssue,
+  highlightSmallColor,
   SCHEME_COLORS,
   fixPageBackground,
   isSafeColor,
@@ -1073,32 +1074,76 @@ export function designHighlightColor(design: PageDesign): string | null {
 /**
  * Why a colour for words set apart wouldn't read on the page (or, with
  * `look`, on a section's tone), in light or dark (for a page that follows
- * the device, either), or null when it reads. Words set apart can sit in a paragraph, so they need what text
- * needs.
+ * the device, either), or null when it does. It needs 3 to 1, as a title
+ * does: small words draw a shade of it that reads (highlightShades, #731).
  */
 export function highlightColorProblem(
   design: PageDesign,
   color: string,
-  look?: { tone?: unknown }
+  look?: OwnLook
 ): { version: DesignVersion; ratio: number; needed: number } | null {
   const versions: DesignVersion[] =
     design.scheme === 'auto'
       ? ['light', 'dark']
       : [designScheme(design) === 'dark' ? 'dark' : 'light'];
-  // A section's own colour is checked on its own tone.
-  const tone =
-    look && typeof look.tone === 'string'
-      ? ({ tone: look.tone } as Parameters<typeof highlightColorIssue>[2])
-      : undefined;
   for (const version of versions) {
     const issue = highlightColorIssue(
       color,
       { colors: designColors(design, version) },
-      tone
+      highlightPlace(look, design.scheme === 'auto' && version === 'dark')
     );
     if (issue) return { version, ratio: issue.ratio, needed: issue.needed };
   }
   return null;
+}
+
+/** What a section sets that changes where its own colour shows. */
+interface OwnLook {
+  tone?: unknown;
+  colors?: unknown;
+  darkColors?: unknown;
+}
+
+/**
+ * A section's own tone and colours, which its colour is checked on. With
+ * none of its own it sits on the page as the page's colour does, so both
+ * get the same answer (#731).
+ */
+function highlightPlace(
+  look: OwnLook | undefined,
+  dark: boolean
+): Parameters<typeof highlightColorIssue>[2] {
+  const own = (value: unknown) =>
+    typeof value === 'object' && value !== null ? value : {};
+  const colors = {
+    ...own(look?.colors),
+    ...(dark ? own(look?.darkColors) : {}),
+  };
+  const tone = typeof look?.tone === 'string' ? look.tone : undefined;
+  if (!tone && !Object.keys(colors).length) return undefined;
+  return { tone: tone ?? 'surface', colors } as Parameters<
+    typeof highlightColorIssue
+  >[2];
+}
+
+/**
+ * The shade small words set apart in the page's colour show, for each
+ * version that needs one: empty when the colour reads as it is.
+ */
+export function highlightShades(
+  design: PageDesign
+): { version: DesignVersion; shade: string }[] {
+  if (!design.highlightColor) return [];
+  const versions: DesignVersion[] =
+    design.scheme === 'auto'
+      ? ['light', 'dark']
+      : [designScheme(design) === 'dark' ? 'dark' : 'light'];
+  return versions.flatMap((version) => {
+    const shade = highlightSmallColor(design.highlightColor, {
+      colors: designColors(design, version),
+    });
+    return shade ? [{ version, shade }] : [];
+  });
 }
 
 /**

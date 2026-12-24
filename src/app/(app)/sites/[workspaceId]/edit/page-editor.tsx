@@ -57,6 +57,7 @@ import { ClipUploads, PictureUploads } from '@/components/settings-fields';
 import { MoneyFields, type MoneySettings } from '@/components/settings/money';
 import { control } from '@/components/settings/parts';
 import { SwatchThemeProvider } from '@/components/settings/swatch-theme';
+import { AccessibilityList } from '@/components/accessibility-list';
 import { AskedSetting, type Asked } from '@/components/settings/asked';
 import { Sheet } from '@/components/sheet';
 import {
@@ -102,10 +103,15 @@ import type { PageFrame } from '@/lib/page-layout';
 import { linkChoices, linkFromPaste, type LinkChoice } from '@/lib/paste-link';
 import {
   designProblems,
+  sectionHighlightProblem,
   MISSING_BACKGROUND,
   MISSING_PICTURE,
   ownFiles,
 } from '@/lib/publish';
+import {
+  accessibilityNotes,
+  type AccessibilityNote,
+} from '@/lib/accessibility';
 import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
 import { sectionHelpHref } from '@/lib/section-help';
@@ -119,6 +125,7 @@ import {
   saveBlock,
   saveLayout,
 } from './actions';
+import { keepDesignFold, useDesignFolds } from './design-fold';
 import type { SaleMoved } from './sale-card';
 import { CallPanel, SellingPanel } from './selling-panel';
 import { useDesignSave, useFrameSave } from './use-page-saves';
@@ -327,6 +334,7 @@ export function PageEditor({
   initialBlocks,
   initialLayouts = {},
   initialSelected,
+  initialSetting,
   initialTab = 'sections',
   firstLook = false,
   logo,
@@ -362,6 +370,8 @@ export function PageEditor({
   initialLayouts?: PageLayouts;
   /** The block to open with, when it's on the page. */
   initialSelected?: string;
+  /** The setting to open in it, as "pictures.0.alt" (#734). */
+  initialSetting?: string;
   /** The left column to open with: Design for the publish checks' colours. */
   initialTab?: 'sections' | 'design';
   /** A page just made (#18): the Design tab asks for its look first. */
@@ -629,9 +639,28 @@ export function PageEditor({
    * drawn (path '' for the panel itself). The folded lists and groups around
    * it open for it (AskedSetting). Null once that's done.
    */
-  const [asked, setAsked] = useState<Asked | null>(null);
+  const askedFirst =
+    initialSetting && initialTab === 'sections'
+      ? initialBlocks.find((b) => b.id === initialSelected)
+      : undefined;
+  const [asked, setAsked] = useState<Asked | null>(
+    askedFirst && initialSetting
+      ? { section: askedFirst.id, path: initialSetting }
+      : null
+  );
   /** The settings tab open in each section, while the editor is open. */
-  const [panels, setPanels] = useState<Record<string, Panel>>({});
+  const [panels, setPanels] = useState<Record<string, Panel>>(() => {
+    const panel =
+      askedFirst && initialSetting
+        ? panelOfPath(askedFirst.type, initialSetting)
+        : undefined;
+    return askedFirst && panel ? { [askedFirst.id]: panel } : {};
+  });
+  /** The page's own custom style, asked for by the list of #734. */
+  const [styleAsked, setStyleAsked] = useState(
+    initialTab === 'design' && initialSetting === 'customCss'
+  );
+  const designFolds = useDesignFolds();
   const settingsRef = useRef<HTMLElement>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pending = useRef(0);
@@ -1580,6 +1609,40 @@ export function PageEditor({
     setAsked({ section: id ?? '', path });
   };
 
+  /** Opens the setting that fixes what the accessibility list says (#734). */
+  const openNote = ({ blockId, setting }: AccessibilityNote) => {
+    publishSheet.current?.close();
+    if (blockId) return openSection(blockId, setting);
+    setView('edit');
+    chooseTab('design');
+    setStyleAsked(true);
+  };
+
+  // The page's custom style sits in a folded group of the Design tab: open
+  // it, then give its box the keyboard.
+  useEffect(() => {
+    if (!styleAsked) return;
+    if (!designFolds['custom-style']) {
+      keepDesignFold(designFolds, 'custom-style', true);
+      return;
+    }
+    const box = document.querySelector<HTMLElement>(
+      '[data-design-custom-style] textarea'
+    );
+    box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    box?.focus({ preventScroll: true });
+    queueMicrotask(() => setStyleAsked(false));
+  }, [styleAsked, designFolds]);
+
+  // Opened from the Publish screen's list: once is enough, so a reload
+  // doesn't move the keyboard again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('setting')) return;
+    url.searchParams.delete('setting');
+    window.history.replaceState(null, '', url);
+  }, []);
+
   /** A link, picture or other part picked on the page: open its field. */
   const picked = ({ block: id, path }: EditPick) => openSection(id, path);
 
@@ -1743,6 +1806,8 @@ export function PageEditor({
     const problems = [...blockProblems(block.type, block.props)];
     if (ownFiles(block.props).some((id) => missingFiles?.includes(id)))
       problems.push(MISSING_PICTURE);
+    const unread = sectionHighlightProblem(design, block.props);
+    if (unread) problems.push(unread);
     return problems.length
       ? [
           {
@@ -1759,6 +1824,8 @@ export function PageEditor({
       : []),
     ...designProblems(design),
   ];
+  // What may be hard to read or use (#734): never holds back a publish.
+  const notes = readOnly ? [] : accessibilityNotes(blocks, design);
   const { published, paid, status } = publishing;
   // The selling checks on the sections as they are now: `free` for a page
   // of free sections, which shows nothing of them.
@@ -1883,6 +1950,12 @@ export function PageEditor({
       </TopBarActions>
 
       {notice}
+
+      <AccessibilityList
+        notes={notes}
+        workspaceId={workspaceId}
+        onOpen={openNote}
+      />
 
       {/* The one selling banner (#1037): the count opens Publish's list. */}
       {readOnly || !canPublish || publishing.showcase ? null : (
@@ -2630,6 +2703,13 @@ export function PageEditor({
               publishWord === 'Publish' ? 'Publish your page' : publishWord
             }
           >
+            {status === 'paused' || publishing.showcase ? null : (
+              <AccessibilityList
+                notes={notes}
+                workspaceId={workspaceId}
+                onOpen={openNote}
+              />
+            )}
             {status === 'paused' ? (
               <p className="m-0">
                 The Levuche team paused this page after a report, so it

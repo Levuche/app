@@ -68,6 +68,7 @@ import {
   hexCode,
   headingColorProblem,
   highlightColorProblem,
+  highlightShades,
   PAGE_BACKGROUNDS,
   type HeadingColorKind,
   type PageDesign,
@@ -1198,6 +1199,7 @@ function HighlightColorField({
 }) {
   const [refused, setRefused] = useState<string | null>(null);
   const own = designHighlightColor(design);
+  const shades = highlightShades(design);
   return (
     <div className="flex flex-col gap-2" data-design-highlight-colour>
       <ColorField
@@ -1221,7 +1223,9 @@ function HighlightColorField({
         note={
           refused ??
           (own
-            ? undefined
+            ? shades.length
+              ? `Titles show it as you picked it. Small words use ${shades.map(({ shade, version }) => (design.scheme === 'auto' ? `${shade} (${version})` : shade)).join(' and ')}, a shade of it that’s easier to read.`
+              : undefined
             : 'The words you set apart in headings take their own colour until you pick one.')
         }
         noteAction={
