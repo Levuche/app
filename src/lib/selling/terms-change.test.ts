@@ -350,15 +350,45 @@ test('a fee rise needs its notice; the published list has no problem', () => {
   assert.deepEqual(termsVersionProblems('a list'), ['not a list']);
 });
 
-test('the published list puts Seller terms 1.1 in effect from 11 Dec 2026', () => {
-  const before = new Date('2026-12-10T23:59:59.000Z');
-  const after = new Date('2026-12-11T00:00:00.000Z');
-  assert.equal(versionInEffect(SELLER_TERMS_VERSIONS, before), null);
-  const inEffect = versionInEffect(SELLER_TERMS_VERSIONS, after);
-  assert.equal(inEffect?.version, '1.1');
-  // levuche.com's hash for 1.1 (website content/legal-versions.json).
+test('the published list puts each Seller terms version in effect from its day', () => {
+  // levuche.com's hashes (website content/legal-versions.json).
+  const days = [
+    {
+      last: '2026-12-10T23:59:59.000Z',
+      first: '2026-12-11T00:00:00.000Z',
+      before: undefined,
+      version: '1.1',
+      textHash:
+        '711032794bc5f41a995737f264c95201b1f5bd2d3b781e0da3744a4c79f68562',
+    },
+    {
+      last: '2026-12-23T23:59:59.000Z',
+      first: '2026-12-24T00:00:00.000Z',
+      before: '1.1',
+      version: '1.2',
+      textHash:
+        '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
+    },
+  ];
+  for (const day of days) {
+    const inEffect = (at: string) =>
+      versionInEffect(SELLER_TERMS_VERSIONS, new Date(at));
+    assert.equal(inEffect(day.last)?.version, day.before);
+    assert.equal(inEffect(day.first)?.version, day.version);
+    assert.equal(inEffect(day.first)?.textHash, day.textHash);
+  }
+});
+
+test('a page that agreed to Seller terms 1.1 is asked for 1.2 from its day', () => {
+  const [first, second] = SELLER_TERMS_VERSIONS;
+  const now = new Date(second.effectiveAt);
+  assert.deepEqual(pageTermsCurrent([first], SELLER_TERMS_VERSIONS, now), {
+    current: false,
+    reason: 'new-version',
+    version: '1.2',
+  });
   assert.equal(
-    inEffect?.textHash,
-    '711032794bc5f41a995737f264c95201b1f5bd2d3b781e0da3744a4c79f68562'
+    pageTermsCurrent([first, second], SELLER_TERMS_VERSIONS, now).current,
+    true
   );
 });

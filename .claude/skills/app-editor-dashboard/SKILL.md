@@ -3020,8 +3020,10 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187).
-  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026), the version
-  published at `legal/seller-terms`; with the list empty, every selling
+  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026) and 1.2 (24 Dec
+  2026, #1454's countries); the newest in effect must be the one published
+  at `legal/seller-terms`, so release the row first and publish the doc
+  right after, or nobody can agree in between; with the list empty, every selling
   page showed terms-stale in production. A new version is a row with the
   hash from the website's `content/legal-versions.json`. Test builds
   set the versions through the `SELLER_TERMS_VERSIONS` env (JSON, in
