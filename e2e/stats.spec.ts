@@ -37,6 +37,19 @@ const siteIdOf = (workspaceId: string) =>
 const dayAgo = (days: number) =>
   new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
+/** The day the Stats tab counts a moment that many days ago on. */
+async function shownDay(page: Page, daysAgo: number) {
+  const zone = await page
+    .locator('[data-stats-zone]')
+    .getAttribute('data-stats-zone');
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone ?? 'UTC',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(Date.now() - daysAgo * 86_400_000);
+}
+
 /** One point, as the Worker writes it for this request. */
 function point(
   siteId: string,
@@ -58,7 +71,9 @@ function point(
     headers: { 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile', ...headers },
   });
   return {
-    timestamp: `${dayAgo(daysAgo)}T12:00:00.000Z`,
+    // This moment, that many days ago: that day in every time zone, as the
+    // screen's days are in the one this computer is in (#689).
+    timestamp: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
     index1: siteId,
     dataset: DATASET,
     sampleInterval,
@@ -193,12 +208,13 @@ test('a creator sees where visitors came from and what they pressed', async ({
   // Seven bars, one a day, today's with 3 views.
   const chart = page.locator('[data-stats-chart="day"]');
   await expect(chart.locator('[data-bar]')).toHaveCount(7);
-  await expect(chart.locator(`[data-bar="${dayAgo(0)}"]`)).toHaveAttribute(
+  const today = await shownDay(page, 0);
+  await expect(chart.locator(`[data-bar="${today}"]`)).toHaveAttribute(
     'data-views',
     '3'
   );
   // Published today, so today has the dot.
-  await expect(chart.locator(`[data-published="${dayAgo(0)}"]`)).toHaveCount(1);
+  await expect(chart.locator(`[data-published="${today}"]`)).toHaveCount(1);
   await chart.getByText('Show as a table').click();
   await expect(chart.getByRole('table')).toContainText('(new version)');
 
@@ -377,33 +393,20 @@ test('days are in the creator’s own time zone, and the page says which (#689)'
   const page = await context.newPage();
   await signInAs(page, newCreator());
   const { id } = await livePage(page, request, 'Far east page');
-  const today = new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(Date.now());
-  await loadStats(request, {
-    points: [
-      {
-        ...point(siteIdOf(id), 'view', 0),
-        timestamp: new Date().toISOString(),
-      },
-    ],
-  });
+  await loadStats(request, { points: [point(siteIdOf(id), 'view', 0)] });
 
-  // Nobody tells the test server where the visitor is, so it starts in UTC
-  // and offers the device's own zone.
+  // It starts where the server thinks the person is (UTC, or wherever this
+  // computer is), and offers the device's own zone.
   await page.goto(`${APP}/sites/${id}/stats?range=7`);
-  await expect(page.locator('[data-stats-zone]')).toHaveText(
-    'Days are in UTC.'
-  );
+  await expect(page.locator('[data-stats-zone]')).toContainText('Days are in');
+  await expect(page.locator('[data-stats-zone]')).not.toContainText(zone);
   await page.locator('[data-stats-zone-switch] a').click();
   await expect(page).toHaveURL(/tz=Pacific/);
   await expect(page.locator('[data-stats-zone]')).toHaveText(
     `Days are in your time zone, ${zone}.`
   );
   await expect(page.locator('[data-stats-zone-switch]')).toHaveCount(0);
+  const today = await shownDay(page, 0);
   await expect(
     page.locator(`[data-stats-chart="day"] [data-bar="${today}"]`)
   ).toHaveAttribute('data-views', '1');
