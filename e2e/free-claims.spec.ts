@@ -256,7 +256,15 @@ test('a buyer signs in with an emailed link and finds what they got', async ({
 
   // From the page's footer, to the email box.
   await page.goto(pageUrl);
-  await page.getByRole('link', { name: 'Your purchases' }).click();
+  // A page's own links are written with its public address, which has no port
+  // here: followed by their path.
+  const follow = async (name: string) => {
+    const link = page.getByRole('link', { name, exact: true });
+    await expect(link).toBeVisible();
+    const href = (await link.getAttribute('href'))!;
+    await page.goto(`${SITES}${new URL(href, page.url()).pathname}`);
+  };
+  await follow('Your purchases');
   await expect(page).toHaveURL(`${pageUrl}/access`);
   await expectNoA11yViolations(page);
   await page.getByLabel('Your email').fill(email);
@@ -295,9 +303,7 @@ test('a buyer signs in with an emailed link and finds what they got', async ({
   ).toBeVisible();
 
   // Signed out, the account asks again, and the link is used up.
-  await page
-    .getByRole('link', { name: 'See everything you bought here' })
-    .click();
+  await follow('See everything you bought here');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(`${pageUrl}/access`);
   await page.goto(`${pageUrl}/account`);
