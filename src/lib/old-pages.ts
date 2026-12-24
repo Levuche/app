@@ -43,13 +43,29 @@ function section(block: Section, index: number): ReactNode {
   return createElement(component, { key: index, ...props } as never);
 }
 
+/**
+ * Words set apart read two more colours first (ui#554, app#731): a shade for
+ * small words and one for small titles, unset on every page here, so they
+ * draw in the colour they had. Left out, so the rest is still compared.
+ */
+const withoutShades = (html: string) =>
+  html.replaceAll(
+    /var\(--site-highlight-(?:small|title),(var\(--site-highlight-color,(?:var\(--site-text\)|currentColor)\))\)/g,
+    '$1'
+  );
+
 /** A page drawn: its theme around its sections. */
 function draw(theme: Theme, sections: readonly Section[]): string {
-  return renderToStaticMarkup(
-    createElement(
-      ui.CreatorTheme as ComponentType<{ theme: Theme; children?: ReactNode }>,
-      { theme },
-      sections.map(section)
+  return withoutShades(
+    renderToStaticMarkup(
+      createElement(
+        ui.CreatorTheme as ComponentType<{
+          theme: Theme;
+          children?: ReactNode;
+        }>,
+        { theme },
+        sections.map(section)
+      )
     )
   );
 }
