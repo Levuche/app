@@ -4,7 +4,6 @@
 // Run with `npm test`.
 import '../../src/test/load-ui.ts';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +11,7 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import type { FileBucket } from '../../src/lib/files.ts';
+import { migratedD1 } from '../../src/test/d1.ts';
 
 const { siteStore } = await import('../../src/lib/db.ts');
 const { fontUploadKey } = await import('../../src/lib/files.ts');
@@ -24,20 +24,7 @@ let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

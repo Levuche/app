@@ -3,11 +3,13 @@
 import { AffiliatesApi, ApiVersion } from '@buildbase/sdk';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
+import { siteAddress } from '@/lib/handle';
 import {
   keepOwnerPrograms,
   type OwnerProgram,
   ownerProgramsFrom,
 } from '@/lib/selling/owner-affiliates';
+import { PROGRAM_PATH } from '@/lib/selling/affiliate-page';
 import { ownerAffiliatesOn } from '@/lib/selling/switches';
 import { database, siteAction } from '@/lib/sites';
 import { affiliateTermsFor } from './terms';
@@ -15,7 +17,13 @@ import { affiliateTermsFor } from './terms';
 const TIMEOUT_MS = 5000;
 
 export type JoinLinks =
-  { ok: true; programs: OwnerProgram[] } | { ok: false; error: string };
+  | {
+      ok: true;
+      programs: OwnerProgram[];
+      /** The programs' own page on the creator's address. */
+      page: string;
+    }
+  | { ok: false; error: string };
 
 /**
  * The page's own programs, for their links to join (app#1022), read from
@@ -55,7 +63,11 @@ export const joinLinks = siteAction(
         )
       );
       await keepOwnerPrograms(await database(), site.id, programs);
-      return { ok: true, programs };
+      return {
+        ok: true,
+        programs,
+        page: `https://${siteAddress(site.handle)}/${PROGRAM_PATH}`,
+      };
     } catch (error) {
       console.error(
         JSON.stringify({

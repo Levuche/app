@@ -12,6 +12,7 @@ import { siteStore } from '../db.ts';
 import {
   joinProgramPath,
   keepOwnerPrograms,
+  openProgramsOf,
   ownerProgramsFrom,
   pagesOfPrograms,
   sharedPagesFrom,
@@ -59,14 +60,17 @@ test('reads a workspace’s programs, and never the app’s own or a bad row', (
       docs: [
         program(),
         program({ _id: 'b'.repeat(24), name: 7, active: false }),
+        program({ _id: 'c'.repeat(24), join: 'invite' }),
         program({ _id: '../../x' }),
         program({ owner: { type: 'app' } }),
         null,
       ],
     }),
     [
-      { id: ID, name: 'Fans', active: true },
-      { id: 'b'.repeat(24), name: '', active: false },
+      { id: ID, name: 'Fans', active: true, open: true },
+      { id: 'b'.repeat(24), name: '', active: false, open: false },
+      // Only people the owner invites: never on the page.
+      { id: 'c'.repeat(24), name: 'Fans', active: true, open: false },
     ]
   );
   assert.deepEqual(ownerProgramsFrom({ message: 'no' }), []);
@@ -91,6 +95,26 @@ test('a program names its page only while the page is live', async () => {
   await store.setOffline(site.id, true);
   assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'offline');
   assert.equal((await pagesOfPrograms(db, [])).size, 0);
+});
+
+test('a page’s open programs follow Buildbase’s latest list', async () => {
+  const store = siteStore(db, { workspaceId: 'ws-open' });
+  const site = await store.create('open-programs');
+  assert.ok(site);
+  const other = 'd'.repeat(24);
+  const list = (...rows: unknown[]) =>
+    keepOwnerPrograms(db, site.id, ownerProgramsFrom({ docs: rows }));
+  assert.deepEqual(await openProgramsOf(db, site.id), []);
+  await list(program({ _id: other }), program({ _id: 'e'.repeat(24) }));
+  assert.deepEqual(await openProgramsOf(db, site.id), ['e'.repeat(24), other]);
+  // One paused, one deleted.
+  await list(program({ _id: other, active: false }));
+  assert.deepEqual(await openProgramsOf(db, site.id), []);
+  await list(program({ _id: other }));
+  assert.deepEqual(await openProgramsOf(db, site.id), [other]);
+  // The last one deleted: an empty list closes it too.
+  await list();
+  assert.deepEqual(await openProgramsOf(db, site.id), []);
 });
 
 test('a fan’s pages are the live ones they’re in or waiting for', () => {

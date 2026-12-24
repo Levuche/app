@@ -564,6 +564,20 @@ without a referral: a link never costs a sale. A free claim asks for none.
 The code is never logged, and never in the page's own address or its share
 card. Off until `OWNER_AFFILIATES` is `on` ([DEPLOY.md](DEPLOY.md)).
 
+The program is public on the page too (app#1018): `/affiliates` says what
+each open program pays, when, how and who may join, and `/affiliates/terms`
+shows the fans' terms as published (`sites/src/affiliate-page.ts`,
+`src/components/program-view.tsx`). The page's footer links to it while a
+program is open (`owner_programs.is_open`), which is part of the page's ETag
+and cache key; the sitemap lists it. What a program pays is asked of
+Buildbase's public `GET /api/v1/guest/{org}/affiliate-programs/{id}` (kept a
+minute), so it's never drawn from D1; no answer in 2.5 seconds gives 503 and
+"try again". Join leads to the app's `/affiliates/join/<program>`, where
+people sign in. An invite-only program is never shown. A creator's own page
+or policy at the same address wins, and new ones can't take it. With no
+fans' terms published nothing shows, except on a dev Worker with
+`SELLING_SKIP_AGREEMENTS` on and `BUILDBASE_ENVIRONMENT` set.
+
 ### Free claims (#365)
 
 A free product is its own Buildbase item type, `free-download` (the

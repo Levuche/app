@@ -447,7 +447,11 @@ Seller terms version with the section on it (`affiliates: true` in
 `SELLER_TERMS_VERSIONS`), and the fans' terms, Buildbase Docs
 `legal/page-affiliate-terms`, with a row in `FAN_TERMS_VERSIONS`
 (`src/lib/selling/affiliate-terms.ts`). A `FAN_TERMS_VERSIONS` setting is
-read by test builds only; leave it unset on a deploy.
+read by test builds only; leave it unset on a deploy. The sites Worker shows
+those terms at `/affiliates/terms`, so its key's API role needs `docs:read`
+too. To see the public program page on dev before the terms exist, set
+`SELLING_SKIP_AGREEMENTS` to `on` and `BUILDBASE_ENVIRONMENT` to the dev
+environment's key on the dev sites Worker; production never sets either.
 
 `STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
 estimate the app takes off each sale when it shows a creator "You get
