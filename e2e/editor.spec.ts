@@ -481,12 +481,12 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with its own drawing:
-  // 51 to add, the five selling sections (Featured product, Product in a
+  // 54 to add, the five selling sections (Featured product, Product in a
   // list, Free download, Tip jar and Service) among them now that every page can
-  // sell, and 12 locked in paid packs.
+  // sell, and 9 locked in paid packs.
   await expect(count).toHaveText('63 sections');
   await expect(sections).toHaveCount(63);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(12);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(9);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -537,22 +537,20 @@ test('the Add sidebar finds sections by group and by search', async ({
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.
-  await sheet.getByLabel('Find a section').fill('locked link');
-  await sheet.locator('[data-section="locked-link"]').click();
-  const note = sheet.locator('[data-section-note="locked-link"]');
-  await expect(
-    note.getByRole('heading', { name: 'Locked link' })
-  ).toBeFocused();
+  await sheet.getByLabel('Find a section').fill('reviews');
+  await sheet.locator('[data-section="review-summary"]').click();
+  const note = sheet.locator('[data-section-note="review-summary"]');
+  await expect(note.getByRole('heading', { name: 'Reviews' })).toBeFocused();
   await expect(note).toContainText('It’s in the Growth pack.');
-  await expect(note).toContainText('Growth pack: 3 sections');
+  await expect(note).toContainText('Growth pack: 1 section');
   await expect(note).toContainText('Settings, under Section packs');
   await expect(note).toContainText(
     'Adding pack sections to a page is coming soon'
   );
   await expectNoA11yViolations(page);
   await note.getByRole('button', { name: 'Back to sections' }).click();
-  await expect(sheet.locator('[data-section="locked-link"]')).toBeFocused();
-  await expect(sheet.getByLabel('Find a section')).toHaveValue('locked link');
+  await expect(sheet.locator('[data-section="review-summary"]')).toBeFocused();
+  await expect(sheet.getByLabel('Find a section')).toHaveValue('reviews');
 
   // A section that was only added from a link before, filled in from the list.
   await sheet.getByLabel('Find a section').fill('questions');

@@ -34,7 +34,7 @@ import {
   SELLING_GATES,
   type SellingGateCode,
 } from '../selling-copy.ts';
-import type { ProductBlockType } from '../blocks.ts';
+import { isEditorBlock, type ProductBlockType } from '../blocks.ts';
 import { BOOKING_CARD, type CallTimes, lengthWords } from './calls.ts';
 import {
   cardCurrent,
@@ -113,7 +113,8 @@ export function sellOf(props: unknown): unknown {
 
 /**
  * The draft's selling sections, in page order: any with a `sell` ref, ui's
- * selling group, and the sections that sell an item type (the Tip jar,
+ * selling group but the free sections in it that only link elsewhere (Top
+ * picks, offered to every page), and the sections that sell an item type (the Tip jar,
  * #361, is in ui's offers group). A Booking section counts only with a
  * product (#369): without one it is a card with a link.
  */
@@ -122,7 +123,8 @@ export function sellingSections(draft: DraftLike): SellingSection[] {
     .filter(
       (block) =>
         sellOf(block.props) !== undefined ||
-        blockInfo(block.type)?.group === 'selling' ||
+        (blockInfo(block.type)?.group === 'selling' &&
+          !isEditorBlock(block.type)) ||
         // A Free download is in ui's offers group (#365). A Booking section
         // with no product is a plain link, free as before (#369).
         (Object.hasOwn(SECTION_ITEM_TYPES, block.type) &&
