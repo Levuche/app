@@ -182,6 +182,9 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await expect(page.locator('[data-join-program]')).toContainText(
     '25% of each sale'
   );
+  await expect(page.locator('[data-join-program]')).toContainText(
+    'You’re paid through Stripe or PayPal.'
+  );
   await expect(
     page.getByRole('button', { name: 'Join with your email' })
   ).toBeVisible();
@@ -229,6 +232,10 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
     .getByRole('button', { name: 'Set up payouts' });
   await expect(setUp).toBeVisible();
   await expect(setUp).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // A new program offers PayPal beside Stripe, for fans Stripe can't pay.
+  await expect(
+    page.locator('[data-join-payout]').getByRole('radio', { name: 'PayPal' })
+  ).toBeVisible();
   await expectNoA11yViolations(page, '[data-join-program]');
   await shot('join-active');
 

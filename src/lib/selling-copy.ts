@@ -733,7 +733,7 @@ export const CREATOR_SELLING_WORDS = {
         },
         description: 'A few words for fans',
         descriptionHint: 'What you’d like them to share, for example.',
-        paid: 'Levuche pays fans through Stripe, to their own bank account.',
+        paid: 'Levuche pays your fans for you, through Stripe to their bank account or through PayPal. Each fan picks one.',
         newSales:
           'A change counts for new sales. What fans already earned stays the same.',
         make: 'Start program',
@@ -2601,7 +2601,7 @@ export const PROGRAM_PAGE_WORDS = {
   ways: {
     transfer: 'Stripe',
     paypal: 'PayPal',
-    wise: 'Wise',
+    wise_export: 'Wise',
     manual: 'the page’s owner',
   },
   approval: 'The page’s owner says yes to each person before they earn.',

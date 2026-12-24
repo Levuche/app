@@ -44,8 +44,14 @@ export function programPageOpen(
     : null;
 }
 
-export type PaidBy = 'transfer' | 'manual' | 'paypal' | 'wise';
-const PAID_BY: readonly string[] = ['transfer', 'manual', 'paypal', 'wise'];
+/** Buildbase's own names (`AFFILIATE_PAYOUT_METHOD`). */
+export type PaidBy = 'transfer' | 'manual' | 'paypal' | 'wise_export';
+const PAID_BY: readonly string[] = [
+  'transfer',
+  'manual',
+  'paypal',
+  'wise_export',
+];
 
 /** An open program, as the page tells anyone. */
 export interface PublicProgram {
