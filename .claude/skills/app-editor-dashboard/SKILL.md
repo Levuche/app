@@ -1079,7 +1079,9 @@ condition inside it.
   year" while Buildbase still sells one (one-time 365-day offer, two held at
   most); without it "Hide the badge for $X a year" (`BuyForm`,
   `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
-  adds ", no badge" when hidden.
+  adds ", no badge" when hidden. Hiding the badge also takes "Made with
+  Levuche" out of the footer (#659, owner's yes 24 Dec 2026), so the box
+  reads "Show the badge and “Made with Levuche”".
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search

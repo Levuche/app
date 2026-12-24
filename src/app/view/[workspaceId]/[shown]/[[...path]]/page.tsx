@@ -93,6 +93,7 @@ export default async function ViewFrame({ params }: Props) {
               legal={snapshot.legal}
               policies={policies}
               base={base}
+              madeWith={site.showBadge}
             />
           }
         />
@@ -142,7 +143,12 @@ export default async function ViewFrame({ params }: Props) {
         menu={menu}
         title={untitled(page)}
         footer={
-          <SiteFooter legal={snapshot.legal} policies={policies} base={base} />
+          <SiteFooter
+            legal={snapshot.legal}
+            policies={policies}
+            base={base}
+            madeWith={site.showBadge}
+          />
         }
       />
     </>

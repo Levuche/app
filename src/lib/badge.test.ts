@@ -101,7 +101,7 @@ test('the buy comes back to Settings > Footer, saying what happened', () => {
   assert.equal(badgePath('ws1'), '/sites/ws1/settings?open=footer#footer');
   assert.match(
     badgeOutcome('badge-paid', true, undefined)!,
-    /hide the badge now/
+    /hide the badge and “Made with Levuche” now/
   );
   assert.match(badgeOutcome('badge-paid', false, undefined)!, /confirmed/);
   assert.match(badgeOutcome('badge-not-paid', false)!, /nothing was charged/);

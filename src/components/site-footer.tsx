@@ -40,8 +40,8 @@ const legalSlot = (href: string): LevucheLinkSlot => {
  * links, copyright and credits, kept in `legal`), then their own policies, as footerPolicyLinks
  * orders them (each kind written or linked, then other written pages, then
  * links to other pages of their own), then, in small print
- * beside "Made with Levuche", Levuche's own Terms, Privacy and Cookie
- * policy, which a creator can't take off, and "Report this page" (#33)
+ * beside "Made with Levuche" (off with the badge, #659), Levuche's own
+ * Terms, Privacy and Cookie policy, which a creator can't take off, and "Report this page" (#33)
  * where `report` gives its address. Goes inside the creator's theme
  * (CreatorPage's `footer`), on the live page and the private preview.
  * Its own words (the policy kinds' names, "Made with Levuche", Levuche's
@@ -59,6 +59,7 @@ export function SiteFooter({
   affiliate,
   program,
   account,
+  madeWith = true,
 }: {
   /** The site's saved policy links (SiteSnapshot.legal). */
   legal: unknown;
@@ -97,6 +98,13 @@ export function SiteFooter({
   program?: string | null;
   /** The buyer's own account on the page (#381), where they can sign in. */
   account?: string | null;
+  /**
+   * Whether "Made with Levuche" shows (#659). Off on a page that hides its
+   * "Get your own page" badge, which the yearly no-badge add-on allows:
+   * paying to take the branding off takes off both. Levuche's policies and
+   * Report this page always stay.
+   */
+  madeWith?: boolean;
 }) {
   const own = (href: string, slot: LevucheLinkSlot) =>
     handle
@@ -127,9 +135,11 @@ export function SiteFooter({
       ]}
       credit={
         <span className="flex flex-wrap items-center gap-x-3">
-          <a href={own(website, 'made_with')} className={small}>
-            {words.madeWith}
-          </a>
+          {madeWith ? (
+            <a href={own(website, 'made_with')} className={small}>
+              {words.madeWith}
+            </a>
+          ) : null}
           {levucheLegal(website, words).map((link) => (
             <a
               key={link.href}

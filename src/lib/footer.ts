@@ -157,8 +157,11 @@ export function footerProps(footer: FooterContent, base = '') {
   };
 }
 
-/** One line for the Settings row: what the footer shows now. */
-export function footerSummary(footer: FooterContent): string {
+/**
+ * One line for the Settings row: what the footer shows now. `madeWith` is
+ * false on a page that hides the badge and "Made with Levuche" (#659).
+ */
+export function footerSummary(footer: FooterContent, madeWith = true): string {
   const parts = [
     footer.menu?.length
       ? `${footer.menu.length} small link${footer.menu.length > 1 ? 's' : ''}`
@@ -166,7 +169,10 @@ export function footerSummary(footer: FooterContent): string {
     footer.copyright ? 'copyright' : '',
     footer.credits ? 'credits' : '',
   ].filter(Boolean);
-  if (!parts.length) return 'Only your policies and Made with Levuche';
+  if (!parts.length)
+    return madeWith
+      ? 'Only your policies and Made with Levuche'
+      : 'Only your policies';
   const listed =
     parts.length > 1
       ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`

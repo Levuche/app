@@ -225,8 +225,8 @@ export const saveSharing = siteAction(
 );
 
 /**
- * Shows or hides the floating "Get your own page" badge (#8) on the live
- * page, at once (no publish). Admins and editors can, checked with
+ * Shows or hides the floating "Get your own page" badge (#8), and with it
+ * the footer's "Made with Levuche" (#659), on the live page, at once (no publish). Admins and editors can, checked with
  * Buildbase on every call; hiding it also needs the page to hold the
  * yearly no-badge add-on, read from Buildbase's answer for this request
  * (fail closed). Only over the setting the screen showed (#437).
@@ -264,8 +264,8 @@ export const saveShowBadge = siteAction(
     return {
       ok: true,
       message: on
-        ? 'Saved. Your page shows the badge again.'
-        : 'Saved. Your page no longer shows the badge.',
+        ? 'Saved. Your page shows the badge and “Made with Levuche” again.'
+        : 'Saved. Your page no longer shows the badge or “Made with Levuche”.',
       seen: on,
     };
   }
