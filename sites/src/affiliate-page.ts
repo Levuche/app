@@ -3,14 +3,15 @@
 // programs are the page's comes from D1 (`owner_programs`, written only from
 // Buildbase's list for the page's workspace); what each pays is asked of
 // Buildbase's public answer, so a program paused or changed a moment ago
-// never reads as before for more than a minute. Joining stays in the app.
+// never reads as before for more than a minute. Joining is a public page of
+// the app in the page's own look (src/app/affiliates/join).
 //
 // Shown only where programPageOpen says so (OWNER_AFFILIATES on and the
 // fans' terms published), as nobody could join otherwise.
 import {
   type PublicProgram,
   programPageOpen,
-  publicProgramFrom,
+  readPublicProgram,
 } from '../../src/lib/selling/affiliate-page.ts';
 import {
   FAN_TERMS_DOC_PATH,
@@ -41,26 +42,15 @@ export type ProgramAnswer =
   | { kind: 'programs'; programs: PublicProgram[] | null; terms: boolean };
 
 /** One program from Buildbase: null when it isn't open; throws when unread. */
-async function readProgram(
-  key: { server: string; orgId: string },
-  id: string
-): Promise<PublicProgram | null> {
-  const answer = await fetch(
-    `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/affiliate-programs/${id}`,
-    {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      // The same answer for everyone: Cloudflare keeps it a minute.
-      cf: {
-        cacheEverything: true,
-        cacheTtlByStatus: { '200-299': 60, '404': 60, '500-599': 0 },
-      },
-    } as RequestInit
-  );
-  if (answer.status === 404) return null;
-  if (!answer.ok) throw new Error(`status ${answer.status}`);
-  return publicProgramFrom(await answer.json(), id);
-}
+const readProgram = (key: { server: string; orgId: string }, id: string) =>
+  readPublicProgram(key, id, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    // The same answer for everyone: Cloudflare keeps it a minute.
+    cf: {
+      cacheEverything: true,
+      cacheTtlByStatus: { '200-299': 60, '404': 60, '500-599': 0 },
+    },
+  } as RequestInit);
 
 /** The open programs of a page, for `/affiliates`. */
 export async function servePrograms(

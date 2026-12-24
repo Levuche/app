@@ -122,6 +122,28 @@ export async function pagesOfPrograms(
   return new Map(results.map(({ id, handle }) => [id, { handle }]));
 }
 
+/**
+ * The live page a program is for, with the version visitors see, so its
+ * page to join looks like it. Null as in pagesOfPrograms.
+ */
+export async function livePageOfProgram(
+  db: D1Database,
+  programId: string
+): Promise<{ handle: string; snapshot: string } | null> {
+  if (!isProgramId(programId)) return null;
+  return db
+    .prepare(
+      `SELECT h.handle, v.snapshot
+       FROM owner_programs p
+       JOIN sites s ON s.id = p.site_id AND s.status = 'live'
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
+       WHERE p.program_id = ?1`
+    )
+    .bind(programId)
+    .first<{ handle: string; snapshot: string }>();
+}
+
 /** A creator's page a fan shares through its owner's program. */
 export interface SharedPage {
   programId: string;

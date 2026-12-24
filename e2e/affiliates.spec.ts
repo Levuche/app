@@ -38,3 +38,11 @@ test('a page owner’s link to join isn’t found while their programs are off (
   await page.goto(`${APP}/affiliates`);
   await expect(page.locator('[data-pages-you-share]')).toHaveCount(0);
 });
+
+test('nor for someone signed out, who isn’t asked to sign in for it', async ({
+  page,
+}) => {
+  const answer = await page.goto(`${APP}/affiliates/join/${'a'.repeat(24)}`);
+  expect(answer?.status()).toBe(404);
+  await expect(page.locator('[data-sign-in]')).toHaveCount(0);
+});

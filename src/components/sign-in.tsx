@@ -71,12 +71,15 @@ export function SignInButton({
   label = 'Sign in',
   busyLabel = 'Signing in…',
   look = 'primary',
+  className = buttonClasses(look, 'self-start'),
 }: {
   guest?: boolean;
   paired?: boolean;
   label?: string;
   busyLabel?: string;
   look?: ButtonLook;
+  /** All its classes, in place of `look`: on a page in a creator's look. */
+  className?: string;
 }) {
   const auth = useSaaSAuth();
   const router = useRouter();
@@ -140,7 +143,7 @@ export function SignInButton({
     <button
       type="button"
       data-sign-in={guest ? 'guest' : 'usual'}
-      className={buttonClasses(look, 'self-start')}
+      className={className}
       aria-busy={busy || undefined}
       disabled={signingIn}
       onClick={() => {
