@@ -1790,6 +1790,20 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
   gives the item the `manual` benefit an order needs to be marked
   delivered. "New service" shows only where Buildbase has the type.
+  A service whose packages differ in price reads "From" its least
+  everywhere a creator sees its price: the section's list and sale card
+  (`productPriceWords`), the Products table (`productRows`) and Publish's
+  "Selling on this page" (`checkSection` in `gates.ts`), as a shipped
+  product's sizes do. A new place that shows a product's price does the
+  same. Found on dev (24 Dec 2026): the table and Publish said the first
+  package's price alone.
+  A section's list offers only products that are on sale, never a draft.
+  So its empty state (`saleCard.noProducts`) says a draft shows once it's
+  published in Selling, under Products, and a draft's sheet says "Publish
+  it first, then add a … section" (`notOnPageWords` in `product-rows.ts`,
+  `sheet.notOnPageDraft`). Before that the sheet sent a draft's creator to
+  the section and the section's empty list sent them to Start selling,
+  and neither said to publish.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price

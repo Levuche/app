@@ -1017,6 +1017,21 @@ export const CREATOR_SELLING_WORDS = {
         service:
           'Not on your page yet. Add a Service section in the editor and pick it there.',
       },
+      /**
+       * The same, for a draft: a section's list offers only products that
+       * are on sale, so publishing comes first.
+       */
+      notOnPageDraft: {
+        download:
+          'Not on your page yet. Publish it first, then add a Featured product or Product in a list section in the editor and pick it there.',
+        free: 'Not on your page yet. Publish it first, then add a Free download section in the editor and pick it there.',
+        tip: 'Not on your page yet. Publish it first, then add a Tip jar section in the editor and pick it there.',
+        shipped:
+          'Not on your page yet. Publish it first, then add a Featured product or Product in a list section in the editor and pick it there.',
+        call: 'Not on your page yet. Publish it first, then add a Booking section in the editor and pick it there.',
+        service:
+          'Not on your page yet. Publish it first, then add a Service section in the editor and pick it there.',
+      },
       openEditor: 'Open the editor',
       /** A service's deposit and questions (#348), beside its form. */
       service: {
@@ -1556,7 +1571,7 @@ export const CREATOR_SELLING_WORDS = {
     },
     noProducts: {
       title: 'No products yet',
-      body: 'Set up selling for this page, then pick the product to sell here.',
+      body: 'Set up selling for this page, then pick the product to sell here. A draft shows here once you publish it in Selling, under Products.',
       button: 'Start selling',
       assistant:
         'Your assistant can add this section. Picking the product and Put on sale are yours.',

@@ -46,6 +46,22 @@ export function productKind(typeKey: string | undefined): ProductKind {
   return 'download';
 }
 
+/**
+ * Where a product no section shows goes next, in its sheet (#1280). A
+ * draft's line says to publish it first: a section's list offers only
+ * products that are on sale, so "add a section and pick it there" alone
+ * sends its creator to an empty list.
+ */
+export const notOnPageWords = (
+  kind: ProductKind,
+  status: string | undefined,
+  words: {
+    notOnPage: Readonly<Record<ProductKind, string>>;
+    notOnPageDraft: Readonly<Record<ProductKind, string>>;
+  }
+): string =>
+  status === 'draft' ? words.notOnPageDraft[kind] : words.notOnPage[kind];
+
 /** How many products a page of the table holds. */
 export const PRODUCTS_PER_PAGE = 25;
 /** Products the table reads at once, to search, filter and sort them all. */
@@ -176,8 +192,9 @@ export function productRows(
     const price = firstPrice(item);
     const live = price ? readLivePrice(price) : null;
     // A shipped product's sizes may differ in price (#349): "From $12.00".
+    // So may a service's packages (#348), as the editor and the page say.
     const choices =
-      live && isShipped(item.typeKey)
+      live && (isShipped(item.typeKey) || item.typeKey === SERVICE_TYPE)
         ? choicesText(choicesOf(allPrices(item), live.currency))
         : '';
     return [
