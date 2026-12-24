@@ -2853,6 +2853,22 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nobody could press it. `SaleDetail.ship` (`sales.ts`) says where an order
   stands and holds the address: draw it only inside `data-clarity-mask`,
   and keep it out of `orderTexts` and `ordersCsv`.
+- Selling > Affiliates (app#1022, `selling/affiliates/`): the page's own
+  affiliate programs, only where `OWNER_AFFILIATES` is on. Levuche's own
+  screen on the SDK's hooks (`useSellerAffiliatePrograms`,
+  `useSellerAffiliateOptions`), never the SDK's `<SellerAffiliatePrograms>`:
+  that one offers fixed amounts, other payout methods, a click window and
+  shares that Levuche's limits in Buildbase always refuse. The form offers
+  only what `LIMITS` (`src/lib/selling/owner-program-form.ts`) allows, so
+  change it with `affiliates.sellerLimits`. After every change
+  `keepPageInStep` keeps `owner_programs`, which the page's footer link and
+  `/affiliates` go by; when it fails the screen says so and offers Try
+  again. Fans are the shared table (`fans-table.tsx`), those waiting first,
+  and their count shows in Selling's menu (`SubMenuItem.count`). A waiting
+  fan also emails the owner and admins (`fan-waiting.ts`). "Approve" is a
+  banned word here: say yes. e2e: `affiliates.spec.ts` with
+  `stand-in-affiliates.mjs`, with a picture of each screen in the
+  help-pictures artifact.
 - Refund in the order sheet gives back all that is left, and an order in
   parts (a service's deposit and rest, #395) goes back one payment at a
   time: Buildbase refuses a refund there that names no payment ("This

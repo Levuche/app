@@ -89,7 +89,8 @@
 // - GET, POST /api/v1/public/workspaces/:id/sales/:orderId/shipments and
 //   POST .../shipments/:shipmentId/status: a sale's parcels, as its seller
 //   makes and moves them (#401).
-// - GET /api/docs/path?path=legal/seller-terms with the org API key: the
+// - GET /api/docs/path?path=legal/seller-terms (or the fans' terms,
+//   legal/page-affiliate-terms) with the org API key: the
 //   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
 //   them (#187).
 // - POST /api/v1/public/token/exchange (token.exchange.create): the org API
@@ -174,6 +175,7 @@
 // email claims again and again, as Buildbase let it on dev (#1279).
 //
 // Every id, name and amount here is made up for the tests.
+import { MADE_UP_FAN_TERMS } from './stand-in-affiliates.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   availableSlots,
@@ -218,6 +220,18 @@ export const MADE_UP_SELLER_TERMS = [
   '- Refunds are yours.',
   '',
 ].join('\n');
+
+/** The docs the stand-in has, by path. */
+const MADE_UP_DOCS = {
+  'legal/seller-terms': {
+    title: 'Seller terms',
+    content: MADE_UP_SELLER_TERMS,
+  },
+  'legal/page-affiliate-terms': {
+    title: 'Page affiliate terms',
+    content: MADE_UP_FAN_TERMS,
+  },
+};
 
 /** MADE UP: where the stand-in's shipped products may go (#349). */
 export const MADE_UP_SHIPS_TO = ['US', 'CA', 'AU'];
@@ -2237,16 +2251,17 @@ export function createSelling({
     if (path === '/api/docs/path' && method === 'GET') {
       const token = (headers.authorization ?? '').replace(/^Bearer /, '');
       if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
-      if (params.get('path') !== 'legal/seller-terms')
+      const wanted = params.get('path');
+      // The fans' terms of a page's own affiliate program (app#1018) too.
+      if (!Object.hasOwn(MADE_UP_DOCS, wanted ?? ''))
         return refusal(404, 'DOC_NOT_FOUND', 'No such doc');
       return {
         status: 200,
         body: {
           success: true,
           data: {
-            path: 'legal/seller-terms',
-            title: 'Seller terms',
-            content: MADE_UP_SELLER_TERMS,
+            path: wanted,
+            ...MADE_UP_DOCS[wanted],
             published: true,
             archived: false,
           },

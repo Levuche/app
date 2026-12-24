@@ -22,15 +22,16 @@ events as before.
 
 ## Events taken
 
-| Event                   | What the app keeps and does                                                                                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `order.paid`            | Kept: the order counts as a sale of the page (`sellingCounts`). For custom work, its delivery time starts and the owner and admins are told (`servicePaid`, below). |
-| `order.refunded`        | Kept with `full` or `partial` (Buildbase's `paymentStatus` `refunded` or not). A full refund counts as refunded.                                                    |
-| `order.disputed`        | Sent at open (`dispute.outcome` null: kept as `open`) and at close (`won` or `lost`). An open one shows its notice on Home.                                         |
-| `order.fulfilled`       | Kept only (a line the seller delivers was marked sent). Nothing on screen yet.                                                                                      |
-| `payout.failed`         | Kept as `failed`: Home shows "Stripe couldn't pay you out" until a later payout is paid.                                                                            |
-| `payout.paid`           | Kept as `paid`: clears an earlier failed payout's notice.                                                                                                           |
-| `seller.status_changed` | Kept with the new status, for the page whose seller id is kept in `sites.seller_ref`. Nothing else yet (see "Seller changes").                                      |
+| Event                   | What the app keeps and does                                                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `order.paid`            | Kept: the order counts as a sale of the page (`sellingCounts`). For custom work, its delivery time starts and the owner and admins are told (`servicePaid`, below).    |
+| `order.refunded`        | Kept with `full` or `partial` (Buildbase's `paymentStatus` `refunded` or not). A full refund counts as refunded.                                                       |
+| `order.disputed`        | Sent at open (`dispute.outcome` null: kept as `open`) and at close (`won` or `lost`). An open one shows its notice on Home.                                            |
+| `order.fulfilled`       | Kept only (a line the seller delivers was marked sent). Nothing on screen yet.                                                                                         |
+| `payout.failed`         | Kept as `failed`: Home shows "Stripe couldn't pay you out" until a later payout is paid.                                                                               |
+| `payout.paid`           | Kept as `paid`: clears an earlier failed payout's notice.                                                                                                              |
+| `seller.status_changed` | Kept with the new status, for the page whose seller id is kept in `sites.seller_ref`. Nothing else yet (see "Seller changes").                                         |
+| `affiliate.joined`      | Not kept or logged. When the fan waits for the owner of a page’s own program, the owner and admins get one email (`tellFanWaiting`, `src/lib/selling/fan-waiting.ts`). |
 
 Each event is one row of `selling_events` (migration
 `0055_selling_events.sql`): the event id as key, the event, Buildbase's
@@ -105,7 +106,8 @@ Buildbase console; agents never change webhooks.
    endpoint `https://app-dev.levuche.com/api/webhooks/buildbase` and add
    `order.paid`, `order.refunded`, `order.disputed`, `order.fulfilled`,
    `payout.failed`, `payout.paid` and `seller.status_changed` to the events
-   it already takes. The signing secret stays the same.
+   it already takes, and `affiliate.joined` where `OWNER_AFFILIATES` is on.
+   The signing secret stays the same.
 2. Check it on app-dev with test keys: buy with the card ending 4242 and
    see `Buildbase selling event` with `order.paid` and `recorded` in the
    Worker log within a minute; refund it in Selling and see

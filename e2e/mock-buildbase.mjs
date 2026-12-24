@@ -70,6 +70,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { runSql } from '../src/test/analytics-engine.mjs';
+import { createAffiliates } from './stand-in-affiliates.mjs';
 import { createSelling } from './stand-in-selling.mjs';
 
 // The same values are in e2e/auth.spec.ts.
@@ -87,6 +88,7 @@ const CREATOR = {
 // The org API key in e2e/e2e.env (a made-up value).
 const API_TOKEN = '000000000000000000000e2e:e2e-not-a-key';
 const selling = createSelling({ apiToken: API_TOKEN });
+const affiliates = createAffiliates();
 /** Transactional emails sent, by Idempotency-Key. */
 const emails = new Map();
 
@@ -704,17 +706,25 @@ createServer(async (req, res) => {
   }
 
   const user = creator(req.headers['x-session-id']);
+  const member = (workspaceId) => {
+    if (!user) return { status: 401, body: { message: 'Session expired' } };
+    const given = role(workspaceId, user);
+    if (!given || !PERMISSIONS[given].includes('workspace:selling:view'))
+      return { status: 403, body: { message: 'Not allowed' } };
+    return undefined;
+  };
+  // A page owner's affiliate programs and their fans (app#1022).
+  const shared = await affiliates.route(req.method, path, {
+    body: () => readJson(req),
+    member,
+    user,
+  });
+  if (shared) return send(res, shared.status, shared.body);
   const sold = await selling.route(req.method, path, {
     headers: req.headers,
     query: new URL(req.url, 'http://localhost').searchParams,
     body: () => readJson(req),
-    member: (workspaceId) => {
-      if (!user) return { status: 401, body: { message: 'Session expired' } };
-      const given = role(workspaceId, user);
-      if (!given || !PERMISSIONS[given].includes('workspace:selling:view'))
-        return { status: 403, body: { message: 'Not allowed' } };
-      return undefined;
-    },
+    member,
   });
   if (sold) return send(res, sold.status, sold.body, sold.type);
   if (

@@ -1,8 +1,9 @@
 'use client';
 
-import { useItemTypes } from '@buildbase/sdk/react';
+import { useItemTypes, useSellerAffiliateOptions } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
 import {
   BagIcon,
   CalendarIcon,
@@ -19,12 +20,14 @@ import {
   UserIcon,
   UsersIcon,
 } from '@/components/app-icons';
+import { CountBadge } from '@/components/app-ui/status';
 import { SubMenu } from '@/components/app-ui/sub-menu';
 import {
   sellingTabAt,
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
+import { FANS_CHANGED, fansFrom } from '@/lib/selling/owner-program-form';
 import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { CALL_TYPE } from '@/lib/selling/calls';
@@ -71,6 +74,18 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
   },
 ];
 
+/** The fans waiting for the owner's yes; 0 while unknown (app#1022). */
+function useFansWaiting(workspaceId: string, enabled: boolean): number {
+  const { data, refetch } = useSellerAffiliateOptions(workspaceId, { enabled });
+  useEffect(() => {
+    if (!enabled) return;
+    const again = () => void refetch();
+    window.addEventListener(FANS_CHANGED, again);
+    return () => window.removeEventListener(FANS_CHANGED, again);
+  }, [enabled, refetch]);
+  return fansFrom(data).filter((fan) => fan.status === 'pending').length;
+}
+
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
@@ -97,6 +112,7 @@ export function SellingMenu({
     current === 'bookings' || itemTypes.some((one) => one.key === CALL_TYPE);
   const services =
     current === 'requests' || itemTypes.some((one) => one.key === SERVICE_TYPE);
+  const waiting = useFansWaiting(workspaceId, affiliates);
   const groups = GROUPS.map((group) => ({
     title: group.title,
     items: group.tabs
@@ -110,6 +126,9 @@ export function SellingMenu({
         label: AREA.screens[tab].name,
         href: sellingTabPath(workspaceId, tab),
         icon: ICONS[tab],
+        ...(tab === 'affiliates'
+          ? { count: { count: waiting, words: AREA.affiliates.waiting } }
+          : {}),
       })),
   }));
   return (
@@ -135,9 +154,10 @@ export function SellingMenu({
                   href={item.href}
                   aria-current={current === item.key ? 'page' : undefined}
                   data-sub-menu-item={item.key}
-                  className="text-lv-text-2 hover:text-lv-text aria-[current=page]:border-lv-brand aria-[current=page]:text-lv-text text-app-label inline-flex min-h-11 items-center border-b-2 border-transparent px-3 font-semibold no-underline"
+                  className="text-lv-text-2 hover:text-lv-text aria-[current=page]:border-lv-brand aria-[current=page]:text-lv-text text-app-label inline-flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-3 font-semibold no-underline"
                 >
                   {item.label}
+                  {item.count?.count ? <CountBadge {...item.count} /> : null}
                 </Link>
               </li>
             ))}

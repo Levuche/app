@@ -642,33 +642,188 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** Selling > Affiliates (app#1022): the page's own programs. */
     affiliates: {
+      howTitle: 'How it works',
       how: [
         'Fans join your program and share a link to your page.',
         'When someone buys through it, the fan’s share comes out of what you’d get. Levuche’s fee stays the same.',
         'The share is held for the days you set, so a refund can take it back, then it’s paid to the fan.',
       ],
-      join: 'Invite fans to join',
-      joinHint:
-        'Send this link to fans, or put it on your page. They sign in and get their own link to share.',
-      copyJoin: 'Copy link to join',
+      cantLoad: 'Can’t show your affiliate programs right now.',
+      tryAgain: 'Try again',
+      readOnly: 'Only the owner and admins can change affiliate programs.',
+      /** The links open nothing while the page itself isn't live. */
+      notLive: {
+        title: 'Your page isn’t live yet',
+        body: 'Fans can join once you publish it. Until then, your links say that joining isn’t open.',
+        button: 'Go to Publish',
+      },
+      /** The page's own link couldn't be kept in step with a change. */
+      notInStep: {
+        title: 'Your page doesn’t show this change yet',
+        body: 'It’s saved, but the affiliate link on your page is still as it was.',
+      },
+      first: {
+        title: 'Start your affiliate program',
+        body: 'Choose the share fans earn, then send them the link to join.',
+        bodyReadOnly:
+          'No affiliate programs yet. The owner or an admin can start one.',
+      },
+      programs: 'Your programs',
+      make: 'New program',
+      full: 'A page can have 3 programs. Delete one to make another.',
+      program: {
+        open: 'Open',
+        paused: 'Paused',
+        pays: (percent: number) => `${percent}% of each sale`,
+        fixed: (each: string) => `${each} for each one sold`,
+        held: (days: number) => `held for ${days} days`,
+        join: {
+          open: 'anyone can join',
+          approval: 'you say yes to each person',
+          invite: 'only people you invite',
+        },
+        fans: (count: number) =>
+          count === 0 ? 'no fans yet' : count === 1 ? '1 fan' : `${count} fans`,
+        link: 'Link to join',
+        copy: 'Copy link to join',
+        pausedHint:
+          'Nobody can join, and new sales don’t earn. What fans already earned is still paid.',
+        more: (name: string) => `More for ${name}`,
+        edit: 'Change',
+        pause: 'Pause program',
+        resume: 'Open again',
+        remove: 'Delete program',
+        failed: 'That didn’t save. Please try again.',
+        nowPaused: 'Program paused',
+        nowOpen: 'Program open again',
+        removed: 'Program deleted',
+        removeTitle: (name: string) => `Delete “${name}”?`,
+        removeBody:
+          'Fans can’t join it or earn from new sales. What they already earned is still paid.',
+        keep: 'Keep it',
+      },
+      form: {
+        newTitle: 'New affiliate program',
+        editTitle: 'Change your program',
+        name: 'Name',
+        nameHint:
+          'Fans see it when they join. “Friends of the page”, for example.',
+        nameProblem: 'Give your program a name.',
+        percent: 'Share of each sale',
+        percentHint: (least: string, most: string) =>
+          `From ${least} to ${most}.`,
+        percentProblem: (least: string, most: string) =>
+          `Choose a share from ${least} to ${most}.`,
+        example: (sale: string, share: string) =>
+          `On a ${sale} sale, the fan gets ${share}.`,
+        hold: 'Hold the share for',
+        days: (days: number) => `${days} days`,
+        holdHint: 'So a refund can take it back before it’s paid.',
+        holdProblem: 'Hold it for 30 days or more.',
+        join: 'Who can join',
+        joins: {
+          open: 'Anyone with the link',
+          approval: 'People I say yes to',
+          invite: 'Only people I invite',
+        },
+        joinHints: {
+          open: 'They get their own link right away.',
+          approval: 'Each person waits here until you say yes.',
+          invite: 'Nobody new can join with the link.',
+        },
+        description: 'A few words for fans',
+        descriptionHint: 'What you’d like them to share, for example.',
+        paid: 'Levuche pays fans through Stripe, to their own bank account.',
+        newSales:
+          'A change counts for new sales. What fans already earned stays the same.',
+        make: 'Start program',
+        save: 'Save changes',
+        cancel: 'Cancel',
+        failed: 'Your program wasn’t saved.',
+        made: 'Program started',
+        madeDetail: 'Send your fans its link to join.',
+        saved: 'Program saved',
+      },
       /** The programs' own page, at /affiliates on the page's address. */
       page: 'Your affiliate page',
       pageHint:
-        'Anyone can read it. Your live page links to it at the bottom while a program is open.',
-      copyPage: 'Copy the page’s address',
-      paused: 'Paused: nobody can join right now.',
-      noneYet: 'Make a program first, then its link to join shows here.',
-      showLinks: 'Show links to join',
-      readAgain: 'Refresh links',
-      cantLoad: 'Can’t show your links right now. Please try again.',
+        'Anyone can read what your programs pay here. Your live page links to it at the bottom while a program is open.',
+      copyPage: 'Copy its address',
+      earned: {
+        title: 'What fans earned',
+        held: 'Held',
+        ready: 'Ready to pay',
+        paid: 'Paid',
+        nothing: 'Nothing yet',
+      },
+      fans: {
+        title: 'Fans',
+        label: 'Fans in your affiliate programs',
+        noun: 'fans',
+        search: 'Search fans',
+        searchHint: 'Name or code',
+        filters: 'Show fans by status',
+        all: 'All',
+        columns: {
+          fan: 'Fan',
+          program: 'Program',
+          status: 'Status',
+          joined: 'Joined',
+          earned: 'Earned',
+          actions: 'Actions',
+        },
+        statuses: {
+          pending: 'Waiting for you',
+          active: 'Active',
+          paused: 'Paused',
+          banned: 'Removed',
+        },
+        noName: 'No name given',
+        code: (code: string) => `Code ${code}`,
+        nothing: 'Nothing yet',
+        none: 'No fans yet',
+        noneLead:
+          'Send them your link to join. They show here as soon as they do.',
+        noMatch: 'No fans match',
+        noMatchLead: 'Try another name or status.',
+        cantLoad: 'Can’t show your fans right now.',
+        more: 'More actions',
+        moves: {
+          approve: 'Say yes',
+          pause: 'Pause',
+          resume: 'Let them earn again',
+          ban: 'Remove',
+        },
+        /** For a screen reader: which fan a button is about. */
+        moveOf: (move: string, fan: string) => `${move}: ${fan}`,
+        moved: {
+          approve: 'They’re in, and their link works now',
+          pause: 'Fan paused',
+          resume: 'They earn from new sales again',
+          ban: 'Removed from your program',
+        },
+        failed: 'That didn’t work. Please try again.',
+        removeTitle: (fan: string) => `Remove ${fan}?`,
+        removeBody:
+          'New sales won’t earn for them, and they can’t join this program again. Levuche checks what they haven’t been paid yet before it comes back to you.',
+        refuseBody:
+          'They won’t get a link, and they can’t ask to join this program again.',
+        keep: 'Keep them',
+      },
       /** Before the Seller terms with the section on it are agreed to. */
       terms: {
         'to-agree':
           'The Seller terms now cover affiliate programs. Once the page’s owner agrees to them, you can start one here.',
         'not-published':
           'Affiliate programs aren’t open yet. The Seller terms for them are on the way.',
+        title: {
+          'to-agree': 'Agree to the new Seller terms first',
+          'not-published': 'Not open yet',
+        },
         button: 'See the new terms',
       },
+      /** Read after the count in Selling's menu. */
+      waiting: 'waiting for you',
     },
     /** Selling > Shipping (#349). */
     shipping: {
