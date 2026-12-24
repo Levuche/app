@@ -3,6 +3,7 @@
 import { useItemTypes } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import {
   BagIcon,
   CalendarIcon,
@@ -100,6 +101,15 @@ export function SellingMenu({
   const services =
     current === 'requests' || itemTypes.some((one) => one.key === SERVICE_TYPE);
   const waiting = useFansWaiting(workspaceId, affiliates);
+  // On a phone the row scrolls sideways: bring the screen open now into it.
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const tab = row.current?.querySelector<HTMLElement>('[aria-current=page]');
+    if (!row.current || !tab) return;
+    const box = row.current.getBoundingClientRect();
+    const at = tab.getBoundingClientRect();
+    row.current.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
+  }, [current]);
   const groups = GROUPS.map((group) => ({
     title: group.title,
     items: group.tabs
@@ -128,6 +138,7 @@ export function SellingMenu({
         groups={groups}
       />
       <nav
+        ref={row}
         aria-label={AREA.menuLabel}
         data-selling-menu-phone
         className="border-lv-line bg-lv-surface overflow-x-auto border-b px-2 lg:hidden"
