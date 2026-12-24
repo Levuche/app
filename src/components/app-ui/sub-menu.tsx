@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { cn } from '@levuche/kit';
+import { CountBadge } from './status';
 
 /*
  * A screen's own menu beside its content, such as Settings' list of
@@ -14,6 +15,8 @@ export interface SubMenuItem {
   label: string;
   href: string;
   icon?: ReactNode;
+  /** How many things there wait for the person, and what they are. */
+  count?: { count: number; words: string };
 }
 
 export interface SubMenuGroup {
@@ -78,7 +81,8 @@ export function SubMenu({
                   {item.icon}
                 </span>
               ) : null}
-              <span className="min-w-0">{item.label}</span>
+              <span className="min-w-0 flex-1">{item.label}</span>
+              {item.count?.count ? <CountBadge {...item.count} /> : null}
             </Link>
           ))}
         </div>

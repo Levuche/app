@@ -447,7 +447,9 @@ seller was not paused.
 affiliate programs: set it to `on` on both Workers, dev first. On the sites
 Worker, a `?ref=` code on a creator's page then rides to the buy page and
 the checkout (app#1024). Leave it off until Buildbase's sellers' programs
-are on for the same environment, with their limits set (app#1021). Both
+are on for the same environment, with their limits set (app#1021). The
+program form offers only what those limits allow, so change `LIMITS` in
+`src/lib/selling/owner-program-form.ts` with them. Both
 agreements must be published first, or nothing opens even when it's on: the
 Seller terms version with the section on it (`affiliates: true` in
 `SELLER_TERMS_VERSIONS`), and the fans' terms, Buildbase Docs

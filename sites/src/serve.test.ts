@@ -3289,14 +3289,19 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
   }
 });
 
-test('buyers in the EU, the UK or nowhere known can’t buy from any page', async () => {
+test('buyers in a blocked country or nowhere known can’t buy from any page', async () => {
   const { blockId } = await sellingSite('buywhere');
   const bb = standInBuildbase();
   await killSwitch(true);
   try {
     const at = `https://buywhere.levuche.page/buy/${blockId}`;
     // The item names no countries of its own: Levuche's list still holds.
-    for (const country of ['GB', 'DE', 'FR', 'IE', 'NL', 'XX', 'T1', '']) {
+    for (const country of [
+      ...['GB', 'DE', 'FR', 'IE', 'NL'],
+      ...['IN', 'BR', 'MX'],
+      ...['CU', 'IR', 'KP'],
+      ...['XX', 'T1', ''],
+    ]) {
       const view = await buyView(
         await serve(buyer(at, {}, country), buyEnv(), renderer)
       );

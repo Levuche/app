@@ -676,7 +676,8 @@ Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset`
   the Worker's settings through `page-stats-env.ts`, imported lazily so
   node tests don't load OpenNext). Checks the numbers match the Stats tab's
   report, another page's points never show, a viewer may read, a non-member
-  gets not_found, a bad range is refused, and the D1 fallback says so.
+  gets not_found, a bad range or `time_zone` is refused, and the D1
+  fallback says so.
 - `src/lib/agent/confirm-run.test.ts`: one Confirm on the request page,
   with stand-ins: runs once for any kind of request, two presses run it
   once, every stop has its outcome, errors before the claim leave it
