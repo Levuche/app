@@ -8,7 +8,7 @@
  * nothing but text and web addresses, checked again before they're saved
  * (live-sections.ts).
  */
-import { attributes, plainText } from './link-details.ts';
+import { attributes, plainText, shortened } from './link-details.ts';
 import {
   MAX_EXCERPT,
   MAX_ITEM_TITLE,
@@ -139,6 +139,20 @@ const textOf = (element: Element | undefined, max: number): string =>
         max
       )
     : '';
+
+/**
+ * A post's own words in short, without the line WordPress adds after them
+ * in a feed ("The post … appeared first on …"), which says nothing of it.
+ */
+function excerptOf(element: Element | undefined): string {
+  const text = textOf(element, MAX_BODY);
+  const added = text.lastIndexOf('The post ');
+  const own =
+    added >= 0 && text.includes(' appeared first on ', added)
+      ? text.slice(0, added).trimEnd()
+      : text;
+  return shortened(own, MAX_EXCERPT);
+}
 
 /** A tag's attribute, its escapes undone. */
 const attribute = (tag: string, name: string) => {
@@ -278,7 +292,7 @@ export function readFeed(xml: string, url: string): FeedItem[] | null {
       title,
       href: pageOf(inner, url),
       at: when(date && said(date.inner)),
-      excerpt: textOf(
+      excerpt: excerptOf(
         first(
           inner,
           'description',
@@ -286,8 +300,7 @@ export function readFeed(xml: string, url: string): FeedItem[] | null {
           'itunes:summary',
           'content:encoded',
           'content'
-        ),
-        MAX_EXCERPT
+        )
       ),
       picture: pictureOf(inner, url),
       audioUrl: audioOf(inner, url),
