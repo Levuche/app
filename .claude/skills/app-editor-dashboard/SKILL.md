@@ -744,6 +744,13 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   each opening one inline confirm (`role=alertdialog`,
   `[data-answers-confirm]`) that posts `deleteAnswers` (`actions.ts`,
   `siteAction('manageAudience')`). Outcome `[data-answers-outcome]`.
+- `keep-answers.tsx` (client, last on the tab, with `app:audience:manage`
+  only, #663): **How long answers are kept** (`[data-answers-keep=never|<days>]`),
+  a SelectField and Save posting `keepAnswersFor`. Off by default. When some
+  answers are past the length chosen, the server saves nothing and sends
+  back how many (`[data-answers-keep-ask]`); the second press posts `sure`.
+  The lengths are `KEEP_WORDS` in `src/lib/answers-keep.ts`, which the
+  database checks too: a new one needs a migration.
 - Opening the tab marks every answer read (`markAnswersRead` in `after`).
 - e2e: `e2e/answers.spec.ts` seeds `form_answers` straight into local D1.
 

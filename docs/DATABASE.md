@@ -87,7 +87,9 @@ for the draft kept when its changes are discarded (`discarded_drafts`) and
 version that was live at the discard (#1062), and
 `0047_link_card_refresh.sql` for `link_card_reads`, what the link-card
 refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
-[SITES.md](SITES.md#link-card-refresh)),
+[SITES.md](SITES.md#link-card-refresh)), and
+`0093_answers_keep_days.sql` for `sites.answers_keep_days`, how long a page
+keeps its form answers when its owner chose a time (#663, applies at once),
 `0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
 agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and

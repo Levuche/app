@@ -956,7 +956,10 @@ live page (`sites/src/forms.ts`):
   draws the form again with "That didn't go through" (429).
 - **Kept.** A good send is one `form_answers` row: the page, the block,
   the live version and the checked answers. No IP, user agent or cookie.
-  Rows go with the site when it's purged.
+  Rows go with the site when it's purged, and before that only when someone
+  deletes them or the page has a time chosen on the Answers tab
+  (`sites.answers_keep_days`, #663; off by default): the nightly job then
+  deletes older ones (`clearOldAnswers`, `src/lib/answers-keep.ts`).
 - **Passed on.** After the visitor has their answer (`waitUntil`), the
   answer is emailed to the page's owner and admins and posted to the form's
   webhook, as the form's "Where answers go" asks. The email reads them from
