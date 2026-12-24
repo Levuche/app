@@ -229,6 +229,10 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   // They're paid through PayPal, once they say where.
   const paid = page.locator('[data-join-payout]');
   await expect(paid).toContainText('Your share waits here until you add');
+  // The page is light, so its box is too, even on a device set to dark.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(paid).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.emulateMedia({ colorScheme: null });
   await expectNoA11yViolations(page, '[data-join-program]');
   await shot('join-active');
   await paid.getByLabel('PayPal email', { exact: true }).fill('fan@e2e.test');
