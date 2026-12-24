@@ -60,6 +60,46 @@ test('a live page’s head says its language and whether it is dark (#252, #285)
   expect(root.background).not.toBe('rgb(255, 255, 255)');
 });
 
+test('a visitor who signs up lands on the thank-you, not the top of the page', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'A long page');
+  // A sign-up at the bottom of a page taller than any screen.
+  const [home] = d1<{ pageId: string }>(
+    `SELECT p.id AS pageId FROM sites s JOIN pages p ON p.site_id = s.id
+     WHERE s.workspace_id = '${id}' AND p.path = '' LIMIT 1`
+  );
+  const block = `b-${id.slice(-8)}`;
+  const tall = JSON.stringify({ title: 'My letter', space: { top: 96 } });
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position) VALUES
+       ${Array.from({ length: 12 }, (_, at) => `('${block}-c${at}', '${home.pageId}', 'contact-form', '{}', ${80 + at})`).join(',\n       ')},
+       ('${block}-n', '${home.pageId}', 'newsletter-band', '${tall}', 99);`
+  );
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 2 is live.'
+  );
+
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto(`${SITES}/${handle}`);
+    const letter = page.locator('[data-block="newsletter-band"]');
+    await letter.getByRole('textbox').fill('asha@example.com');
+    await letter.getByRole('button').click();
+    await expect(page).toHaveURL(/[?]sent=/);
+    const thanks = letter.getByRole('status');
+    await expect(thanks).toContainText('Thanks!');
+    await expect(thanks).toBeInViewport();
+  }
+});
+
 test('a page published in the app is read back from the sites Worker', async ({
   page,
   request,

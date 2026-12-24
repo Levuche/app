@@ -169,7 +169,12 @@ export const STARTING_TEXT: Record<PolicyKind, string> = {
  * address here never has.
  */
 export const RESERVED_POLICY_SLUGS: ReadonlySet<string> = new Set([
+  // The page's affiliate program at /affiliates (#1018), and the buyers'
+  // own area (#381). A policy already at one of these keeps showing there.
+  'access',
+  'account',
   'admin',
+  'affiliates',
   'api',
   'app',
   // Selling (#259): the checkout at /buy/<section> (#190) and the order page

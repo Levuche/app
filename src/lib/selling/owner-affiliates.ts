@@ -22,6 +22,8 @@ export interface OwnerProgram {
   name: string;
   /** Off: nobody can join right now. */
   active: boolean;
+  /** Anyone may join or ask to, so the page's own `/affiliates` shows it. */
+  open: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -41,30 +43,55 @@ export function ownerProgramsFrom(answer: unknown): OwnerProgram[] {
             id: row._id,
             name: typeof row.name === 'string' ? row.name : '',
             active: row.active === true,
+            open: row.active === true && row.join !== 'invite',
           },
         ]
       : []
   );
 }
 
-/** Keeps which page these programs are for, as Buildbase just listed them. */
+/**
+ * Keeps which page these programs are for and which are open, as Buildbase
+ * just listed them all for the page. One it no longer lists was deleted, so
+ * it counts as closed: the page's footer stops linking to it.
+ */
 export async function keepOwnerPrograms(
   db: D1Database,
   siteId: string,
   programs: readonly OwnerProgram[]
 ): Promise<void> {
-  if (!programs.length) return;
-  await db.batch(
-    programs.map((program) =>
+  await db.batch([
+    db
+      .prepare(
+        'UPDATE owner_programs SET is_open = 0 WHERE site_id = ?1 AND is_open = 1'
+      )
+      .bind(siteId),
+    ...programs.map((program) =>
       db
         .prepare(
-          `INSERT INTO owner_programs (program_id, site_id) VALUES (?1, ?2)
-           ON CONFLICT (program_id) DO UPDATE SET site_id = ?2,
+          `INSERT INTO owner_programs (program_id, site_id, is_open)
+           VALUES (?1, ?2, ?3)
+           ON CONFLICT (program_id) DO UPDATE SET site_id = ?2, is_open = ?3,
              seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
         )
-        .bind(program.id, siteId)
+        .bind(program.id, siteId, program.open ? 1 : 0)
+    ),
+  ]);
+}
+
+/** The open programs of one page, as last listed, newest first; at most 5. */
+export async function openProgramsOf(
+  db: Pick<D1Database, 'prepare'>,
+  siteId: string
+): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT program_id AS id FROM owner_programs
+       WHERE site_id = ?1 AND is_open = 1 ORDER BY program_id DESC LIMIT 5`
     )
-  );
+    .bind(siteId)
+    .all<{ id: string }>();
+  return results.map(({ id }) => id);
 }
 
 /** The live page a program is for, as anyone may see it. */
@@ -93,6 +120,28 @@ export async function pagesOfPrograms(
     .bind(...ids)
     .all<{ id: string; handle: string }>();
   return new Map(results.map(({ id, handle }) => [id, { handle }]));
+}
+
+/**
+ * The live page a program is for, with the version visitors see, so its
+ * page to join looks like it. Null as in pagesOfPrograms.
+ */
+export async function livePageOfProgram(
+  db: D1Database,
+  programId: string
+): Promise<{ handle: string; snapshot: string } | null> {
+  if (!isProgramId(programId)) return null;
+  return db
+    .prepare(
+      `SELECT h.handle, v.snapshot
+       FROM owner_programs p
+       JOIN sites s ON s.id = p.site_id AND s.status = 'live'
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
+       WHERE p.program_id = ?1`
+    )
+    .bind(programId)
+    .first<{ handle: string; snapshot: string }>();
 }
 
 /** A creator's page a fan shares through its owner's program. */

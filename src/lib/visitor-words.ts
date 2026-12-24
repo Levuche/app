@@ -26,6 +26,13 @@ export interface VisitorWords {
   badge: string;
   /** The badge on a permanent showcase. */
   badgeExample: string;
+  /** The menu between a site's pages, and its sheet of all of them. */
+  menuPages: string;
+  /** Opens that sheet, where there are more pages than places. */
+  menuMore: string;
+  /** After a number, how many things a page offers: "1 item", "4 items". */
+  menuItem: string;
+  menuItems: string;
   /** Read out after a link that opens a new tab. */
   newTab: string;
   /** In a social app's browser on Android: a link to the phone's own. */
@@ -45,6 +52,10 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Back to top',
     badge: 'Get your own page',
     badgeExample: 'Example page · Make one like it',
+    menuPages: 'Pages',
+    menuMore: 'More',
+    menuItem: 'item',
+    menuItems: 'items',
     newTab: '(opens in a new tab)',
     openInBrowser: 'Open in your browser',
     openHow: {
@@ -60,6 +71,10 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'ऊपर जाएँ',
     badge: 'अपना पेज बनाएँ',
     badgeExample: 'उदाहरण पेज · ऐसा ही पेज बनाएँ',
+    menuPages: 'पेज',
+    menuMore: 'और',
+    menuItem: 'आइटम',
+    menuItems: 'आइटम',
     newTab: '(नए टैब में खुलता है)',
     openInBrowser: 'अपने ब्राउज़र में खोलें',
     openHow: {
@@ -75,6 +90,10 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Volver arriba',
     badge: 'Crea tu propia página',
     badgeExample: 'Página de ejemplo · Crea una igual',
+    menuPages: 'Páginas',
+    menuMore: 'Más',
+    menuItem: 'artículo',
+    menuItems: 'artículos',
     newTab: '(se abre en una pestaña nueva)',
     openInBrowser: 'Abrir en tu navegador',
     openHow: {
@@ -90,6 +109,10 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Nach oben',
     badge: 'Erstell deine eigene Seite',
     badgeExample: 'Beispielseite · Erstell eine wie diese',
+    menuPages: 'Seiten',
+    menuMore: 'Mehr',
+    menuItem: 'Artikel',
+    menuItems: 'Artikel',
     newTab: '(öffnet in einem neuen Tab)',
     openInBrowser: 'In deinem Browser öffnen',
     openHow: {
@@ -105,6 +128,10 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Retour en haut',
     badge: 'Créez votre propre page',
     badgeExample: 'Page d’exemple · Créez la même',
+    menuPages: 'Pages du site',
+    menuMore: 'Plus',
+    menuItem: 'article',
+    menuItems: 'articles',
     newTab: '(s’ouvre dans un nouvel onglet)',
     openInBrowser: 'Ouvrir dans votre navigateur',
     openHow: {
@@ -120,6 +147,10 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Voltar ao topo',
     badge: 'Crie sua própria página',
     badgeExample: 'Página de exemplo · Crie uma igual',
+    menuPages: 'Páginas',
+    menuMore: 'Mais',
+    menuItem: 'oferta',
+    menuItems: 'ofertas',
     newTab: '(abre em uma nova aba)',
     openInBrowser: 'Abrir no seu navegador',
     openHow: {

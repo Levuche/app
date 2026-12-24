@@ -15,6 +15,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { FormAnswer, FormAnswerProblem } from '@levuche/ui';
 import { toCsv } from './csv.ts';
 import { canFetchLink } from './link-details.ts';
+import { madeAnchor } from './section-anchor.ts';
 
 /**
  * Who may see answers and where they go (docs/ROLES.md): answers are the
@@ -48,6 +49,8 @@ export const formWebhookChanged = (
 /** The query a form posts to, and the one its page shows once it's sent. */
 export const FORM_QUERY = 'form';
 export const SENT_QUERY = 'sent';
+/** The query a locked link's code is posted to (#513, locked-link.ts). */
+export const UNLOCK_QUERY = 'unlock';
 
 /** What a block id may look like in an address. */
 const BLOCK_ID = /^[\w-]{1,64}$/;
@@ -55,10 +58,13 @@ const BLOCK_ID = /^[\w-]{1,64}$/;
 /**
  * Where a form section posts on a live page: its own page, with the block
  * named. Relative, so it works at <handle>.levuche.page and on the dev
- * host's path addresses alike.
+ * host's path addresses alike. The part after # is the section's own place
+ * (pageBlocks draws it there on the page that follows), so the visitor reads
+ * the thank-you, or what to fix, and not the top of the page. A browser
+ * keeps it through the redirect to the thank-you.
  */
 export const formAction = (blockId: string) =>
-  `?${FORM_QUERY}=${encodeURIComponent(blockId)}`;
+  `?${FORM_QUERY}=${encodeURIComponent(blockId)}#${madeAnchor(blockId)}`;
 
 /** The block a request names in `name`, or null. */
 export function formBlockId(url: URL, name = FORM_QUERY): string | null {
@@ -87,6 +93,8 @@ export interface FormState {
   status: 'sent' | 'error';
   values?: Record<string, string | string[]>;
   problems?: Record<string, FormAnswerProblem>;
+  /** A locked link's own link, once its code was right (locked-link.ts). */
+  open?: string;
 }
 
 /**

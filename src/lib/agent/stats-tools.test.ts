@@ -128,7 +128,12 @@ async function fails(input: unknown, code: string, stats = reader()) {
 
 type Answer = {
   range: number;
-  totals: { views: number; link_clicks: number; click_rate: string };
+  totals: {
+    views: number;
+    visits: number;
+    link_clicks: number;
+    click_rate: string;
+  };
   own_visits: number;
   by_day: { day: string; views: number }[];
   channels: { value: string; name: string; count: number }[];
@@ -143,6 +148,7 @@ test('get_page_stats gives the Stats tab’s numbers for the person’s page', a
   assert.equal(answer.range, 7);
   assert.deepEqual(answer.totals, {
     views: 3,
+    visits: 3,
     link_clicks: 2,
     click_rate: '67%',
   });

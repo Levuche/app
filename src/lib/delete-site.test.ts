@@ -204,6 +204,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'policies',
     'version_policies',
     'short_links',
+    'page_addresses',
     'page_stats_daily',
     'discarded_drafts',
     'tip_messages',

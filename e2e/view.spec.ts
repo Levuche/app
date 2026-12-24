@@ -260,6 +260,14 @@ test('Publish shows the live version beside the draft, scrolling together', asyn
   await signInAs(page, newCreator());
   const { id } = await livePage(page, request, 'Before look');
   rename(id, 'After look');
+  // A Message button asks if the page is running, which only a browser part
+  // can: it used to fail the whole page here.
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position)
+     SELECT 'message-${id}', p.id, 'message-card', '{"channel":"email","to":"hello@example.com","name":"Write to me"}', 99
+     FROM pages p JOIN sites s ON s.id = p.site_id
+     WHERE s.workspace_id = '${id}' AND p.path = ''`
+  );
   await page.goto(`${APP}/sites/${id}/publish`);
 
   const look = page.locator('[data-before-after]');
@@ -277,6 +285,7 @@ test('Publish shows the live version beside the draft, scrolling together', asyn
   await expect(after.getByRole('heading', { name: 'After look' })).toHaveCount(
     1
   );
+  await expect(after.locator('[data-channel="email"]')).toHaveCount(1);
   await expectNoA11yViolations(page);
   expect(
     await page.evaluate(

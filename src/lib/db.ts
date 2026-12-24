@@ -15,7 +15,6 @@ import {
   type DraftChange,
   draftChanges,
   liveAsDraft,
-  samePages,
   withoutChanges,
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
@@ -508,7 +507,7 @@ function draftReads(db: D1Database, siteId: string) {
       .prepare(
         `SELECT id, path, title, frame, hidden, share_title AS shareTitle,
          share_description AS shareDescription FROM pages
-         WHERE site_id = ?1 AND removed = 0 ORDER BY position`
+         WHERE site_id = ?1 AND removed = 0 ORDER BY position, created_at`
       )
       .bind(siteId),
     db
@@ -666,6 +665,8 @@ function agentChangesOf(
       ids: pages('order'),
     },
     { where: `(action = 'layout' AND page_id IN ?)`, ids: pages('frame') },
+    // Everything an agent did on a page that's taken off with the discard.
+    { where: 'page_id IN ?', ids: pages('page-added') },
     { where: 'action IN ?', ids: actions },
   ].filter((list) => list.ids.length);
   if (lists.length === 0) return null;
@@ -716,8 +717,9 @@ const SCREENS = ['phone', 'tablet', 'desktop'];
  * The statements that turn the draft `from` into `to`, for one batch behind
  * UNCHANGED: only the parts that differ are written. A section both have
  * is changed in place, so what follows it by id (its style preset, its
- * sale) still does; one only `to` has comes back under its own id. Both
- * must hold the same pages (samePages).
+ * sale) still does; one only `to` has comes back under its own id. A page
+ * only `from` has goes at the next publish (`removed`), and one only `to`
+ * has comes back under its own id with everything on it (#22).
  */
 function draftWrites(
   db: D1Database,
@@ -727,21 +729,44 @@ function draftWrites(
 ) {
   const own = 'page_id IN (SELECT id FROM pages WHERE site_id = ?1)';
   const before = new Map(from.pages.map((page) => [page.id, page]));
-  const statements = to.pages.flatMap((page) => {
-    const was = before.get(page.id);
-    if (!was) return [];
+  const listed = (snapshot: SiteSnapshot) =>
+    snapshot.pages.map((page) => page.id).join();
+  const pageSet = listed(from) !== listed(to);
+  const keepsAddress = to.pages.filter(
+    (page) => before.get(page.id)?.path === page.path
+  );
+  const statements = to.pages.flatMap((page, at) => {
+    const there = before.get(page.id);
+    const was = there ?? { ...page, blocks: [], layouts: {} };
     const old = new Map(
       was.blocks.map((block, position) => [block.id, { block, position }])
     );
     const kept = new Set(page.blocks.map((block) => block.id));
     return [
+      // A page that comes back may still have its row, waiting to go.
+      ...(there
+        ? []
+        : [
+            db
+              .prepare(
+                `INSERT INTO pages (id, site_id, path, title, position)
+                 VALUES (?2, ?1, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE
+                 SET removed = 0, path = excluded.path
+                 WHERE site_id = excluded.site_id`
+              )
+              .bind(siteId, page.id, page.path, page.title, at),
+            db
+              .prepare(`DELETE FROM layouts WHERE page_id = ?2 AND ${own}`)
+              .bind(siteId, page.id),
+          ]),
       db
         .prepare(
           `UPDATE pages SET title = ?3, hidden = ?4, frame = ?5,
-           share_title = ?6, share_description = ?7, updated_at = ${NOW}
+           share_title = ?6, share_description = ?7, path = ?8,
+           updated_at = ${NOW}
            WHERE id = ?2 AND site_id = ?1 AND (title != ?3 OR hidden != ?4
              OR frame != ?5 OR share_title IS NOT ?6
-             OR share_description IS NOT ?7)`
+             OR share_description IS NOT ?7 OR path != ?8)`
         )
         .bind(
           siteId,
@@ -750,9 +775,20 @@ function draftWrites(
           Number(page.hidden),
           page.frame,
           page.shareTitle ?? null,
-          page.shareDescription ?? null
+          page.shareDescription ?? null,
+          page.path
         ),
-      ...(was.blocks.some((block) => !kept.has(block.id))
+      ...(pageSet
+        ? [
+            db
+              .prepare(
+                `UPDATE pages SET position = ?3
+                 WHERE id = ?2 AND site_id = ?1 AND position != ?3`
+              )
+              .bind(siteId, page.id, at),
+          ]
+        : []),
+      ...(!there || was.blocks.some((block) => !kept.has(block.id))
         ? [
             db
               .prepare(
@@ -815,7 +851,39 @@ function draftWrites(
     ];
   });
   const look = to.settings ?? {};
+  const gone = from.pages.filter(
+    (page) => !to.pages.some((one) => one.id === page.id)
+  );
   return [
+    ...(gone.length
+      ? [
+          db
+            .prepare(
+              `UPDATE pages SET removed = 1, updated_at = ${NOW}
+               WHERE site_id = ?1 AND is_home = 0
+               AND id IN (SELECT value FROM json_each(?2))`
+            )
+            .bind(siteId, JSON.stringify(gone.map((page) => page.id))),
+        ]
+      : []),
+    // Addresses are unique at every step, so pages that swap theirs, or
+    // take one from a page that goes, give them up before any is written.
+    ...(keepsAddress.length < to.pages.length
+      ? [
+          db
+            .prepare(
+              `UPDATE pages SET path = '~' || id
+               WHERE site_id = ?1 AND is_home = 0
+               AND id NOT IN (SELECT value FROM json_each(?2))
+               AND (removed = 0 OR path IN (SELECT value FROM json_each(?3)))`
+            )
+            .bind(
+              siteId,
+              JSON.stringify(keepsAddress.map((page) => page.id)),
+              JSON.stringify(to.pages.map((page) => page.path))
+            ),
+        ]
+      : []),
     ...statements,
     db
       .prepare(
@@ -1100,7 +1168,7 @@ export function siteStore(
              removed, frame, share_title AS shareTitle,
              share_description AS shareDescription
              FROM pages WHERE ${OWN_SITE} AND site_id = ?2
-             ORDER BY position`
+             ORDER BY position, created_at`
           )
           .bind(workspaceId, siteId)
           .all<PageRow>()
@@ -1513,6 +1581,15 @@ export function siteStore(
                 publishedBy,
                 UI_VERSION
               ),
+            // Pages taken off the site go with this publish (#22), before
+            // the draft's time is set below.
+            db
+              .prepare(
+                `DELETE FROM pages WHERE site_id = ?2 AND removed = 1
+                 AND ${OWN_SITE}
+                 AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+              )
+              .bind(workspaceId, siteId, number),
             db
               .prepare(
                 `UPDATE sites SET live_version = ?3,
@@ -1558,6 +1635,25 @@ export function siteStore(
                 number,
                 JSON.stringify(confirmationIds)
               ),
+            // Where each page went out, so its old addresses go on (#22).
+            ...(snapshot.pages.length > 1
+              ? [
+                  db
+                    .prepare(
+                      `INSERT INTO page_addresses (site_id, path, page_id)
+                       SELECT ?2, json_extract(p.value, '$.path'),
+                         json_extract(p.value, '$.id')
+                       FROM versions v, json_each(v.snapshot, '$.pages') p
+                       WHERE v.site_id = ?2 AND v.number = ?3
+                       AND v.site_id IN (SELECT id FROM sites
+                         WHERE workspace_id = ?1)
+                       AND json_extract(p.value, '$.path') != ''
+                       ON CONFLICT (site_id, path)
+                       DO UPDATE SET page_id = excluded.page_id`
+                    )
+                    .bind(workspaceId, siteId, number),
+                ]
+              : []),
           ]);
           return inserted.meta.changes > 0 ? number : null;
         } catch (error) {
@@ -1799,8 +1895,7 @@ export function siteStore(
     /**
      * The site's draft beside the live version as the draft would hold it
      * (liveAsDraft), and each part of the draft that differs from it. Null
-     * when nothing is live, the site isn't this workspace's, or the two
-     * don't hold the same pages, so one can't be written over the other.
+     * when nothing is live or the site isn't this workspace's.
      */
     async sinceLive(siteId: string) {
       // One moment's read: what's discarded is told by the site's changed
@@ -1834,7 +1929,6 @@ export function siteStore(
         draft,
         new Set(covers.results.map((row) => String(row.file)))
       );
-      if (!samePages(draft, live)) return null;
       return { site, draft, live, changes: draftChanges(draft, live) };
     },
 
@@ -2017,7 +2111,6 @@ export function siteStore(
       const draft = kept ? await readDraft(db, siteId) : null;
       if (!kept || !draft) return null;
       const back = JSON.parse(kept.snapshot) as SiteSnapshot;
-      if (!samePages(draft, back)) return null;
       return {
         by: kept.by,
         agent: kept.agent ?? null,
@@ -2053,7 +2146,6 @@ export function siteStore(
       if (draft.legal?.contact === undefined) delete legal.contact;
       else legal.contact = draft.legal.contact;
       const target = { ...back, legal };
-      if (!samePages(draft, target)) return { ok: false, reason: 'gone' };
       const changes = draftChanges(target, draft);
       try {
         await db.batch([

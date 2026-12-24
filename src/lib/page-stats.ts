@@ -144,6 +144,20 @@ export function selfSql(
 }
 
 /**
+ * Views that came from another page of the same site (channel internal,
+ * #22): a page opened, not a new visit.
+ */
+export function innerSql(
+  dataset: string,
+  sites: string[] | 'all',
+  from: string,
+  to: string
+): string {
+  if (!DATASET.test(dataset)) throw new Error('Not a dataset');
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'internal'`;
+}
+
+/**
  * One dimension's values, most first. `bySite` and `byDay` group by site
  * and day too (the nightly job), with no limit.
  */
@@ -319,6 +333,11 @@ export interface StatsReport {
   totals: { views: number; links: number; clicks: number };
   previous: { views: number; links: number; clicks: number };
   self: number;
+  /**
+   * Of the views, those from another page of the site, in the range and
+   * before it: the rest are visits (visitsOf).
+   */
+  inner: { now: number; before: number };
   channels: Count[];
   referrers: Count[];
   campaigns: Campaign[];
@@ -383,6 +402,8 @@ export function shapeReport(input: {
   days: DayTotals[];
   previousDays: DayTotals[];
   self: number;
+  /** Views from the site's own pages in the days before. */
+  innerBefore: number;
   values: Partial<Record<Dimension, Count[]>>;
   sampled: boolean;
 }): StatsReport {
@@ -407,6 +428,10 @@ export function shapeReport(input: {
     totals: sum(input.days),
     previous: sum(input.previousDays),
     self: input.self,
+    inner: {
+      now: list('channel').find((one) => one.value === 'internal')?.count ?? 0,
+      before: input.innerBefore,
+    },
     channels: mergeBlankChannels(list('channel')).filter(
       (one) => one.value !== 'self'
     ),
@@ -441,6 +466,16 @@ export function shapeReport(input: {
 }
 
 /**
+ * Visits in the range and before it: views that didn't come from another
+ * page of the same site, so going round five pages is one visit (#22). On a
+ * site with one page they are its views.
+ */
+export const visitsOf = ({ totals, previous, inner }: StatsReport) => ({
+  now: Math.max(0, totals.views - inner.now),
+  before: Math.max(0, previous.views - inner.before),
+});
+
+/**
  * One site's report for the last 7, 30 or 90 days, from Analytics Engine
  * (fresh to the minute), today included. 12 months come from the daily
  * totals in D1 (page-stats-rollup.ts `readRollups`).
@@ -464,13 +499,15 @@ export async function readRecent(
   const ds = config.dataset;
   const names = only ?? DIMENSION_NAMES;
   const notAsked = { ok: true, rows: [] as Row[] } as const;
-  const [daily, previous, self, ...dims] = await Promise.all([
+  const [daily, previous, self, innerBefore, ...dims] = await Promise.all([
     query(config, dailySql(ds, sites, from, to)),
     only ? notAsked : query(config, dailySql(ds, sites, before, from)),
     only ? notAsked : query(config, selfSql(ds, sites, from, to)),
+    only ? notAsked : query(config, innerSql(ds, sites, before, from)),
     ...names.map((d) => query(config, dimensionSql(ds, d, sites, from, to))),
   ]);
-  for (const one of [daily, previous, self, ...dims]) if (!one.ok) return one;
+  for (const one of [daily, previous, self, innerBefore, ...dims])
+    if (!one.ok) return one;
   const rows = (r: typeof daily) => (r.ok ? r.rows : []);
   const asDays = (r: typeof daily) =>
     rows(r).map((row) => ({
@@ -495,6 +532,7 @@ export async function readRecent(
       days: dayTotals(asDays(daily), from, to),
       previousDays: dayTotals(asDays(previous), before, from),
       self: num(rows(self)[0]?.n),
+      innerBefore: num(rows(innerBefore)[0]?.n),
       values,
       sampled: rows(daily).some((row) => num(row.si) > 1),
     }),
@@ -545,6 +583,7 @@ export function reportCsv(report: StatsReport): string {
   report.shortLinks.forEach((l) =>
     rows.push(['short link', l.name, '', '', l.count])
   );
+  if (report.inner.now) rows.push(['visits', '', visitsOf(report).now, '', '']);
   if (report.self) rows.push(['your own visits', '', report.self, '', '']);
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
 }

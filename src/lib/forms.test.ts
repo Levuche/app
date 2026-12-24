@@ -24,7 +24,7 @@ const ANSWERS = [
 ];
 
 test('a form section posts to its own page, naming its block', () => {
-  assert.equal(formAction('b-1'), '?form=b-1');
+  assert.equal(formAction('b-1'), '?form=b-1#s-b1');
   const url = new URL('https://sam.levuche.page/book?form=b-1');
   assert.equal(formBlockId(url), 'b-1');
   assert.equal(formBlockId(new URL('https://x.page/?form=a%20b')), null);
@@ -33,7 +33,7 @@ test('a form section posts to its own page, naming its block', () => {
 });
 
 test('only the form just sent shows how it went', () => {
-  assert.deepEqual(visitorFormProps('b1'), { action: '?form=b1' });
+  assert.deepEqual(visitorFormProps('b1'), { action: '?form=b1#s-b1' });
   const state = {
     blockId: 'b1',
     status: 'error' as const,
@@ -41,12 +41,12 @@ test('only the form just sent shows how it went', () => {
     problems: { q1: 'email' as const },
   };
   assert.deepEqual(visitorFormProps('b1', state), {
-    action: '?form=b1',
+    action: '?form=b1#s-b1',
     status: 'error',
     values: { q0: 'A' },
     problems: { q1: 'email' },
   });
-  assert.deepEqual(visitorFormProps('b2', state), { action: '?form=b2' });
+  assert.deepEqual(visitorFormProps('b2', state), { action: '?form=b2#s-b2' });
 });
 
 test('a page with a form asks for a privacy policy, as any form that collects', () => {

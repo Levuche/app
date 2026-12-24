@@ -8,6 +8,7 @@ import { after, before, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from './db.ts';
+import { pageStore } from './page-store.ts';
 import {
   ALERTS_PER_DAY,
   appeal,
@@ -117,6 +118,14 @@ test('a permanent showcase can be reported, with the example it shows (app#828)'
   const home = (await store.pages(site.id)).find((one) => one.isHome)!;
   assert.ok(await store.addBlock(home.id, 'text-block', { text: 'Hi' }));
   assert.ok(await store.addBlock(home.id, 'form-section', {}));
+  await pageStore(db, { workspaceId: 'ws-example' }).add(
+    site.id,
+    { title: 'Shop', path: 'shop' },
+    [
+      { type: 'text-block', props: { text: 'Hats' } },
+      { type: 'form-section', props: {} },
+    ]
+  );
   const visitor = await visitorKey('198.51.100.80');
   const report = {
     handle: 'example-one',
@@ -147,6 +156,11 @@ test('a permanent showcase can be reported, with the example it shows (app#828)'
   assert.ok(blocks?.includes('text-block'));
   // The form a showcase leaves out isn't in the copy either.
   assert.ok(!blocks?.includes('form-section'));
+  // Its other pages can be reported, so they're in the copy too (#6).
+  assert.deepEqual(
+    copy?.snapshot.pages[1].blocks.map((one) => one.type),
+    ['text-block']
+  );
 });
 
 test('only live sites can be reported, and a visitor has a daily limit', async () => {

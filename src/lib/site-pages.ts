@@ -1,0 +1,136 @@
+/*
+ * Several pages on one site (#22): the rules a page's name and address keep,
+ * the kinds a new page can start as, and the deploy's switch.
+ *
+ * One site has a home page, at its own address, and up to MAX_PAGES pages in
+ * all. Home stays first, shown and at '': the rest can be renamed, moved,
+ * hidden, copied and removed. Plain data and functions with relative imports
+ * only, so node's test runner and the browser both load it.
+ */
+import {
+  MAX_POLICY_SLUG,
+  RESERVED_POLICY_SLUGS,
+  slugFrom,
+} from './policies.ts';
+import type { StarterBlock } from './starter.ts';
+
+/** The most pages a site holds, Home counted. */
+export const MAX_PAGES = 10;
+
+/** The longest name a page takes: it has to fit a menu. */
+export const MAX_PAGE_TITLE = 40;
+
+/** The deploy's settings, as process.env or a Worker's env holds them. */
+export interface SitePagesEnv {
+  SITE_PAGES?: string;
+  [name: string]: unknown;
+}
+
+/**
+ * Whether creators may add pages: the deploy's `SITE_PAGES`, a plain
+ * variable, "on". Off until a page add-on is on sale (docs/DEPLOY.md), so
+ * nobody gets several pages for the price of one. Off, a site that already
+ * has several keeps them and can still change or remove them.
+ */
+export const sitePagesOn = (env: SitePagesEnv) => env.SITE_PAGES === 'on';
+
+/** A page as the strip above the editor shows it. */
+export interface PageCard {
+  id: string;
+  title: string;
+  /** The address after the site's own; '' for Home. */
+  path: string;
+  isHome: boolean;
+  hidden: boolean;
+  /** Gone from the site at the next publish. */
+  removed: boolean;
+  /** Visitors can open it now: the live version holds it. */
+  live: boolean;
+}
+
+/** What a page's state is called, in the order that matters most. */
+export function pageState(
+  page: Pick<PageCard, 'hidden' | 'removed' | 'live'>
+): string {
+  if (page.removed) return 'Goes at next publish';
+  if (page.hidden) return 'Hidden';
+  return page.live ? 'Live' : 'Draft';
+}
+
+/** What a new page can start as: its name, and the sections it opens with. */
+export const PAGE_KINDS = [
+  { id: 'shop', label: 'Shop', hint: 'Everything you sell, in one place.' },
+  { id: 'classes', label: 'Classes', hint: 'Times, a price, a way to book.' },
+  { id: 'guide', label: 'Guide', hint: 'Longer words with headings.' },
+  { id: 'about', label: 'About', hint: 'Your story, and how to write to you.' },
+  { id: 'other', label: 'Something else', hint: 'Name it yourself.' },
+] as const;
+export type PageKind = (typeof PAGE_KINDS)[number]['id'];
+
+export const isPageKind = (value: unknown): value is PageKind =>
+  PAGE_KINDS.some((kind) => kind.id === value);
+
+/**
+ * The sections a new page opens with. Only ones that are finished as they
+ * are: the publish checks read every page, so a section still to fill in on
+ * a page nobody sees yet would hold back the whole site.
+ */
+export function pageStart(kind: PageKind, title: string): StarterBlock[] {
+  const heading = { type: 'section-heading', props: { title } };
+  return kind === 'about'
+    ? [heading, { type: 'contact-form', props: {} }]
+    : [heading];
+}
+
+/** A page's name as typed: one line, spaces tidied. */
+export const pageTitle = (value: unknown) =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+
+export function pageTitleError(title: string): string | null {
+  if (!title) return 'Give this page a name, such as Shop.';
+  return title.length > MAX_PAGE_TITLE
+    ? `Use a name of up to ${MAX_PAGE_TITLE} characters.`
+    : null;
+}
+
+/**
+ * What's wrong with `path` as a page's address, or null: small letters,
+ * digits and dashes, not one Levuche keeps, and not another page's or
+ * policy's (`taken`). Two letters alone are kept for a page's languages.
+ */
+export function pagePathError(
+  path: string,
+  taken: ReadonlySet<string> = new Set()
+): string | null {
+  if (!path) return 'Give this page an address, such as shop.';
+  if (path.length > MAX_POLICY_SLUG)
+    return `Use an address of up to ${MAX_POLICY_SLUG} characters.`;
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(path))
+    return 'Use only small letters, numbers and dashes, such as my-classes.';
+  if (/^[a-z]{2}$/.test(path))
+    return 'Two letters are kept for languages. Use a longer address.';
+  if (RESERVED_POLICY_SLUGS.has(path))
+    return `${path} is kept for Levuche. Try another address.`;
+  if (taken.has(path)) return 'Another page or policy has this address.';
+  return null;
+}
+
+/**
+ * A free address for a page called `title`: its name as an address, then
+ * with -2, -3… A name with no letters an address takes, one kept for
+ * Levuche or two letters alone starts from "page".
+ */
+export function freePagePath(
+  title: string,
+  taken: ReadonlySet<string>
+): string {
+  const wanted = slugFrom(title);
+  const base = pagePathError(wanted) === null ? wanted : `page-${wanted}`;
+  const start = pagePathError(base) === null ? base : 'page';
+  if (!taken.has(start)) return start;
+  for (let n = 2; ; n++) {
+    const end = `-${n}`;
+    const path = `${start.slice(0, MAX_POLICY_SLUG - end.length).replace(/-+$/, '')}${end}`;
+    if (!taken.has(path)) return path;
+  }
+}

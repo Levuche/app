@@ -1,6 +1,7 @@
 import { PolicyPage, type PageWordsInput, type SiteTheme } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
+import type { SiteMenuContent } from '@/lib/site-menu';
 import type { ShownPolicy } from '@/lib/policy-pins';
 
 /**
@@ -17,6 +18,7 @@ export function PolicyView({
   home,
   footer,
   badge,
+  menu,
 }: {
   policy: ShownPolicy;
   theme?: SiteTheme;
@@ -29,6 +31,8 @@ export function PolicyView({
   footer?: ReactNode;
   /** The floating badge (PageBadge), on live pages only. */
   badge?: ReactNode;
+  /** The menu between the site's pages, as CreatorPage's. */
+  menu?: SiteMenuContent | null;
 }) {
   const draft = policy.number === null;
   return (
@@ -38,6 +42,7 @@ export function PolicyView({
       words={words}
       footer={footer}
       badge={badge}
+      menu={menu}
       blocks={[
         {
           id: 'policy',

@@ -5,6 +5,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { cn } from '@levuche/kit';
 import type { PageLayouts } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
@@ -25,6 +26,7 @@ import { showcasePreview } from '@/lib/showcase-card';
 import { showcaseByToken } from '@/lib/showcase-store';
 import { undoable } from '@/lib/showcase-takedowns';
 import { SHARE_PICTURE } from '@/lib/sharing';
+import { siteMenu, untitled } from '@/lib/site-menu';
 import { site } from '@/lib/site';
 import { database } from '@/lib/sites';
 import { pagePictureSizes } from '@/lib/sized-pictures';
@@ -149,6 +151,10 @@ export const SHOWCASE_FRAME = {
 } as const;
 
 /** A path with the visit's query kept, as a redirect needs it. */
+/** A page of the showcase at `here`, drawn alone for the frame. */
+const pageHref = (here: string, path: string) =>
+  `${here}?${SHOWCASE_FRAME.query}=1${path ? `&page=${path}` : ''}`;
+
 function withQuery(
   path: string,
   query: Record<string, string | string[] | undefined>
@@ -285,7 +291,23 @@ export async function ShowcaseView({
   // A permanent showcase is an example linked from levuche.com: it says so,
   // and offers no claim or removal (owner, 9 Dec 2026).
   const words = found.permanent ? WORDS.permanent : WORDS;
-  const blocks = home.blocks.filter((block) => shownOnLink(block.type));
+  // The page the frame shows: Home, or another of the site's (#6), which
+  // its menu opens inside the frame. What a showcase leaves out stays out of
+  // every page.
+  const pages = found.draft.pages.map((page) => ({
+    ...page,
+    blocks: page.blocks.filter((block) => shownOnLink(block.type)),
+  }));
+  const at = typeof query.page === 'string' ? query.page : '';
+  const shown = pages.find((page) => page.path === at);
+  if (!shown) notFound();
+  const { blocks } = shown;
+  const menu = siteMenu(pages, {
+    base: here,
+    at,
+    handle: found.handle,
+    href: (path) => pageHref(here, path),
+  });
   // The page itself is drawn in a sandboxed frame (SHOWCASE_FRAME), at
   // this same address with ?frame=1, which sends the page alone. This
   // view keeps the badge, Claim, Remove and an example's tags, on the app's
@@ -299,11 +321,13 @@ export async function ShowcaseView({
       <CreatorPage
         blocks={pageBlocks(blocks, undefined, { forVisitors: true, pictures })}
         overlays={pageOverlaySheets(blocks, { forVisitors: true, pictures })}
-        frame={home.frame}
+        frame={shown.frame}
         // Where each section sits on each screen, as on the live page.
-        layouts={home.layouts as PageLayouts}
+        layouts={shown.layouts as PageLayouts}
         theme={theme}
         words={words}
+        menu={menu}
+        title={untitled(shown)}
         footer={
           <>
             <SiteFooter legal={found.draft.legal} />
@@ -318,7 +342,7 @@ export async function ShowcaseView({
   return (
     <>
       <iframe
-        src={`${here}?${SHOWCASE_FRAME.query}=1`}
+        src={pageHref(here, at)}
         sandbox={SHOWCASE_FRAME.sandbox}
         title={WORDS.frameTitle}
         data-showcase-frame
@@ -333,7 +357,11 @@ export async function ShowcaseView({
       >
         <div
           data-showcase-banner
-          className="group pointer-events-auto mr-3 mb-3 flex max-w-[calc(100vw-1.5rem)] flex-col items-end self-end sm:mr-5 sm:mb-5"
+          // Above the menu, which a phone has at the bottom of the page.
+          className={cn(
+            'group pointer-events-auto mr-3 mb-3 flex max-w-[calc(100vw-1.5rem)] flex-col items-end self-end sm:mr-5 sm:mb-5',
+            menu && 'max-sm:mb-19'
+          )}
         >
           <div
             id="showcase-details"

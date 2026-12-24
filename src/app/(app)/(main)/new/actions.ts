@@ -27,6 +27,8 @@ import {
   likeFrom,
 } from '@/lib/inspired';
 import { isSellingBlock } from '@/lib/blocks';
+import { pageStore } from '@/lib/page-store';
+import { sitePagesOn } from '@/lib/site-pages';
 import {
   copyableShowcase,
   copyShowcase,
@@ -157,6 +159,9 @@ async function makeSite(
       siteId: site.id,
       by: user.id,
       isSelling: isSellingBlock,
+      ...(sitePagesOn(process.env)
+        ? { pages: pageStore(db, { workspaceId }) }
+        : {}),
     });
   // The example's look, read as the Brand tab saves one.
   if (start.theme) await store.setTheme(site.id, readDesign(start.theme));

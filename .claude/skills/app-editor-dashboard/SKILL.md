@@ -1118,6 +1118,16 @@ the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Several pages** (#22): `edit/page.tsx` picks the page (`?page=`, else the
+  `?block=` section's, else Home) and draws `PageStrip` above the editor when
+  the site has several or may add them (`sitePagesOn`, the deploy's
+  `SITE_PAGES`). `FreshEditor` is keyed by the page's id, so nothing of one
+  page stays in the next. The strip's changes are `edit/page-actions.ts`
+  (`siteAction('edit', …)` and `savePart` with `PART.page` or `PART.pages`),
+  then `router.refresh()`. With several pages the Publish sheet only sends
+  people to the publish screen: the sheet checks the page that's open, the
+  screen checks them all. A link into the editor for something that isn't a
+  section needs `?page=<id>`.
 - **Ask an AI agent** (user's ask, 17 Dec 2026): `edit/ask-agent.tsx` in
   the editor's bar, before Publish (`[data-ask-agent-open]`, an icon with a
   Tip under md, words from md up). A `side` Sheet (`#ask-agent`) of four
@@ -1675,13 +1685,19 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
     `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
     out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: the 11 that need fetched data (live data, ui `LiveProps`,
-    which the app doesn't fetch yet), Top picks (ui's `selling` group, so
-    Publish would run the selling checks on it). Discount code, Tile
+    Left locked: the 9 that need fetched data (live data, ui `LiveProps`,
+    which the app doesn't fetch yet, #253). Top picks, Events and Locked
+    link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
+    sells nothing, so `sellingSections` skips a section in that group that
+    `isEditorBlock` offers; Events' `data` is typed by the creator, and
+    `ASKED_HERE` (blocks.ts) makes it needed; a Locked link's `code` is in
+    the panel (`SERVER_ONLY`) but `readyProps` never gives it, nor the link
+    behind it, to a page (docs/SITES.md "Locked links"). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `repo-card` as the still-paid section.
+    with `hidden`. Gates fixtures use `repo-card` as the still-paid section, and e2e
+    uses Reviews (`review-summary`).
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
     GitHub profile is the first live-data section the app reads itself
@@ -1796,6 +1812,20 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
   gives the item the `manual` benefit an order needs to be marked
   delivered. "New service" shows only where Buildbase has the type.
+  A service whose packages differ in price reads "From" its least
+  everywhere a creator sees its price: the section's list and sale card
+  (`productPriceWords`), the Products table (`productRows`) and Publish's
+  "Selling on this page" (`checkSection` in `gates.ts`), as a shipped
+  product's sizes do. A new place that shows a product's price does the
+  same. Found on dev (24 Dec 2026): the table and Publish said the first
+  package's price alone.
+  A section's list offers only products that are on sale, never a draft.
+  So its empty state (`saleCard.noProducts`) says a draft shows once it's
+  published in Selling, under Products, and a draft's sheet says "Publish
+  it first, then add a … section" (`notOnPageWords` in `product-rows.ts`,
+  `sheet.notOnPageDraft`). Before that the sheet sent a draft's creator to
+  the section and the section's empty list sent them to Start selling,
+  and neither said to publish.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
@@ -2812,6 +2842,19 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nobody could press it. `SaleDetail.ship` (`sales.ts`) says where an order
   stands and holds the address: draw it only inside `data-clarity-mask`,
   and keep it out of `orderTexts` and `ordersCsv`.
+- Refund in the order sheet gives back all that is left, and an order in
+  parts (a service's deposit and rest, #395) goes back one payment at a
+  time: Buildbase refuses a refund there that names no payment ("This
+  refund cannot be made as asked"). `refundSteps` (`sales.ts`) says which
+  refunds to ask for: one that names nothing for an order paid at once,
+  else one `paymentId` for each payment with something left, oldest first.
+  The list leaves `payments` out, so the sheet reads the order on its own
+  (`useSalesApi().get`) before it asks, and shows what went back when a
+  later payment is refused. `refundAll` (`service-work.ts`) does the same
+  on the server for Turn down and refund. Found on dev (24 Dec 2026): a
+  delivered order with both parts paid couldn't be refunded from Orders.
+  e2e: `services.spec.ts` presses it; the stand-in answers a refund as
+  Buildbase does, `{ order, refund }`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`

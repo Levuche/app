@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { checkoutRefusal, refusalTag, SITE_FEATURE } from '@/lib/billing';
+import { checkoutRefusal, mustBuyFor, refusalTag } from '@/lib/billing';
 import { bbWrites, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
@@ -79,7 +79,12 @@ export async function claimShowcase() {
 
   // Bought already (a claim paid before, then left): finish it.
   if (await claimPaid(claim)) redirect(done);
-  const offer = await addOnFor(claim.workspaceId, SITE_FEATURE);
+  // A showcase with several pages is bought with them (#6), in one checkout.
+  const feature = mustBuyFor(
+    { paid: false, pagesOwned: false },
+    found.draft.pages.length
+  )!;
+  const offer = await addOnFor(claim.workspaceId, feature);
   if (!offer?.purchasable) back('not-for-sale');
 
   let next = '';
@@ -92,7 +97,7 @@ export async function claimShowcase() {
       cancelUrl: `${appUrl}/claim?done=not-paid`,
       metadata: {
         workspaceId: claim.workspaceId,
-        feature: SITE_FEATURE,
+        feature,
         claim: claim.id,
       },
     });

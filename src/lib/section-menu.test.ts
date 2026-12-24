@@ -60,6 +60,8 @@ const CLIENT_WITHOUT_SCRIPT: readonly string[] = [
   'image-carousel',
   // Shows both pictures, split where the creator set it.
   'before-after',
+  // Opens in the page; a code is posted to the sites Worker (#513).
+  'locked-link',
 ];
 
 test('every section in the panel can be filled in there and needs nothing fetched', () => {
@@ -217,6 +219,7 @@ test('search finds sections by name, what they are for and group', () => {
   assert.ok(types('developer pack').includes('repo-card'));
   // Free ones are found by their own names, not the pack's.
   assert.ok(!types('developer pack').includes('github-profile'));
+  assert.ok(!types('growth pack').includes('locked-link'));
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });
 

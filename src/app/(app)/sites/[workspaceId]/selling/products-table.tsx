@@ -52,6 +52,7 @@ import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import { productChange } from '@/lib/selling/product-toast';
 import {
+  notOnPageWords,
   type PageSection,
   PRODUCT_COLUMNS,
   PRODUCT_STATES,
@@ -580,6 +581,8 @@ function ProductSheet({
   // The sections that take this kind of product, named where it isn't on
   // the page yet (#1280).
   const notOnPage = WORDS.sheet.notOnPage[kind];
+  // A draft's own line: it can't be picked until it's published.
+  const notOnPageNow = notOnPageWords(kind, item?.status, WORDS.sheet);
 
   const changed = async (given: ItemView | null) => {
     const next = given ? await oneClaimEach(given) : null;
@@ -732,7 +735,7 @@ function ProductSheet({
                   ) : (
                     <>
                       <p className={hint} data-product-not-on-page>
-                        {notOnPage}
+                        {notOnPageNow}
                       </p>
                       <Link
                         href={`/sites/${workspaceId}/edit`}

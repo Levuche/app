@@ -77,14 +77,7 @@ export function readServiceSale(body: unknown): ServiceSale | null {
     fulfilment: String(
       record((order.lines as unknown[])[0]).fulfilment ?? 'not_required'
     ),
-    payments: (Array.isArray(order.payments) ? order.payments : [])
-      .map(record)
-      .filter((one) => typeof one.id === 'string' && HEX24.test(one.id))
-      .map((one) => ({
-        id: one.id as string,
-        amount: count(one.amount),
-        refunded: count(one.refunded),
-      })),
+    payments: detail.payments,
   };
 }
 

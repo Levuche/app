@@ -39,6 +39,30 @@ export const paymentHref = (workspaceId: string) =>
   `/sites/${workspaceId}/settings?open=payment#payment`;
 
 /**
+ * The Buildbase feature that lets a site have several pages (#6), paid once.
+ * A site not bought yet gets it with `site` in one add-on; one that already
+ * went live with a page buys whichever add-on Buildbase sells it.
+ */
+export const PAGES_FEATURE = 'pages';
+
+/** Whether the workspace holds the `pages` feature: an explicit yes only. */
+export const hasPages = (workspace: Pick<IWorkspace, 'entitlement'>) =>
+  workspace.entitlement?.features?.[PAGES_FEATURE] === true;
+
+/**
+ * What a site with `pages` pages has to buy before it goes live: several
+ * pages (`pages`), one page (`site`), or nothing more (null). Building in
+ * the draft is always free.
+ */
+export function mustBuyFor(
+  { paid, pagesOwned }: { paid: boolean; pagesOwned: boolean },
+  pages: number
+): typeof SITE_FEATURE | typeof PAGES_FEATURE | null {
+  if (pages > 1 && !(paid && pagesOwned)) return PAGES_FEATURE;
+  return paid ? null : SITE_FEATURE;
+}
+
+/**
  * What the Publish page offers about buying a page not bought yet (#19),
  * so the same page is never sold twice from there:
  * - `buy`: the Buy box;
@@ -69,14 +93,35 @@ export function buyStep({
  * workspace: one that can be bought now if there is one. Found by what it
  * grants, so its slug, name and price can change in Buildbase.
  */
-export function addOnOffer(offers: readonly IAddOnOffer[], feature: string) {
-  const grants = offers.filter((offer) =>
-    offer.items.some(
-      (item) => item.itemSlug === feature && item.itemKind === 'feature'
-    )
-  );
-  return grants.find((offer) => offer.purchasable) ?? grants[0] ?? null;
+export function addOnOffer(
+  offers: readonly IAddOnOffer[],
+  feature: string,
+  /** Whether the page is bought already: only `pages` is sold either way. */
+  { paid = false }: { paid?: boolean } = {}
+) {
+  const grants = offers.filter((offer) => grantsFeature(offer, feature));
+  // One page's button never sells several (#6): the add-on with both is
+  // another price. Several pages for a page not bought yet need both.
+  const fits =
+    feature === SITE_FEATURE
+      ? grants.filter((offer) => !grantsFeature(offer, PAGES_FEATURE))
+      : feature === PAGES_FEATURE && !paid
+        ? grants.filter((offer) => grantsFeature(offer, SITE_FEATURE))
+        : // The one without the page again comes first, when there is one.
+          feature === PAGES_FEATURE
+          ? [...grants].sort(
+              (a, b) =>
+                Number(grantsFeature(a, SITE_FEATURE)) -
+                Number(grantsFeature(b, SITE_FEATURE))
+            )
+          : grants;
+  return fits.find((offer) => offer.purchasable) ?? fits[0] ?? null;
 }
+
+const grantsFeature = (offer: Pick<IAddOnOffer, 'items'>, feature: string) =>
+  offer.items.some(
+    (item) => item.itemSlug === feature && item.itemKind === 'feature'
+  );
 
 /** The add-on that switches the `site` feature on (#19). */
 export const siteOffer = (offers: readonly IAddOnOffer[]) =>
@@ -113,7 +158,12 @@ export function priceValue(price: { amount: number; currency: string }) {
 }
 
 /** Why an add-on can't be bought now, in words for the creator. */
-export function whyNotForSale(offer: Pick<IAddOnOffer, 'reason'> | null) {
+export function whyNotForSale(
+  offer: Pick<IAddOnOffer, 'reason'> | null,
+  feature: string = SITE_FEATURE
+) {
+  if (feature === PAGES_FEATURE)
+    return 'Buying several pages isn’t open right now. Remove the pages beside Home to publish, or keep them in your draft for later.';
   if (offer?.reason === 'max_per_subject_reached')
     return 'This page has already been bought. If it still says it isn’t, reload in a moment.';
   return 'Buying a page isn’t open right now, so this one can’t go live yet. Your draft and preview link still work.';

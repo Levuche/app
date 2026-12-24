@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import type { PageLayouts } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
+import { hiddenLinks } from '@/lib/locked-link';
 import { siteAddress } from '@/lib/handle';
 import { EXAMPLE_VERSION, REPORT_REASONS, reportCopy } from '@/lib/moderation';
 import { database } from '@/lib/sites';
@@ -85,6 +86,7 @@ export default async function ReportedPage({ params }: Props) {
       ) : page ? (
         // Back to the size the page has on levuche.page, out of the app's.
         <div className="text-body">
+          <HiddenLinks blocks={page.blocks} />
           <CreatorPage
             blocks={pageBlocks(page.blocks)}
             overlays={pageOverlaySheets(page.blocks)}
@@ -95,6 +97,34 @@ export default async function ReportedPage({ params }: Props) {
       ) : (
         <p className="px-gutter">This copy has no page to show.</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The links behind codes on the page (locked links, #513), which the page
+ * itself never shows, so the team can judge them too.
+ */
+function HiddenLinks({
+  blocks,
+}: {
+  blocks: Parameters<typeof hiddenLinks>[0];
+}) {
+  const links = hiddenLinks(blocks);
+  if (!links.length) return null;
+  return (
+    <div
+      data-hidden-links
+      className="border-lv-line rounded-app-md text-app-small m-4 border p-3"
+    >
+      <p className="m-0 font-semibold">Links behind a code on this page</p>
+      <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
+        {links.map((one) => (
+          <li key={one.id} className="break-all">
+            {one.label}: {one.href}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
