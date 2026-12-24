@@ -3,6 +3,7 @@
 import { useActionState, useId } from 'react';
 import { SeenField, useSeen } from '@/components/seen-field';
 import { PressOnce } from '@/components/press-once';
+import { WhenLiveNote } from '@/components/when-live';
 import type { BadgeShown } from '@/lib/badge';
 import { dayWords } from '@/lib/domains';
 import { NO_BADGE_FEATURE } from '@/lib/billing';
@@ -68,6 +69,7 @@ export function BadgeSetting({
         <form action={save} className="flex flex-col gap-3">
           <input type="hidden" name="workspaceId" value={workspaceId} />
           <SeenField value={seen} />
+          <WhenLiveNote when="now" />
           <div className="flex min-h-11 items-center gap-3">
             <input
               id={`${id}-badge`}

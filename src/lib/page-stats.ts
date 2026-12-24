@@ -7,9 +7,13 @@
  *
  * Rules: a site id is checked before it goes near SQL, never free text;
  * every count is SUM(_sample_interval); every query has a lower time bound;
- * days are UTC; a failure is a typed "unavailable", never thrown into a
- * page. Runs in the app and in the sites Worker (fetch and the Cache API).
+ * days are UTC unless the reader asks for another time zone (#689, only the
+ * last 7, 30 and 90 days: the nightly totals are UTC days); a failure is a
+ * typed "unavailable", never thrown into a page. Runs in the app and in the
+ * sites Worker (fetch and the Cache API).
  */
+import { isZone, zoneNow } from './selling/calls.ts';
+import { dateIn, plusDays, startOfDate } from './selling/times.ts';
 
 /** The SQL API answers: rows as JSON objects, numbers sometimes as strings. */
 type Row = Record<string, string | number | null>;
@@ -44,6 +48,8 @@ const inTime = ({ timeoutMs }: ReaderConfig) =>
 export type Unavailable = {
   ok: false;
   reason: 'no-token' | 'rate-limited' | 'failed';
+  /** Cloudflare read the question and turned it down (a 400 or a 422). */
+  refused?: true;
 };
 
 export const UNAVAILABLE_TEXT = 'Stats can’t be read right now.';
@@ -62,6 +68,19 @@ export function utcDay(from: Date, back = 0): string {
   );
   d.setUTCDate(d.getUTCDate() - back);
   return d.toISOString().slice(0, 10);
+}
+
+/** The time zone days are in when nothing says otherwise. */
+export const UTC = 'UTC';
+
+/**
+ * The time zone to count days in (#689): the one asked for in the address,
+ * else where the reader is (Cloudflare's `cf.timezone`), else UTC. Neither
+ * is trusted: a zone the runtime doesn't know falls through.
+ */
+export function statsZone(asked: unknown, located?: unknown): string {
+  const zone = [asked, located].find(isZone);
+  return zone ? zoneNow(zone) : UTC;
 }
 
 /** The ranges the Stats tab offers, in days; 365 is "12 months". */
@@ -104,10 +123,27 @@ function sitesWhere(sites: string[] | 'all') {
   return ` AND index1 IN (${sites.map(quote).join(', ')})`;
 }
 
-/** From the start of `from` (UTC) to the start of `to`, both YYYY-MM-DD. */
-function timeWhere(from: string, to: string) {
+/** When a day starts in a time zone, as the SQL API reads it: in UTC. */
+const startsAt = (day: string, zone: string) =>
+  zone === UTC
+    ? `${day} 00:00:00`
+    : new Date(startOfDate(day, zone))
+        .toISOString()
+        .slice(0, 19)
+        .replace('T', ' ');
+
+/** From the start of `from` to the start of `to`, both YYYY-MM-DD in `zone`. */
+function timeWhere(from: string, to: string, zone: string) {
   if (!DAY.test(from) || !DAY.test(to)) throw new Error('A day is not a day');
-  return `timestamp >= toDateTime('${from} 00:00:00') AND timestamp < toDateTime('${to} 00:00:00')`;
+  return `timestamp >= toDateTime('${startsAt(from, zone)}') AND timestamp < toDateTime('${startsAt(to, zone)}')`;
+}
+
+/** The day a point is on, in `zone`. Checked: it goes in the SQL as text. */
+function dayColumn(zone: string) {
+  if (zone === UTC) return "formatDateTime(timestamp, '%Y-%m-%d') AS day";
+  if (!isZone(zone) || !/^[A-Za-z0-9_+/-]+$/.test(zone))
+    throw new Error('A time zone is not a time zone');
+  return `formatDateTime(timestamp, '%Y-%m-%d', '${zone}') AS day`;
 }
 
 /** Leaves out the creator's own visits (channel self). */
@@ -122,14 +158,12 @@ export function dailySql(
   sites: string[] | 'all',
   from: string,
   to: string,
-  { bySite = false } = {}
+  { bySite = false, zone = UTC } = {}
 ): string {
   if (!DATASET.test(dataset)) throw new Error('Not a dataset');
-  const first = bySite
-    ? 'index1 AS site'
-    : "formatDateTime(timestamp, '%Y-%m-%d') AS day";
+  const first = bySite ? 'index1 AS site' : dayColumn(zone);
   const group = bySite ? 'site, kind' : 'day, kind ORDER BY day';
-  return `SELECT ${first}, blob1 AS kind, SUM(_sample_interval) AS n, MAX(_sample_interval) AS si FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)}${NOT_SELF} GROUP BY ${group}`;
+  return `SELECT ${first}, blob1 AS kind, SUM(_sample_interval) AS n, MAX(_sample_interval) AS si FROM ${dataset} WHERE ${timeWhere(from, to, zone)}${sitesWhere(sites)}${NOT_SELF} GROUP BY ${group}`;
 }
 
 /** The creator's own visits, apart. */
@@ -137,10 +171,11 @@ export function selfSql(
   dataset: string,
   sites: string[] | 'all',
   from: string,
-  to: string
+  to: string,
+  zone = UTC
 ): string {
   if (!DATASET.test(dataset)) throw new Error('Not a dataset');
-  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'self'`;
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to, zone)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'self'`;
 }
 
 /**
@@ -151,10 +186,11 @@ export function innerSql(
   dataset: string,
   sites: string[] | 'all',
   from: string,
-  to: string
+  to: string,
+  zone = UTC
 ): string {
   if (!DATASET.test(dataset)) throw new Error('Not a dataset');
-  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'internal'`;
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to, zone)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'internal'`;
 }
 
 /**
@@ -167,14 +203,14 @@ export function dimensionSql(
   sites: string[] | 'all',
   from: string,
   to: string,
-  { bySite = false, byDay = false, limit = 50 } = {}
+  { bySite = false, byDay = false, limit = 50, zone = UTC } = {}
 ): string {
   if (!DATASET.test(dataset)) throw new Error('Not a dataset');
   const { kind, columns } = DIMENSIONS[dimension];
   const value = columns.map((c, i) => `${c} AS v${i}`);
   const group = [
     ...(bySite ? ['index1 AS site'] : []),
-    ...(byDay ? [`formatDateTime(timestamp, '%Y-%m-%d') AS day`] : []),
+    ...(byDay ? [dayColumn(zone)] : []),
     ...value,
   ];
   const keys = [
@@ -185,7 +221,7 @@ export function dimensionSql(
   // Short-link sources include self and qr: a short link isn't a page view.
   const self =
     dimension === 'channel' || dimension === 'short_link' ? '' : NOT_SELF;
-  return `SELECT ${group.join(', ')}, SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = '${kind}'${self} GROUP BY ${keys.join(', ')} ORDER BY n DESC${bySite || byDay ? '' : ` LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`}`;
+  return `SELECT ${group.join(', ')}, SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to, zone)}${sitesWhere(sites)} AND blob1 = '${kind}'${self} GROUP BY ${keys.join(', ')} ORDER BY n DESC${bySite || byDay ? '' : ` LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`}`;
 }
 
 export const apiBase = (config: ReaderConfig) =>
@@ -245,7 +281,9 @@ export async function query(
     }
     if (!response.ok) {
       console.error(`Page stats: the SQL API answered ${response.status}`);
-      return { ok: false, reason: 'failed' };
+      return response.status === 400 || response.status === 422
+        ? { ok: false, reason: 'failed', refused: true }
+        : { ok: false, reason: 'failed' };
     }
     const body = (await response.json()) as { data?: Row[] };
     const rows = body.data ?? [];
@@ -326,9 +364,11 @@ export interface Campaign {
 
 export interface StatsReport {
   range: Range;
-  /** First day in the range and the day after the last, UTC. */
+  /** First day in the range and the day after the last, in `zone`. */
   from: string;
   to: string;
+  /** The time zone the days are in: UTC for the kept daily totals. */
+  zone: string;
   days: DayTotals[];
   totals: { views: number; links: number; clicks: number };
   previous: { views: number; links: number; clicks: number };
@@ -399,6 +439,7 @@ export function shapeReport(input: {
   range: Range;
   from: string;
   to: string;
+  zone?: string;
   days: DayTotals[];
   previousDays: DayTotals[];
   self: number;
@@ -424,6 +465,7 @@ export function shapeReport(input: {
     range: input.range,
     from: input.from,
     to: input.to,
+    zone: input.zone ?? UTC,
     days: input.days,
     totals: sum(input.days),
     previous: sum(input.previousDays),
@@ -478,7 +520,8 @@ export const visitsOf = ({ totals, previous, inner }: StatsReport) => ({
 /**
  * One site's report for the last 7, 30 or 90 days, from Analytics Engine
  * (fresh to the minute), today included. 12 months come from the daily
- * totals in D1 (page-stats-rollup.ts `readRollups`).
+ * totals in D1 (page-stats-rollup.ts `readRollups`). Days are `zone`'s own,
+ * so today starts at the creator's midnight (#689).
  *
  * `only` asks for the range's totals and these lists alone, for a screen
  * that shows no more (Home's card): what isn't asked for is empty, the
@@ -489,22 +532,28 @@ export async function readRecent(
   siteId: string,
   range: 7 | 30 | 90,
   now = new Date(),
-  only?: readonly Dimension[]
+  only?: readonly Dimension[],
+  zone = UTC
 ): Promise<{ ok: true; report: StatsReport } | Unavailable> {
   if (!isSiteId(siteId)) throw new Error('A site id is not an id');
-  const to = utcDay(now, -1);
-  const from = utcDay(now, range - 1);
-  const before = utcDay(now, 2 * range - 1);
+  const today = dateIn(now.getTime(), zone);
+  const to = plusDays(today, 1);
+  const from = plusDays(today, 1 - range);
+  const before = plusDays(today, 1 - 2 * range);
   const sites = [siteId];
   const ds = config.dataset;
   const names = only ?? DIMENSION_NAMES;
   const notAsked = { ok: true, rows: [] as Row[] } as const;
   const [daily, previous, self, innerBefore, ...dims] = await Promise.all([
-    query(config, dailySql(ds, sites, from, to)),
-    only ? notAsked : query(config, dailySql(ds, sites, before, from)),
-    only ? notAsked : query(config, selfSql(ds, sites, from, to)),
-    only ? notAsked : query(config, innerSql(ds, sites, before, from)),
-    ...names.map((d) => query(config, dimensionSql(ds, d, sites, from, to))),
+    query(config, dailySql(ds, sites, from, to, { zone })),
+    only
+      ? notAsked
+      : query(config, dailySql(ds, sites, before, from, { zone })),
+    only ? notAsked : query(config, selfSql(ds, sites, from, to, zone)),
+    only ? notAsked : query(config, innerSql(ds, sites, before, from, zone)),
+    ...names.map((d) =>
+      query(config, dimensionSql(ds, d, sites, from, to, { zone }))
+    ),
   ]);
   for (const one of [daily, previous, self, innerBefore, ...dims])
     if (!one.ok) return one;
@@ -529,6 +578,7 @@ export async function readRecent(
       range,
       from,
       to,
+      zone,
       days: dayTotals(asDays(daily), from, to),
       previousDays: dayTotals(asDays(previous), before, from),
       self: num(rows(self)[0]?.n),
@@ -585,5 +635,6 @@ export function reportCsv(report: StatsReport): string {
   );
   if (report.inner.now) rows.push(['visits', '', visitsOf(report).now, '', '']);
   if (report.self) rows.push(['your own visits', '', report.self, '', '']);
+  rows.push(['time zone of the days', report.zone, '', '', '']);
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
 }

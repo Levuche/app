@@ -121,9 +121,32 @@ export const STATS_WORDS = {
   sampled:
     'Busy days are counted from a sample, so some numbers are estimates.',
   explainer:
-    'Counted with no cookies and nothing stored on visitors’ phones. Some browsers don’t report link clicks (Firefox, Brave and some blockers), and visitors who asked not to be tracked aren’t counted. A reload is another view. Days are in UTC.',
+    'Counted with no cookies and nothing stored on visitors’ phones. Some browsers don’t report link clicks (Firefox, Brave and some blockers), and visitors who asked not to be tracked aren’t counted. A reload is another view.',
   shortLinksExact: 'Short links are counted exactly, in every browser.',
 };
+
+/** Whether two time zones' clocks read the same at a moment. */
+export function sameClock(a: string, b: string, at = new Date()): boolean {
+  const clock = (timeZone: string) =>
+    at.toLocaleString('en-GB', {
+      timeZone,
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+  return a === b || clock(a) === clock(b);
+}
+
+/**
+ * Which time zone the days are in (#689). 12 months are in UTC whoever
+ * looks, as only UTC daily totals are kept that far back.
+ */
+export function daysIn(zone: string, range: Range): string {
+  if (range === 365)
+    return 'Days are in UTC here, because only daily totals are kept that far back.';
+  return zone === 'UTC'
+    ? 'Days are in UTC.'
+    : `Days are in your time zone, ${zone.replaceAll('_', ' ')}.`;
+}
 
 /** "+25%", "−10%", "new" or "" for the change against the range before. */
 export function change(now: number, before: number): string {

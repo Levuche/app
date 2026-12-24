@@ -74,9 +74,30 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
     database().then((db) => livePageOfProgram(db, programId)),
     getUser(),
   ]);
-  if (!live) return <Plain>{WORDS.closed}</Plain>;
-
   const person = user && !isGuest(user) ? user : null;
+  if (!live) {
+    // Offline or deleted: nobody joins, but a fan's money is still theirs.
+    const theirs = person ? await fanRow(programId) : null;
+    return (
+      <Plain title={theirs ? WORDS.joined.yours : WORDS.title}>
+        {theirs === 'unread' ? (
+          <SiteText role="status">{PROGRAM_PAGE_WORDS.busy}</SiteText>
+        ) : theirs ? (
+          <Joined
+            row={theirs}
+            link={null}
+            offline
+            program={null}
+            programId={programId}
+          />
+        ) : (
+          <SiteText data-join-closed>{WORDS.closed}</SiteText>
+        )}
+        {person ? <OtherEmail email={shownEmail(person)} /> : null}
+      </Plain>
+    );
+  }
+
   const [program, row, terms] = await Promise.all([
     programNow(programId),
     person ? fanRow(programId) : null,
@@ -131,6 +152,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
                   row={row}
                   link={fanLink(home, row.code)}
                   program={program === 'unread' ? null : program}
+                  closed={program === null}
                   programId={programId}
                 />
               ) : program && program !== 'unread' && terms ? (
@@ -187,7 +209,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
 }
 
 /** With no live page behind the link, there is no look to take. */
-function Plain({ children }: { children: ReactNode }) {
+function Plain({ title, children }: { title: string; children: ReactNode }) {
   return (
     <CreatorPage
       frame="column"
@@ -196,11 +218,11 @@ function Plain({ children }: { children: ReactNode }) {
           id: 'join',
           kind: 'band',
           children: (
-            <div className="flex flex-col gap-2" data-join-closed>
+            <div className="flex min-w-0 flex-col gap-6">
               <SiteHeading as="h1" size="lg">
-                {WORDS.title}
+                {title}
               </SiteHeading>
-              <SiteText>{children}</SiteText>
+              {children}
             </div>
           ),
         },
@@ -299,16 +321,28 @@ function Joined({
   link,
   program,
   programId,
+  closed = false,
+  offline = false,
 }: {
   row: FanRow;
+  /** Null when their code can't be shared. */
   link: string | null;
   /** Null once it closed to new people; theirs still counts. */
   program: PublicProgram | null;
   programId: string;
+  /** Nobody new can join: a sale through their link may not earn. */
+  closed?: boolean;
+  /** The page itself isn't live, so no link opens it. */
+  offline?: boolean;
 }) {
   const say = WORDS.joined;
   return (
     <div className="flex min-w-0 flex-col gap-6" data-join-status={row.status}>
+      {offline || (closed && row.status === 'active') ? (
+        <SiteText role="status" data-join-not-open>
+          {offline ? say.offline : say.closed}
+        </SiteText>
+      ) : null}
       {row.status === 'active' && link ? (
         <section className="flex min-w-0 flex-col gap-3">
           <SiteHeading as="h2">{say.link}</SiteHeading>
@@ -324,10 +358,8 @@ function Joined({
           </SiteText>
           <SiteText className="text-sm">{WORDS.say}</SiteText>
         </section>
-      ) : (
-        <SiteText role="status">
-          {row.status === 'active' ? WORDS.closed : say[row.status]}
-        </SiteText>
+      ) : row.status === 'active' ? null : (
+        <SiteText role="status">{say[row.status]}</SiteText>
       )}
       {row.status === 'pending' ? null : (
         <section className="flex min-w-0 flex-col gap-3" data-join-earned>
@@ -335,7 +367,9 @@ function Joined({
           <FanEarnings totals={row.totals} />
         </section>
       )}
-      {row.status === 'active' ? <HowPaid programId={programId} /> : null}
+      {row.status === 'active' || row.status === 'paused' ? (
+        <HowPaid programId={programId} />
+      ) : null}
       {program ? <ProgramCard program={program} /> : null}
     </div>
   );

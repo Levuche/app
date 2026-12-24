@@ -522,7 +522,10 @@ buyer the busy state with Try again.
 No page sells to a buyer in the EU or the UK (the Isle of Man and Monaco
 included, as they share the UK's and France's VAT), or to one whose country
 Cloudflare can't tell: the buy page says it isn't sold there and starts no
-checkout. The list is `BLOCKED_BUYER_COUNTRIES` in
+checkout. Nothing paid is sold in India, Brazil or Mexico either (#1454),
+where tax can be owed from the first sale; a free download or a free call
+still works there. Nothing is sold or given in Cuba, Iran or North Korea,
+which US sanctions cover. The list is `BLOCKED_BUYER_COUNTRIES` in
 `src/lib/selling/buyer-countries.ts`; add a country code there to keep out
 another country. The buy page and the order page show the seller's name
 and the contact details the creator set in Settings > Selling: the email
@@ -956,7 +959,10 @@ live page (`sites/src/forms.ts`):
   draws the form again with "That didn't go through" (429).
 - **Kept.** A good send is one `form_answers` row: the page, the block,
   the live version and the checked answers. No IP, user agent or cookie.
-  Rows go with the site when it's purged.
+  Rows go with the site when it's purged, and before that only when someone
+  deletes them or the page has a time chosen on the Answers tab
+  (`sites.answers_keep_days`, #663; off by default): the nightly job then
+  deletes older ones (`clearOldAnswers`, `src/lib/answers-keep.ts`).
 - **Passed on.** After the visitor has their answer (`waitUntil`), the
   answer is emailed to the page's owner and admins and posted to the form's
   webhook, as the form's "Where answers go" asks. The email reads them from
@@ -1587,8 +1593,9 @@ with nothing to change.
   `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
   with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
-  which also lists the paid packs' sections locked, with their pack's name
-  and its price for the page (#196), so none of them can reach a page until
+  which also lists the sections of a paid pack the page can buy locked, with
+  their pack's name and its price for the page (#196; none while no pack has
+  a price, #660), so none of them can reach a page until
   #197 adds them to the draft; a pack is bought per page in Settings >
   Section packs, as a Buildbase add-on granting `pack-<name>`;
   and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only

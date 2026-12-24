@@ -48,7 +48,9 @@ export function CountBadge({ count, words }: { count: number; words: string }) {
   return (
     <span
       data-count
-      className="font-app bg-lv-accent text-lv-on-accent text-app-small inline-block h-[18px] min-w-[18px] rounded-full px-[5px] text-center leading-[18px] font-semibold tabular-nums"
+      // Holds its hidden words in place: in a menu that scrolls sideways
+      // they'd widen the whole screen otherwise.
+      className="font-app bg-lv-accent text-lv-on-accent text-app-small relative inline-block h-[18px] min-w-[18px] rounded-full px-[5px] text-center leading-[18px] font-semibold tabular-nums"
     >
       {countLabel(count)}
       <span className="sr-only"> {words}</span>

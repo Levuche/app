@@ -199,3 +199,15 @@ test('when stats can’t be read, the kept daily totals answer and say so', asyn
   assert.equal(year.range, 365);
   assert.equal(year.by_day, undefined);
 });
+
+test('days can be in the person’s own time zone (#689)', async () => {
+  const utc = await call<{ time_zone: string }>({ site_id: MINE, range: 7 });
+  assert.equal(utc.time_zone, 'UTC');
+  const own = await call<{ time_zone: string }>({
+    site_id: MINE,
+    range: 7,
+    time_zone: 'Asia/Kolkata',
+  });
+  assert.equal(own.time_zone, 'Asia/Kolkata');
+  await fails({ site_id: MINE, time_zone: 'Mars/Base' }, 'invalid_arguments');
+});

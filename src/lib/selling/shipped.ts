@@ -189,8 +189,8 @@ export function readRates(body: unknown): ShippingRate[] | null {
 /**
  * The shipping rules of the `physical` item type (Buildbase's public item
  * types, `{ definition }` of one). Null when it has none: nothing ships.
- * Null too when it lists a country Levuche's pages don't sell to (the EU
- * and the UK, BLOCKED_BUYER_COUNTRIES): the buyer types the address on the
+ * Null too when it lists a country Levuche's pages don't sell to (such as
+ * the EU's, BLOCKED_BUYER_COUNTRIES): the buyer types the address on the
  * payment page, which would take one there, so nothing is sold until the
  * type leaves them out.
  */

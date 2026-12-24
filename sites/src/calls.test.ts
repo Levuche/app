@@ -190,9 +190,14 @@ async function callSite(
   };
 }
 
-function visit(url: string, init: RequestInit = {}, timezone?: string) {
+function visit(
+  url: string,
+  init: RequestInit = {},
+  timezone?: string,
+  country = 'US'
+) {
   const request = new Request(url, init);
-  Object.defineProperty(request, 'cf', { value: { country: 'US', timezone } });
+  Object.defineProperty(request, 'cf', { value: { country, timezone } });
   return request;
 }
 
@@ -455,6 +460,18 @@ test('a free call books with no payment and lands on its order page', async () =
 
   const late = await viewOf(press(at, { slot: slot.start }));
   assert.equal(late.call?.pick?.taken, true);
+});
+
+test('from India, Brazil and Mexico a paid call isn’t sold and a free one is (#1454)', async () => {
+  const paid = await callSite('callpaidfar');
+  const free = await callSite('callfreefar', { amount: 0 });
+  const from = (at: string, country: string) =>
+    viewOf(serve(visit(at, {}, undefined, country), env, renderer));
+  for (const country of ['IN', 'BR', 'MX']) {
+    assert.equal((await from(paid.at, country)).state, 'not-sold-here');
+    assert.equal((await from(free.at, country)).state, 'open');
+  }
+  assert.equal((await from(free.at, 'DE')).state, 'not-sold-here');
 });
 
 test('with nothing free the page says so; far-off times open on their date', async () => {

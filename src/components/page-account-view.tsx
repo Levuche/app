@@ -199,7 +199,7 @@ function Sharing({ shares }: { shares: AccountView['shares'] }) {
             ) : (
               <SiteText role="status">
                 {one.status === 'pending'
-                  ? FAN_AFFILIATE_WORDS.pages.waiting
+                  ? FAN_AFFILIATE_WORDS.pages.held.waiting
                   : say[one.status]}
               </SiteText>
             )}

@@ -230,6 +230,8 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
     'page'
   );
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop');
+  // Its title names the site, not its address (search and shared links).
+  await expect(page).toHaveTitle('Shop | Lena Cole');
   await expectNoA11yViolations(page);
   await expectCleanLayout(page, testInfo, 'menu-shop');
   await pictures(page, testInfo, 'menu-shop');

@@ -72,6 +72,10 @@ test('a creator sets the title, description and link tags, and hides the page fr
 
   // The picture is drawn from the profile, and the title falls back to it.
   await expect(card.locator('[data-share-preview]')).toContainText('Share me');
+  // It says when visitors see a change (#697).
+  await expect(card.locator('[data-when-live="publish"]')).toHaveText(
+    'Changes show on your page once you publish.'
+  );
   // The photo (here the initials) shows whole, not under the side strip.
   expect(await photoShows(card.locator('[data-share-preview]'))).toBe(true);
   await expect(card.getByLabel('Title')).toHaveAttribute(
@@ -141,6 +145,9 @@ test('a creator sets the title, description and link tags, and hides the page fr
   const search = more(page).locator('[data-more="search"]');
   await expect(search.locator('[data-search-state]')).toContainText(
     'Search engines like Google can list your page.'
+  );
+  await expect(search.locator('[data-when-live="now"]')).toHaveText(
+    'Changes show on your live page straight away, with no publish.'
   );
   await search.getByRole('button', { name: 'Hide from search' }).click();
   await expect(search.locator('[data-search-status]')).toHaveText(
