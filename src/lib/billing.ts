@@ -28,6 +28,17 @@ export const isPaid = (workspace: Pick<IWorkspace, 'entitlement'>) =>
   workspace.entitlement?.features?.[SITE_FEATURE] === true;
 
 /**
+ * Whether a page is bought, in the words Settings (Payment) and Home (#699)
+ * both show, so the two never differ.
+ */
+export const paidWords = (paid: boolean) =>
+  paid ? 'Bought' : 'Not bought yet';
+
+/** Where those words lead: Payment, open, in the page's Settings. */
+export const paymentHref = (workspaceId: string) =>
+  `/sites/${workspaceId}/settings?open=payment#payment`;
+
+/**
  * The Buildbase feature that lets a site have several pages (#6), paid once.
  * A site not bought yet gets it with `site` in one add-on; one that already
  * went live with a page buys whichever add-on Buildbase sells it.

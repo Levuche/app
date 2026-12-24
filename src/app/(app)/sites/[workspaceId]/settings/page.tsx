@@ -35,7 +35,7 @@ import { siteAddress } from '@/lib/handle';
 import { domainStore } from '@/lib/domain-store';
 import { domainState } from '@/lib/domains';
 import { domainOffer, domainsAreOpen } from '@/lib/site-domain';
-import { priceWords } from '@/lib/billing';
+import { paidWords, priceWords } from '@/lib/billing';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { sellingVisible } from '@/lib/selling/switches';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
@@ -612,7 +612,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               <SettingRow
                 id="payment"
                 title={TITLES['payment']}
-                value={paid ? 'Bought' : 'Not bought yet'}
+                value={paidWords(paid)}
                 open={open('payment')}
               >
                 <p className="m-0">

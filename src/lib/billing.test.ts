@@ -13,6 +13,8 @@ import {
   mustBuyFor,
   PAGES_FEATURE,
   priceValue,
+  paidWords,
+  paymentHref,
   priceWords,
   refusalTag,
   siteOffer,
@@ -224,4 +226,14 @@ test('priceValue gives major units for analytics', () => {
   assert.equal(priceValue({ amount: 900, currency: 'usd' }), 9);
   assert.equal(priceValue({ amount: 900, currency: 'JPY' }), 900);
   assert.equal(priceValue({ amount: 1250, currency: 'not-a-code' }), 12.5);
+});
+
+test('Home and Settings say whether a page is bought in the same words', () => {
+  assert.equal(paidWords(true), 'Bought');
+  assert.equal(paidWords(false), 'Not bought yet');
+  // Home's words open Payment in Settings, already open (#699).
+  assert.equal(
+    paymentHref('ws_1'),
+    '/sites/ws_1/settings?open=payment#payment'
+  );
 });
