@@ -182,6 +182,10 @@ export interface SellerTermsVersion {
  * `version: 1.1`, `effective: 2026-12-11`), with the hash levuche.com lists
  * (website content/legal-versions.json). 1.0 was replaced the same day,
  * before anyone could agree to it, so it isn't listed.
+ *
+ * 1.2 names the buyer countries closed in Dec 2026 (#1454): India, Brazil,
+ * Mexico, Cuba, Iran and North Korea. In effect the day it was announced,
+ * by the owner's call.
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -190,6 +194,14 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
     textHash:
       '711032794bc5f41a995737f264c95201b1f5bd2d3b781e0da3744a4c79f68562',
     announcedAt: '2026-12-11T00:00:00.000Z',
+    changes: ['seller-terms'],
+  },
+  {
+    version: '1.2',
+    effectiveAt: '2026-12-24T00:00:00.000Z',
+    textHash:
+      '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
+    announcedAt: '2026-12-24T00:00:00.000Z',
     changes: ['seller-terms'],
   },
 ];
