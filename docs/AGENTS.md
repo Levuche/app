@@ -345,8 +345,9 @@ with the page and count toward its 20 (`sectionCatalogueFonts`).
 Words set apart (a section's highlight; `*words*` in a title aren't read, #519) take a
 font (`highlight_font`) and a colour (`highlight_colour`) of their own in
 `set_design`, apart from the headings. The colour must read on the page as
-text does (4.5 to 1, in light and dark for a page that follows the device),
-or it's refused with the ratio; a later page colour that makes it
+a title does (3 to 1, in light and dark for a page that follows the device),
+or it's refused with the ratio. Titles show it as sent, and small words the
+nearest shade that reaches 4.5 to 1 (`highlightSmallColor`, #731). A later page colour that makes it
 unreadable takes it off, with a `note` in the answer. A new look clears
 both. A section can have its own colour (`highlightColor` in its look),
 which publishing checks on that section's tone.

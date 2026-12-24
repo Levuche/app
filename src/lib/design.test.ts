@@ -1038,6 +1038,15 @@ test('words set apart take a font and a colour of their own', () => {
   assert.ok(highlightColorProblem(design, '#f6e0d0'));
   assert.equal(withHighlightColor(design, '#f6e0d0'), design);
   assert.equal(withHighlightColor(design, 'url(x)'), design);
+  // One a title can carry (3 to 1) is kept as picked, and small words get a
+  // shade of it that reads as text does (#731).
+  assert.equal(highlightColorProblem(design, '#DC6530'), null);
+  const orange = withHighlightColor(design, '#DC6530');
+  assert.equal(designHighlightColor(orange), '#dc6530');
+  const shades = siteThemeStyle(designTheme(orange)) as Record<string, string>;
+  assert.equal(shades['--site-highlight-color'], '#dc6530');
+  assert.match(shades['--site-highlight-small'] ?? '', /^#[0-9a-f]{6}$/);
+  assert.notEqual(shades['--site-highlight-small'], '#dc6530');
   // Back to the heading font and the words' own colour.
   const back = withHighlightColor(withHighlightFont(design, null), null);
   assert.equal(back.highlightFont, undefined);
