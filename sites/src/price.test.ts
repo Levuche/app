@@ -2,7 +2,11 @@
 // add-on list (#284). Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { publicAddOnsUrl, sitePriceFrom } from '../../src/lib/site-price.ts';
+import {
+  pagesPriceFrom,
+  publicAddOnsUrl,
+  sitePriceFrom,
+} from '../../src/lib/site-price.ts';
 import { introDescription, payOnceWords, sitePrice } from './price.ts';
 
 const siteAddOn = (
@@ -32,6 +36,22 @@ test('the list is the org’s, with a development environment after it', () => {
     publicAddOnsUrl('https://api.example.com', 'org1', 'devdevdv'),
     'https://api.example.com/api/v1/public/org1-devdevdv/add-ons'
   );
+});
+
+test('one page and several have a price each, never mixed up (#6)', () => {
+  const one = siteAddOn([{ currency: 'usd', prices: { oneTime: 900 } }]);
+  const several = siteAddOn([{ currency: 'usd', prices: { oneTime: 2900 } }], {
+    items: ['site', 'pages'].map((itemSlug) => ({
+      itemSlug,
+      itemKind: 'feature',
+    })),
+  });
+  for (const list of [answer(one, several), answer(several, one)]) {
+    assert.equal(sitePriceFrom(list), '$9');
+    assert.equal(pagesPriceFrom(list), '$29');
+  }
+  assert.equal(sitePriceFrom(answer(several)), null);
+  assert.equal(pagesPriceFrom(answer(one)), null);
 });
 
 test('the price is the site add-on’s, as people read it', () => {

@@ -284,6 +284,13 @@ and the WebKit and Chromium web views Instagram, TikTok and Facebook use.
 undercount by a few percent, mostly on desktop. The dashboard says so in
 one line, and points to short links for an exact count.
 
+**Visits and pages opened (#22).** A view whose referrer is the same site
+has the channel `internal`: someone going from page to page. `visitsOf`
+(`src/lib/page-stats.ts`) leaves those out. When a site has any, Stats shows
+Visits and Pages opened apart, counts the click rate by visit, and keeps
+`internal` out of "Where visitors come from". The menu's links aren't
+pinged, since the page they open is counted.
+
 **How the Worker adds the pings.** Once per version per data centre,
 when it draws the page (before it's cached), it runs the HTML through
 `HTMLRewriter`: for each `a[href]` inside `[data-grid-block]` or

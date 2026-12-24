@@ -37,6 +37,11 @@ export const PART = {
     what: `layout:${pageId}:${screen}`,
     thing: 'this screen’s arrangement',
   }),
+  page: (pageId: string): Part => ({
+    what: `page:${pageId}`,
+    thing: 'this page’s settings',
+  }),
+  pages: (): Part => ({ what: 'pages', thing: 'the list of pages' }),
   frame: (pageId: string): Part => ({
     what: `frame:${pageId}`,
     thing: 'the page layout',
@@ -214,6 +219,22 @@ export function draftSaveStore(
         .bind(workspaceId, siteId, part.what, userId, via)
         .run();
     },
+
+    /**
+     * The statement that notes `userId` as the one who just saved `part`,
+     * for the batch that saves it: it goes right after the statement that
+     * saves, and notes nothing when that changed nothing.
+     */
+    stampIfChanged: (siteId: string, part: Part, userId: string) =>
+      db
+        .prepare(
+          `INSERT INTO draft_saves (site_id, what, user_id, via)
+           SELECT id, ?3, ?4, 'person' FROM sites
+           WHERE id = ?2 AND workspace_id = ?1 AND changes() > 0
+           ON CONFLICT (site_id, what) DO UPDATE SET user_id = excluded.user_id,
+             via = excluded.via, saved_at = excluded.saved_at`
+        )
+        .bind(workspaceId, siteId, part.what, userId),
 
     /**
      * The statements that note `userId` as the one who just saved each of

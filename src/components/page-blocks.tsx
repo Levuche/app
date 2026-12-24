@@ -67,6 +67,10 @@ import {
   VideoTile,
   AudioPlayer,
   GitHubProfile,
+  TopPicks,
+  EventList,
+  LockedLink,
+  ServiceCard,
   blockGridSize,
   customStyleSheet,
 } from '@levuche/ui';
@@ -79,10 +83,12 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { madeAnchor } from '@/lib/section-anchor';
 import { FormPrivacyNote } from '@/components/legal-note';
 import { isPostingBlock, visitorSendProps, type FormState } from '@/lib/forms';
 import { namedSocialLinks, withIcons } from '@/lib/link-icons';
 import { linkRowHref } from '@/lib/link-rows';
+import { LOCKED_LINK, unlockProps } from '@/lib/locked-link';
 import {
   overlaySheets,
   playsInOverlay,
@@ -93,8 +99,11 @@ import {
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_LENGTH_SHOWN,
   PRODUCT_PRICE_SHOWN,
+  PRODUCT_SERVICE_SHOWN,
 } from '@/lib/selling/products';
 import { lengthWords } from '@/lib/selling/calls';
+import { serviceCardProps } from '@/lib/selling/service-words';
+import { SERVICE_CARD, type ServiceTerms } from '@/lib/selling/services';
 import { livePresets, presetAmounts, TIP_JAR } from '@/lib/selling/tips';
 import type { PictureSize } from '@/lib/picture-sizes';
 import { sizedProps } from '@/lib/sized-pictures';
@@ -167,6 +176,9 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'video-tile': VideoTile,
   'audio-player': AudioPlayer,
   'github-profile': GitHubProfile,
+  'top-picks': TopPicks,
+  'event-list': EventList,
+  'locked-link': LockedLink,
 };
 
 /**
@@ -401,6 +413,8 @@ export interface SectionSale {
   choices?: string | null;
   /** A call's confirmed length in minutes (#369). */
   minutes?: number | null;
+  /** Custom work (#348): its confirmed packages, deposit and delivery. */
+  service?: ServiceTerms;
 }
 
 /**
@@ -507,6 +521,56 @@ function callCard(props: Record<string, unknown>, sale: SectionSale | null) {
   );
 }
 
+/**
+ * What a Service's ServiceCard takes as its `sell` (#348): like a Free
+ * download's, a stand-in, since the page never carries the item's ids. ui
+ * draws the link only for an item; the buy page reads the real one.
+ */
+const SERVICE_SELL = {
+  itemId: 'service',
+  variantId: 'service',
+  priceId: 'service',
+};
+
+/**
+ * A Service (#348): ui's ServiceCard with its packages, deposit and
+ * delivery time. On a live page, on sale: what the Put on sale press
+ * confirmed, and a plain link to its buy page. In the editor: the picked
+ * product's own, with "Not on sale yet" in place of the link.
+ */
+function serviceSection(
+  {
+    [PRODUCT_PRICE_SHOWN]: _shown,
+    [PRODUCT_CURRENCY_SHOWN]: picked,
+    [PRODUCT_SERVICE_SHOWN]: draft,
+    sell: _sell,
+    ...props
+  }: Record<string, unknown>,
+  sale: SectionSale | null
+) {
+  const terms = sale ? sale.service : (draft as ServiceTerms | undefined);
+  const currency = sale?.currency ?? (typeof picked === 'string' ? picked : '');
+  return (
+    <ServiceCard
+      {...(props as ComponentProps<typeof ServiceCard>)}
+      {...(terms && currency
+        ? serviceCardProps(terms, currency, BUYER_SELLING_WORDS.service.deposit)
+        : {})}
+      sell={SERVICE_SELL}
+      buyHref={sale?.buyHref}
+      {...(sale
+        ? {}
+        : {
+            sellState: 'unavailable' as const,
+            sellLabels: {
+              unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet,
+            },
+          })}
+      headingAs="p"
+    />
+  );
+}
+
 /** One ready block's section, as pageBlocks and the pop-ups draw it. */
 function drawReady(
   block: ReadyBlock,
@@ -525,6 +589,7 @@ function drawReady(
       sales && Object.hasOwn(sales, block.id) ? sales[block.id] : null;
     if (block.sells) return callCard(block.props, sale);
     if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
+    if (block.type === SERVICE_CARD) return serviceSection(block.props, sale);
     if (block.type === 'pack-row')
       return (
         <PackRow
@@ -545,12 +610,22 @@ function drawReady(
     return sale ? onSale(block.props, sale) : notOnSale(block.props);
   }
   const posting = isPostingBlock(block.type);
+  const locked = forms && block.type === LOCKED_LINK;
+  // The right code was typed (#513): the link itself, for a browser that
+  // doesn't follow the page on to it.
+  if (locked && forms.state?.blockId === block.id && forms.state.open)
+    return linkRow(forms.state.open, {
+      ...block.props,
+      title: block.props.label,
+    });
   const drawn = drawBlock(
     block.type as EditorBlockType,
-    forms && posting
+    forms && (posting || locked)
       ? {
           ...block.props,
-          ...visitorSendProps(block.type, block.id, forms.state),
+          ...(posting
+            ? visitorSendProps(block.type, block.id, forms.state)
+            : unlockProps(block.props, block.id, forms.state)),
         }
       : block.props,
     Boolean(unfinished),
@@ -633,6 +708,7 @@ export function pageBlocks(
     privacy,
     pictures,
     preview = false,
+    anchors = false,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -677,6 +753,12 @@ export function pageBlocks(
      * "Not on sale yet", where a plain drawing would leave them all out.
      */
     preview?: boolean;
+    /**
+     * Give every section a name to link to (madeAnchor), where its creator
+     * gave it none: on a site with several pages (#6), so one-page sites
+     * draw as they did.
+     */
+    anchors?: boolean;
   } = {}
 ): PageBlock[] {
   const shownSales = forVisitors || preview ? sales : undefined;
@@ -711,11 +793,25 @@ export function pageBlocks(
               drawn,
               playsInOverlay(block.type, block.props)
             )
-          : drawn,
+          : anchors && !(typeof block.props.id === 'string' && block.props.id)
+            ? anchored(block.id, drawn)
+            : drawn,
       },
     ];
   });
 }
+
+/** A section with the place its link jumps to, which takes no room. */
+const anchored = (id: string, section: ReactNode) => (
+  <>
+    <span
+      id={madeAnchor(id)}
+      aria-hidden="true"
+      className="absolute scroll-mt-6 sm:scroll-mt-26"
+    />
+    {section}
+  </>
+);
 
 /**
  * The sheets and pop-ups a page's links open (C6), each holding the

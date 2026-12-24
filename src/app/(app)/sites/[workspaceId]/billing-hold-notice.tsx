@@ -1,6 +1,7 @@
 import { bannerToneClasses } from '@/lib/app-ui';
 import Link from 'next/link';
 import { PowerIcon } from '@/components/app-icons';
+import { PressOnce } from '@/components/press-once';
 import { type BillingHold, holdWords } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
 import { setSiteOffline } from './actions';
@@ -51,13 +52,13 @@ export function BillingHoldNotice({
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <input type="hidden" name="offline" value="false" />
             <p className="m-0">It’s bought again, so you can put it back.</p>
-            <button
-              type="submit"
+            <PressOnce
+              busy="Putting it back…"
               className={buttonClasses('primary', 'self-start')}
             >
               <PowerIcon />
               Put back online
-            </button>
+            </PressOnce>
           </form>
         ) : (
           <p className="m-0">

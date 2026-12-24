@@ -121,8 +121,8 @@ export const addBlock = siteAction(
         return { error: WEBHOOK_NOT_ALLOWED };
     }
     return answer(
-      await savePart(access, PART.order(pageId), () =>
-        edit.store.addBlock(pageId, type, saved, at)
+      await savePart(access, PART.order(pageId), (note) =>
+        edit.store.addBlock(pageId, type, saved, at, note())
       ),
       `A page holds up to ${MAX_BLOCKS} sections.`
     );
@@ -150,10 +150,7 @@ export const saveBlock = siteAction(
     const edit = await editing(site);
     const typed = savedProps(type, props);
     if (!typed) return { error: saveProblem(type, props) };
-    const page = await edit.store.blockPage(blockId);
-    const current = page
-      ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
-      : undefined;
+    const current = await edit.store.block(blockId);
     if (!current || current.type !== type || typeof savedAt !== 'string')
       return { error: 'This section is gone. Reload to see the latest.' };
     // The product it sells stays as picked (#188, rule 12): only pickProduct
@@ -162,8 +159,13 @@ export const saveBlock = siteAction(
     // Answers sent on to a webhook leave Levuche: owner and admins only.
     if (formWebhookChanged(type, current.props, saved) && !can(ANSWERS_MANAGE))
       return { error: WEBHOOK_NOT_ALLOWED };
-    const result = await savePart(access, PART.block(blockId), async () => {
-      const done = await edit.store.updateBlockIf(blockId, saved, savedAt);
+    const result = await savePart(access, PART.block(blockId), async (note) => {
+      const done = await edit.store.updateBlockIf(
+        blockId,
+        saved,
+        savedAt,
+        note()
+      );
       return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
     });
     return answer(result, 'This section is gone. Reload to see the latest.');
@@ -177,8 +179,8 @@ export const removeBlock = siteAction(
   async (access, workspaceId: string, blockId: string): Promise<EditResult> => {
     const edit = await editing(access.site);
     return answer(
-      await savePart(access, PART.block(blockId), () =>
-        edit.store.removeBlock(blockId)
+      await savePart(access, PART.block(blockId), (note) =>
+        edit.store.removeBlock(blockId, note())
       ),
       'This section is gone. Reload to see the latest.'
     );
@@ -197,12 +199,12 @@ export const moveBlock = siteAction(
   ): Promise<EditResult> => {
     const edit = await editing(access.site);
     if (!Number.isInteger(to)) return { error: 'Pick a place on the page.' };
-    const page = await edit.store.blockPage(blockId);
-    if (!page)
+    const order = await edit.store.blockOrder(blockId);
+    if (!order)
       return { error: 'This section is gone. Reload to see the latest.' };
     return answer(
-      await savePart(access, PART.order(page), () =>
-        edit.store.moveBlock(blockId, to)
+      await savePart(access, PART.order(order.pageId), (note) =>
+        edit.store.moveBlock(blockId, to, { order, note: note('always') })
       ),
       'This section is gone. Reload to see the latest.'
     );
@@ -236,9 +238,15 @@ export const saveLayout = siteAction(
   ): Promise<EditResult> => {
     const edit = await editing(access.site);
     if (!isArrangeScreen(screen)) return { error: 'Pick a screen to arrange.' };
+    // Read together: the page's sections, to check the places against, and
+    // the arrangement the save may replace.
+    const [blocks, stored] = await Promise.all([
+      items === null ? [] : edit.store.blocks(pageId),
+      edit.store.savedLayout(pageId, screen),
+    ]);
     let places = null;
     if (items !== null) {
-      const ids = (await edit.store.blocks(pageId)).map((block) => block.id);
+      const ids = blocks.map((block) => block.id);
       places = readArrangement(items, ids);
       if (!places)
         return {
@@ -249,12 +257,10 @@ export const saveLayout = siteAction(
     const saved = await savePart(
       access,
       PART.arrangement(pageId, screen),
-      async () => {
-        const stored = await edit.store.savedLayout(pageId, screen);
-        return sameJson(placesOf(stored && JSON.parse(stored)), placesOf(seen))
+      async () =>
+        sameJson(placesOf(stored && JSON.parse(stored)), placesOf(seen))
           ? edit.store.saveLayout(pageId, screen, places, stored)
-          : 'changed';
-      }
+          : 'changed'
     );
     return answer(saved, 'This page is gone. Reload to see the latest.');
   }
@@ -500,10 +506,7 @@ export const pickProduct = siteAction(
     )
       return { error: GONE };
     const edit = await editing(access.site);
-    const page = await edit.store.blockPage(blockId);
-    const current = page
-      ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
-      : undefined;
+    const current = await edit.store.block(blockId);
     if (!current || !takesProduct(current.type)) return { error: GONE };
     let sell: Record<string, unknown> | null = null;
     let title: string | undefined;
@@ -531,8 +534,13 @@ export const pickProduct = siteAction(
     delete props.sell;
     if (sell) props.sell = sell;
     if (title) props.title = title;
-    const result = await savePart(access, PART.block(blockId), async () => {
-      const done = await edit.store.updateBlockIf(blockId, props, savedAt);
+    const result = await savePart(access, PART.block(blockId), async (note) => {
+      const done = await edit.store.updateBlockIf(
+        blockId,
+        props,
+        savedAt,
+        note()
+      );
       return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
     });
     const saved = answer(result, GONE);
@@ -550,10 +558,7 @@ async function saleCardFor(
   if (!sellingVisible(access.site, process.env))
     return { error: 'That section isn’t offered yet.' };
   const edit = await editing(access.site);
-  const page = await edit.store.blockPage(blockId);
-  const block = page
-    ? (await edit.store.blocks(page)).find((b) => b.id === blockId)
-    : undefined;
+  const block = await edit.store.block(blockId);
   if (!block || !takesProduct(block.type)) return { error: GONE };
   return loadSaleCard({
     db: await database(),

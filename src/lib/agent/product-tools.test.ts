@@ -730,6 +730,15 @@ test('pick_product shows a draft product in a draft selling section, not on sale
     (one) => one.id === jar.id
   );
   assert.equal('sell' in untouched.props, false);
+
+  // Nor a Service's (#348).
+  const service = await store.addBlock(home.id, 'service-card', {});
+  assert.ok(service);
+  await fails(
+    pickProductTool,
+    { site_id: MINE, section_id: service.id, product_id: id },
+    'invalid_arguments'
+  );
 });
 
 test('pick_product puts a free product in a Free download section, and only there (#365)', async () => {

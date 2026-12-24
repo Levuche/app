@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { GuideLink } from '@/components/guide-link';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
@@ -27,6 +28,7 @@ import {
 } from '../policy-actions';
 import { PolicyEditor } from './policy-editor';
 import { ReadOnlyNotice } from '@/components/role-notice';
+import { PressOnce } from '@/components/press-once';
 
 type Props = {
   params: Promise<{ workspaceId: string; policyId: string }>;
@@ -40,13 +42,14 @@ type Props = {
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
-const load = async (workspaceId: string, policyId: string) => {
+/** The policy, read once per request: its title and the screen both ask. */
+const load = cache(async (workspaceId: string, policyId: string) => {
   const { site, can, paid, ownerName, who } = await getSite(workspaceId);
   const store = policyStore(await database(), { workspaceId });
   const policy = await store.get(site.id, policyId);
   if (!policy) notFound();
   return { site, can, paid, ownerName, who, store, policy };
-};
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { workspaceId, policyId } = await params;
@@ -187,17 +190,23 @@ export default async function PolicyPage({ params, searchParams }: Props) {
                       value={workspaceId}
                     />
                     <input type="hidden" name="policyId" value={policyId} />
-                    <button type="submit" className={buttonClasses('primary')}>
+                    <PressOnce
+                      busy="Starting…"
+                      className={buttonClasses('primary')}
+                    >
                       Start a new version
-                    </button>
+                    </PressOnce>
                   </form>
                 ) : null}
                 {live && !reading && version.number !== policy.liveNumber ? (
                   <form action={putOnLivePage}>
                     {ids}
-                    <button type="submit" className={buttonClasses('outline')}>
+                    <PressOnce
+                      busy="Putting it on…"
+                      className={buttonClasses('outline')}
+                    >
                       Put it on my live page now
-                    </button>
+                    </PressOnce>
                   </form>
                 ) : null}
                 {reading ? (
@@ -238,9 +247,12 @@ export default async function PolicyPage({ params, searchParams }: Props) {
             <form action={discardPolicyDraft}>
               <input type="hidden" name="workspaceId" value={workspaceId} />
               <input type="hidden" name="policyId" value={policyId} />
-              <button type="submit" className={buttonClasses('quiet')}>
+              <PressOnce
+                busy="Throwing it away…"
+                className={buttonClasses('quiet')}
+              >
                 Throw away this draft
-              </button>
+              </PressOnce>
             </form>
           ) : null}
 
@@ -344,18 +356,24 @@ export default async function PolicyPage({ params, searchParams }: Props) {
                 <form action={putOnLivePage}>
                   {ids}
                   <input type="hidden" name="keep" value="false" />
-                  <button type="submit" className={buttonClasses('outline')}>
+                  <PressOnce
+                    busy="Taking it off…"
+                    className={buttonClasses('outline')}
+                  >
                     Take it off my live page now
-                  </button>
+                  </PressOnce>
                 </form>
               ) : null}
               {!policy.liveNumber ? (
                 <form action={removePolicy}>
                   <input type="hidden" name="workspaceId" value={workspaceId} />
                   <input type="hidden" name="policyId" value={policyId} />
-                  <button type="submit" className={buttonClasses('danger')}>
+                  <PressOnce
+                    busy="Removing…"
+                    className={buttonClasses('danger')}
+                  >
                     Remove {title}
-                  </button>
+                  </PressOnce>
                 </form>
               ) : null}
             </section>

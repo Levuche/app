@@ -1,7 +1,7 @@
 'use server';
 
 import { after } from 'next/server';
-import { bb, requireUser } from '@/lib/buildbase';
+import { bbWrites, requireUser } from '@/lib/buildbase';
 import { shownEmail, shownName } from '@/lib/guest';
 import { appUrl } from '@/lib/site';
 import { tellOwnerLeft } from '@/lib/team-email';
@@ -26,7 +26,7 @@ export async function leavePage(workspaceId: string): Promise<LeaveAnswer> {
     return { left: false, code: null };
   let pageName: string;
   try {
-    const answer = await bb.users.remove(workspaceId, user.id);
+    const answer = await bbWrites.users.remove(workspaceId, user.id);
     pageName = answer.workspace?.name ?? '';
   } catch (error) {
     const { code } = (error ?? {}) as { code?: unknown };

@@ -177,6 +177,10 @@ const sessionCookie = signInCookieName(
 );
 
 const nextConfig: NextConfig = {
+  // A screen's title comes with the screen, never after it. Next sends it
+  // later by default, so each save's refresh left the tab without a title
+  // until it came. Every title that needs a read shares its screen's own.
+  htmlLimitedBots: /.*/,
   // No `x-powered-by: Next.js` header.
   poweredByHeader: false,
   // Next.js answers an address ending in `/` with a redirect to the one

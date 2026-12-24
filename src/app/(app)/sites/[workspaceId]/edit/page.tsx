@@ -1,4 +1,5 @@
 import { teammatesAtWork } from '@/lib/saved-part';
+import type { IAddOnOffer } from '@buildbase/sdk';
 import type { Metadata } from 'next';
 import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
@@ -6,16 +7,19 @@ import { GuideLink } from '@/components/guide-link';
 import { PrivacyReminder } from '@/components/privacy-reminder';
 import { TrackOnce } from '@/components/track-outcome';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
+import { addOnOffer, PAGES_FEATURE, priceWords } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
 import { agentsOn, buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
+import { pageStore } from '@/lib/page-store';
+import { type PageCard, sitePagesOn } from '@/lib/site-pages';
 import { readDesign } from '@/lib/design';
 import { previewAddress } from '@/lib/preview-link';
 import { siteAddress } from '@/lib/handle';
 import { appUrl } from '@/lib/site';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
-import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { policiesChanged } from '@/lib/policy-store';
 import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
@@ -29,15 +33,18 @@ import {
   listAddOns,
   SITE_EDIT,
   SITE_PUBLISH,
+  sitePolicies,
 } from '@/lib/sites';
 import { SELLING_MANAGE } from '@/lib/permissions';
 import { stylePresetStore } from '@/lib/style-preset-store';
 import { FreshEditor } from './fresh-editor';
 import { PageEditor } from './page-editor';
+import { PageStrip } from './page-strip';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
   searchParams: Promise<{
+    page?: string | string[];
     block?: string | string[];
     tab?: string | string[];
     made?: string | string[];
@@ -50,8 +57,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * The page editor (#20) for a site's home page, under the Page tab.
- * `?block=<id>` opens with that section open, and `?tab=design` on the
+ * The page editor (#20) for one of a site's pages, under the Page tab: the
+ * one `?page=<id>` names, else the one `?block=` is on, else Home. A site
+ * with several pages, or one that may add them, has them in a strip above
+ * it (#22). `?block=<id>` opens with that section open, and `?tab=design` on the
  * Design tab, as the publish checks' "Fix" links do. `?made=1` is a page
  * a quick copy just made (#1110): it counts as `site_created`, as the
  * Brand tab's `?start=1` does for the form. Publish is a sheet in the editor; the publish screen stays for
@@ -59,17 +68,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
-  const { block, tab, made } = await searchParams;
+  const { page: wanted, block, tab, made } = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, can, paid, memberNames, packs, ownerName, guest } = access;
+  const { site, can, paid, pagesOwned, memberNames, packs, ownerName, guest } =
+    access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
-  const home = (await store.pages(site.id)).find((page) => page.isHome);
+  const pages = await store.pages(site.id);
+  const shownPages = pages.filter((page) => !page.removed);
+  const home = shownPages.find((page) => page.isHome);
   if (!home) notFound();
+  const several = shownPages.length > 1;
+  const blockPage =
+    several && typeof wanted !== 'string' && typeof block === 'string'
+      ? await store.blockPage(block)
+      : wanted;
+  // A page that's gone, or an address typed wrong, opens Home.
+  const open = shownPages.find((page) => page.id === blockPage) ?? home;
+  const canAddPages = sitePagesOn(process.env);
+  const strip = pages.length > 1 || (canAddPages && can(SITE_EDIT));
   // Prices for the locks in Add a section (#196), only for packs the page
   // can still buy; none when what it owns can't be read (fail closed).
+  // Several pages' price too (#6), said before the first one is added.
+  const pagesToBuy = canAddPages && !site.showcaseFor && !pagesOwned;
   const pricesWanted =
-    packs.known && PACKS.some((pack) => !packs.owned.has(pack));
+    pagesToBuy || (packs.known && PACKS.some((pack) => !packs.owned.has(pack)));
   const [
     saved,
     layouts,
@@ -81,19 +104,38 @@ export default async function EditPage({ params, searchParams }: Props) {
     teammates,
     presets,
     preview,
+    livePages,
+    takenPaths,
+    wholeDraft,
   ] = await Promise.all([
-    store.blocks(home.id),
-    store.layouts(home.id),
+    store.blocks(open.id),
+    store.layouts(open.id),
     store.legal(site.id),
     store.theme(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
     store.agentChanges(site.id, site.livePublishedAt),
     pricesWanted ? listAddOns(workspaceId) : null,
     teammatesAtWork(access),
     stylePresetStore(db, { workspaceId }).list(site.id),
     // For Ask an AI agent's third step, only where it shows.
     agentsOn && can(SITE_EDIT) ? store.previewLink(site.id) : null,
+    strip ? pageStore(db, { workspaceId }).live(site.id) : [],
+    strip ? pageStore(db, { workspaceId }).taken(site.id) : null,
+    // What a section sells is checked against every page's, not this one's.
+    several ? store.draft(site.id) : null,
   ]);
+  const live = new Set(livePages.map((page) => page.id));
+  const cards = pages.map(
+    ({ id, title, path, isHome, hidden, removed }): PageCard => ({
+      id,
+      title,
+      path,
+      isHome,
+      hidden,
+      removed,
+      live: site.status === 'live' && live.has(id),
+    })
+  );
   const blocks = withSavedLayouts(saved);
   // Agents' requests on this page that wait on them, or that their own
   // agent asked, drawn above the section each touches (#786).
@@ -112,7 +154,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   const missingFiles = shown.filter((id) => !kept.has(id));
   // The selling checks' context (#192), only for a page that sells or has
   // pack sections: a page of free sections reads and asks nothing more.
-  const page = { pages: [{ blocks }] };
+  const page = wholeDraft ?? { pages: [{ blocks }] };
   const selling = needsSellingCheck(page)
     ? (
         await loadSellingContext({
@@ -147,11 +189,25 @@ export default async function EditPage({ params, searchParams }: Props) {
         <TrackOnce name="site_created" trackKey={`${workspaceId}:created`} />
       ) : null}
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
-        <FreshEditor rendered={crypto.randomUUID()}>
+        {strip ? (
+          <PageStrip
+            workspaceId={workspaceId}
+            address={siteAddress(site.handle)}
+            pages={cards}
+            openId={open.id}
+            taken={[...(takenPaths ?? [])]}
+            canEdit={can(SITE_EDIT)}
+            canAdd={canAddPages}
+            cost={pagesToBuy ? pagesCost(offers, paid) : null}
+          />
+        ) : null}
+        {/* A new editor for each page: nothing of one stays in the next. */}
+        <FreshEditor key={open.id} rendered={crypto.randomUUID()}>
           <PageEditor
             workspaceId={workspaceId}
-            pageId={home.id}
-            frame={home.frame}
+            pageId={open.id}
+            pageQuery={open.isHome ? undefined : open.id}
+            frame={open.frame}
             initialDesign={readDesign(theme)}
             initialPresets={presets}
             initialBlocks={blocks}
@@ -167,7 +223,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             packs={packsShown(packs, offers)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}
-            heading="Edit your page"
+            heading={open.isHome ? 'Edit your page' : `Edit ${open.title}`}
             agent={
               agentsOn && can(SITE_EDIT)
                 ? {
@@ -185,7 +241,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             help={<GuideLink guide="editing" />}
             notice={<PrivacyReminder why={remind} workspaceId={workspaceId} />}
             setup={
-              site.liveVersion === null
+              site.liveVersion === null && open.isHome
                 ? { policies: policyCount(legal, isSafeHref, policies) }
                 : undefined
             }
@@ -199,6 +255,7 @@ export default async function EditPage({ params, searchParams }: Props) {
               status: site.status,
               policies,
               byAgents: agentChanges.length > 0,
+              severalPages: several,
               teammates,
               selling,
             }}
@@ -207,4 +264,11 @@ export default async function EditPage({ params, searchParams }: Props) {
       </main>
     </>
   );
+}
+
+/** What several pages cost, said where a page is added: free to build. */
+function pagesCost(offers: readonly IAddOnOffer[] | null, paid: boolean) {
+  const offer = offers ? addOnOffer(offers, PAGES_FEATURE, { paid }) : null;
+  const price = offer?.purchasable ? priceWords(offer) : null;
+  return `Adding pages is free. Going live with several ${price ? `costs ${price}` : 'takes buying them once'}, when you publish.`;
 }

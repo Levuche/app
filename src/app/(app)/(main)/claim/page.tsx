@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
+import { PressOnce } from '@/components/press-once';
 import { whyNoCheckout } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { requireUser } from '@/lib/buildbase';
@@ -11,7 +12,7 @@ import { finishPaidClaims } from '@/lib/claims';
 import { siteAddress } from '@/lib/handle';
 import { CLAIM_HOLD_MINUTES, showcaseName } from '@/lib/showcase';
 import { claimableShowcase, heldByOther } from '@/lib/showcase-store';
-import { sitePrice } from '@/lib/site-price';
+import { pagesPriceFrom, sitePrice, sitePriceFrom } from '@/lib/site-price';
 import { database } from '@/lib/sites';
 import { claimShowcase } from './actions';
 
@@ -55,11 +56,16 @@ export default async function ClaimPage({ searchParams }: Props) {
   // The fee from Buildbase's public list, as levuche.page's intro reads
   // it; never typed in. Unknown, the step names no amount.
   const price = found
-    ? await sitePrice({
-        BUILDBASE_ORG_ID: buildbase.orgId,
-        BUILDBASE_ENVIRONMENT: buildbase.environment,
-        BUILDBASE_SERVER_URL: buildbase.serverUrl,
-      })
+    ? await sitePrice(
+        {
+          BUILDBASE_ORG_ID: buildbase.orgId,
+          BUILDBASE_ENVIRONMENT: buildbase.environment,
+          BUILDBASE_SERVER_URL: buildbase.serverUrl,
+        },
+        fetch,
+        // Several pages are bought with the site, in one checkout (#6).
+        found.draft.pages.length > 1 ? pagesPriceFrom : sitePriceFrom
+      )
     : null;
   const message =
     done === 'not-bought' ? whyNoCheckout(why) : done ? DONE[done] : null;
@@ -109,9 +115,12 @@ export default async function ClaimPage({ searchParams }: Props) {
           <div className="flex flex-wrap items-center gap-3">
             {heldUntil ? null : (
               <form action={claimShowcase}>
-                <button type="submit" className={buttonClasses('primary')}>
+                <PressOnce
+                  busy="Opening checkout…"
+                  className={buttonClasses('primary')}
+                >
                   Pay and claim
-                </button>
+                </PressOnce>
               </form>
             )}
             {/* Lets the claim go, so Your pages stops opening it. */}

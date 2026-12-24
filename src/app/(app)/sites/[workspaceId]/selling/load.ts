@@ -1,7 +1,6 @@
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
-import { policyStore } from '@/lib/policy-store';
 import { sellerTermsVersions } from '@/lib/selling/decisions';
 import {
   sellerTermsDoc,
@@ -15,7 +14,7 @@ import {
 } from '@/lib/selling/start-selling';
 import { type PageSection, sectionsByItem } from '@/lib/selling/product-rows';
 import { appUrl } from '@/lib/site';
-import { database, type SiteAccess } from '@/lib/sites';
+import { database, type SiteAccess, sitePolicies } from '@/lib/sites';
 import { emailConfig, sendTransactionalEmail } from '@/lib/transactional-email';
 
 /**
@@ -53,7 +52,7 @@ export async function startSellingFor({
   const db = await database();
   const [legal, written] = await Promise.all([
     siteStore(db, { workspaceId }).legal(site.id),
-    policyStore(db, { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
   ]);
   return loadStartSelling({
     db,

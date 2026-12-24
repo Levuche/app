@@ -2,7 +2,11 @@
 // docs/DATABASE.md). Every read and change goes through siteStore, which
 // only ever sees one Buildbase workspace's rows, so one creator can't read
 // or change another's.
-import type { D1Database } from '@cloudflare/workers-types';
+import type {
+  D1Database,
+  D1PreparedStatement,
+  D1Result,
+} from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
 import { sameLook, type ShareWords, type SharingLook } from './sharing.ts';
@@ -11,13 +15,13 @@ import {
   type DraftChange,
   draftChanges,
   liveAsDraft,
-  samePages,
   withoutChanges,
 } from './draft-changes.ts';
 import { draftSaveStore, PART, type Part } from './draft-saves.ts';
 import { KEPT_VERSION_SQL } from './versions-kept.ts';
 import {
-  keptSources,
+  keptSourcesOf,
+  keptSourcesRead,
   type LeftOutPictures,
   unkeptPictures,
 } from './kept-copies.ts';
@@ -143,6 +147,12 @@ export interface Block {
   updatedAt: string;
 }
 
+/** A page and its blocks in reading order, by id (siteStore.blockOrder). */
+export interface BlockOrder {
+  pageId: string;
+  ids: string[];
+}
+
 /** What a conditional block save did (updateBlockIf). */
 export type BlockSave =
   { ok: true; updatedAt: string } | { ok: false; reason: 'gone' | 'changed' };
@@ -157,6 +167,15 @@ export const NEXT_UPDATED_AT = `CASE
   WHEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') > updated_at
   THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
   ELSE strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds') END`;
+
+/** A block's columns, from `blocks b`. */
+const BLOCK_COLUMNS =
+  'b.id, b.type, b.props, b.position, b.updated_at AS updatedAt';
+type BlockRow = Omit<Block, 'props'> & { props: string };
+const toBlock = (row: BlockRow): Block => ({
+  ...row,
+  props: JSON.parse(row.props),
+});
 
 type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
   Record<'isHome' | 'hidden' | 'removed', 0 | 1>;
@@ -211,6 +230,28 @@ export async function sitesByWorkspace(
   for (const { workspaceId, ...row } of results)
     if (!sites.has(workspaceId)) sites.set(workspaceId, toSite(row));
   return sites;
+}
+
+/**
+ * Puts one person's affiliate code on the pages of every workspace they own
+ * (`sites.badge_ref`), or takes it off with null, in one write. Only for
+ * the owner's code, which the caller read from Buildbase, and workspaces it
+ * checked are theirs (src/lib/my-affiliate.ts); showcases never carry one.
+ */
+export async function setBadgeRefs(
+  db: D1Database,
+  workspaceIds: readonly string[],
+  code: string | null
+) {
+  if (workspaceIds.length === 0) return;
+  await db
+    .prepare(
+      `UPDATE sites SET badge_ref = ?2
+       WHERE workspace_id IN (SELECT value FROM json_each(?1))
+         AND showcase_for IS NULL AND badge_ref IS NOT ?2`
+    )
+    .bind(JSON.stringify(workspaceIds), code)
+    .run();
 }
 
 /** The most blocks one page can hold. */
@@ -416,28 +457,57 @@ export async function readDraft(
   db: D1Database,
   siteId: string
 ): Promise<SiteSnapshot | null> {
-  const site = await db
-    .prepare(
-      `SELECT theme, legal, tag_links AS tagLinks,
-       share_picture AS sharePicture, bar_color AS barColor,
-       site_icon AS siteIcon FROM sites WHERE id = ?1`
-    )
-    .bind(siteId)
-    .first<{
-      theme: string;
-      legal: string;
-      tagLinks: 0 | 1;
-      sharePicture: string | null;
-      barColor: string | null;
-      siteIcon: string | null;
-    }>();
-  if (!site) return null;
-  const [pages, blocks, layouts] = await db.batch<Record<string, unknown>>([
+  return draftOf(
+    await db.batch<Record<string, unknown>>(draftReads(db, siteId))
+  );
+}
+
+/** How many sites' drafts go in one trip to the database. */
+const DRAFTS_A_TRIP = 25;
+
+/**
+ * Many sites' drafts, each as readDraft answers it, without a trip to the
+ * database for each. A site that isn't there isn't in the map. Only for
+ * sites the caller checked are the person's to read.
+ */
+export async function readDrafts(
+  db: D1Database,
+  siteIds: readonly string[]
+): Promise<Map<string, SiteSnapshot>> {
+  const drafts = new Map<string, SiteSnapshot>();
+  const trips: string[][] = [];
+  for (let at = 0; at < siteIds.length; at += DRAFTS_A_TRIP)
+    trips.push(siteIds.slice(at, at + DRAFTS_A_TRIP));
+  await Promise.all(
+    trips.map(async (ids) => {
+      const reads = ids.map((id) => draftReads(db, id));
+      const answers = await db.batch<Record<string, unknown>>(reads.flat());
+      let next = 0;
+      for (const [at, id] of ids.entries()) {
+        const draft = draftOf(answers.slice(next, next + reads[at].length));
+        next += reads[at].length;
+        if (draft) drafts.set(id, draft);
+      }
+    })
+  );
+  return drafts;
+}
+
+/** What a draft is made of: the site, its pages, blocks and layouts. */
+function draftReads(db: D1Database, siteId: string) {
+  return [
+    db
+      .prepare(
+        `SELECT theme, legal, tag_links AS tagLinks,
+         share_picture AS sharePicture, bar_color AS barColor,
+         site_icon AS siteIcon FROM sites WHERE id = ?1`
+      )
+      .bind(siteId),
     db
       .prepare(
         `SELECT id, path, title, frame, hidden, share_title AS shareTitle,
          share_description AS shareDescription FROM pages
-         WHERE site_id = ?1 AND removed = 0 ORDER BY position`
+         WHERE site_id = ?1 AND removed = 0 ORDER BY position, created_at`
       )
       .bind(siteId),
     db
@@ -454,7 +524,24 @@ export async function readDraft(
          JOIN pages p ON p.id = l.page_id WHERE p.site_id = ?1`
       )
       .bind(siteId),
-  ]);
+  ];
+}
+
+/** The draft from what draftReads answered, in its order. */
+function draftOf([sites, pages, blocks, layouts]: D1Result<
+  Record<string, unknown>
+>[]): SiteSnapshot | null {
+  const site = sites.results[0] as
+    | {
+        theme: string;
+        legal: string;
+        tagLinks: 0 | 1;
+        sharePicture: string | null;
+        barColor: string | null;
+        siteIcon: string | null;
+      }
+    | undefined;
+  if (!site) return null;
   return {
     theme: JSON.parse(site.theme),
     legal: JSON.parse(site.legal),
@@ -578,6 +665,8 @@ function agentChangesOf(
       ids: pages('order'),
     },
     { where: `(action = 'layout' AND page_id IN ?)`, ids: pages('frame') },
+    // Everything an agent did on a page that's taken off with the discard.
+    { where: 'page_id IN ?', ids: pages('page-added') },
     { where: 'action IN ?', ids: actions },
   ].filter((list) => list.ids.length);
   if (lists.length === 0) return null;
@@ -628,8 +717,9 @@ const SCREENS = ['phone', 'tablet', 'desktop'];
  * The statements that turn the draft `from` into `to`, for one batch behind
  * UNCHANGED: only the parts that differ are written. A section both have
  * is changed in place, so what follows it by id (its style preset, its
- * sale) still does; one only `to` has comes back under its own id. Both
- * must hold the same pages (samePages).
+ * sale) still does; one only `to` has comes back under its own id. A page
+ * only `from` has goes at the next publish (`removed`), and one only `to`
+ * has comes back under its own id with everything on it (#22).
  */
 function draftWrites(
   db: D1Database,
@@ -639,21 +729,44 @@ function draftWrites(
 ) {
   const own = 'page_id IN (SELECT id FROM pages WHERE site_id = ?1)';
   const before = new Map(from.pages.map((page) => [page.id, page]));
-  const statements = to.pages.flatMap((page) => {
-    const was = before.get(page.id);
-    if (!was) return [];
+  const listed = (snapshot: SiteSnapshot) =>
+    snapshot.pages.map((page) => page.id).join();
+  const pageSet = listed(from) !== listed(to);
+  const keepsAddress = to.pages.filter(
+    (page) => before.get(page.id)?.path === page.path
+  );
+  const statements = to.pages.flatMap((page, at) => {
+    const there = before.get(page.id);
+    const was = there ?? { ...page, blocks: [], layouts: {} };
     const old = new Map(
       was.blocks.map((block, position) => [block.id, { block, position }])
     );
     const kept = new Set(page.blocks.map((block) => block.id));
     return [
+      // A page that comes back may still have its row, waiting to go.
+      ...(there
+        ? []
+        : [
+            db
+              .prepare(
+                `INSERT INTO pages (id, site_id, path, title, position)
+                 VALUES (?2, ?1, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE
+                 SET removed = 0, path = excluded.path
+                 WHERE site_id = excluded.site_id`
+              )
+              .bind(siteId, page.id, page.path, page.title, at),
+            db
+              .prepare(`DELETE FROM layouts WHERE page_id = ?2 AND ${own}`)
+              .bind(siteId, page.id),
+          ]),
       db
         .prepare(
           `UPDATE pages SET title = ?3, hidden = ?4, frame = ?5,
-           share_title = ?6, share_description = ?7, updated_at = ${NOW}
+           share_title = ?6, share_description = ?7, path = ?8,
+           updated_at = ${NOW}
            WHERE id = ?2 AND site_id = ?1 AND (title != ?3 OR hidden != ?4
              OR frame != ?5 OR share_title IS NOT ?6
-             OR share_description IS NOT ?7)`
+             OR share_description IS NOT ?7 OR path != ?8)`
         )
         .bind(
           siteId,
@@ -662,9 +775,20 @@ function draftWrites(
           Number(page.hidden),
           page.frame,
           page.shareTitle ?? null,
-          page.shareDescription ?? null
+          page.shareDescription ?? null,
+          page.path
         ),
-      ...(was.blocks.some((block) => !kept.has(block.id))
+      ...(pageSet
+        ? [
+            db
+              .prepare(
+                `UPDATE pages SET position = ?3
+                 WHERE id = ?2 AND site_id = ?1 AND position != ?3`
+              )
+              .bind(siteId, page.id, at),
+          ]
+        : []),
+      ...(!there || was.blocks.some((block) => !kept.has(block.id))
         ? [
             db
               .prepare(
@@ -727,7 +851,39 @@ function draftWrites(
     ];
   });
   const look = to.settings ?? {};
+  const gone = from.pages.filter(
+    (page) => !to.pages.some((one) => one.id === page.id)
+  );
   return [
+    ...(gone.length
+      ? [
+          db
+            .prepare(
+              `UPDATE pages SET removed = 1, updated_at = ${NOW}
+               WHERE site_id = ?1 AND is_home = 0
+               AND id IN (SELECT value FROM json_each(?2))`
+            )
+            .bind(siteId, JSON.stringify(gone.map((page) => page.id))),
+        ]
+      : []),
+    // Addresses are unique at every step, so pages that swap theirs, or
+    // take one from a page that goes, give them up before any is written.
+    ...(keepsAddress.length < to.pages.length
+      ? [
+          db
+            .prepare(
+              `UPDATE pages SET path = '~' || id
+               WHERE site_id = ?1 AND is_home = 0
+               AND id NOT IN (SELECT value FROM json_each(?2))
+               AND (removed = 0 OR path IN (SELECT value FROM json_each(?3)))`
+            )
+            .bind(
+              siteId,
+              JSON.stringify(keepsAddress.map((page) => page.id)),
+              JSON.stringify(to.pages.map((page) => page.path))
+            ),
+        ]
+      : []),
     ...statements,
     db
       .prepare(
@@ -757,6 +913,38 @@ export function siteStore(
       .bind(workspaceId, siteId)
       .first<SiteRow>();
     return row ? toSite(row) : null;
+  };
+  /** The statements that number a page's blocks 0, 1, 2… as in `ids`. */
+  const inOrder = (pageId: string, ids: string[]) =>
+    ids.map((id, position) =>
+      db
+        .prepare(
+          `UPDATE blocks SET position = ?4 WHERE id = ?3 AND page_id = ?2
+           AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})
+           AND position != ?4`
+        )
+        .bind(workspaceId, pageId, id, position)
+    );
+  /**
+   * The site beside its draft, and what `more` reads, all as they are at one
+   * moment and in one trip to the database: nobody's save lands between
+   * them. Null when the site isn't this workspace's.
+   */
+  const withDraft = async (
+    siteId: string,
+    more: readonly D1PreparedStatement[] = []
+  ) => {
+    const [row, ...answers] = await db.batch<Record<string, unknown>>([
+      db.prepare(`${SITES} AND s.id = ?2`).bind(workspaceId, siteId),
+      ...more,
+      ...draftReads(db, siteId),
+    ]);
+    if (!row.results[0]) return null;
+    return {
+      site: toSite(row.results[0] as unknown as SiteRow),
+      more: answers.slice(0, more.length),
+      draft: draftOf(answers.slice(more.length)),
+    };
   };
 
   return {
@@ -980,7 +1168,7 @@ export function siteStore(
              removed, frame, share_title AS shareTitle,
              share_description AS shareDescription
              FROM pages WHERE ${OWN_SITE} AND site_id = ?2
-             ORDER BY position`
+             ORDER BY position, created_at`
           )
           .bind(workspaceId, siteId)
           .all<PageRow>()
@@ -996,15 +1184,46 @@ export function siteStore(
       (
         await db
           .prepare(
-            `SELECT b.id, b.type, b.props, b.position,
-             b.updated_at AS updatedAt FROM blocks b
+            `SELECT ${BLOCK_COLUMNS} FROM blocks b
              JOIN pages p ON p.id = b.page_id
              WHERE b.page_id = ?2 AND p.${OWN_SITE}
              ORDER BY b.position, b.created_at`
           )
           .bind(workspaceId, pageId)
-          .all<Omit<Block, 'props'> & { props: string }>()
-      ).results.map((row) => ({ ...row, props: JSON.parse(row.props) })),
+          .all<BlockRow>()
+      ).results.map(toBlock),
+
+    /** One block as saved; null when it isn't this workspace's. */
+    async block(blockId: string): Promise<Block | null> {
+      const row = await db
+        .prepare(
+          `SELECT ${BLOCK_COLUMNS} FROM blocks b
+           JOIN pages p ON p.id = b.page_id
+           WHERE b.id = ?2 AND p.${OWN_SITE}`
+        )
+        .bind(workspaceId, blockId)
+        .first<BlockRow>();
+      return row ? toBlock(row) : null;
+    },
+
+    /**
+     * The page a block is on and that page's blocks in reading order, by
+     * id; null when the block isn't this workspace's.
+     */
+    async blockOrder(blockId: string): Promise<BlockOrder | null> {
+      const { results } = await db
+        .prepare(
+          `SELECT b.id, b.page_id AS pageId FROM blocks b
+           JOIN pages p ON p.id = b.page_id
+           WHERE b.page_id = (SELECT page_id FROM blocks WHERE id = ?2)
+           AND p.${OWN_SITE} ORDER BY b.position, b.created_at`
+        )
+        .bind(workspaceId, blockId)
+        .all<{ id: string; pageId: string }>();
+      return results.length
+        ? { pageId: results[0].pageId, ids: results.map((row) => row.id) }
+        : null;
+    },
 
     /** The page a block is on, when the block is this workspace's. */
     async blockPage(blockId: string) {
@@ -1024,12 +1243,14 @@ export function siteStore(
      * reading order (from 0; clamped to the page), all in one batch (#1184):
      * the section is saved filled in and in its place, or not at all. Null
      * when the page isn't this workspace's or already holds MAX_BLOCKS.
+     * `note` goes right after the section in the same batch (savePart).
      */
     async addBlock(
       pageId: string,
       type: string,
       props: Record<string, unknown>,
-      at?: number
+      at?: number,
+      note?: D1PreparedStatement
     ): Promise<Block | null> {
       const id = crypto.randomUUID();
       const insert = db
@@ -1041,29 +1262,32 @@ export function siteStore(
            AND (SELECT count(*) FROM blocks WHERE page_id = p.id) < ?6`
         )
         .bind(workspaceId, pageId, id, type, JSON.stringify(props), MAX_BLOCKS);
-      if (at === undefined || !Number.isFinite(at)) {
-        const { meta } = await insert.run();
-        if (meta.changes === 0) return null;
-      } else {
-        const ids = (await this.blocks(pageId)).map((b) => b.id);
+      const ids: string[] = [];
+      if (at !== undefined && Number.isFinite(at)) {
+        ids.push(...(await this.blocks(pageId)).map((b) => b.id));
         ids.splice(Math.max(0, Math.min(ids.length, Math.trunc(at))), 0, id);
-        // Numbers the page around the new block only if it went in.
-        const [added] = await db.batch([
-          insert,
-          ...ids.map((one, position) =>
-            db
-              .prepare(
-                `UPDATE blocks SET position = ?4 WHERE id = ?3 AND page_id = ?2
-                 AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})
-                 AND position != ?4
-                 AND EXISTS (SELECT 1 FROM blocks WHERE id = ?5)`
-              )
-              .bind(workspaceId, pageId, one, position, id)
-          ),
-        ]);
-        if (added.meta.changes === 0) return null;
       }
-      return (await this.blocks(pageId)).find((b) => b.id === id) ?? null;
+      const answers = await db.batch<BlockRow>([
+        insert,
+        ...(note ? [note] : []),
+        // Numbers the page around the new block only if it went in.
+        ...ids.map((one, position) =>
+          db
+            .prepare(
+              `UPDATE blocks SET position = ?4 WHERE id = ?3 AND page_id = ?2
+               AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})
+               AND position != ?4
+               AND EXISTS (SELECT 1 FROM blocks WHERE id = ?5)`
+            )
+            .bind(workspaceId, pageId, one, position, id)
+        ),
+        // The block as it was saved, or nothing when it didn't go in.
+        db
+          .prepare(`SELECT ${BLOCK_COLUMNS} FROM blocks b WHERE b.id = ?1`)
+          .bind(id),
+      ]);
+      const row = answers.at(-1)?.results[0];
+      return row ? toBlock(row) : null;
     },
 
     /**
@@ -1119,22 +1343,27 @@ export function siteStore(
      * Replaces a block's settings only if it was last saved at `savedAt`,
      * the time the one saving last saw (Block.updatedAt). Otherwise says
      * whether the block is gone or was changed elsewhere meanwhile, and
-     * changes nothing.
+     * changes nothing. `note` goes right after it in the same batch
+     * (savePart).
      */
     async updateBlockIf(
       blockId: string,
       props: Record<string, unknown>,
-      savedAt: string
+      savedAt: string,
+      note?: D1PreparedStatement
     ): Promise<BlockSave> {
-      const row = await db
+      const save = db
         .prepare(
           `UPDATE blocks SET props = ?3, updated_at = ${NEXT_UPDATED_AT}
            WHERE id = ?2 AND updated_at = ?4 AND page_id IN
              (SELECT id FROM pages WHERE ${OWN_SITE})
            RETURNING updated_at AS updatedAt`
         )
-        .bind(workspaceId, blockId, JSON.stringify(props), savedAt)
-        .first<{ updatedAt: string }>();
+        .bind(workspaceId, blockId, JSON.stringify(props), savedAt);
+      const [saved] = await db.batch<{ updatedAt: string }>(
+        note ? [save, note] : [save]
+      );
+      const row = saved.results[0];
       if (row) return { ok: true, updatedAt: row.updatedAt };
       return {
         ok: false,
@@ -1142,51 +1371,53 @@ export function siteStore(
       };
     },
 
-    /** Takes a block off its page. False when it isn't this workspace's. */
-    async removeBlock(blockId: string) {
-      const pageId = await this.blockPage(blockId);
-      if (!pageId) return false;
-      await db
-        .prepare('DELETE FROM blocks WHERE id = ?1 AND page_id = ?2')
-        .bind(blockId, pageId)
-        .run();
-      await this.orderBlocks(
-        pageId,
-        (await this.blocks(pageId)).map((b) => b.id)
-      );
-      return true;
+    /**
+     * Takes a block off its page. False when it isn't this workspace's.
+     * `note` goes right after it in the same batch (savePart).
+     */
+    async removeBlock(blockId: string, note?: D1PreparedStatement) {
+      const order = await this.blockOrder(blockId);
+      if (!order) return false;
+      const [removed] = await db.batch([
+        db
+          .prepare(
+            `DELETE FROM blocks WHERE id = ?2 AND page_id IN
+               (SELECT id FROM pages WHERE ${OWN_SITE})`
+          )
+          .bind(workspaceId, blockId),
+        ...(note ? [note] : []),
+        ...inOrder(
+          order.pageId,
+          order.ids.filter((id) => id !== blockId)
+        ),
+      ]);
+      return removed.meta.changes > 0;
     },
 
     /**
      * Moves a block to `to` in its page's reading order (from 0; clamped to
-     * the page). False when it isn't this workspace's.
+     * the page). False when it isn't this workspace's. `order` is
+     * blockOrder's answer, when the caller has it; `note` goes in the same
+     * batch (savePart).
      */
-    async moveBlock(blockId: string, to: number) {
-      const pageId = await this.blockPage(blockId);
-      if (!pageId) return false;
-      const ids = (await this.blocks(pageId))
-        .map((b) => b.id)
-        .filter((id) => id !== blockId);
+    async moveBlock(
+      blockId: string,
+      to: number,
+      { order, note }: { order?: BlockOrder; note?: D1PreparedStatement } = {}
+    ) {
+      const page = order ?? (await this.blockOrder(blockId));
+      if (!page) return false;
+      const ids = page.ids.filter((id) => id !== blockId);
       const at = Math.max(0, Math.min(ids.length, Math.trunc(to)));
       ids.splice(at, 0, blockId);
-      await this.orderBlocks(pageId, ids);
+      await db.batch([...inOrder(page.pageId, ids), ...(note ? [note] : [])]);
       return true;
     },
 
     /** Numbers a page's blocks 0, 1, 2… in the order of `ids`. */
     async orderBlocks(pageId: string, ids: string[]) {
       if (ids.length === 0) return;
-      await db.batch(
-        ids.map((id, position) =>
-          db
-            .prepare(
-              `UPDATE blocks SET position = ?4 WHERE id = ?3 AND page_id = ?2
-               AND page_id IN (SELECT id FROM pages WHERE ${OWN_SITE})
-               AND position != ?4`
-            )
-            .bind(workspaceId, pageId, id, position)
-        )
-      );
+      await db.batch(inOrder(pageId, ids));
     },
 
     /**
@@ -1277,7 +1508,7 @@ export function siteStore(
 
     /** The site's draft as it would be published; null for another's site. */
     async draft(siteId: string) {
-      return (await get(siteId)) ? readDraft(db, siteId) : null;
+      return (await withDraft(siteId))?.draft ?? null;
     },
 
     /**
@@ -1315,22 +1546,23 @@ export function siteStore(
       pictures?: (snapshot: SiteSnapshot) => SiteSnapshot
     ): Promise<number | null> {
       for (let attempt = 0; attempt < 3; attempt++) {
-        const site = await get(siteId);
-        if (!site || !['unpublished', 'live', 'offline'].includes(site.status))
+        const read = await withDraft(siteId, [
+          db
+            .prepare(
+              'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'
+            )
+            .bind(siteId),
+        ]);
+        if (
+          !read ||
+          !['unpublished', 'live', 'offline'].includes(read.site.status)
+        )
           return null;
         // A showcase (#565) is never public before it's claimed.
-        if (site.showcaseFor) return null;
-        const draft = await readDraft(db, siteId);
-        if (!draft) return null;
-        const covered = withCovers(draft, covers);
+        if (read.site.showcaseFor || !read.draft) return null;
+        const covered = withCovers(read.draft, covers);
         const snapshot = pictures ? pictures(covered) : covered;
-        const row = await db
-          .prepare(
-            'SELECT coalesce(max(number), 0) + 1 AS next FROM versions WHERE site_id = ?1'
-          )
-          .bind(siteId)
-          .first<{ next: number }>();
-        const number = row?.next ?? 1;
+        const number = Number(read.more[0].results[0]?.next ?? 1);
         try {
           const [inserted] = await db.batch([
             db
@@ -1349,6 +1581,15 @@ export function siteStore(
                 publishedBy,
                 UI_VERSION
               ),
+            // Pages taken off the site go with this publish (#22), before
+            // the draft's time is set below.
+            db
+              .prepare(
+                `DELETE FROM pages WHERE site_id = ?2 AND removed = 1
+                 AND ${OWN_SITE}
+                 AND EXISTS (SELECT 1 FROM versions WHERE site_id = ?2 AND number = ?3)`
+              )
+              .bind(workspaceId, siteId, number),
             db
               .prepare(
                 `UPDATE sites SET live_version = ?3,
@@ -1394,6 +1635,25 @@ export function siteStore(
                 number,
                 JSON.stringify(confirmationIds)
               ),
+            // Where each page went out, so its old addresses go on (#22).
+            ...(snapshot.pages.length > 1
+              ? [
+                  db
+                    .prepare(
+                      `INSERT INTO page_addresses (site_id, path, page_id)
+                       SELECT ?2, json_extract(p.value, '$.path'),
+                         json_extract(p.value, '$.id')
+                       FROM versions v, json_each(v.snapshot, '$.pages') p
+                       WHERE v.site_id = ?2 AND v.number = ?3
+                       AND v.site_id IN (SELECT id FROM sites
+                         WHERE workspace_id = ?1)
+                       AND json_extract(p.value, '$.path') != ''
+                       ON CONFLICT (site_id, path)
+                       DO UPDATE SET page_id = excluded.page_id`
+                    )
+                    .bind(workspaceId, siteId, number),
+                ]
+              : []),
           ]);
           return inserted.meta.changes > 0 ? number : null;
         } catch (error) {
@@ -1635,14 +1895,12 @@ export function siteStore(
     /**
      * The site's draft beside the live version as the draft would hold it
      * (liveAsDraft), and each part of the draft that differs from it. Null
-     * when nothing is live, the site isn't this workspace's, or the two
-     * don't hold the same pages, so one can't be written over the other.
+     * when nothing is live or the site isn't this workspace's.
      */
     async sinceLive(siteId: string) {
-      const site = await get(siteId);
-      if (!site || site.status === 'deleted' || site.liveVersion === null)
-        return null;
-      const [version, covers] = await db.batch<Record<string, unknown>>([
+      // One moment's read: what's discarded is told by the site's changed
+      // time, so that time has to be this draft's.
+      const read = await withDraft(siteId, [
         db
           .prepare(
             `SELECT v.snapshot FROM versions v JOIN sites s
@@ -1655,20 +1913,22 @@ export function siteStore(
             'SELECT file_id AS file FROM video_covers WHERE site_id = ?1'
           )
           .bind(siteId),
+        keptSourcesRead(db, siteId),
       ]);
-      const snapshot = (version.results[0] as { snapshot: string } | undefined)
-        ?.snapshot;
-      const draft = await readDraft(db, siteId);
+      if (!read) return null;
+      const { site, draft } = read;
+      if (site.status === 'deleted' || site.liveVersion === null) return null;
+      const [version, covers, kept] = read.more;
+      const snapshot = version.results[0]?.snapshot as string | undefined;
       if (!snapshot || !draft) return null;
       const live = liveAsDraft(
         unkeptPictures(
           JSON.parse(snapshot) as SiteSnapshot,
-          await keptSources(db, siteId)
+          keptSourcesOf(kept.results as { source: string; file: string }[])
         ),
         draft,
         new Set(covers.results.map((row) => String(row.file)))
       );
-      if (!samePages(draft, live)) return null;
       return { site, draft, live, changes: draftChanges(draft, live) };
     },
 
@@ -1851,7 +2111,6 @@ export function siteStore(
       const draft = kept ? await readDraft(db, siteId) : null;
       if (!kept || !draft) return null;
       const back = JSON.parse(kept.snapshot) as SiteSnapshot;
-      if (!samePages(draft, back)) return null;
       return {
         by: kept.by,
         agent: kept.agent ?? null,
@@ -1887,7 +2146,6 @@ export function siteStore(
       if (draft.legal?.contact === undefined) delete legal.contact;
       else legal.contact = draft.legal.contact;
       const target = { ...back, legal };
-      if (!samePages(draft, target)) return { ok: false, reason: 'gone' };
       const changes = draftChanges(target, draft);
       try {
         await db.batch([
@@ -2174,23 +2432,24 @@ export function siteStore(
       replacing?: string
     ): Promise<boolean | 'changed'> {
       const json = JSON.stringify(theme);
-      await db
-        .prepare(
-          `UPDATE sites SET theme = ?3,
+      const [, stored] = await db.batch<{ theme: string }>([
+        db
+          .prepare(
+            `UPDATE sites SET theme = ?3,
            draft_changed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
            AND theme != ?3 AND (?4 IS NULL OR theme = ?4)`
-        )
-        .bind(workspaceId, siteId, json, replacing ?? null)
-        .run();
-      const row = await db
-        .prepare(
-          `SELECT theme FROM sites
+          )
+          .bind(workspaceId, siteId, json, replacing ?? null),
+        db
+          .prepare(
+            `SELECT theme FROM sites
            WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
-        )
-        .bind(workspaceId, siteId)
-        .first<{ theme: string }>();
+          )
+          .bind(workspaceId, siteId),
+      ]);
+      const row = stored.results[0];
       if (!row) return false;
       return replacing === undefined || row.theme === json || 'changed';
     },
@@ -2380,25 +2639,6 @@ export function siteStore(
     },
 
     /**
-     * Puts the workspace owner's affiliate code on every page of this
-     * workspace (`sites.badge_ref`), or takes it off with null, so the live
-     * badge and "Made with Levuche" carry it at once. Only for the owner's
-     * code, which the caller read from Buildbase and checked is the
-     * workspace's owner (src/lib/my-affiliate.ts); showcases never carry
-     * one.
-     */
-    async setBadgeRef(code: string | null) {
-      await db
-        .prepare(
-          `UPDATE sites SET badge_ref = ?2
-           WHERE workspace_id = ?1 AND showcase_for IS NULL
-           AND badge_ref IS NOT ?2`
-        )
-        .bind(workspaceId, code)
-        .run();
-    },
-
-    /**
      * Gives a page just made, or just claimed, the code D1 keeps for its
      * owner (`affiliate_codes`), or none. The caller passes the workspace
      * owner's own user id: the person who made the workspace.
@@ -2493,58 +2733,61 @@ export function siteStore(
       items: { i: string; x: number; y: number; w: number; h: number }[] | null,
       replacing?: string | null
     ): Promise<boolean | 'changed'> {
-      const page = await db
-        .prepare(`SELECT id FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
-        .bind(workspaceId, pageId)
-        .first<{ id: string }>();
-      if (!page) return false;
-      if (replacing !== undefined) {
-        const json = items && JSON.stringify(items);
-        if (json === null)
-          await db
-            .prepare(
-              `DELETE FROM layouts WHERE page_id = ?1 AND screen = ?2
-               AND items IS ?3`
-            )
-            .bind(pageId, screen, replacing)
-            .run();
-        else if (replacing === null)
-          await db
-            .prepare(
-              `INSERT INTO layouts (page_id, screen, items) VALUES (?1, ?2, ?3)
-               ON CONFLICT (page_id, screen) DO NOTHING`
-            )
-            .bind(pageId, screen, json)
-            .run();
-        else
-          await db
-            .prepare(
-              `UPDATE layouts SET items = ?3,
-               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-               WHERE page_id = ?1 AND screen = ?2 AND items = ?4`
-            )
-            .bind(pageId, screen, json, replacing)
-            .run();
-        // Saved when the arrangement is now the one asked for.
-        return (await this.savedLayout(pageId, screen)) === json || 'changed';
-      }
-      if (items === null) {
-        await db
-          .prepare('DELETE FROM layouts WHERE page_id = ?1 AND screen = ?2')
-          .bind(pageId, screen)
-          .run();
-        return true;
-      }
-      await db
+      const json = items && JSON.stringify(items);
+      const own = `SELECT id FROM pages WHERE id = ?2 AND ${OWN_SITE}`;
+      const row = db
         .prepare(
-          `INSERT INTO layouts (page_id, screen, items) VALUES (?1, ?2, ?3)
-           ON CONFLICT (page_id, screen) DO UPDATE SET items = excluded.items,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-           WHERE items != excluded.items`
+          `SELECT p.id, l.items FROM pages p
+           LEFT JOIN layouts l ON l.page_id = p.id AND l.screen = ?3
+           WHERE p.id IN (${own})`
         )
-        .bind(pageId, screen, JSON.stringify(items))
-        .run();
-      return true;
+        .bind(workspaceId, pageId, screen);
+      const write =
+        json === null
+          ? db
+              .prepare(
+                `DELETE FROM layouts WHERE page_id IN (${own}) AND screen = ?3
+                 AND (?4 = 0 OR items IS ?5)`
+              )
+              .bind(
+                workspaceId,
+                pageId,
+                screen,
+                replacing === undefined ? 0 : 1,
+                replacing ?? null
+              )
+          : replacing === undefined
+            ? db
+                .prepare(
+                  `INSERT INTO layouts (page_id, screen, items)
+                   SELECT id, ?3, ?4 FROM pages WHERE id IN (${own})
+                   ON CONFLICT (page_id, screen) DO UPDATE SET
+                   items = excluded.items,
+                   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                   WHERE items != excluded.items`
+                )
+                .bind(workspaceId, pageId, screen, json)
+            : replacing === null
+              ? db
+                  .prepare(
+                    `INSERT INTO layouts (page_id, screen, items)
+                     SELECT id, ?3, ?4 FROM pages WHERE id IN (${own})
+                     ON CONFLICT (page_id, screen) DO NOTHING`
+                  )
+                  .bind(workspaceId, pageId, screen, json)
+              : db
+                  .prepare(
+                    `UPDATE layouts SET items = ?4,
+                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                     WHERE page_id IN (${own}) AND screen = ?3
+                     AND items = ?5`
+                  )
+                  .bind(workspaceId, pageId, screen, json, replacing);
+      // What's kept afterwards, read in the same trip, says how it went.
+      const [, kept] = await db.batch<{ items: string | null }>([write, row]);
+      if (kept.results.length === 0) return false;
+      if (replacing === undefined) return true;
+      return kept.results[0].items === json || 'changed';
     },
 
     /**
@@ -2558,18 +2801,19 @@ export function siteStore(
       frame: PageFrame,
       seen: PageFrame
     ): Promise<boolean | 'changed'> {
-      await db
-        .prepare(
-          `UPDATE pages SET frame = ?3,
+      const [, stored] = await db.batch<{ frame: PageFrame }>([
+        db
+          .prepare(
+            `UPDATE pages SET frame = ?3,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?2 AND ${OWN_SITE} AND frame = ?4 AND frame != ?3`
-        )
-        .bind(workspaceId, pageId, frame, seen)
-        .run();
-      const row = await db
-        .prepare(`SELECT frame FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
-        .bind(workspaceId, pageId)
-        .first<{ frame: PageFrame }>();
+          )
+          .bind(workspaceId, pageId, frame, seen),
+        db
+          .prepare(`SELECT frame FROM pages WHERE id = ?2 AND ${OWN_SITE}`)
+          .bind(workspaceId, pageId),
+      ]);
+      const row = stored.results[0];
       if (!row) return false;
       return row.frame === frame || 'changed';
     },

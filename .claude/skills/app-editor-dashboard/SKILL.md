@@ -133,11 +133,36 @@ It draws the example's own links and buttons, so never put it inside a
 link or button: it sits beside one whose `after:absolute after:inset-0`
 covers the card, and tests find cards with `getByRole`, which skips it.
 
+**Heavy parts load when they're needed.** `onDemand`
+(`src/components/on-demand.tsx`) draws a waiting state until a part's code
+has come, draws it at once when `load()` fetched it ahead, and says so in
+its own place when the download fails, so nothing typed around it is lost.
+On it: the rich text editor (`RichText` in `settings/long-text.tsx`, 141 KB
+zipped; an open section loads it once the browser is idle), an idea's sheet
+on the overview (`idea-sheet.tsx`; `idea-cards.tsx` gets only names, picked
+on the server) and `ExampleThumb`'s drawing (`example-drawing.tsx`). Import
+those files only through it: `src/lib/browser-code.test.ts` walks what each
+screen imports and fails on a plain import, and on browser code that
+reaches `lib/files.ts` (ask `isFileId` from `lib/file-id.ts`). Not worth
+splitting when measured (Dec 2026): the arrange board, Ask an AI agent, the
+font picker and the Design tab, 3 to 11 KB zipped each. To see a screen's
+size, run `npm run e2e:build` and add up its `entryJSFiles` in
+`.next/server/app/**/page_client-reference-manifest.js`.
+
 - `src/app/layout.tsx`: ThemeProvider (`data-lv`), BuildbaseProvider,
   `@buildbase/sdk/css` then `globals.css`; body `bg-lv-canvas text-lv-text`.
 - The logo everywhere (headers, `PageShell`, `/like`, levuche.page's own
   screens) is `components/levuche-logo.tsx`, never the word typed alone
   (`levuche-brand`).
+- Loading: from 300 ms after a link with `<LinkPending />` is pressed, the
+  shell shows a grey outline (`components/screen-area.tsx`,
+  `[data-screen-loading]`) in place of the old screen, until the new one is
+  ready; `src/lib/opening.ts` carries it from the link to the shell. Don't
+  add a `loading.tsx` or a `<Suspense>` around a whole screen for this: it
+  also cuts the first screen of a visit in two parts, React drew that one
+  twice for a moment and lost a press made in it, and a `notFound()` or
+  `redirect()` below it is no longer a real 404 or 307. A new link to a
+  screen that takes a while gets a `<LinkPending />` inside.
 - The app shell (app#839, `components/app-shell/`): `(app)/layout.tsx`
   holds the help panel only; `(app)/(main)/layout.tsx` (Your pages, Make
   a page, AI agents, Affiliate program, the team's screens) and
@@ -167,6 +192,12 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   `src/app/layout.tsx`. `web-manifest.test.ts` checks every listed icon is
   there at its size; `e2e/app.spec.ts` reads it signed out. No service
   worker: the app doesn't work offline and says nothing that suggests it.
+- The sign-in screen's line under its heading is `SIGN_IN_LEAD` in
+  `src/lib/sign-in-words.ts` (#691): building is free and paying comes at
+  publish. It names no price, since a page's price is set in Buildbase.
+  The home page as Markdown (`agent-discovery.ts`) writes the same words
+  out, because `next.config.ts` loads that file and it imports nothing of
+  the app's; `agent-discovery.test.ts` fails if the two differ.
 - The sign-in screen's button (`sign-in.tsx`) is **never off** while the
   browser asks Buildbase about a session (#690: it sat dead for seconds):
   a press then is kept (`pending` ref) and signing in starts once the
@@ -218,7 +249,8 @@ covers the card, and tests find cards with `getByRole`, which skips it.
   there is a page to switch to: before the list loads only an open page
   says so, after it the list does. It used to show "Your pages" for a
   moment and then go, and the side menu moved up (#688). Don't return
-  null there again. Tests run in parallel and in any order, so a
+  null there again. On a page it names that page from the server at once
+  (`openPageName`), and Buildbase's name takes over when its list has one. Tests run in parallel and in any order, so a
   test that needs the switcher makes its own creator and page
   (`newCreator()`, then `/new`), never counting on `e2e-staff` having one
   from another test (the side-menu fold test failed this way in Dec 2026).
@@ -406,6 +438,9 @@ group. Plain text fields and long text type with `dir="auto"` (links,
 addresses and numbers don't), the rich text editor sets Tiptap's
 `textDirection: 'auto'`, and the live page's `<html>` gets `dir="rtl"`
 from `pageDirection` for a right-to-left language.
+The rich text editor calls Tiptap's `setEditable(…, false)`: without the
+`false` Tiptap fires `onUpdate`, and only opening a section saved it and
+marked the draft changed.
 
 Dialogs and toasts (app#841): `Dialog` is `Sheet`, 420 px in the middle
 (`wide` for 560), a bottom sheet on a phone; `side` is the 400 px sheet.
@@ -815,9 +850,16 @@ Answers three things and nothing else: is my page up, what do I do next,
 what's my link, and (once a version has been live) how is it doing: the
 **Last 7 days** card (`stats-summary.tsx`, `[data-stats-summary]`, #461)
 under "Your link" with views, link clicks, click rate, the top channel and
-the link pressed most, and "See all stats" to `/stats?range=7`. It reads
-`siteStats(site.id, 7)` in Home's `Promise.all` with `.catch(() => null)`,
-so Home still draws when stats can't be read.
+the link pressed most, and "See all stats" to `/stats?range=7`. The card
+reads its own stats (`siteStats(siteId, 7, [three lists])`, so 4 questions
+to Cloudflare and not the Stats tab's 12) inside a `<Suspense>`: the rest of
+Home never waits for them, and `StatsWaiting` holds its place. When they
+can't be read, or take over 8 seconds, it says so.
+
+Everything else Home shows is asked for in one `Promise.all`: a read that
+waits for another adds about a quarter of a second for everyone. Add a new
+one there, not as an `await` of its own, and one only some pages need as a
+condition inside it.
 
 - Top: `h1` site name, status badge (`data-status`, label only: "Live",
   "Not live yet", "Taken down", "Paused by Levuche"; `src/lib/site-status.ts`),
@@ -853,9 +895,17 @@ so Home still draws when stats can't be read.
   the first section after the header), not the profile, and counts as done
   only when something is typed in (`filled` looks inside lists and groups,
   so a link added and left empty doesn't count).
-- A Link that opens a slow screen (the shell's places, first steps) holds
+- A Link that opens a slow screen (the shell's places, first steps, a page
+  in Your pages) holds
   `<LinkPending />` (`src/components/link-pending.tsx`, Next's
   `useLinkStatus`), a spinner while the next screen loads.
+- **A button that sends a server action is `PressOnce`**
+  (`src/components/press-once.tsx`; `TrackedSubmit` and `BuyButton` are the
+  same with an event), never a plain `<button type="submit">`: it says
+  `busy` ("Deleting…") at once and holds until the answer, so a slow answer
+  never looks like a press that did nothing and a second press sends
+  nothing. In a form with `useActionState`, hold it on that `pending`.
+  `src/lib/press-once.test.ts` fails on a plain one.
 - Selling notices (#351, `selling-notices.tsx`), after `BillingHoldNotice`,
   owner and admins only (`allows('seeSales')`; money notices, docs/ROLES.md):
   `section[data-selling-notice="dispute"]` "A buyer disputed an order"
@@ -1062,6 +1112,16 @@ the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Several pages** (#22): `edit/page.tsx` picks the page (`?page=`, else the
+  `?block=` section's, else Home) and draws `PageStrip` above the editor when
+  the site has several or may add them (`sitePagesOn`, the deploy's
+  `SITE_PAGES`). `FreshEditor` is keyed by the page's id, so nothing of one
+  page stays in the next. The strip's changes are `edit/page-actions.ts`
+  (`siteAction('edit', …)` and `savePart` with `PART.page` or `PART.pages`),
+  then `router.refresh()`. With several pages the Publish sheet only sends
+  people to the publish screen: the sheet checks the page that's open, the
+  screen checks them all. A link into the editor for something that isn't a
+  section needs `?page=<id>`.
 - **Ask an AI agent** (user's ask, 17 Dec 2026): `edit/ask-agent.tsx` in
   the editor's bar, before Publish (`[data-ask-agent-open]`, an icon with a
   Tip under md, words from md up). A `side` Sheet (`#ask-agent`) of four
@@ -1529,6 +1589,24 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     below", settings "Edit", delete "Remove", which removes at once).
     Read-only users get `<PreviewMode>` and no frame handlers. The editor
     owns the block list; blocks never draw their own editor buttons.
+  - **Typing never waits for the page.** The preview is `EditorPreview`
+    (`edit/editor-preview.tsx`), which draws the sections and the look from
+    React's deferred copy: the key shows in its box, the page follows in
+    the background. `blocksToDraw` (`lib/preview-blocks.ts`) says what
+    can't wait: a section added, removed, copied or moved (the frame gives
+    the keyboard back a frame later), and words typed on the page itself.
+    So what the preview draws may be a moment old: a handler inside it only
+    says which section and calls the editor through `actions`
+    (`previewActions`), never with a `Block` it closed over, or a press
+    right after typing would save old words. Every prop but `blocks` must
+    stay the same object between keys (`useMemo`, `useCallback`).
+  - Nothing folded or closed is drawn until it's opened: `WhileOpen`
+    (`src/components/while-open.tsx`) round list items, groups and the font
+    picker's lists; closed again, it keeps what was typed and isn't drawn
+    again. Wrap any new fold or sheet in the panel in it. The section list
+    in Add a section is mounted at its first opening. The Design tab's
+    folds stay drawn on purpose: a search in the page opens the one with
+    the match.
 - Sheets: `Sheet` (`src/components/sheet.tsx`), a native modal `<dialog>`
   (`showModal()` on a ref), bottom sheet on a phone, centred above `sm`
   at 420 px (see Shared controls for dialogs and toasts),
@@ -1541,6 +1619,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   sheet's bottom button "partially obscured" whenever the page behind is
   scrolled part way (it showed when Publish grew taller, with Before and
   after).
+  A sheet that holds one of Buildbase's forms (`ItemEditor`) is a
+  `FormSheet` (`src/components/form-sheet.tsx`), never a modal one: the SDK
+  draws its lists and dialogs in `#saas-os-portal` at the end of the page,
+  which a modal dialog covers and makes inert. FormSheet isn't modal, makes
+  the rest of the page inert itself, and globals.css puts that element over
+  it.
   - "Add a section" (`#add-section`) is a **sidebar** (owner, 1 Dec 2026:
     room for more sections, and later a small preview of each): `Sheet`
     with `side`, from `sm` up the whole height at the left (`sm:w-[25rem]`),
@@ -1595,13 +1679,19 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
     `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
     out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: the 11 that need fetched data (live data, ui `LiveProps`,
-    which the app doesn't fetch yet), Top picks (ui's `selling` group, so
-    Publish would run the selling checks on it). Discount code, Tile
+    Left locked: the 9 that need fetched data (live data, ui `LiveProps`,
+    which the app doesn't fetch yet, #253). Top picks, Events and Locked
+    link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
+    sells nothing, so `sellingSections` skips a section in that group that
+    `isEditorBlock` offers; Events' `data` is typed by the creator, and
+    `ASKED_HERE` (blocks.ts) makes it needed; a Locked link's `code` is in
+    the panel (`SERVER_ONLY`) but `readyProps` never gives it, nor the link
+    behind it, to a page (docs/SITES.md "Locked links"). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `repo-card` as the still-paid section.
+    with `hidden`. Gates fixtures use `repo-card` as the still-paid section, and e2e
+    uses Reviews (`review-summary`).
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
     GitHub profile is the first live-data section the app reads itself
@@ -1707,6 +1797,29 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   price, length and link the call brings. `new-call.tsx` is the first step of
   New call: the creator picks the time zone, then `ItemEditor` opens on the
   draft made with `newCallTimes`.
+  Service (`service-card`, #348, `CREATOR_SELLING_WORDS.section.service`)
+  takes only a `service` item that `readService` can read. The editor
+  draws its packages through `PRODUCT_SERVICE_SHOWN` (kept by
+  `page-overlays.ts`), and its sale card lists every package, the delivery
+  time and the questions. Buildbase's product form shows neither deposit
+  nor questions, so the product sheet has its own panel for both
+  (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
+  gives the item the `manual` benefit an order needs to be marked
+  delivered. "New service" shows only where Buildbase has the type.
+  A service whose packages differ in price reads "From" its least
+  everywhere a creator sees its price: the section's list and sale card
+  (`productPriceWords`), the Products table (`productRows`) and Publish's
+  "Selling on this page" (`checkSection` in `gates.ts`), as a shipped
+  product's sizes do. A new place that shows a product's price does the
+  same. Found on dev (24 Dec 2026): the table and Publish said the first
+  package's price alone.
+  A section's list offers only products that are on sale, never a draft.
+  So its empty state (`saleCard.noProducts`) says a draft shows once it's
+  published in Selling, under Products, and a draft's sheet says "Publish
+  it first, then add a … section" (`notOnPageWords` in `product-rows.ts`,
+  `sheet.notOnPageDraft`). Before that the sheet sent a draft's creator to
+  the section and the section's empty list sent them to Start selling,
+  and neither said to publish.
   Tip jar (`tip-jar`, #361, `CREATOR_SELLING_WORDS.section.tip`) is the
   third selling section. Its picker takes only items of type `tip`
   (`SECTION_ITEM_TYPES`), and only with a pay-what-you-want price
@@ -1721,7 +1834,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   "In cents" line; agents still send minor units: the gate `tip-amounts` ("Needs a fix") and
   the sale card's `missing: 'tip-amounts'` both use `presetsFit`. In the
   editor the jar is drawn with `PRODUCT_CURRENCY_SHOWN` (injected by
-  `page-editor.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
+  `editor-preview.tsx`, kept by `page-overlays.ts`), so ui's `TipJar` shows
   its amount form with no Buy link. Products gets a "New tip" button only
   where the page's sections take a tip, and a "New free download"
   (`data-products-new-free`) only where Buildbase has the `free-download`
@@ -1745,6 +1858,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
+  Selling > Requests (#395, `requests/page.tsx`, `requests/[orderId]`) lists
+  custom work (`requestOf`: Buildbase's sale joined with `service_orders`)
+  in six groups. One request is a page of its own, not a sheet, with the
+  answers as plain text and `RequestWork`'s forms, which post to
+  `/api/sites/<id>/requests/<order id>` (`handleRequestAction`: agents 403,
+  then `sell`, then this page's order). A new action goes in
+  `REQUEST_ACTIONS`, whose tests post each one as an agent and an editor.
   On a page, a selling section (`SELLING_BLOCKS`, `isSellingBlock`) has a
   panel without what comes with its product (`PRODUCT_SETTINGS`: price,
   old price, saving line, checkout elsewhere). At its top, `SellingPanel`
@@ -2018,18 +2138,21 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   time (`open` state; the summary's click is handled, not native). The open
   item has Move up, Move down, Copy and Remove (named "Move link 3 up",
   "Remove link 3"); a sr-only `[data-list-said]` status says where an item
-  went. Add and Copy open the new item and focus its first box. The
-  editor's focus effect opens closed `<details>` around a picked setting
-  before focusing it, so `links.2.href` lands in its item. Don't put
+  went. Add and Copy open the new item and focus its first box. An item's
+  settings are drawn only once it's open (`WhileOpen`), so the editor can't
+  find a folded one's box: `openSection` also gives the picked path to
+  `AskedSetting` (`settings/asked.ts`), and each list and group around it
+  opens itself in the same drawing (`askedItem`, `askedInside` in
+  `edit-paths.ts`), so `links.2.href` lands in its item. Don't put
   `aria-expanded` on anything inside a section's settings: e2e finds the
   section's own button by it. Plain lists (`of`) stay one box a line with
   a Remove icon.
 - Groups (#181): `settings/group.tsx` folds a group (Save contact's card)
   to one `<details>` row: its label and `groupSummary` ("Asha Rao · 2 more
   set", or "Not set"), with its fields in a `role="group"` under it. An
-  empty group still unsets the key. The focus effect picks the first shown
-  control of a picked setting, then opens every closed `<details>` around
-  it, so picking the whole card (`contact`) opens it on Name. When the
+  empty group still unsets the key. It opens for a picked setting as a list
+  does, and the focus effect picks the first shown control, so picking the
+  whole card (`contact`) opens it on Name. When the
   shared look's Background group is offered, its Kind can be a choice of
   tiles with `fieldShows` hiding the other kinds' fields, inside this row.
 - List layouts in the panel (#642): **Layout** is four drawings
@@ -2316,7 +2439,7 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   In the `beside` frame each section's `BlockFrame` (ui 0.19.0) also gets
   `onArrange` (the place handle and the resize corner), `onNudge` (arrow
   keys, Shift to resize) and `sizes`/`onSize` (`tileSizes`), wired in
-  `page-editor.tsx` to the same `placeSection`, `nudge` and `changeLayout`
+  `editor-preview.tsx` to the same `placeSection`, `nudge` and `changeLayout`
   the board uses. It changes the arrangement of `gridScreen`, the screen
   the preview's grid is really drawn for (`gridScreenAt` on the grid's
   `offsetWidth`, kept by a ResizeObserver; `[data-grid-screen]`). With the
@@ -2713,6 +2836,19 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nobody could press it. `SaleDetail.ship` (`sales.ts`) says where an order
   stands and holds the address: draw it only inside `data-clarity-mask`,
   and keep it out of `orderTexts` and `ordersCsv`.
+- Refund in the order sheet gives back all that is left, and an order in
+  parts (a service's deposit and rest, #395) goes back one payment at a
+  time: Buildbase refuses a refund there that names no payment ("This
+  refund cannot be made as asked"). `refundSteps` (`sales.ts`) says which
+  refunds to ask for: one that names nothing for an order paid at once,
+  else one `paymentId` for each payment with something left, oldest first.
+  The list leaves `payments` out, so the sheet reads the order on its own
+  (`useSalesApi().get`) before it asks, and shows what went back when a
+  later payment is refused. `refundAll` (`service-work.ts`) does the same
+  on the server for Turn down and refund. Found on dev (24 Dec 2026): a
+  delivered order with both parts paid couldn't be refunded from Orders.
+  e2e: `services.spec.ts` presses it; the stand-in answers a refund as
+  Buildbase does, `{ order, refund }`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`
@@ -2819,7 +2955,9 @@ form while `publishing.byAgents` (docs/AGENTS.md).
 - Dev only, `SELLING_SKIP_AGREEMENTS=on` (`agreementsSkipped`,
   `src/lib/selling/switches.ts`) ticks the Seller terms, the account holder
   and the three policies in `loadSellingContext` and `loadStartSelling`, so
-  a dev test page sells without them. It never applies in a build for
+  a dev test page sells without them. Something shipped still needs its
+  Shipping and returns policy there: its buy page takes no order without
+  one. It never applies in a build for
   production's Buildbase environment or at production's app address; tests
   in `current.test.ts` and `start-selling.test.ts`.
 
@@ -2995,8 +3133,13 @@ or page address.
   `e2e/help.spec.ts` (such as "older version", which expects one guide).
 - **Help opens in place** (owner, 30 Nov 2026: "moving to other pages for
   help is not a good idea"). `HelpPanelProvider` (`src/components/
-help-panel.tsx`) wraps the `(app)` layout with `GUIDES` (about 10 KB of
-  guides, sent once) and draws one `<dialog data-help-panel>`. From
+help-panel.tsx`) wraps the `(app)` layout with `GUIDE_TITLES` (slugs and
+  titles only: whatever this layout passes is sent with every screen) and
+  draws one `<dialog data-help-panel>`. The guides themselves come from
+  `/help/guides.json` when the panel first opens, or when a pointer reaches
+  a Help link (`fetchGuides`), and stay for the visit; meanwhile
+  `[data-help-waiting]`, and an alert with "Try again" when they don't
+  load. From
   Tailwind's `lg` (64rem) it's a side panel at the right under the header,
   opened with `show()` so the screen beside it still works; below `lg` a
   full-screen sheet opened with `showModal()`. Both close with "Close help"
@@ -3189,7 +3332,10 @@ without extensions, which node can't load from node_modules) import
 import(...)`; `src/test/ui-hooks.mjs` compiles ui's files with the
 TypeScript already installed (`paste-link.test.ts`, `page-layout.test.ts`).
 App files imported that way use relative `.ts` imports (`blocks.ts` now
-imports `./site.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
+imports `./site.ts`). A test that draws one of the app's own `.tsx`
+components imports `../test/load-app.ts` instead (`app-hooks.mjs` also
+compiles them and finds `@/…`), and reads the HTML from
+`renderToStaticMarkup` (`settings/folded.test.ts`). Copy tests: grant `clipboard-read`/`clipboard-write`
 and scope the status to `getByRole('region', { name: 'Your link' })`
 (`e2e/sites.spec.ts`). `CopyAddress` empties its status line before
 saying "Copied." so a second press is heard (app#79).

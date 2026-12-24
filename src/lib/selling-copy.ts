@@ -68,6 +68,13 @@
  *   New call with its price and time zone step (productsTable.newCall, sheet.call).
  * - Not on a board, added for emails to buyers (#279): the buy page's box
  *   (BUYER_SELLING_WORDS.checkout.news).
+ * - Not on a board, added for custom work (#348): the Service section's
+ *   name and hint (section.service), its two Needs a fix lines
+ *   (needsAFix 'service-setup' and 'service-changed'), the sale card's
+ *   lines (saleCard.service), New service and the sheet's deposit and
+ *   questions (productsTable.newService, sheet.service), and the deposit
+ *   line on the section and the buy page's lines
+ *   (BUYER_SELLING_WORDS.service).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -130,6 +137,8 @@ export const SELLING_GATES = [
   'free-countries',
   'tip-amounts',
   'shipping-missing',
+  'service-setup',
+  'service-changed',
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
@@ -167,13 +176,21 @@ const PRICE = {
   from: (least: Money) => `From ${least}`,
 };
 
-/** A call's cancel and move rules, as its creator reads them (#369). */
-function callRules(call: Pick<CallTimes, 'cancel' | 'move'>): string {
+/**
+ * A call's cancel and move rules, as its creator reads them (#369). A free
+ * call says nothing of money: there's none to give back.
+ */
+function callRules(
+  call: Pick<CallTimes, 'cancel' | 'move'>,
+  free = false
+): string {
   const cancel = call.cancel
     ? `Buyers can cancel until ${spanWords(call.cancel.minutesBefore)} before${
-        call.cancel.refund === 'full'
-          ? ' and get all their money back'
-          : ', with no refund'
+        free
+          ? ''
+          : call.cancel.refund === 'full'
+            ? ' and get all their money back'
+            : ', with no refund'
       }.`
     : 'Buyers can’t cancel on their own.';
   const times =
@@ -282,6 +299,16 @@ const NEEDS_A_FIX: Readonly<
       `${section}: no shipping rate can send its product yet. Add a rate in its currency for the countries you ship to.`,
     fix: () => 'Set up shipping',
   },
+  'service-setup': {
+    line: (section) =>
+      `${section}: its service isn’t complete. It needs up to 3 packages with a fixed price each, a delivery time of 1 to 60 days, and up to 5 questions.`,
+    fix: () => 'Open your products',
+  },
+  'service-changed': {
+    line: (section) =>
+      `${section}: its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.`,
+    fix: () => 'Open the section',
+  },
   'policies-missing': {
     // `ships`: something on the page is shipped (#349).
     line: (_section, ships) =>
@@ -335,6 +362,11 @@ export const CREATOR_SELLING_WORDS = {
           : 'Type each amount as fans read it, like 3 or 2.50. The currency comes from the product you pick.',
       /** An amount box with something that isn't an amount of that currency. */
       amountProblem: 'Type an amount, like 3 or 2.50.',
+    },
+    /** A Service, ui's ServiceCard selling custom work (#348). Not on a board. */
+    service: {
+      name: 'Service',
+      hint: 'Work you do for one buyer, with your questions',
     },
     /**
      * Before the sale card comes (#186): a selling section is listed but
@@ -506,6 +538,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Everything bought from your page. Find an order by buyer, email, order number, product or date, and open it to see it whole or refund it.',
       },
+      requests: {
+        name: 'Requests',
+        intro:
+          'Services buyers paid for: what they asked, when it’s due, and where you deliver it.',
+      },
       bookings: {
         name: 'Bookings',
         intro:
@@ -566,6 +603,8 @@ export const CREATOR_SELLING_WORDS = {
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
+        requests:
+          'Requests show here once your page can sell and a buyer orders a service.',
         bookings: 'Booked calls show here once your page can sell them.',
         emails:
           'You can write to buyers here once your page can sell and a buyer says yes to your news.',
@@ -612,6 +651,11 @@ export const CREATOR_SELLING_WORDS = {
       joinHint:
         'Send this link to fans, or put it on your page. They sign in and get their own link to share.',
       copyJoin: 'Copy link to join',
+      /** The programs' own page, at /affiliates on the page's address. */
+      page: 'Your affiliate page',
+      pageHint:
+        'Anyone can read it. Your live page links to it at the bottom while a program is open.',
+      copyPage: 'Copy the page’s address',
       paused: 'Paused: nobody can join right now.',
       noneYet: 'Make a program first, then its link to join shows here.',
       showLinks: 'Show links to join',
@@ -839,6 +883,8 @@ export const CREATOR_SELLING_WORDS = {
     newShipped: 'New shipped product',
     /** Shown when the page's selling has a call type (#369). */
     newCall: 'New call',
+    /** Shown when the page's selling has a service type (#348). */
+    newService: 'New service',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -913,6 +959,7 @@ export const CREATOR_SELLING_WORDS = {
         starts: (rules: string) =>
           `It starts as a draft: half an hour long, weekdays 9 to 5. ${rules} You can change all of it next.`,
       },
+      newServiceTitle: 'New service',
       /**
        * What kind of product the sheet holds (#365): a download and a free
        * download are kinds of their own, and one never becomes the other.
@@ -928,6 +975,9 @@ export const CREATOR_SELLING_WORDS = {
         /** Something the creator posts (#349). */
         shipped:
           'Something you post yourself, like a shirt or a print. Add sizes or colours under options, each with its own price and how many you have.',
+        /** Custom work (#348). */
+        service:
+          'Work you do for one buyer after they pay, such as a review or a portrait. Give it up to 3 packages and a delivery time, then add your questions beside this form once it’s saved.',
       },
       /** A price its kind of product can't take (#365), and what to do. */
       crossed: {
@@ -964,8 +1014,69 @@ export const CREATOR_SELLING_WORDS = {
         shipped:
           'Not on your page yet. Add a Featured product or Product in a list section in the editor and pick it there.',
         call: 'Not on your page yet. Add a Booking section in the editor and pick it there.',
+        service:
+          'Not on your page yet. Add a Service section in the editor and pick it there.',
+      },
+      /**
+       * The same, for a draft: a section's list offers only products that
+       * are on sale, so publishing comes first.
+       */
+      notOnPageDraft: {
+        download:
+          'Not on your page yet. Publish it first, then add a Featured product or Product in a list section in the editor and pick it there.',
+        free: 'Not on your page yet. Publish it first, then add a Free download section in the editor and pick it there.',
+        tip: 'Not on your page yet. Publish it first, then add a Tip jar section in the editor and pick it there.',
+        shipped:
+          'Not on your page yet. Publish it first, then add a Featured product or Product in a list section in the editor and pick it there.',
+        call: 'Not on your page yet. Publish it first, then add a Booking section in the editor and pick it there.',
+        service:
+          'Not on your page yet. Publish it first, then add a Service section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
+      /** A service's deposit and questions (#348), beside its form. */
+      service: {
+        title: 'Deposit and questions',
+        saveFirst: 'Save the service first, then add your questions here.',
+        lead: 'Buyers answer your questions before they pay. Only you and your admins see the answers.',
+        notReady:
+          'This can’t go on sale yet. Give it 1 to 3 packages with their own names, a fixed price each in one currency, and a delivery time of 1 to 60 days.',
+        deposit: 'Take a deposit',
+        depositHint:
+          'Buyers pay part now. You ask for the rest when the work is ready.',
+        percent: 'Deposit, as a percent of the price',
+        percentProblem: (least: number, most: number) =>
+          `Type a whole number from ${least} to ${most}.`,
+        questions: 'Questions for the buyer',
+        none: 'No questions yet. Buyers give only their name and email.',
+        add: 'Add a question',
+        full: (most: number) =>
+          `That’s ${most} questions, the most you can ask.`,
+        remove: 'Remove',
+        removeOne: (label: string) => `Remove the question “${label}”`,
+        question: (n: number) => `Question ${n}`,
+        label: 'Question',
+        help: 'Help text (optional)',
+        kind: 'Answer',
+        kinds: {
+          text: 'A short answer',
+          longText: 'A long answer',
+          choice: 'Pick one',
+          link: 'A link',
+        },
+        options: 'Choices, one on each line',
+        required: 'Buyers must answer it',
+        problem: {
+          label: 'Write the question.',
+          options: (least: number, most: number) =>
+            `Write ${least} to ${most} different choices.`,
+        },
+        /** The form beside it keeps what it opened with, so it goes first. */
+        formFirst:
+          'Save your changes in the form first: saving here opens it again as saved.',
+        save: 'Save deposit and questions',
+        saving: 'Saving…',
+        failed: 'Couldn’t save that. Check it and try again.',
+      },
       /**
        * The toast after a change in the sheet (#1040): what changed, in
        * the status column's own words (`productChange`).
@@ -982,6 +1093,152 @@ export const CREATOR_SELLING_WORDS = {
     },
   },
 
+  /**
+   * Selling > Requests (#395): custom work buyers paid for, for the owner
+   * and admins. Not on a board yet.
+   */
+  requests: {
+    label: 'Your requests',
+    filtersLabel: 'Show requests',
+    all: 'All',
+    groups: {
+      new: 'New',
+      'in-progress': 'In progress',
+      'due-soon': 'Due soon',
+      late: 'Late',
+      delivered: 'Delivered',
+      refunded: 'Refunded',
+    },
+    columns: {
+      due: 'Due',
+      service: 'Service',
+      buyer: 'Buyer',
+      paid: 'Buyer paid',
+      status: 'Status',
+    },
+    none: 'No requests yet',
+    noneLead: 'When a buyer orders a service, what they asked for shows here.',
+    noneHere: 'Nothing here right now',
+    noun: 'requests',
+    cantLoad: 'We can’t read your requests right now.',
+    tryAgain: 'Try again',
+    more: (count: number) =>
+      `Showing requests among your ${count} latest orders. Older ones are in Orders.`,
+    open: (title: string) => `Open ${title}`,
+    back: 'All requests',
+    gone: 'We can’t find that request on this page.',
+    paidOf: (paid: Money, total: Money) => `${paid} of ${total}`,
+    detail: {
+      answers: 'What they asked for',
+      noAnswers: 'You asked no questions, or the answers were deleted.',
+      answersKept:
+        'Only you and your admins see these. They’re deleted 180 days after you deliver or refund.',
+      buyer: 'Buyer',
+      email: 'Email',
+      package: 'Package',
+      paidOn: 'Paid on',
+      due: 'Due by',
+      started: 'Started',
+      delivered: 'Delivered',
+      yourNote: 'Your note',
+      yourLink: 'Your link',
+      yourFile: 'Your file',
+      disputed:
+        'This buyer’s bank is looking into the payment. The money may go back.',
+      partlyRefunded: (amount: Money) =>
+        `You refunded ${amount} of this order.`,
+      notYours: 'Only the owner and admins can work on requests.',
+    },
+    start: {
+      title: 'Start',
+      lead: 'The buyer’s order page then says you’re working on it.',
+      note: 'Note to the buyer (optional)',
+      button: 'Start this request',
+      done: 'Started',
+    },
+    deliver: {
+      title: 'Deliver',
+      lead: 'Add a file, a link or a note. The buyer gets an email with a link to their order page, where it all is.',
+      file: 'File',
+      fileHint: (size: string, types: string) =>
+        `One file, up to ${size}: ${types}. For anything bigger, share a link.`,
+      link: 'Link',
+      linkHint: 'Starts with https://. Make sure the buyer can open it.',
+      note: 'Note to the buyer (optional)',
+      restFirst: (left: Money) =>
+        `${left} is still to pay. Charge it first if you want it before the buyer gets your work.`,
+      button: 'Deliver to the buyer',
+      done: 'Delivered',
+    },
+    replace: {
+      title: 'Replace the file',
+      lead: 'You can do this once. The buyer’s order page then gives the new file. No email is sent.',
+      button: 'Replace the file',
+      done: 'File replaced',
+      used: 'You already replaced this file once.',
+    },
+    charge: {
+      title: 'The rest to pay',
+      lead: (left: Money) =>
+        `${left} is left to pay. It’s charged to the card the buyer used.`,
+      failedLead: (left: Money) =>
+        `The buyer’s card was refused for the last ${left}. They can pay it on their order page, or you can try the card again.`,
+      button: (left: Money) => `Charge ${left}`,
+      again: 'Try the card again',
+      paid: 'The rest is paid',
+      failed: 'The card was refused. The buyer will be asked to pay.',
+      pending: 'The bank is still working on it. Look again in a few minutes.',
+    },
+    decline: {
+      title: 'Can’t do it?',
+      lead: (amount: Money) =>
+        `The buyer gets all of their ${amount} back. This can’t be undone.`,
+      start: 'Turn down and refund',
+      note: 'Note to the buyer (optional)',
+      confirm: (amount: Money) => `Yes, refund ${amount}`,
+      cancel: 'Keep the request',
+      done: 'Refunded in full',
+    },
+    /** Why a press did nothing. Each says what to do next. */
+    problems: {
+      gone: 'We can’t find that request. Go back to all requests and open it again.',
+      changed: 'This request changed since you opened it. Look at it again.',
+      'not-allowed': 'Only the owner and admins can work on requests.',
+      unavailable: 'That didn’t go through. Try again in a moment.',
+      refused: 'That can’t be done on this order now. Look at it again.',
+      'some-refunded':
+        'Only part of the money went back. Press refund again to send the rest.',
+      'note-long': 'Keep your note to 500 characters.',
+      'nothing-to-deliver': 'Add a file, a link or a note first.',
+      'bad-link': 'Use a link that starts with https://.',
+      'bad-file': (types: string) =>
+        `That file type can’t be sent. Use ${types}.`,
+      'big-file': (size: string) =>
+        `That file is too big. Use one up to ${size}, or share a link.`,
+      'empty-file': 'That file is empty. Choose another.',
+      confirm: 'Confirm the refund first.',
+    },
+    /** Emails to the owner and admins. Plain text. */
+    email: {
+      new: {
+        subject: (title: string) => `New request: ${title}`,
+        body: (title: string, day: string) =>
+          `A buyer paid for ${title}. It’s due by ${day}.`,
+        asked: 'What they asked for:',
+      },
+      due: {
+        subject: (title: string, day: string) => `Due ${day}: ${title}`,
+        body: (title: string, day: string) =>
+          `${title} is due by ${day}, and it isn’t delivered yet.`,
+      },
+      late: {
+        subject: (title: string) => `Late: ${title}`,
+        body: (title: string, day: string) =>
+          `${title} was due by ${day}, and it isn’t delivered yet. The buyer’s order page says it’s late and how to write to you.`,
+      },
+      open: 'Open the request:',
+    },
+  },
   /** The orders table, on Sales and the Orders tab, and an order's sheet (#1036). */
   ordersTable: {
     label: 'Your orders',
@@ -992,6 +1249,7 @@ export const CREATOR_SELLING_WORDS = {
     filters: {
       all: 'All',
       paid: 'Paid',
+      'part-paid': 'Deposit paid',
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
       disputed: 'Disputed',
@@ -1202,6 +1460,28 @@ export const CREATOR_SELLING_WORDS = {
       /** The buyer's cancel and move rules, in one or two sentences. */
       rules: callRules,
     },
+    /** A Service (#348). Not on a board. */
+    service: {
+      facts:
+        'Selling your work: you’re the seller, you deliver it in time and you handle refunds.',
+      termsHeading: 'Seller terms: services',
+      delivery: (days: number) =>
+        days === 1 ? 'Delivered within 1 day' : `Delivered within ${days} days`,
+      questions: (count: number) =>
+        count === 0
+          ? 'No questions for the buyer'
+          : count === 1
+            ? '1 question for the buyer'
+            : `${count} questions for the buyer`,
+      deposit: (now: Money, later: Money) =>
+        `${now} when they order, ${later} when it’s ready`,
+      /** A package's fee lines, under its name. */
+      packageSplit: (name: string, price: Money) =>
+        name ? `${name}, ${price}` : price,
+      changed:
+        'Its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.',
+      confirmNew: 'Confirm the changes',
+    },
     /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
     smallPrint: (feePercent: string) => ({
       before:
@@ -1291,7 +1571,7 @@ export const CREATOR_SELLING_WORDS = {
     },
     noProducts: {
       title: 'No products yet',
-      body: 'Set up selling for this page, then pick the product to sell here.',
+      body: 'Set up selling for this page, then pick the product to sell here. A draft shows here once you publish it in Selling, under Products.',
       button: 'Start selling',
       assistant:
         'Your assistant can add this section. Picking the product and Put on sale are yours.',
@@ -1463,6 +1743,7 @@ export const CREATOR_SELLING_WORDS = {
     noName: 'No name given',
     standing: {
       paid: 'Paid',
+      'part-paid': 'Deposit paid',
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
       disputed: 'Disputed with their bank',
@@ -1576,6 +1857,98 @@ export const BUYER_SELLING_WORDS = {
 
   /** How a price reads on /buy (#357). */
   price: PRICE,
+
+  /** A service (#348), on its section and /buy. Not on a board. */
+  service: {
+    deposit: {
+      amount: (now: Money) => `${now} now, the rest when it’s ready`,
+      share: (percent: string) => `${percent}% now, the rest when it’s ready`,
+    },
+    /** /buy (#395): the packages, when it's delivered and what's paid. */
+    buy: {
+      packages: 'Pick a package',
+      delivery: (days: number) =>
+        days === 1
+          ? 'Delivered within 1 day of your order.'
+          : `Delivered within ${days} days of your order.`,
+      deposit: (now: Money, later: Money) =>
+        `Pay ${now} now and ${later} when it’s ready.`,
+      /** ui's own deposit line, with its {now} and {later}. */
+      depositLine: 'Pay {now} now and {later} when it’s ready.',
+      left: (count: number) =>
+        count === 1 ? 'Only 1 spot left.' : `Only ${count} spots left.`,
+      /** Under the email box's hint. */
+      declined: (creator: string) =>
+        `${creator} may turn your request down. If so, you get a full refund.`,
+    },
+    /**
+     * The order page (#395). {seller} is filled in by ui. A request has no
+     * email when it's started, so none is promised.
+     */
+    order: {
+      requested: (day: string) =>
+        `{seller} has your request. It’s due by ${day}, and you’ll get an email when it’s ready.`,
+      inProgress: (day: string) =>
+        `It’s due by ${day}. You’ll get an email when it’s ready.`,
+      late: (day: string) =>
+        `It was due by ${day}. Write to {seller} to ask when it’ll be ready, or for a refund.`,
+      /** What was paid of a price in parts. */
+      paidOf: (paid: Money, total: Money) => `${paid} of ${total} paid`,
+      /** The rest, before {seller} asks for it. */
+      left: (left: Money, creator: string) =>
+        `${left} is left to pay. ${creator} charges it to the card you used when your order is ready.`,
+      /** Buildbase sends the receipt once every part is paid. */
+      receiptLater: (order: string, email: string) =>
+        `Order ${order}. Your receipt goes to ${email} once all of it is paid.`,
+      /** Above Pay the rest, when that card was refused. */
+      refused: (left: Money) =>
+        `Your card was refused for the last ${left}. Pay it here with any card.`,
+      yourLink: 'Finished work',
+      declined: {
+        title: (creator: string) => `${creator} couldn’t take this request`,
+        body: 'You’ve been refunded in full.',
+      },
+    },
+    /**
+     * Emails to the buyer (#395), from Levuche for the creator. Plain text.
+     * The receipt is Buildbase's; it sends nothing for a refund, a refused
+     * card or work marked done.
+     */
+    email: {
+      /** A deposit only: its receipt comes once all of it is paid. */
+      requested: {
+        subject: (creator: string) => `${creator} has your request`,
+        body: (title: string, creator: string, day: string) =>
+          `${creator} has your request: ${title}. It’s due by ${day}. We’ll email you when it’s ready.`,
+        open: 'Follow it on your order page:',
+      },
+      declined: {
+        subject: (creator: string) => `${creator} couldn’t take your request`,
+        body: (title: string, creator: string) =>
+          `${creator} couldn’t take this request: ${title}. You’ve been refunded in full.`,
+        open: 'Your order page:',
+      },
+      ready: {
+        subject: (creator: string) => `Your order from ${creator} is ready`,
+        body: (title: string, creator: string) =>
+          `${creator} finished your order: ${title}.`,
+        open: 'See it on your order page:',
+      },
+      /** Above the creator's own note, in any of these. */
+      note: (creator: string) => `A note from ${creator}:`,
+      rest: {
+        subject: (creator: string) =>
+          `Pay the rest of your order from ${creator}`,
+        body: (left: Money, title: string) =>
+          `Your card was refused for the last ${left} of your order: ${title}. Nothing was charged.`,
+        open: 'Pay it on your order page, with any card:',
+      },
+      /** When the page's own link can't be given any more. */
+      earlier: 'Open the order page from your receipt or an earlier email.',
+      questions: (creator: string) =>
+        `This link is only for you. For questions, write to ${creator}. Their contact is on that page.`,
+    },
+  },
 
   /** /buy: the checkout summary. */
   checkout: {
@@ -1799,6 +2172,8 @@ export const BUYER_SELLING_WORDS = {
         full: (amount: Money) => `You get ${amount} back to how you paid.`,
         none: 'You don’t get money back if you cancel now.',
       },
+      /** Over the times on /order/move, under ui's "Pick a new time". */
+      freeTimes: 'Free times',
       /** Above the new times, when the one picked can't be had. */
       tooSoon: 'That time is too soon to move to. Pick a later one.',
       note: {
@@ -1824,6 +2199,8 @@ export const BUYER_SELLING_WORDS = {
       gone: 'That file isn’t part of this order any more. Ask the seller if you need it.',
       'no-invoice':
         'The invoice isn’t available right now. Ask the seller if you need it.',
+      'no-payment':
+        'There’s nothing to pay on this order right now. Nothing was charged.',
     },
   },
 } as const;
@@ -1909,7 +2286,6 @@ export const STAFF_SELLING_WORDS = {
  */
 export const FAN_AFFILIATE_WORDS = {
   title: 'Share a page and earn',
-  intro: 'Share this page. When someone buys through your link, you earn:',
   closed:
     'This link isn’t open right now. Ask the person who sent it for a new one.',
   /** Agreed to once for each program, before the Join button shows. */
@@ -1919,7 +2295,6 @@ export const FAN_AFFILIATE_WORDS = {
     summary: 'Read the terms',
     version: (version: string) => `Version ${version}`,
     box: 'I’m 18 or older and I agree to the terms for sharing a creator’s page.',
-    button: 'Agree and continue',
     outcome: {
       'not-ticked': 'Tick the box to agree.',
       changed:
@@ -1927,10 +2302,87 @@ export const FAN_AFFILIATE_WORDS = {
       failed: 'That didn’t save. Please try again.',
     },
   },
+  /** On its page to join, in the creator's look (app#1018). */
+  join: {
+    signIn: 'Join with your email',
+    signingIn: 'Opening…',
+    how: 'You sign in by email, with no password. It’s free.',
+    as: (email: string) => `You’re signed in as ${email}.`,
+    other: 'Use another email',
+    guest: 'Add your email to your Levuche page first, then come back to join.',
+    invited: 'The page’s owner invited you to share this page and earn.',
+    button: 'Join the program',
+    agree: 'Agree and join',
+    busy: 'Joining…',
+    code: 'Choose your own code (optional)',
+    codeHint:
+      '3 to 32 letters, numbers, - or _. It goes at the end of your link.',
+    refused: {
+      own: 'You help run this page, so you can’t join its program.',
+      code: 'A code is 3 to 32 letters, numbers, - or _.',
+      taken: 'Someone else has that code. Try another one.',
+      closed: 'This program just closed, so you can’t join it.',
+      failed: 'That didn’t work. Please try again.',
+    },
+  },
+  joined: {
+    title: (name: string) => `You share ${name}`,
+    pending:
+      'You asked to join. The page’s owner says yes to each person, so come back here to see their answer and get your link.',
+    paused: 'The page’s owner paused you, so new sales don’t earn right now.',
+    banned: 'You’re no longer in this program, so new sales don’t earn.',
+    link: 'Your link',
+    linkHint:
+      'When someone opens it and buys in the same visit, you earn. Come back to this page any time to see it.',
+    copy: 'Copy your link',
+    copied: 'Copied.',
+    byHand: 'Select the link to copy it.',
+    earned: 'What you’ve earned',
+    none: 'Nothing yet. Your first sale shows here.',
+    held: 'Held',
+    ready: 'Ready to pay',
+    paid: 'Paid',
+  },
   paid: 'How you’re paid',
+  /** The rule on saying so, on its own. */
+  say: 'When you share a page you earn from, say so next to your link.',
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
   pages: {
     title: 'Pages you share',
     waiting: 'Waiting for the page’s owner to say yes.',
   },
+} as const;
+
+/**
+ * A page's own affiliate program on the page itself (app#1018), read by
+ * anyone before they sign in: only what the program and the fans' terms say.
+ */
+export const PROGRAM_PAGE_WORDS = {
+  /** The link in the page's footer. */
+  link: 'Affiliate program',
+  title: (name: string) => `Share ${name} and earn`,
+  lead: 'Join and get your own link to this page. When someone opens it and buys in the same visit, you earn a share of the sale.',
+  earn: 'You earn',
+  rises: 'It can go up as you bring more sales.',
+  held: (days: number) =>
+    days === 0
+      ? 'Your share is paid once the sale goes through.'
+      : `Your share is held for ${days === 1 ? '1 day' : `${days} days`}, in case the buyer gets a refund. Then it’s paid to you.`,
+  paidBy: (ways: string) => `You’re paid through ${ways}.`,
+  ways: {
+    transfer: 'Stripe',
+    paypal: 'PayPal',
+    wise: 'Wise',
+    manual: 'the page’s owner',
+  },
+  approval: 'The page’s owner says yes to each person before they earn.',
+  open: 'You can share as soon as you join.',
+  who: 'You need to be 18 or older, and you don’t earn on what you buy yourself.',
+  join: 'Join the program',
+  account: 'You join with your email. It’s free.',
+  terms: 'Read the terms',
+  termsTitle: 'Terms for sharing this page',
+  version: (version: string) => `Version ${version}`,
+  back: (name: string) => `Back to ${name}`,
+  busy: 'This can’t be shown right now. Please try again in a minute.',
 } as const;

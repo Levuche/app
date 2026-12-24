@@ -13,6 +13,7 @@ export const SELLING_HELP: Record<
   overview: { guide: 'selling', place: 'overview' },
   products: { guide: 'selling', place: 'products' },
   orders: { guide: 'selling', place: 'orders-and-refunds' },
+  requests: { guide: 'selling', place: 'requests' },
   bookings: { guide: 'selling', place: 'bookings' },
   emails: { guide: 'selling', place: 'emails-to-buyers' },
   // Its own part of the guide comes with app#1027, once it's switched on.

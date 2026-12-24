@@ -278,8 +278,8 @@ userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
 - **`search` and `fetch` come from the kit's `defineSearchFetchTools`**
   (`search-tools.ts`), which fixes their names, answer shapes and read-only
   hints; don't rename them or change what they answer. They read the
-  creator's own drafts (as `get_page`) through `actorSites` and
-  `siteAccess`, so someone else's or a deleted site never matches and
+  creator's own drafts (as `get_page`): `search` through `readableSites`
+  and `readDrafts` (every page at once), `fetch` through `siteAccess`, so someone else's or a deleted site never matches and
   `fetch` answers `not_found`. Ids are `page:<site id>:<page id>` and
   `section:<site id>:<block id>`; the address is the live page's (with the
   section's anchor) while the site is live, else its editor. The kit's zod

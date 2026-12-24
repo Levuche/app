@@ -38,6 +38,7 @@ import {
   refCode,
   type ShareCard,
 } from '../../src/lib/sharing.ts';
+import { movedPage } from '../../src/lib/page-store.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
 import { shortLinkName, shortLinkTarget } from '../../src/lib/short-links.ts';
 import {
@@ -79,14 +80,21 @@ import type {
   OrderView,
 } from '../../src/lib/selling/order.ts';
 import type { CallNote } from '../../src/lib/selling/booking.ts';
+import { downloadAs } from '../../src/lib/selling/service-progress.ts';
 import type { OrderAnswer, OrderChange } from './order.ts';
+import type { ShownService } from './service-order.ts';
 import {
   formBlockId,
   SENT_QUERY,
+  UNLOCK_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
-import { buyBlockId, buyPath } from '../../src/lib/selling/buy.ts';
+import {
+  buyBlockId,
+  buyPath,
+  pinnedService,
+} from '../../src/lib/selling/buy.ts';
 import {
   type BuyEnv,
   buyFormAction,
@@ -94,6 +102,18 @@ import {
   versionSales,
 } from './buy.ts';
 import { carryRef, visitRef } from './owner-affiliates.ts';
+import {
+  type FanTerms,
+  programsShown,
+  serveFanTerms,
+  servePrograms,
+} from './affiliate-page.ts';
+import {
+  PROGRAM_PATH,
+  PROGRAM_TERMS_PATH,
+  type PublicProgram,
+} from '../../src/lib/selling/affiliate-page.ts';
+import { joinProgramPath } from '../../src/lib/selling/owner-affiliates.ts';
 
 export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   DB: D1Database;
@@ -146,8 +166,9 @@ export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   /** Cloudflare's API; set only by tests to a stand-in. */
   CF_API_BASE?: string;
   /**
-   * The app's pictures (R2), for the nightly link-card refresh only (#5).
-   * Missing in local dev and tests, where the refresh doesn't run.
+   * The app's files (R2): for the nightly link-card refresh (#5), and for
+   * the file delivered for custom work on the order page (#395). Missing in
+   * most tests, where neither runs.
    */
   FILES?: FileBucket;
   /**
@@ -257,6 +278,8 @@ export interface Renderer {
      * `ref=` by the badge and "Made with Levuche"; none when left out.
      */
     affiliate?: string | null;
+    /** Where the page's own affiliate program is, for the footer (#1018). */
+    program?: string | null;
     /** A preview link's page (preview.ts): its "Preview only" badge. */
     preview?: PreviewBadge;
   }): string | Promise<string>;
@@ -277,8 +300,36 @@ export interface Renderer {
     badge?: boolean;
     /** The page owner's affiliate code, as for `page`. */
     affiliate?: string | null;
+    /** As for `page`. */
+    program?: string | null;
     /** A preview link's page, as for `page`. */
     preview?: PreviewBadge;
+  }): string | Promise<string>;
+  /**
+   * The page's own affiliate programs at `/affiliates`, or with `terms`
+   * the fans' terms at `/affiliates/terms` (app#1018).
+   */
+  program(input: {
+    site: Located;
+    snapshot: SiteSnapshot;
+    inApp: InApp;
+    app: string;
+    website: string;
+    noindex: boolean;
+    sharePicture: string | null;
+    policies: ShownPolicy[];
+    look?: PageLook;
+    badge?: boolean;
+    affiliate?: string | null;
+    /** The page's own address for its program. */
+    program: string;
+    /** Null when Buildbase couldn't be asked. */
+    programs: PublicProgram[] | null;
+    /** Where a program is joined, in the app. */
+    joinHref: (programId: string) => string;
+    /** The terms' address; null on a dev deploy that skips them. */
+    termsHref: string | null;
+    terms?: FanTerms;
   }): string | Promise<string>;
   /**
    * The checkout summary at `/buy/<section id>` (#190): drawn for one
@@ -316,6 +367,8 @@ export interface Renderer {
     consent: boolean;
     /** A download that wasn't given, said above the order. */
     fileNote?: FileNote;
+    /** Custom work (#395): how it's going, its answers and delivery. */
+    service?: ShownService | null;
     /** A call's zone, its move or cancel page, or why not (#371). */
     zone?: string;
     change?: OrderChange;
@@ -404,6 +457,8 @@ type SiteState =
        * "Made with Levuche" carry it as `ref=`. Null for none.
        */
       badgeRef: string | null;
+      /** The page's owner has an affiliate program open (app#1018). */
+      hasProgram: boolean;
       /** Its own domain, when it's ready and its year is paid (#593). */
       domain: string | null;
       /**
@@ -411,7 +466,26 @@ type SiteState =
        * draft's home page shows here as an example, never indexed.
        */
       example: boolean;
+      /**
+       * When the site's draft or its settings last changed. Any change to a
+       * page, section or arrangement moves it (migration 0001's triggers),
+       * and so does each change to the look, so a showcase's kept copy is
+       * only ever of the draft as it is now.
+       */
+      draftAt: string;
     };
+
+/** An own domain's row, as `byHostname` reads it. */
+type OwnDomain = NonNullable<Awaited<ReturnType<typeof byHostname>>>;
+
+/**
+ * The page an own domain's address shows (#593), or null while the domain
+ * isn't ready or its year isn't paid.
+ */
+const shownAtDomain = (url: URL, own: OwnDomain | null): Located | null =>
+  own?.handle && domainReady(own) && domainPaid(own)
+    ? atOwnDomain(url, own.handle)
+    : null;
 
 /** A handle's site and its state, in one read. */
 export async function findSite(
@@ -424,8 +498,11 @@ export async function findSite(
          s.status, s.live_version AS liveVersion,
          s.hide_from_search AS hideFromSearch, s.show_badge AS showBadge,
          s.badge_ref AS badgeRef,
+         EXISTS (SELECT 1 FROM owner_programs p
+          WHERE p.site_id = s.id AND p.is_open = 1) AS hasProgram,
          (s.showcase_for IS NOT NULL AND s.showcase_permanent = 1
           AND s.showcase_removed_at IS NULL) AS example,
+         s.draft_changed_at || '_' || s.updated_at AS draftAt,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
          (SELECT v.published_at FROM versions v
@@ -448,8 +525,10 @@ export async function findSite(
       hideFromSearch: 0 | 1 | null;
       showBadge: 0 | 1 | null;
       badgeRef: string | null;
+      hasProgram: 0 | 1;
       domain: string | null;
       example: 0 | 1 | null;
+      draftAt: string | null;
     }>();
   // A name the app won't let anyone claim (kept for Levuche in code, or
   // read as "levuche") isn't free, so it never offers "Make it yours".
@@ -477,8 +556,10 @@ export async function findSite(
     showBadge: row.showBadge !== 0,
     // Only a code's own shape: the page's own row, so never per visitor.
     badgeRef: row.badgeRef ? refCode(row.badgeRef) : null,
+    hasProgram: row.hasProgram === 1,
     domain: row.domain ?? null,
     example: row.example === 1,
+    draftAt: row.draftAt ?? '',
   };
 }
 
@@ -486,13 +567,13 @@ export async function findSite(
  * `findSite` for a visitor's page view, asked of the nearest read replica
  * first, so page views spread over D1's copies instead of all queueing on
  * the one primary (D1 runs one query at a time per instance, about 1,000
- * small ones a second). Only a live site is taken from the copy, which may
- * be a little behind: anything else (free, moved, removed, paused,
- * offline) is asked again of the primary, so a copy that hasn't caught up
- * never turns a visitor away or caches a redirect. A copy that fails is
- * asked of the primary too. A page published or taken down a moment ago
- * may show its previous state for as long as the copy lags (usually well
- * under a second).
+ * small ones a second). Only a live site or a permanent showcase is taken
+ * from the copy, which may be a little behind: anything else (free, moved,
+ * removed, paused, offline) is asked again of the primary, so a copy that
+ * hasn't caught up never turns a visitor away or caches a redirect. A copy
+ * that fails is asked of the primary too. A page published or taken down a
+ * moment ago may show its previous state for as long as the copy lags
+ * (usually well under a second).
  */
 export async function findSiteNearby(
   db: D1Database,
@@ -507,8 +588,8 @@ export async function findSiteNearby(
     const state = await findSite(nearby, handle).catch(() => null);
     if (
       state?.kind === 'site' &&
-      state.status === 'live' &&
-      state.liveVersion !== null
+      ((state.status === 'live' && state.liveVersion !== null) ||
+        (state.status === 'unpublished' && state.example))
     )
       return state;
   }
@@ -715,6 +796,15 @@ async function orderAnswer(
       status: 303,
       headers: init('text/plain', { Location: outcome.location }),
     });
+  if (outcome.kind === 'work')
+    // Always saved, never opened here: a creator may send any file type.
+    return new Response(head ? null : outcome.body, {
+      status: 200,
+      headers: init('application/octet-stream', {
+        'Content-Disposition': downloadAs(outcome.name),
+        'Content-Length': String(outcome.size),
+      }),
+    });
   if (outcome.kind === 'invoice')
     return new Response(head ? null : outcome.pdf, {
       status: 200,
@@ -766,16 +856,27 @@ async function orderAnswer(
     link: outcome.link,
     consent: outcome.consent,
     fileNote: outcome.fileNote,
+    service: outcome.service,
     zone: outcome.zone,
     change: outcome.change,
     callNote: outcome.callNote,
   });
+  const shown = init(
+    'text/html; charset=utf-8',
+    outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
+  );
+  // Pay the rest (#395) goes on to the checkout, as /buy does.
+  if (outcome.order?.parts?.payNow)
+    shown.set(
+      'Content-Security-Policy',
+      (shown.get('Content-Security-Policy') ?? '').replace(
+        "form-action 'self'",
+        `form-action ${buyFormAction(env.CHECKOUT_HOSTS)}`
+      )
+    );
   return new Response(head ? null : html, {
     status: outcome.status,
-    headers: init(
-      'text/html; charset=utf-8',
-      outcome.order?.standing === 'confirming' ? { Refresh: '3' } : {}
-    ),
+    headers: shown,
   });
 }
 
@@ -789,33 +890,42 @@ export async function serve(
   later: (work: Promise<unknown>) => void = () => undefined
 ): Promise<Response> {
   const head = request.method === 'HEAD';
-  // A domain this database doesn't know, on production, may be one
-  // connected on app-dev: dev answers it, pings and forms included.
-  if (env.DEV_SITES) {
-    const own = new URL(request.url);
-    if (
-      !isOurHost(own, env) &&
-      !(await byHostname(env.DB, own.hostname.toLowerCase()))
-    )
-      return env.DEV_SITES.fetch(request);
+  const url = new URL(request.url);
+  // A creator's own domain (#593): any host that isn't Levuche's reaches
+  // here through Cloudflare for SaaS. Its row is read once, for all that
+  // follows. When the database is out of reach, `lost` keeps why, so the
+  // page's last copy can still answer below.
+  let own: OwnDomain | null = null;
+  let lost: { error: unknown } | null = null;
+  if (!isOurHost(url, env)) {
+    try {
+      own = await byHostname(env.DB, url.hostname.toLowerCase());
+    } catch (error) {
+      lost = { error };
+    }
+    // A domain this database doesn't know, on production, may be one
+    // connected on app-dev: dev answers it, pings and forms included.
+    if (env.DEV_SITES && !own && !lost) return env.DEV_SITES.fetch(request);
   }
   // A link's ping (#457) always gets 204; a form section's send (C7) is
   // the only other POST a site takes.
   if (request.method === 'POST' && isPingAddress(request.url))
-    return countPing(request, env, render, cache);
+    return countPing(request, env, render, own, cache);
+  // Or a locked link's code (#513).
+  const unlockId = formBlockId(url, UNLOCK_QUERY);
   const post =
-    request.method === 'POST' && formBlockId(new URL(request.url)) !== null;
+    request.method === 'POST' &&
+    (formBlockId(url) !== null || unlockId !== null);
   // The buy page's press (#190), at /buy/<section id>.
   const buyPost =
+    request.method === 'POST' && !post && /\/buy\/[^/]+$/.test(url.pathname);
+  // A booking's move or cancel (#371), at /order/move and /order/cancel, and
+  // paying the rest of a deposit (#395), at /order/pay.
+  const orderPost =
     request.method === 'POST' &&
     !post &&
-    /\/buy\/[^/]+$/.test(new URL(request.url).pathname);
-  // A booking's move or cancel (#371), at /order/move and /order/cancel.
-  const changePost =
-    request.method === 'POST' &&
-    !post &&
-    /\/order\/(move|cancel)$/.test(new URL(request.url).pathname);
-  if (request.method !== 'GET' && !head && !post && !buyPost && !changePost)
+    /\/order\/(move|cancel|pay)$/.test(url.pathname);
+  if (request.method !== 'GET' && !head && !post && !buyPost && !orderPost)
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -823,7 +933,6 @@ export async function serve(
   const answer = (body: BodyInit | null, status: number, init: Headers) =>
     new Response(head ? null : body, { status, headers: init });
 
-  const url = new URL(request.url);
   const noindex = env.SITES_NOINDEX === 'true';
   const inApp = inAppBrowser(request.headers.get('User-Agent'));
   const app = appUrl(env);
@@ -954,27 +1063,55 @@ export async function serve(
       })
     );
   }
+  // The page's last copy in this data centre, for when the database is out
+  // of reach; with none, the error goes on to the error page.
+  const lastCopy = async (at: Located, error: unknown) => {
+    const last =
+      post || buyPost
+        ? undefined
+        : await cache
+            ?.match(
+              lastKey(
+                at,
+                inApp ?? 'web',
+                pingOff(env.STATS_PING_OFF, countryOf(request)),
+                env.BUILD_ID ?? 'dev'
+              )
+            )
+            .catch(() => undefined);
+    if (!last) throw error;
+    const robots = last.headers.get('X-Robots-Tag');
+    return answer(
+      await last.text(),
+      200,
+      headers(env, 'text/html; charset=utf-8', {
+        ...NO_CACHE,
+        ...(robots && !noindex ? { 'X-Robots-Tag': robots } : {}),
+        'X-Levuche-Cache': 'fallback',
+      })
+    );
+  };
+
   let site = locate(url, env);
-  // A creator's own domain (#593): any host that isn't Levuche's reaches
-  // here through Cloudflare for SaaS. Ready and paid, it shows the page
-  // with the domain as its address; set up but unpaid (the year ended or
-  // was refunded), it sends visitors to the same path at the levuche.page
-  // address, never with a lasting redirect, so renewing brings it back.
+  // An own domain, ready and paid, shows the page with the domain as its
+  // address; set up but unpaid (the year ended or was refunded), it sends
+  // visitors to the same path at the levuche.page address, never with a
+  // lasting redirect, so renewing brings it back.
   let ownDomain = false;
-  if (!site && !isOurHost(url, env)) {
-    const found = await byHostname(env.DB, url.hostname.toLowerCase());
-    if (found?.handle) {
-      if (!domainReady(found) || !domainPaid(found))
-        return new Response(null, {
-          status: 302,
-          headers: headers(env, 'text/plain', {
-            Location: lapsedTarget(handleBase(found.handle, env), url),
-            'Cache-Control': 'public, max-age=300',
-          }),
-        });
-      site = atOwnDomain(url, found.handle);
-      ownDomain = true;
-    }
+  // With no row, whose page it is isn't known, but its copy is kept by
+  // address.
+  if (lost) return lastCopy(atOwnDomain(url, ''), lost.error);
+  if (own?.handle) {
+    site = shownAtDomain(url, own);
+    if (!site)
+      return new Response(null, {
+        status: 302,
+        headers: headers(env, 'text/plain', {
+          Location: lapsedTarget(handleBase(own.handle, env), url),
+          'Cache-Control': 'public, max-age=300',
+        }),
+      });
+    ownDomain = true;
   }
   if (!site) {
     if (url.pathname === '/robots.txt')
@@ -1014,30 +1151,7 @@ export async function serve(
   } catch (error) {
     // The database is out of reach: the page's last copy in this data
     // centre answers, if there is one, rather than an error page.
-    const last =
-      post || buyPost
-        ? undefined
-        : await cache
-            ?.match(
-              lastKey(
-                site,
-                inApp ?? 'web',
-                pingOff(env.STATS_PING_OFF, countryOf(request)),
-                env.BUILD_ID ?? 'dev'
-              )
-            )
-            .catch(() => undefined);
-    if (!last) throw error;
-    const robots = last.headers.get('X-Robots-Tag');
-    return answer(
-      await last.text(),
-      200,
-      headers(env, 'text/html; charset=utf-8', {
-        ...NO_CACHE,
-        ...(robots && !noindex ? { 'X-Robots-Tag': robots } : {}),
-        'X-Levuche-Cache': 'fallback',
-      })
-    );
+    return lastCopy(site, error);
   }
 
   // The site's old handle (#31): the same page at its new address, for as
@@ -1114,6 +1228,8 @@ export async function serve(
     site.path === 'order' ||
     site.path === 'order/file' ||
     site.path === 'order/invoice' ||
+    site.path === 'order/work' ||
+    site.path === 'order/pay' ||
     site.path === 'order/move' ||
     site.path === 'order/cancel'
   ) {
@@ -1127,6 +1243,9 @@ export async function serve(
       siteId: state.siteId,
       file: site.path === 'order/file',
       invoice: site.path === 'order/invoice',
+      work: site.path === 'order/work',
+      pay: site.path === 'order/pay',
+      later,
       change:
         site.path === 'order/move'
           ? 'move'
@@ -1151,16 +1270,40 @@ export async function serve(
 
   if (!live) {
     if (state.kind !== 'site') return missing(state.kind);
-    // A permanent showcase shows its draft's home page as an example.
+    // A permanent showcase shows its draft's pages as an example.
     if (state.example && state.status === 'unpublished') {
-      if (site.path !== '') return missing('no-page');
-      const html = await drawExample(env, render, site, state.siteId, {
-        inApp,
-        url: url.href,
-        app,
-        website,
-      });
-      if (!html) return missing('not-live');
+      // Drawn once per data centre and browser kind for each state of the
+      // draft, then kept there as a live page's version is. The site's row
+      // is read on every visit first, so a showcase that was removed or
+      // isn't permanent any more never gets here, kept copy or not.
+      // Browsers still keep nothing.
+      const key = new Request(
+        `https://cache.levuche.invalid/${site.handle}/example/${encodeURIComponent(site.path)}?b=${inApp ?? 'web'}&draft=${encodeURIComponent(state.draftAt)}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
+      );
+      const kept = await cache?.match(key);
+      const html = kept
+        ? await kept.text()
+        : await drawExample(env, render, site, state.siteId, {
+            inApp,
+            url: url.href,
+            app,
+            website,
+          });
+      if (!html) return missing(site.path ? 'no-page' : 'not-live');
+      if (cache && !kept)
+        later(
+          cache
+            .put(
+              key,
+              new Response(html, {
+                headers: {
+                  'Content-Type': 'text/html; charset=utf-8',
+                  'Cache-Control': 'public, max-age=86400',
+                },
+              })
+            )
+            .catch(() => undefined)
+        );
       return answer(
         html,
         200,
@@ -1168,6 +1311,7 @@ export async function serve(
           ...NO_CACHE,
           'X-Robots-Tag': 'noindex, nofollow, noarchive',
           Vary: 'User-Agent',
+          'X-Levuche-Cache': kept ? 'hit' : 'miss',
         })
       );
     }
@@ -1186,6 +1330,11 @@ export async function serve(
   const hidden = live.hideFromSearch;
   const badge = live.showBadge;
   const affiliate = live.badgeRef;
+  // The page's own affiliate program (app#1018), linked from its footer.
+  const program =
+    live.hasProgram && programsShown(env)
+      ? `${site.base}/${PROGRAM_PATH}`
+      : null;
   // A person's GET is counted (#167): not HEAD, the robots that read a link
   // before anyone opens it, prefetches or scripts (#456). A visitor who
   // sent Global Privacy Control or Do Not Track writes no point at all (D5).
@@ -1309,19 +1458,33 @@ export async function serve(
     if (!snapshot) return missing('no-page');
     // Loaded only for a send: it reads @levuche/ui's checks, which a page
     // view never needs.
-    const { receiveForm } = await import('./forms.ts');
-    const outcome = await receiveForm({
-      request,
-      url,
-      env,
-      site,
-      siteId: live.siteId,
-      version,
-      snapshot,
-      blockId: formBlockId(url)!,
-      appUrl: app,
-      later,
-    });
+    const formId = formBlockId(url);
+    const outcome = formId
+      ? await (
+          await import('./forms.ts')
+        ).receiveForm({
+          request,
+          url,
+          env,
+          site,
+          siteId: live.siteId,
+          version,
+          snapshot,
+          blockId: formId,
+          appUrl: app,
+          later,
+        })
+      : await (
+          await import('./unlock.ts')
+        ).receiveUnlock({
+          request,
+          url,
+          env,
+          site,
+          siteId: live.siteId,
+          snapshot,
+          blockId: unlockId!,
+        });
     if (outcome.kind === 'refused')
       return new Response(null, {
         status: outcome.status,
@@ -1369,6 +1532,7 @@ export async function serve(
           states: nowStates,
           sales: forSale(pinnedSales, site),
           affiliate: live.badgeRef,
+          program,
         }),
         app,
         env.DB
@@ -1391,9 +1555,10 @@ export async function serve(
     const target = link && shortLinkTarget(link);
     if (!link || !target) return missing('no-page');
     if (person)
-      // A count that fails mustn't stop the visitor. The total in D1 counts
+      // Counted after the visitor is sent on, so they don't wait on the
+      // write, and one that fails doesn't stop them. The total in D1 counts
       // every person, as it always has; only the point needs consent (#458).
-      await countClick(env.DB, link.id).catch(() => undefined);
+      later(countClick(env.DB, link.id).catch(() => undefined));
     if (counted)
       record(env.PAGE_STATS, 'click', request, visit, {
         by: 'redirect',
@@ -1564,6 +1729,63 @@ export async function serve(
   // the code on this site's own links, up to the buy page.
   const ref = visitRef(env, url);
   const forVisitor = carried !== null || ref !== null;
+  // Its page and terms: what the program says now, so never kept as a
+  // version's copy. A creator's own page or policy at the address wins.
+  if (
+    program &&
+    (site.path === PROGRAM_PATH || site.path === PROGRAM_TERMS_PATH)
+  ) {
+    const [snapshot, policies] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    const own =
+      snapshot?.pages.some((one) => one.path === site.path) ||
+      policies.some((one) => one.slug === site.path);
+    if (snapshot && !own) {
+      const onTerms = site.path === PROGRAM_TERMS_PATH;
+      const terms = onTerms ? await serveFanTerms(env) : null;
+      const outcome = onTerms ? null : await servePrograms(env, live.siteId);
+      if (onTerms ? !terms : outcome?.kind !== 'programs')
+        return missing('no-page');
+      const programs = outcome?.kind === 'programs' ? outcome.programs : null;
+      const busy = onTerms ? terms === 'busy' : programs === null;
+      const picture = await sitePicture(snapshot, site);
+      const html = await render.program({
+        site,
+        snapshot,
+        inApp,
+        app,
+        website,
+        noindex: hidden || busy,
+        sharePicture: picture
+          ? `${site.base}/${sharePicturePath(picture.hash, picture.card)}`
+          : null,
+        policies,
+        look: await pageLook(snapshot, site),
+        badge,
+        affiliate,
+        program,
+        programs,
+        joinHref: (id) => `${app}${joinProgramPath(id)}`,
+        termsHref:
+          outcome?.kind === 'programs' && outcome.terms
+            ? `${site.base}/${PROGRAM_TERMS_PATH}`
+            : null,
+        terms: terms && terms !== 'busy' ? terms : undefined,
+      });
+      return answer(
+        ref ? carryRef(html, ref, site.base) : html,
+        busy ? 503 : 200,
+        headers(env, 'text/html; charset=utf-8', {
+          ...NO_CACHE,
+          Vary: 'User-Agent',
+          ...(hidden || busy ? { 'X-Robots-Tag': 'noindex' } : {}),
+          ...(busy ? { 'Retry-After': '60' } : {}),
+        })
+      );
+    }
+  }
   const carry = (body: string) => {
     const tagged = carried
       ? carryAdTags(body, {
@@ -1575,7 +1797,7 @@ export async function serve(
     return ref ? carryRef(tagged, ref, site.base) : tagged;
   };
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${program ? '-ap' : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': forVisitor
       ? 'private, no-store'
@@ -1599,7 +1821,15 @@ export async function serve(
     return answer(
       sitemapXml(
         site.base,
-        [...(snapshot?.pages ?? []), ...policyPages],
+        [
+          ...(snapshot?.pages ?? []),
+          ...policyPages,
+          ...(program &&
+          !policies.some((one) => one.slug === PROGRAM_PATH) &&
+          !snapshot?.pages.some((one) => one.path === PROGRAM_PATH)
+            ? [{ path: PROGRAM_PATH, hidden: false }]
+            : []),
+        ],
         live.publishedAt ?? ''
       ),
       200,
@@ -1630,7 +1860,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${program ? '&ap=1' : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -1649,6 +1879,7 @@ export async function serve(
     hidden,
     badge,
     affiliate,
+    program,
     pings: !noPings,
     sentForm,
     states: keptStates,
@@ -1735,6 +1966,8 @@ async function draw(
     badge: boolean;
     /** The page owner's affiliate code, for the badge and "Made with Levuche". */
     affiliate?: string | null;
+    /** Where the page's own affiliate program is, for the footer. */
+    program?: string | null;
     pings: boolean;
     /** The form section just sent (C7): its thank-you is drawn. */
     sentForm?: string | null;
@@ -1759,9 +1992,11 @@ async function draw(
     ? undefined
     : policies.find((one) => site.path && one.slug === site.path);
   if (!page && !policy) {
-    // A policy whose address changed keeps its old one, sending visitors on.
+    // A page or policy whose address changed keeps its old one, sending
+    // visitors on.
     const moved = site.path
-      ? await movedPolicy(env.DB, siteId, version, site.path)
+      ? ((await movedPage(env.DB, siteId, snapshot.pages, site.path)) ??
+        (await movedPolicy(env.DB, siteId, version, site.path)))
       : null;
     return moved ? { moved } : null;
   }
@@ -1784,6 +2019,7 @@ async function draw(
     look,
     badge: how.badge,
     affiliate: how.affiliate ?? null,
+    program: how.program ?? null,
   };
   const sentForm = how.sentForm ?? null;
   const drawn = page
@@ -1916,9 +2152,9 @@ async function drawPreview(
 }
 
 /**
- * A permanent showcase's draft home page (owner, 9 Dec 2026): an example
+ * A page of a permanent showcase's draft (owner, 9 Dec 2026): an example
  * the Levuche team keeps, shown at its own address with the "Example page"
- * badge in place of "Get your own page", never indexed, kept, counted or
+ * badge in place of "Get your own page", never indexed, counted or
  * pinged. The sections a showcase leaves out stay out (forms, Save contact,
  * message buttons), and selling sections aren't drawn (no sales).
  */
@@ -1931,13 +2167,16 @@ async function drawExample(
 ): Promise<string | null> {
   const { readDraft } = await import('../../src/lib/db.ts');
   const draft = await readDraft(env.DB, siteId);
-  const home = draft?.pages.find((one) => one.path === '');
-  if (!draft || !home) return null;
-  const page = {
-    ...home,
-    blocks: home.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+  if (!draft) return null;
+  const snapshot = {
+    ...draft,
+    pages: draft.pages.map((one) => ({
+      ...one,
+      blocks: one.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+    })),
   };
-  const snapshot = { ...draft, pages: [page] };
+  const page = snapshot.pages.find((one) => one.path === site.path);
+  if (!page) return null;
   const [picture, look] = await Promise.all([
     sitePicture(snapshot, site, page),
     pageLook(snapshot, site),
@@ -1986,13 +2225,16 @@ const forSale = (
         ...(sale.choices ? { choices: sale.choices } : {}),
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
+        ...pinnedService(sale),
       },
     ])
   );
 
 /**
  * Where a page's last copy is kept, whatever its version: what answers
- * while the database is out of reach.
+ * while the database is out of reach. Kept by the page's address alone,
+ * since nothing says then whose page an own domain is (`_last` is no
+ * handle, so it's never a page's own key).
  */
 const lastKey = (
   site: Located,
@@ -2001,7 +2243,7 @@ const lastKey = (
   build: string
 ) =>
   new Request(
-    `https://cache.levuche.invalid/${site.handle}/last/${site.path}?b=${browser}${noPings ? '&np=1' : ''}&build=${build}&base=${encodeURIComponent(site.base)}`
+    `https://cache.levuche.invalid/_last/${site.path}?b=${browser}${noPings ? '&np=1' : ''}&build=${build}&base=${encodeURIComponent(site.base)}`
   );
 
 /** Where a version's link table for one page is kept, beside the page. */
@@ -2060,13 +2302,16 @@ const pinged = (env: SitesEnv) =>
  * `POST /_c/<version>/<key>`, a link's ping (#457). Counted only when the
  * body is PING, Ping-From is a page on the same host, the site is live,
  * the key is in that version's link table, and the visitor counts (a
- * person, not opted out, not from a country where pings are off). The
- * answer is always 204 with no-store: never an error page or a redirect.
+ * person, not opted out, not from a country where pings are off). On a
+ * creator's own domain (`own`, the host's row) the page is the one that
+ * domain shows, and only while it shows it. The answer is always 204 with
+ * no-store: never an error page or a redirect.
  */
 async function countPing(
   request: Request,
   env: SitesEnv,
   render: Renderer,
+  own: OwnDomain | null,
   cache?: Cache
 ): Promise<Response> {
   try {
@@ -2086,8 +2331,10 @@ async function countPing(
       return pinged(env);
     }
     if (from.host !== url.host) return pinged(env);
-    const site = locate(from, env);
-    const here = locate(url, env);
+    const pageAt = (at: URL) =>
+      isOurHost(at, env) ? locate(at, env) : shownAtDomain(at, own);
+    const site = pageAt(from);
+    const here = pageAt(url);
     if (!site || !here || site.handle !== here.handle) return pinged(env);
     const state = await findSite(env.DB, site.handle);
     if (

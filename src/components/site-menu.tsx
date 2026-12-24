@@ -1,0 +1,172 @@
+import { cn, overlayOpener, SiteOverlay, usePageLocale } from '@levuche/ui';
+import type { MenuLink, SiteMenuContent } from '@/lib/site-menu';
+import { visitorWords, type VisitorWords } from '@/lib/visitor-words';
+
+/** How many names show before the rest go under More: phones and tablets. */
+const FEW = 4;
+/** The same where the bar is wide. */
+const MANY = 6;
+
+const MORE_ID = 'site-pages';
+
+/**
+ * Shelf, the menu between a site's pages (#6): the names in a bar on top,
+ * and on a phone at the bottom, by the thumb. Under each name is a fact
+ * from the page itself (pageFact). Plain links and the browser's own
+ * dialog, so it works on creator pages, which run no script. Its presses aren't
+ * pinged: the page it opens counts as a view from this site (`internal`).
+ *
+ * It sits inside CreatorTheme, first, and takes the page's own colours and
+ * fonts: the page's on top, turned round at the bottom of a phone so it
+ * stands apart from what scrolls under it.
+ */
+export function SiteMenu({ name, photo, home, pages }: SiteMenuContent) {
+  const words = visitorWords(usePageLocale());
+  const few = pages.length <= FEW;
+  // With More there, it takes the last place.
+  const onPhone = few ? FEW : FEW - 1;
+  return (
+    <header
+      data-page-menu=""
+      className="bg-site-bg border-site-border z-30 -mx-4 -mt-6 mb-6 border-b sm:sticky sm:top-0 sm:-mx-6 sm:-mt-10 sm:mb-8"
+    >
+      <div className="mx-auto flex w-full max-w-[calc(var(--site-page-width,72rem)+3rem)] items-stretch gap-4 px-4 sm:min-h-18 sm:px-6">
+        <a
+          href={home.href}
+          aria-current={home.current ? 'page' : undefined}
+          className="text-site-text me-auto flex min-h-14 min-w-0 items-center gap-2.5 text-lg leading-tight font-bold no-underline"
+          style={{ fontFamily: 'var(--site-heading-font, inherit)' }}
+        >
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={photo}
+              alt=""
+              width={40}
+              height={40}
+              className="size-10 shrink-0 rounded-full object-cover"
+            />
+          ) : null}
+          <span className="truncate">{name}</span>
+        </a>
+        <nav
+          aria-label={words.menuPages}
+          className="max-sm:bg-site-text max-sm:text-site-bg flex shrink-0 items-stretch max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:gap-1 max-sm:p-1.5 max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))]"
+        >
+          <a
+            href={home.href}
+            aria-current={home.current ? 'page' : undefined}
+            aria-label={home.title}
+            className={cn(place(home.current), 'max-w-14 sm:hidden')}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-6 fill-none stroke-current [stroke-width:2] [stroke-linecap:round] [stroke-linejoin:round]"
+            >
+              <path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />
+            </svg>
+          </a>
+          {pages.slice(0, MANY).map((page, index) => (
+            <a
+              key={page.href}
+              href={page.href}
+              aria-current={page.current ? 'page' : undefined}
+              className={cn(
+                place(page.current),
+                index >= onPhone && 'max-lg:hidden'
+              )}
+            >
+              <Words title={page.title} fact={factWords(page, words)} />
+            </a>
+          ))}
+          {few ? null : (
+            <button
+              type="button"
+              {...overlayOpener(MORE_ID)}
+              className={cn(
+                place(false),
+                'cursor-pointer border-0 bg-transparent font-[inherit]',
+                pages.length <= MANY && 'lg:hidden'
+              )}
+            >
+              {words.menuMore}
+            </button>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+/** A page's fact in the page's language. */
+const factWords = ({ fact }: MenuLink, words: VisitorWords) =>
+  typeof fact === 'number'
+    ? `${fact} ${fact === 1 ? words.menuItem : words.menuItems}`
+    : fact;
+
+/**
+ * Every page in one sheet, which the menu's More opens; nothing when they
+ * all fit in the bar. It goes after the page, so its title doesn't come
+ * before the page's own (#287).
+ */
+export function SiteMenuSheet({ home, pages }: SiteMenuContent) {
+  const words = visitorWords(usePageLocale());
+  if (pages.length <= FEW) return null;
+  return (
+    <SiteOverlay
+      overlay={{
+        id: MORE_ID,
+        target: `#${MORE_ID}`,
+        kind: 'sheet',
+        title: words.menuPages,
+      }}
+    >
+      <ul className="m-0 flex list-none flex-col p-0 px-4 pb-6">
+        {[home, ...pages].map((page) => {
+          const fact = factWords(page, words);
+          return (
+            <li key={page.href} className="border-site-border border-t">
+              <a
+                href={page.href}
+                aria-current={page.current ? 'page' : undefined}
+                className="text-site-text flex min-h-14 items-center justify-between gap-4 py-2 text-xl font-bold no-underline hover:underline aria-[current=page]:underline"
+                style={{ fontFamily: 'var(--site-heading-font, inherit)' }}
+              >
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {page.title}
+                </span>{' '}
+                {fact ? (
+                  <span className="text-site-text-2 shrink-0 text-sm font-normal">
+                    {fact}
+                  </span>
+                ) : null}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </SiteOverlay>
+  );
+}
+
+/** One place in the bar: turned round when it's the page that's open. */
+const place = (current: boolean) =>
+  cn(
+    'flex min-h-13 min-w-0 flex-col items-center justify-center px-1 text-center text-sm leading-tight font-bold text-inherit no-underline hover:underline max-sm:flex-1 max-sm:rounded-lg max-sm:outline-offset-[-4px] max-sm:focus-visible:outline-current! sm:max-w-44 sm:px-4 sm:text-base',
+    current &&
+      'max-sm:bg-site-bg max-sm:text-site-text sm:bg-site-text sm:text-site-bg'
+  );
+
+function Words({ title, fact }: { title: string; fact: string | null }) {
+  return (
+    <>
+      <span className="max-w-full truncate">{title}</span>{' '}
+      {fact ? (
+        <span className="max-w-full truncate text-xs font-normal sm:text-sm">
+          {fact}
+        </span>
+      ) : null}
+    </>
+  );
+}

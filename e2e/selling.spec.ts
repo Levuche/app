@@ -179,9 +179,19 @@ test('selling sections show unless staff turned selling off for the page', async
   const putOnSale = card.getByRole('button', { name: 'Put on sale' });
   await expect(putOnSale).toBeDisabled();
   await card.getByLabel('I confirm the above').check();
+  // The tab keeps its title while the save refreshes the screen
+  // (htmlLimitedBots in next.config.ts).
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    new MutationObserver(() => {
+      if (!document.title) root.dataset.lostTitle = 'yes';
+    }).observe(document.head, { childList: true, subtree: true });
+  });
   await putOnSale.click();
   await expect(card).toHaveAttribute('data-sale-card', 'confirmed');
   await expect(card).toContainText('Goes on sale when you publish');
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('html')).not.toHaveAttribute('data-lost-title');
   // The press confirms itself in a toast too, with the step that's left
   // (#1040).
   await expect(

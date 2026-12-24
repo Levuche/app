@@ -15,8 +15,8 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { refresh } from 'next/cache';
 import { agentRequests } from '@/lib/agent/requests';
-import { addOnOffer, isPaid } from '@/lib/billing';
-import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
+import { addOnOffer, hasPages, isPaid } from '@/lib/billing';
+import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { emailFirst, isGuest } from '@/lib/guest';
 import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
@@ -33,6 +33,7 @@ import {
   SITE_EDIT,
 } from '@/lib/permissions';
 import { retryBusy } from '@/lib/busy-retry';
+import { policyStore } from '@/lib/policy-store';
 import { savesUsedUp } from '@/lib/limiters';
 import { guardWith } from '@/lib/site-action';
 import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
@@ -170,7 +171,7 @@ export const listSites = cache(async () => {
         };
       }
       if (await siteStore(db, { workspaceId: workspace._id }).purged())
-        await bb.workspace.delete(workspace._id).catch(() => {
+        await bbWrites.workspace.delete(workspace._id).catch(() => {
           // Not an admin, or Buildbase is busy: the next admin visit tries again.
         });
       return undefined;
@@ -262,6 +263,8 @@ const loadSite = cache(async (workspaceId: string) => {
      * this request: it can't go live until it has.
      */
     paid: isPaid(workspace),
+    /** Whether it may go live with several pages (#6), from the same answer. */
+    pagesOwned: hasPages(workspace),
     /**
      * Whether Buildbase answered about the page's entitlement at all. With
      * no answer, `paid` is false but not known, so the page isn't sold.
@@ -303,6 +306,15 @@ const loadSite = cache(async (workspaceId: string) => {
 });
 
 /**
+ * The page's policies (policyStore's `list`), read once per request: the
+ * shell and the screen inside it both show whether something isn't live
+ * yet. Only with a site getSite() answered.
+ */
+export const sitePolicies = cache(async (workspaceId: string, siteId: string) =>
+  policyStore(await database(), { workspaceId }).list(siteId)
+);
+
+/**
  * The add-ons Buildbase offers the workspace now (#19, #196): the page and
  * the section packs, priced in the workspace's currency. Null when
  * Buildbase couldn't say, so nothing is shown for sale.
@@ -318,12 +330,17 @@ export async function listAddOns(workspaceId: string) {
 
 /**
  * The add-on that switches `feature` on for this workspace (the page's
- * `site`, or a pack's `pack-<name>`), found by what it grants. Null when
+ * `site`, several pages' `pages` or a pack's `pack-<name>`), found by what
+ * it grants; `paid` says whether the page is bought already. Null when
  * none is on sale or Buildbase couldn't say.
  */
-export async function addOnFor(workspaceId: string, feature: string) {
+export async function addOnFor(
+  workspaceId: string,
+  feature: string,
+  how?: { paid: boolean }
+) {
   const offers = await listAddOns(workspaceId);
-  return offers ? addOnOffer(offers, feature) : null;
+  return offers ? addOnOffer(offers, feature, how) : null;
 }
 
 /** One page's access, as getSite answers it and siteAction hands it on. */

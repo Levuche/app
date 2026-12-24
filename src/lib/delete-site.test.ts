@@ -15,6 +15,8 @@ import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
+import { serviceOrderStore } from './selling/service-orders.ts';
+import { serviceFileKey } from './selling/service-progress.ts';
 import { buyerEmailStore } from './selling/buyer-email-store.ts';
 import { tipMessageStore } from './selling/tips.ts';
 
@@ -136,6 +138,24 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     .prepare('INSERT INTO buyer_email_stops VALUES (?1, ?2, ?3)')
     .bind(site.id, 'a'.repeat(64), '2026-12-02')
     .run();
+  // A buyer's answers to a service's questions (#395): the same.
+  await serviceOrderStore(db).start({
+    siteId: site.id,
+    orderId: createHash('sha256')
+      .update(`service-${workspaceId}`)
+      .digest('hex')
+      .slice(0, 24),
+    blockId: 'b1',
+    title: 'A made-up portrait',
+    package: null,
+    deliveryDays: 7,
+    orderToken: 'made-up',
+    answers: [{ key: 'brief', question: 'Brief?', answer: 'A cat' }],
+  });
+  await db
+    .prepare('UPDATE service_orders SET file_id = ?2 WHERE site_id = ?1')
+    .bind(site.id, `work-${site.id}`)
+    .run();
   // A discarded draft, kept so it could be put back (app#1061).
   const [home] = await store.pages(site.id);
   await new Promise((resolve) => setTimeout(resolve, 5));
@@ -165,6 +185,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     fileKey(recent.fileId),
     fontKey(old.fontId),
     fontKey(recent.fontId),
+    serviceFileKey(`work-${old.site.id}`),
+    serviceFileKey(`work-${recent.site.id}`),
   ]);
 
   assert.equal(await purgeDeletedSites(db, bucket), 1);
@@ -172,6 +194,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   // The old one: content, picture and address gone; the row stays, emptied.
   assert.equal(objects.has(fileKey(old.fileId)), false);
   assert.equal(objects.has(fontKey(old.fontId)), false);
+  assert.equal(objects.has(serviceFileKey(`work-${old.site.id}`)), false);
   for (const table of [
     'pages',
     'versions',
@@ -181,12 +204,15 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'policies',
     'version_policies',
     'short_links',
+    'page_addresses',
     'page_stats_daily',
     'discarded_drafts',
     'tip_messages',
     'buyer_emails',
     'buyer_email_recipients',
     'buyer_email_stops',
+    'service_orders',
+    'order_answers',
   ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);
@@ -197,6 +223,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   // The recent one is untouched and can still come back.
   assert.equal(objects.has(fileKey(recent.fileId)), true);
   assert.equal(objects.has(fontKey(recent.fontId)), true);
+  assert.equal(objects.has(serviceFileKey(`work-${recent.site.id}`)), true);
   assert.equal(await count('pages', recent.site.id), 1);
   assert.equal(await count('policies', recent.site.id), 1);
   assert.equal(await count('short_links', recent.site.id), 1);
@@ -205,6 +232,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('tip_messages', recent.site.id), 1);
   assert.equal(await count('buyer_emails', recent.site.id), 1);
   assert.equal(await count('buyer_email_stops', recent.site.id), 1);
+  assert.equal(await count('service_orders', recent.site.id), 1);
+  assert.equal(await count('order_answers', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.

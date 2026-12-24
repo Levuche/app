@@ -30,6 +30,37 @@ The required check **Branch rules** fails a pull request into `dev` from a
 branch not named `type/short-name`, and a pull request into `main` from any
 branch other than `dev`.
 
+## What runs first
+
+GitHub runs 20 jobs at once for all the Levuche repositories together (its
+Free plan) and has no priority setting: jobs start roughly in the order they
+came. So in this repository the work branches' long jobs wait in short lines
+of their own, and main and dev don't:
+
+| Order | What                          | Long jobs at once                                    |
+| ----- | ----------------------------- | ---------------------------------------------------- |
+| 1     | Merged into `main`            | All of its jobs, never in a line                     |
+| 2     | Pull request into `main`      | All of its jobs, never in a line                     |
+| 3     | Merged into `dev`             | All of its jobs, never in a line                     |
+| 4     | Pull request into `dev`       | 14 for all of them together, plus 2 preview links    |
+| 5     | Draft pull request into `dev` | 2 for all of them together; previews wait with row 4 |
+
+- Rows 1 to 3 start as soon as a machine is free. Between themselves they go
+  in the order they came; GitHub can't put one before another.
+- A pull request into another work branch runs only GitHub's quick checks, as
+  before, until its work reaches `dev`.
+- Nothing is skipped. A pull request runs the same checks as before, and they
+  must pass before a merge. When many are open, the last ones wait longer.
+- A pull request joins the draft or the ready line when a push starts its
+  checks. Marked ready while its checks still wait, it stays where it is until
+  the next push.
+- A line holds 100 waiting jobs. Past that, GitHub cancels the newest: re-run
+  it.
+
+The lines are the `concurrency` of the long jobs in `ci.yml` and `preview.yml`.
+Give a new long job there one too, and keep `front-` names unique to the run
+and the job, so main and dev never wait behind anything.
+
 ## GitHub rules
 
 Two rulesets, under **Settings** > **Rules** > **Rulesets**:

@@ -65,6 +65,25 @@ test('a picture that has gone needs a fix, once looked up', () => {
   assert.ok(!problems().includes(MISSING_PICTURE));
 });
 
+test('on a site with several pages, a fix says which page it is on (#22)', () => {
+  const two = draft({});
+  two.pages.push({
+    ...two.pages[0],
+    id: 'page-2',
+    path: 'shop',
+    title: 'Shop',
+  });
+  two.pages[1].blocks = [];
+  assert.deepEqual(
+    publishProblems(two, new Set()).map((fix) => [fix.blockId, fix.page]),
+    [
+      ['block-1', { id: 'page-1', title: 'Home' }],
+      [null, { id: 'page-2', title: 'Shop' }],
+    ]
+  );
+  assert.equal('page' in publishProblems(draft({}), new Set())[0], false);
+});
+
 test('a background picture that has gone needs a fix in the design', () => {
   const picture = `${appUrl}/files/${gone}`;
   const withPicture = draft(

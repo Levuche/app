@@ -6,9 +6,8 @@
  * start`). Server only.
  */
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import type { ReaderConfig } from './page-stats.ts';
 import { readStats, type StatsAnswer } from './page-stats-rollup.ts';
-import type { Range } from './page-stats.ts';
+import type { Dimension, Range, ReaderConfig } from './page-stats.ts';
 import { database } from './sites.ts';
 
 type StatsEnv = {
@@ -17,6 +16,9 @@ type StatsEnv = {
   PAGE_STATS_DATASET?: string;
   CF_API_BASE?: string;
 };
+
+/** Someone is waiting for the screen: past this, it says stats can't be read. */
+const STATS_TIMEOUT_MS = 8_000;
 
 export async function statsReader(): Promise<ReaderConfig> {
   let env: StatsEnv = {};
@@ -35,13 +37,25 @@ export async function statsReader(): Promise<ReaderConfig> {
     dataset: read('PAGE_STATS_DATASET') ?? 'levuche_page_stats',
     apiBase: read('CF_API_BASE'),
     cache,
+    timeoutMs: STATS_TIMEOUT_MS,
   };
 }
 
-/** One site's stats for a range, as the Stats tab and Home read them. */
+/**
+ * One site's stats for a range, as the Stats tab and Home read them; with
+ * `only`, the totals and those lists alone (readRecent).
+ */
 export async function siteStats(
   siteId: string,
-  range: Range
+  range: Range,
+  only?: readonly Dimension[]
 ): Promise<StatsAnswer> {
-  return readStats(await statsReader(), await database(), siteId, range);
+  return readStats(
+    await statsReader(),
+    await database(),
+    siteId,
+    range,
+    undefined,
+    only
+  );
 }

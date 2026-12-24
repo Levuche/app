@@ -2,8 +2,8 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { checkoutRefusal, refusalTag, SITE_FEATURE } from '@/lib/billing';
-import { bb, requireUser } from '@/lib/buildbase';
+import { checkoutRefusal, mustBuyFor, refusalTag } from '@/lib/billing';
+import { bbWrites, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { claimPaid } from '@/lib/claims';
@@ -39,7 +39,7 @@ async function ownWorkspace(handle: string): Promise<string> {
     `${handle} ${Date.now() % 10000}`,
   ]) {
     try {
-      return (await bb.workspace.create({ name }))._id;
+      return (await bbWrites.workspace.create({ name }))._id;
     } catch (error) {
       const { status, code } = error as { status?: number; code?: string };
       if (status === 402 || status === 403) {
@@ -79,20 +79,25 @@ export async function claimShowcase() {
 
   // Bought already (a claim paid before, then left): finish it.
   if (await claimPaid(claim)) redirect(done);
-  const offer = await addOnFor(claim.workspaceId, SITE_FEATURE);
+  // A showcase with several pages is bought with them (#6), in one checkout.
+  const feature = mustBuyFor(
+    { paid: false, pagesOwned: false },
+    found.draft.pages.length
+  )!;
+  const offer = await addOnFor(claim.workspaceId, feature);
   if (!offer?.purchasable) back('not-for-sale');
 
   let next = '';
   let why: string | null = null;
   try {
-    const answer = await bb.addOns.purchase(claim.workspaceId, {
+    const answer = await bbWrites.addOns.purchase(claim.workspaceId, {
       offerSlug: offer.slug,
       currency: offer.price?.currency,
       successUrl: done,
       cancelUrl: `${appUrl}/claim?done=not-paid`,
       metadata: {
         workspaceId: claim.workspaceId,
-        feature: SITE_FEATURE,
+        feature,
         claim: claim.id,
       },
     });

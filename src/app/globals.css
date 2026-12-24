@@ -228,6 +228,13 @@ main[tabindex='-1']:focus-visible {
   [data-testid='bb-seller-stat']:nth-child(n + 6) {
   display: none;
 }
+/* 10. Buildbase draws its lists and dialogs in an element of its own at the
+       end of the page. While a sheet holds one of its forms
+       (components/form-sheet.tsx), that element goes over the sheet. */
+body:has(> [data-form-sheet='open']) > #saas-os-portal {
+  position: relative;
+  z-index: calc(var(--lv-z-dialog) + 1);
+}
 
 /*
  * A creator's page in the app (the editor's preview, Brand) keeps the

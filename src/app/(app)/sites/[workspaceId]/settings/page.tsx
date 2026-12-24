@@ -42,7 +42,6 @@ import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { badgeOutcome, badgeShown } from '@/lib/badge';
 import { packOutcome, PACKS, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
-import { policyStore } from '@/lib/policy-store';
 import { designColors, designScheme, readDesign } from '@/lib/design';
 import {
   barColorHex,
@@ -61,6 +60,7 @@ import {
   SITE_EDIT,
   SITE_MANAGE,
   SITE_PUBLISH,
+  sitePolicies,
 } from '@/lib/sites';
 import { BIO_PLACES, bioAddress } from '@/lib/bio-links';
 import { qrDataAddress } from '@/lib/qr-codes';
@@ -295,7 +295,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     store.draft(site.id),
     store.versions(site.id),
     Promise.all([store.previewLink(site.id), store.oldPreviewLink(site.id)]),
-    policyStore(await database(), { workspaceId }).list(site.id),
+    sitePolicies(workspaceId, site.id),
     shortLinkStore(await database(), { workspaceId }).list(site.id),
     store.heldHandles(site.id),
     pricesWanted ? listAddOns(workspaceId) : null,
@@ -770,6 +770,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                         <TrackedSubmit
                           event={live ? 'went_offline' : undefined}
                           className={buttonClasses(live ? 'danger' : 'outline')}
+                          busy={live ? 'Taking it down…' : 'Putting it back…'}
                         >
                           <PowerIcon />
                           {live ? 'Take your page down' : 'Put back online'}

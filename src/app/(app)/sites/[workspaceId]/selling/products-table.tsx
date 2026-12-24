@@ -13,7 +13,7 @@ import {
 } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import { OpenRow } from '@/components/data-table/open-row';
@@ -34,7 +34,7 @@ import {
   TableSearch,
   TableSortHead,
 } from '@/components/data-table/table-controls';
-import { Sheet } from '@/components/sheet';
+import { FormSheet } from '@/components/form-sheet';
 import { buttonClasses } from '@/lib/button';
 import {
   crossedPrice,
@@ -44,6 +44,7 @@ import {
   givesFiles,
   priceModesOf,
 } from '@/lib/selling/download-files';
+import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { CALL_TYPE, newCallTimes, readCallTimes } from '@/lib/selling/calls';
@@ -51,6 +52,7 @@ import { TIP_TYPE } from '@/lib/selling/tips';
 import { productTone } from '@/lib/selling/status-tones';
 import { productChange } from '@/lib/selling/product-toast';
 import {
+  notOnPageWords,
   type PageSection,
   PRODUCT_COLUMNS,
   PRODUCT_STATES,
@@ -66,6 +68,7 @@ import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
+import { ServiceSetup } from './service-setup';
 import { NewCall } from './new-call';
 
 const WORDS = CREATOR_SELLING_WORDS.productsTable;
@@ -78,7 +81,14 @@ const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** What the sheet shows: a product by id, a new one, or nothing. */
 type Open =
-  string | 'new' | 'new-tip' | 'new-free' | 'new-shipped' | 'new-call' | null;
+  | string
+  | 'new'
+  | 'new-tip'
+  | 'new-free'
+  | 'new-shipped'
+  | 'new-call'
+  | 'new-service'
+  | null;
 
 const NEW = 'new';
 /** A new tip (#361), offered once the org has the tip item type (#362). */
@@ -93,6 +103,8 @@ const NEW_FREE = 'new-free';
 const NEW_SHIPPED = 'new-shipped';
 /** A new call (#369), offered once the org has the call item type. */
 const NEW_CALL = 'new-call';
+/** A new service (#348), offered once the org has the service item type. */
+const NEW_SERVICE = 'new-service';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -136,10 +148,24 @@ const flatEditor = [
   'saas-os-ui min-w-0',
   '[&_[data-testid=bb-item-editor]]:grid [&_[data-testid=bb-item-editor]]:items-start [&_[data-testid=bb-item-editor]]:gap-x-8 [&_[data-testid=bb-item-editor]]:gap-y-7 lg:[&_[data-testid=bb-item-editor]]:grid-cols-2',
   '[&_[data-testid=bb-item-editor]>*]:col-span-full [&_[data-testid=bb-item-editor]>*]:my-0 lg:[&_[data-testid=bb-item-editor]>fieldset]:col-span-1',
+  // The sizes and their prices are a table: both columns, not half of one.
+  'lg:[&_[data-testid=bb-item-editor]>fieldset:has([data-testid=bb-item-options])]:col-span-full',
   '[&_[data-testid=bb-item-editor]>div:first-child_button]:hidden',
   '[&_fieldset]:rounded-none [&_fieldset]:border-0 [&_fieldset]:p-0',
   '[&_legend]:mb-2 [&_legend]:px-0 [&_legend]:text-app-body [&_legend]:font-semibold',
 ].join(' ');
+
+/**
+ * The item types, still loading until they've been asked for: the SDK says
+ * "not loading" with none while the session is read, and a sheet opened by
+ * its address would say the form can't open in that moment.
+ */
+function useItemTypesAsked() {
+  const { itemTypes, loading } = useItemTypes();
+  const [asked, setAsked] = useState(loading);
+  if (loading && !asked) setAsked(true);
+  return { itemTypes, loading: loading || !asked };
+}
 
 export function ProductsTable({
   workspaceId,
@@ -270,6 +296,16 @@ export function ProductsTable({
                 data-products-new-call
               >
                 {WORDS.newCall}
+              </button>
+            ) : null}
+            {itemTypes.some((one) => one.key === SERVICE_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_SERVICE)}
+                className={buttonClasses('outline')}
+                data-products-new-service
+              >
+                {WORDS.newService}
               </button>
             ) : null}
             <button
@@ -469,21 +505,22 @@ function ProductSheet({
   onCreated: (id: string) => void;
   onChanged: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const toast = useToast();
   const newCall = open === NEW_CALL;
+  const newService = open === NEW_SERVICE;
   const isNew =
     open === NEW ||
     open === NEW_TIP ||
     open === NEW_FREE ||
     open === NEW_SHIPPED ||
-    newCall;
+    newCall ||
+    newService;
   const newTip = open === NEW_TIP;
   const newFree = open === NEW_FREE;
   const newShipped = open === NEW_SHIPPED;
   const id = open && !isNew ? open : '';
   const { item, loading, error, refetch } = useSellerItem(workspaceId, id);
-  const { itemTypes, loading: typesLoading } = useItemTypes();
+  const { itemTypes, loading: typesLoading } = useItemTypesAsked();
   const { save } = useSaveItem(workspaceId);
 
   /**
@@ -506,13 +543,6 @@ function ProductSheet({
     return saved ?? next;
   };
 
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
-
   const typeKey = newTip
     ? TIP_TYPE
     : newFree
@@ -521,11 +551,13 @@ function ProductSheet({
         ? SHIPPED_TYPE
         : newCall
           ? CALL_TYPE
-          : isNew
-            ? DOWNLOAD_TYPE
-            : item?.typeKey;
-  // A new tip or free download takes only its own type: never another in
-  // its place.
+          : newService
+            ? SERVICE_TYPE
+            : isNew
+              ? DOWNLOAD_TYPE
+              : item?.typeKey;
+  // A new tip, free download or service takes only its own type: never
+  // another in its place.
   const found =
     itemTypes.find((one) => one.key === typeKey) ??
     (open === NEW ? itemTypes[0] : undefined);
@@ -549,6 +581,8 @@ function ProductSheet({
   // The sections that take this kind of product, named where it isn't on
   // the page yet (#1280).
   const notOnPage = WORDS.sheet.notOnPage[kind];
+  // A draft's own line: it can't be picked until it's published.
+  const notOnPageNow = notOnPageWords(kind, item?.status, WORDS.sheet);
 
   const changed = async (given: ItemView | null) => {
     const next = given ? await oneClaimEach(given) : null;
@@ -579,17 +613,17 @@ function ProductSheet({
           ? WORDS.sheet.newShippedTitle
           : newCall
             ? WORDS.sheet.newCallTitle
-            : WORDS.sheet.newTitle
+            : newService
+              ? WORDS.sheet.newServiceTitle
+              : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
   return (
-    <Sheet
-      ref={dialog}
+    <FormSheet
       id="product-sheet"
       title={title}
-      detail
-      broad
+      open={Boolean(open)}
       onClose={() => {
         if (open) onClose();
       }}
@@ -605,7 +639,9 @@ function ProductSheet({
           data-product-sheet={isNew ? NEW : id}
           className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]"
         >
-          <div className={flatEditor}>
+          {/* New call is Levuche's own form: the SDK's root would strip
+              the fill from its button. */}
+          <div className={newCall ? 'min-w-0' : flatEditor}>
             {crossed ? (
               <p
                 role="alert"
@@ -671,7 +707,11 @@ function ProductSheet({
               <p className={hint}>{WORDS.sheet.call.starts(NEW_CALL_RULES)}</p>
             ) : isNew ? (
               kind === 'shipped' ? null : (
-                <p className={hint}>{WORDS.sheet.filesAfterSave}</p>
+                <p className={hint}>
+                  {newService
+                    ? WORDS.sheet.service.saveFirst
+                    : WORDS.sheet.filesAfterSave}
+                </p>
               )
             ) : (
               <>
@@ -695,7 +735,7 @@ function ProductSheet({
                   ) : (
                     <>
                       <p className={hint} data-product-not-on-page>
-                        {notOnPage}
+                        {notOnPageNow}
                       </p>
                       <Link
                         href={`/sites/${workspaceId}/edit`}
@@ -706,6 +746,17 @@ function ProductSheet({
                     </>
                   )}
                 </section>
+                {item && kind === 'service' ? (
+                  <ServiceSetup
+                    key={item._id}
+                    workspaceId={workspaceId}
+                    item={item}
+                    canManage={canManage}
+                    // The sheet reads the product again after a save, so
+                    // the form opens on it with these in place.
+                    onSaved={(next) => void changed(next)}
+                  />
+                ) : null}
                 {item && givesFiles(item.typeKey) ? (
                   <section className="flex flex-col gap-3" data-product-files>
                     <h3 className="text-app-body m-0 font-semibold">
@@ -728,6 +779,6 @@ function ProductSheet({
           </aside>
         </div>
       )}
-    </Sheet>
+    </FormSheet>
   );
 }

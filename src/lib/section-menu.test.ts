@@ -60,6 +60,8 @@ const CLIENT_WITHOUT_SCRIPT: readonly string[] = [
   'image-carousel',
   // Shows both pictures, split where the creator set it.
   'before-after',
+  // Opens in the page; a code is posted to the sites Worker (#513).
+  'locked-link',
 ];
 
 test('every section in the panel can be filled in there and needs nothing fetched', () => {
@@ -217,6 +219,7 @@ test('search finds sections by name, what they are for and group', () => {
   assert.ok(types('developer pack').includes('repo-card'));
   // Free ones are found by their own names, not the pack's.
   assert.ok(!types('developer pack').includes('github-profile'));
+  assert.ok(!types('growth pack').includes('locked-link'));
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });
 
@@ -230,6 +233,7 @@ test('selling sections show only for a page in the selling pilot, where they can
           c.type !== 'featured-pack' &&
           c.type !== 'pack-row' &&
           c.type !== 'tip-jar' &&
+          c.type !== 'service-card' &&
           !c.soon
       )
     );
@@ -264,6 +268,15 @@ test('selling sections show only for a page in the selling pilot, where they can
   assert.equal(jar.group, 'selling');
   assert.equal(canAdd(jar), true);
   assert.equal(sectionName('tip-jar'), 'Tip jar');
+  // And a Service (#348), which sells custom work.
+  const service = sectionChoices(selling).find(
+    (c) => c.type === 'service-card'
+  );
+  assert.ok(service);
+  assert.equal(service.label, 'Service');
+  assert.equal(service.group, 'selling');
+  assert.equal(canAdd(service), true);
+  assert.equal(sectionName('service-card'), 'Service');
   assert.equal(sectionName('featured-pack'), 'Featured product');
   assert.ok(SELLING_CHOICES.every((c) => !c.soon && canAdd(c)));
   assert.ok(shownGroups(selling).some((g) => g.id === 'selling'));

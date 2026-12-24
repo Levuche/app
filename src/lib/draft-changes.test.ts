@@ -8,7 +8,6 @@ import {
   changesInWords,
   draftChanges,
   liveAsDraft,
-  samePages,
   withoutChanges,
 } from './draft-changes.ts';
 
@@ -108,6 +107,7 @@ test('each other part of the draft is its own change', () => {
     [
       'layout:home:phone',
       'frame:home',
+      'page:home',
       'sharing',
       'design',
       'footer',
@@ -209,15 +209,91 @@ test('what an old version doesn’t hold stays the draft’s', () => {
   ]);
 });
 
-test('pages match only when both hold the same ones', () => {
-  const two = live();
-  two.pages.push({ ...two.pages[0], id: 'about', path: 'about' });
-  assert.equal(samePages(live(), live()), true);
-  assert.equal(samePages(live(), two), false);
-  // A page the draft no longer has is left out of what's written back.
+// Several pages on one site (#22).
+
+const page = (id: string, path = id): SiteSnapshot['pages'][number] => ({
+  ...live().pages[0],
+  id,
+  path,
+  title: id,
+  blocks: [{ id: `${id}-1`, type: 'text', props: {} }],
+});
+const withPages = (...pages: ReturnType<typeof page>[]) => {
+  const site = live();
+  site.pages.push(...pages);
+  return site;
+};
+const paths = (site: SiteSnapshot) =>
+  site.pages.map((one) => `${one.id}:${one.path}`).join(' ');
+
+test('a page added, removed, moved or renamed is one change each', () => {
+  const was = withPages(page('shop'), page('about'));
+  const added = withPages(page('shop'), page('about'), page('guide'));
+  assert.deepEqual(kinds(added, was), ['page-added page:guide']);
+  const removed = withPages(page('about'));
+  assert.deepEqual(kinds(removed, was), ['page-removed page:shop']);
+  const moved = withPages(page('about'), page('shop'));
+  assert.deepEqual(kinds(moved, was), ['page-order pages']);
+  const renamed = withPages(
+    { ...page('shop', 'store'), title: 'Store' },
+    page('about')
+  );
+  assert.deepEqual(kinds(renamed, was), ['page page:shop']);
+  assert.equal(
+    changesInWords(draftChanges(renamed, was)),
+    'the settings of Store'
+  );
+  assert.equal(changesInWords(draftChanges(added, live())), '3 pages');
   assert.deepEqual(
-    liveAsDraft(two, live()).pages.map((page) => page.id),
-    ['home']
+    changedParts(draftChanges(moved, was)).map((part) => part.what),
+    ['pages']
+  );
+});
+
+test('a page the draft no longer has is in the live version to go back to', () => {
+  const was = withPages(page('about'));
+  assert.equal(paths(liveAsDraft(was, live())), 'home: about:about');
+  assert.equal(paths(liveAsDraft(live(), was)), 'home:');
+});
+
+test('discarding a page’s change puts back that page alone', () => {
+  const was = withPages(page('shop'), page('about'));
+  const draft = withPages(page('about'), page('guide'));
+  assert.equal(
+    paths(withoutChanges(draft, was, ['page:guide'])),
+    'home: about:about'
+  );
+  const back = withoutChanges(draft, was, ['page:shop']);
+  // After Home, the page before it live, with what was on it.
+  assert.equal(paths(back), 'home: shop:shop about:about guide:guide');
+  assert.equal(back.pages[1].blocks[0].id, 'shop-1');
+  // Every change's key gives the live version itself.
+  const all = draftChanges(draft, was).map((change) => change.key);
+  assert.deepEqual(withoutChanges(draft, was, all), was);
+});
+
+test('the order of pages goes back with an added page left where it is', () => {
+  const was = withPages(page('shop'), page('about'));
+  const draft = withPages(page('about'), page('guide'), page('shop'));
+  assert.equal(
+    paths(withoutChanges(draft, was, ['pages'])),
+    'home: shop:shop guide:guide about:about'
+  );
+});
+
+test('two pages never end up at one address', () => {
+  const was = withPages(page('shop'));
+  // Shop moved to /store, and a new page took /shop.
+  const draft = withPages(page('shop', 'store'), page('new', 'shop'));
+  assert.equal(
+    paths(withoutChanges(draft, was, ['page:shop'])),
+    'home: shop:store new:shop'
+  );
+  // Shop was removed, and a new page took its address.
+  const without = withPages(page('new', 'shop'));
+  assert.equal(
+    paths(withoutChanges(without, was, ['page:shop'])),
+    'home: shop:shop-2 new:shop'
   );
 });
 

@@ -34,11 +34,12 @@ import {
   SELLING_GATES,
   type SellingGateCode,
 } from '../selling-copy.ts';
-import type { ProductBlockType } from '../blocks.ts';
+import { isEditorBlock, type ProductBlockType } from '../blocks.ts';
 import { BOOKING_CARD, type CallTimes, lengthWords } from './calls.ts';
 import {
   cardCurrent,
   onlyLengthChanged,
+  onlyServiceChanged,
   type SaleCard,
   type TermsState,
 } from './current.ts';
@@ -53,6 +54,8 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import { SERVICE_TYPE, type ServiceTerms } from './services.ts';
+import { productPriceWords } from './service-words.ts';
 import {
   isShipped,
   type ShippedFacts,
@@ -111,7 +114,8 @@ export function sellOf(props: unknown): unknown {
 
 /**
  * The draft's selling sections, in page order: any with a `sell` ref, ui's
- * selling group, and the sections that sell an item type (the Tip jar,
+ * selling group but the free sections in it that only link elsewhere (Top
+ * picks, offered to every page), and the sections that sell an item type (the Tip jar,
  * #361, is in ui's offers group). A Booking section counts only with a
  * product (#369): without one it is a card with a link.
  */
@@ -120,7 +124,8 @@ export function sellingSections(draft: DraftLike): SellingSection[] {
     .filter(
       (block) =>
         sellOf(block.props) !== undefined ||
-        blockInfo(block.type)?.group === 'selling' ||
+        (blockInfo(block.type)?.group === 'selling' &&
+          !isEditorBlock(block.type)) ||
         // A Free download is in ui's offers group (#365). A Booking section
         // with no product is a plain link, free as before (#369).
         (Object.hasOwn(SECTION_ITEM_TYPES, block.type) &&
@@ -192,6 +197,12 @@ export interface LiveItem {
   ships?: ShippedFacts;
   /** A call's times (#369): its length, zone and rules; none otherwise. */
   call?: CallTimes | null;
+  /**
+   * Custom work (#348): its packages, deposit, delivery time and
+   * questions; null when a page can't sell it as it is. Left out for any
+   * other type.
+   */
+  service?: ServiceTerms | null;
   variants: {
     id: string;
     prices: LivePrice[];
@@ -353,6 +364,13 @@ function checkSection(
     return { gate: { code: 'sell-kind' } };
   if (section.type === BOOKING_CARD && !item.call)
     return { gate: { code: 'sell-kind' } };
+  // Buyers must be able to pick a package, answer and know when it's due,
+  // and the creator to mark it delivered (each package's `ready`).
+  if (
+    item.typeKey === SERVICE_TYPE &&
+    (!item.service || item.variants.some((one) => one.ready === false))
+  )
+    return { gate: { code: 'service-setup' } };
   const variant = item.variants.find((one) => one.id === variantId);
   if (!variant) return { gate: { code: 'product-gone' } };
   // A download with no published file, link, key or message: buyers
@@ -435,10 +453,16 @@ function checkSection(
     return {
       sale: {
         product: item.title,
-        // "From" the lowest, for a shipped product's sizes (#349).
+        // "From" the lowest, for a shipped product's sizes (#349) and a
+        // service's packages (#348), as the picker and the page say it.
         price: shipped
           ? cardWords(card, CREATOR_SELLING_WORDS.price)
-          : priceWords(price),
+          : item.service
+            ? productPriceWords(
+                { ...terms, currency: price.currency, service: item.service },
+                CREATOR_SELLING_WORDS.price
+              )
+            : priceWords(price),
         // Pay what you want: the least a buyer pays.
         amount: card.amount,
         currency: card.currency.toLowerCase(),
@@ -456,6 +480,8 @@ function checkSection(
     return {
       gate: { code: 'length-changed', newLength: lengthWords(card.minutes) },
     };
+  if (terms && onlyServiceChanged(confirmed, card))
+    return { gate: { code: 'service-changed' } };
   return sameProduct
     ? { gate: { code: 'price-changed', newPrice: priceWords(price) } }
     : { gate: { code: 'section-unconfirmed' } };
@@ -695,6 +721,7 @@ export function gateLine(
     case 'product-empty':
     case 'free-countries':
     case 'call-place':
+    case 'service-setup':
       // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');
     default:

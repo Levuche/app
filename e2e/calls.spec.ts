@@ -134,9 +134,29 @@ test('New call asks for a price and makes the call as a draft', async ({
       },
     })
   );
+  // Whether the sheet ever says the form can't open, however briefly.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('[data-product-sheet-no-type]'))
+        document.documentElement.dataset.sawNoType = 'yes';
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto(`${APP}/sites/${id}/selling/products`);
   await page.locator('[data-products-new-call]').click();
   const form = page.locator('[data-new-call]');
+  await expect(form).toBeVisible();
+  // Opened by its address, as Back and a shared link do.
+  await page.reload();
+  await expect(form).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute(
+    'data-saw-no-type',
+    'yes'
+  );
+  // The one main button keeps its fill inside the sheet.
+  await expect(form.locator('[data-new-call-make]')).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  );
   const price = form.getByLabel('Price in USD', { exact: true });
   await form.getByLabel('Name', { exact: true }).fill('Test call');
   await form.getByLabel('Your time zone').selectOption('Asia/Kolkata');

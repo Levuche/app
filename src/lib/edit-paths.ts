@@ -51,3 +51,25 @@ export function pathsUp(path: string): string[] {
   const keys = path.split('.');
   return keys.map((_, i) => keys.slice(0, keys.length - i).join('.'));
 }
+
+/**
+ * Which item of the list at `path` to open for a setting asked for at
+ * `asked`, picked on the page: the item it's in ("links.2.href" in "links"
+ * is 2), or the first for the list itself and for an item it doesn't have.
+ * Null when the setting is somewhere else, or the list is empty.
+ */
+export function askedItem(
+  path: string,
+  asked: string | undefined,
+  count: number
+): number | null {
+  if (!askedInside(path, asked) || count === 0) return null;
+  const key = asked.slice(path.length + 1).split('.')[0];
+  return isIndex(key) && Number(key) < count ? Number(key) : 0;
+}
+
+/** Whether a setting asked for at `asked` is the one at `path`, or in it. */
+export const askedInside = (
+  path: string,
+  asked: string | undefined
+): asked is string => asked === path || Boolean(asked?.startsWith(`${path}.`));

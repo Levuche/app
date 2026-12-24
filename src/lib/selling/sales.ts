@@ -9,7 +9,7 @@
  * the screen of an owner or admin (`seeSales`), and never logged or kept.
  */
 import { countryName } from '../stats-words.ts';
-import { type OrderStanding, standingOf } from './order.ts';
+import { orderPartsOf, type OrderStanding, standingOf } from './order.ts';
 
 const HEX24 = /^[a-f0-9]{24}$/;
 
@@ -54,6 +54,7 @@ const record = (value: unknown): Record<string, unknown> =>
  */
 const SOLD: ReadonlySet<OrderStanding> = new Set([
   'paid',
+  'part-paid',
   'partly-refunded',
   'refunded',
   'disputed',
@@ -116,7 +117,11 @@ export interface SaleLine {
   variant: string | null;
   typeKey: string;
   quantity: number;
-  /** What the buyer paid for the line, and what was refunded of it. */
+  /**
+   * What the buyer paid for the line, and what was refunded of it. A line
+   * that ships leaves out its shipping, which the sheet names on its own
+   * and Buildbase counts in the line's total (#349).
+   */
   total: number;
   refunded: number;
   /** Whether it goes out in a parcel (#401), and the options picked. */
@@ -150,6 +155,43 @@ export interface SaleShip {
   held: boolean;
 }
 
+/** One payment of an order: what it took and what went back of it. */
+export interface SalePayment {
+  id: string;
+  amount: number;
+  refunded: number;
+}
+
+/** An order's payments, oldest first; one with no id of Buildbase's is left out. */
+function readPayments(order: Record<string, unknown>): SalePayment[] {
+  return (Array.isArray(order.payments) ? order.payments : [])
+    .map(record)
+    .filter((one) => typeof one.id === 'string' && HEX24.test(one.id))
+    .map((one) => ({
+      id: one.id as string,
+      amount: count(one.amount),
+      refunded: count(one.refunded),
+    }));
+}
+
+/**
+ * The refunds that give back all that is left of an order, in the order to
+ * ask Buildbase for them. An order paid at once is one refund that names
+ * nothing. An order in parts (#395) goes back one payment at a time:
+ * Buildbase refuses a refund that names no payment there, so each payment
+ * with something left is its own step, oldest first. None when its
+ * payments aren't known (the list leaves them out): read the order on its
+ * own first, and never ask for a refund that names no payment.
+ */
+export function refundSteps(
+  sale: Pick<SaleDetail, 'inParts' | 'payments'>
+): { paymentId?: string }[] {
+  if (!sale.inParts) return [{}];
+  return sale.payments
+    .filter((one) => one.amount > one.refunded)
+    .map((one) => ({ paymentId: one.id }));
+}
+
 /** An order as its sheet shows it (#1036): the row, then the money. */
 export interface SaleDetail extends SaleRow {
   /** The seller's name as the buyer saw it; null when not given. */
@@ -160,8 +202,17 @@ export interface SaleDetail extends SaleRow {
   /** The app's fee and what the seller keeps, before Stripe's fees. */
   appFee: number;
   sellerAmount: number;
+  /** What came in: less than `total` while a deposit's rest is unpaid. */
+  paid: number;
   /** What is left to refund. */
   refundable: number;
+  /** Whether Buildbase takes the order in parts (#395): a deposit, then the rest. */
+  inParts: boolean;
+  /**
+   * What each payment took and gave back, oldest first. Empty in the list,
+   * which leaves payments out: only an order read on its own has them.
+   */
+  payments: SalePayment[];
   /** Each refund made, newest last. */
   refunds: { at: string; amount: number }[];
   /** Buildbase's shape of the sale; a seller refunds only a storefront's. */
@@ -229,7 +280,10 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     variant: text(line.variantLabel, 200) || null,
     typeKey: text(line.typeKey, 100),
     quantity: count(line.quantity) || 1,
-    total: count(line.total),
+    total:
+      line.ships === true && count(line.subtotal)
+        ? count(line.subtotal) - count(line.discount)
+        : count(line.total),
     refunded: count(line.refunded),
     ships: line.ships === true,
     options: (Array.isArray(line.options) ? line.options : [])
@@ -248,6 +302,8 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
       amount: count(refund.amount),
     }))
     .filter((refund) => refund.amount > 0);
+  const parts = orderPartsOf(order);
+  const paid = parts?.paid ?? row.total;
   return {
     ...row,
     seller: text(record(order.seller).displayName, 200) || null,
@@ -261,7 +317,11 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     lines,
     appFee: count(order.appFee),
     sellerAmount: count(order.sellerAmount),
-    refundable: Math.max(row.total - row.refunded, 0),
+    paid,
+    // Of a price in parts (#395), only what came in can go back.
+    refundable: Math.max(paid - row.refunded, 0),
+    inParts: parts !== null,
+    payments: readPayments(order),
     refunds,
     shape: text(order.shape, 40),
     ship: readShip(order, sold, row.standing),

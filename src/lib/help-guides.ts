@@ -28,7 +28,12 @@ import stats from '../../docs/help/stats.md';
 import team from '../../docs/help/team.md';
 import versions from '../../docs/help/versions.md';
 import { agentsOn } from './buildbase-config';
-import { readGuide, type Guide, type GuideEntry } from './help';
+import {
+  readGuide,
+  type Guide,
+  type GuideEntry,
+  type GuideTitle,
+} from './help';
 
 const SOURCES = {
   'signing-in': signingIn,
@@ -59,6 +64,14 @@ export type GuideSlug = keyof typeof SOURCES;
 export const GUIDES: readonly Guide[] = Object.entries(SOURCES)
   .filter(([slug]) => agentsOn || slug !== 'ai-agents')
   .map(([slug, source]) => readGuide(slug, source));
+
+/**
+ * What every screen carries: enough to name a Help link. The guides
+ * themselves come from /help/guides.json when the panel opens.
+ */
+export const GUIDE_TITLES: readonly GuideTitle[] = GUIDES.map(
+  ({ slug, title }) => ({ slug, title })
+);
 
 /** A guide by its slug, or undefined. */
 export const findGuide = (slug: string) =>

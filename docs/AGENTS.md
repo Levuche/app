@@ -423,8 +423,10 @@ through two read-only tools named exactly `search` and `fetch`.
 (`results` of `id`, `title` and `url`; `id`, `title`, `text`, `url` and
 `metadata`), output schemas and read-only hints. Both need `sites:read`.
 
-- `search({ query })` reads every site `list_sites` would list, each
-  opened with `siteAccess` as `get_page` does (a deleted one is left out),
+- `search({ query })` reads every site `list_sites` would list that the
+  creator may open (`readableSites`: a page they made is theirs, and
+  Buildbase is asked for their role on each one shared with them; a deleted
+  one is left out), all their drafts at once (`readDrafts`),
   and looks for the query's words, in any case and without accents, in
   each page's and section's words: text, written-out text (the text
   block's marks taken out) and links, never pictures or settings like
@@ -483,7 +485,8 @@ What an agent may do:
   visible (`sellingVisible`: the deploy's `SELLING` and the page's own
   switch, on unless staff turned selling off for it), `list_sections` and `get_section_catalog` list Featured product
   (`featured-pack`), Product in a list (`pack-row`), Free download
-  (`lead-magnet`, #365) and Tip jar (`tip-jar`, #361) under
+  (`lead-magnet`, #365), Tip jar (`tip-jar`, #361) and Service
+  (`service-card`, #348) under
   `selling_sections` with `can_add: true`, as the
   editor's Add a section lists it, and `add_section` adds it. Anywhere else
   it is refused (`invalid_arguments`). The section's panel leaves out what
@@ -575,7 +578,8 @@ booking link; `pick_product` refuses it too, since a call is the creator's to
 pick, and once one is picked its price, length and link are refused.
 Fans' private messages with tips (`tip_messages`) are never read by any
 agent tool; `tips.test.ts` fails if a file under `src/lib/agent/` names the
-table or its store.
+table or its store. The same holds for buyers' answers to a service's
+questions (`order_answers`, `service_orders`): `service-buy.test.ts`.
 
 ### The public tool list
 

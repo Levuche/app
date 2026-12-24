@@ -2,7 +2,7 @@
 
 import type { BlockGroup } from '@levuche/ui';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftIcon, LockIcon, SearchIcon } from '@/components/app-icons';
 import type { EditorBlockType, SellingBlockType } from '@/lib/blocks';
 import { packLockLine, packNote, type PackShown } from '@/lib/packs';
@@ -12,13 +12,12 @@ import {
   PACK_NAMES,
   type PaidPack,
   packSections,
+  sectionCount,
   shownGroups,
   type SectionChoice,
 } from '@/lib/section-menu';
 import { CREATOR_SELLING_WORDS, SECTION_PACK_WORDS } from '@/lib/selling-copy';
 import { SectionDrawing } from './section-drawing';
-
-const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
 
 /**
  * The list half of the "Add a section" sidebar: a search box, the groups as
@@ -29,9 +28,10 @@ const count = (n: number) => (n === 1 ? '1 section' : `${n} sections`);
  * (PackLockFlow, #196); picking one says what's in its pack and where to
  * buy it, in Settings > Section packs (`packsHref`). Adding them comes with
  * #197. `selling` (sellingVisible, #186) lists the selling sections too,
- * which say they come next when picked.
+ * which say they come next when picked. Drawn again only when what it's
+ * given changes, never for typing in the editor around it.
  */
-export function SectionPicker({
+export const SectionPicker = memo(function SectionPicker({
   onPick,
   selling = false,
   packs = [],
@@ -154,7 +154,7 @@ export function SectionPicker({
             {packLockLine(shown)}
           </p>
           <p className="text-lv-text-2 text-app-small m-0">
-            {pack}: {names.length} sections
+            {pack}: {sectionCount(names.length)}
           </p>
           <ul className="text-lv-text-2 text-app-small m-0 flex list-disc flex-col gap-0.5 ps-5">
             {names.map((name) => (
@@ -276,7 +276,7 @@ export function SectionPicker({
           className="text-lv-text-2 text-app-small m-0"
         >
           {found.length
-            ? `${count(found.length)}${searching ? ' found' : ''}${groupLabel ? ` in ${groupLabel}` : ''}`
+            ? `${sectionCount(found.length)}${searching ? ' found' : ''}${groupLabel ? ` in ${groupLabel}` : ''}`
             : `No sections match “${query.trim()}”${groupLabel ? ` in ${groupLabel}` : ''}. Try other words${groupLabel ? ' or All' : ''}.`}
         </p>
       </div>
@@ -300,4 +300,4 @@ export function SectionPicker({
           ))}
     </div>
   );
-}
+});

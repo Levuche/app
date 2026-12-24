@@ -11,10 +11,13 @@ import { Tip } from './app-ui/tooltip';
  */
 export function PreviewButton({
   workspaceId,
+  pageId,
   look = 'button',
   className,
 }: {
   workspaceId: string;
+  /** The page to open, on a site with several; Home when left out. */
+  pageId?: string;
   /** A button beside Publish, or a line of text where a step is explained. */
   look?: 'button' | 'link';
   className?: string;
@@ -27,6 +30,7 @@ export function PreviewButton({
       data-preview-form
       className="contents"
     >
+      {pageId ? <input type="hidden" name="page" value={pageId} /> : null}
       {look === 'link' ? (
         <button
           type="submit"

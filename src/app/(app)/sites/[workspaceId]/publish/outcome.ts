@@ -23,6 +23,8 @@ export function outcome(
     return 'You didn’t finish paying, so nothing was charged.';
   if (done === 'needs-buying')
     return 'Buy your page first, then it can go live.';
+  if (done === 'needs-pages')
+    return 'This site has several pages. Buy them once, then they can go live together.';
   if (done === 'not-for-sale') return whyNotForSale(null);
   if (done === 'not-allowed')
     return 'Only admins of this page can buy it. Ask one of them.';

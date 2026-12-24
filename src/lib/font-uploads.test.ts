@@ -3,7 +3,6 @@
 // migrations and an in-memory bucket. Run with `npm test`.
 import '../test/load-ui.ts';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +20,7 @@ import {
 import type { FontQueue } from './font-uploads.ts';
 import { usableFontQueue } from './font-queue.ts';
 import { FONT_UPLOADS_PER_HOUR, MAX_FONT_UPLOAD_BYTES } from './fonts.ts';
+import { migratedD1 } from '../test/d1.ts';
 
 const {
   finishFontUpload,
@@ -35,20 +35,7 @@ let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

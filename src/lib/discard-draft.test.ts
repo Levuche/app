@@ -352,15 +352,21 @@ test('a draft that keeps changing leaves the discard undone, and says so', async
   const { workspaceId, siteId, home } = await published();
   // A database whose every read of the site is followed by someone's save.
   let saves = 0;
+  // Whether the batch being put together is the write: it keeps the draft.
+  let writing = false;
   const busy = new Proxy(db, {
     get(target, key) {
+      if (key === 'prepare')
+        return (sql: string) => {
+          if (/^\s*INSERT INTO discarded_drafts/.test(sql)) writing = true;
+          return target.prepare(sql);
+        };
       if (key !== 'batch') {
         const value = Reflect.get(target, key);
         return typeof value === 'function' ? value.bind(target) : value;
       }
       return async (statements: unknown[]) => {
-        // Only the write batch is long: it starts with the UNCHANGED guard.
-        if (statements.length > 3)
+        if (writing)
           await target
             .prepare(
               `UPDATE sites SET draft_changed_at =
@@ -369,6 +375,7 @@ test('a draft that keeps changing leaves the discard undone, and says so', async
             )
             .bind(siteId)
             .run();
+        writing = false;
         return target.batch(statements as never);
       };
     },

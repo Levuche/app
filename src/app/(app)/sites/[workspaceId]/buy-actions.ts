@@ -4,13 +4,15 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   checkoutRefusal,
+  mustBuyFor,
   NO_BADGE_FEATURE,
+  PAGES_FEATURE,
   refusalTag,
   SITE_FEATURE,
 } from '@/lib/billing';
 import { badgePath } from '@/lib/badge';
 import { DOMAIN_FEATURE } from '@/lib/domains';
-import { bb } from '@/lib/buildbase';
+import { bbWrites } from '@/lib/buildbase';
 import { fromForm } from '@/lib/site-action';
 import {
   isAddOnFeature,
@@ -25,7 +27,7 @@ import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
 /*
  * Buying for a page (#19, #196, #8): the page itself (`site`, which lets it
- * go live), a section pack (`pack-<name>`) or hiding the badge (`no-badge`,
+ * go live), several pages on its site (`pages`, #6), a section pack (`pack-<name>`) or hiding the badge (`no-badge`,
  * billed yearly). Each is a Buildbase add-on on the
  * page's workspace, found by the feature it grants, at the price Buildbase
  * has for it. Only those who manage the page's billing (its owner and
@@ -76,7 +78,7 @@ async function checkBuy(
   if (!isAddOnFeature(slug)) return { outcome: '' };
   // A guest never reaches the checkout, whatever the browser sends (#1111).
   if (buyNeedsEmail(access)) return { outcome: EMAIL_NEEDED };
-  const { paid, paidKnown, packs, noBadge } = access;
+  const { paid, pagesOwned, paidKnown, packs, noBadge } = access;
   const pack = packOfFeature(slug);
   if (pack) {
     // Fail closed: what the page owns must be known before selling it more.
@@ -91,13 +93,17 @@ async function checkBuy(
     // Never sold twice: bought already, or not known (fail closed, as packs).
     if (paid) return { outcome: 'already-paid' };
     if (!paidKnown) return { outcome: 'unknown' };
+  } else if (slug === PAGES_FEATURE) {
+    if (!mustBuyFor({ paid, pagesOwned }, 2))
+      return { outcome: 'already-paid' };
+    if (!paidKnown) return { outcome: 'unknown' };
   } else if (slug === NO_BADGE_FEATURE) {
     // Fail closed while what the page holds is unknown. Holding a year is
     // fine: the next starts when it ends, and Buildbase's cap (two held)
     // refuses a third, as for domains.
     if (noBadge === null) return { outcome: 'unknown' };
   }
-  const offer = await addOnFor(workspaceId, slug);
+  const offer = await addOnFor(workspaceId, slug, { paid });
   if (!offer?.purchasable) return { outcome: 'not-for-sale' };
   return { offer };
 }
@@ -148,7 +154,7 @@ export const buyAddOn = siteAction(
     let next: string;
     let why: string | null = null;
     try {
-      const answer = await bb.addOns.purchase(
+      const answer = await bbWrites.addOns.purchase(
         workspaceId,
         purchaseOf(workspaceId, slug, offer)
       );

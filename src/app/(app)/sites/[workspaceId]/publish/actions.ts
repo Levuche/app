@@ -4,6 +4,8 @@ import { isPreviewDays, type PreviewDays } from '@/lib/preview-link';
 import { viewPath } from '@/lib/page-view';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
+import { mustBuyFor, PAGES_FEATURE } from '@/lib/billing';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
@@ -35,7 +37,7 @@ import { videoCovers } from '@/lib/video-covers';
 
 /** What every publish action works with, once the guard has let it in. */
 async function publishing(
-  { site, paid, packs, memberNames }: SiteAccess,
+  { site, paid, pagesOwned, packs, memberNames }: SiteAccess,
   form: FormData
 ) {
   const workspaceId = String(form.get('workspaceId'));
@@ -43,6 +45,7 @@ async function publishing(
     workspaceId,
     site,
     paid,
+    pagesOwned,
     packs,
     user: await requireUser(),
     members: new Set(memberNames.keys()),
@@ -166,7 +169,7 @@ export const publishSite = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, paid, packs, user, members, store } =
+    const { workspaceId, site, paid, pagesOwned, packs, user, members, store } =
       await publishing(access, form);
     const db = await database();
     const draft = await store.draft(site.id);
@@ -195,21 +198,28 @@ export const publishSite = siteAction(
     if (site.showcaseFor) done(workspaceId, 'showcase');
     const refused = selling ? sellingRefusal(selling.check) : null;
     if (refused) done(workspaceId, refused);
-    if (!paid) done(workspaceId, 'needs-buying');
+    const need = mustBuyFor({ paid, pagesOwned }, draft?.pages.length ?? 1);
+    if (need)
+      done(
+        workspaceId,
+        need === PAGES_FEATURE ? 'needs-pages' : 'needs-buying'
+      );
     // The creator approves what AI agents changed (docs/AGENTS.md): if one
     // changed the draft after the list was shown, or discarded part of it
     // (#1083), nothing goes out. The editor's own sheet sends no list, so
     // any agent change, and an agent's discard that still stands, stops it.
-    const [agentChanges, discarded] = await Promise.all([
+    // Read with which of the draft's pictures are still kept, for the check
+    // after it.
+    const [agentChanges, discarded, kept] = await Promise.all([
       store.agentChanges(site.id, site.livePublishedAt),
       store.discarded(site.id),
+      draft ? keptFiles(db, site.id, draftFiles(draft)) : null,
     ]);
     if (
       String(form.get('agentSeen') ?? '') !==
       agentSeenMark(agentChanges.at(-1)?.changedAt, discarded)
     )
       done(workspaceId, 'agent-changed');
-    const kept = draft ? await keptFiles(db, site.id, draftFiles(draft)) : null;
     if (!draft || publishProblems(draft, kept ?? undefined).length > 0)
       redirect(`/sites/${workspaceId}/publish`);
     // What goes on sale is what the creator was shown: the Put on sale
@@ -248,8 +258,12 @@ export const publishSite = siteAction(
       covers,
       (snapshot) => withKeptPictures(snapshot, pictures.kept)
     );
-    // Pictures the new version and the draft no longer use can go (#24).
-    if (number) await sweepFiles(await database(), await fileBucket(), site.id);
+    // Pictures the new version and the draft no longer use can go (#24),
+    // once the creator has their answer.
+    if (number) {
+      const bucket = await fileBucket();
+      after(() => sweepFiles(db, bucket, site.id));
+    }
     done(
       workspaceId,
       !number
@@ -272,10 +286,8 @@ export const rollbackSite = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, paid, packs, members, store } = await publishing(
-      access,
-      form
-    );
+    const { workspaceId, site, paid, pagesOwned, packs, members, store } =
+      await publishing(access, form);
     if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
     if (!paid) done(workspaceId, 'needs-buying');
     const number = Number(form.get('number'));
@@ -288,6 +300,8 @@ export const rollbackSite = siteAction(
       ? await store.versionSnapshot(site.id, number)
       : null;
     if (!version) done(workspaceId, 'not-changed', from);
+    if (mustBuyFor({ paid, pagesOwned }, version.pages.length))
+      done(workspaceId, 'needs-pages');
     if (needsSellingCheck(version)) {
       const db = await database();
       const { check } = await loadSellingContext({

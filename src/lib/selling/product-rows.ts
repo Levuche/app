@@ -17,6 +17,7 @@ import {
 } from './price-terms.ts';
 import { choicesOf, choicesText, isShipped } from './shipped.ts';
 import { itemSellOf } from './products.ts';
+import { SERVICE_TYPE } from './services.ts';
 import {
   matchesSearch,
   pageOf,
@@ -29,18 +30,37 @@ import {
 
 /**
  * The kind of product an item type is, for the words of its sheet (#1280):
- * a free download, a tip, something shipped (#349), a call (#369) or (any
- * other) a download. Each kind has its own sections on the page.
+ * a free download, a tip, something shipped (#349), a call (#369), custom
+ * work (#348) or (any other) a download. Each kind has its own sections on
+ * the page.
  */
-export type ProductKind = 'download' | 'free' | 'tip' | 'shipped' | 'call';
+export type ProductKind =
+  'download' | 'free' | 'tip' | 'shipped' | 'call' | 'service';
 
 export function productKind(typeKey: string | undefined): ProductKind {
   if (typeKey === 'free-download') return 'free';
   if (typeKey === 'tip') return 'tip';
   if (isShipped(typeKey)) return 'shipped';
   if (typeKey === CALL_TYPE) return 'call';
+  if (typeKey === SERVICE_TYPE) return 'service';
   return 'download';
 }
+
+/**
+ * Where a product no section shows goes next, in its sheet (#1280). A
+ * draft's line says to publish it first: a section's list offers only
+ * products that are on sale, so "add a section and pick it there" alone
+ * sends its creator to an empty list.
+ */
+export const notOnPageWords = (
+  kind: ProductKind,
+  status: string | undefined,
+  words: {
+    notOnPage: Readonly<Record<ProductKind, string>>;
+    notOnPageDraft: Readonly<Record<ProductKind, string>>;
+  }
+): string =>
+  status === 'draft' ? words.notOnPageDraft[kind] : words.notOnPage[kind];
 
 /** How many products a page of the table holds. */
 export const PRODUCTS_PER_PAGE = 25;
@@ -172,8 +192,9 @@ export function productRows(
     const price = firstPrice(item);
     const live = price ? readLivePrice(price) : null;
     // A shipped product's sizes may differ in price (#349): "From $12.00".
+    // So may a service's packages (#348), as the editor and the page say.
     const choices =
-      live && isShipped(item.typeKey)
+      live && (isShipped(item.typeKey) || item.typeKey === SERVICE_TYPE)
         ? choicesText(choicesOf(allPrices(item), live.currency))
         : '';
     return [

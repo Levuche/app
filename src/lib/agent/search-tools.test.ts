@@ -17,7 +17,7 @@ import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 import { migratedD1 } from '../../test/d1.ts';
 
-const { fetchTool, queryTerms, searchFetchTools, searchTool } =
+const { fetchTool, queryTerms, searchFetchTools, searchPages, searchTool } =
   await import('./search-tools.ts');
 const { appUrl } = await import('../site.ts');
 
@@ -116,9 +116,9 @@ const workspace = {
   }),
 } as unknown as ScopedActions['workspace'];
 
-const ctx = () =>
+const ctx = (actions = workspace) =>
   ({
-    bb: { workspace } as unknown as ScopedActions,
+    bb: { workspace: actions } as unknown as ScopedActions,
     auth: {
       sessionId: 's1',
       userId: 'u1',
@@ -193,6 +193,39 @@ test("search finds a section by its words on the creator's own site, and nothing
     `section:${MINE}:${questions}`
   );
   assert.deepEqual((await searchFor('trombone')).results, []);
+});
+
+test('search asks Buildbase only about pages shared with the creator', async () => {
+  const asked: string[] = [];
+  const as = (
+    createdBy: string,
+    permissions: (id: string) => Promise<unknown>
+  ) =>
+    ({
+      list: async () => [{ ...workspaceOf(MINE), createdBy }],
+      get: async () => assert.fail('a listed page is not asked for again'),
+      permissions: (id: string) => {
+        asked.push(id);
+        return permissions(id);
+      },
+    }) as unknown as typeof workspace;
+  const found = async (actions: typeof workspace) =>
+    (await searchPages('kintsugi', ctx(actions))).length;
+
+  // A page they made is theirs, and needs no question.
+  assert.ok(await found(as('u1', async () => assert.fail('asked'))));
+  assert.deepEqual(asked, []);
+  // On a page shared with them, any role may read; none, or a refusal, not.
+  assert.ok(await found(as('u2', async () => ({ role: 'viewer' }))));
+  assert.deepEqual(asked, [MINE]);
+  assert.equal(await found(as('u2', async () => ({ role: null }))), 0);
+  const failing = (status: number) =>
+    as('u2', async () => {
+      throw Object.assign(new Error('no'), { status });
+    });
+  assert.equal(await found(failing(403)), 0);
+  // Buildbase down is said, never "nothing found".
+  await assert.rejects(found(failing(500)));
 });
 
 test("fetch answers the page's text, and one section's", async () => {

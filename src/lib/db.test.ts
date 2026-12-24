@@ -17,8 +17,11 @@ import {
   MAX_BLOCKS,
   MAX_HELD_HANDLES,
   ownCopyOf,
+  readDraft,
+  readDrafts,
   RESTORE_DAYS,
   restoreUntil,
+  setBadgeRefs,
   sitesByWorkspace,
   siteStore,
   takenHandles,
@@ -77,6 +80,46 @@ test('many workspaces’ sites come in one read, each as current() has it', asyn
 
   assert.equal((await sitesByWorkspace(counted, [])).size, 0);
   assert.equal(reads, 1);
+});
+
+test('many sites’ drafts come in one trip, each as readDraft has it', async () => {
+  const ids: string[] = [];
+  for (let n = 0; n < 3; n++) {
+    const store = siteStore(db, { workspaceId: `ws-drafts-${n}` });
+    const site = await store.create(`drafts-${n}`);
+    assert.ok(site);
+    const [home] = await store.pages(site.id);
+    for (let m = 0; m < n; m++)
+      assert.ok(await store.addBlock(home.id, 'text', { text: `${n}.${m}` }));
+    ids.push(site.id);
+  }
+  let trips = 0;
+  const counted = {
+    prepare: (sql: string) => db.prepare(sql),
+    batch: (statements: Parameters<D1Database['batch']>[0]) => {
+      trips++;
+      return db.batch(statements);
+    },
+  } as D1Database;
+  const drafts = await readDrafts(counted, [ids[0], 'gone', ids[1], ids[2]]);
+  assert.equal(trips, 1);
+  assert.deepEqual([...drafts.keys()].sort(), [...ids].sort());
+  for (const [n, id] of ids.entries()) {
+    assert.deepEqual(drafts.get(id), await readDraft(db, id));
+    assert.equal(drafts.get(id)?.pages[0].blocks.length, n);
+  }
+  assert.equal(await readDraft(db, 'gone'), null);
+
+  // More than a trip holds still all come back, in few trips.
+  trips = 0;
+  const many = await readDrafts(counted, [
+    ...Array.from({ length: 30 }, (_, n) => `none-${n}`),
+    ...ids,
+  ]);
+  assert.equal(trips, 2);
+  assert.equal(many.size, 3);
+  assert.equal((await readDrafts(counted, [])).size, 0);
+  assert.equal(trips, 2);
 });
 
 test('a new site gets its handle and an empty home page', async () => {
@@ -1312,17 +1355,19 @@ test('the owner’s affiliate code is kept per person and put on their own pages
   await store.takeBadgeRef(page.id, 'user-none');
   assert.equal(await badgeRef(page.id), null);
 
-  // The whole workspace at once, and only that workspace.
+  // Every workspace they own at once, and only those.
   const other = siteStore(db, { workspaceId: 'ws-aff-other' });
   const theirs = await other.create('aff-other');
   assert.ok(theirs);
-  await store.setBadgeRef('MAYA_K');
+  await setBadgeRefs(db, ['ws-aff', 'ws-aff-none'], 'MAYA_K');
   assert.equal(await badgeRef(page.id), 'MAYA_K');
   assert.equal(await badgeRef(theirs.id), null);
   await other.takeBadgeRef(page.id, 'user-aff');
-  await store.setBadgeRef(null);
+  await setBadgeRefs(db, ['ws-aff'], null);
   assert.equal(await badgeRef(page.id), null);
-  await assert.rejects(store.setBadgeRef('<x>'));
+  await assert.rejects(setBadgeRefs(db, ['ws-aff'], '<x>'));
+  await setBadgeRefs(db, [], 'MAYA_K');
+  assert.equal(await badgeRef(page.id), null);
 
   // A showcase never carries one.
   const team = siteStore(db, { workspaceId: 'ws-aff-team' });
@@ -1332,7 +1377,8 @@ test('the owner’s affiliate code is kept per person and put on their own pages
     .prepare("UPDATE sites SET showcase_for = 'instagram:aff' WHERE id = ?1")
     .bind(showcase.id)
     .run();
-  await team.setBadgeRef('MAYA_K');
+  await setBadgeRefs(db, ['ws-aff-team', 'ws-aff'], 'MAYA_K');
+  assert.equal(await badgeRef(page.id), 'MAYA_K');
   await team.takeBadgeRef(showcase.id, 'user-aff');
   assert.equal(await badgeRef(showcase.id), null);
 });

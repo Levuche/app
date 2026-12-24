@@ -10,13 +10,19 @@ import { after, before, test } from 'node:test';
 import '../../src/test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
-import { siteStore } from '../../src/lib/db.ts';
+import { setBadgeRefs, siteStore } from '../../src/lib/db.ts';
+import { pageStore } from '../../src/lib/page-store.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { forgetBuyReads } from './buy.ts';
 import { locate, movedTo } from './locate.ts';
+import { legalTextHash } from '../../src/lib/selling/seller-terms-text.ts';
+import {
+  keepOwnerPrograms,
+  type OwnerProgram,
+} from '../../src/lib/selling/owner-affiliates.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
 import { deviceClass, referrerHost, type StatsDataset } from './stats.ts';
 import {
@@ -70,13 +76,14 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     badge,
     example,
     affiliate,
+    program,
     preview,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
   buy({ site, view }) {
     renderer.drawn += 1;
@@ -89,6 +96,10 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
   policy({ site, policy, noindex, policies, badge, affiliate, preview }) {
     renderer.drawn += 1;
     return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${preview ? ' preview' : ''}`;
+  },
+  program({ site, noindex, programs, termsHref, joinHref, terms, program }) {
+    renderer.drawn += 1;
+    return `program ${site.handle} ${JSON.stringify({ at: program, programs, termsHref, join: programs?.map((one) => joinHref(one.id)), terms, noindex })} <a href="/buy/b1">Buy</a>`;
   },
   async share({ card }) {
     renderer.pictures += 1;
@@ -132,6 +143,21 @@ function memoryCache() {
 
 const get = (url: string, init: RequestInit = {}, cache?: Cache) =>
   serve(new Request(url, init), env, renderer, cache);
+
+/** `serve`, once its work after the answer (waitUntil) is done too. */
+async function served(
+  request: Request,
+  env: SitesEnv,
+  render: Renderer,
+  cache?: Cache
+) {
+  const work: Promise<unknown>[] = [];
+  const response = await serve(request, env, render, cache, (one) =>
+    work.push(one)
+  );
+  await Promise.all(work);
+  return response;
+}
 
 async function liveSite(workspaceId: string, handle: string) {
   const store = siteStore(env.DB, { workspaceId });
@@ -485,6 +511,7 @@ test('when answering fails, the visitor gets the error page', async () => {
     policy: () => '',
     buy: () => '',
     order: () => '',
+    program: () => '',
     share: async () => new ArrayBuffer(0),
     picture: async () => null,
     intro: () => '',
@@ -889,7 +916,7 @@ test('the owner’s affiliate code rides on the badge at once, in the page’s o
 
   // The owner joined: no publish needed, and every visitor gets the same
   // copy with the code (never one per visitor).
-  await store.setBadgeRef('MAYA_K');
+  await setBadgeRefs(env.DB, ['ws-badge-ref'], 'MAYA_K');
   const coded = await get('https://badge-ref.levuche.page/', {}, cache);
   assert.equal(coded.headers.get('X-Levuche-Cache'), 'miss');
   assert.match(await coded.text(), / ref=MAYA_K$/);
@@ -910,7 +937,7 @@ test('the owner’s affiliate code rides on the badge at once, in the page’s o
   assert.ok(await store.setShowBadge(site.id, true));
 
   // They left the program: the plain copy comes back.
-  await store.setBadgeRef(null);
+  await setBadgeRefs(env.DB, ['ws-badge-ref'], null);
   const left = await get('https://badge-ref.levuche.page/', {}, cache);
   assert.equal(left.headers.get('X-Levuche-Cache'), 'hit');
   assert.equal(left.headers.get('ETag'), plain.headers.get('ETag'));
@@ -1159,6 +1186,90 @@ test('production hands a domain it does not know to the dev Worker', async () =>
   assert.equal(handed.length, 1);
 });
 
+/** Connects `hostname` to a site, ready and paid for most of a year. */
+async function readyDomain(siteId: string, hostname: string) {
+  const domains = domainStore(env.DB, siteId);
+  const year = new Date(Date.now() + 86_400_000 * 300).toISOString();
+  assert.equal(await domains.connect(hostname, 'f'.repeat(24), year), true);
+  await domains.verified();
+  await domains.cloudflare({
+    id: `cf-${hostname}`,
+    status: 'active',
+    sslStatus: 'active',
+    problem: null,
+  });
+}
+
+test('an own domain is looked up once, and its last copy answers while the database is out of reach', async () => {
+  const { site } = await liveSite('ws-domain-once', 'own-once');
+  await readyDomain(site.id, 'www.once-example.com');
+  const cache = memoryCache();
+  const work: Promise<unknown>[] = [];
+  let lookups = 0;
+  const handed: string[] = [];
+  // As production is set up: a host it doesn't know goes to dev.
+  const prod = {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        if (sql.includes('WHERE d.hostname = ?1')) lookups += 1;
+        return env.DB.prepare(sql);
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database,
+    DEV_SITES: {
+      async fetch(request: Request) {
+        handed.push(request.url);
+        return new Response('from dev');
+      },
+    },
+  };
+  const at = (url: string, over: Partial<SitesEnv> = {}, init = {}) =>
+    serve(
+      new Request(url, init),
+      { ...prod, ...over },
+      renderer,
+      cache,
+      (one) => work.push(one)
+    );
+  const first = await at('https://www.once-example.com/');
+  assert.equal(first.status, 200);
+  const page = await first.text();
+  assert.match(page, /^page own-once\//);
+  assert.equal(lookups, 1);
+  await Promise.all(work);
+
+  const down = {
+    DB: {
+      prepare() {
+        throw new Error('D1 is down');
+      },
+    } as unknown as D1Database,
+  };
+  const fallback = await at('https://www.once-example.com/?ref=bio', down);
+  assert.equal(fallback.status, 200);
+  assert.equal(fallback.headers.get('X-Levuche-Cache'), 'fallback');
+  assert.equal(fallback.headers.get('Cache-Control'), 'no-store');
+  assert.equal(await fallback.text(), page);
+  // Another domain gets no other page's copy, a form is never taken, and
+  // nobody is handed to dev: the error reaches the Worker as before.
+  await assert.rejects(
+    at('https://www.other-example.com/', down),
+    /D1 is down/
+  );
+  await assert.rejects(
+    at('https://www.once-example.com/?form=f1', down, { method: 'POST' }),
+    /D1 is down/
+  );
+  assert.deepEqual(handed, []);
+  // A link's ping is still answered 204, never an error.
+  const ping = await at('https://www.once-example.com/_c/1/links.0', down, {
+    method: 'POST',
+    body: 'PING',
+  });
+  assert.equal(ping.status, 204);
+});
+
 test('a short link sends the visitor straight on, tagged, and counts it', async () => {
   const { store, site } = await liveSite('ws-go', 'goes-places');
   const links = shortLinkStore(env.DB, { workspaceId: 'ws-go' });
@@ -1181,10 +1292,13 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
     },
   };
 
-  const response = await get(
-    'https://goes-places.levuche.page/go/spring',
-    phone
-  );
+  const visit = (init: RequestInit) =>
+    served(
+      new Request('https://goes-places.levuche.page/go/spring', init),
+      env,
+      renderer
+    );
+  const response = await visit(phone);
   assert.equal(response.status, 302);
   assert.equal(
     response.headers.get('Location'),
@@ -1194,13 +1308,8 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
   assert.equal(response.headers.get('X-Robots-Tag'), 'noindex');
 
   // A link preview's robot and a HEAD go on too, but aren't counted.
-  await get('https://goes-places.levuche.page/go/spring', {
-    headers: { 'User-Agent': 'facebookexternalhit/1.1' },
-  });
-  await get('https://goes-places.levuche.page/go/spring', {
-    ...phone,
-    method: 'HEAD',
-  });
+  await visit({ headers: { 'User-Agent': 'facebookexternalhit/1.1' } });
+  await visit({ ...phone, method: 'HEAD' });
   assert.equal((await links.list(site.id))[0]?.clicks, 1);
 
   // A name with no link, or a deeper address, is the page's not-found.
@@ -1212,7 +1321,7 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
     );
 
   // On the dev host the handle comes first.
-  const dev = await serve(
+  const dev = await served(
     new Request('https://sites-dev.levuche.com/goes-places/go/spring', phone),
     { ...env, SITES_PATH_HOST: 'sites-dev.levuche.com' },
     renderer
@@ -1221,10 +1330,73 @@ test('a short link sends the visitor straight on, tagged, and counts it', async 
 
   // Taken down, the link stops with the page.
   await store.setOffline(site.id, true);
-  const off = await get('https://goes-places.levuche.page/go/spring', phone);
+  const off = await visit(phone);
   assert.equal(off.status, 404);
   assert.equal(await off.text(), 'missing offline');
   assert.equal((await links.list(site.id))[0]?.clicks, 2);
+});
+
+test('a short link sends the visitor on before its count is written, and when that fails (#30)', async () => {
+  const { site } = await liveSite('ws-go-wait', 'goes-at-once');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-go-wait' });
+  await links.create(
+    site.id,
+    {
+      name: 'spring',
+      target: 'https://shop.example.com/sale',
+      source: '',
+      medium: '',
+      campaign: '',
+    },
+    'user-1'
+  );
+  // A database whose count waits until it's let go, then does as told.
+  let write: (ok: boolean) => void = () => undefined;
+  const slow = {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        if (!sql.includes('UPDATE short_links')) return env.DB.prepare(sql);
+        return {
+          bind: (...values: unknown[]) => ({
+            run: () =>
+              new Promise((done, fail) => {
+                write = (ok) =>
+                  ok
+                    ? done(
+                        env.DB.prepare(sql)
+                          .bind(...values)
+                          .run()
+                      )
+                    : fail(new Error('D1 is down'));
+              }),
+          }),
+        };
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database,
+  };
+  for (const [ok, clicks] of [
+    [true, 1],
+    [false, 1],
+  ] as const) {
+    const work: Promise<unknown>[] = [];
+    // Answered while the count still waits.
+    const response = await serve(
+      new Request('https://goes-at-once.levuche.page/go/spring', {
+        headers: { 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile/15E148' },
+      }),
+      slow,
+      renderer,
+      undefined,
+      (one) => work.push(one)
+    );
+    assert.equal(response.status, 302);
+    assert.equal(work.length, 1);
+    write(ok);
+    await Promise.all(work);
+    assert.equal((await links.list(site.id))[0]?.clicks, clicks);
+  }
 });
 
 /** An Analytics Engine stand-in that keeps every point written. */
@@ -1432,7 +1604,7 @@ test('a short link writes a click point, beside its count', async () => {
   const stats = statsDataset();
   const withStats = { ...env, PAGE_STATS: stats };
   const go = (init: RequestInit) =>
-    serve(
+    served(
       visitor('https://clicks-here.levuche.page/go/spring?ref=bio', init, 'US'),
       withStats,
       renderer
@@ -1644,7 +1816,7 @@ test('a short link says where its click came from, and a QR scan is told apart (
   const stats = statsDataset();
   const withStats = { ...env, PAGE_STATS: stats };
   const go = (query: string, headers: Record<string, string>) =>
-    serve(
+    served(
       visitor(`https://qr-here.levuche.page/go/spring${query}`, { headers }),
       withStats,
       renderer
@@ -1849,6 +2021,78 @@ test('a ping is counted once, with the link’s fields, and always answered 204'
   );
   assert.equal(fresh.status, 204);
   assert.equal(linking.drawn, drawnBefore + 1);
+  assert.equal(stats.points.length, 2);
+});
+
+test('a ping on an own domain counts for the page it shows, and only while it shows it', async () => {
+  const { store, site } = await liveSite('ws-ping-own', 'press-own');
+  await readyDomain(site.id, 'www.press-example.com');
+  const other = await liveSite('ws-ping-own-2', 'press-other');
+  await readyDomain(other.site.id, 'www.press-other.com');
+  const stats = statsDataset();
+  const withStats = { ...env, PAGE_STATS: stats };
+  const cache = memoryCache();
+  const home = 'https://www.press-example.com/';
+  const html = await (
+    await serve(
+      visitor(home, { headers: { 'User-Agent': IPHONE } }),
+      withStats,
+      linking,
+      cache
+    )
+  ).text();
+  const first = /ping="([^"]*)"/.exec(html)![1];
+  assert.match(first, /^\/_c\/1\//);
+  stats.points.length = 0;
+  const ping = (at: string, from: string) =>
+    serve(
+      visitor(new URL(first, at).href, {
+        method: 'POST',
+        body: 'PING',
+        headers: { 'User-Agent': IPHONE, 'Ping-From': from },
+      }),
+      withStats,
+      linking,
+      cache
+    );
+
+  assert.equal((await ping(home, home)).status, 204);
+  assert.equal(stats.points.length, 1);
+  assert.deepEqual(stats.points[0].indexes, [site.id]);
+  assert.equal(stats.points[0].blobs![1], '/');
+  assert.equal(stats.points[0].blobs![13], first.split('/').at(-1));
+
+  // From any other address, even one of Levuche's or another own domain,
+  // to another page's domain, or at a host nobody connected: nothing.
+  for (const [at, from] of [
+    [home, 'https://evil.example/'],
+    [home, 'https://press-own.levuche.page/'],
+    [home, 'https://www.press-other.com/'],
+    ['https://press-own.levuche.page/', home],
+    ['https://www.press-other.com/', 'https://www.press-other.com/'],
+    ['https://nobody-example.org/', 'https://nobody-example.org/'],
+  ]) {
+    assert.equal((await ping(at, from)).status, 204, `${at} from ${from}`);
+    assert.equal(stats.points.length, 1, `${at} from ${from}`);
+  }
+
+  // The year ends, or the page is taken offline: the domain shows nothing.
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2000-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  await ping(home, home);
+  assert.equal(stats.points.length, 1);
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2999-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  await ping(home, home);
+  assert.equal(stats.points.length, 2);
+  await store.setOffline(site.id, true);
+  await ping(home, home);
   assert.equal(stats.points.length, 2);
 });
 
@@ -2122,6 +2366,77 @@ test('a contact form and a newsletter sign-up post like a form (#513)', async ()
   const [kept] = await answersOf(band.siteId);
   assert.equal(JSON.parse(kept.answers)[0].label, 'Newsletter sign-up');
   assert.equal(JSON.parse(kept.answers)[0].type, 'email');
+});
+
+test('a locked link’s right code sends the visitor on, a wrong one asks again (#513)', async () => {
+  const lock = {
+    label: 'Early access',
+    mode: 'code',
+    href: 'https://example.com/early',
+    code: 'Clay 10',
+  };
+  const { blockId } = await formSite('locksam', lock, 'locked-link');
+  const at = `https://locksam.levuche.page/?unlock=${blockId}`;
+
+  const wrong = await send(at, { code: 'clay' });
+  assert.equal(wrong.status, 422);
+  assert.equal(wrong.headers.get('Cache-Control'), 'no-store');
+  const again = await wrong.text();
+  assert.match(again, new RegExp(`form=${blockId}:error`));
+  assert.doesNotMatch(again, /example\.com|refresh=/);
+
+  const right = await send(at, { code: ' CLAY 10 ' });
+  assert.equal(right.status, 200);
+  assert.equal(right.headers.get('Cache-Control'), 'no-store');
+  // Tagged like the page's other links (#459).
+  assert.match(
+    await right.text(),
+    /refresh=https:\/\/example\.com\/early\?utm_source=levuche/
+  );
+
+  // Not from this site, not a lock with a code, not a section on the page.
+  assert.equal(
+    (await send(at, { code: 'Clay 10' }, { Origin: 'https://evil.example' }))
+      .status,
+    403
+  );
+  const warning = await formSite(
+    'lockwarn',
+    { ...lock, mode: 'warning' },
+    'locked-link'
+  );
+  for (const url of [
+    `https://lockwarn.levuche.page/?unlock=${warning.blockId}`,
+    'https://locksam.levuche.page/?unlock=nope',
+  ])
+    assert.equal((await send(url, { code: 'Clay 10' })).status, 404, url);
+
+  // Too many tries from one visitor: refused before the code is looked at.
+  const keys: string[] = [];
+  const slow = await serve(
+    new Request(at, {
+      method: 'POST',
+      body: new URLSearchParams({ code: 'Clay 10' }),
+      headers: {
+        Origin: 'https://locksam.levuche.page',
+        'CF-Connecting-IP': '203.0.113.9',
+      },
+    }),
+    {
+      ...env,
+      FORM_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    },
+    renderer,
+    memoryCache()
+  );
+  assert.equal(slow.status, 429);
+  assert.doesNotMatch(await slow.text(), /example\.com/);
+  assert.match(keys[0], /^unlock:.+:203\.0\.113\.9$/);
 });
 
 test('a send with problems draws the form again, and keeps nothing', async () => {
@@ -3164,6 +3479,185 @@ test("an affiliate's visit gets its own copy of a page, never kept (app#1024)", 
   assert.doesNotMatch(await off.text(), /[?&;]ref=/);
 });
 
+const PROGRAM_ID = 'a1'.repeat(12);
+
+/** Buildbase's public answer for a program, and its Docs, made up. */
+function standInPrograms() {
+  const real = globalThis.fetch;
+  const asked: { path: string; auth: string | null }[] = [];
+  const now = {
+    program: (): { status: number; body: unknown } => ({
+      status: 200,
+      body: {
+        _id: PROGRAM_ID,
+        owner: { type: 'seller', sellerId: 's1' },
+        name: 'Fans',
+        description: null,
+        kind: 'percent',
+        percentBps: 2000,
+        fixedAmount: null,
+        currency: null,
+        holdDays: 30,
+        join: 'approval',
+        payoutMethods: ['transfer'],
+        active: true,
+        tiers: [],
+      },
+    }),
+    doc: '',
+  };
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    asked.push({
+      path: url.pathname,
+      auth: new Headers(init?.headers).get('Authorization'),
+    });
+    if (url.pathname === '/api/docs/path')
+      return Response.json({ content: now.doc });
+    const { status, body } = now.program();
+    return Response.json(body, { status });
+  }) as typeof fetch;
+  return { now, asked, restore: () => void (globalThis.fetch = real) };
+}
+
+test("a page's own affiliate program is public on its address (app#1018)", async () => {
+  const { site } = await liveSite('ws-program', 'program-page');
+  const bb = standInPrograms();
+  const body = '## What you earn\n\nA share of each sale.';
+  bb.now.doc = `---\nversion: 1.0\n---\n${body}`;
+  const versions = JSON.stringify([
+    {
+      version: '1.0',
+      effectiveAt: '2026-01-01T00:00:00.000Z',
+      textHash: await legalTextHash(body),
+    },
+  ]);
+  const on: SitesEnv = {
+    ...buyEnv(),
+    OWNER_AFFILIATES: 'on',
+    FAN_TERMS_VERSIONS: versions,
+  } as SitesEnv;
+  const home = 'https://program-page.levuche.page';
+  const at = (path: string, worker = on, cache?: Cache) =>
+    serve(visitor(`${home}/${path}`), worker, renderer, cache);
+  const cache = memoryCache();
+  const keep = (over: Partial<OwnerProgram> = {}) =>
+    keepOwnerPrograms(env.DB, site.id, [
+      { id: PROGRAM_ID, name: 'Fans', active: true, open: true, ...over },
+    ]);
+  try {
+    // No program: no page, and no link to one.
+    assert.equal((await at('affiliates')).status, 404);
+    const before = await at('', on, cache);
+    assert.doesNotMatch(await before.text(), / program=/);
+
+    // One open: linked from the page at once, kept copy or not.
+    await keep();
+    const linked = await at('', on, cache);
+    assert.match(
+      await linked.text(),
+      new RegExp(` program=${home}/affiliates`)
+    );
+    assert.notEqual(linked.headers.get('ETag'), before.headers.get('ETag'));
+
+    const answer = await at('affiliates');
+    assert.equal(answer.status, 200);
+    assert.equal(answer.headers.get('Cache-Control'), 'no-store');
+    const html = await answer.text();
+    assert.match(html, /"pays":"20% of each sale"/);
+    assert.match(html, /"holdDays":30/);
+    assert.ok(html.includes(`"termsHref":"${home}/affiliates/terms"`));
+    assert.ok(html.includes(`/affiliates/join/${PROGRAM_ID}`));
+    // Asked as anyone would, without the org key.
+    assert.deepEqual(bb.asked.at(-1), {
+      path: `/api/v1/guest/org1/affiliate-programs/${PROGRAM_ID}`,
+      auth: null,
+    });
+    // An affiliate's visit keeps its code on the way back to the page.
+    assert.match(
+      await (await at('affiliates?ref=fan10')).text(),
+      /href="\/buy\/b1\?ref=FAN10"/
+    );
+    assert.match(
+      await (await at('sitemap.xml')).text(),
+      /program-page\.levuche\.page\/affiliates</
+    );
+
+    // The terms, as published; changed text is never shown.
+    const terms = await at('affiliates/terms');
+    assert.equal(terms.status, 200);
+    assert.match(await terms.text(), /"version":"1.0".*A share of each sale/);
+    bb.now.doc += ' More.';
+    const changed = await at('affiliates/terms');
+    assert.equal(changed.status, 503);
+    assert.doesNotMatch(await changed.text(), /More\./);
+
+    // Paused a moment ago, another owner's, or Buildbase down.
+    bb.now.program = () => ({ status: 404, body: { code: 'NOT_FOUND' } });
+    assert.equal((await at('affiliates')).status, 404);
+    const seller = { ...{ _id: PROGRAM_ID }, owner: { type: 'app' } };
+    bb.now.program = () => ({ status: 200, body: seller });
+    assert.equal((await at('affiliates')).status, 404);
+    bb.now.program = () => ({ status: 500, body: null });
+    const down = await at('affiliates');
+    assert.equal(down.status, 503);
+    assert.equal(down.headers.get('X-Robots-Tag'), 'noindex');
+    assert.match(await down.text(), /"programs":null/);
+    bb.now.program = () => {
+      throw new TypeError('fetch failed');
+    };
+    assert.equal((await at('affiliates')).status, 503);
+
+    // Off, or with no terms published: nothing, and Buildbase isn't asked.
+    const asked = bb.asked.length;
+    for (const worker of [
+      { ...on, OWNER_AFFILIATES: undefined },
+      { ...on, FAN_TERMS_VERSIONS: undefined },
+      { ...on, FAN_TERMS_VERSIONS: 'not a list' },
+      { ...on, FAN_TERMS_VERSIONS: undefined, SELLING_SKIP_AGREEMENTS: 'on' },
+    ] as SitesEnv[]) {
+      assert.equal((await at('affiliates', worker)).status, 404);
+      assert.equal((await at('affiliates/terms', worker)).status, 404);
+      assert.doesNotMatch(await (await at('', worker)).text(), / program=/);
+    }
+    assert.equal(bb.asked.length, asked);
+
+    // Closed to new people: the link goes.
+    await keep({ open: false });
+    assert.equal((await at('affiliates')).status, 404);
+    assert.doesNotMatch(await (await at('', on, cache)).text(), / program=/);
+  } finally {
+    bb.restore();
+  }
+});
+
+test("a creator's own policy at /affiliates stays there (app#1018)", async () => {
+  const { store, site } = await liveSite('ws-own-aff', 'own-affiliates');
+  await writtenPolicy('ws-own-aff', site.id, 'affiliates', 'My own words');
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  await keepOwnerPrograms(env.DB, site.id, [
+    { id: 'b2'.repeat(12), name: 'Fans', active: true, open: true },
+  ]);
+  const bb = standInPrograms();
+  try {
+    const answer = await serve(
+      visitor('https://own-affiliates.levuche.page/affiliates'),
+      {
+        ...buyEnv(),
+        OWNER_AFFILIATES: 'on',
+        SELLING_SKIP_AGREEMENTS: 'on',
+        BUILDBASE_ENVIRONMENT: 'dev',
+      } as SitesEnv,
+      renderer
+    );
+    assert.equal(answer.status, 200);
+    assert.match(await answer.text(), /^policy own-affiliates\/affiliates/);
+    assert.equal(bb.asked.length, 0);
+  } finally {
+    bb.restore();
+  }
+});
+
 test('a product in a list sells like a featured product: buy link, page and checkout', async () => {
   const { blockId } = await sellingSite(
     'buyrow',
@@ -4047,16 +4541,33 @@ test('a permanent showcase shows its draft at its address as an example, never i
   response = await get('https://our-example.levuche.page/');
   assert.equal(response.status, 200);
   const text = await response.text();
-  // The form is left out, as on the share link; never indexed or kept.
+  // The form is left out, as on the share link; never indexed, and never
+  // kept by a browser.
   assert.match(text, new RegExp(`blocks=${blocks - 1} noindex=true`));
   assert.match(text, / nobadge example$/);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex/);
-  // Only its home page.
+  // Its other pages too (#6), each without what a showcase leaves out.
   assert.equal(
     (await get('https://our-example.levuche.page/more')).status,
     404
   );
+  assert.ok(
+    'id' in
+      ((await pageStore(env.DB, { workspaceId: 'ws-example' }).add(
+        site.id,
+        { title: 'More', path: 'more' },
+        [
+          { type: 'section-heading', props: { title: 'More' } },
+          { type: 'form-section', props: {} },
+        ]
+      )) as object)
+  );
+  const more = await get('https://our-example.levuche.page/more');
+  assert.equal(more.status, 200);
+  const moreText = await more.text();
+  assert.match(moreText, /page our-example\/more blocks=1 noindex=true/);
+  assert.match(moreText, / nobadge example$/);
   // Removed by the creator before: shows nothing.
   await env.DB.prepare(
     `UPDATE sites SET showcase_removed_at = '2026-01-01T00:00:00.000Z' WHERE id = ?1`
@@ -4064,6 +4575,117 @@ test('a permanent showcase shows its draft at its address as an example, never i
     .bind(site.id)
     .run();
   assert.equal((await get('https://our-example.levuche.page/')).status, 404);
+});
+
+test('a permanent showcase is drawn once for each state of its draft, then kept in the data centre', async () => {
+  const store = siteStore(env.DB, { workspaceId: 'ws-kept-example' });
+  const site = await store.create(
+    'kept-example',
+    starterBlocks('kept-example')
+  );
+  assert.ok(site);
+  await env.DB.prepare(
+    `UPDATE sites SET showcase_for = 'instagram:kept', showcase_by = 'staff',
+     showcase_ends_at = '2000-01-01T00:00:00.000Z', showcase_permanent = 1
+     WHERE id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  // A database that counts its trips, so a kept copy is seen to need one.
+  let trips = 0;
+  const counting = (db: Pick<D1Database, 'prepare'>) => ({
+    prepare(sql: string) {
+      trips += 1;
+      return db.prepare(sql);
+    },
+  });
+  const counted = {
+    ...env,
+    DB: {
+      ...counting(env.DB),
+      batch: env.DB.batch.bind(env.DB),
+      withSession: () => counting(env.DB),
+    } as unknown as D1Database,
+  };
+  const cache = memoryCache();
+  const ask = async (
+    over: { build?: string; agent?: string; cache?: Cache } = {}
+  ) => {
+    const work: Promise<unknown>[] = [];
+    trips = 0;
+    const response = await serve(
+      new Request('https://kept-example.levuche.page/', {
+        headers: over.agent ? { 'User-Agent': over.agent } : {},
+      }),
+      { ...counted, BUILD_ID: over.build ?? 'test' },
+      renderer,
+      over.cache ?? cache,
+      (one) => work.push(one)
+    );
+    await Promise.all(work);
+    return {
+      status: response.status,
+      kept: response.headers.get('X-Levuche-Cache'),
+      browser: response.headers.get('Cache-Control'),
+      robots: response.headers.get('X-Robots-Tag'),
+      text: await response.text(),
+      trips,
+    };
+  };
+
+  const first = await ask();
+  assert.equal(first.kept, 'miss');
+  const again = await ask();
+  assert.equal(again.kept, 'hit');
+  assert.equal(again.text, first.text);
+  // The site's row, and nothing else.
+  assert.equal(again.trips, 1);
+  // What the visitor's browser and search engines are told is as before.
+  assert.equal(again.browser, 'no-store');
+  assert.equal(again.robots, 'noindex, nofollow, noarchive');
+
+  // Each change to the draft shows at once: a section added, changed, moved
+  // or taken off, and the look.
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  const pause = () => new Promise((done) => setTimeout(done, 5));
+  let added = '';
+  const changes: [string, () => Promise<unknown>][] = [
+    [
+      'added',
+      async () => {
+        const block = await store.addBlock(home.id, 'text', { text: 'New' });
+        added = block!.id;
+      },
+    ],
+    ['changed', () => store.updateBlock(added, { text: 'Newer' })],
+    ['moved', () => store.moveBlock(added, 0)],
+    ['taken off', () => store.removeBlock(added)],
+    ['look', () => store.setTheme(site.id, { accent: '#123456' })],
+  ];
+  for (const [what, change] of changes) {
+    await pause();
+    await change();
+    assert.equal((await ask()).kept, 'miss', what);
+    assert.equal((await ask()).kept, 'hit', what);
+  }
+  // So does a deploy, and an app's own browser has its own copy.
+  assert.equal((await ask({ build: 'next' })).kept, 'miss');
+  assert.equal((await ask({ agent: INSTAGRAM })).kept, 'miss');
+
+  // No longer permanent, or removed: the kept copy is never shown.
+  await env.DB.prepare('UPDATE sites SET showcase_permanent = 0 WHERE id = ?1')
+    .bind(site.id)
+    .run();
+  const ended = await ask();
+  assert.equal(ended.status, 404);
+  assert.equal(ended.text, 'missing not-live');
+  await env.DB.prepare(
+    `UPDATE sites SET showcase_permanent = 1,
+     showcase_removed_at = '2026-01-01T00:00:00.000Z' WHERE id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  assert.equal((await ask()).status, 404);
 });
 
 test('a player in a sheet may load from the players’ own sites, and nowhere else (app#996)', async () => {

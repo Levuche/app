@@ -1,7 +1,8 @@
 import { LockIcon } from '@/components/app-icons';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { packFeature, type PackShown } from '@/lib/packs';
-import { packSections } from '@/lib/section-menu';
+import { packSections, sectionCount } from '@/lib/section-menu';
 import { BuyForm } from './buy-form';
 
 /** "Growth pack and Media pack". */
@@ -72,7 +73,7 @@ export function SectionPacks({
                 </span>
               </div>
               <p className="text-lv-text-2 text-app-small m-0">
-                {names.length} sections: {listed(names)}.
+                {sectionCount(names.length)}: {listed(names)}.
               </p>
               {!one.owned && one.price ? (
                 canBuy ? (
@@ -86,12 +87,12 @@ export function SectionPacks({
                       name="workspaceId"
                       value={workspaceId}
                     />
-                    <button
-                      type="submit"
+                    <PressOnce
+                      busy="Opening checkout…"
                       className={buttonClasses('outline', 'self-start')}
                     >
                       Buy the {one.name} for {one.price}
-                    </button>
+                    </PressOnce>
                   </BuyForm>
                 ) : (
                   <p className="text-app-small m-0">

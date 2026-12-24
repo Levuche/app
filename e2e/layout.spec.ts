@@ -211,7 +211,10 @@ test.describe('layout', () => {
     await page.goto(`${APP}/new`);
     await page
       .getByLabel('Page name')
-      .fill('A really long page name for the header check');
+      // A new name on a retry: an account's page names are all different.
+      .fill(
+        `A really long page name for the header check${testInfo.retry ? ` ${testInfo.retry + 1}` : ''}`
+      );
     await page.getByLabel('Address').fill(handle);
     await page.getByRole('button', { name: 'Make the page' }).click();
     await expect(page).toHaveURL(/\/brand\?start=1$/);
@@ -224,6 +227,7 @@ test.describe('layout', () => {
       );
       const publish = page.locator('[data-top-bar] [data-shell-publish]');
       await expect(switcher).toContainText('A really long');
+      await expect(publish).toBeVisible();
       const [left, right] = [
         await switcher.boundingBox(),
         await publish.boundingBox(),

@@ -29,7 +29,17 @@ export interface ReaderConfig {
   apiBase?: string;
   /** Where answers are kept 5 minutes (the Cache API's default cache). */
   cache?: Cache;
+  /**
+   * How long one question to Cloudflare may take, in milliseconds, before
+   * it counts as "can't be read". The app sets it, as someone waits for the
+   * screen; the nightly job doesn't.
+   */
+  timeoutMs?: number;
 }
+
+/** What ends a question that takes longer than the reader's time for one. */
+const inTime = ({ timeoutMs }: ReaderConfig) =>
+  timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {};
 
 export type Unavailable = {
   ok: false;
@@ -134,6 +144,20 @@ export function selfSql(
 }
 
 /**
+ * Views that came from another page of the same site (channel internal,
+ * #22): a page opened, not a new visit.
+ */
+export function innerSql(
+  dataset: string,
+  sites: string[] | 'all',
+  from: string,
+  to: string
+): string {
+  if (!DATASET.test(dataset)) throw new Error('Not a dataset');
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'internal'`;
+}
+
+/**
  * One dimension's values, most first. `bySite` and `byDay` group by site
  * and day too (the nightly job), with no limit.
  */
@@ -177,7 +201,7 @@ export async function accountOf(config: ReaderConfig): Promise<string | null> {
   if (known) return known;
   const response = await (config.fetch ?? fetch)(
     `${apiBase(config)}/client/v4/accounts?per_page=5`,
-    { headers: { Authorization: `Bearer ${token}` } }
+    { headers: { Authorization: `Bearer ${token}` }, ...inTime(config) }
   );
   if (!response.ok) return null;
   const body = (await response.json()) as { result?: { id?: string }[] };
@@ -212,6 +236,7 @@ export async function query(
         method: 'POST',
         headers: { Authorization: `Bearer ${config.token}` },
         body: `${sql} FORMAT JSON`,
+        ...inTime(config),
       }
     );
     if (response.status === 429) {
@@ -308,6 +333,11 @@ export interface StatsReport {
   totals: { views: number; links: number; clicks: number };
   previous: { views: number; links: number; clicks: number };
   self: number;
+  /**
+   * Of the views, those from another page of the site, in the range and
+   * before it: the rest are visits (visitsOf).
+   */
+  inner: { now: number; before: number };
   channels: Count[];
   referrers: Count[];
   campaigns: Campaign[];
@@ -372,6 +402,8 @@ export function shapeReport(input: {
   days: DayTotals[];
   previousDays: DayTotals[];
   self: number;
+  /** Views from the site's own pages in the days before. */
+  innerBefore: number;
   values: Partial<Record<Dimension, Count[]>>;
   sampled: boolean;
 }): StatsReport {
@@ -396,6 +428,10 @@ export function shapeReport(input: {
     totals: sum(input.days),
     previous: sum(input.previousDays),
     self: input.self,
+    inner: {
+      now: list('channel').find((one) => one.value === 'internal')?.count ?? 0,
+      before: input.innerBefore,
+    },
     channels: mergeBlankChannels(list('channel')).filter(
       (one) => one.value !== 'self'
     ),
@@ -430,15 +466,30 @@ export function shapeReport(input: {
 }
 
 /**
+ * Visits in the range and before it: views that didn't come from another
+ * page of the same site, so going round five pages is one visit (#22). On a
+ * site with one page they are its views.
+ */
+export const visitsOf = ({ totals, previous, inner }: StatsReport) => ({
+  now: Math.max(0, totals.views - inner.now),
+  before: Math.max(0, previous.views - inner.before),
+});
+
+/**
  * One site's report for the last 7, 30 or 90 days, from Analytics Engine
  * (fresh to the minute), today included. 12 months come from the daily
  * totals in D1 (page-stats-rollup.ts `readRollups`).
+ *
+ * `only` asks for the range's totals and these lists alone, for a screen
+ * that shows no more (Home's card): what isn't asked for is empty, the
+ * days before and the creator's own visits too.
  */
 export async function readRecent(
   config: ReaderConfig,
   siteId: string,
   range: 7 | 30 | 90,
-  now = new Date()
+  now = new Date(),
+  only?: readonly Dimension[]
 ): Promise<{ ok: true; report: StatsReport } | Unavailable> {
   if (!isSiteId(siteId)) throw new Error('A site id is not an id');
   const to = utcDay(now, -1);
@@ -446,15 +497,17 @@ export async function readRecent(
   const before = utcDay(now, 2 * range - 1);
   const sites = [siteId];
   const ds = config.dataset;
-  const [daily, previous, self, ...dims] = await Promise.all([
+  const names = only ?? DIMENSION_NAMES;
+  const notAsked = { ok: true, rows: [] as Row[] } as const;
+  const [daily, previous, self, innerBefore, ...dims] = await Promise.all([
     query(config, dailySql(ds, sites, from, to)),
-    query(config, dailySql(ds, sites, before, from)),
-    query(config, selfSql(ds, sites, from, to)),
-    ...DIMENSION_NAMES.map((d) =>
-      query(config, dimensionSql(ds, d, sites, from, to))
-    ),
+    only ? notAsked : query(config, dailySql(ds, sites, before, from)),
+    only ? notAsked : query(config, selfSql(ds, sites, from, to)),
+    only ? notAsked : query(config, innerSql(ds, sites, before, from)),
+    ...names.map((d) => query(config, dimensionSql(ds, d, sites, from, to))),
   ]);
-  for (const one of [daily, previous, self, ...dims]) if (!one.ok) return one;
+  for (const one of [daily, previous, self, innerBefore, ...dims])
+    if (!one.ok) return one;
   const rows = (r: typeof daily) => (r.ok ? r.rows : []);
   const asDays = (r: typeof daily) =>
     rows(r).map((row) => ({
@@ -463,7 +516,7 @@ export async function readRecent(
       n: num(row.n),
     }));
   const values: Partial<Record<Dimension, Count[]>> = {};
-  DIMENSION_NAMES.forEach((d, i) => {
+  names.forEach((d, i) => {
     const parts = DIMENSIONS[d].columns.length;
     values[d] = rows(dims[i]).map((row) => ({
       value: valueOf(row, parts),
@@ -479,6 +532,7 @@ export async function readRecent(
       days: dayTotals(asDays(daily), from, to),
       previousDays: dayTotals(asDays(previous), before, from),
       self: num(rows(self)[0]?.n),
+      innerBefore: num(rows(innerBefore)[0]?.n),
       values,
       sampled: rows(daily).some((row) => num(row.si) > 1),
     }),
@@ -529,6 +583,7 @@ export function reportCsv(report: StatsReport): string {
   report.shortLinks.forEach((l) =>
     rows.push(['short link', l.name, '', '', l.count])
   );
+  if (report.inner.now) rows.push(['visits', '', visitsOf(report).now, '', '']);
   if (report.self) rows.push(['your own visits', '', report.self, '', '']);
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
 }

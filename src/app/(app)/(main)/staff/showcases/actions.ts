@@ -18,7 +18,7 @@ import {
   readShowcaseFor,
   showcaseLinkPath,
 } from '@/lib/showcase';
-import { bb } from '@/lib/buildbase';
+import { bbWrites } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import {
   endShowcase,
@@ -137,7 +137,7 @@ async function newPageFor(
   if (handleProblem(handle)) refuse('bad-handle');
   let workspaceId: string;
   try {
-    workspaceId = (await bb.workspace.create({ name: handle }))._id;
+    workspaceId = (await bbWrites.workspace.create({ name: handle }))._id;
   } catch (error) {
     logWorkspaceRefusal('showcase', error);
     refuse('not-made');
@@ -148,7 +148,7 @@ async function newPageFor(
     .catch(() => null);
   if (!site) {
     // Taken after all (a paused or deleted page keeps its address).
-    await bb.workspace.delete(workspaceId).catch(() => undefined);
+    await bbWrites.workspace.delete(workspaceId).catch(() => undefined);
     refuse('no-page');
   }
   return site.id;
@@ -267,7 +267,7 @@ export async function deleteEmptyWorkspace(form: FormData) {
   if (!claim) done('not-changed');
   if (!confirmed(form, claim.handle)) done('not-confirmed');
   try {
-    await bb.workspace.delete(claim.fromWorkspaceId);
+    await bbWrites.workspace.delete(claim.fromWorkspaceId);
   } catch (error) {
     console.error('Could not delete a claimed showcase’s old workspace', error);
     done('not-owner');

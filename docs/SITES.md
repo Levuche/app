@@ -91,7 +91,9 @@ to now by a refund's `addon.revoked`).
    address answers 301 to the domain (an hour). Not ready or not paid: a 302
    to the same path at the handle address (five minutes), so links never
    break and renewing brings it straight back. Unknown hosts: "No page
-   here".
+   here". The host's row is read once per visit. While the database is out
+   of reach, the domain's last copy in that data centre answers, as at a
+   handle address.
 
 Dev and production share the one levuche.page zone, its custom hostnames
 and its one `*/*` route, which belongs to the production Worker. So
@@ -251,7 +253,10 @@ Access bypass for this one path on app-dev.
   who hold `workspace:billing:manage`) opens Buildbase's checkout and
   comes back to the publish page with `?done=paid` or `?done=not-paid`;
   editors are asked to get an admin to buy it. Building, editing and the
-  preview links stay free. Receipts are under "Payment and
+  preview links stay free. A draft with more than one page needs the
+  `pages` feature too (`mustBuyFor`, #6), so Publish offers that add-on
+  instead; without it, one page still goes live once the others are
+  removed. Receipts are under "Payment and
   receipts" in Settings, Buildbase's own subscription screen. The
   levuche.page Worker checks the same feature before serving a live site
   (#23).
@@ -368,6 +373,19 @@ short link's clicks and to keep a form section's answers ([Forms](#forms)).
 Page views and clicks also go to Analytics Engine
 ([Page stats](#page-stats)).
 
+- **Several pages (#22, #6).** A site with a page to show beside Home has a
+  menu on every page and policy: the names on top, and at the bottom of a
+  phone, by the thumb. Up to 4 show (6 where it's wide); the rest are under
+  More, the browser's own dialog, as creator pages run no script. Under a
+  name is a fact read from that page: its next event's date, else how many
+  things it offers (`src/lib/site-menu.ts`, `src/components/site-menu.tsx`).
+  Hidden pages aren't in it, open from their address and say `noindex`. A
+  page that got a new address keeps its old ones: each publish notes where
+  every page went out (`page_addresses`), and an old address answers 301 to
+  the new one until another page takes it. Every section on such a site has
+  a name to link to, the creator's own or one made from its id
+  (`src/lib/section-anchor.ts`), and "Link and QR code" above the editor
+  gives a page's or a section's.
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
@@ -453,7 +471,8 @@ Page views and clicks also go to Analytics Engine
 - **Short links.** `/go/<name>` on a live site answers 302 to the link's
   target with its tracking tags (`utm_source`, `utm_medium`,
   `utm_campaign`) added, with `no-store`, so a change works at once (#30).
-  A GET from a person adds one to its clicks; a HEAD and the robots apps
+  A GET from a person adds one to its clicks, written after they're sent on
+  so they never wait on it; a HEAD and the robots apps
   send to preview a link don't (`isCountedVisit`); the same GET writes a
   click to [Page stats](#page-stats). A name with no link is
   the site's not-found page, and a site that isn't live says why, as for
@@ -544,6 +563,23 @@ A code nobody has, too many clicks, or no answer in 2.5 seconds sells
 without a referral: a link never costs a sale. A free claim asks for none.
 The code is never logged, and never in the page's own address or its share
 card. Off until `OWNER_AFFILIATES` is `on` ([DEPLOY.md](DEPLOY.md)).
+
+The program is public on the page too (app#1018): `/affiliates` says what
+each open program pays, when, how and who may join, and `/affiliates/terms`
+shows the fans' terms as published (`sites/src/affiliate-page.ts`,
+`src/components/program-view.tsx`). The page's footer links to it while a
+program is open (`owner_programs.is_open`), which is part of the page's ETag
+and cache key; the sitemap lists it. What a program pays is asked of
+Buildbase's public `GET /api/v1/guest/{org}/affiliate-programs/{id}` (kept a
+minute), so it's never drawn from D1; no answer in 2.5 seconds gives 503 and
+"try again". Join leads to the app's `/affiliates/join/<program>`
+(`src/app/affiliates/join`), a public page in the creator's own look, never
+inside the dashboard: anyone reads it, people sign in there with their email
+alone, join, and come back to it for their link, earnings and payouts. An
+invite-only program is never shown. A creator's own page
+or policy at the same address wins, and new ones can't take it. With no
+fans' terms published nothing shows, except on a dev Worker with
+`SELLING_SKIP_AGREEMENTS` on and `BUILDBASE_ENVIRONMENT` set.
 
 ### Free claims (#365)
 
@@ -747,6 +783,41 @@ reason. The checkout's return addresses keep the zone. A free call has no
 payment and lands straight on its order page, whatever
 `FREE_CLAIM_DELIVERY` says, since its time is there.
 
+### Services
+
+A Service (#348, ui's `service-card`) sells one item of Buildbase's `service`
+type: 1 to 3 packages (its variants) at fixed prices in one currency, an
+optional deposit on each price, a delivery time of 1 to 60 days
+(`delivery_days`, the item's own field or its packages' longest) and up to 5
+questions of its own. `readService` (`src/lib/selling/services.ts`) reads
+all of it, and answers null for an item a page can't sell as it is: the
+picker leaves that one out, and the `service-setup` gate names it.
+
+Put on sale confirms all of it: `sale_confirmations.service` keeps it as one
+JSON text (`serviceText`), so a changed package, deposit, delivery time or
+question makes the press stale (`service-changed`), as a new price does. The
+live page draws the packages, deposit and delivery time from that text, not
+from Buildbase, so it shows what the creator confirmed. It never says how
+many spots are left: a live page is cached and never repaints, so only the
+buy page can.
+
+The buy page (#395, `src/lib/selling/service-buy.ts`) asks for a package when
+there are several, says the deposit and the delivery time, and asks the
+creator's questions (`q.<key>`). Everything it shows comes from the press,
+except the spots left, which Buildbase counts. A press checks the answers on
+the server: a required one is given, none is past its length, a choice is
+one of the creator's and a link is https. The package picks its price from
+the press; a price or a question in the form is never read. A form for a
+service may weigh up to `SERVICE_FORM_BYTES`.
+
+Buildbase's guest checkout has no field for the answers, so once it answers
+with an order the Worker keeps them, before the buyer goes on to pay
+(`service_orders` and `order_answers`, `src/lib/selling/service-orders.ts`).
+Unlike a tip's message, answers that can't be kept stop the buyer there: the
+creator couldn't do the work without them, and the checkout ends unpaid.
+They are never logged, never on the live page and never read by an agent
+tool.
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `<page>/order` with the order and
@@ -761,6 +832,23 @@ come only from the order page or a receipt link, at most 20 a minute per
 visitor. A refund, a dispute or a payment that never finished is said in
 words. It is served even while the page is paused, and
 never kept, listed or sent on as a referrer.
+
+An order of custom work (#395, `sites/src/service-order.ts`) shows how it's
+going as well: requested, in progress, late (past its due day), delivered or
+refunded, with the buyer's own answers, the creator's note and the day it's
+due. The first look at a paid order, or one whose deposit is paid, starts
+the delivery time (`service_orders.paid_at`, `due_at`). A delivered link
+shows there, and a delivered file downloads from `<page>/order/work`: read
+from R2 only after Buildbase confirms the order's token on that very
+request, always saved and never opened, `no-store`, counted with the other
+downloads, and gone once the order is refunded in full.
+
+An order with a deposit says what's paid and what's left. The creator
+charges the rest to the card the buyer left; when that card is refused, the
+page has **Pay the rest**, a form that posts the order and its token to
+`<page>/order/pay`. Buildbase answers with a checkout page for that one part
+and the Worker sends the buyer there only when its host is in
+`CHECKOUT_HOSTS`. An address alone (a GET) pays nothing.
 
 A call's order shows its booking too (#371): when, in the zone from the
 link (`?tz=`) or else the creator's, with the creator's time beside it, how
@@ -869,6 +957,28 @@ runs the page and links Levuche Privacy on the environment's website
 (`formPrivacyLink` in `src/lib/policy-pins.ts`, #662). Publishing is never
 stopped for it.
 
+## Locked links
+
+A locked link (`locked-link`, #513) puts a link behind a code, an age check
+or a warning. An age check and a warning open in the page (`<details>`),
+with the link in it. A code is checked here: `readyProps` leaves the `code`
+and the `href` behind it out of every page, preview and copy, and the live
+page posts what the visitor typed to `?unlock=<block id>`
+(`src/lib/locked-link.ts`, `sites/src/unlock.ts`).
+
+- **Checks.** The same as a form's send: from this site, a form, to a
+  finished locked link with a code on that page of the live version (else
+  403, 400, 404). `FORM_LIMITER` takes 5 tries a minute from one visitor to
+  one site (its own key, `unlock:`), counted before the code is looked at.
+- **Right.** The page goes on to the link with a refresh, as a form's
+  `next` does, and shows it for a browser that doesn't follow. Only an
+  `https://` or `http://` page can be behind a code.
+- **Wrong**, or too many tries: the box again, open, with "wrong code" (422
+  or 429). Nothing is kept or counted, and the code is never logged.
+- **Reports.** `/staff/reports/<id>` lists the links behind codes
+  (`hiddenLinks`), since the page doesn't show them. Showcases leave the
+  section out, so a copy never carries someone's code.
+
 ## Page states
 
 A section can show or hide once a visitor has done something (C14): a
@@ -975,7 +1085,8 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   in the Cache API beside the page, and drawn again on a miss. The browser
   posts `PING` to that address when the link is followed; the Worker writes
   one `link` point only when `Ping-From` is a page of the same site on the
-  same host, the site is live, the version is published and the key is in
+  same host (a handle address, or an own domain that is ready and paid), the
+  site is live, the version is published and the key is in
   its table, and the visitor counts (`isCounted`, and their country isn't
   in `STATS_PING_OFF`). Every answer is `204` with `no-store`. The CSP
   gains `connect-src 'self'` for it; there is still no `script-src`.
@@ -1218,8 +1329,10 @@ screen at `/staff/showcases`.
   Levuche as an example for @name…", and instead of Claim and Remove it
   offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
   exact copy of its home page, sections, words, look, frame and
-  arrangement, with its pictures and fonts copied into the new page
-  (`src/lib/showcase-copy.ts`), left-out sections still out. With `quick=1`
+  arrangement, with its pictures and fonts copied into the new page, and
+  its other pages where `SITE_PAGES` is on (#6)
+  (`src/lib/showcase-copy.ts`, four pictures at a time), left-out sections
+  still out. With `quick=1`
   (#1110, `src/lib/quick-copy.ts`, `quickCopy` in `new/actions.ts`) the copy
   is made at once, signed in or as a guest, named after the example and at
   a generated free address (`<handle>-k3f9`), and opens in the editor
@@ -1236,10 +1349,14 @@ screen at `/staff/showcases`.
 - **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
   `<handle>.levuche.page` home answers 200 with its draft, drawn by the
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
-  never cached, `X-Robots-Tag: noindex`, no tracking, left-out sections
+  kept in the data centre for each state of the draft (the cache key holds
+  `draft_changed_at` and `updated_at`, so an edit shows at once) but never by
+  a browser, `X-Robots-Tag: noindex`, no tracking, left-out sections
   still out, and the badge reads "Example page · Make one like it", which
   opens `/new?showcase=<handle>&quick=1` (`exampleHref`; `copyableShowcase` takes a
-  handle as well as a token). Only the home path; other paths 404. A
+  handle as well as a token). Its other pages answer at their own paths,
+  with the menu between them, as they do at its share link (`?page=<path>`,
+  inside the frame) (#6); any other path 404s. A
   showcase that isn't permanent, or a removed one, still 404s there. The
   share picture and site icon of a page that isn't live may not serve
   (known, minor). The owner chose permanent ones only.
@@ -1403,8 +1520,18 @@ to delete or bring back.
 
 ## The page editor
 
-`/sites/<workspace id>/edit` edits the site's home page (#20), under the
-Page tab. On the left, the page's blocks ("sections" on screen) in reading
+`/sites/<workspace id>/edit` edits one of the site's pages (#20), under the
+Page tab: the one `?page=<id>` names, else the one the `?block=` section is
+on, else Home. A site with several pages (#22) has them in a strip above the
+editor (`edit/page-strip.tsx`), up to 10 with Home (`MAX_PAGES` in
+`src/lib/site-pages.ts`): add one of a few kinds, name it, give it an
+address, show or hide it in the menu, move, copy and remove it. A new page
+starts hidden: its address opens it, no menu lists it and search engines are
+told to leave it out. Home stays first, shown and at the site's own address.
+All of it is the draft's until Publish, which sends every page out together
+from the publish screen; a removed page can be put back until then. Adding
+and copying need `SITE_PAGES`
+([DEPLOY.md](DEPLOY.md#several-pages-on-one-site)). On the left, the page's blocks ("sections" on screen) in reading
 order, each opening in place with its settings, Up, Down, Duplicate and
 Remove (at once, with Undo), and one "Add a section" that opens a sidebar; on
 the right, the page as visitors will see it, on a phone, a tablet or a
@@ -1617,7 +1744,8 @@ pictures (CSS) and an `<img>` a block already gave a `srcset` are left as
 they are. The copies come from the picture route (`?w=`, docs/DEPLOY.md).
 
 Pictures nothing uses are removed after each upload and each publish
-(`sweepFiles` in `src/lib/files.ts`): one stays while the draft on any
+(`sweepFiles` in `src/lib/files.ts`), once the creator has their answer, so
+nobody waits for it: one stays while the draft on any
 page, any published version or the theme names it, and for its first hour
 in any case, so a picture being chosen isn't lost. Storage counts kept
 pictures and uploads still on their way.

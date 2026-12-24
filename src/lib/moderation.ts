@@ -70,22 +70,19 @@ export async function reportableSite(db: D1Database, handle: string) {
 }
 
 /**
- * What a visitor sees of a permanent showcase: its draft's home page with
+ * What a visitor sees of a permanent showcase: its draft's pages with
  * the sections a showcase leaves out taken out, as the sites Worker draws
  * it (sites/src/serve.ts, drawExample).
  */
 async function exampleCopy(db: D1Database, siteId: string) {
   const draft = await readDraft(db, siteId);
-  const home = draft?.pages.find((one) => one.path === '');
-  if (!draft || !home) return null;
+  if (!draft?.pages.some((one) => one.path === '')) return null;
   return {
     ...draft,
-    pages: [
-      {
-        ...home,
-        blocks: home.blocks.filter((block) => !leftOutOfShowcase(block.type)),
-      },
-    ],
+    pages: draft.pages.map((page) => ({
+      ...page,
+      blocks: page.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+    })),
   };
 }
 

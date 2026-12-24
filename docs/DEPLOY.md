@@ -447,7 +447,11 @@ Seller terms version with the section on it (`affiliates: true` in
 `SELLER_TERMS_VERSIONS`), and the fans' terms, Buildbase Docs
 `legal/page-affiliate-terms`, with a row in `FAN_TERMS_VERSIONS`
 (`src/lib/selling/affiliate-terms.ts`). A `FAN_TERMS_VERSIONS` setting is
-read by test builds only; leave it unset on a deploy.
+read by test builds only; leave it unset on a deploy. The sites Worker shows
+those terms at `/affiliates/terms`, so its key's API role needs `docs:read`
+too. To see the public program page on dev before the terms exist, set
+`SELLING_SKIP_AGREEMENTS` to `on` and `BUILDBASE_ENVIRONMENT` to the dev
+environment's key on the dev sites Worker; production never sets either.
 
 `STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
 estimate the app takes off each sale when it shows a creator "You get
@@ -491,7 +495,8 @@ environment (`NEXT_PUBLIC_BUILDBASE_ENVIRONMENT` empty) or at production's
 address (`NEXT_PUBLIC_APP_URL`), both inlined at build
 (`agreementsSkipped`, `src/lib/selling/switches.ts`). Never set it on
 production; Stripe onboarding, the section's product and Put on sale are
-still needed.
+still needed, and so is the Shipping and returns policy for something
+shipped, which its buy page won't sell without.
 
 ### Emails to buyers (#279)
 
@@ -513,6 +518,29 @@ Off until the owner turns it on, on dev first. How it works:
 The dev app is behind Cloudflare Access, so a stop link from a dev email
 opens only for the team: on dev, email only the team's own addresses. In
 production `/stop-emails/*` must stay open to everyone.
+
+## Several pages on one site
+
+Off until the owner turns it on, on dev first (#22). Set the plain variable
+`SITE_PAGES` to `on` on the app's Worker, in the dashboard. It only lets
+people add and copy pages; a site that has several already serves and edits
+them either way.
+
+Going live with several takes the Buildbase feature `pages`, checked on
+every publish. In this order, dev then production:
+
+1. Deploy an app that knows the feature (`PAGES_FEATURE` in
+   `src/lib/billing.ts`). An older one takes any add-on that grants `site`
+   for one page's, so it could sell several pages from the one-page button,
+   or name their price on the intro.
+2. **Buildbase**, Billing > Add-ons: a lifetime add-on, bought once by a
+   workspace, granting **both** `site` and `pages`, at the price for several
+   pages. A site not bought yet gets both with it. One bought with a single
+   page gets the same add-on at the same price, unless there's another that
+   grants `pages` alone, which is offered first.
+3. Set `SITE_PAGES` to `on`.
+
+The one-page add-on stays as it is, granting `site` alone.
 
 ## Help guides on levuche.com
 
@@ -786,6 +814,11 @@ New Relic, and deletes every `.map` before the deploy, so none is served.
 The production build does the same with the same secret, but only once
 `PRODUCTION_NEW_RELIC_APP_ID` is set. Without them no maps are built. A
 failed upload never stops a deploy.
+
+The app Worker's own map isn't sent to Cloudflare (`upload_source_maps` in
+`wrangler.jsonc`): it covers OpenNext's built file, with none of `src/` in
+it, so it made no error easier to read, and at 60 MiB Cloudflare refuses the
+whole deploy ("total sourcemap size is too large").
 
 Server errors from the Workers stay in Cloudflare's Workers observability.
 Sending them to New Relic too is a Cloudflare setting, not code: see #204.

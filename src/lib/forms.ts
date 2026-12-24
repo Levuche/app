@@ -48,6 +48,8 @@ export const formWebhookChanged = (
 /** The query a form posts to, and the one its page shows once it's sent. */
 export const FORM_QUERY = 'form';
 export const SENT_QUERY = 'sent';
+/** The query a locked link's code is posted to (#513, locked-link.ts). */
+export const UNLOCK_QUERY = 'unlock';
 
 /** What a block id may look like in an address. */
 const BLOCK_ID = /^[\w-]{1,64}$/;
@@ -87,6 +89,8 @@ export interface FormState {
   status: 'sent' | 'error';
   values?: Record<string, string | string[]>;
   problems?: Record<string, FormAnswerProblem>;
+  /** A locked link's own link, once its code was right (locked-link.ts). */
+  open?: string;
 }
 
 /**

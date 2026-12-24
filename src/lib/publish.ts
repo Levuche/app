@@ -34,6 +34,8 @@ export interface NeedsFix {
   /** The block's name in the editor, or the page's title. */
   label: string;
   problems: string[];
+  /** The page it's on, when the site has several (#22). */
+  page?: { id: string; title: string };
 }
 
 /** The label of the page's design in the list, linking to the Design tab. */
@@ -114,7 +116,9 @@ export function publishProblems(
 ): NeedsFix[] {
   const fixes: NeedsFix[] = [];
   const theme = readDesign(draft.theme);
+  const several = draft.pages.length > 1;
   for (const page of draft.pages) {
+    const on = several ? { page: { id: page.id, title: page.title } } : {};
     // A jump link reaches only the first section with its name (#246).
     const anchors = new Set<string>();
     for (const block of page.blocks) {
@@ -143,6 +147,7 @@ export function publishProblems(
           blockId: block.id,
           label: blockPanel(block.type)?.label ?? block.type,
           problems,
+          ...on,
         });
     }
     if (page.blocks.length === 0)
@@ -150,6 +155,7 @@ export function publishProblems(
         blockId: null,
         label: page.title,
         problems: ['Add at least one section to your page.'],
+        ...on,
       });
   }
   const design = designProblems(theme);

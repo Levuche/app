@@ -117,7 +117,10 @@ and `0066_shipped_products.sql` for `sale_confirmations.choices`, every
 price a shipped product's Put on sale press showed (`variant:price:amount`,
 sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 `0065_buyer_emails.sql` holds the emails creators write to buyers (#279,
-[SELLING.md](SELLING.md#emails-to-buyers-279)):
+[SELLING.md](SELLING.md#emails-to-buyers-279)).
+`0073_lookup_indexes.sql` adds no data, only indexes for reads that went
+through a whole table to find one page's rows: a policy's versions, the
+addresses a page holds and its reports:
 
 | Table                    | One row per                                                                                                                                                                                                                                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -144,6 +147,7 @@ sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 | `policies`               | policy a creator writes: its kind, place in the footer, and when it was removed                                                                                                                                                                                                                                                          |
 | `policy_versions`        | policy's draft (at most one) or published version: title, address, text, note                                                                                                                                                                                                                                                            |
 | `version_policies`       | pin: which version of each policy a page version shows                                                                                                                                                                                                                                                                                   |
+| `page_addresses`         | address a site's page went out at (0090, #22), so an old one sends visitors on to where the page is now; written at each publish                                                                                                                                                                                                         |
 | `short_links`            | short link at `/go/<name>`: where it goes, its tracking tags and its clicks                                                                                                                                                                                                                                                              |
 | `report_alerts`          | reported site and UTC day the team was emailed about; cleared after a week                                                                                                                                                                                                                                                               |
 | `agent_revocations`      | creator and AI agent: when the agent was disconnected; older tokens are refused                                                                                                                                                                                                                                                          |
@@ -154,7 +158,7 @@ sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 | `agent_requests`         | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                                                                                                                                                       |
 | `agent_settings`         | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`               | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
-| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043); insert-only                                                                                                                         |
+| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080); insert-only                                      |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279): order, section, wording version; once per order; no buyer details                                                                                                                                                               |
 | `tip_messages`           | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
@@ -167,7 +171,7 @@ sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 | `kept_pictures`          | site and address: the copy of a picture from another site a live page shows in its place (kept-pictures.ts)                                                                                                                                                                                                                              |
 | `link_card_reads`        | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                                                                                                                                                    |
 | `affiliate_codes`        | signed-in person (Buildbase user id): their active Levuche affiliate code, or none, as read from Buildbase with their own session, and when                                                                                                                                                                                              |
-| `owner_programs`         | a page owner's own affiliate program (Buildbase program id, app#1018): the page it is for, as Buildbase listed it for the page's workspace, and when                                                                                                                                                                                     |
+| `owner_programs`         | a page owner's own affiliate program (Buildbase program id, app#1018): the page it is for, as Buildbase listed it for the page's workspace, when, and whether anyone could join it then (`is_open`, 0084: the page's footer links `/affiliates` while one is)                                                                            |
 | `fan_agreements`         | someone agreeing to the terms for sharing a creator's page, for one program, before joining it (0068, app#1018): who, version, hash of the text shown, country, when; insert-only                                                                                                                                                        |
 | `form_answers`           | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                                                                                                                                                    |
 | `billing_events`         | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                                                                                                                                                             |
@@ -252,6 +256,25 @@ deletes its rows. A buyer's erasure request is handled by hand for now, by
 deleting their row by order id, because Buildbase's guest erasure doesn't
 say which orders it erased.
 
+`service_orders` and `order_answers` (0081) keep what a buyer of custom work
+answered (#395), because Buildbase's guest checkout has no field for it.
+`service_orders` has the Buildbase order id, page, section, service and
+package names, the delivery time the buyer was told, and the token that
+opens the buyer's own order page (for the "your order is ready" email, never
+shown or logged). `order_answers` has each question as it was asked and its
+answer, up to 2000 characters. `service_orders` also has how the work is
+going (0082): when it was paid, is due, started, delivered, turned down and
+refunded, the creator's notes, and the delivered link and file (its bytes
+are in R2 under `service-files/`). The buy page writes both together, after
+Buildbase answered the checkout and before the buyer pays. No name, email or
+address is kept, though a buyer may type one in an answer. Only someone who
+may see the page's sales (`seeSales`), and the buyer on their own order page,
+may read them, and no agent tool does. Purging a deleted site deletes them
+and the delivered files. The daily job deletes answers 180 days after
+delivery or a refund, and the whole row of a checkout nobody paid after 2
+days. `service_mails` (0083) says which email went for which order, and
+nothing else.
+
 `buyer_emails`, `buyer_email_recipients` and `buyer_email_stops` (0065) hold
 no buyer's address or name: a copy names an order, and the address is read
 from Buildbase as it's sent. What's kept of it is a SHA-256 of the page's id
@@ -273,7 +296,7 @@ with their session (`src/lib/my-affiliate.ts`), never from the browser:
 when they join, open /affiliates, or open Home or Settings with a row older
 than six hours. `sites.badge_ref` is the copy the sites Worker reads: the
 workspace owner's code only, set on every page whose workspace Buildbase
-says they own (`setBadgeRef`), on a new page (`takeBadgeRef`) and on a
+says they own (`setBadgeRefs`), on a new page (`takeBadgeRef`) and on a
 claimed showcase; never on a showcase. NULL means the badge carries no
 `ref`.
 

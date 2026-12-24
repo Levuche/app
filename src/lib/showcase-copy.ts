@@ -5,8 +5,9 @@
  * copy of it, as they can from an example page (#171). Its share link
  * carries them to /new?showcase=<token>.
  *
- * The copy is the home page as the share link shows it: its sections with
- * their words, links and settings, its pictures (copied into the new page,
+ * The copy is its home page, and its other pages where a site may have
+ * several (#6), as the share link shows them: their sections with
+ * their words, links and settings, the pictures (copied into the new page,
  * so they stay when the showcase changes), its look, its frame and where
  * each section sits on each screen. The sections a showcase leaves out
  * (forms, Save contact, message buttons, selling) stay out of the copy too.
@@ -24,13 +25,18 @@ import {
   type FileBucket,
 } from './files.ts';
 import { fileKey, fontKey } from './files.ts';
+import { inTurns } from './in-turns.ts';
 import type { PageFrame } from './page-layout.ts';
+import type { pageStore } from './page-store.ts';
 import { isShowcaseLinkToken, leftOutOfShowcase } from './showcase.ts';
 import {
   permanentShowcaseByHandle,
   showcaseByToken,
   type SharedShowcase,
 } from './showcase-store.ts';
+
+/** At most this many pictures are copied at once. */
+const AT_ONCE = 4;
 
 /** The screens a page keeps an arrangement for. */
 const SCREENS = ['phone', 'tablet', 'desktop'] as const;
@@ -59,12 +65,17 @@ export function showcaseHome(draft: SiteSnapshot) {
   return draft.pages.find((page) => page.path === '') ?? draft.pages[0];
 }
 
-/** The sections of `draft`'s home page that a copy takes, in order. */
+/** The pages a copy adds beside Home, in menu order. */
+export const otherPages = (draft: SiteSnapshot) =>
+  draft.pages.filter((page) => page !== showcaseHome(draft));
+
+/** The sections of a page of `draft` that a copy takes, in order. */
 export function copiedBlocks(
   draft: SiteSnapshot,
-  isSelling: (type: string) => boolean = () => false
+  isSelling: (type: string) => boolean = () => false,
+  page: SiteSnapshot['pages'][number] | undefined = showcaseHome(draft)
 ) {
-  return (showcaseHome(draft)?.blocks ?? [])
+  return (page?.blocks ?? [])
     .filter((block) => !leftOutOfShowcase(block.type) && !isSelling(block.type))
     .map(withoutProduct);
 }
@@ -132,9 +143,9 @@ async function copyFiles(
       )
       .bind(input.fromSiteId, JSON.stringify(ids)),
   ]);
-  for (const { id, type } of pictures.results) {
+  const copyFile = async ({ id, type }: { id: string; type?: string }) => {
     const bytes = await bytesOf(bucket, fileKey(id));
-    if (!bytes) continue;
+    if (!bytes) return;
     // A clip for a video background (app#999) is kept as a clip.
     const keep = isClipType(type) ? keepClip : keepPicture;
     const kept = await keep(db, bucket, {
@@ -143,7 +154,16 @@ async function copyFiles(
       bytes,
     });
     if ('file' in kept && kept.file) swapped.set(id, kept.file.id);
-  }
+  };
+  // Pictures a few at a time. Clips are larger, so they go one by one, and
+  // so do fonts, whose number is checked before each is kept.
+  const isClip = (file: { type?: string }) => isClipType(file.type);
+  await inTurns(
+    pictures.results.filter((file) => !isClip(file)),
+    AT_ONCE,
+    copyFile
+  );
+  await inTurns(pictures.results.filter(isClip), 1, copyFile);
   for (const { id } of fonts.results) {
     const bytes = await bytesOf(bucket, fontKey(id));
     if (!bytes) continue;
@@ -160,7 +180,8 @@ async function copyFiles(
 /**
  * Fills a new, empty site (made by `store.create(handle)`) with a copy of a
  * permanent showcase's home page: sections, pictures, look, frame and
- * arrangement. `isSelling` is blocks.ts's isSellingBlock, passed in so the
+ * arrangement. `pages` brings its other pages too, where the deploy sells
+ * sites with several (sitePagesOn). `isSelling` is blocks.ts's isSellingBlock, passed in so the
  * tests needn't load the blocks.
  */
 export async function copyShowcase(
@@ -172,17 +193,23 @@ export async function copyShowcase(
     siteId: string;
     by: string;
     isSelling?: (type: string) => boolean;
+    /** Adds the example's other pages, by the workspace that has the copy. */
+    pages?: ReturnType<typeof pageStore>;
   }
 ): Promise<void> {
   const { source, siteId, by } = input;
   const from = showcaseHome(source.draft);
   if (!from) return;
+  const others = (input.pages ? otherPages(source.draft) : []).map((page) => ({
+    page,
+    blocks: copiedBlocks(source.draft, input.isSelling, page),
+  }));
   const blocks = copiedBlocks(source.draft, input.isSelling);
   const files = await copyFiles(db, bucket, {
     fromSiteId: source.siteId,
     toSiteId: siteId,
     by,
-    value: { blocks, theme: source.draft.theme },
+    value: { blocks, others, theme: source.draft.theme },
   });
 
   const home = (await store.pages(siteId)).find((page) => page.isHome);
@@ -194,9 +221,46 @@ export async function copyShowcase(
     if (added) sections.set(block.id, added.id);
   }
   await store.setTheme(siteId, swapIds(source.draft.theme ?? {}, files));
+  await arrange(store, from, home, sections);
+
+  for (const { page, blocks } of others) {
+    const { title, path, hidden = false } = page;
+    const added = await input.pages!.add(
+      siteId,
+      { title, path },
+      swapIds(blocks, files).map(({ type, props }) => ({
+        type,
+        props: props as Record<string, unknown>,
+      }))
+    );
+    if (added === 'full') break;
+    if (!added || added === 'taken') continue;
+    // A new page starts hidden; the example's say whether they show.
+    if (!hidden)
+      await input.pages!.save(
+        added.id,
+        { title, path, hidden },
+        { title, path, hidden: true }
+      );
+    const made = await store.blocks(added.id);
+    await arrange(
+      store,
+      page,
+      { id: added.id, frame: 'beside' },
+      new Map(blocks.map((block, at) => [block.id, made[at].id]))
+    );
+  }
+}
+
+/** Gives a copied page the frame and arrangement of the one it's from. */
+async function arrange(
+  store: ReturnType<typeof siteStore>,
+  from: SiteSnapshot['pages'][number],
+  to: { id: string; frame: PageFrame },
+  sections: ReadonlyMap<string, string>
+) {
   const frame = from.frame as PageFrame;
-  if (frame && frame !== home.frame)
-    await store.setFrame(home.id, frame, home.frame);
+  if (frame && frame !== to.frame) await store.setFrame(to.id, frame, to.frame);
   for (const screen of SCREENS) {
     const items = from.layouts?.[screen];
     if (!Array.isArray(items)) continue;
@@ -209,6 +273,6 @@ export async function copyShowcase(
       w: number;
       h: number;
     }[];
-    if (moved.length > 0) await store.saveLayout(home.id, screen, moved);
+    if (moved.length > 0) await store.saveLayout(to.id, screen, moved);
   }
 }

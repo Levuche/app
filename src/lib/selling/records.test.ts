@@ -22,6 +22,8 @@ import {
   setSellingAllowed,
   siteIdByHandle,
 } from './switches.ts';
+import { madeUpService } from '../../test/selling-gates.ts';
+import { serviceText } from './services.ts';
 import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-selling-'));
@@ -195,6 +197,38 @@ test('a free card is kept as a fixed 0 and reads back as free (#365)', async () 
     }),
     null
   );
+});
+
+test('a service’s press keeps its details, and only a service has any (#348)', async () => {
+  const store = siteStore(db, { workspaceId: MINE });
+  const service = serviceText(madeUpService(7));
+  const given = {
+    feeRuleHash: hash('f'),
+    termsVersion: '2026-12-01',
+  };
+  assert.ok(
+    await store.selling.recordSaleConfirmation(person, siteId, {
+      ...given,
+      blockId: 'service-1',
+      card: { ...card, typeKey: 'service', service },
+    })
+  );
+  const latest = await store.selling.latestConfirmation(siteId, 'service-1');
+  assert.equal(latest?.service, service);
+  for (const [why, wrong] of Object.entries({
+    'no details': { ...card, typeKey: 'service' },
+    'details that don’t read': { ...card, typeKey: 'service', service: '{}' },
+    'a download with details': { ...card, service },
+  }))
+    assert.equal(
+      await store.selling.recordSaleConfirmation(person, siteId, {
+        ...given,
+        blockId: 'service-2',
+        card: wrong,
+      }),
+      null,
+      why
+    );
 });
 
 test('a record confirmed from an agent’s request names it and the agent (#786)', async () => {

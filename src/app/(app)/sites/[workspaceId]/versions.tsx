@@ -10,6 +10,7 @@ import {
   TablePagination,
   TableRow,
 } from '@/components/data-table';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { viewPath } from '@/lib/page-view';
 import { pageOf } from '@/lib/table';
@@ -146,8 +147,8 @@ export function EarlierVersions({
                           name="number"
                           value={version.number}
                         />
-                        <button
-                          type="submit"
+                        <PressOnce
+                          busy="Going back…"
                           className={buttonClasses(
                             'outline',
                             'whitespace-nowrap'
@@ -155,7 +156,7 @@ export function EarlierVersions({
                           aria-label={`Go back to this one, version ${version.number}`}
                         >
                           Go back to this one
-                        </button>
+                        </PressOnce>
                       </form>
                     ) : null}
                   </div>
@@ -207,13 +208,13 @@ export function PreviewLinkSetting({
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="do" value="make" />
       <input type="hidden" name="days" value={days} />
-      <button
-        type="submit"
+      <PressOnce
+        busy="Making the link…"
         data-make-preview={days}
         className={buttonClasses(preview ? 'outline' : 'primary')}
       >
         {label}
-      </button>
+      </PressOnce>
     </form>
   );
   return (
@@ -272,9 +273,12 @@ export function PreviewLinkSetting({
               <form action={setPreviewLink}>
                 <input type="hidden" name="workspaceId" value={workspaceId} />
                 <input type="hidden" name="do" value="end" />
-                <button type="submit" className={buttonClasses('quiet')}>
+                <PressOnce
+                  busy="Ending the link…"
+                  className={buttonClasses('quiet')}
+                >
                   End the link now
-                </button>
+                </PressOnce>
               </form>
             ) : null}
           </div>

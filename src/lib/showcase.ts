@@ -157,7 +157,8 @@ export const showcaseProfile = ({ platform, handle }: ShowcaseFor) =>
  * Sections a showcase never shows, because each would speak or collect for
  * a creator who hasn't said yes: a form takes visitors' answers, Save
  * contact hands out contact details as theirs, a message button starts a
- * conversation in their name, and selling takes money. The editor keeps
+ * conversation in their name, and selling takes money. A locked link stays
+ * out too: a copy would carry its code. The editor keeps
  * them in the draft; the share link leaves them out, and the staff screen
  * names them.
  */
@@ -166,8 +167,14 @@ const SELLING = new Set([
   'pack-row',
   'lead-magnet',
   'tip-jar',
+  'service-card',
 ]);
-const LEFT_OUT = new Set(['form-section', 'save-contact', 'message-card']);
+const LEFT_OUT = new Set([
+  'form-section',
+  'save-contact',
+  'message-card',
+  'locked-link',
+]);
 
 /**
  * Whether a section is left out. The selling sections are named here as
@@ -182,6 +189,7 @@ const LEFT_OUT_NAMES: Record<string, string> = {
   'form-section': 'Form',
   'save-contact': 'Save contact',
   'message-card': 'Message button',
+  'locked-link': 'Locked link',
 };
 
 /** The names of the sections a showcase leaves out, once each, in order. */

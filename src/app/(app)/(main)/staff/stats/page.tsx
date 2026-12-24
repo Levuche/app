@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DateField } from '@/components/app-ui';
+import { PressOnce } from '@/components/press-once';
 import type { Day } from '@/lib/app-dates';
 import { buttonClasses } from '@/lib/button';
 import { siteAddress } from '@/lib/handle';
@@ -340,9 +341,9 @@ export default async function StaffStatsPage({ searchParams }: Props) {
             max={utcDay(new Date()) as Day}
             className="w-auto min-w-60"
           />
-          <button type="submit" className={buttonClasses('outline')}>
+          <PressOnce busy="Summing…" className={buttonClasses('outline')}>
             Sum it again
-          </button>
+          </PressOnce>
         </form>
       </section>
     </main>

@@ -42,6 +42,19 @@ export async function allDomains(db: D1Database) {
   return results;
 }
 
+/** Many sites' domains in one read, by site id; one without any isn't in it. */
+export async function domainsOf(db: D1Database, siteIds: readonly string[]) {
+  if (siteIds.length === 0) return new Map<string, DomainRow>();
+  const { results } = await db
+    .prepare(
+      `SELECT ${columns()} FROM site_domains
+       WHERE site_id IN (SELECT value FROM json_each(?1))`
+    )
+    .bind(JSON.stringify(siteIds))
+    .all<DomainRow>();
+  return new Map(results.map((row) => [row.siteId, row]));
+}
+
 /** How many hostnames are in use, for the staff view (100 are included). */
 export async function domainCount(db: D1Database) {
   const row = await db

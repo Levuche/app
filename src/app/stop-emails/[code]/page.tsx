@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PageShell } from '@/components/page-shell';
+import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { stopLinkSite } from '@/lib/selling/buyer-email-store';
 import { TEST_CODE } from '@/lib/selling/buyer-emails';
@@ -39,12 +40,12 @@ export default async function StopEmailsPage({ params }: Props) {
       <p className="m-0">{WORDS.body}</p>
       <form action={stopNow}>
         <input type="hidden" name="code" value={code} />
-        <button
-          type="submit"
+        <PressOnce
+          busy="Saving…"
           className={buttonClasses('primary', 'w-full sm:w-auto')}
         >
           {WORDS.button}
-        </button>
+        </PressOnce>
       </form>
     </PageShell>
   );

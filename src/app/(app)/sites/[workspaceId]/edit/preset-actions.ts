@@ -1,11 +1,13 @@
 'use server';
 
 import { savedProps, saveProblem } from '@/lib/blocks';
+import { bb } from '@/lib/buildbase';
 import { siteStore } from '@/lib/db';
 import { draftSaveStore, PART } from '@/lib/draft-saves';
+import { siteAccess } from '@/lib/ops/access';
 import { savePart } from '@/lib/saved-part';
 import { fromFirst } from '@/lib/site-action';
-import { database, listSites, siteAction } from '@/lib/sites';
+import { database, listSites, SITE_EDIT, siteAction } from '@/lib/sites';
 import {
   type FollowedSection,
   stylePresetStore,
@@ -41,16 +43,6 @@ const stores = async (workspaceId: string) => {
   };
 };
 
-/** A section of this page, as saved, or null. */
-const sectionOf = async (
-  sites: ReturnType<typeof siteStore>,
-  blockId: string
-) => {
-  const page = await sites.blockPage(blockId);
-  if (!page) return null;
-  return (await sites.blocks(page)).find((b) => b.id === blockId) ?? null;
-};
-
 /**
  * Saves a section's look as a new preset, named `name`, and makes the
  * section follow it. `props` is the section's settings as the editor has
@@ -69,7 +61,7 @@ export const savePreset = siteAction(
     const problem = presetNameProblem(name);
     if (problem) return { error: problem };
     const { sites, presets } = await stores(access.site.workspaceId);
-    const section = await sectionOf(sites, blockId);
+    const section = await sites.block(blockId);
     if (!section) return { error: GONE };
     if (!takesPresets(section.type))
       return { error: 'This section has no style to save.' };
@@ -106,7 +98,7 @@ export const pickPreset = siteAction(
     EditResult<{ props: Record<string, unknown>; updatedAt: string } | null>
   > => {
     const { sites, presets } = await stores(access.site.workspaceId);
-    const section = await sectionOf(sites, blockId);
+    const section = await sites.block(blockId);
     if (!section) return { error: GONE };
     if (presetId === null) {
       await presets.link(blockId, null);
@@ -120,8 +112,8 @@ export const pickPreset = siteAction(
     const props = withPreset(section.type, section.props, preset.props);
     const typed = savedProps(section.type, props);
     if (!typed) return { error: saveProblem(section.type, props) };
-    const saved = await savePart(access, PART.block(blockId), async () => {
-      const done = await sites.updateBlockIf(blockId, typed, savedAt);
+    const saved = await savePart(access, PART.block(blockId), async (note) => {
+      const done = await sites.updateBlockIf(blockId, typed, savedAt, note());
       return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
     });
     if (!saved.ok) return { error: saved.changed ?? GONE };
@@ -149,7 +141,7 @@ export const updatePreset = siteAction(
     const preset = await presets.get(String(presetId));
     if (!preset || preset.siteId !== access.site.id)
       return { error: NO_PRESET };
-    const section = await sectionOf(sites, blockId);
+    const section = await sites.block(blockId);
     if (!section || section.type !== preset.type) return { error: GONE };
     const typed = savedProps(section.type, props);
     if (!typed) return { error: saveProblem(section.type, props) };
@@ -247,15 +239,16 @@ export const copyPreset = siteAction(
     const preset = await presets.get(String(presetId));
     if (!preset || preset.siteId !== access.site.id)
       return { error: NO_PRESET };
-    // The other page's edit permission, as Buildbase answers it for them.
-    const target = (await listSites()).find(
-      (site) =>
-        site.workspaceId === toWorkspaceId &&
-        site.canEdit &&
-        site.status !== 'deleted'
+    // The other page's edit permission, as Buildbase answers it for them:
+    // that one page's, not every page they have.
+    const to = await siteAccess(
+      { userId: access.userId, via: 'dashboard', workspace: bb.workspace },
+      await database(),
+      String(toWorkspaceId)
     );
-    if (!target)
+    if (!to.ok || !to.can(SITE_EDIT))
       return { error: 'You can only copy a preset to a page you can edit.' };
+    const target = to.site;
     const there = await stores(target.workspaceId);
     const taken = new Set(
       (await there.presets.list(target.id)).map((p) => p.name)

@@ -21,6 +21,7 @@ import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
 import { callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
+import { readService, SERVICE_TYPE } from './selling/services.ts';
 import {
   isShipped,
   readItemShipping,
@@ -176,6 +177,7 @@ export function readItem(body: unknown): LiveItem | null {
           (code): code is string => typeof code === 'string'
         )
       : [],
+    ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
     ...(isShipped(body.typeKey) ? { ships: readItemShipping(body) } : {}),
     // A call's times (#369), for its length, zone and rules.
     ...(callOf(body) ? { call: callOf(body) } : {}),
@@ -245,7 +247,12 @@ export function readContents(
       url: typeof one.url === 'string' ? one.url : undefined,
       text: typeof one.text === 'string' ? one.text : undefined,
     }));
+  // Custom work (#348) is the seller's own step after paying: only a
+  // `manual` benefit gives the order something to mark Started and
+  // Delivered.
+  const service = body.typeKey === SERVICE_TYPE;
   const gives = (one: SellerBenefit) => {
+    if (service) return one.kind === 'manual';
     if (one.kind === 'file')
       return one.seriesId !== undefined && published.has(one.seriesId);
     if (one.kind === 'link') return Boolean(one.url?.trim());
@@ -447,11 +454,16 @@ export async function readSales({
   return read;
 }
 
+/** Pages of sales asked for at once: a Worker holds six connections open. */
+const SALES_AT_ONCE = 5;
+
 /**
  * Every paid order of the workspace, newest first, as their sheets show
  * them (#1065): Buildbase's sales list takes no search, so Selling >
  * Orders reads them whole and searches, filters and sorts them itself.
  * Up to `max` orders (50 a page); `more` when there were more than that.
+ * The first page says how many there are, so the rest are asked for a few
+ * at a time (SALES_AT_ONCE), not one after another.
  * Read as the creator's session: Buildbase checks
  * `workspace:selling:view` again. Nothing is kept.
  */
@@ -469,9 +481,7 @@ export async function readAllSales({
   fetchFn?: typeof fetch;
 }): Promise<{ orders: SaleDetail[]; more: boolean }> {
   if (!sessionId) throw new SellingUnreadable('the sales', 'no session');
-  const orders: SaleDetail[] = [];
-  const pages = Math.max(1, Math.ceil(max / 50));
-  for (let page = 1; page <= pages; page++) {
+  const readPage = async (page: number) => {
     const query = new URLSearchParams({ limit: '50', page: String(page) });
     const answer = await fetchFn(
       `${serverUrl.replace(/\/+$/, '')}/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/sales?${query}`,
@@ -484,14 +494,33 @@ export async function readAllSales({
     const body = (await answer.json()) as {
       docs?: unknown;
       hasNextPage?: unknown;
+      totalDocs?: unknown;
     };
     if (!Array.isArray(body.docs))
       throw new SellingUnreadable('the sales', 'shape');
-    for (const doc of body.docs) {
-      const order = readSaleDetail(doc);
-      if (order) orders.push(order);
+    return { ...body, docs: body.docs };
+  };
+  const orders: SaleDetail[] = [];
+  const pages = Math.max(1, Math.ceil(max / 50));
+  // How far Buildbase said the orders go; with no answer, a page at a time.
+  let known = 1;
+  for (let page = 1; page <= pages;) {
+    const last = Math.min(
+      pages,
+      Math.max(page, Math.min(known, page + SALES_AT_ONCE - 1))
+    );
+    const answers = await Promise.all(
+      Array.from({ length: last - page + 1 }, (_, at) => readPage(page + at))
+    );
+    for (const { docs, hasNextPage, totalDocs } of answers) {
+      for (const doc of docs) {
+        const order = readSaleDetail(doc);
+        if (order) orders.push(order);
+      }
+      if (hasNextPage !== true) return { orders, more: false };
+      known = Math.ceil(Number(totalDocs) / 50) || 1;
     }
-    if (body.hasNextPage !== true) return { orders, more: false };
+    page = last + 1;
   }
   return { orders, more: true };
 }
@@ -757,9 +786,9 @@ async function readContext(
       ...(skipped
         ? { terms: true, refund: true, privacy: true }
         : sellingPolicies(load.legal, load.policies)),
-      ...(ships
-        ? { shipping: skipped || hasShippingPolicy(load.policies) }
-        : {}),
+      // Never skipped: the buy page itself shows it, and takes no order for
+      // something shipped without one (sites/src/buy.ts).
+      ...(ships ? { shipping: hasShippingPolicy(load.policies) } : {}),
     },
     ...(ships ? { shipping } : {}),
     // Never skipped: buyers always need a way to reach the seller.
@@ -771,8 +800,11 @@ export interface TermsChangeLoad {
   db: D1Database;
   workspaceId: string;
   site: { id: string; liveVersion: number | null };
-  /** The draft, to name each live section as the editor does. */
-  draft: DraftLike | null;
+  /**
+   * Reads the draft, to name each live section as the editor does. Asked
+   * only when there is something to agree to.
+   */
+  draft: () => Promise<DraftLike | null>;
   sources: Pick<SellingSources, 'feeRule' | 'termsVersions'>;
   /** The deploy's settings: STRIPE_FEE_ESTIMATE. */
   env: Readonly<Record<string, string | undefined>>;
@@ -801,7 +833,8 @@ export async function loadTermsChange(
   // Nothing to agree to: stop before asking Buildbase anything.
   if (!termsChangeCard({ ...asked, live: null, estimate: null, sales: [] }))
     return null;
-  const [pinned, live] = await Promise.all([
+  const [draft, pinned, live] = await Promise.all([
+    load.draft(),
     site.liveVersion === null
       ? []
       : records.pinnedSales(site.id, site.liveVersion),
@@ -819,7 +852,7 @@ export async function loadTermsChange(
       }),
   ]);
   const types = new Map(
-    (load.draft?.pages ?? []).flatMap((page) =>
+    (draft?.pages ?? []).flatMap((page) =>
       page.blocks.map((block) => [block.id, block.type] as const)
     )
   );

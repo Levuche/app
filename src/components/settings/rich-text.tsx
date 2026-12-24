@@ -30,6 +30,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -176,6 +177,35 @@ const TextStyle = Mark.create({
   },
 });
 
+/**
+ * What the editor can do, one list for every editor: Tiptap sets itself up
+ * again whenever a drawing hands it a new one, so with a new list each time
+ * it did so on every key.
+ */
+const EXTENSIONS = [
+  Document,
+  Paragraph,
+  Text,
+  HardBreak,
+  Bold,
+  Italic,
+  Strike,
+  Underline,
+  Highlight,
+  Link.configure({
+    openOnClick: false,
+    autolink: false,
+    protocols: ['mailto', 'tel'],
+    HTMLAttributes: { rel: null, target: null },
+  }),
+  BulletList,
+  OrderedList,
+  ListItem,
+  UndoRedo,
+  LineStyle,
+  TextStyle,
+];
+
 /** Every font the editor's words use, from its document. */
 function fontsIn(node: EditorNode, found = new Set<string>()) {
   for (const mark of node.marks ?? [])
@@ -201,7 +231,6 @@ export function RichTextControl({
   disabled,
 }: ControlProps) {
   const id = useId();
-  const ids = partIds(id);
   const page = useContext(PageFonts);
   const own = page?.own ?? [];
   const limit = textLimit(field) ?? 5000;
@@ -212,45 +241,20 @@ export function RichTextControl({
   const [linking, setLinking] = useState<string | null>(null);
   const [mine, setMine] = useState('#c2410c');
 
-  const editor = useEditor({
-    // Drawn on the server as an empty box, then filled in the browser.
-    immediatelyRender: false,
-    editable: !disabled,
-    // Each paragraph and list item finds its own way from its words, so
-    // Arabic and Hebrew type right to left beside English (ui#471).
-    textDirection: 'auto',
-    extensions: [
-      Document,
-      Paragraph,
-      Text,
-      HardBreak,
-      Bold,
-      Italic,
-      Strike,
-      Underline,
-      Highlight,
-      Link.configure({
-        openOnClick: false,
-        autolink: false,
-        protocols: ['mailto', 'tel'],
-        HTMLAttributes: { rel: null, target: null },
-      }),
-      BulletList,
-      OrderedList,
-      ListItem,
-      UndoRedo,
-      LineStyle,
-      TextStyle,
-    ],
-    content: toEditorDoc(saved),
-    editorProps: {
+  // The words and how the box looks, the same objects until they change (see
+  // EXTENSIONS). A value from outside is loaded in the effect below.
+  const content = useMemo(() => toEditorDoc(saved), [saved]);
+  const hasHelp = Boolean(field.help);
+  const editorProps = useMemo(() => {
+    const at = partIds(id);
+    return {
       attributes: {
         id,
         role: 'textbox',
         'aria-multiline': 'true',
-        'aria-labelledby': ids.label,
+        'aria-labelledby': at.label,
         'aria-describedby':
-          describedByAll(field.help && ids.help, ids.count) ?? ids.count,
+          describedByAll(hasHelp && at.help, at.count) ?? at.count,
         class: cn(
           fieldBox,
           'min-h-24 py-2 leading-relaxed whitespace-pre-wrap [&_ol]:list-decimal [&_ol]:ps-5 [&_p]:m-0 [&_ul]:list-disc [&_ul]:ps-5',
@@ -258,7 +262,19 @@ export function RichTextControl({
           '[&_mark]:bg-lv-accent-soft [&_a]:text-lv-link [&_a]:underline'
         ),
       },
-    },
+    };
+  }, [id, hasHelp]);
+
+  const editor = useEditor({
+    // Drawn on the server as an empty box, then filled in the browser.
+    immediatelyRender: false,
+    editable: !disabled,
+    // Each paragraph and list item finds its own way from its words, so
+    // Arabic and Hebrew type right to left beside English (ui#471).
+    textDirection: 'auto',
+    extensions: EXTENSIONS,
+    content,
+    editorProps,
     onUpdate: ({ editor: now }) => {
       const text = editorDocText(now.getJSON() as EditorNode);
       last.current = text;
@@ -272,8 +288,10 @@ export function RichTextControl({
     last.current = saved;
     editor.commands.setContent(toEditorDoc(saved), { emitUpdate: false });
   }, [editor, saved]);
+  // Without its `false`, Tiptap reports this as a change to the words, and
+  // only opening a section would save it and mark the draft changed.
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   const state = useEditorState({

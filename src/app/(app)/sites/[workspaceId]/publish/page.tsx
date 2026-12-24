@@ -25,9 +25,10 @@ import {
 import {
   buyStep,
   formatPrice,
+  mustBuyFor,
+  PAGES_FEATURE,
   priceValue,
   priceWords,
-  SITE_FEATURE,
   whyNotForSale,
 } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
@@ -39,10 +40,11 @@ import { changesInWords } from '@/lib/draft-changes';
 import { exampleLeftovers } from '@/lib/example-leftovers';
 import { ago } from '@/lib/draft-saves';
 import { siteAddress } from '@/lib/handle';
+import { MAX_PAGES } from '@/lib/site-pages';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
 import { myAffiliate } from '@/lib/my-affiliate';
-import { policiesChanged, policyStore } from '@/lib/policy-store';
+import { policiesChanged } from '@/lib/policy-store';
 import {
   agentChangeLines,
   agentSeenMark,
@@ -57,7 +59,13 @@ import {
   salesSeen,
   type SellingCheck,
 } from '@/lib/selling/gates';
-import { addOnFor, database, getSite, SITE_PUBLISH } from '@/lib/sites';
+import {
+  addOnFor,
+  database,
+  getSite,
+  SITE_PUBLISH,
+  sitePolicies,
+} from '@/lib/sites';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { ownVisitHref } from '@/lib/visit-marks';
@@ -105,6 +113,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
     can,
     allows,
     paid,
+    pagesOwned,
     paidKnown,
     packs,
     memberNames,
@@ -152,7 +161,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const [sinceLive, policies, agentChanges, teammates, discarded] =
     await Promise.all([
       store.sinceLive(site.id),
-      policyStore(db, { workspaceId }).list(site.id),
+      sitePolicies(workspaceId, site.id),
       store.agentChanges(site.id, site.livePublishedAt),
       teammatesAtWork(access),
       canDiscard ? store.discarded(site.id) : null,
@@ -196,21 +205,25 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const editable = can(SITE_PUBLISH);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
   const doneNow = Array.isArray(done) ? done[0] : done;
+  // One page or several (#6): what it still has to buy to go live as it is.
+  const pageCount = draft?.pages.length ?? 1;
+  const need = mustBuyFor({ paid, pagesOwned }, pageCount);
+  const several = need === PAGES_FEATURE;
   const said = outcome(doneNow, {
     offline: site.status === 'offline',
-    paid,
+    paid: !need,
     why: Array.isArray(why) ? why[0] : why,
   });
   // The selling checks (#192), only for a page that sells or has pack
   // sections: a page of free sections reads and asks nothing more.
   const sells = Boolean(draft && needsSellingCheck(draft));
-  const mustBuy = editable && canPublish && !paid && fixes.length === 0;
+  const mustBuy = editable && canPublish && need !== null && fixes.length === 0;
   // Never a second checkout: not while a payment is being confirmed, nor
   // when Buildbase didn't say whether the page is bought.
-  const step = buyStep({ paid, known: paidKnown, done: doneNow });
+  const step = buyStep({ paid: !need, known: paidKnown, done: doneNow });
   const offer =
-    mustBuy && step === 'buy'
-      ? await addOnFor(workspaceId, SITE_FEATURE)
+    mustBuy && need && step === 'buy'
+      ? await addOnFor(workspaceId, need, { paid })
       : null;
   const price = offer ? priceWords(offer) : null;
   const cost = offer?.price ? formatPrice(offer.price) : null;
@@ -231,7 +244,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
             sessionId: await currentSessionId(),
             packs,
           }),
-          prices: { page: cost },
+          prices: { page: paid ? null : cost },
         })
       : { check: { state: 'free' }, context: null };
   const check = selling.check;
@@ -239,17 +252,25 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const hidden = <input type="hidden" name="workspaceId" value={workspaceId} />;
   const address = siteAddress(site.handle);
   const fixList = fixes.map((fix) => (
-    <li key={fix.blockId ?? fix.label} data-needs-fix>
+    <li key={fix.blockId ?? fix.page?.id ?? fix.label} data-needs-fix>
       <StatusChip tone="fix">Needs a fix</StatusChip>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-medium">{fix.label}</span>
+        <span className="font-medium">
+          {fix.label}
+          {fix.page && fix.blockId ? (
+            <span className="text-lv-text-2 font-normal">
+              {' '}
+              on {fix.page.title}
+            </span>
+          ) : null}
+        </span>
         <span className="text-lv-text-2 text-app-small">
           {fix.problems.join(' ')}
         </span>
       </span>
       <Link
         className={buttonClasses('outline', 'h-8 px-3')}
-        href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
+        href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.page ? `?page=${fix.page.id}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
       >
         Fix{' '}
         {fix.blockId || fix.label === DESIGN_FIX
@@ -267,7 +288,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
       <h3 className="text-app-heading m-0 font-semibold">
         {step === 'confirming'
           ? 'Your payment is being confirmed'
-          : 'Buy your page to publish it'}
+          : several
+            ? 'Buy your pages to publish them'
+            : 'Buy your page to publish it'}
       </h3>
       {step === 'confirming' ? (
         <p className="m-0">
@@ -279,6 +302,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
             Reload
           </Link>{' '}
           in a moment, then publish.
+        </p>
+      ) : several ? (
+        <p className="m-0">
+          Building and the preview link are free. Your site has {pageCount}{' '}
+          pages, and {paid ? 'you’ve bought one. Several' : 'several'} at{' '}
+          {siteAddress(site.handle)} for everyone to see{' '}
+          {price ? `cost ${price}` : 'take buying them once'}, for up to{' '}
+          {MAX_PAGES}. To go live with Home alone, remove the others first.
         </p>
       ) : (
         <p className="m-0">
@@ -306,7 +337,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
         </p>
       ) : offer?.purchasable && offer.price && cost ? (
         <BuyForm
-          feature={SITE_FEATURE}
+          feature={need!}
           workspaceId={workspaceId}
           className="flex flex-col gap-2"
           askEmail={access.guest && save === '1'}
@@ -325,7 +356,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           </p>
         </BuyForm>
       ) : (
-        <p className="m-0">{whyNotForSale(offer)}</p>
+        <p className="m-0">{whyNotForSale(offer, need ?? undefined)}</p>
       )}
     </div>
   );

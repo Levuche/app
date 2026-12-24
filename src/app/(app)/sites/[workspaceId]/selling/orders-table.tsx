@@ -4,6 +4,7 @@ import {
   type SaleView,
   sellerMayRefund,
   useRefundSale,
+  useSalesApi,
 } from '@buildbase/sdk/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -29,7 +30,11 @@ import { DialogActions, Sheet } from '@/components/sheet';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { givesFiles } from '@/lib/selling/download-files';
-import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
+import {
+  readSaleDetail,
+  refundSteps,
+  type SaleDetail,
+} from '@/lib/selling/sales';
 import { orderNumber } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -328,24 +333,54 @@ function OrderDetail({
 }) {
   const toast = useToast();
   const { refund, refunding, error } = useRefundSale(workspaceId);
+  const sales = useSalesApi();
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [failed, setFailed] = useState(false);
+  // The whole press, which may be several refunds in a row.
+  const [sending, setSending] = useState(false);
   const cur = detail.currency;
   const left = money(detail.refundable, cur);
 
   const send = async () => {
     setFailed(false);
-    const next = await refund(detail.id, {
-      ...(reason.trim() ? { reason: reason.trim().slice(0, 500) } : {}),
-    });
-    if (!next) {
+    setSending(true);
+    try {
+      await sendAll();
+    } finally {
+      setSending(false);
+    }
+  };
+  const sendAll = async () => {
+    const why = reason.trim() ? { reason: reason.trim().slice(0, 500) } : {};
+    // An order paid in parts (#395) goes back one payment at a time:
+    // Buildbase refuses a refund there that names no payment. The list
+    // leaves payments out, so the order is read on its own first, as it
+    // stands now.
+    let steps = refundSteps(detail);
+    if (detail.inParts) {
+      const now = await sales
+        .get(workspaceId, detail.id)
+        .then(readSaleDetail)
+        .catch(() => null);
+      steps = now ? refundSteps(now) : [];
+    }
+    let next: SaleView | null = null;
+    for (const step of steps) {
+      const answer = await refund(detail.id, { ...step, ...why });
+      if (!answer) break;
+      next = answer;
+    }
+    // Some of it may have gone back before a payment was refused: the
+    // sheet then shows what did, and what is still left to refund.
+    if (next) onRefunded(next);
+    const remains = next ? readSaleDetail(next)?.refundable : detail.refundable;
+    if (!next || remains) {
       setFailed(true);
       return;
     }
     setAsking(false);
     toast.show(WORDS.sheet.refunded_toast);
-    onRefunded(next);
   };
 
   const section = 'flex min-w-0 flex-col gap-2';
@@ -526,7 +561,7 @@ function OrderDetail({
               <DialogActions>
                 <button
                   type="button"
-                  disabled={refunding}
+                  disabled={refunding || sending}
                   onClick={() => setAsking(false)}
                   className={buttonClasses('outline')}
                 >
@@ -534,12 +569,12 @@ function OrderDetail({
                 </button>
                 <button
                   type="button"
-                  disabled={refunding}
+                  disabled={refunding || sending}
                   onClick={() => void send()}
                   className={buttonClasses('danger-fill')}
                   data-order-refund-send
                 >
-                  {refunding
+                  {refunding || sending
                     ? WORDS.sheet.refunding
                     : WORDS.sheet.refundAll(left)}
                 </button>

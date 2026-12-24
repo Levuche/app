@@ -32,6 +32,24 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# What runs first (docs/BRANCHES.md). GitHub runs 20 jobs at once for all the
+# Levuche repositories together, starts them roughly in the order they came
+# and has no priority setting. So the long jobs below wait in lines of our
+# own (each job's `concurrency`), where a waiting job holds no machine and no
+# place in GitHub's queue:
+#
+# - front-...: a merge into main or dev, and a release pull request. The name
+#   holds the run and the job, so nothing else is in the line and it never
+#   waits here.
+# - dev-...: pull requests into dev that are ready for review. The end-to-end
+#   parts have two lines each, for odd and even pull request numbers.
+# - later-1, later-2: draft pull requests, docs/ branches and runs by hand on
+#   a work branch, two jobs at a time in all.
+#
+# With the previews (preview.yml) that is at most 18 long jobs from work
+# branches, however many are open. `queue: max` lets 100 jobs wait in a line;
+# without it, a new one cancels the one waiting.
+
 jobs:
   # Work branches (feature/, fix/ and the like) go into dev, and only dev
   # goes into main, so app.levuche.com only ever gets what
@@ -118,6 +136,13 @@ jobs:
     # A docs/ branch's push runs only the end-to-end tests, for the pictures;
     # its pull request runs this.
     if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' && (github.event_name != 'push' || !startsWith(github.ref_name, 'docs/')) }}
+    concurrency:
+      group: >-
+        ${{ (github.ref_name == 'dev' || github.ref_name == 'main' || github.base_ref == 'main')
+        && format('front-{0}-lint', github.run_id)
+        || (github.event_name != 'pull_request' || github.event.pull_request.draft)
+        && 'later-1' || 'dev-lint-build' }}
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -145,6 +170,13 @@ jobs:
     name: Unit and database tests
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' && (github.event_name != 'push' || !startsWith(github.ref_name, 'docs/')) }}
+    concurrency:
+      group: >-
+        ${{ (github.ref_name == 'dev' || github.ref_name == 'main' || github.base_ref == 'main')
+        && format('front-{0}-unit', github.run_id)
+        || (github.event_name != 'pull_request' || github.event.pull_request.draft)
+        && 'later-1' || 'dev-unit' }}
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -174,6 +206,13 @@ jobs:
     name: Build
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' && (github.event_name != 'push' || !startsWith(github.ref_name, 'docs/')) }}
+    concurrency:
+      group: >-
+        ${{ (github.ref_name == 'dev' || github.ref_name == 'main' || github.base_ref == 'main')
+        && format('front-{0}-build', github.run_id)
+        || (github.event_name != 'pull_request' || github.event.pull_request.draft)
+        && 'later-1' || 'dev-lint-build' }}
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -257,6 +296,17 @@ jobs:
     name: End-to-end tests (part ${{ matrix.shard }} of 6)
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
+    concurrency:
+      group: >-
+        ${{ (github.ref_name == 'dev' || github.ref_name == 'main' || github.base_ref == 'main')
+        && format('front-{0}-e2e-{1}', github.run_id, matrix.shard)
+        || (github.event_name != 'pull_request' || github.event.pull_request.draft)
+        && (contains(fromJSON('[1, 3, 5]'), matrix.shard) && 'later-1' || 'later-2')
+        || format('dev-e2e-{0}-{1}', matrix.shard,
+        (endsWith(github.ref_name, '1/merge') || endsWith(github.ref_name, '3/merge')
+        || endsWith(github.ref_name, '5/merge') || endsWith(github.ref_name, '7/merge')
+        || endsWith(github.ref_name, '9/merge')) && 'odd' || 'even') }}
+      queue: max
     runs-on: ubuntu-24.04
     # The redesign's picture branches also take every app screen at five
     # sizes (e2e/redesign-pictures.spec.ts), which needs more time as

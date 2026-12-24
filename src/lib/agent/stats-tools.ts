@@ -9,6 +9,7 @@ import {
   type Range,
   type ReaderConfig,
   type StatsReport,
+  visitsOf,
 } from '../page-stats.ts';
 import { readStats } from '../page-stats-rollup.ts';
 import {
@@ -54,11 +55,13 @@ export function statsAnswer(report: StatsReport) {
     to: report.days.at(-1)?.day ?? report.to,
     totals: {
       views: report.totals.views,
+      visits: visitsOf(report).now,
       link_clicks: clicks,
-      click_rate: clickRate(clicks, report.totals.views),
+      click_rate: clickRate(clicks, visitsOf(report).now),
     },
     before: {
       views: report.previous.views,
+      visits: visitsOf(report).before,
       link_clicks: report.previous.links + report.previous.clicks,
     },
     own_visits: report.self,
@@ -99,7 +102,7 @@ export function statsAnswer(report: StatsReport) {
 export const getPageStats = defineMcpTool<never, AgentContext>({
   name: 'get_page_stats',
   title: 'Get page stats',
-  description: `Gives a site's visits for the last 7, 30 or 90 days or 12 months (range 7, 30, 90 or 365; 30 if left out), as its Stats tab shows them: views, link clicks and click rate with the same length of time before, views by day, where visitors came from (channels such as instagram or search, referring sites, campaigns from utm tags), pages, countries, devices, the links pressed most and each short link's clicks by source. Own visits are counted apart. Only daily totals, in UTC; nothing about any one visitor. ${STATS_WORDS.explainer}`,
+  description: `Gives a site's visits for the last 7, 30 or 90 days or 12 months (range 7, 30, 90 or 365; 30 if left out), as its Stats tab shows them: views (pages opened), visits (views that didn't come from another page of the site), link clicks and click rate (clicks per visit) with the same length of time before, views by day, where visitors came from (channels such as instagram or search, referring sites, campaigns from utm tags), pages, countries, devices, the links pressed most and each short link's clicks by source. Own visits are counted apart. Only daily totals, in UTC; nothing about any one visitor. ${STATS_WORDS.explainer}`,
   inputSchema: {
     type: 'object',
     properties: {

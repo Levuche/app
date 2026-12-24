@@ -129,6 +129,10 @@ test('a new call starts with rules the app can read, in the zone given', () => {
     'Buyers can cancel until 24 hours before and get all their money back. They can move it until 2 hours before, twice.'
   );
   assert.equal(
+    CREATOR_SELLING_WORDS.saleCard.call.rules(times!, true),
+    'Buyers can cancel until 24 hours before. They can move it until 2 hours before, twice.'
+  );
+  assert.equal(
     CREATOR_SELLING_WORDS.saleCard.call.rules({ cancel: null, move: null }),
     'Buyers can’t cancel on their own. They can’t move it to another time.'
   );

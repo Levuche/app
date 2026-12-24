@@ -13,6 +13,7 @@ import {
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_LENGTH_SHOWN,
   PRODUCT_PRICE_SHOWN,
+  PRODUCT_SERVICE_SHOWN,
 } from './selling/products.ts';
 
 /*
@@ -66,13 +67,14 @@ export function readyBlocks(
     if (missing.length && !inEditor) return [];
     // The picked product's price the editor drew in (#188) isn't a panel
     // field, so readyProps leaves it out: a selling section keeps it.
-    // So is a Tip jar's currency (#361).
+    // So is a Tip jar's currency (#361), and a service's packages (#348).
     const saved =
       block.props && typeof block.props === 'object'
         ? (block.props as Record<string, unknown>)
         : {};
     const shownPrice = saved[PRODUCT_PRICE_SHOWN];
     const shownCurrency = saved[PRODUCT_CURRENCY_SHOWN];
+    const shownService = saved[PRODUCT_SERVICE_SHOWN];
     const props =
       sells && typeof shownPrice === 'string'
         ? {
@@ -84,6 +86,7 @@ export function readyBlocks(
             ...(typeof saved[PRODUCT_LENGTH_SHOWN] === 'string'
               ? { [PRODUCT_LENGTH_SHOWN]: saved[PRODUCT_LENGTH_SHOWN] }
               : {}),
+            ...(shownService ? { [PRODUCT_SERVICE_SHOWN]: shownService } : {}),
           }
         : ready.props;
     return [

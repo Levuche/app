@@ -10,7 +10,9 @@ import {
   draftOf,
   MADE_UP_AMOUNT,
   MADE_UP_NEW_AMOUNT,
+  madeUpService,
   ONLY,
+  sell,
   sellingBlock,
 } from '../../test/selling-gates.ts';
 import type { SellingContext, SellingGate } from './gates.ts';
@@ -24,7 +26,9 @@ const {
   sellingRefusal,
   sellingSections,
 } = await import('./gates.ts');
-const { SELLING_GATES } = await import('../selling-copy.ts');
+const { CREATOR_SELLING_WORDS, SELLING_GATES } =
+  await import('../selling-copy.ts');
+const { serviceText } = await import('./services.ts');
 const { formatPrice } = await import('../billing.ts');
 
 const codes = (gates: SellingGate[]) => gates.map((gate) => gate.code);
@@ -81,6 +85,60 @@ test('every check clear: one row on sale, nothing held back', () => {
   assert.ok(check.sales[0].section);
   assert.equal(sellingRefusal(check), null);
   assert.equal(salesSeen(check), 'c1');
+});
+
+test('a service on sale reads "From" its least when its packages differ (#348)', () => {
+  // Two packages at two made-up prices, put on sale as they are now.
+  const service = (large: number) => {
+    const context = clear();
+    const item = context.items.item1;
+    assert.ok(item);
+    const terms = madeUpService(7);
+    terms.tiers = [
+      { ...terms.tiers[0], name: 'Small' },
+      {
+        variantId: 'v2',
+        priceId: 'p2',
+        name: 'Large',
+        amount: large,
+        depositBps: null,
+      },
+    ];
+    item.title = 'Made-up service';
+    item.typeKey = 'service';
+    delete item.call;
+    item.service = terms;
+    item.variants = [
+      item.variants[0],
+      {
+        id: 'v2',
+        prices: [{ id: 'p2', currency: 'usd', amount: large }],
+        ready: true,
+      },
+    ];
+    const { minutes: _minutes, ...confirmed } = context.confirmations.b1;
+    context.confirmations = {
+      b1: { ...confirmed, typeKey: 'service', service: serviceText(terms) },
+    };
+    const check = sellingGates(
+      draftOf({ id: 'b1', type: 'service-card', props: { sell } }),
+      context
+    );
+    assert.equal(check.state, 'checked');
+    if (check.state !== 'checked') return null;
+    assert.deepEqual(check.gates, []);
+    return check.sales[0];
+  };
+  const least = formatPrice({ amount: MADE_UP_AMOUNT, currency: 'usd' });
+  // As the section's list and its sale card say it.
+  assert.equal(
+    service(MADE_UP_NEW_AMOUNT)?.price,
+    CREATOR_SELLING_WORDS.price.from(least)
+  );
+  // The amount a publish records is still the picked package's.
+  assert.equal(service(MADE_UP_NEW_AMOUNT)?.amount, MADE_UP_AMOUNT);
+  // Packages at one price read as that price.
+  assert.equal(service(MADE_UP_AMOUNT)?.price, least);
 });
 
 test('each code turns on alone, and off again', () => {
@@ -232,6 +290,23 @@ test('a page with only pack sections asks only about packs', () => {
   assert.deepEqual(codes(gatesOf(draft, context)), ['pack-missing']);
   context.packs = { known: true, owned: ['developer'] };
   assert.deepEqual(gatesOf(draft, context), []);
+});
+
+test('Top picks sells nothing here, so it asks for no selling check (#1011)', () => {
+  // It's in ui's selling group, but only links to other sites.
+  const picks = {
+    id: 't1',
+    type: 'top-picks',
+    props: { picks: [{ name: 'A kiln', href: 'https://example.com/kiln' }] },
+  };
+  assert.deepEqual(sellingSections(draftOf(picks)), []);
+  assert.equal(needsSellingCheck(draftOf(picks)), false);
+  // One in that group that isn't offered still counts.
+  assert.equal(
+    sellingSections(draftOf({ id: 'c1', type: 'course-card', props: {} }))
+      .length,
+    1
+  );
 });
 
 test('anything the check can’t answer fails closed', () => {
