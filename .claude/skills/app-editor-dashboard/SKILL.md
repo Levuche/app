@@ -1011,6 +1011,12 @@ condition inside it.
 
 ## Settings (`/sites/[workspaceId]/settings`)
 
+- **When a change goes live** (#697; owner, 24 Dec 2026: keep the Save
+  buttons, don't autosave here, because some settings are public at once):
+  each setting visitors see carries one `WhenLiveNote`
+  (`src/components/when-live.tsx`, `[data-when-live=publish|now]`), with the
+  words in `src/lib/when-live.ts`. Give a new setting one, and don't write
+  the timing into its own text.
 - One card (`data-settings`, `max-w-2xl`) of `SettingRow`s
   (`src/components/setting-row.tsx`, native `<details>`, `data-setting-row`,
   title plus what it's set to now, chevron). In view: **name** ("Name, picture
@@ -1659,9 +1665,16 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     (`[data-add-after]` "It goes below Profile.") and selects that section,
     so a pick or a pasted link lands below it. The picker remounts on each
     opening (`key`), so the search starts empty.
-  - **Locked sections** (owner, 1 Dec 2026: "Show them locked", as
-    PacksFlow draws them): every section in a paid pack (growth, media,
-    feeds, developer) that isn't offered is listed after the free ones in
+  - **Locked sections**: a pack nobody can have yet is said nowhere
+    (#660, #667; owner, 24 Dec 2026, in place of "Show them locked" of
+    1 Dec and "show what isn't there yet as upcoming" of 4 Dec).
+    `packsOnShow` (src/lib/packs.ts) keeps the packs the page owns or can
+    buy now, and `sectionChoices({ packs })` lists locked sections of those
+    alone, none by default; `packsRowShown` drops Settings > Section packs
+    from the list and the sub-menu. Setting a pack's price in Buildbase
+    brings all of it back, so build its sections first (#197, #253), and
+    write its help guide then. For a pack on show, as PacksFlow draws it:
+    every section in it that isn't offered is listed after the free ones in
     its group, with a lock and its pack's name (`[data-section-locked=
 <pack>]`). Picking one adds nothing: the list gives way to a note
     (`[data-section-note=<type>]`, focus on its name) saying which pack
@@ -1669,13 +1682,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Back to sections" returns focus to its row with the search kept.
     The lock (`[data-pack-lock]`, PackLockFlow, #196) reads "[Pack] pack ·
     [price] for this page" (`packLockLine`), the price from the pack's
-    Buildbase offer (`packsShown`), "[Pack] pack · coming soon" when there
-    is no offer (production today), or the pack's name alone when what the
-    page owns can't be read; "[Pack] pack · on this page" once owned.
-    With no offer, the note, Settings > Section packs ("Coming soon" in its
-    row and on each pack) and the help guides (`publishing.md`,
-    `editing.md`) say packs are coming soon, not "not on sale" (owner, 4 Dec
-    2026: show what isn't there yet as upcoming). The note sends the creator to Settings > Section packs
+    Buildbase offer (`packsShown`); "[Pack] pack · on this page" once
+    owned. The note sends the creator to Settings > Section packs
     ("See section packs") to buy. Adding locked sections to the draft and
     Publish's `pack-missing` line come with #197; until then nothing locked
     can reach a page. The Media pack's players stay unlocked, added from a
@@ -2668,7 +2676,13 @@ as `written` (`privacyReminder`, `draftPrivacyReminder`), and pass the
 blocks with their props, not only their types: a block that can sell counts
 as selling only once it's linked to a real product (`sellsProduct` in
 `src/lib/blocks.ts`, B4). A booking or membership card with a typed price
-and no product brings no reminder. It never hides Publish. Visitors are
+and no product brings no reminder. It never hides Publish.
+`PriceReminder` (same file, #664) shows on Publish only, when a section
+shows a price of the creator's own with no product (`showsOwnPrice`,
+`src/lib/shown-prices.ts`: any `price` setting with an amount above zero,
+but Top picks', which are other sellers') and the site has no Refund policy
+or no Legal notice (`draftPriceReminder`). It never hides Publish either.
+Visitors are
 never left with no notice: with no Privacy policy of the creator's, the
 line under a form links Levuche Privacy instead (`formPrivacyLink`, #662).
 
@@ -3053,7 +3067,8 @@ or page address.
   `done=pack-paid|pack-not-paid|pack-owned|pack-not-for-sale|pack-not-bought`
   and `pack=<name>`); `packOutcome` words it, and says "Thanks, the
   [Pack] pack is yours for this page." only when the entitlement shows it.
-- Settings > Section packs (`section-packs.tsx`, row `packs`) lists each
+- Settings > Section packs (`section-packs.tsx`, row `packs`; not there
+  until a pack can be bought, `packsRowShown`) lists each
   pack, owned or with its price and "Buy the [Pack] pack for [price]"
   (admins) or "Ask an admin of this page to buy it." Its Buy is a plain
   submit inside `BuyForm`, not `BuyButton`: `checkout_opened` counts pages only, for the

@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftIcon, LockIcon, SearchIcon } from '@/components/app-icons';
 import type { EditorBlockType, SellingBlockType } from '@/lib/blocks';
-import { packLockLine, packNote, type PackShown } from '@/lib/packs';
+import {
+  packLockLine,
+  packNote,
+  packsOnShow,
+  type PackShown,
+} from '@/lib/packs';
 import {
   canAdd,
   findSections,
@@ -26,7 +31,8 @@ import { SectionDrawing } from './section-drawing';
  * `onPick`; the editor adds it and opens it. Sections in a paid pack show a
  * lock with the pack's name and its price for this page, from Buildbase
  * (PackLockFlow, #196); picking one says what's in its pack and where to
- * buy it, in Settings > Section packs (`packsHref`). Adding them comes with
+ * buy it, in Settings > Section packs (`packsHref`). A pack nobody can buy
+ * yet isn't listed at all (packsOnShow, #660). Adding them comes with
  * #197. `selling` (sellingVisible, #186) lists the selling sections too,
  * which say they come next when picked. Drawn again only when what it's
  * given changes, never for typing in the editor around it.
@@ -59,9 +65,10 @@ export const SectionPicker = memo(function SectionPicker({
   const [locked, setLocked] = useState<SectionChoice | null>(null);
   const lastLocked = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const found = findSections(query, group ?? undefined, { selling });
+  const options = { selling, packs: packsOnShow(packs).map((one) => one.pack) };
+  const found = findSections(query, group ?? undefined, options);
   const searching = query.trim() !== '';
-  const groups = shownGroups({ selling });
+  const groups = shownGroups(options);
   const groupLabel = groups.find((g) => g.id === group)?.label;
 
   // Opening a locked section's note moves focus to its name; going back

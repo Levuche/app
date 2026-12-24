@@ -16,6 +16,8 @@ import {
   packOutcome,
   PACKS,
   packsPath,
+  packsOnShow,
+  packsRowShown,
   packsShown,
 } from './packs.ts';
 
@@ -111,6 +113,25 @@ test('a pack’s offer is found by the feature it grants, with its price', () =>
   const [, media] = packsShown({ known: true, owned: new Set() }, [monthly]);
   assert.equal(media.price, priceWords(monthly));
 
+  // Only the pack it owns and the one it can buy are on show (#660).
+  assert.deepEqual(
+    packsOnShow(shown).map((one) => one.pack),
+    ['growth', 'media']
+  );
+  assert.deepEqual(
+    packsOnShow(packsShown({ known: true, owned: new Set() }, null)),
+    []
+  );
+  assert.deepEqual(packsOnShow(packsShown({ known: false }, [])), []);
+  // Settings has its row for those, or when it can't tell; never for
+  // packs nobody can buy yet (#667).
+  assert.equal(packsRowShown(shown), true);
+  assert.equal(packsRowShown(packsShown({ known: false }, [])), true);
+  assert.equal(
+    packsRowShown(packsShown({ known: true, owned: new Set() }, null)),
+    false
+  );
+
   // Offers that couldn't be listed: no price, nothing for sale.
   assert.ok(
     packsShown({ known: true, owned: new Set() }, null).every(
@@ -133,7 +154,7 @@ test('the lock reads “[Pack] pack · [price] for this page”', () => {
   );
   assert.equal(
     packLockLine({ name: 'Media pack', owned: false, price: null }),
-    'Media pack · coming soon'
+    'Media pack'
   );
   assert.equal(
     packLockLine({ name: 'Media pack', owned: null, price: null }),
@@ -146,10 +167,6 @@ test('the lock reads “[Pack] pack · [price] for this page”', () => {
   assert.match(
     packNote({ name: 'Media pack', owned: false, price }),
     /Settings, under Section packs/
-  );
-  assert.match(
-    packNote({ name: 'Media pack', owned: false, price: null }),
-    /coming soon/
   );
   assert.match(
     packNote({ name: 'Media pack', owned: null, price: null }),

@@ -119,27 +119,42 @@ export function packsShown(
 }
 
 /**
+ * The packs a creator hears about (#660, #667; owner, 24 Dec 2026): the ones
+ * this page owns or can buy now. A pack with no price is said nowhere, so
+ * nothing in the app promises sections nobody can have yet; setting its
+ * price in Buildbase brings it back. This replaces "show what isn't there
+ * yet as upcoming" (4 Dec 2026).
+ */
+export const packsOnShow = (shown: readonly PackShown[]): PackShown[] =>
+  shown.filter((one) => one.owned === true || one.price !== null);
+
+/**
+ * Whether Settings has a Section packs row (#667): not before the page owns a pack or
+ * can buy one, so nothing there is only "coming". Kept when what the page
+ * owns can't be read, for a creator who has one.
+ */
+export const packsRowShown = (shown: readonly PackShown[]) =>
+  shown.some((one) => one.owned === null) || packsOnShow(shown).length > 0;
+
+/**
  * The line on a locked section in Add a section (PackLockFlow):
- * "Media pack · $X for this page", or the pack's name alone while it has
- * no price to show.
+ * "Media pack · $X for this page", or the pack's name alone when there is
+ * no price to show (such a pack isn't listed: packsOnShow).
  */
 export function packLockLine(
   shown: Pick<PackShown, 'name' | 'owned' | 'price'>
 ) {
   if (shown.owned) return `${shown.name} · on this page`;
   if (shown.price) return `${shown.name} · ${shown.price} for this page`;
-  // With no offer, no pack can be had yet; unread, say only its name.
-  return shown.owned === null ? shown.name : `${shown.name} · coming soon`;
+  return shown.name;
 }
 
 /** The note under a pack sections' list in Add a section. */
 export function packNote(shown: Pick<PackShown, 'name' | 'owned' | 'price'>) {
-  if (shown.owned === null)
-    return 'Section packs can’t be checked right now. Try again in a moment.';
   if (shown.owned) return `This page has the ${shown.name}.`;
   if (shown.price)
     return `Buy the ${shown.name} for this page in Settings, under Section packs. Everything without a lock is free.`;
-  return 'Section packs are coming soon. Everything without a lock is free.';
+  return 'Section packs can’t be checked right now. Try again in a moment.';
 }
 
 /** What Settings says after a pack's checkout, from ?done= and ?pack=. */

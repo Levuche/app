@@ -535,6 +535,11 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
     alt: 'Hi',
   });
   assert.ok(pic);
+  // The example's own "Make yours" band, which a copy never carries (#1107).
+  await store.addBlock(home.id, 'featured-link', {
+    title: 'Make yours for $9',
+    href: 'https://app.levuche.com/new?showcase=copyfrom&quick=1',
+  });
   await store.setTheme(site.id, { look: 'bold' });
   await store.saveLayout(home.id, 'desktop', [
     { i: pic.id, x: 0, y: 0, w: 2, h: 2 },
@@ -555,7 +560,8 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
   await copyShowcase(db, bucket, mine, { source, siteId: copy.id, by: 'u1' });
   const copyHome = (await mine.pages(copy.id)).find((one) => one.isHome)!;
   const blocks = await mine.blocks(copyHome.id);
-  // The form stays out, as on the share link; the rest comes across in order.
+  // The form stays out, as on the share link, and so does the "Make yours"
+  // band; the rest comes across in order.
   assert.deepEqual(
     blocks.map((b) => b.type),
     ['text-block', 'image-block']

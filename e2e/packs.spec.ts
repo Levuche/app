@@ -95,15 +95,15 @@ test('the lock shows the price, and buying a pack makes it the page’s', async 
   await expectNoA11yViolations(page);
 
   // Leaving the checkout charges nothing.
-  await packItem(page, 'media')
-    .getByRole('button', { name: /^Buy the Media pack for / })
+  await packItem(page, 'developer')
+    .getByRole('button', { name: /^Buy the Developer pack for / })
     .click();
   await expect(page.getByRole('heading', { name: /^Pay / })).toBeVisible();
   await page.getByRole('link', { name: 'Cancel' }).click();
   await expect(page.getByRole('status').first()).toHaveText(
     'You didn’t finish paying, so nothing was charged.'
   );
-  await expect(packItem(page, 'media')).not.toHaveAttribute(
+  await expect(packItem(page, 'developer')).not.toHaveAttribute(
     'data-pack-owned',
     ''
   );
@@ -199,10 +199,12 @@ test('packs that can’t be read fail closed', async ({ page, request }) => {
   );
   await expect(packsRow(page).getByRole('button')).toHaveCount(0);
 
+  // Add a section names no pack it can't price (#660).
   const sheet = await openAddSection(page, id);
-  await expect(
-    sheet.locator('[data-section="review-summary"] [data-pack-lock]')
-  ).toHaveText('Growth pack');
+  await expect(sheet.getByText('No sections match “reviews”')).toBeVisible();
+  await sheet.getByLabel('Find a section').fill('');
+  await expect(sheet.locator('[data-section="faq-list"]')).toBeVisible();
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(0);
 });
 
 test('an agent can only ask; the creator confirms and pays', async ({
@@ -251,12 +253,12 @@ test('an agent can only ask; the creator confirms and pays', async ({
   // no checkout.
   const asked = await ask('buy_section_pack', {
     site_id: id,
-    pack: 'media',
-    request_key: 'media-please',
+    pack: 'developer',
+    request_key: 'developer-please',
   });
   expect(asked.status).toBe('waiting_for_creator');
   expect(String(asked.summary)).toMatch(
-    new RegExp(`^Buy the Media pack for .*: ${PRICE} for this page\\.`)
+    new RegExp(`^Buy the Developer pack for .*: ${PRICE} for this page\\.`)
   );
   // The summary may say the creator pays on the checkout page, but the
   // agent never gets the checkout's address.
@@ -281,11 +283,11 @@ test('an agent can only ask; the creator confirms and pays', async ({
   await expect(page.getByRole('heading', { name: /^Pay / })).toBeVisible();
   await page.getByRole('button', { name: 'Pay' }).click();
   await expect(page.getByRole('status').first()).toHaveText(
-    'Thanks, the Media pack is yours for this page.'
+    'Thanks, the Developer pack is yours for this page.'
   );
 
   // What the agent reads back never holds where to pay.
   const after = await ask('get_request', { request_id: asked.request_id });
   expect(after.status).toBe('done');
-  expect(after.outcome).toEqual({ checkout_started: true, pack: 'media' });
+  expect(after.outcome).toEqual({ checkout_started: true, pack: 'developer' });
 });

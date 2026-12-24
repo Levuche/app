@@ -856,6 +856,15 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   });
   expect(claim.headers().location).toContain(`/showcase/${handle}/${token}`);
 
+  // The example's own "Make yours" band, which no copy carries (#1107).
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position)
+     SELECT 'make-yours-${handle}', p.id, 'featured-link',
+       '{"title":"Make yours for $9","href":"https://app.levuche.com/new?showcase=${handle}&quick=1"}', 98
+     FROM pages p JOIN sites s ON s.id = p.site_id
+     WHERE s.workspace_id = '${id}' AND p.path = ''`
+  );
+
   // A creator makes their own page as a copy of it.
   const creator = await (await browser.newContext(device())).newPage();
   await signInAs(creator, newCreator());
@@ -881,7 +890,9 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
        WHERE s.workspace_id = '${ws}' AND p.path = '' ORDER BY b.position`
     ).map((one) => one.type);
   const copyWs = creator.url().split('/sites/')[1].split('/')[0];
-  expect(types(copyWs)).toEqual(types(id));
+  const copied = types(id).filter((type) => type !== 'featured-link');
+  expect(types(id)).toHaveLength(copied.length + 1);
+  expect(types(copyWs)).toEqual(copied);
 
   // A guest's quick copy (#1110): made at once with a generated address,
   // opened in the editor, and opened again on a second visit.
@@ -890,7 +901,7 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await guest.goto(`${APP}/new?showcase=${token}&quick=1`);
   await expect(guest).toHaveURL(/\/sites\/[^/]+\/edit\?made=1$/);
   const quickWs = guest.url().split('/sites/')[1].split('/')[0];
-  expect(types(quickWs)).toEqual(types(id));
+  expect(types(quickWs)).toEqual(copied);
   const [{ quickHandle }] = d1<{ quickHandle: string }>(
     `SELECT h.handle AS quickHandle FROM sites s
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'

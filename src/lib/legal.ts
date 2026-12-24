@@ -387,6 +387,38 @@ export function policyCount(
   );
 }
 
+/**
+ * What the Publish screen says to a page that shows prices without a Refund
+ * policy or a Legal notice (#664; owner, 24 Dec 2026), by what's missing. A
+ * reminder like the Privacy policy's, never a block. Whether the law asks a
+ * creator for a Legal notice depends on where they are, so it says so.
+ */
+export const PRICE_REMINDER_WORDS = {
+  both: 'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back, and a Legal notice, if your country asks for one.',
+  refund:
+    'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back.',
+  notice:
+    'Your page shows prices. If your country asks sellers for a Legal notice, add yours.',
+} as const;
+
+/**
+ * Which of the two a page that shows prices has no link and no published
+ * written policy for, or null when it has both. The caller says whether it
+ * shows prices (showsOwnPrice in src/lib/shown-prices.ts).
+ */
+export function priceReminder(
+  legal: unknown,
+  isSafe: HrefCheck,
+  written: readonly WrittenPolicy[] = []
+): keyof typeof PRICE_REMINDER_WORDS | null {
+  const linked = readLegal(legal, isSafe);
+  const has = (kind: 'refund' | 'notice') =>
+    Boolean(linked[kind]) ||
+    written.some((one) => one.kind === kind && one.newest);
+  if (has('refund')) return has('notice') ? null : 'notice';
+  return has('notice') ? 'refund' : 'both';
+}
+
 /** A section as the reminder reads it: its type and saved settings. */
 export interface ReminderBlock {
   type: string;

@@ -257,8 +257,9 @@ const LOCKED_CHOICES: readonly SectionChoice[] = PAID_PACKS.flatMap((pack) =>
 );
 
 /**
- * Every section in the panel, in its order: by group, the ones it adds
- * first, then the locked ones.
+ * Every section the panel can list, in its order: by group, the ones it
+ * adds first, then the locked ones. What it lists for a page is
+ * `sectionChoices`: a locked one only while its pack is on show.
  */
 export const SECTION_CHOICES: readonly SectionChoice[] = SECTION_GROUPS.flatMap(
   (group) => [
@@ -303,27 +304,38 @@ export function packSections(pack: PaidPack): string[] {
 export const sectionCount = (n: number) =>
   n === 1 ? '1 section' : `${n} sections`;
 
-/** The groups that hold at least one section, in order. */
+/** The groups that hold at least one section, locked or not, in order. */
 export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
   SECTION_CHOICES.some((choice) => choice.group === group.id)
 );
 
-/** Whether the page shows selling sections (sellingVisible). */
 export interface MenuOptions {
+  /** Whether the page shows selling sections (sellingVisible). */
   selling?: boolean;
+  /**
+   * The paid packs whose sections are listed, locked: the ones the page
+   * owns or can buy now (packsOnShow). None without it, so a section nobody
+   * can have yet is never listed (#660).
+   */
+  packs?: readonly Pack[];
 }
 
 /**
- * Every section in the panel for a page: SECTION_CHOICES, with the selling
- * sections at the start of their group when the page's selling is visible.
+ * Every section in the panel for a page: SECTION_CHOICES without the locked
+ * ones of a pack that isn't on show (`packs`), and with the selling sections
+ * at the start of their group when the page's selling is visible.
  */
 export function sectionChoices({
   selling = false,
+  packs = [],
 }: MenuOptions = {}): readonly SectionChoice[] {
-  if (!selling) return SECTION_CHOICES;
+  const listed = SECTION_CHOICES.filter(
+    (choice) => !choice.pack || packs.includes(choice.pack)
+  );
+  if (!selling) return listed;
   return SECTION_GROUPS.flatMap((group) => [
     ...SELLING_CHOICES.filter((choice) => choice.group === group.id),
-    ...SECTION_CHOICES.filter((choice) => choice.group === group.id),
+    ...listed.filter((choice) => choice.group === group.id),
   ]);
 }
 

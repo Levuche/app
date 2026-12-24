@@ -79,8 +79,8 @@ test('a guide becomes a doc with front matter and the same words', () => {
   assert.ok(!doc.content.includes('# Publishing your page'));
   assert.ok(doc.content.includes('[buy your page](#md-buy-your-page)'));
   assert.ok(doc.content.includes('[versions](/docs/guides/versions)'));
-  // Copied, never edited: "coming soon" stays.
-  assert.ok(doc.content.includes('## Section packs (coming soon)'));
+  // Copied, never edited.
+  assert.ok(doc.content.includes('Your receipt is in **Settings**, under'));
   assert.equal(doc.seo.title, doc.title);
 });
 
