@@ -1954,6 +1954,23 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   `pressHolds` gets 409 with the card as it is now; otherwise one
   `sale_confirmations` row (`recordSaleConfirmation`, the dashboard's
   Actor). Its words are `saleCard.press` and `saleCard.missing`.
+  A sold price can't change in place: Buildbase retires it and adds a new
+  one, with a new id (#1444). The card follows the new price (`cardOf`),
+  but the publish checks (`checkSection`) and the buy page (`buyState`)
+  go by the price id the section's `sell` names. So the press moves the
+  section first (`sellFollowing` in `sale-card.ts`: same product and
+  option, the card's price; `updateBlockIf` through `savePart`, which
+  needs `SITE_EDIT`), then records the press, and answers `moved`
+  (`{ sell, updatedAt }`). `SaleCard` hands it to `onPutOnSale`, and the
+  editor's `putOnSale` takes the `sell` and the saved time as `pick`
+  does, so the section's next save isn't refused. A card whose section
+  still names a retired price reads `stale` even when the latest press
+  matches it (`saleCardState(latest, card, sell)`), so the card never
+  says "Goes on sale when you publish" while Publish still asks to
+  confirm. Anything new that reads a section's price goes by `sell`, and
+  anything new that changes which price a product sells at must leave
+  the section a press that moves it. `sale-card.test.ts`,
+  `sale-card-load.test.ts` and `e2e/selling.spec.ts` hold this.
   Under the payout line, See what buyers see (`data-sale-card-buyers`)
   opens `/sites/[workspaceId]/buyers/[blockId]` (`sellingPaths().buyers`;
   the Publish screen's selling list links there too for `sell`): owner

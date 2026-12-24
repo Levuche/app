@@ -8,7 +8,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { PageProduct } from '@/lib/selling/products';
 import { readSellingPanel, type SellingPanelRead } from './actions';
 import { type Listed, ProductPicker } from './product-picker';
-import { SaleCard, type SaleCardAnswer } from './sale-card';
+import { SaleCard, type SaleCardAnswer, type SaleMoved } from './sale-card';
 
 const WORDS = CREATOR_SELLING_WORDS.saleCard;
 const hint = 'text-lv-text-2 text-app-small m-0';
@@ -57,7 +57,7 @@ export function SellingPanel({
   picked: string | null;
   canSell: boolean;
   onPick: (product: PageProduct | null) => void;
-  onPutOnSale?: () => void;
+  onPutOnSale?: (moved?: SaleMoved) => void;
   /** A Booking section (#369): the page's owner can make a call. */
   canMakeCall?: boolean;
 }) {

@@ -198,7 +198,7 @@ export async function loadSaleCard(
   );
   return {
     ok: {
-      state: saleCardState(latest, card),
+      state: saleCardState(latest, card, sell),
       title: item.title,
       split,
       ...(suggestedSplit ? { suggestedSplit } : {}),

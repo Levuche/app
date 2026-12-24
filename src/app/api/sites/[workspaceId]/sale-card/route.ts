@@ -10,19 +10,29 @@
 // from the saved section, Buildbase, the fee rule and the terms version in
 // effect, and a press that doesn't match it is refused with 409: nothing
 // is written for a price, fee or terms version the creator wasn't shown.
+//
+// A press at a price the section doesn't name yet moves the section to it
+// first (#1444): Buildbase retires a sold price when it changes, the card
+// follows the variant's price now, and the publish checks and the buy
+// page go by the section's `sell`. The answer's `moved` carries the
+// section's new `sell` and saved time, so the editor's next save of it
+// isn't refused.
 import { refuseCrossSiteAuthPost } from '@buildbase/sdk';
 import { type NextRequest, NextResponse } from 'next/server';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { takesProduct } from '@/lib/blocks';
 import { siteStore } from '@/lib/db';
+import { PART } from '@/lib/draft-saves';
 import { emailFirst } from '@/lib/guest';
-import { WHO_CAN } from '@/lib/permissions';
+import { SITE_EDIT, WHO_CAN } from '@/lib/permissions';
+import { savePart } from '@/lib/saved-part';
 import { sellingSources } from '@/lib/selling';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { refuseAgentRequest } from '@/lib/selling/person-only';
+import { itemSellOf } from '@/lib/selling/products';
 import { sellingRecords } from '@/lib/selling/records';
-import { pressHolds, readShown } from '@/lib/selling/sale-card';
+import { pressHolds, readShown, sellFollowing } from '@/lib/selling/sale-card';
 import { loadSaleCard } from '@/lib/selling/sale-card-load';
 import { sellingVisible } from '@/lib/selling/switches';
 import { database, getSite } from '@/lib/sites';
@@ -95,14 +105,46 @@ export async function POST(
       card: loaded.ok,
     });
 
+  // The section names the price the card sells before the press is kept
+  // (#1444): if the press then fails, the card is stale and asks again.
+  const sell = itemSellOf(block.props.sell);
+  const next = sell && sellFollowing(sell, loaded.ok.shown.card);
+  let moved: { sell: typeof next; updatedAt: string } | undefined;
+  if (next) {
+    // Changing what a section sells needs page edit too, as a pick does.
+    if (!access.can(SITE_EDIT))
+      return answer(403, { error: 'not_allowed', message: WHO_CAN.edit });
+    const saved = await savePart(access, PART.block(blockId), async (note) => {
+      const done = await store.updateBlockIf(
+        blockId,
+        { ...block.props, sell: next },
+        block.updatedAt,
+        note()
+      );
+      return done.ok ? done.updatedAt : done.reason === 'changed' && 'changed';
+    });
+    if (!saved.ok)
+      return answer(409, {
+        error: 'changed',
+        message: saved.changed ?? WORDS.reload,
+      });
+    moved = { sell: next, updatedAt: saved.value };
+  }
+
   const id = await sellingRecords(db, site.workspaceId).recordSaleConfirmation(
     { userId, via: 'dashboard' },
     site.id,
     { blockId, ...loaded.ok.shown }
   );
-  if (!id) return answer(409, { error: 'gone', message: WORDS.reload });
+  if (!id)
+    return answer(409, {
+      error: 'gone',
+      message: WORDS.reload,
+      ...(moved ? { moved } : {}),
+    });
   return answer(200, {
     ok: true,
     card: { ...loaded.ok, state: 'confirmed' },
+    ...(moved ? { moved } : {}),
   });
 }

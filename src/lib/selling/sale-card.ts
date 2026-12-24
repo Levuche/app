@@ -119,13 +119,40 @@ export function feePercentWords(rule: BuildbaseFeeRule | null): string {
   return String(Math.round(bps) / 100);
 }
 
-/** The card's state, from the section's latest press and what it sells now. */
+/**
+ * The `sell` a section must name for its card to sell, when it doesn't
+ * yet (#1444): the same product and option at the card's price. Buildbase
+ * retires a price that has sold when it changes and adds a new one;
+ * `cardOf` follows the variant's price now, but the publish checks
+ * (gates.ts) and the buy page (buy.ts) go by the price the section names.
+ * Null when the section already names the card's price, or names another
+ * product or option.
+ */
+export function sellFollowing(
+  sell: { itemId: string; variantId: string; priceId: string },
+  card: Pick<SaleCard, 'itemId' | 'variantId' | 'priceId'>
+): { itemId: string; variantId: string; priceId: string } | null {
+  return sell.itemId === card.itemId &&
+    sell.variantId === card.variantId &&
+    sell.priceId !== card.priceId
+    ? { itemId: sell.itemId, variantId: sell.variantId, priceId: card.priceId }
+    : null;
+}
+
+/**
+ * The card's state, from the section's latest press and what it sells now.
+ * With the section's `sell`, a press at a price the section doesn't name
+ * yet is stale too (#1444): the press that confirms it moves the section.
+ */
 export function saleCardState(
   latest: SaleCard | null | undefined,
-  now: SaleCard
+  now: SaleCard,
+  sell?: { itemId: string; variantId: string; priceId: string }
 ): SaleCardState {
   if (!latest) return 'ready';
-  return cardCurrent(latest, now) ? 'confirmed' : 'stale';
+  return cardCurrent(latest, now) && !(sell && sellFollowing(sell, now))
+    ? 'confirmed'
+    : 'stale';
 }
 
 /** Whether a stale card differs from its press only by a call's length. */
