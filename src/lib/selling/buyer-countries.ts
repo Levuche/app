@@ -4,16 +4,22 @@
  * The owner decided to keep EU and UK buyers out at launch (2026-12-10),
  * until Levuche is set up for VAT there. To keep another country out, add
  * its two-letter code (ISO 3166-1 alpha-2, as Cloudflare's `cf.country`
- * gives it) to BLOCKED_BUYER_COUNTRIES; nothing else changes.
+ * gives it) to BLOCKED_BUYER_COUNTRIES.
+ *
+ * India, Brazil and Mexico are out too (the owner, 2026-12-24, #1454): a
+ * foreign digital seller can owe tax there from the first sale, Brazil's
+ * from 2027-01-01. Only what's paid is kept from them: a free download or
+ * a free call is no sale, so people there may still have one.
  *
  * The Isle of Man is part of the UK for VAT and Monaco is part of France,
  * but Cloudflare gives each its own code, so both are listed too (#821).
  *
  * The country is where the buyer's connection comes from, so this is the
  * first check, not the only one: a buyer on a VPN reads as elsewhere. The
- * second is Buildbase's: the Download item type sells only to billing
- * countries outside this list, and refunds a paid order from inside it.
- * Change both together.
+ * second is Buildbase's: the `download`, `tip` and `service` item types
+ * sell only to billing countries outside this list, and refund a paid order
+ * from inside it. Change them together. (`call` has no list, since a type
+ * that can be free can't have one, and `physical` lists where it ships.)
  *
  * Plain data with no imports, for the sites Worker and node's tests.
  */
@@ -56,13 +62,20 @@ const EU = [
 const INSIDE_VAT_AREA = ['IM', 'MC'] as const;
 
 /**
- * Buyers here can't buy from any Levuche page: the EU, the UK, and the
- * Isle of Man and Monaco.
+ * Where a foreign digital seller can owe tax from the first sale: India,
+ * Brazil and Mexico. Nothing paid is sold there; what's free still is.
+ */
+const NOTHING_PAID = ['IN', 'BR', 'MX'] as const;
+
+/**
+ * Buyers here can't buy from any Levuche page: the EU, the UK, the Isle of
+ * Man and Monaco, and India, Brazil and Mexico.
  */
 export const BLOCKED_BUYER_COUNTRIES: ReadonlySet<string> = new Set([
   ...EU,
   'GB',
   ...INSIDE_VAT_AREA,
+  ...NOTHING_PAID,
 ]);
 
 /**
@@ -78,7 +91,13 @@ export function buyerCountryOf(country: unknown): string | null {
 /**
  * Whether a buyer may buy from a Levuche page at all: not from a blocked
  * country, and not from one that isn't known, since that could be one.
+ * Something free is also given in India, Brazil and Mexico.
  */
-export function buyerAllowed(country: string | null): country is string {
-  return country !== null && !BLOCKED_BUYER_COUNTRIES.has(country);
+export function buyerAllowed(
+  country: string | null,
+  { free = false }: { free?: boolean } = {}
+): country is string {
+  if (country === null) return false;
+  if (free && NOTHING_PAID.some((one) => one === country)) return true;
+  return !BLOCKED_BUYER_COUNTRIES.has(country);
 }
