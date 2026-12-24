@@ -1790,6 +1790,38 @@ page, any published version or the theme names it, and for its first hour
 in any case, so a picture being chosen isn't lost. Storage counts kept
 pictures and uploads still on their way.
 
+## Live sections
+
+Latest videos, Latest posts, Podcast episodes, Repository, Repositories and
+Package stats (#253) show what another site publishes. The app reads it on
+the server, never a visitor's browser: `src/lib/live-read.ts`, from a
+YouTube channel's feed, a blog's or a podcast's, GitHub's public API and
+npm's. Only YouTube, as Twitch lists a channel's videos only to an app with
+a key. Pictures are copied into the site's own (`keepPicture`).
+
+- **In the draft.** The section's button and a pasted link read it through
+  `POST /api/sites/<id>/read-section` (`src/lib/section-read.ts`) and keep
+  it on the section as `data` and `updatedAt`, which only the app writes.
+  `data.of` is what the link named, so a changed link shows nothing until
+  it's read again (`src/lib/live-sections.ts`).
+- **On a live page.** A version never changes, so the sites Worker reads
+  each source again itself (`src/lib/live-refresh.ts`, Cron Trigger
+  `*/15 * * * *`) and keeps it in `live_reads`: videos, posts and episodes
+  every 3 hours, GitHub and npm every 12. When a page is drawn,
+  `withLiveReads` shows whichever is newer, the version's own read or that
+  one. The newest `changed_at` is in the page's cache key and ETag, so a
+  page is drawn again only when what it shows changed.
+- **A run.** Notes the live sections of pages published in the last day,
+  then reads the 25 longest due (`RUN_LIMIT`), four at a time. A read that
+  gets nothing leaves the page as it was and doubles its wait, to two days
+  at most. A section that left the live page is forgotten; one whose link
+  changed starts again. Pictures no page shows any more go with
+  `sweepFiles`, which counts `live_reads` as in use.
+- **Settings.** The secret `GITHUB_TOKEN` on the sites Worker too
+  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried.
+- **Log.** `Live sections`, only when there was something to do, with how
+  many were noted, updated, the same, missed, gone or failed.
+
 ## Link-card refresh
 
 A link card's title, line, picture and icon come from its page when its

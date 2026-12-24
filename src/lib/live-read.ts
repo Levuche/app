@@ -18,7 +18,6 @@ import {
   channelIdInPage,
   feedInPage,
   type FeedItem,
-  isFeed,
   readFeed,
 } from './feeds.ts';
 import { type FileBucket, fileUrl, keepPicture, keptFiles } from './files.ts';

@@ -5,7 +5,6 @@
 // and is tested on its own (sites/src/serve.test.ts).
 import type { D1Database } from '@cloudflare/workers-types';
 import type { FileBucket } from '../../src/lib/files.ts';
-import { withLiveReads } from '../../src/lib/live-refresh.ts';
 import type {
   PageSnapshot,
   SiteSnapshot,
@@ -2183,12 +2182,13 @@ async function draw(
     versionSales(env.DB, siteId, version),
   ]);
   if (!published) return null;
-  const snapshot = await withLiveReads(
-    env.DB,
-    siteId,
-    published,
-    how.liveReadAt ?? null
-  );
+  // Loaded only for a site with something newer to show (#253): it reads
+  // @levuche/ui's checks, which other page views never need.
+  const snapshot = how.liveReadAt
+    ? await (
+        await import('../../src/lib/live-refresh.ts')
+      ).withLiveReads(env.DB, siteId, published)
+    : published;
   const page = snapshot.pages.find((one) => one.path === site.path);
   const sales = forSale(pinnedSales, site);
   // A page's address comes first; a policy can't take one (#10).

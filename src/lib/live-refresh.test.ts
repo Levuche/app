@@ -107,24 +107,18 @@ const rowOf = (blockId: string) =>
 async function liveSnapshot(siteId: string) {
   const row = await db
     .prepare(
-      `SELECT v.snapshot, (SELECT max(changed_at) FROM live_reads
-         WHERE site_id = s.id) AS changedAt
-       FROM sites s JOIN versions v ON v.site_id = s.id
+      `SELECT v.snapshot FROM sites s JOIN versions v ON v.site_id = s.id
          AND v.number = s.live_version WHERE s.id = ?1`
     )
     .bind(siteId)
-    .first<{ snapshot: string; changedAt: string | null }>();
+    .first<{ snapshot: string }>();
   assert.ok(row);
-  return {
-    published: JSON.parse(row.snapshot) as SiteSnapshot,
-    changedAt: row.changedAt,
-  };
+  return JSON.parse(row.snapshot) as SiteSnapshot;
 }
 
 /** The titles the live page shows for its blog section. */
 async function titlesShown(siteId: string) {
-  const { published, changedAt } = await liveSnapshot(siteId);
-  const shown = await withLiveReads(db, siteId, published, changedAt);
+  const shown = await withLiveReads(db, siteId, await liveSnapshot(siteId));
   const props = shown.pages[0].blocks.find((one) => one.type === 'latest-posts')
     ?.props as { data?: LiveData };
   return (props.data?.shown as { title: string }[] | undefined)?.map(
@@ -187,7 +181,7 @@ test('a live page shows what came out since, without a publish', async () => {
   assert.equal(objects.size, 1);
 
   // Neither the version nor the draft was touched.
-  const { published } = await liveSnapshot(site.id);
+  const published = await liveSnapshot(site.id);
   assert.equal(
     JSON.stringify(published).includes('Two'),
     false,

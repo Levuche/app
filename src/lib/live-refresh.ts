@@ -281,16 +281,15 @@ export async function runLiveRefresh(
 /**
  * `snapshot` with each live section showing what was read since it was
  * published, for the sites Worker to draw. Only a read newer than the
- * version's own, from the same source, counts; and only for a site that has
- * any (`changedAt`, from findSite), so other pages cost nothing more.
+ * version's own, from the same source, counts. The Worker asks only for a
+ * site that has any (`liveReadAt`, from findSite), so other pages cost
+ * nothing more.
  */
 export async function withLiveReads(
   db: D1Database,
   siteId: string,
-  snapshot: SiteSnapshot,
-  changedAt: string | null
+  snapshot: SiteSnapshot
 ): Promise<SiteSnapshot> {
-  if (!changedAt) return snapshot;
   const { results } = await db
     .prepare(
       `SELECT block_id AS blockId, type, data, read_at AS readAt

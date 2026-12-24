@@ -367,6 +367,38 @@ If you made your page narrow under **Design**, **Page width** (under 1024
 px), a computer shows your **Tablet** arrangement: the page never gets wide
 enough for the Computer one. The board says so when that is the case.
 
+## Show your newest videos, posts and code
+
+Six sections bring in what you make elsewhere. Paste a link, press the
+section's button, and publish.
+
+- **Latest videos**: a YouTube channel's newest videos. Paste the
+  channel's link, such as `https://www.youtube.com/@name`.
+- **Latest posts**: a blog's newest posts. Paste the blog's link, or its
+  feed's (RSS or Atom).
+- **Podcast episodes**: a podcast's newest episodes, each with a player.
+  Paste the show's RSS feed link. Your podcast host has it, often under
+  settings or distribution. An Apple Podcasts or Spotify page isn't a feed.
+- **Repository**: one public GitHub repository, with its stars, forks and
+  language.
+- **Repositories**: a GitHub profile's own repositories with the most
+  stars, up to 6.
+- **Package stats**: an npm package's version, and its downloads each week.
+
+The button (**Get the newest videos**, **Read from GitHub** and so on)
+reads the link right away. Until it has been read, the section stays off
+your live page. Press it again when you change the link.
+
+Once your page is live, it keeps itself up to date. New videos, posts and
+episodes show within a few hours, and GitHub and npm numbers about twice a
+day. You don't need to publish again. The editor shows what was there when
+you last pressed the button.
+
+If the other site is down, your page keeps showing what it had. Pictures
+are copied to your page and count toward its 100 MB; old ones are cleared
+by themselves. An episode's sound plays from your podcast host, once a
+visitor presses play.
+
 ## Add, move and remove sections
 
 - **Add**: choose **Add a section** under the list. A panel opens at the
@@ -376,8 +408,10 @@ enough for the Computer one. The board says so when that is the case.
   **Find a section** (try "questions" or "picture"), then pick one. It goes
   at the end of your page and opens. Some sections from the packs are free
   to add for now, such as **Countdown**, **Media kit**, **Timeline**,
-  **Pictures to swipe**, **Tech stack**, **Top picks**, **Events** and
-  **Locked link**. Sections with a lock will be in
+  **Pictures to swipe**, **Tech stack**, **Top picks**, **Events**,
+  **Locked link** and the ones that
+  [update by themselves](#show-your-newest-videos-posts-and-code), such as
+  **Latest videos**. Sections with a lock will be in
   a paid pack, such as the **Media pack**. Picking one shows what's in its
   pack. Packs, and adding their sections to your page, are coming soon. You can also paste a link there, or
   anywhere on the editor, to add the video, song or page it points to,

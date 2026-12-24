@@ -299,19 +299,24 @@ npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
 ```
 
-GitHub profile sections (#1014) read GitHub's public API from the app
-Worker. Without a key, GitHub allows 60 reads an hour per address, and a
+GitHub profile, Repository and Repositories sections (#1014, #253) read
+GitHub's public API from the app Worker, and the sites Worker reads the last
+two again for live pages. Without a key, GitHub allows 60 reads an hour per address, and a
 Worker shares its addresses with others, so reads soon come back refused
 ("GitHub is limiting how often profiles are read"). A key raises that to
 5,000 an hour. Make a **fine-grained personal access token** on a GitHub
 account that belongs to Levuche (Settings > Developer settings >
 Fine-grained tokens), with **Public repositories** read-only access and no
-other permission, and set it as the app Worker's secret `GITHUB_TOKEN`.
+other permission, and set it as the secret `GITHUB_TOKEN` on both Workers.
 It's sent only to `api.github.com`. Unset, profiles are still read
 without one. The Worker's logs say why a read failed
 (`GitHub profile not read: 403, without GITHUB_TOKEN`).
 
 ```sh
+npx wrangler secret put GITHUB_TOKEN --env dev
+npx wrangler secret put GITHUB_TOKEN
+# The same token on the sites Worker, to keep live pages up to date
+cd sites
 npx wrangler secret put GITHUB_TOKEN --env dev
 npx wrangler secret put GITHUB_TOKEN
 ```
