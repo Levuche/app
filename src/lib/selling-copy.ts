@@ -2506,7 +2506,61 @@ export const FAN_AFFILIATE_WORDS = {
     ready: 'Ready to pay',
     paid: 'Paid',
   },
-  paid: 'How you’re paid',
+  /** How a fan is paid, on the page where they joined. */
+  payout: {
+    title: 'How you’re paid',
+    pick: 'Choose one',
+    ways: { transfer: 'Bank account, through Stripe', paypal: 'PayPal' },
+    wayHints: {
+      transfer:
+        'Stripe checks who you are, then sends your share to your bank.',
+      paypal: 'Your share goes to your PayPal account.',
+    },
+    cameBack: 'Your last payout came back',
+    confirm: 'Check your email',
+    confirmSent: (email: string) =>
+      `We sent a link to ${email}. Your payouts change once you open it.`,
+    heldUntil: (date: string) =>
+      `You changed how you’re paid, so your next payout waits until ${date}. It keeps your money safe.`,
+    paypal: {
+      email: 'PayPal email',
+      again: 'PayPal email again',
+      emailProblem: 'Type the email you use for PayPal.',
+      againProblem: 'The two emails don’t match.',
+      save: 'Save',
+      saved: 'Saved.',
+      goesTo: (email: string) => `Your share goes to ${email} on PayPal.`,
+      change: 'Change',
+    },
+    stripe: {
+      country: 'Country of your bank account',
+      countryHint: 'You can’t change it after you start.',
+      countryPick: 'Choose a country',
+      countryMissing: 'Choose the country of your bank account.',
+      another: 'Another country',
+      elsewhere: 'Stripe can’t pay people there. You can use PayPal instead.',
+      elsewhereOnly:
+        'Stripe can’t pay people there, and this program has no other way yet.',
+      usePayPal: 'Use PayPal',
+      use: 'Use this bank account',
+      ready: 'Your Stripe account is ready to use.',
+      failed: 'Stripe didn’t open. Please try again.',
+      status: {
+        onboarding: 'You started with Stripe and have a few steps left.',
+        in_review:
+          'Stripe is checking your details. There’s nothing to do right now.',
+        active: 'Stripe is set up. Your share goes to your bank account.',
+        restricted: 'Stripe needs something more before it can pay you.',
+      },
+      open: {
+        none: 'Set up with Stripe',
+        onboarding: 'Finish with Stripe',
+        in_review: 'See your details',
+        active: 'Change your details',
+        restricted: 'Continue with Stripe',
+      },
+    },
+  },
   /** The rule on saying so, on its own. */
   say: 'When you share a page you earn from, say so next to your link.',
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
