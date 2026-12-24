@@ -15,7 +15,7 @@ const {
   youtubeStart,
 } = await import('./paste-link.ts');
 const { componentLink } = await import('@levuche/ui');
-const { blockProblems, isEditorBlock, readyProps, savedProps } =
+const { blockProblems, isEditorBlock, READ_BLOCKS, readyProps, savedProps } =
   await import('./blocks.ts');
 
 const types = (text: string) => linkChoices(text).map((c) => c.type);
@@ -188,6 +188,7 @@ test('a social profile offers a card or a link', () => {
     choices.map((c) => [c.type, c.label]),
     [
       ['social-card', 'YouTube card'],
+      ['latest-videos', 'Latest videos'],
       ['link-list', 'Link'],
     ]
   );
@@ -197,6 +198,9 @@ test('a social profile offers a card or a link', () => {
     href: 'https://www.youtube.com/@riyabakes',
   });
   assert.deepEqual(choices[1].props, {
+    channel: 'https://www.youtube.com/@riyabakes',
+  });
+  assert.deepEqual(choices[2].props, {
     links: [{ label: 'YouTube', href: 'https://www.youtube.com/@riyabakes' }],
   });
 
@@ -216,6 +220,29 @@ test('a social profile offers a card or a link', () => {
     platform: 'substack',
     handle: 'riyabakes',
   });
+});
+
+test('work a live section can read is offered as it (#253)', () => {
+  const first = (link: string) => {
+    const [choice] = linkChoices(link);
+    return [choice.type, choice.props];
+  };
+  const repo = 'https://github.com/riya/bread-timer';
+  assert.deepEqual(first(repo), ['repo-card', { repo }]);
+  const pkg = 'https://www.npmjs.com/package/bread-timer';
+  assert.deepEqual(first(pkg), ['package-stats', { package: pkg }]);
+  // A page inside a repository isn't the repository.
+  assert.equal(first(`${repo}/issues/3`)[0], 'link-list');
+  // A feed may be a blog's or a podcast's; a page may not be one at all.
+  assert.deepEqual(
+    linkChoices('https://blog.example.com/feed').map((c) => c.type),
+    ['latest-posts', 'podcast-episodes', 'link-card', 'link-list', 'qr-code']
+  );
+  assert.equal(first('https://blog.example.com/about')[0], 'link-list');
+  assert.deepEqual(
+    linkChoices('https://riyabakes.substack.com/').map((c) => c.type),
+    ['social-card', 'latest-posts', 'link-list']
+  );
 });
 
 test('a page that only looks like a profile is a plain link', () => {
@@ -416,7 +443,14 @@ test('every choice is a block the editor saves, with the link kept', () => {
       // Saved as it is: every field it starts with is one the block has.
       assert.deepEqual(savedProps(choice.type, choice.props), choice.props);
       // The link reaches the page: no problem names it.
-      for (const problem of blockProblems(choice.type, choice.props))
+      const problems = blockProblems(choice.type, choice.props);
+      // Read from its site once it's added, and shown from what was read.
+      if (READ_BLOCKS.includes(choice.type)) {
+        assert.equal(problems.length, 1, what);
+        assert.match(problems[0], /^Choose /, what);
+        continue;
+      }
+      for (const problem of problems)
         assert.match(problem, /^Fill in /, `${what}: ${problem}`);
       const shown = JSON.stringify(readyProps(choice.type, choice.props).props);
       assert.ok(shown.includes(JSON.stringify(link)), what);
@@ -736,7 +770,7 @@ test('a component link elsewhere, or to a section not offered, is a link', () =>
   assert.equal(componentChoice(elsewhere), null);
   assert.ok(!types(elsewhere).includes('creator-header'));
   // A block ui has but the editor doesn't offer yet.
-  const locked = componentLink('https://levuche.com', 'repo-card', {});
+  const locked = componentLink('https://levuche.com', 'contribution-graph', {});
   assert.equal(componentChoice(locked), null);
   assert.ok(types(locked).includes('link-list'));
 });

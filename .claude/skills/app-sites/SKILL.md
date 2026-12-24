@@ -199,6 +199,12 @@ and `no-store`, instead of the error page. 7. In-app browsers (Instagram, TikTok
   `FILES` R2 binding (the app's picture bucket) on the sites Worker and
   logs `skipped: 'no-bucket'` without it. Don't export a non-class value
   from `worker.ts`: Cloudflare reads named exports as entrypoints.
+- Live sections (#253, `src/lib/live-refresh.ts`) have a Cron Trigger every
+  15 minutes (`LIVE_CRON`): it reads each due source again into
+  `live_reads`, never into a version. `findSite` gives `liveReadAt`, which is
+  in the page's cache key and ETag, and `draw` loads `withLiveReads` only
+  when there is one, so other pages don't load ui's checks
+  (docs/SITES.md "Live sections").
 - Emails to buyers (#279, `src/lib/selling/buyer-email-run.ts`) have a
   Cron Trigger of their own, every five minutes (`BUYER_EMAIL_CRON`): any
   new cron goes in both `triggers` in `sites/wrangler.jsonc` and in

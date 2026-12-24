@@ -1702,14 +1702,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     ("See section packs") to buy. Adding locked sections to the draft and
     Publish's `pack-missing` line come with #197; until then nothing locked
     can reach a page. The Media pack's players stay unlocked, added from a
-    pasted link as before. Every pack section that needs no data fetched
-    from another service and draws without a script is offered free in
+    pasted link as before. Every pack section that needs no key from
+    another service and draws without a script is offered free in
     `EDITOR_BLOCKS` until the owner sets pack prices (owner, 14 Dec 2026:
     "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
     `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
     out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: the 9 that need fetched data (live data, ui `LiveProps`,
-    which the app doesn't fetch yet, #253). Top picks, Events and Locked
+    Left locked: Reviews, Live status and Contributions, which need a key
+    (#253); the Media pack has nothing locked, so Settings leaves it out.
+    Top picks, Events and Locked
     link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
     sells nothing, so `sellingSections` skips a section in that group that
     `isEditorBlock` offers; Events' `data` is typed by the creator, and
@@ -1719,7 +1720,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `repo-card` as the still-paid section, and e2e
+    with `hidden`. Gates fixtures use `contribution-graph` as the still-paid section, and e2e
     uses Reviews (`review-summary`).
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
@@ -1734,14 +1735,23 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     `api.github.com` only, `headers` in `FetchOptions` never follow a
     redirect to another host; a refusal is told apart as no profile (404)
     or GitHub's limit (403, 429), and logged with its status) through
-    `POST /api/sites/<id>/github-profile`
-    (`readGitHubProfileInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
+    `POST /api/sites/<id>/read-section`
+    (`readSectionInto`, `app:site:edit`, `linkReadsUsedUp`), keeps
     the avatar in R2 and stores `data` and `updatedAt` on the section;
     `appOwnedSettings` makes every save, preset and component link keep
     or drop them, and agents can't send them. The page shows them only
     while their login is the link's (`githubProfileShown`), else Publish
     asks for "Read the profile again" (`NOT_READ_YET`). A pasted
     github.com/name offers it first and reads it at once.
+    The six live sections (#253: `latest-videos`, `latest-posts`,
+    `podcast-episodes`, `repo-card`, `repo-list`, `package-stats`) work the
+    same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
+    each one's link setting, words, button and refresh time; `data` is
+    `{ of, via?, shown }` with times as times, which `drawnLive` writes in
+    the page's language (`withDates` in page-blocks.tsx). A new one goes in
+    `LIVE_SECTIONS`, `readLive` and `e2e/live-sections.ts` (the render
+    check's page). Live pages refresh by themselves: docs/SITES.md "Live
+    sections".
   - Publish (`#publish-page`, "Publish your page" / "Update your page"),
     first that applies: paused; fixes from `blockProblems` on the blocks as
     they are now, each with "Fix x" that opens the section; not bought →
