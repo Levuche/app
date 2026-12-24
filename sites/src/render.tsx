@@ -619,6 +619,7 @@ export const render: Renderer = {
     program,
     account,
     preview,
+    madeWith,
   }) {
     const { title, description } = shareText(page, site.handle);
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
@@ -707,6 +708,7 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
+              madeWith={madeWith}
               affiliate={affiliate}
               program={program}
               account={account}
@@ -732,6 +734,7 @@ export const render: Renderer = {
     program,
     account,
     preview,
+    madeWith,
   }) {
     const home = snapshot.pages.find((one) => one.path === '');
     const { title: siteName } = home
@@ -775,6 +778,7 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
+              madeWith={madeWith}
               affiliate={affiliate}
               program={program}
               account={account}
@@ -802,6 +806,7 @@ export const render: Renderer = {
     joinHref,
     termsHref,
     terms,
+    madeWith,
   }) {
     // The terms read like one of the page's policies, with their version.
     if (terms)
@@ -826,6 +831,7 @@ export const render: Renderer = {
         policies,
         look,
         badge,
+        madeWith,
         affiliate,
         program,
       });
@@ -871,6 +877,7 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
+              madeWith={madeWith}
               affiliate={affiliate}
               program={program}
               account={account}
@@ -890,6 +897,7 @@ export const render: Renderer = {
     look,
     view,
     affiliate,
+    madeWith,
   }) {
     const home = snapshot.pages.find((one) => one.path === '');
     const { title: siteName } = home
@@ -953,6 +961,7 @@ export const render: Renderer = {
               handle={site.handle}
               website={website}
               tagLinks={snapshot.settings?.tagLinks}
+              madeWith={madeWith}
               affiliate={affiliate}
             />
           }
@@ -960,7 +969,18 @@ export const render: Renderer = {
       ),
     });
   },
-  account({ site, snapshot, inApp, app, website, policies, look, name, view }) {
+  account({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    policies,
+    look,
+    name,
+    view,
+    madeWith,
+  }) {
     const design = snapshot ? readDesign(snapshot.theme) : {};
     return document({
       title: `${view.view === 'access' ? BUYER_ACCOUNT_WORDS.signIn : BUYER_ACCOUNT_WORDS.link} | ${name}`,
@@ -986,6 +1006,7 @@ export const render: Renderer = {
                 handle={site.handle}
                 website={website}
                 tagLinks={snapshot.settings?.tagLinks}
+                madeWith={madeWith}
               />
             ) : undefined
           }
@@ -1011,6 +1032,7 @@ export const render: Renderer = {
     change,
     callNote,
     accountHref,
+    madeWith,
   }) {
     const home = snapshot?.pages.find((one) => one.path === '');
     const siteName = site
@@ -1056,6 +1078,7 @@ export const render: Renderer = {
                 handle={site.handle}
                 website={website}
                 tagLinks={snapshot.settings?.tagLinks}
+                madeWith={madeWith}
               />
             ) : undefined
           }

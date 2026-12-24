@@ -592,7 +592,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 value={
                   site.showBadge
                     ? footerSummary(footer)
-                    : `${footerSummary(footer)}, no badge`
+                    : `${footerSummary(footer, false)}, no badge`
                 }
                 open={open('footer')}
               >

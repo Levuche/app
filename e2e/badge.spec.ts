@@ -10,7 +10,7 @@ import {
 } from './live-page';
 
 // The floating "Get your own page" badge (#8) on live pages, and the yearly
-// no-badge add-on that lets a page hide it, against the stand-in Buildbase
+// no-badge add-on that lets a page hide it and "Made with Levuche", against the stand-in Buildbase
 // server (a made-up test amount, e2e/mock-buildbase.mjs) and the sites
 // Worker. Skipped on a deployed preview.
 test.skip(
@@ -133,7 +133,9 @@ test('hiding the badge is bought once a year, then switched off at once', async 
   await expect(buy).toHaveText(
     new RegExp(`^Hide the badge for ${PRICE} a year$`)
   );
-  await expect(row.getByLabel('Show the badge on my page')).toHaveCount(0);
+  await expect(
+    row.getByLabel('Show the badge and “Made with Levuche”')
+  ).toHaveCount(0);
   await expectNoA11yViolations(page);
 
   // Paying grants the add-on and comes back to the Footer row.
@@ -142,7 +144,7 @@ test('hiding the badge is bought once a year, then switched off at once', async 
   await page.getByRole('button', { name: 'Pay' }).click();
   await expect(page).toHaveURL(/open=footer&done=badge-paid#footer$/);
   await expect(page.getByRole('status').first()).toHaveText(
-    'Thanks. This page can hide the badge now.'
+    'Thanks. This page can hide the badge and “Made with Levuche” now.'
   );
 
   // It says when the year ends, and the next year can be bought early.
@@ -161,7 +163,9 @@ test('hiding the badge is bought once a year, then switched off at once', async 
   ).toHaveCount(0);
 
   // Switched off: the live page loses it with no publish.
-  const show = footerRow(page).getByLabel('Show the badge on my page');
+  const show = footerRow(page).getByLabel(
+    'Show the badge and “Made with Levuche”'
+  );
   await expect(show).toBeChecked();
   await show.uncheck();
   await footerRow(page)
@@ -169,12 +173,16 @@ test('hiding the badge is bought once a year, then switched off at once', async 
     .getByRole('button', { name: 'Save' })
     .click();
   await expect(page.locator('[data-badge-status]')).toHaveText(
-    'Saved. Your page no longer shows the badge.'
+    'Saved. Your page no longer shows the badge or “Made with Levuche”.'
   );
   await expect(footerRow(page).locator('summary')).toContainText('no badge');
   const hidden = await (await request.get(`${SITES}/${handle}`)).text();
   expect(hidden).not.toContain('data-page-badge');
-  expect(hidden).toContain('Made with Levuche');
+  // The footer's credit goes with it (#659); Levuche's policies and Report
+  // this page stay.
+  expect(hidden).not.toContain('Made with Levuche');
+  expect(hidden).toContain('Report this page');
+  expect(hidden).toContain('utm_campaign=terms');
 
   // And back on.
   await show.check();
@@ -183,10 +191,11 @@ test('hiding the badge is bought once a year, then switched off at once', async 
     .getByRole('button', { name: 'Save' })
     .click();
   await expect(page.locator('[data-badge-status]')).toHaveText(
-    'Saved. Your page shows the badge again.'
+    'Saved. Your page shows the badge and “Made with Levuche” again.'
   );
   const shown = await (await request.get(`${SITES}/${handle}`)).text();
   expect(shown).toContain('data-page-badge');
+  expect(shown).toContain('Made with Levuche');
 });
 
 test('an editor can’t buy the add-on or hide the badge without it', async ({
