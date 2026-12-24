@@ -351,7 +351,9 @@ test('Publish reminds a page that shows prices of a Refund policy and a Legal no
   const id = await makeSite(page, 'Priced');
   const reminder = page.locator('[data-price-reminder]');
   await page.goto(`/sites/${id}/publish`);
-  await expect(page.locator('#publish-now')).toBeVisible();
+  // A new page's own two fixes: its links and its social accounts.
+  const fixes = page.locator('[data-needs-fix]');
+  await expect(fixes).toHaveCount(2);
   await expect(reminder).toHaveCount(0);
 
   const [home] = d1<{ pageId: string }>(
@@ -367,8 +369,8 @@ test('Publish reminds a page that shows prices of a Refund policy and a Legal no
   await page.reload();
   await expect(reminder).toHaveAttribute('data-price-reminder', 'both');
   await expect(reminder).toContainText('Add a Refund policy');
-  // A reminder, not a fix: nothing is held back for it.
-  await expect(page.locator('#publish-now')).toHaveText('Your draft');
+  // A reminder, not a fix: the list of what holds a publish back is the same.
+  await expect(fixes).toHaveCount(2);
   await expectNoA11yViolations(page);
 
   await linkPolicy(page, id, 'Refund policy', 'https://ask.example/refunds');
