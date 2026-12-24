@@ -481,12 +481,12 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with its own drawing:
-  // 54 to add, the five selling sections (Featured product, Product in a
+  // 62 to add, the five selling sections (Featured product, Product in a
   // list, Free download, Tip jar and Service) among them now that every page can
-  // sell, and 9 locked in paid packs.
-  await expect(count).toHaveText('63 sections');
-  await expect(sections).toHaveCount(63);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(9);
+  // sell, and 3 locked in paid packs.
+  await expect(count).toHaveText('65 sections');
+  await expect(sections).toHaveCount(65);
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(3);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -495,7 +495,7 @@ test('the Add sidebar finds sections by group and by search', async ({
   // group (#705): two sections in Trust are drawn differently.
   await expect(
     sheet.locator('[data-section] [data-section-preview] svg')
-  ).toHaveCount(63);
+  ).toHaveCount(65);
   const drawn = (type: string) =>
     sheet
       .locator(`[data-section="${type}"] [data-section-drawing="${type}"]`)
@@ -533,7 +533,7 @@ test('the Add sidebar finds sections by group and by search', async ({
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
-  await expect(count).toHaveText('63 sections');
+  await expect(count).toHaveText('65 sections');
 
   // A locked section says which pack holds it and where to buy it (the
   // stand-in offers every pack, #196), and adds nothing yet.
@@ -1577,16 +1577,28 @@ test('a creator sets the page width, the space between sections and exact corner
   const sizing = page.locator('[data-design-sizing]');
   const exact = (name: string) =>
     sizing.locator(`[data-setting="${name}"]`).getByLabel('Exact value');
+  // Each size is a word (#706); Custom opens its exact number.
+  const word = (name: string, option: string) =>
+    sizing
+      .locator(`[data-size="${name}"]`)
+      .getByRole('radio', { name: option, exact: true });
 
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await expect(
-    sizing.getByLabel('Content width', { exact: true })
+    sizing.getByRole('radiogroup', { name: 'Content width' })
   ).toBeVisible();
-  // Nothing set yet, so nothing to put back; each box shows the usual.
+  // Nothing set yet, so nothing to put back; each shows the usual, in words.
   await expect(page.locator('[data-design-sizing-reset]')).toHaveCount(0);
+  await expect(word('width', 'Medium')).toBeChecked();
+  await expect(word('sectionGap', 'Medium')).toBeChecked();
+  await expect(exact('width')).toHaveCount(0);
+  await expectNoA11yViolations(page);
 
+  await word('sectionGap', 'Small').click();
+  await expect(word('sectionGap', 'Small')).toBeChecked();
+  await word('width', 'Custom').click();
   await exact('width').fill('488');
-  await exact('sectionGap').fill('12');
+  await word('radius', 'Custom').click();
   await exact('radius').fill('22');
   await saved(page);
   await seePreview(page);
@@ -1605,18 +1617,20 @@ test('a creator sets the page width, the space between sections and exact corner
   await page.getByRole('button', { name: 'Design', exact: true }).click();
   await expect(exact('width')).toHaveValue('488');
   await expect(exact('radius')).toHaveValue('22');
+  await expect(word('sectionGap', 'Small')).toBeChecked();
   await expectNoA11yViolations(page);
 
   // A new look keeps the width and spacing, and brings its own corners.
   await page.locator('[data-look="night"]').click();
   await saved(page);
   await expect(exact('width')).toHaveValue('488');
-  await expect(exact('radius')).not.toHaveValue('22');
+  await expect(word('radius', 'Custom')).not.toBeChecked();
 
   // All back to the usual sizes in one press.
   await page.locator('[data-design-sizing-reset]').click();
   await saved(page);
-  await expect(exact('width')).not.toHaveValue('488');
+  await expect(word('width', 'Medium')).toBeChecked();
+  await expect(exact('width')).toHaveCount(0);
   await expect(page.locator('[data-design-sizing-reset]')).toHaveCount(0);
 });
 
@@ -2063,7 +2077,7 @@ test.describe('the Design tab as a creator first finds it (#706)', () => {
     await expect(
       page
         .locator('[data-design-sizing]')
-        .getByLabel('Content width', { exact: true })
+        .getByRole('radiogroup', { name: 'Content width' })
     ).toBeVisible();
     await fold('movement').locator('summary').focus();
     await page.keyboard.press('Enter');

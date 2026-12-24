@@ -437,6 +437,11 @@ export function plainText(html: string, max: number): string {
     .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  return shortened(text, max);
+}
+
+/** Text of at most `max` characters, cut at a word with an ellipsis. */
+export function shortened(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const space = cut.lastIndexOf(' ');

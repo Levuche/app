@@ -115,6 +115,11 @@
       "routes": [{ "pattern": "app-dev.levuche.com", "custom_domain": true }],
       "workers_dev": false,
       "preview_urls": true,
+      // A trial, on dev only: the Worker runs in the eastern US, where its
+      // database is, instead of near the visitor, so a screen's reads don't
+      // each cross the world. Production has no placement. What to measure,
+      // and how to undo it: docs/DEPLOY.md, "Where the app runs".
+      "placement": { "region": "aws:us-east-1" },
       "ratelimits": [
         {
           "name": "AUTH_LIMITER",

@@ -37,6 +37,13 @@ export const SETTINGS = (
     title: 'New collection',
     image: picture,
   },
+  'action-card': {
+    title: 'Work with me',
+    detail: 'Portraits and small weddings',
+    buttonLabel: 'See dates',
+    href: 'https://example.com/dates',
+    ribbon: 'Most popular',
+  },
   'logo-tile': { href: 'https://example.com/press', title: 'Press' },
   'link-chip': { href: 'https://github.com/', title: 'GitHub' },
   'app-badges': {
@@ -176,6 +183,15 @@ export const SETTINGS = (
         href: 'https://example.com/tickets',
       },
     ],
+  },
+  'event-card': {
+    title: 'Winter market',
+    start: '2027-02-13T10:00',
+    end: '2027-02-13T16:00',
+    timeZone: 'Asia/Kolkata',
+    venue: 'Clay Hall',
+    city: 'Pune',
+    href: 'https://example.com/winter-market',
   },
   'locked-link': {
     label: 'Early access',

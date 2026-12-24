@@ -164,6 +164,12 @@ export const SECTION_DRAWINGS: Readonly<
     bar(4, 3, 24, 11, 'soft', 1.5),
     bar(9, 16.5, 14, 4.5, 'ink', 2.25),
   ],
+  'action-card': [
+    box(4, 3, 24, 18, 3),
+    bar(7, 6.5, 12, 2),
+    bar(7, 10, 8, 1.5, 'soft'),
+    bar(6.5, 14, 19, 4.5, 'ink', 2.25),
+  ],
   'logo-tile': [box(8, 4, 16, 16, 3), dot(16, 12, 4)],
   'link-chip': [bar(4, 8, 24, 8, 'soft', 4), dot(9, 12, 2), bar(13, 11, 11, 2)],
   'app-badges': [
@@ -487,6 +493,14 @@ export const SECTION_DRAWINGS: Readonly<
     line('M20.4 7.6a6.2 6.2 0 0 1 0 8.8'),
     line('M8.2 4.6a10.5 10.5 0 0 0 0 14.8'),
     line('M23.8 4.6a10.5 10.5 0 0 1 0 14.8'),
+  ],
+  'event-card': [
+    box(3, 3.5, 26, 17, 3),
+    bar(6, 6.5, 6, 6.5, 'ink', 1.2),
+    bar(14.5, 7, 10, 1.8, 'soft'),
+    bar(14.5, 10.5, 7, 1.4, 'soft'),
+    bar(6, 15.5, 9, 2.8, 'ink', 1.4),
+    bar(17, 15.5, 9, 2.8, 'soft', 1.4),
   ],
   'event-list': [
     bar(3, 3.5, 6.5, 7.5, 'ink', 1.2),

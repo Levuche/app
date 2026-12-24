@@ -241,20 +241,21 @@ style** says so, as it does on a section.
 
 ## Size and spacing
 
-Set, in pixels, for every page:
+Pick **Small**, **Medium** or **Large** for each, for every page:
 
-- **Content width**: how wide your page grows on a big screen. About 480
-  makes a narrow column of links, 1152 or more a wide portfolio. Phones
-  always use their whole width.
+- **Content width**: how wide your page grows on a big screen. Small suits
+  a column of links, large a wide portfolio. Phones always use their whole
+  width.
 - **Space between sections**: small for a tight page, large for an airy
   one.
-- **Card corners** and **Button corners**: exactly how round they are, 0
-  for square. These replace the look's corners, and a section with its own
-  corners keeps them.
+- **Card corners** and **Button corners**: how round they are. These
+  replace the look's corners, and a section with its own corners keeps
+  them.
 
-Each slider starts at your page's usual size. **Back to the usual sizes**
-puts them all back. Width and spacing stay when you choose another look;
-exact corners go back to the new look's.
+For an exact size, pick **Custom** and set the number of pixels. Your page
+starts at its usual sizes, and **Back to the usual sizes** puts them all
+back. Width and spacing stay when you choose another look; corners go back
+to the new look's.
 
 ## Custom style
 
