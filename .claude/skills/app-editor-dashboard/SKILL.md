@@ -1382,10 +1382,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
   it follows the page's), and
   "Size and spacing" (`[data-design-sizing]`, C18:
-  ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
-  `sizingFields(design, frame)` giving each slider the page's usual size
-  from `usualSizing` as its start, so nothing is saved until moved;
-  `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
+  ui's `PAGE_SIZING_SETTINGS` in words (#706), `SizeFields` in
+  `size-fields.tsx`: Small, Medium, Large or Custom for each
+  (`[data-size=<key>]`, `data-size-step`), from `src/lib/size-steps.ts`. The
+  design keeps pixels as before; the page's usual size (`usualSizing`) is
+  always one of the words, picking it saves nothing, and a number that
+  matches none reads as Custom, which opens the slider and box
+  (`sizingFields(design, frame)`); `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
   (`[data-design-sizing-reset]`); `withLook` keeps width and gap, drops
   exact corners), "Custom style" (`[data-design-custom-style]`, C19: ui's
   `PAGE_CUSTOM_STYLE_SETTING` through `SettingsFields`, saved by
