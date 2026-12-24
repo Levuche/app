@@ -80,15 +80,32 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
      FROM sites WHERE workspace_id = '${id}'`
   );
   const screen = `${APP}/sites/${id}/selling/affiliates`;
-  // Kept with the help guides' pictures (ci.yml), to look at each screen.
-  const shot = (name: string) =>
-    page.screenshot({
-      path: join(
-        'test-results/help-pictures/affiliates',
-        `${name}-${info.project.name}.png`
-      ),
-      fullPage: true,
-    });
+  // Kept with the help guides' pictures (ci.yml), to look at each screen at
+  // the sizes a review wants, in light and dark. Once, on the desktop run.
+  const shot = async (name: string) => {
+    if (info.project.name !== 'desktop') return;
+    const was = page.viewportSize();
+    for (const [width, colorScheme] of [
+      [320, 'light'],
+      [390, 'light'],
+      [390, 'dark'],
+      [1024, 'light'],
+      [1440, 'light'],
+      [1440, 'dark'],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({
+        path: join(
+          'test-results/help-pictures/affiliates',
+          `${name}-${width}-${colorScheme}.png`
+        ),
+        fullPage: true,
+      });
+    }
+    await page.emulateMedia({ colorScheme: null });
+    if (was) await page.setViewportSize(was);
+  };
 
   // Nothing yet: one thing to do.
   await page.goto(screen);
