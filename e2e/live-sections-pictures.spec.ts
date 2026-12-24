@@ -92,7 +92,8 @@ async function pageWithSections(page: Page, request: APIRequestContext) {
     d1(
       `UPDATE blocks SET props = '${JSON.stringify(all).replaceAll("'", "''")}'
        WHERE type = '${type}' AND page_id IN
-         (SELECT id FROM pages WHERE site_id = '${id}');`
+         (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id
+          WHERE s.workspace_id = '${id}');`
     );
   }
   return { id, handle };
@@ -113,7 +114,8 @@ const sideways = (page: Page) =>
 for (const width of [320, 390, 1024, 1440]) {
   const height = width < 1000 ? 844 : 900;
 
-  test(`the live page at ${width}`, async ({ page, request }) => {
+  test(`the live page at ${width}`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'desktop', 'Once is enough');
     test.setTimeout(150_000);
     const { id, handle } = await pageWithSections(page, request);
     await page.goto(`${APP}/sites/${id}/publish`);
@@ -130,7 +132,8 @@ for (const width of [320, 390, 1024, 1440]) {
     }
   });
 
-  test(`the editor at ${width}`, async ({ page, request }) => {
+  test(`the editor at ${width}`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'desktop', 'Once is enough');
     test.setTimeout(150_000);
     const { id } = await pageWithSections(page, request);
     await page.setViewportSize({ width, height });
@@ -167,7 +170,8 @@ const REAL: [string, string, string][] = [
   ['episodes', 'https://changelog.com/podcast/feed', 'Podcast episodes'],
 ];
 for (const [slug, link, label] of REAL)
-  test(`really read: ${slug}`, async ({ page, request }) => {
+  test(`really read: ${slug}`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'desktop', 'Once is enough');
     test.setTimeout(120_000);
     await signInAs(page, newCreator());
     const { id } = await livePage(page, request, `Real ${slug}`);
@@ -204,7 +208,8 @@ for (const [slug, link, label] of REAL)
 
 // levuche.com's own pages for the six sections, from its branch: the
 // share pictures its script makes, and the pages as people see them.
-test('the website pages', async ({ page }) => {
+test('the website pages', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'Once is enough');
   test.setTimeout(900_000);
   const dir = mkdtempSync(join(tmpdir(), 'website-'));
   const run = (command: string, args: string[], env = {}) =>
