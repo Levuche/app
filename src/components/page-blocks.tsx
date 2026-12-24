@@ -793,7 +793,11 @@ export function pageBlocks(
               drawn,
               playsInOverlay(block.type, block.props)
             )
-          : anchors && !(typeof block.props.id === 'string' && block.props.id)
+          : (anchors &&
+                !(typeof block.props.id === 'string' && block.props.id)) ||
+              // The form just sent: its own address comes back here
+              // (formAction), whatever name its creator gave it.
+              (isPostingBlock(block.type) && forms?.state?.blockId === block.id)
             ? anchored(block.id, drawn)
             : drawn,
       },
