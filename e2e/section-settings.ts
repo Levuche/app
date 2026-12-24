@@ -157,4 +157,30 @@ export const SETTINGS = (
     src: 'https://example.com/audio/episode-1.mp3',
     title: 'Episode 1',
   },
+  'top-picks': {
+    picks: [
+      {
+        name: 'The kiln I use',
+        href: 'https://example.com/kiln',
+        affiliate: true,
+      },
+    ],
+  },
+  'event-list': {
+    data: [
+      {
+        title: 'Open studio',
+        date: 'Sat 6 Feb',
+        dateTime: '2027-02-06T10:00',
+        timeZone: 'Asia/Kolkata',
+        href: 'https://example.com/tickets',
+      },
+    ],
+  },
+  'locked-link': {
+    label: 'Early access',
+    mode: 'code',
+    href: 'https://example.com/behind-the-code',
+    code: 'Clay 10',
+  },
 });

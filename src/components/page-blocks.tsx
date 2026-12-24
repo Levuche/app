@@ -67,6 +67,9 @@ import {
   VideoTile,
   AudioPlayer,
   GitHubProfile,
+  TopPicks,
+  EventList,
+  LockedLink,
   ServiceCard,
   blockGridSize,
   customStyleSheet,
@@ -80,10 +83,12 @@ import {
   type EditorBlockType,
 } from '@/lib/blocks';
 import type { Block } from '@/lib/db';
+import { madeAnchor } from '@/lib/section-anchor';
 import { FormPrivacyNote } from '@/components/legal-note';
 import { isPostingBlock, visitorSendProps, type FormState } from '@/lib/forms';
 import { namedSocialLinks, withIcons } from '@/lib/link-icons';
 import { linkRowHref } from '@/lib/link-rows';
+import { LOCKED_LINK, unlockProps } from '@/lib/locked-link';
 import {
   overlaySheets,
   playsInOverlay,
@@ -171,6 +176,9 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'video-tile': VideoTile,
   'audio-player': AudioPlayer,
   'github-profile': GitHubProfile,
+  'top-picks': TopPicks,
+  'event-list': EventList,
+  'locked-link': LockedLink,
 };
 
 /**
@@ -602,12 +610,22 @@ function drawReady(
     return sale ? onSale(block.props, sale) : notOnSale(block.props);
   }
   const posting = isPostingBlock(block.type);
+  const locked = forms && block.type === LOCKED_LINK;
+  // The right code was typed (#513): the link itself, for a browser that
+  // doesn't follow the page on to it.
+  if (locked && forms.state?.blockId === block.id && forms.state.open)
+    return linkRow(forms.state.open, {
+      ...block.props,
+      title: block.props.label,
+    });
   const drawn = drawBlock(
     block.type as EditorBlockType,
-    forms && posting
+    forms && (posting || locked)
       ? {
           ...block.props,
-          ...visitorSendProps(block.type, block.id, forms.state),
+          ...(posting
+            ? visitorSendProps(block.type, block.id, forms.state)
+            : unlockProps(block.props, block.id, forms.state)),
         }
       : block.props,
     Boolean(unfinished),
@@ -690,6 +708,7 @@ export function pageBlocks(
     privacy,
     pictures,
     preview = false,
+    anchors = false,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -734,6 +753,12 @@ export function pageBlocks(
      * "Not on sale yet", where a plain drawing would leave them all out.
      */
     preview?: boolean;
+    /**
+     * Give every section a name to link to (madeAnchor), where its creator
+     * gave it none: on a site with several pages (#6), so one-page sites
+     * draw as they did.
+     */
+    anchors?: boolean;
   } = {}
 ): PageBlock[] {
   const shownSales = forVisitors || preview ? sales : undefined;
@@ -768,11 +793,25 @@ export function pageBlocks(
               drawn,
               playsInOverlay(block.type, block.props)
             )
-          : drawn,
+          : anchors && !(typeof block.props.id === 'string' && block.props.id)
+            ? anchored(block.id, drawn)
+            : drawn,
       },
     ];
   });
 }
+
+/** A section with the place its link jumps to, which takes no room. */
+const anchored = (id: string, section: ReactNode) => (
+  <>
+    <span
+      id={madeAnchor(id)}
+      aria-hidden="true"
+      className="absolute scroll-mt-6 sm:scroll-mt-26"
+    />
+    {section}
+  </>
+);
 
 /**
  * The sheets and pop-ups a page's links open (C6), each holding the

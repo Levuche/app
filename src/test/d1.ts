@@ -64,7 +64,14 @@ export function d1Template(): string {
       '--persist-to',
       staging,
     ],
-    { cwd: root, env: { ...process.env, CI: '1' }, stdio: 'pipe' }
+    {
+      cwd: root,
+      env: { ...process.env, CI: '1' },
+      stdio: 'pipe',
+      // Wrangler prints the whole list again after every migration, over
+      // 1 MiB from the 74th on, where Node's own limit ends the command.
+      maxBuffer: 64 * 1024 * 1024,
+    }
   );
   writeFileSync(join(staging, READY), '');
   try {

@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/app-ui/empty-state';
 import {
   RANGES,
   reportCsv,
+  visitsOf,
   type Count,
   type Range,
   type StatsReport,
@@ -314,6 +315,11 @@ export function StatsView({
     );
   const { report } = answer;
   const { totals, previous } = report;
+  // Going from page to page isn't a new visit (#22): a site with several
+  // pages shows both numbers, one with a single page its views, as before.
+  const visits = visitsOf(report);
+  const moves = report.inner.now > 0;
+  const base = moves ? visits : { now: totals.views, before: previous.views };
   const empty =
     !totals.views && !totals.links && !totals.clicks && !report.self;
   const csv = `data:text/csv;charset=utf-8,${encodeURIComponent(reportCsv(report))}`;
@@ -376,11 +382,26 @@ export function StatsView({
         </section>
       ) : (
         <>
-          <dl className="m-0 grid gap-3 sm:grid-cols-3" data-stats-top>
+          <dl
+            className={cn(
+              'm-0 grid gap-3',
+              moves ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+            )}
+            data-stats-top
+          >
+            {moves ? (
+              <TopNumber
+                id="visits"
+                range={range}
+                label="Visits"
+                value={visits.now}
+                before={visits.before}
+              />
+            ) : null}
             <TopNumber
               id="views"
               range={range}
-              label="Views"
+              label={moves ? 'Pages opened' : 'Views'}
               value={totals.views}
               before={previous.views}
             />
@@ -395,15 +416,13 @@ export function StatsView({
               id="rate"
               range={range}
               label="Click rate"
-              value={
-                totals.views ? (totals.links + totals.clicks) / totals.views : 0
-              }
+              value={base.now ? (totals.links + totals.clicks) / base.now : 0}
               before={
-                previous.views
-                  ? (previous.links + previous.clicks) / previous.views
+                base.before
+                  ? (previous.links + previous.clicks) / base.before
                   : 0
               }
-              shown={clickRate(totals.links + totals.clicks, totals.views)}
+              shown={clickRate(totals.links + totals.clicks, base.now)}
             />
           </dl>
           <ViewsChart days={report.days} range={range} published={published} />
@@ -411,9 +430,14 @@ export function StatsView({
             <Ranked
               id="channels"
               title="Where visitors come from"
-              rows={report.channels}
-              total={totals.views}
+              rows={report.channels.filter((one) => one.value !== 'internal')}
+              total={base.now}
               name={channelName}
+              hint={
+                moves
+                  ? `Not counted here: ${n(report.inner.now)} times someone went on to another of your pages.`
+                  : undefined
+              }
             />
             <Ranked
               id="referrers"

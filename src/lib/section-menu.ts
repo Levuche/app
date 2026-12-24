@@ -90,6 +90,9 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'video-tile': 'A video, wide or tall, that can play on a loop',
   'audio-player': 'One track to play, from a link to its file',
   'github-profile': 'Your GitHub profile, with followers, repos and stars',
+  'top-picks': 'Things you recommend, with affiliate links marked',
+  'event-list': 'Your next events or tour dates, with ticket links',
+  'locked-link': 'A link behind a code, an age check or a warning',
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
@@ -135,14 +138,11 @@ export function packSectionTypes(pack: PaidPack): string[] {
  * yet, in creators' words, as the Packs board names them.
  */
 const LOCKED_LABELS: Record<string, string> = {
-  'locked-link': 'Locked link',
-  'top-picks': 'Top picks',
   'review-summary': 'Reviews',
   'podcast-episodes': 'Podcast episodes',
   'latest-videos': 'Latest videos',
   'latest-posts': 'Latest posts',
   'live-status': 'Live status',
-  'event-list': 'Events',
   'contribution-graph': 'Contributions',
   'repo-card': 'Repository',
   'repo-list': 'Repositories',
@@ -298,6 +298,10 @@ export function packSections(pack: PaidPack): string[] {
     (type) => blockPanel(type)?.label ?? LOCKED_LABELS[type] ?? type
   );
 }
+
+/** "1 section", "4 sections". */
+export const sectionCount = (n: number) =>
+  n === 1 ? '1 section' : `${n} sections`;
 
 /** The groups that hold at least one section, in order. */
 export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>

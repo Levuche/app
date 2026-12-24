@@ -651,6 +651,11 @@ export const CREATOR_SELLING_WORDS = {
       joinHint:
         'Send this link to fans, or put it on your page. They sign in and get their own link to share.',
       copyJoin: 'Copy link to join',
+      /** The programs' own page, at /affiliates on the page's address. */
+      page: 'Your affiliate page',
+      pageHint:
+        'Anyone can read it. Your live page links to it at the bottom while a program is open.',
+      copyPage: 'Copy the page’s address',
       paused: 'Paused: nobody can join right now.',
       noneYet: 'Make a program first, then its link to join shows here.',
       showLinks: 'Show links to join',
@@ -2266,7 +2271,6 @@ export const STAFF_SELLING_WORDS = {
  */
 export const FAN_AFFILIATE_WORDS = {
   title: 'Share a page and earn',
-  intro: 'Share this page. When someone buys through your link, you earn:',
   closed:
     'This link isn’t open right now. Ask the person who sent it for a new one.',
   /** Agreed to once for each program, before the Join button shows. */
@@ -2276,7 +2280,6 @@ export const FAN_AFFILIATE_WORDS = {
     summary: 'Read the terms',
     version: (version: string) => `Version ${version}`,
     box: 'I’m 18 or older and I agree to the terms for sharing a creator’s page.',
-    button: 'Agree and continue',
     outcome: {
       'not-ticked': 'Tick the box to agree.',
       changed:
@@ -2284,10 +2287,87 @@ export const FAN_AFFILIATE_WORDS = {
       failed: 'That didn’t save. Please try again.',
     },
   },
+  /** On its page to join, in the creator's look (app#1018). */
+  join: {
+    signIn: 'Join with your email',
+    signingIn: 'Opening…',
+    how: 'You sign in by email, with no password. It’s free.',
+    as: (email: string) => `You’re signed in as ${email}.`,
+    other: 'Use another email',
+    guest: 'Add your email to your Levuche page first, then come back to join.',
+    invited: 'The page’s owner invited you to share this page and earn.',
+    button: 'Join the program',
+    agree: 'Agree and join',
+    busy: 'Joining…',
+    code: 'Choose your own code (optional)',
+    codeHint:
+      '3 to 32 letters, numbers, - or _. It goes at the end of your link.',
+    refused: {
+      own: 'You help run this page, so you can’t join its program.',
+      code: 'A code is 3 to 32 letters, numbers, - or _.',
+      taken: 'Someone else has that code. Try another one.',
+      closed: 'This program just closed, so you can’t join it.',
+      failed: 'That didn’t work. Please try again.',
+    },
+  },
+  joined: {
+    title: (name: string) => `You share ${name}`,
+    pending:
+      'You asked to join. The page’s owner says yes to each person, so come back here to see their answer and get your link.',
+    paused: 'The page’s owner paused you, so new sales don’t earn right now.',
+    banned: 'You’re no longer in this program, so new sales don’t earn.',
+    link: 'Your link',
+    linkHint:
+      'When someone opens it and buys in the same visit, you earn. Come back to this page any time to see it.',
+    copy: 'Copy your link',
+    copied: 'Copied.',
+    byHand: 'Select the link to copy it.',
+    earned: 'What you’ve earned',
+    none: 'Nothing yet. Your first sale shows here.',
+    held: 'Held',
+    ready: 'Ready to pay',
+    paid: 'Paid',
+  },
   paid: 'How you’re paid',
+  /** The rule on saying so, on its own. */
+  say: 'When you share a page you earn from, say so next to your link.',
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
   pages: {
     title: 'Pages you share',
     waiting: 'Waiting for the page’s owner to say yes.',
   },
+} as const;
+
+/**
+ * A page's own affiliate program on the page itself (app#1018), read by
+ * anyone before they sign in: only what the program and the fans' terms say.
+ */
+export const PROGRAM_PAGE_WORDS = {
+  /** The link in the page's footer. */
+  link: 'Affiliate program',
+  title: (name: string) => `Share ${name} and earn`,
+  lead: 'Join and get your own link to this page. When someone opens it and buys in the same visit, you earn a share of the sale.',
+  earn: 'You earn',
+  rises: 'It can go up as you bring more sales.',
+  held: (days: number) =>
+    days === 0
+      ? 'Your share is paid once the sale goes through.'
+      : `Your share is held for ${days === 1 ? '1 day' : `${days} days`}, in case the buyer gets a refund. Then it’s paid to you.`,
+  paidBy: (ways: string) => `You’re paid through ${ways}.`,
+  ways: {
+    transfer: 'Stripe',
+    paypal: 'PayPal',
+    wise: 'Wise',
+    manual: 'the page’s owner',
+  },
+  approval: 'The page’s owner says yes to each person before they earn.',
+  open: 'You can share as soon as you join.',
+  who: 'You need to be 18 or older, and you don’t earn on what you buy yourself.',
+  join: 'Join the program',
+  account: 'You join with your email. It’s free.',
+  terms: 'Read the terms',
+  termsTitle: 'Terms for sharing this page',
+  version: (version: string) => `Version ${version}`,
+  back: (name: string) => `Back to ${name}`,
+  busy: 'This can’t be shown right now. Please try again in a minute.',
 } as const;

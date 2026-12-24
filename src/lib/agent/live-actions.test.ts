@@ -16,6 +16,7 @@ import { McpToolError } from '@buildbase/sdk/mcp';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
+import { pageStore } from '../page-store.ts';
 import type { Actor } from '../ops/access.ts';
 import { KEPT_VERSIONS } from '../versions-kept.ts';
 import { migratedD1 } from '../../test/d1.ts';
@@ -184,6 +185,17 @@ test('a page not bought can’t go live, and bad arguments are refused', async (
     { site_id: PAID, request_key: 'k', extra: true },
     'invalid_arguments'
   );
+  // Bought with one page, a draft with several waits for them (#6).
+  const site = (await siteStore(db, { workspaceId: PAID }).current())!;
+  const pages = pageStore(db, { workspaceId: PAID });
+  const shop = await pages.add(site.id, { title: 'Shop', path: 'shop' }, []);
+  assert.ok(shop && typeof shop === 'object');
+  await fails(
+    'publish_draft',
+    { site_id: PAID, request_key: 'pub-pages' },
+    'needs_buying'
+  );
+  assert.ok(await pages.setRemoved(shop.id, true));
   await fails(
     'rollback_version',
     { site_id: PAID, number: 9, request_key: 'rb-none' },

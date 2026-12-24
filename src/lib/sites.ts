@@ -15,7 +15,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { refresh } from 'next/cache';
 import { agentRequests } from '@/lib/agent/requests';
-import { addOnOffer, isPaid } from '@/lib/billing';
+import { addOnOffer, hasPages, isPaid } from '@/lib/billing';
 import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { emailFirst, isGuest } from '@/lib/guest';
@@ -263,6 +263,8 @@ const loadSite = cache(async (workspaceId: string) => {
      * this request: it can't go live until it has.
      */
     paid: isPaid(workspace),
+    /** Whether it may go live with several pages (#6), from the same answer. */
+    pagesOwned: hasPages(workspace),
     /**
      * Whether Buildbase answered about the page's entitlement at all. With
      * no answer, `paid` is false but not known, so the page isn't sold.
@@ -328,12 +330,17 @@ export async function listAddOns(workspaceId: string) {
 
 /**
  * The add-on that switches `feature` on for this workspace (the page's
- * `site`, or a pack's `pack-<name>`), found by what it grants. Null when
+ * `site`, several pages' `pages` or a pack's `pack-<name>`), found by what
+ * it grants; `paid` says whether the page is bought already. Null when
  * none is on sale or Buildbase couldn't say.
  */
-export async function addOnFor(workspaceId: string, feature: string) {
+export async function addOnFor(
+  workspaceId: string,
+  feature: string,
+  how?: { paid: boolean }
+) {
   const offers = await listAddOns(workspaceId);
-  return offers ? addOnOffer(offers, feature) : null;
+  return offers ? addOnOffer(offers, feature, how) : null;
 }
 
 /** One page's access, as getSite answers it and siteAction hands it on. */

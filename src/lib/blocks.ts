@@ -61,6 +61,13 @@ import {
   productRefs,
 } from './selling/product-link.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
+import {
+  asksForCode,
+  CODE_NEEDS_WEB_LINK,
+  codeTarget,
+  LOCKED_LINK,
+  LOCKED_LINK_SECRETS,
+} from './locked-link.ts';
 
 /**
  * The blocks the "Add a section" panel offers, in its order: grouped as ui's
@@ -119,6 +126,9 @@ export const EDITOR_BLOCKS = [
   'video-tile',
   'audio-player',
   'github-profile',
+  'top-picks',
+  'event-list',
+  'locked-link',
 ] as const;
 
 /**
@@ -439,21 +449,37 @@ const readByApp = (field: SettingField) =>
   'source' in field &&
   APP_READ_SOURCES.has(field.source ?? '');
 
-/** A section's settings the app reads from (readByApp), by name. */
-const appReadSettings = (type: string): string[] =>
-  (blockInfo(type)?.settings ?? [])
+/**
+ * Settings the server alone reads, by section: a locked link's code (#513),
+ * checked where the visitor can't see it. In the panel and for agents, as
+ * the app's own reads are, and never on the page.
+ */
+const SERVER_ONLY: Readonly<Record<string, readonly string[]>> = {
+  [LOCKED_LINK]: LOCKED_LINK_SECRETS,
+};
+
+/** A section's settings that never reach the page, by name. */
+const offThePage = (type: string): string[] => [
+  ...(blockInfo(type)?.settings ?? [])
     .filter(readByApp)
-    .map((field) => field.name);
+    .map((field) => field.name),
+  ...(SERVER_ONLY[type] ?? []),
+];
 
 /** Keeps the fields the panel can show, inside groups and lists too. */
-function editable(fields: readonly SettingField[]): SettingField[] {
+function editable(
+  fields: readonly SettingField[],
+  serverOnly: readonly string[] = []
+): SettingField[] {
+  const shownHere = (field: SettingField) =>
+    readByApp(field) || serverOnly.includes(field.name);
   return fields
     .filter(
       (field) =>
-        EDITABLE_TYPES.has(field.type) && (!field.forApp || readByApp(field))
+        EDITABLE_TYPES.has(field.type) && (!field.forApp || shownHere(field))
     )
     .map((field) => {
-      if (readByApp(field)) {
+      if (field.forApp) {
         const shown: SettingField = { ...field };
         delete shown.forApp;
         return shown;
@@ -483,13 +509,46 @@ const NOT_YET_WORDS: Readonly<
   'social-card': { tile: { '2x2': 'Large (latest posts coming soon)' } },
 };
 
+/**
+ * What the app asks of a section's settings beyond ui's registry: Events
+ * needs an event to show (ui lets an app fetch them instead), and a locked
+ * link needs its link, and what its kind of lock asks for (#513).
+ */
+const ASKED_HERE: Readonly<
+  Record<
+    string,
+    Readonly<Record<string, Pick<SettingField, 'required' | 'when' | 'help'>>>
+  >
+> = {
+  'event-list': { data: { required: true } },
+  [LOCKED_LINK]: {
+    href: {
+      required: true,
+      help: 'Where it leads. Behind a code, it stays off your page until the code is right.',
+    },
+    code: {
+      required: true,
+      when: { field: 'mode', is: ['code'] },
+      help: 'What visitors type to open the link. Capital letters don’t matter.',
+    },
+    minAge: { when: { field: 'mode', is: ['age'] } },
+    message: { when: { field: 'mode', is: ['warning'] } },
+  },
+};
+
 /** A block's fields without what isn't there yet, in honest words. */
 function forNow(type: string, fields: SettingField[]): SettingField[] {
   const left = NOT_YET[type] ?? [];
   const words = NOT_YET_WORDS[type] ?? {};
   const hides = EMPTY_HIDES[type] ?? {};
+  const asked = ASKED_HERE[type] ?? {};
   return fields
     .filter((field) => !left.includes(field.name))
+    .map((field) =>
+      asked[field.name]
+        ? ({ ...field, ...asked[field.name] } as SettingField)
+        : field
+    )
     .map((field) =>
       field.type === 'choice' && words[field.name]
         ? {
@@ -626,6 +685,9 @@ const LABELS: Record<EditorBlockType, string> = {
   'video-tile': 'Video tile',
   'audio-player': 'Audio player',
   'github-profile': 'GitHub profile',
+  'top-picks': 'Top picks',
+  'event-list': 'Events',
+  'locked-link': 'Locked link',
 };
 
 /**
@@ -652,7 +714,7 @@ export function blockPanel(type: string): BlockPanel | undefined {
                 ? CREATOR_SELLING_WORDS.section.name
                 : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
     kind: info.kind,
-    settings: forNow(type, editable(info.settings)).filter(
+    settings: forNow(type, editable(info.settings, SERVER_ONLY[type])).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
     ),
     look: LOOK_SETTINGS.filter((field) => LOOK_NAMES.includes(field.name)).map(
@@ -1201,10 +1263,17 @@ export function readyProps(type: string, props: unknown): ReadyBlock {
   const typed = readFields(panel.typed, value);
   const live = liveProps(type, value, shown.missing);
   const drawn = { ...shown.props };
-  for (const name of appReadSettings(type)) delete drawn[name];
+  for (const name of offThePage(type)) delete drawn[name];
+  const missing = [...shown.missing, ...live.missing];
+  // The link behind a code is the server's to give, once the code is right.
+  if (type === LOCKED_LINK && asksForCode(shown.props)) {
+    if (drawn.href !== undefined && !codeTarget(drawn))
+      missing.push(CODE_NEEDS_WEB_LINK);
+    delete drawn.href;
+  }
   return {
     props: { ...look.props, ...typed.props, ...drawn, ...live.props },
-    missing: [...shown.missing, ...live.missing],
+    missing,
   };
 }
 

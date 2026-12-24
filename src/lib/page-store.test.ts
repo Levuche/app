@@ -1,0 +1,323 @@
+// Several pages on one site (#22): adding, naming, moving, copying and
+// removing them, publishing, and discarding it all, against a local D1 with
+// the real migrations applied. Run with `npm test`.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import type { D1Database } from '@cloudflare/workers-types';
+import { getPlatformProxy } from 'wrangler';
+import { hasDraftChanges, siteStore } from './db.ts';
+import { draftSaveStore, PART } from './draft-saves.ts';
+import { movedPage, pageStore } from './page-store.ts';
+import { policyStore } from './policy-store.ts';
+import { MAX_PAGES, pageStart } from './site-pages.ts';
+import { starterBlocks } from './starter.ts';
+import { migratedD1 } from '../test/d1.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'levuche-pages-'));
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+let db: D1Database;
+
+before(async () => {
+  migratedD1(dir);
+  proxy = await getPlatformProxy<{ DB: D1Database }>({
+    persist: { path: join(dir, 'v3') },
+  });
+  db = proxy.env.DB;
+});
+
+after(async () => {
+  await proxy?.dispose();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+let made = 0;
+/** A site with its Home, published unless told not to. */
+async function site({ live = true } = {}) {
+  const name = `pages-${++made}`;
+  const workspaceId = `ws-${name}`;
+  const store = siteStore(db, { workspaceId });
+  const pages = pageStore(db, { workspaceId });
+  const created = await store.create(name, starterBlocks('Sam'));
+  assert.ok(created);
+  const siteId = created.id;
+  const [home] = await store.pages(siteId);
+  if (live) assert.equal(await store.publish(siteId, 'sam', null), 1);
+  await tick();
+  const add = async (title: string, path = title.toLowerCase()) => {
+    const added = await pages.add(
+      siteId,
+      { title, path },
+      pageStart('other', title)
+    );
+    assert.ok(added && typeof added === 'object', String(added));
+    return added.id;
+  };
+  /** "home shop(hidden) about(gone)", in menu order. */
+  const list = async () =>
+    (await store.pages(siteId))
+      .map(
+        (page) =>
+          `${page.path || 'home'}${page.hidden ? '(hidden)' : ''}${page.removed ? '(gone)' : ''}`
+      )
+      .join(' ');
+  return { workspaceId, store, pages, siteId, home, add, list };
+}
+
+const fields = (page: { title: string; path: string; hidden: boolean }) => ({
+  title: page.title,
+  path: page.path,
+  hidden: page.hidden,
+});
+
+test('a page is added after the others, hidden, with its sections', async () => {
+  const { store, siteId, add, list, pages } = await site();
+  const id = await add('Shop');
+  assert.equal(await list(), 'home shop(hidden)');
+  assert.deepEqual(
+    (await store.blocks(id)).map((block) => [block.type, block.props]),
+    [['section-heading', { title: 'Shop' }]]
+  );
+  const now = await store.get(siteId);
+  assert.ok(now && hasDraftChanges(now));
+  assert.equal(
+    await pages.add(siteId, { title: 'Shop', path: 'shop' }, []),
+    'taken'
+  );
+});
+
+test('a site holds MAX_PAGES pages and no more', async () => {
+  const { add, pages, siteId, store } = await site({ live: false });
+  for (let n = 1; n < MAX_PAGES; n++) await add(`Page${n}`);
+  assert.equal(
+    await pages.add(siteId, { title: 'More', path: 'more' }, []),
+    'full'
+  );
+  const [, second] = await store.pages(siteId);
+  assert.equal(await pages.copy(second.id), 'full');
+  // One that's removed makes room, and can't come back over the limit.
+  assert.equal(await pages.setRemoved(second.id, true), true);
+  await add('More');
+  assert.equal(await pages.setRemoved(second.id, false), 'full');
+});
+
+test('another workspace can’t see or change a page', async () => {
+  const mine = await site();
+  const id = await mine.add('Shop');
+  const theirs = pageStore(db, { workspaceId: 'ws-other' });
+  const page = { title: 'Theirs', path: 'theirs', hidden: false };
+  assert.equal(await theirs.add(mine.siteId, page, []), null);
+  assert.equal(
+    await theirs.save(id, page, { title: 'Shop', path: 'shop', hidden: true }),
+    false
+  );
+  assert.equal(await theirs.move(id, 1), false);
+  assert.equal(await theirs.copy(id), null);
+  assert.equal(await theirs.setRemoved(id, true), false);
+  assert.deepEqual(await theirs.live(mine.siteId), []);
+  assert.equal(await mine.list(), 'home shop(hidden)');
+});
+
+test('a page’s settings save only over what the screen showed', async () => {
+  const { workspaceId, pages, siteId, store, add, list } = await site();
+  const id = await add('Shop');
+  const seen = { title: 'Shop', path: 'shop', hidden: true };
+  const saves = draftSaveStore(db, { workspaceId });
+  const note = () => saves.stampIfChanged(siteId, PART.page(id), 'sam');
+  const store2 = { title: 'Store', path: 'store', hidden: false };
+  assert.equal(await pages.save(id, store2, seen, note()), true);
+  assert.equal(await list(), 'home store');
+  assert.equal((await saves.last(siteId, PART.page(id)))?.userId, 'sam');
+  // A second screen that still shows the old settings changes nothing.
+  assert.equal(await pages.save(id, seen, seen), 'changed');
+  await add('About');
+  assert.equal(
+    await pages.save(id, { ...store2, path: 'about' }, store2),
+    'taken'
+  );
+  // Home keeps its address and is always shown.
+  const [home] = await store.pages(siteId);
+  assert.equal(
+    await pages.save(
+      home.id,
+      { title: 'Start', path: 'start', hidden: true },
+      fields(home)
+    ),
+    true
+  );
+  assert.equal(await list(), 'home store about(hidden)');
+});
+
+test('a page can’t take a policy’s address', async () => {
+  const { workspaceId, siteId, pages } = await site();
+  await policyStore(db, { workspaceId }).create(siteId, 'privacy', {
+    title: 'Privacy',
+    description: '',
+    slug: 'privacy',
+    body: '## What we keep',
+  });
+  assert.ok((await pages.taken(siteId)).has('privacy'));
+});
+
+test('pages move among themselves and Home stays first', async () => {
+  const { pages, add, list, home } = await site();
+  await add('Shop');
+  await add('Classes');
+  const about = await add('About');
+  assert.equal(await pages.move(about, 0), true);
+  assert.equal(await list(), 'home about(hidden) shop(hidden) classes(hidden)');
+  assert.equal(await pages.move(about, 99), true);
+  assert.equal(await list(), 'home shop(hidden) classes(hidden) about(hidden)');
+  assert.equal(await pages.move(home.id, 2), false);
+  assert.equal(await pages.setRemoved(home.id, true), false);
+});
+
+test('a copy has its own sections, arrangement and address', async () => {
+  const { pages, store, add, list, siteId } = await site();
+  const shop = await add('Shop');
+  await add('About');
+  const [heading] = await store.blocks(shop);
+  await store.addBlock(shop, 'featured-pack', {
+    title: 'Guide',
+    sell: { itemId: 'item-1' },
+  });
+  await store.saveLayout(
+    shop,
+    'phone',
+    [{ i: heading.id, x: 0, y: 0, w: 10, h: 2 }],
+    null
+  );
+  const copied = await pages.copy(shop);
+  assert.ok(copied && typeof copied === 'object');
+  assert.equal(
+    await list(),
+    'home shop(hidden) shop-copy(hidden) about(hidden)'
+  );
+  const blocks = await store.blocks(copied.id);
+  assert.equal(blocks.length, 2);
+  assert.notEqual(blocks[0].id, heading.id);
+  // Nothing goes on sale by copying a page.
+  assert.deepEqual(blocks[1].props, { title: 'Guide' });
+  const draft = await store.draft(siteId);
+  const page = draft?.pages.find((one) => one.id === copied.id);
+  assert.deepEqual(page?.layouts, {
+    phone: [{ i: blocks[0].id, x: 0, y: 0, w: 10, h: 2 }],
+  });
+});
+
+test('a removed page goes with the next publish, and can come back until then', async () => {
+  const { pages, store, siteId, add, list } = await site();
+  const shop = await add('Shop');
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  assert.equal(await pages.setRemoved(shop, true), true);
+  assert.equal(await list(), 'home shop(hidden)(gone)');
+  assert.deepEqual(
+    (await store.draft(siteId))?.pages.map((page) => page.path),
+    ['']
+  );
+  // Its address is free to another page, and it takes another if it returns.
+  await add('Store', 'shop');
+  assert.equal(await pages.setRemoved(shop, false), true);
+  assert.equal(await list(), 'home shop-2(hidden) shop(hidden)');
+  assert.equal(await pages.setRemoved(shop, true), true);
+  await store.publish(siteId, 'sam', null);
+  assert.equal(await list(), 'home shop(hidden)');
+  assert.deepEqual(await store.blocks(shop), []);
+  const now = await store.get(siteId);
+  assert.ok(now);
+  assert.equal(hasDraftChanges(now), false);
+  assert.deepEqual(
+    (await pages.live(siteId)).map((page) => page.path),
+    ['', 'shop']
+  );
+});
+
+test('discarding puts the pages back as visitors see them, and that can be undone', async () => {
+  const { pages, store, siteId, add, list } = await site();
+  const shop = await add('Shop');
+  const about = await add('About');
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  const before = await store.draft(siteId);
+  assert.ok(before);
+
+  // One removed, one renamed over its address, one new, and a new order.
+  await pages.setRemoved(shop, true);
+  await pages.save(
+    about,
+    { title: 'Shop', path: 'shop', hidden: false },
+    { title: 'About', path: 'about', hidden: true }
+  );
+  const guide = await add('Guide', 'about');
+  await store.addBlock(guide, 'spacer', {});
+  await pages.move(guide, 1);
+  const changed = await store.draft(siteId);
+  assert.ok(changed);
+  const found = await store.sinceLive(siteId);
+  assert.deepEqual(
+    found?.changes.map((change) => change.key).sort(),
+    [`page:${about}`, `page:${guide}`, `page:${shop}`].sort()
+  );
+
+  const discarded = await store.discardDraft(siteId, 'sam');
+  assert.ok(discarded.ok);
+  assert.deepEqual(await store.draft(siteId), before);
+  const now = await store.get(siteId);
+  assert.ok(now);
+  assert.equal(hasDraftChanges(now), false);
+
+  assert.ok(await store.discarded(siteId));
+  assert.ok((await store.putBackDraft(siteId, 'sam')).ok);
+  assert.deepEqual(await store.draft(siteId), changed);
+});
+
+test('a page with a new address is found from its old ones', async () => {
+  const { pages, store, siteId, add } = await site();
+  const shop = await add('Shop');
+  const publish = () => store.publish(siteId, 'sam', null);
+  const goesTo = async (path: string) =>
+    movedPage(db, siteId, (await store.draft(siteId))!.pages, path);
+  await publish();
+  await pages.save(
+    shop,
+    { title: 'Shop', path: 'store', hidden: true },
+    { title: 'Shop', path: 'shop', hidden: true }
+  );
+  await publish();
+  assert.equal(await goesTo('shop'), 'store');
+  assert.equal(await goesTo('nothing'), null);
+  // An address another page takes is that page's from then on.
+  const other = await pages.add(
+    siteId,
+    { title: 'New shop', path: 'shop' },
+    []
+  );
+  assert.ok(other && typeof other === 'object');
+  await publish();
+  assert.equal(await goesTo('shop'), 'shop');
+  // A page taken off the site leads nowhere.
+  await pages.setRemoved(shop, true);
+  await publish();
+  assert.equal(await goesTo('store'), null);
+});
+
+test('discarding a page removed and already gone brings it back whole', async () => {
+  const { pages, store, siteId, add } = await site();
+  const shop = await add('Shop');
+  await store.publish(siteId, 'sam', null);
+  const live = await store.draft(siteId);
+  await tick();
+  await pages.setRemoved(shop, true);
+  // As after another version went live and was rolled back: no row at all.
+  await db.prepare('DELETE FROM pages WHERE id = ?1').bind(shop).run();
+  const done = await store.discardDraft(siteId, 'sam', undefined, [
+    `page:${shop}`,
+  ]);
+  assert.ok(done.ok);
+  assert.deepEqual(await store.draft(siteId), live);
+});

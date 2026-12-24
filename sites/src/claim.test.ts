@@ -6,7 +6,6 @@
 // stand-in Buildbase (fetch is swapped while each test runs). Every id,
 // name and email here is made up.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,26 +21,14 @@ import { starterBlocks } from '../../src/lib/starter.ts';
 import { forgetBuyReads } from './buy.ts';
 import type { RateLimit } from './forms.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
+import { migratedD1 } from '../../src/test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-claims-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let env: SitesEnv;
 
 before(async () => {
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      dir,
-    ],
-    { env: { ...process.env, CI: '1' }, stdio: 'pipe' }
-  );
+  migratedD1(dir);
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });

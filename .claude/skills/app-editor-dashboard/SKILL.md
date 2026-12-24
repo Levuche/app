@@ -1112,6 +1112,16 @@ the domain itself.
 
 ## Editor (`/sites/[workspaceId]/edit`)
 
+- **Several pages** (#22): `edit/page.tsx` picks the page (`?page=`, else the
+  `?block=` section's, else Home) and draws `PageStrip` above the editor when
+  the site has several or may add them (`sitePagesOn`, the deploy's
+  `SITE_PAGES`). `FreshEditor` is keyed by the page's id, so nothing of one
+  page stays in the next. The strip's changes are `edit/page-actions.ts`
+  (`siteAction('edit', …)` and `savePart` with `PART.page` or `PART.pages`),
+  then `router.refresh()`. With several pages the Publish sheet only sends
+  people to the publish screen: the sheet checks the page that's open, the
+  screen checks them all. A link into the editor for something that isn't a
+  section needs `?page=<id>`.
 - **Ask an AI agent** (user's ask, 17 Dec 2026): `edit/ask-agent.tsx` in
   the editor's bar, before Publish (`[data-ask-agent-open]`, an icon with a
   Tip under md, words from md up). A `side` Sheet (`#ask-agent`) of four
@@ -1669,13 +1679,19 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
     `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
     out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: the 11 that need fetched data (live data, ui `LiveProps`,
-    which the app doesn't fetch yet), Top picks (ui's `selling` group, so
-    Publish would run the selling checks on it). Discount code, Tile
+    Left locked: the 9 that need fetched data (live data, ui `LiveProps`,
+    which the app doesn't fetch yet, #253). Top picks, Events and Locked
+    link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
+    sells nothing, so `sellingSections` skips a section in that group that
+    `isEditorBlock` offers; Events' `data` is typed by the creator, and
+    `ASKED_HERE` (blocks.ts) makes it needed; a Locked link's `code` is in
+    the panel (`SERVER_ONLY`) but `readyProps` never gives it, nor the link
+    behind it, to a page (docs/SITES.md "Locked links"). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `repo-card` as the still-paid section.
+    with `hidden`. Gates fixtures use `repo-card` as the still-paid section, and e2e
+    uses Reviews (`review-summary`).
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
     GitHub profile is the first live-data section the app reads itself

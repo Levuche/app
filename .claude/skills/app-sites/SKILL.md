@@ -11,23 +11,24 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 
 ## Files
 
-| File                                  | Role                                                                                                                                                           |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                                   |
-| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                                              |
-| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                                                 |
-| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                                                 |
-| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                                              |
-| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts`, `mapPlaces` (`structured-data.test.ts`); Map card hours in `opening-hours.ts` (#1000) |
-| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                                        |
-| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`)                    |
-| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                                        |
-| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`                                |
-| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                                   |
-| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                                                 |
-| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                                   |
-| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                                      |
-| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                                              |
+| File                                  | Role                                                                                                                                                                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sites/src/worker.ts`                 | `fetch` → `serve(...)`; on throw logs and returns `failed()`                                                                                                                                                                                                                         |
+| `serve.ts`                            | routing, state lookup, cache, headers; no React (`serve.test.ts`)                                                                                                                                                                                                                    |
+| `locate.ts`                           | host/path → `{ handle, path, base }`; `isApex`                                                                                                                                                                                                                                       |
+| `render.tsx`                          | `renderToStaticMarkup` of `CreatorPage` + intro and missing pages; inlines CSS                                                                                                                                                                                                       |
+| `visitor.ts`                          | security headers, `finish()`, in-app browser detection, robots, sitemap; `pictureOrigins` (`first-paint.test.ts`)                                                                                                                                                                    |
+| `structured-data.ts`                  | JSON-LD in a live page's head (#321): `creatorJsonLd`, `socialAccounts`, `mapPlaces` (`structured-data.test.ts`); Map card hours in `opening-hours.ts` (#1000)                                                                                                                       |
+| `stats.ts`                            | page view and click points for Analytics Engine (`PAGE_STATS`); `deviceClass`, `referrerHost`, `record`                                                                                                                                                                              |
+| `ad-tags.ts`                          | Levuche's own pages only (`AD_TAGS_SITES`): an ad's utm\_ tags and click id ride on to links to levuche.com and the app (`ad-tags.test.ts`)                                                                                                                                          |
+| `buy.ts`                              | `/buy/<section id>` (#190): `serveBuy`, `versionSales`; the pure checks are in `src/lib/selling/buy.ts`                                                                                                                                                                              |
+| `order.ts`                            | `/order`, `/order/file` and levuche.page/order (#191): `serveOrder`, `serveApexOrder`; pure reads in `src/lib/selling/order.ts`                                                                                                                                                      |
+| `affiliate-page.ts`                   | `/affiliates` and `/affiliates/terms` (app#1018): `servePrograms`, `serveFanTerms`; pure reads and the switch in `src/lib/selling/affiliate-page.ts`. `render.tsx` may not import a path with "selling" in it (`selling-copy.test.ts`), so its words come through `program-view.tsx` |
+| `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                                                                                                                                                         |
+| `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                                                                                                                                                                       |
+| `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                                                                                                                                                         |
+| `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                                                                                                                                                            |
+| `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                                                                                                                                                                    |
 
 ## Request → page
 
@@ -45,6 +46,9 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
    an hour per site give 429; a cross-site send 403. With a next link the
    sent page goes on by `<meta http-equiv="refresh">`, since CSP
    `form-action 'self'` holds a redirect elsewhere.
+   A POST with `?unlock=<block id>` is a locked link's code (#513,
+   `sites/src/unlock.ts`, docs/SITES.md "Locked links"): same guards, the
+   same `next` refresh, and the code and its link never drawn.
    No email but no error either (`emailed_at` empty, nothing in the tail)
    means the key is missing, isn't `<orgId>:<secret>`, or its API role
    can't read `users`: the member list then has no emails. To check, send
@@ -791,7 +795,9 @@ true` writes the live version over in place, showing each copy
   `null` and `refuseCrossSiteFormPost` refuses it; the page itself is an
   `<iframe sandbox>` (`SHOWCASE_FRAME` in showcase-view.tsx) of the same
   address with `?frame=1`, which sends the page alone, sandboxed, with
-  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. The site's
+  other pages are the same address with `&page=<path>` too, which the menu
+  inside the frame links (#6).
   `privatePageHeaderRules({ policy, enforced })` writes them: Next.js keeps
   only the last header of a name, so where the app's CSP is enforced the
   sandbox is added to it, never sent beside it. Build files send
@@ -869,6 +875,23 @@ the page colour, as on Night, #285), both in `src/lib/design.ts`.
 isn't enough, because `@levuche/kit`'s theme gives a root without
 `data-lv` Levuche's light colours and `color-scheme: light`. Intro and
 missing pages are Levuche's own: English and light.
+
+## The menu between pages (#6)
+
+- `siteMenu(pages, { base, at, handle })` (`src/lib/site-menu.ts`) answers
+  what the menu says, or null when only Home shows, so a one-page site's
+  HTML doesn't change. Pass it to `CreatorPage` or `PolicyView` as `menu`,
+  with the `base` that page is served at: a typed "/shop" breaks on the dev
+  host and in previews.
+- `SiteMenu` is the bar and `SiteMenuSheet` the list under More, which comes
+  after the page so its h2 isn't above the page's h1. Its presses aren't
+  pinged: the page they open is a view with the channel `internal`.
+- The bar is fixed at the bottom of a phone, so whatever else sits there
+  moves up while there is a menu: the badge and Back to top in
+  `CreatorPage`, the "Preview only" mark in `render.tsx`. A new thing fixed
+  at the bottom has to as well.
+- A page beside Home with no profile gets its name as a hidden h1
+  (`untitled`, CreatorPage's `title`).
 
 ## Drawing creator pages (shared by editor, overview, draft, live)
 

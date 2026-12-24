@@ -29,7 +29,7 @@ import {
   verifyWebhookSignature,
 } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
-import { NO_BADGE_FEATURE, SITE_FEATURE } from './billing.ts';
+import { NO_BADGE_FEATURE, PAGES_FEATURE, SITE_FEATURE } from './billing.ts';
 import { lapseDomain } from './domain-store.ts';
 import { DOMAIN_FEATURE } from './domains.ts';
 import {
@@ -265,10 +265,12 @@ export function readEvent(parsed: unknown): BillingEvent | null {
 export function featureOf(
   offer: Pick<CatalogAddOn, 'items'> | undefined
 ): string | null {
-  const item = offer?.items.find(
-    (one) => one.itemKind === 'feature' && isAddOnFeature(one.itemSlug)
-  );
-  return item?.itemSlug ?? null;
+  const sold = (offer?.items ?? [])
+    .filter((one) => one.itemKind === 'feature' && isAddOnFeature(one.itemSlug))
+    .map((one) => one.itemSlug);
+  // A site sold with several pages (#6) is about the page first: without it
+  // nothing may be live.
+  return sold.includes(SITE_FEATURE) ? SITE_FEATURE : (sold[0] ?? null);
 }
 
 /**
@@ -281,8 +283,11 @@ async function featureFor(
   event: BillingEvent,
   catalog: WebhookInput['catalog']
 ): Promise<string | null | undefined> {
-  if (event.itemSlug && isAddOnFeature(event.itemSlug)) return event.itemSlug;
-  if (!event.offerSlug && !event.offerId) return null;
+  const named =
+    event.itemSlug && isAddOnFeature(event.itemSlug) ? event.itemSlug : null;
+  // `pages` may come with the page itself in one add-on: ask which it was.
+  if (named && named !== PAGES_FEATURE) return named;
+  if (!event.offerSlug && !event.offerId) return named;
   const offers = await catalog();
   if (!offers) return undefined;
   return featureOf(
@@ -365,6 +370,10 @@ async function decide(
     return event.name === 'addon.revoked'
       ? { feature, site, takeDown: false, outcome: 'domain-lapsed' }
       : { feature, site, takeDown: false, outcome: 'logged' };
+  // Several pages alone (#6): what's live stays, and the next publish asks
+  // to buy them again, as a pack's sections do.
+  if (feature === PAGES_FEATURE)
+    return { feature, site, takeDown: false, outcome: 'logged' };
   if (feature !== SITE_FEATURE)
     return { feature, site, takeDown: false, outcome: 'unmatched' };
   if (site.status === 'live')

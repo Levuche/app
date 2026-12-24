@@ -4,10 +4,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { IAddOnOffer } from '@buildbase/sdk';
 import {
+  addOnOffer,
   buyStep,
   checkoutRefusal,
   formatPrice,
+  hasPages,
   isPaid,
+  mustBuyFor,
+  PAGES_FEATURE,
   priceValue,
   priceWords,
   refusalTag,
@@ -57,6 +61,57 @@ test('the site add-on is found by what it grants, preferring one on sale', () =>
       }),
     ]),
     null
+  );
+});
+
+const granting = (slug: string, price: number, ...features: string[]) =>
+  offer({
+    slug,
+    price: { currency: 'usd', amount: price },
+    items: features.map((itemSlug) => ({
+      itemSlug,
+      itemKind: 'feature' as const,
+      quantityPerUnit: 1,
+    })),
+  });
+const ONE = granting('one', 900, 'site');
+const SEVERAL = granting('several', 2900, 'site', 'pages');
+const MORE = granting('more', 2000, 'pages');
+
+test('one page’s button never sells several, whatever the order (#6)', () => {
+  assert.equal(siteOffer([SEVERAL, ONE])?.slug, 'one');
+  assert.equal(siteOffer([ONE, SEVERAL])?.slug, 'one');
+  // With only the add-on for several on sale, one page isn't.
+  assert.equal(siteOffer([SEVERAL]), null);
+});
+
+test('several pages are bought with the site, or beside it once it’s bought', () => {
+  const pages = (offers: IAddOnOffer[], paid: boolean) =>
+    addOnOffer(offers, PAGES_FEATURE, { paid })?.slug ?? null;
+  assert.equal(pages([ONE, MORE, SEVERAL], false), 'several');
+  // More pages alone would leave a new site unable to go live.
+  assert.equal(pages([ONE, MORE], false), null);
+  assert.equal(pages([ONE, SEVERAL, MORE], true), 'more');
+  // With no add-on of its own, a bought page takes the one for several.
+  assert.equal(pages([ONE, SEVERAL], true), 'several');
+});
+
+test('what a site has to buy follows how many pages it goes live with', () => {
+  const none = { paid: false, pagesOwned: false };
+  const page = { paid: true, pagesOwned: false };
+  const both = { paid: true, pagesOwned: true };
+  assert.deepEqual(
+    [none, page, both].map((has) => mustBuyFor(has, 1)),
+    ['site', null, null]
+  );
+  assert.deepEqual(
+    [none, page, both].map((has) => mustBuyFor(has, 2)),
+    ['pages', 'pages', null]
+  );
+  assert.equal(hasPages({}), false);
+  assert.equal(
+    hasPages({ entitlement: { features: { pages: true } } as never }),
+    true
   );
 });
 

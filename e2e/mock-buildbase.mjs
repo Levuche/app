@@ -245,6 +245,21 @@ const OFFER = {
   maxPerSubject: 1,
   price: { currency: 'usd', amount: 900 },
 };
+// A site with several pages (#6): one add-on that grants both features, for
+// a page not bought yet and, here, for one that is.
+const PAGES_OFFER = {
+  id: 'offer-pages',
+  slug: 'levuche-pages',
+  name: 'Levuche site with several pages',
+  shape: 'lifetime',
+  items: ['site', 'pages'].map((itemSlug) => ({
+    itemSlug,
+    itemKind: 'feature',
+    quantityPerUnit: 1,
+  })),
+  maxPerSubject: 1,
+  price: { currency: 'usd', amount: 2900 },
+};
 // The paid packs' add-ons (pack-growth and so on), each switching its
 // pack-<name> feature on. The amount is a made-up test amount, not a price.
 const PACK_OFFERS = ['growth', 'media', 'feeds', 'developer'].map((pack) => ({
@@ -283,15 +298,24 @@ const DOMAIN_OFFER = {
   maxPerSubject: 2,
   price: { currency: 'usd', amount: 1200 },
 };
-const ALL_OFFERS = [OFFER, ...PACK_OFFERS, DOMAIN_OFFER, NO_BADGE_OFFER];
-const featureOf = (offer) => offer.items[0].itemSlug;
+const ALL_OFFERS = [
+  OFFER,
+  PAGES_OFFER,
+  ...PACK_OFFERS,
+  DOMAIN_OFFER,
+  NO_BADGE_OFFER,
+];
+/** What tells an offer apart: the last feature it grants. */
+const featureOf = (offer) => offer.items.at(-1).itemSlug;
 const isPaid = (id, feature = 'site') =>
   workspaces.get(id)?.workspace.entitlement.features[feature] === true;
 /** Workspace id -> the end of each domain year it holds, oldest first. */
 const domainYears = new Map();
 const DAY = 86_400_000;
 function pay(id, feature = 'site') {
-  workspaces.get(id).workspace.entitlement.features[feature] = true;
+  const { features } = workspaces.get(id).workspace.entitlement;
+  features[feature] = true;
+  if (feature === 'pages') features.site = true;
   if (YEARLY.has(feature)) {
     // A second year starts when the first ends.
     const key = `${feature}:${id}`;

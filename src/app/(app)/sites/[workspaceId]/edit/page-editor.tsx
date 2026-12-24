@@ -271,6 +271,11 @@ export type Publishing = {
    */
   byAgents: boolean;
   /**
+   * Whether the site has more pages than this one (#22): then it's
+   * published from the publish screen, which checks and lists them all.
+   */
+  severalPages?: boolean;
+  /**
    * Who else changed the draft in the last few minutes, as a note, or null
    * (#437). Publishing isn't blocked by it.
    */
@@ -310,6 +315,7 @@ const UNDO_REMOVE_MS = 10000;
 export function PageEditor({
   workspaceId,
   pageId,
+  pageQuery,
   frame: initialFrame,
   initialDesign,
   initialBlocks,
@@ -335,6 +341,8 @@ export function PageEditor({
 }: {
   workspaceId: string;
   pageId: string;
+  /** The page's id for the address (`?page=`); none on Home. */
+  pageQuery?: string;
   frame: PageFrame;
   /** The page's saved design (#3): its look, colours and font. */
   initialDesign: PageDesign;
@@ -1806,7 +1814,7 @@ export function PageEditor({
           {/* The draft as visitors would see it, in a new tab: never a
               payment step. Whoever may publish may open it. */}
           {readOnly || !canPublish || publishing.showcase ? null : (
-            <PreviewButton workspaceId={workspaceId} />
+            <PreviewButton workspaceId={workspaceId} pageId={pageQuery} />
           )}
           {readOnly || !canPublish ? null : (
             <button
@@ -1869,6 +1877,9 @@ export function PageEditor({
             data-editor-tabs
             className="bg-lv-surface-2 rounded-app-md grid grid-cols-3 gap-0.5 p-0.5 lg:grid-cols-2"
           >
+            {pageQuery ? (
+              <input type="hidden" name="page" value={pageQuery} />
+            ) : null}
             {(
               [
                 ['sections', 'Sections'],
@@ -2588,6 +2599,20 @@ export function PageEditor({
                   className={buttonClasses('outline', 'self-start')}
                 >
                   Open Showcases
+                </Link>
+              </div>
+            ) : publishing.severalPages ? (
+              <div className="flex flex-col gap-3" data-several-pages>
+                <p className="m-0">
+                  {changes
+                    ? 'All your pages go live together. Look over what changed on each before you publish.'
+                    : 'Nothing has changed since you last published. Your site is up to date.'}
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/publish`}
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  {changes ? 'Look over and publish' : 'See your live site'}
                 </Link>
               </div>
             ) : sellingCheck.state === 'cant-check' ? (

@@ -6,6 +6,7 @@
 @import '@levuche/ui/tokens.css';
 @source '../../node_modules/@levuche/ui/src';
 @source '../../src/components/creator-page.tsx';
+@source '../../src/components/site-menu.tsx';
 @source '../../src/components/page-blocks.tsx';
 @source '../../src/lib/link-icons.ts';
 @source '../../src/components/back-to-top.tsx';
@@ -13,6 +14,7 @@
 @source '../../src/components/page-badge.tsx';
 @source '../../src/components/levuche-logo.tsx';
 @source '../../src/components/policy-view.tsx';
+@source '../../src/components/program-view.tsx';
 @source '../../src/components/buy-view.tsx';
 @source '../../src/components/order-view.tsx';
 @source '../../src/components/seller-contact-lines.tsx';

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Skeleton } from '@/components/app-ui/loading';
 import { buttonClasses } from '@/lib/button';
+import { visitsOf } from '@/lib/page-stats';
 import { siteStats } from '@/lib/page-stats-env';
 import { channelName, clickRate, STATS_WORDS } from '@/lib/stats-words';
 
@@ -96,7 +97,8 @@ export async function StatsSummary({
         })),
       ].sort((a, b) => b.count - a.count)[0]
     : undefined;
-  const topChannel = report?.channels[0];
+  // Where visits came from, not moves between the site's own pages (#22).
+  const topChannel = report?.channels.find((one) => one.value !== 'internal');
   return (
     <Card workspaceId={workspaceId} className={className}>
       {!report ? (
@@ -111,9 +113,11 @@ export async function StatsSummary({
         <>
           <dl className="m-0 grid grid-cols-3 gap-3">
             <div data-stat="views" className="flex flex-col">
-              <dt className="text-lv-text-2 text-app-label">Views</dt>
+              <dt className="text-lv-text-2 text-app-label">
+                {report.inner.now ? 'Visits' : 'Views'}
+              </dt>
               <dd className="text-app-metric m-0 tabular-nums">
-                {n(report.totals.views)}
+                {n(visitsOf(report).now)}
               </dd>
             </div>
             <div data-stat="clicks" className="flex flex-col">
@@ -123,7 +127,7 @@ export async function StatsSummary({
             <div data-stat="rate" className="flex flex-col">
               <dt className="text-lv-text-2 text-app-label">Click rate</dt>
               <dd className="text-app-metric m-0 tabular-nums">
-                {clickRate(clicks, report.totals.views)}
+                {clickRate(clicks, visitsOf(report).now)}
               </dd>
             </div>
           </dl>

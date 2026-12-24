@@ -38,6 +38,7 @@ import {
   refCode,
   type ShareCard,
 } from '../../src/lib/sharing.ts';
+import { movedPage } from '../../src/lib/page-store.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
 import { shortLinkName, shortLinkTarget } from '../../src/lib/short-links.ts';
 import {
@@ -85,6 +86,7 @@ import type { ShownService } from './service-order.ts';
 import {
   formBlockId,
   SENT_QUERY,
+  UNLOCK_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
@@ -100,6 +102,18 @@ import {
   versionSales,
 } from './buy.ts';
 import { carryRef, visitRef } from './owner-affiliates.ts';
+import {
+  type FanTerms,
+  programsShown,
+  serveFanTerms,
+  servePrograms,
+} from './affiliate-page.ts';
+import {
+  PROGRAM_PATH,
+  PROGRAM_TERMS_PATH,
+  type PublicProgram,
+} from '../../src/lib/selling/affiliate-page.ts';
+import { joinProgramPath } from '../../src/lib/selling/owner-affiliates.ts';
 
 export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
   DB: D1Database;
@@ -264,6 +278,8 @@ export interface Renderer {
      * `ref=` by the badge and "Made with Levuche"; none when left out.
      */
     affiliate?: string | null;
+    /** Where the page's own affiliate program is, for the footer (#1018). */
+    program?: string | null;
     /** A preview link's page (preview.ts): its "Preview only" badge. */
     preview?: PreviewBadge;
   }): string | Promise<string>;
@@ -284,8 +300,36 @@ export interface Renderer {
     badge?: boolean;
     /** The page owner's affiliate code, as for `page`. */
     affiliate?: string | null;
+    /** As for `page`. */
+    program?: string | null;
     /** A preview link's page, as for `page`. */
     preview?: PreviewBadge;
+  }): string | Promise<string>;
+  /**
+   * The page's own affiliate programs at `/affiliates`, or with `terms`
+   * the fans' terms at `/affiliates/terms` (app#1018).
+   */
+  program(input: {
+    site: Located;
+    snapshot: SiteSnapshot;
+    inApp: InApp;
+    app: string;
+    website: string;
+    noindex: boolean;
+    sharePicture: string | null;
+    policies: ShownPolicy[];
+    look?: PageLook;
+    badge?: boolean;
+    affiliate?: string | null;
+    /** The page's own address for its program. */
+    program: string;
+    /** Null when Buildbase couldn't be asked. */
+    programs: PublicProgram[] | null;
+    /** Where a program is joined, in the app. */
+    joinHref: (programId: string) => string;
+    /** The terms' address; null on a dev deploy that skips them. */
+    termsHref: string | null;
+    terms?: FanTerms;
   }): string | Promise<string>;
   /**
    * The checkout summary at `/buy/<section id>` (#190): drawn for one
@@ -413,6 +457,8 @@ type SiteState =
        * "Made with Levuche" carry it as `ref=`. Null for none.
        */
       badgeRef: string | null;
+      /** The page's owner has an affiliate program open (app#1018). */
+      hasProgram: boolean;
       /** Its own domain, when it's ready and its year is paid (#593). */
       domain: string | null;
       /**
@@ -452,6 +498,8 @@ export async function findSite(
          s.status, s.live_version AS liveVersion,
          s.hide_from_search AS hideFromSearch, s.show_badge AS showBadge,
          s.badge_ref AS badgeRef,
+         EXISTS (SELECT 1 FROM owner_programs p
+          WHERE p.site_id = s.id AND p.is_open = 1) AS hasProgram,
          (s.showcase_for IS NOT NULL AND s.showcase_permanent = 1
           AND s.showcase_removed_at IS NULL) AS example,
          s.draft_changed_at || '_' || s.updated_at AS draftAt,
@@ -477,6 +525,7 @@ export async function findSite(
       hideFromSearch: 0 | 1 | null;
       showBadge: 0 | 1 | null;
       badgeRef: string | null;
+      hasProgram: 0 | 1;
       domain: string | null;
       example: 0 | 1 | null;
       draftAt: string | null;
@@ -507,6 +556,7 @@ export async function findSite(
     showBadge: row.showBadge !== 0,
     // Only a code's own shape: the page's own row, so never per visitor.
     badgeRef: row.badgeRef ? refCode(row.badgeRef) : null,
+    hasProgram: row.hasProgram === 1,
     domain: row.domain ?? null,
     example: row.example === 1,
     draftAt: row.draftAt ?? '',
@@ -861,7 +911,11 @@ export async function serve(
   // the only other POST a site takes.
   if (request.method === 'POST' && isPingAddress(request.url))
     return countPing(request, env, render, own, cache);
-  const post = request.method === 'POST' && formBlockId(url) !== null;
+  // Or a locked link's code (#513).
+  const unlockId = formBlockId(url, UNLOCK_QUERY);
+  const post =
+    request.method === 'POST' &&
+    (formBlockId(url) !== null || unlockId !== null);
   // The buy page's press (#190), at /buy/<section id>.
   const buyPost =
     request.method === 'POST' && !post && /\/buy\/[^/]+$/.test(url.pathname);
@@ -1216,16 +1270,15 @@ export async function serve(
 
   if (!live) {
     if (state.kind !== 'site') return missing(state.kind);
-    // A permanent showcase shows its draft's home page as an example.
+    // A permanent showcase shows its draft's pages as an example.
     if (state.example && state.status === 'unpublished') {
-      if (site.path !== '') return missing('no-page');
       // Drawn once per data centre and browser kind for each state of the
       // draft, then kept there as a live page's version is. The site's row
       // is read on every visit first, so a showcase that was removed or
       // isn't permanent any more never gets here, kept copy or not.
       // Browsers still keep nothing.
       const key = new Request(
-        `https://cache.levuche.invalid/${site.handle}/example/?b=${inApp ?? 'web'}&draft=${encodeURIComponent(state.draftAt)}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
+        `https://cache.levuche.invalid/${site.handle}/example/${encodeURIComponent(site.path)}?b=${inApp ?? 'web'}&draft=${encodeURIComponent(state.draftAt)}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}`
       );
       const kept = await cache?.match(key);
       const html = kept
@@ -1236,7 +1289,7 @@ export async function serve(
             app,
             website,
           });
-      if (!html) return missing('not-live');
+      if (!html) return missing(site.path ? 'no-page' : 'not-live');
       if (cache && !kept)
         later(
           cache
@@ -1277,6 +1330,11 @@ export async function serve(
   const hidden = live.hideFromSearch;
   const badge = live.showBadge;
   const affiliate = live.badgeRef;
+  // The page's own affiliate program (app#1018), linked from its footer.
+  const program =
+    live.hasProgram && programsShown(env)
+      ? `${site.base}/${PROGRAM_PATH}`
+      : null;
   // A person's GET is counted (#167): not HEAD, the robots that read a link
   // before anyone opens it, prefetches or scripts (#456). A visitor who
   // sent Global Privacy Control or Do Not Track writes no point at all (D5).
@@ -1400,19 +1458,33 @@ export async function serve(
     if (!snapshot) return missing('no-page');
     // Loaded only for a send: it reads @levuche/ui's checks, which a page
     // view never needs.
-    const { receiveForm } = await import('./forms.ts');
-    const outcome = await receiveForm({
-      request,
-      url,
-      env,
-      site,
-      siteId: live.siteId,
-      version,
-      snapshot,
-      blockId: formBlockId(url)!,
-      appUrl: app,
-      later,
-    });
+    const formId = formBlockId(url);
+    const outcome = formId
+      ? await (
+          await import('./forms.ts')
+        ).receiveForm({
+          request,
+          url,
+          env,
+          site,
+          siteId: live.siteId,
+          version,
+          snapshot,
+          blockId: formId,
+          appUrl: app,
+          later,
+        })
+      : await (
+          await import('./unlock.ts')
+        ).receiveUnlock({
+          request,
+          url,
+          env,
+          site,
+          siteId: live.siteId,
+          snapshot,
+          blockId: unlockId!,
+        });
     if (outcome.kind === 'refused')
       return new Response(null, {
         status: outcome.status,
@@ -1460,6 +1532,7 @@ export async function serve(
           states: nowStates,
           sales: forSale(pinnedSales, site),
           affiliate: live.badgeRef,
+          program,
         }),
         app,
         env.DB
@@ -1656,6 +1729,63 @@ export async function serve(
   // the code on this site's own links, up to the buy page.
   const ref = visitRef(env, url);
   const forVisitor = carried !== null || ref !== null;
+  // Its page and terms: what the program says now, so never kept as a
+  // version's copy. A creator's own page or policy at the address wins.
+  if (
+    program &&
+    (site.path === PROGRAM_PATH || site.path === PROGRAM_TERMS_PATH)
+  ) {
+    const [snapshot, policies] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    const own =
+      snapshot?.pages.some((one) => one.path === site.path) ||
+      policies.some((one) => one.slug === site.path);
+    if (snapshot && !own) {
+      const onTerms = site.path === PROGRAM_TERMS_PATH;
+      const terms = onTerms ? await serveFanTerms(env) : null;
+      const outcome = onTerms ? null : await servePrograms(env, live.siteId);
+      if (onTerms ? !terms : outcome?.kind !== 'programs')
+        return missing('no-page');
+      const programs = outcome?.kind === 'programs' ? outcome.programs : null;
+      const busy = onTerms ? terms === 'busy' : programs === null;
+      const picture = await sitePicture(snapshot, site);
+      const html = await render.program({
+        site,
+        snapshot,
+        inApp,
+        app,
+        website,
+        noindex: hidden || busy,
+        sharePicture: picture
+          ? `${site.base}/${sharePicturePath(picture.hash, picture.card)}`
+          : null,
+        policies,
+        look: await pageLook(snapshot, site),
+        badge,
+        affiliate,
+        program,
+        programs,
+        joinHref: (id) => `${app}${joinProgramPath(id)}`,
+        termsHref:
+          outcome?.kind === 'programs' && outcome.terms
+            ? `${site.base}/${PROGRAM_TERMS_PATH}`
+            : null,
+        terms: terms && terms !== 'busy' ? terms : undefined,
+      });
+      return answer(
+        ref ? carryRef(html, ref, site.base) : html,
+        busy ? 503 : 200,
+        headers(env, 'text/html; charset=utf-8', {
+          ...NO_CACHE,
+          Vary: 'User-Agent',
+          ...(hidden || busy ? { 'X-Robots-Tag': 'noindex' } : {}),
+          ...(busy ? { 'Retry-After': '60' } : {}),
+        })
+      );
+    }
+  }
   const carry = (body: string) => {
     const tagged = carried
       ? carryAdTags(body, {
@@ -1667,7 +1797,7 @@ export async function serve(
     return ref ? carryRef(tagged, ref, site.base) : tagged;
   };
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${program ? '-ap' : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': forVisitor
       ? 'private, no-store'
@@ -1691,7 +1821,15 @@ export async function serve(
     return answer(
       sitemapXml(
         site.base,
-        [...(snapshot?.pages ?? []), ...policyPages],
+        [
+          ...(snapshot?.pages ?? []),
+          ...policyPages,
+          ...(program &&
+          !policies.some((one) => one.slug === PROGRAM_PATH) &&
+          !snapshot?.pages.some((one) => one.path === PROGRAM_PATH)
+            ? [{ path: PROGRAM_PATH, hidden: false }]
+            : []),
+        ],
         live.publishedAt ?? ''
       ),
       200,
@@ -1722,7 +1860,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${program ? '&ap=1' : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -1741,6 +1879,7 @@ export async function serve(
     hidden,
     badge,
     affiliate,
+    program,
     pings: !noPings,
     sentForm,
     states: keptStates,
@@ -1827,6 +1966,8 @@ async function draw(
     badge: boolean;
     /** The page owner's affiliate code, for the badge and "Made with Levuche". */
     affiliate?: string | null;
+    /** Where the page's own affiliate program is, for the footer. */
+    program?: string | null;
     pings: boolean;
     /** The form section just sent (C7): its thank-you is drawn. */
     sentForm?: string | null;
@@ -1851,9 +1992,11 @@ async function draw(
     ? undefined
     : policies.find((one) => site.path && one.slug === site.path);
   if (!page && !policy) {
-    // A policy whose address changed keeps its old one, sending visitors on.
+    // A page or policy whose address changed keeps its old one, sending
+    // visitors on.
     const moved = site.path
-      ? await movedPolicy(env.DB, siteId, version, site.path)
+      ? ((await movedPage(env.DB, siteId, snapshot.pages, site.path)) ??
+        (await movedPolicy(env.DB, siteId, version, site.path)))
       : null;
     return moved ? { moved } : null;
   }
@@ -1876,6 +2019,7 @@ async function draw(
     look,
     badge: how.badge,
     affiliate: how.affiliate ?? null,
+    program: how.program ?? null,
   };
   const sentForm = how.sentForm ?? null;
   const drawn = page
@@ -2008,7 +2152,7 @@ async function drawPreview(
 }
 
 /**
- * A permanent showcase's draft home page (owner, 9 Dec 2026): an example
+ * A page of a permanent showcase's draft (owner, 9 Dec 2026): an example
  * the Levuche team keeps, shown at its own address with the "Example page"
  * badge in place of "Get your own page", never indexed, counted or
  * pinged. The sections a showcase leaves out stay out (forms, Save contact,
@@ -2023,13 +2167,16 @@ async function drawExample(
 ): Promise<string | null> {
   const { readDraft } = await import('../../src/lib/db.ts');
   const draft = await readDraft(env.DB, siteId);
-  const home = draft?.pages.find((one) => one.path === '');
-  if (!draft || !home) return null;
-  const page = {
-    ...home,
-    blocks: home.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+  if (!draft) return null;
+  const snapshot = {
+    ...draft,
+    pages: draft.pages.map((one) => ({
+      ...one,
+      blocks: one.blocks.filter((block) => !leftOutOfShowcase(block.type)),
+    })),
   };
-  const snapshot = { ...draft, pages: [page] };
+  const page = snapshot.pages.find((one) => one.path === site.path);
+  if (!page) return null;
   const [picture, look] = await Promise.all([
     sitePicture(snapshot, site, page),
     pageLook(snapshot, site),

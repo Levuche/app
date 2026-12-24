@@ -8,8 +8,9 @@ import { McpToolError } from '@buildbase/sdk/mcp';
 import {
   addOnOffer,
   checkoutRefusal,
+  mustBuyFor,
+  PAGES_FEATURE,
   priceWords,
-  siteOffer,
   whyNotForSale,
 } from '../billing.ts';
 import { siteAddress } from '../handle.ts';
@@ -40,8 +41,11 @@ const backTo = (workspaceId: string, outcome: string) =>
 /** The page, checked for buying, with the add-on that sells it. */
 async function buyable(actor: Actor, env: ActionEnv, siteId: unknown) {
   const access = await actorSite(actor, env.db, siteId, { allow: 'buy' });
-  const { site } = access;
-  if (access.paid)
+  const { site, store } = access;
+  // One page, or several with it (#6): what its draft needs to go live.
+  const pages = (await store.pages(site.id)).filter((one) => !one.removed);
+  const feature = mustBuyFor(access, pages.length);
+  if (!feature)
     throw new McpToolError('This page has already been bought.', {
       code: 'nothing_to_change',
     });
@@ -51,13 +55,19 @@ async function buyable(actor: Actor, env: ActionEnv, siteId: unknown) {
     });
   let offer;
   try {
-    offer = siteOffer((await actor.addOns.list(site.workspaceId)).offers ?? []);
+    offer = addOnOffer(
+      (await actor.addOns.list(site.workspaceId)).offers ?? [],
+      feature,
+      access
+    );
   } catch {
     offer = null;
   }
   if (!offer?.purchasable)
-    throw new McpToolError(whyNotForSale(offer), { code: 'not_now' });
-  return { site, offer };
+    throw new McpToolError(whyNotForSale(offer, feature), {
+      code: 'not_now',
+    });
+  return { site, offer, feature, pages: pages.length };
 }
 
 export const buySite: HeldAction = {
@@ -70,13 +80,18 @@ export const buySite: HeldAction = {
   required: ['site_id'],
   destructive: false,
   async prepare(actor, env, input) {
-    const { site, offer } = await buyable(actor, env, input.site_id);
+    const { site, offer, feature, pages } = await buyable(
+      actor,
+      env,
+      input.site_id
+    );
     const price = priceWords(offer);
+    const what = feature === PAGES_FEATURE ? ` with its ${pages} pages` : '';
     return {
       workspaceId: site.workspaceId,
       args: { site_id: site.workspaceId },
-      summary: `Buy ${address(site.handle)} so it can go live${price ? `: ${price}` : ''}. You pay on the checkout page; nothing is charged until you do.`,
-      basis: { paid: false, price, handle: site.handle },
+      summary: `Buy ${address(site.handle)}${what} so it can go live${price ? `: ${price}` : ''}. You pay on the checkout page; nothing is charged until you do.`,
+      basis: { paid: false, price, handle: site.handle, feature },
     };
   },
   async run(actor, env, args) {
@@ -88,7 +103,7 @@ export const buySite: HeldAction = {
           code: 'forbidden',
         }
       );
-    const { site, offer } = await buyable(actor, env, args.site_id);
+    const { site, offer, feature } = await buyable(actor, env, args.site_id);
     let next = '';
     try {
       const answer = await actor.addOns!.purchase(site.workspaceId, {
@@ -96,7 +111,7 @@ export const buySite: HeldAction = {
         currency: offer.price?.currency,
         successUrl: backTo(site.workspaceId, 'paid'),
         cancelUrl: backTo(site.workspaceId, 'not-paid'),
-        metadata: { workspaceId: site.workspaceId },
+        metadata: { workspaceId: site.workspaceId, feature },
       });
       next =
         answer.kind === 'checkout'
