@@ -624,7 +624,7 @@ export const render: Renderer = {
     const home = snapshot.pages.find((one) => one.path === '') ?? page;
     const { title: siteName } = shareText(home, site.handle);
     // A page beside Home seldom has a profile, so the site's name comes from
-    // Home: "Shop | Lena Cole", never the address.
+    // Home: "About | Lena Cole", never the address.
     const shared =
       page.path && !page.shareTitle ? `${page.title} | ${siteName}` : title;
     // Tagging links to other sites (#7) is the creator's choice, published
