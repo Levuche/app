@@ -61,6 +61,8 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
 }, info) => {
   // Three people's worth of screens, each checked for accessibility.
   test.setTimeout(180_000);
+  // A step that can't be pressed says so, instead of using up all of it.
+  page.setDefaultTimeout(20_000);
   const creator = newCreator();
   await signInAs(page, creator);
   const { id } = await livePage(page, request, 'Maya draws');
@@ -136,7 +138,10 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await expect(form).toContainText('Choose a share from 1% to 50%.');
   await expect(form.getByLabel('Share of each sale')).toBeFocused();
   await form.getByLabel('Share of each sale').fill('25');
-  await form.getByRole('radio', { name: /People I say yes to/ }).check();
+  await form.getByText('People I say yes to').click();
+  await expect(
+    form.getByRole('radio', { name: /People I say yes to/ })
+  ).toBeChecked();
   await expectNoA11yViolations(page, '#affiliate-program');
   await shot('form');
   await form.getByRole('button', { name: 'Start program' }).click();
