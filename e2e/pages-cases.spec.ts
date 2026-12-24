@@ -534,7 +534,7 @@ test('a short link opens one of the pages, and a policy has the menu too', async
   await policy.getByRole('button', { name: 'Publish this version' }).click();
   await page
     .getByRole('dialog', { name: 'Publish version 1?' })
-    .getByRole('button', { name: 'Publish version 1' })
+    .getByRole('button', { name: 'Wait for my next page publish' })
     .click();
   await expect(page).toHaveURL(/\?done=published$/);
 
@@ -597,7 +597,10 @@ test('discarding changes brings a removed page back, and drops a new one', async
     /^Shop/,
     /^About/,
   ]);
-  await expect(page.locator('[data-removed-pages]')).toHaveCount(0);
+  // The new one can still be put back; nothing waits for the next publish.
+  await expect(page.locator('[data-removed-pages] li')).toHaveText([
+    /^Later is removed\./,
+  ]);
   await visitorsGet(request, handle, { '/shop': 200, '/later': 404 });
 });
 
