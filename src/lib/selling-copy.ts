@@ -651,6 +651,11 @@ export const CREATOR_SELLING_WORDS = {
       joinHint:
         'Send this link to fans, or put it on your page. They sign in and get their own link to share.',
       copyJoin: 'Copy link to join',
+      /** The programs' own page, at /affiliates on the page's address. */
+      page: 'Your affiliate page',
+      pageHint:
+        'Anyone can read it. Your live page links to it at the bottom while a program is open.',
+      copyPage: 'Copy the page’s address',
       paused: 'Paused: nobody can join right now.',
       noneYet: 'Make a program first, then its link to join shows here.',
       showLinks: 'Show links to join',
@@ -2285,9 +2290,45 @@ export const FAN_AFFILIATE_WORDS = {
     },
   },
   paid: 'How you’re paid',
+  /** The rule on saying so, on its own. */
+  say: 'When you share a page you earn from, say so next to your link.',
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
   pages: {
     title: 'Pages you share',
     waiting: 'Waiting for the page’s owner to say yes.',
   },
+} as const;
+
+/**
+ * A page's own affiliate program on the page itself (app#1018), read by
+ * anyone before they sign in: only what the program and the fans' terms say.
+ */
+export const PROGRAM_PAGE_WORDS = {
+  /** The link in the page's footer. */
+  link: 'Affiliate program',
+  title: (name: string) => `Share ${name} and earn`,
+  lead: 'Join and get your own link to this page. When someone opens it and buys in the same visit, you earn a share of the sale.',
+  earn: 'You earn',
+  rises: 'It can go up as you bring more sales.',
+  held: (days: number) =>
+    days === 0
+      ? 'Your share is paid once the sale goes through.'
+      : `Your share is held for ${days === 1 ? '1 day' : `${days} days`}, in case the buyer gets a refund. Then it’s paid to you.`,
+  paidBy: (ways: string) => `You’re paid through ${ways}.`,
+  ways: {
+    transfer: 'Stripe',
+    paypal: 'PayPal',
+    wise: 'Wise',
+    manual: 'the page’s owner',
+  },
+  approval: 'The page’s owner says yes to each person before they earn.',
+  open: 'You can share as soon as you join.',
+  who: 'You need to be 18 or older, and you don’t earn on what you buy yourself.',
+  join: 'Join the program',
+  account: 'You sign in to Levuche to join. It’s free.',
+  terms: 'Read the terms',
+  termsTitle: 'Terms for sharing this page',
+  version: (version: string) => `Version ${version}`,
+  back: (name: string) => `Back to ${name}`,
+  busy: 'This can’t be shown right now. Please try again in a minute.',
 } as const;
