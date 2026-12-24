@@ -21,7 +21,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   percentBps: 1250,
   holdDays: 30,
   join: 'approval',
-  payoutMethods: ['transfer', 'crypto'],
+  payoutMethods: ['transfer', 'paypal', 'wise_export', 'crypto'],
   active: true,
   tiers: [],
   ...over,
@@ -36,7 +36,7 @@ test('an open program reads as what it pays, when and to whom', () => {
     rises: false,
     holdDays: 30,
     approval: true,
-    paidBy: ['transfer'],
+    paidBy: ['transfer', 'paypal', 'wise_export'],
   };
   assert.deepEqual(publicProgramFrom(row(), ID), read);
   assert.deepEqual(publicProgramFrom({ success: true, data: row() }, ID), read);

@@ -23,7 +23,7 @@ export const MADE_UP_LIMITS = {
   maxPercentBps: 5000,
   minHoldDays: 30,
   maxWindowDays: 90,
-  payoutMethods: ['transfer'],
+  payoutMethods: ['transfer', 'paypal'],
 };
 
 /**
