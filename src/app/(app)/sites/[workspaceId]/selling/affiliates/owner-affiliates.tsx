@@ -2,10 +2,9 @@
 
 import {
   type AffiliateProgramView,
-  useSellerAffiliateOptions,
   useSellerAffiliatePrograms,
 } from '@buildbase/sdk/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DotsIcon } from '@/components/app-icons';
 import { Banner } from '@/components/app-ui/banner';
 import { Button, ButtonLink } from '@/components/app-ui/button';
@@ -21,7 +20,6 @@ import { formatPrice } from '@/lib/billing';
 import { joinProgramPath } from '@/lib/selling/owner-affiliates';
 import {
   FANS_CHANGED,
-  fansFrom,
   LIMITS,
   moneyWords,
   totalsOf,
@@ -30,6 +28,7 @@ import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { keepPageInStep } from './actions';
 import { FansTable } from './fans-table';
 import { ProgramForm } from './program-form';
+import { useFans } from './use-fans';
 
 const WORDS = CREATOR_SELLING_WORDS.area.affiliates;
 const FORM = 'affiliate-program';
@@ -59,8 +58,13 @@ export function OwnerAffiliates({
 }) {
   const toast = useToast();
   const programs = useSellerAffiliatePrograms(workspaceId);
-  const people = useSellerAffiliateOptions(workspaceId);
-  const fans = useMemo(() => fansFrom(people.data), [people.data]);
+  const people = useFans(workspaceId);
+  const fans = people.data;
+  // The fans were answered, or a program went: the menu counts again too.
+  const readAgain = async () => {
+    window.dispatchEvent(new Event(FANS_CHANGED));
+    await people.refetch();
+  };
   // The SDK says "not loading" with none while the session is read: wait
   // for the first answer, so "No programs" never shows for a moment.
   const [asked, setAsked] = useState(programs.loading);
@@ -104,6 +108,8 @@ export function OwnerAffiliates({
   const [removing, setRemoving] = useState<AffiliateProgramView | null>(null);
 
   const turn = async (program: AffiliateProgramView, active: boolean) => {
+    // One change at a time: a second press while one is saved is no failure.
+    if (programs.pending) return;
     const saved = await programs.update(program._id, { active });
     if (!saved) {
       toast.show(WORDS.program.failed, { tone: 'err' });
@@ -122,7 +128,7 @@ export function OwnerAffiliates({
     }
     toast.show(WORDS.program.removed);
     void keep();
-    void people.refetch();
+    void readAgain();
   };
 
   const rows = programs.data;
@@ -281,12 +287,9 @@ export function OwnerAffiliates({
           canManage={canManage}
           fans={fans}
           manyPrograms={rows.length > 1}
-          loading={people.loading && !fans.length}
-          failed={Boolean(people.error)}
-          onChanged={async () => {
-            await people.refetch();
-            window.dispatchEvent(new Event(FANS_CHANGED));
-          }}
+          loading={!people.done}
+          failed={people.failed}
+          onChanged={readAgain}
         />
       ) : null}
 

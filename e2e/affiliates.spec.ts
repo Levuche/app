@@ -60,7 +60,7 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   request,
 }, info) => {
   // Three people's worth of screens, each checked for accessibility.
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const creator = newCreator();
   await signInAs(page, creator);
   const { id } = await livePage(page, request, 'Maya draws');
@@ -215,6 +215,31 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
       )
     )
     .toContain('"is_open":0');
+
+  // Whoever is in it is told, and still sees what they earned, with the
+  // page itself offline too.
+  const creatorCookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await page.context().addCookies(fanCookies);
+  await page.goto(joinLink);
+  await expect(page.locator('[data-join-not-open]')).toContainText(
+    'This program isn’t open right now'
+  );
+  await expect(page.locator('[data-join-earned]')).toBeVisible();
+  await shot('join-closed');
+  d1(`UPDATE sites SET status = 'offline' WHERE workspace_id = '${id}'`);
+  await page.goto(joinLink);
+  await expect(page.locator('[data-join-not-open]')).toContainText(
+    'This page isn’t live right now'
+  );
+  await expect(page.locator('[data-join-earned]')).toBeVisible();
+  await expect(page.locator('[data-join-link]')).toHaveCount(0);
+  await expectNoA11yViolations(page, '[data-join-status]');
+  await shot('join-offline');
+  d1(`UPDATE sites SET status = 'live' WHERE workspace_id = '${id}'`);
+  await page.context().clearCookies();
+  await page.context().addCookies(creatorCookies);
+  await page.goto(screen);
 
   // Removing a fan asks first.
   await row.getByText('More actions').click();

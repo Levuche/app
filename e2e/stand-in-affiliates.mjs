@@ -52,18 +52,24 @@ const refusal = (status, code, message, problems) => ({
     ...(problems ? { problems } : {}),
   },
 });
-const pageOf = (docs) => ({
-  status: 200,
-  body: {
-    docs,
-    totalDocs: docs.length,
-    page: 1,
-    limit: 50,
-    totalPages: 1,
-    hasNextPage: false,
-    hasPrevPage: false,
-  },
-});
+const pageOf = (all, query) => {
+  const limit = Number(query?.get('limit') ?? 20);
+  const page = Number(query?.get('page') ?? 1);
+  const status = query?.get('status');
+  const docs = status ? all.filter((one) => one.status === status) : all;
+  return {
+    status: 200,
+    body: {
+      docs: docs.slice((page - 1) * limit, page * limit),
+      totalDocs: docs.length,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(docs.length / limit)),
+      hasNextPage: page * limit < docs.length,
+      hasPrevPage: page > 1,
+    },
+  };
+};
 
 export function createAffiliates({ now = () => new Date() } = {}) {
   /** Program id -> { workspaceId, view }. */
@@ -161,7 +167,7 @@ export function createAffiliates({ now = () => new Date() } = {}) {
     return view;
   };
 
-  async function route(method, path, { body, member, user } = {}) {
+  async function route(method, path, { body, member, user, query } = {}) {
     const read = async () => (body ? ((await body()) ?? {}) : {});
 
     if (method === 'POST' && path === '/e2e/fan') {
@@ -193,7 +199,8 @@ export function createAffiliates({ now = () => new Date() } = {}) {
         return pageOf(
           [...fans.values()]
             .map((one) => one.view)
-            .filter((view) => view.user.id === user.id)
+            .filter((view) => view.user.id === user.id),
+          query
         );
       if (method === 'GET') return pageOf([]);
       if (method === 'POST' && path === '/api/v1/public/me/affiliates') {
@@ -225,7 +232,8 @@ export function createAffiliates({ now = () => new Date() } = {}) {
       const own = [...programs.values()].filter(
         (one) => one.workspaceId === workspaceId
       );
-      if (method === 'GET') return pageOf(own.map(programView).reverse());
+      if (method === 'GET')
+        return pageOf(own.map(programView).reverse(), query);
       if (method !== 'POST') return undefined;
       if (own.length >= 3)
         return refusal(409, 'AFFILIATE_REFUSED', 'Up to 3 programs at once.');
@@ -283,7 +291,10 @@ export function createAffiliates({ now = () => new Date() } = {}) {
     if (!program || program.workspaceId !== workspaceId)
       return refusal(404, 'PROGRAM_NOT_FOUND', 'No such program');
     if (list === 'affiliates' && method === 'GET')
-      return pageOf(fansOf(programId).map((one) => one.view));
+      return pageOf(
+        fansOf(programId).map((one) => one.view),
+        query
+      );
     if (list) return undefined;
     if (method === 'GET') return { status: 200, body: programView(program) };
     if (method === 'DELETE') {

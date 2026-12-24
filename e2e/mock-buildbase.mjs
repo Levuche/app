@@ -718,6 +718,7 @@ createServer(async (req, res) => {
     body: () => readJson(req),
     member,
     user,
+    query: new URL(req.url, 'http://localhost').searchParams,
   });
   if (shared) return send(res, shared.status, shared.body);
   const sold = await selling.route(req.method, path, {

@@ -181,8 +181,7 @@ export function ProgramForm({
         </p>
         {refused && !theirs.length ? (
           <p role="alert" className="text-lv-danger m-0">
-            {WORDS.failed}{' '}
-            {CREATOR_SELLING_WORDS.area.affiliates.program.failed}
+            {WORDS.failed}
           </p>
         ) : null}
         <DialogActions>

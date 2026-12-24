@@ -659,8 +659,8 @@ export const CREATOR_SELLING_WORDS = {
       },
       /** The page's own link couldn't be kept in step with a change. */
       notInStep: {
-        title: 'Your page doesn’t show this change yet',
-        body: 'It’s saved, but the affiliate link on your page is still as it was.',
+        title: 'Your page may show an older affiliate link',
+        body: 'Your programs are saved, but we couldn’t bring the link on your page up to date.',
       },
       first: {
         title: 'Start your affiliate program',
@@ -739,7 +739,7 @@ export const CREATOR_SELLING_WORDS = {
         make: 'Start program',
         save: 'Save changes',
         cancel: 'Cancel',
-        failed: 'Your program wasn’t saved.',
+        failed: 'Your program wasn’t saved. Please try again.',
         made: 'Program started',
         madeDetail: 'Send your fans its link to join.',
         saved: 'Program saved',
@@ -2482,10 +2482,18 @@ export const FAN_AFFILIATE_WORDS = {
   },
   joined: {
     title: (name: string) => `You share ${name}`,
+    /** With no live page to name. */
+    yours: 'Your affiliate program',
     pending:
       'You asked to join. The page’s owner says yes to each person, so come back here to see their answer and get your link.',
     paused: 'The page’s owner paused you, so new sales don’t earn right now.',
     banned: 'You’re no longer in this program, so new sales don’t earn.',
+    /** In a program that nobody new can join: paused, deleted or closed. */
+    closed:
+      'This program isn’t open right now, so new sales may not earn. What you earned so far is still paid.',
+    /** The page itself can't be opened, so there's no link to share. */
+    offline:
+      'This page isn’t live right now, so your link doesn’t open. What you earned so far is still paid.',
     link: 'Your link',
     linkHint:
       'When someone opens it and buys in the same visit, you earn. Come back to this page any time to see it.',
@@ -2504,7 +2512,11 @@ export const FAN_AFFILIATE_WORDS = {
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
   pages: {
     title: 'Pages you share',
-    waiting: 'Waiting for the page’s owner to say yes.',
+    held: {
+      waiting: 'Waiting for the page’s owner to say yes.',
+      paused: 'The page’s owner paused you.',
+      offline: 'The page isn’t live right now.',
+    },
   },
 } as const;
 

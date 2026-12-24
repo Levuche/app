@@ -1,9 +1,8 @@
 'use client';
 
-import { useItemTypes, useSellerAffiliateOptions } from '@buildbase/sdk/react';
+import { useItemTypes } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
 import {
   BagIcon,
   CalendarIcon,
@@ -27,11 +26,11 @@ import {
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
-import { FANS_CHANGED, fansFrom } from '@/lib/selling/owner-program-form';
 import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { CALL_TYPE } from '@/lib/selling/calls';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { useFansWaiting } from './affiliates/use-fans';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 
@@ -73,18 +72,6 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
     tabs: ['setup', 'details', 'bank', 'tax', 'shipping'],
   },
 ];
-
-/** The fans waiting for the owner's yes; 0 while unknown (app#1022). */
-function useFansWaiting(workspaceId: string, enabled: boolean): number {
-  const { data, refetch } = useSellerAffiliateOptions(workspaceId, { enabled });
-  useEffect(() => {
-    if (!enabled) return;
-    const again = () => void refetch();
-    window.addEventListener(FANS_CHANGED, again);
-    return () => window.removeEventListener(FANS_CHANGED, again);
-  }, [enabled, refetch]);
-  return fansFrom(data).filter((fan) => fan.status === 'pending').length;
-}
 
 /**
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
