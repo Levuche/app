@@ -78,11 +78,9 @@ export async function StatsSummary({
   siteId: string;
   className: string;
 }) {
-  const answer = await siteStats(siteId, 7, [
-    'channel',
-    'link',
-    'short_link',
-  ]).catch(() => null);
+  const answer = await siteStats(siteId, 7, {
+    only: ['channel', 'link', 'short_link'],
+  }).catch(() => null);
   const report = answer?.ok ? answer.report : null;
   const clicks = report ? report.totals.links + report.totals.clicks : 0;
   const topLink = report
