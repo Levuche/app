@@ -794,3 +794,30 @@ test("a site's tabs and first steps lead to each screen", async ({
   await expect(await pagePlace(page, 'Settings')).toBeVisible();
   await expect(steps).toHaveCount(0);
 });
+
+// Home says whether the page is bought (#699), in Settings' own words, and
+// the words open Payment there.
+test('Home says whether the page is bought, and opens Payment in Settings', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Bought or not');
+  const paid = page.locator('[data-paid]');
+  await expect(paid).toHaveAttribute('data-paid', 'no');
+  await expect(paid).toHaveText('Not bought yet');
+  await expectNoA11yViolations(page);
+
+  await paid.click();
+  await expect(page).toHaveURL(/\/settings\?open=payment#payment$/);
+  const row = page.locator('#payment');
+  await expect(row).toContainText('Not bought yet');
+  await expect(row).toContainText('You buy your page when you first publish');
+
+  expect(
+    (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()
+  ).toBe(true);
+  await page.goto(`/sites/${id}`);
+  await expect(paid).toHaveAttribute('data-paid', 'yes');
+  await expect(paid).toHaveText('Bought');
+});

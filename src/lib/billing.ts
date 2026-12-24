@@ -28,6 +28,17 @@ export const isPaid = (workspace: Pick<IWorkspace, 'entitlement'>) =>
   workspace.entitlement?.features?.[SITE_FEATURE] === true;
 
 /**
+ * Whether a page is bought, in the words Settings (Payment) and Home (#699)
+ * both show, so the two never differ.
+ */
+export const paidWords = (paid: boolean) =>
+  paid ? 'Bought' : 'Not bought yet';
+
+/** Where those words lead: Payment, open, in the page's Settings. */
+export const paymentHref = (workspaceId: string) =>
+  `/sites/${workspaceId}/settings?open=payment#payment`;
+
+/**
  * What the Publish page offers about buying a page not bought yet (#19),
  * so the same page is never sold twice from there:
  * - `buy`: the Buy box;
