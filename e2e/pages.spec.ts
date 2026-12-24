@@ -85,6 +85,18 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
   await expect(page.locator('[data-editor-block]')).toHaveCount(1);
   await expectNoA11yViolations(page, '[data-page-strip]');
   await expectCleanLayout(page, testInfo, 'editor-pages');
+  // On a wide screen the open section's settings sit at the right edge, and
+  // the pages and their buttons keep clear of them.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('[data-editor-settings]').first()).toBeVisible();
+  await strip(page)
+    .getByRole('button', { name: 'Add a page' })
+    .click({ trial: true });
+  await strip(page)
+    .getByRole('button', { name: 'Options for Shop' })
+    .click({ trial: true });
+  if (size) await page.setViewportSize(size);
 
   // An address that's taken or kept is refused before anything is saved.
   await strip(page).getByRole('button', { name: 'Add a page' }).click();
