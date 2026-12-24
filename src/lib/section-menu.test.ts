@@ -166,7 +166,7 @@ test('every section in a paid pack is listed locked, unless a link adds it', () 
     );
   assert.ok(!SECTION_CHOICES.some((c) => c.pack && canAdd(c)));
   // Locked sections sit after the free ones in their group.
-  const media = findSections('', 'media');
+  const media = findSections('', 'media', { packs: PAID_PACKS });
   assert.deepEqual(
     media.slice(0, 2).map((c) => c.type),
     ['site-image', 'image-grid']
@@ -186,7 +186,7 @@ test('a new section from the panel starts empty', () => {
 
 test('search finds sections by name, what they are for and group', () => {
   const types = (query: string, group?: Parameters<typeof findSections>[1]) =>
-    findSections(query, group).map((c) => c.type);
+    findSections(query, group, { packs: PAID_PACKS }).map((c) => c.type);
   assert.equal(types('').length, SECTION_CHOICES.length);
   // Names come first.
   assert.equal(types('picture')[0], 'site-image');
@@ -223,6 +223,22 @@ test('search finds sections by name, what they are for and group', () => {
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });
 
+test('a locked section is listed only while its pack is on show (#660)', () => {
+  // No pack to have: nothing locked, by list, group or search.
+  assert.ok(sectionChoices().every(canAdd));
+  assert.deepEqual(
+    sectionChoices(),
+    SECTION_CHOICES.filter((c) => !c.pack)
+  );
+  assert.deepEqual(findSections('developer pack'), []);
+  assert.ok(!findSections('reviews').some((c) => c.type === 'review-summary'));
+  // One pack the page can buy: its sections alone, after the free ones.
+  const locked = sectionChoices({ packs: ['growth'] }).filter((c) => c.pack);
+  assert.ok(locked.length);
+  assert.ok(locked.every((c) => c.pack === 'growth'));
+  assert.deepEqual(sectionChoices({ packs: PAID_PACKS }), SECTION_CHOICES);
+});
+
 test('selling sections show only for a page in the selling pilot, where they can be added (#188)', () => {
   // By default, and for a page outside the pilot: none.
   for (const options of [undefined, { selling: false }]) {
@@ -244,8 +260,6 @@ test('selling sections show only for a page in the selling pilot, where they can
     );
     assert.deepEqual(shownGroups(options), shownGroups());
   }
-  assert.deepEqual(sectionChoices(), SECTION_CHOICES);
-
   // In the pilot: listed under Selling, and added as "Not on sale yet".
   const selling = { selling: true };
   const featured = sectionChoices(selling).find(
@@ -288,6 +302,6 @@ test('selling sections show only for a page in the selling pilot, where they can
   // Every other section is still listed once.
   assert.equal(
     sectionChoices(selling).length,
-    SECTION_CHOICES.length + SELLING_CHOICES.length
+    sectionChoices().length + SELLING_CHOICES.length
   );
 });

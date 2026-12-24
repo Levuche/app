@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useState } from 'react';
 import { useHandleCheck } from '@/components/handle-check';
+import { WhenLiveNote } from '@/components/when-live';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
 import {
@@ -89,6 +90,7 @@ export function ChangeHandle({
             and QR codes you’ve shared keep working until then. After that,
             anyone can take it. You can take it back until then.
           </p>
+          <WhenLiveNote when="now" />
           <div className={addressFrame}>
             {around.before ? (
               <span className="bg-lv-surface-2 text-lv-text-2 flex items-center self-stretch ps-3 whitespace-nowrap">

@@ -1257,6 +1257,11 @@ things watch for that:
   opens the same copy (`ownCopyOf`, by the person's own Buildbase id). Build
   any new link to it with `quickCopyHref` (`src/lib/quick-copy.ts`), which
   keeps only `utm_*` and `ref`.
+- A copy leaves out the example's own "Make yours" band (#1107): any section
+  that links to `/new` or `/like/` on the app, found by its link
+  (`withoutMakeYours`, `src/lib/make-yours.ts`), so no showcase needs
+  marking. A list loses only the items that lead there. A band that links
+  anywhere else, such as levuche.com, is copied.
 - A plain form POST (one that works without a script) can't use the SDK's
   `refuseCrossSiteAuthPost`: it answers "Content-Type must be
   application/json". Use `refuseCrossSiteFormPost` in

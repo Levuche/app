@@ -199,10 +199,10 @@ test('packs that can’t be read fail closed', async ({ page, request }) => {
   );
   await expect(packsRow(page).getByRole('button')).toHaveCount(0);
 
+  // Add a section names no pack it can't price (#660).
   const sheet = await openAddSection(page, id);
-  await expect(
-    sheet.locator('[data-section="review-summary"] [data-pack-lock]')
-  ).toHaveText('Growth pack');
+  await expect(sheet.locator('[data-section]').first()).toBeVisible();
+  await expect(sheet.locator('[data-section-locked]')).toHaveCount(0);
 });
 
 test('an agent can only ask; the creator confirms and pays', async ({

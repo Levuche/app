@@ -27,6 +27,7 @@ import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
+import { WhenLiveNote } from '@/components/when-live';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
@@ -40,7 +41,7 @@ import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { sellingVisible } from '@/lib/selling/switches';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { badgeOutcome, badgeShown } from '@/lib/badge';
-import { packOutcome, PACKS, packsShown } from '@/lib/packs';
+import { packOutcome, PACKS, packsRowShown, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { designColors, designScheme, readDesign } from '@/lib/design';
 import {
@@ -394,7 +395,14 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const current: Row | null = IN_MORE.includes(asked)
     ? 'more'
     : ((Object.keys(TITLES) as Row[]).find((row) => row === asked) ?? null);
-  const menu = GROUPS;
+  // Section packs only once there is one to have (#667).
+  const packsShow = packsRowShown(packList);
+  const menu = packsShow
+    ? GROUPS
+    : GROUPS.map((group) => ({
+        ...group,
+        rows: group.rows.filter((row) => row !== 'packs'),
+      }));
 
   return (
     <>
@@ -497,6 +505,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 value={home?.shareTitle || defaults.title}
                 open={open('sharing')}
               >
+                <WhenLiveNote when="publish" />
                 <ShareLookSettings
                   workspaceId={workspaceId}
                   editable={editable}
@@ -559,8 +568,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   For each policy, link to one you already have or write one
                   here. Your page lists them at the bottom, and Levuche’s own
                   terms, privacy and cookie policy follow in small print.
-                  Changes show on your page once you publish.
                 </p>
+                <WhenLiveNote when="publish" />
                 <GuideLink guide="policies" className="-ml-3 self-start" />
                 <PolicyCards
                   workspaceId={workspaceId}
@@ -589,9 +598,9 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               >
                 <p className="m-0">
                   Small links, a copyright line and credits of your own, at the
-                  bottom of every page, above your policies. Changes show on
-                  your page once you publish.
+                  bottom of every page, above your policies.
                 </p>
+                <WhenLiveNote when="publish" />
                 <FooterSettings
                   workspaceId={workspaceId}
                   editable={editable}
@@ -634,18 +643,20 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 )}
               </SettingRow>
 
-              <SettingRow
-                id="packs"
-                title={TITLES['packs']}
-                value={packsValue(packList)}
-                open={open('packs')}
-              >
-                <SectionPacks
-                  workspaceId={workspaceId}
-                  shown={packList}
-                  canBuy={allows('buy')}
-                />
-              </SettingRow>
+              {packsShow ? (
+                <SettingRow
+                  id="packs"
+                  title={TITLES['packs']}
+                  value={packsValue(packList)}
+                  open={open('packs')}
+                >
+                  <SectionPacks
+                    workspaceId={workspaceId}
+                    shown={packList}
+                    canBuy={allows('buy')}
+                  />
+                </SettingRow>
+              ) : null}
             </Group>
             <Group title={GROUPS[3].title}>
               <SettingRow
@@ -726,6 +737,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 </Part>
 
                 <Part id="tags" title="Tag the links on your page">
+                  <WhenLiveNote when="publish" />
                   <TagLinksSetting
                     workspaceId={workspaceId}
                     handle={site.handle}
@@ -735,6 +747,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 </Part>
 
                 <Part id="search" title="Search engines">
+                  <WhenLiveNote when="now" />
                   <SearchSetting
                     workspaceId={workspaceId}
                     editable={editable}
