@@ -20,11 +20,6 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
   },
-  // Wrangler uploads a source map of the bundle by default since 4.150.
-  // Ours maps the bundle to OpenNext's own minified handler.mjs, not to our
-  // files, so it explains no stack trace, and it has reached Cloudflare's
-  // 60 MiB limit, past which every upload fails. env.dev inherits this.
-  "upload_source_maps": false,
   // Workers Logs keeps console output (errors included) but no invocation
   // logs: one of those is stored for every request, pictures and fonts
   // too, with its headers, and logs are billed by size (50 GB a month
