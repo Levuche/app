@@ -65,15 +65,20 @@ export function OtherEmail({ email }: { email: string }) {
 }
 
 /**
- * How an active fan is paid: Buildbase's own set-up, by the methods the
- * program offers. It draws in the app's colours, so it stands on the app's
+ * How a fan is paid: Buildbase's own set-up, by the methods the program
+ * offers, or the account payouts go to when the program closed and no
+ * longer says, as what they earned is still paid. It draws in the app's colours, so it stands on the app's
  * own surface whatever the page looks like.
  */
 export function HowPaid({ programId }: { programId: string }) {
   const { data, refetch } = useAffiliate();
   const program = useAffiliateProgram(programId);
   const mine = data.find((row) => row.programId === programId);
-  if (mine?.status !== 'active' || !program.data) return null;
+  if (
+    (mine?.status !== 'active' && mine?.status !== 'paused') ||
+    (program.loading && !program.data)
+  )
+    return null;
   return (
     <section
       data-join-payout
@@ -82,7 +87,7 @@ export function HowPaid({ programId }: { programId: string }) {
       <h2 className="m-0 text-lg font-semibold">{FAN_AFFILIATE_WORDS.paid}</h2>
       <AffiliatePayoutSetup
         affiliate={mine}
-        methods={program.data.payoutMethods}
+        methods={program.data?.payoutMethods}
         onSaved={() => void refetch()}
       />
     </section>

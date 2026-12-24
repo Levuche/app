@@ -661,13 +661,21 @@ button per screen.
 ## Stats (`/sites/[workspaceId]/stats`, #461)
 
 Everyone on the team (membership, the "traffic stats" row in ROLES.md),
-viewers included; the CSV too. Server-drawn, no client script.
+viewers included; the CSV too. Server-drawn; the only client script is
+`ZoneSwitch`.
 
 - `page.tsx` reads `?range` (7, 30, 90, 365; 30 when missing or wrong)
   and calls `siteStats` (`src/lib/page-stats-env.ts`: settings from the
   Worker env or `process.env`, the Cache API when there is one) and the
   versions for publish-day dots. 365 reads D1's `page_stats_daily`; the
   rest read Analytics Engine, falling back to D1 with `answer.history`.
+- Days are the person's own (#689): `requestZone` takes `?tz=`, else
+  Cloudflare's `cf.timezone`, else UTC, for the tab and Home's card. No
+  cookie. `report.zone` is the zone the numbers are really in (12 months and
+  the D1 fallback are UTC) and `daysIn` says so (`[data-stats-zone]`); mark
+  days with `report.zone`, never `slice(0, 10)`. `ZoneSwitch`
+  (`[data-stats-zone-switch]`) offers the device's zone when its clock
+  differs, and `statsHref` keeps a chosen one on the range links.
 - `stats-view.tsx`: range links (`[data-stats-range]`, `data-range`,
   `aria-current`), top numbers (`[data-stats-top] [data-stat=views|clicks|rate]`
   with `[data-value]`, `[data-change]` from `changeWords` in
@@ -744,6 +752,13 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   each opening one inline confirm (`role=alertdialog`,
   `[data-answers-confirm]`) that posts `deleteAnswers` (`actions.ts`,
   `siteAction('manageAudience')`). Outcome `[data-answers-outcome]`.
+- `keep-answers.tsx` (client, last on the tab, with `app:audience:manage`
+  only, #663): **How long answers are kept** (`[data-answers-keep=never|<days>]`),
+  a SelectField and Save posting `keepAnswersFor`. Off by default. When some
+  answers are past the length chosen, the server saves nothing and sends
+  back how many (`[data-answers-keep-ask]`); the second press posts `sure`.
+  The lengths are `KEEP_WORDS` in `src/lib/answers-keep.ts`, which the
+  database checks too: a new one needs a migration.
 - Opening the tab marks every answer read (`markAnswersRead` in `after`).
 - e2e: `e2e/answers.spec.ts` seeds `form_answers` straight into local D1.
 
@@ -2883,6 +2898,22 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nobody could press it. `SaleDetail.ship` (`sales.ts`) says where an order
   stands and holds the address: draw it only inside `data-clarity-mask`,
   and keep it out of `orderTexts` and `ordersCsv`.
+- Selling > Affiliates (app#1022, `selling/affiliates/`): the page's own
+  affiliate programs, only where `OWNER_AFFILIATES` is on. Levuche's own
+  screen on the SDK's hooks (`useSellerAffiliatePrograms`,
+  `useSellerAffiliateOptions`), never the SDK's `<SellerAffiliatePrograms>`:
+  that one offers fixed amounts, other payout methods, a click window and
+  shares that Levuche's limits in Buildbase always refuse. The form offers
+  only what `LIMITS` (`src/lib/selling/owner-program-form.ts`) allows, so
+  change it with `affiliates.sellerLimits`. After every change
+  `keepPageInStep` keeps `owner_programs`, which the page's footer link and
+  `/affiliates` go by; when it fails the screen says so and offers Try
+  again. Fans are the shared table (`fans-table.tsx`), those waiting first,
+  and their count shows in Selling's menu (`SubMenuItem.count`). A waiting
+  fan also emails the owner and admins (`fan-waiting.ts`). "Approve" is a
+  banned word here: say yes. e2e: `affiliates.spec.ts` with
+  `stand-in-affiliates.mjs`, with a picture of each screen in the
+  help-pictures artifact.
 - Refund in the order sheet gives back all that is left, and an order in
   parts (a service's deposit and rest, #395) goes back one payment at a
   time: Buildbase refuses a refund there that names no payment ("This

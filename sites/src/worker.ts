@@ -4,6 +4,7 @@
 // click count, the answers a form section takes (C7), the nightly
 // page stats totals, the link-card refresh's drafts (#5), what live
 // sections show (#253) and how far the emails to buyers got (#279).
+import { clearOldAnswers } from '../../src/lib/answers-keep';
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
 import { runLiveRefresh } from '../../src/lib/live-refresh';
@@ -88,6 +89,11 @@ async function nightly(env: SitesEnv) {
     failed: error instanceof Error ? error.name : 'unknown',
   }));
   console.log(JSON.stringify({ message: 'Buyer sign-ins', ...cleared }));
+  // Form answers older than their page keeps them (#663).
+  const old = await clearOldAnswers(env.DB).catch((error: unknown) => ({
+    failed: error instanceof Error ? error.name : 'unknown',
+  }));
+  console.log(JSON.stringify({ message: 'Old form answers', ...old }));
 }
 
 /**

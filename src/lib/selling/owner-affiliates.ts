@@ -112,14 +112,17 @@ export async function programsOf(
   return results.map(({ id }) => id);
 }
 
-/** The live page a program is for, as anyone may see it. */
+/** The page a program is for, as someone in the program sees it. */
 export interface ProgramPage {
   handle: string;
+  /** Anyone can open it now. */
+  live: boolean;
 }
 
 /**
- * The page a program is for, by program id, only while it is live: null
- * for one nobody shared yet, or whose page is offline, paused or deleted.
+ * The page each program is for, by program id, live or not: a fan still
+ * sees what they earned on one that went offline. Nothing for a page that
+ * was deleted or a program nobody shared yet.
  */
 export async function pagesOfPrograms(
   db: D1Database,
@@ -129,20 +132,23 @@ export async function pagesOfPrograms(
   if (!ids.length) return new Map();
   const { results } = await db
     .prepare(
-      `SELECT p.program_id AS id, h.handle
+      `SELECT p.program_id AS id, h.handle, s.status = 'live' AS live
        FROM owner_programs p
-       JOIN sites s ON s.id = p.site_id AND s.status = 'live'
+       JOIN sites s ON s.id = p.site_id AND s.status != 'deleted'
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
        WHERE p.program_id IN (${ids.map((_, at) => `?${at + 1}`).join(', ')})`
     )
     .bind(...ids)
-    .all<{ id: string; handle: string }>();
-  return new Map(results.map(({ id, handle }) => [id, { handle }]));
+    .all<{ id: string; handle: string; live: number }>();
+  return new Map(
+    results.map(({ id, handle, live }) => [id, { handle, live: live === 1 }])
+  );
 }
 
 /**
  * The live page a program is for, with the version visitors see, so its
- * page to join looks like it. Null as in pagesOfPrograms.
+ * page to join looks like it. Null for one nobody shared yet, or whose
+ * page is offline, paused or deleted.
  */
 export async function livePageOfProgram(
   db: D1Database,
@@ -166,14 +172,18 @@ export async function livePageOfProgram(
 export interface SharedPage {
   programId: string;
   handle: string;
-  /** The owner hasn't said yes yet. */
-  waiting: boolean;
+  /**
+   * What keeps it from earning now: the owner hasn't said yes yet or paused
+   * them, or the page isn't live. Null when nothing does.
+   */
+  held: 'waiting' | 'paused' | 'offline' | null;
 }
 
 /**
- * The pages in a person's own affiliate rows (`GET /me/affiliates`): the
- * active and waiting ones whose page is live. Levuche's own program has no
- * page, so it's never here.
+ * The pages in a person's own affiliate rows (`GET /me/affiliates`), all
+ * but those the owner removed them from: what they earned is there even
+ * while they're paused or the page is offline. Levuche's own program has
+ * no page, so it's never here.
  */
 export function sharedPagesFrom(
   answer: unknown,
@@ -184,13 +194,24 @@ export function sharedPagesFrom(
   return docs.flatMap((row): SharedPage[] => {
     if (!isRecord(row) || !isProgramId(row.programId)) return [];
     const page = pages.get(row.programId);
-    if (!page || (row.status !== 'active' && row.status !== 'pending'))
+    const { status } = row;
+    if (
+      !page ||
+      (status !== 'active' && status !== 'pending' && status !== 'paused')
+    )
       return [];
     return [
       {
         programId: row.programId,
         handle: page.handle,
-        waiting: row.status === 'pending',
+        held:
+          status === 'pending'
+            ? 'waiting'
+            : status === 'paused'
+              ? 'paused'
+              : page.live
+                ? null
+                : 'offline',
       },
     ];
   });

@@ -6,6 +6,7 @@ import { TablePagination } from '@/components/data-table';
 import { GuideLink } from '@/components/guide-link';
 import { EmptyState } from '@/components/app-ui/empty-state';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
+import { answersKept } from '@/lib/answers-keep';
 import {
   answerQuery,
   isFiltered,
@@ -27,6 +28,7 @@ import { siteAddress } from '@/lib/handle';
 import { database, getSite } from '@/lib/sites';
 import { AnswerFilters } from './answer-filters';
 import { AnswerList } from './answer-list';
+import { KeepAnswers } from './keep-answers';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -65,7 +67,7 @@ export default async function AnswersPage({ params, searchParams }: Props) {
   const { filter, page } = readAnswerQuery((await searchParams) ?? {});
   const filtered = isFiltered(filter);
   const db = await database();
-  const [sections, found, unread] = await Promise.all([
+  const [sections, found, unread, kept] = await Promise.all([
     answerSections(db, site.id),
     findFormAnswers(db, site.id, filter, {
       offset: (page - 1) * ANSWERS_PER_PAGE,
@@ -77,6 +79,7 @@ export default async function AnswersPage({ params, searchParams }: Props) {
       .bind(site.id)
       .first<{ n: number }>()
       .then((row) => row?.n ?? 0),
+    answersKept(db, site.id),
   ]);
   if (unread) after(() => markAnswersRead(db, site.id));
   const nameOf = sectionNames(sections);
@@ -242,6 +245,9 @@ export default async function AnswersPage({ params, searchParams }: Props) {
             </EmptyState>
           </section>
         )}
+        {canManage ? (
+          <KeepAnswers workspaceId={workspaceId} kept={kept} />
+        ) : null}
       </main>
     </>
   );

@@ -19,6 +19,7 @@ import {
   UserIcon,
   UsersIcon,
 } from '@/components/app-icons';
+import { CountBadge } from '@/components/app-ui/status';
 import { SubMenu } from '@/components/app-ui/sub-menu';
 import {
   sellingTabAt,
@@ -29,6 +30,7 @@ import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { CALL_TYPE } from '@/lib/selling/calls';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { useFansWaiting } from './affiliates/use-fans';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 
@@ -97,6 +99,7 @@ export function SellingMenu({
     current === 'bookings' || itemTypes.some((one) => one.key === CALL_TYPE);
   const services =
     current === 'requests' || itemTypes.some((one) => one.key === SERVICE_TYPE);
+  const waiting = useFansWaiting(workspaceId, affiliates);
   const groups = GROUPS.map((group) => ({
     title: group.title,
     items: group.tabs
@@ -110,6 +113,9 @@ export function SellingMenu({
         label: AREA.screens[tab].name,
         href: sellingTabPath(workspaceId, tab),
         icon: ICONS[tab],
+        ...(tab === 'affiliates'
+          ? { count: { count: waiting, words: AREA.affiliates.waiting } }
+          : {}),
       })),
   }));
   return (
@@ -135,9 +141,10 @@ export function SellingMenu({
                   href={item.href}
                   aria-current={current === item.key ? 'page' : undefined}
                   data-sub-menu-item={item.key}
-                  className="text-lv-text-2 hover:text-lv-text aria-[current=page]:border-lv-brand aria-[current=page]:text-lv-text text-app-label inline-flex min-h-11 items-center border-b-2 border-transparent px-3 font-semibold no-underline"
+                  className="text-lv-text-2 hover:text-lv-text aria-[current=page]:border-lv-brand aria-[current=page]:text-lv-text text-app-label inline-flex min-h-11 items-center gap-1.5 border-b-2 border-transparent px-3 font-semibold no-underline"
                 >
                   {item.label}
+                  {item.count?.count ? <CountBadge {...item.count} /> : null}
                 </Link>
               </li>
             ))}

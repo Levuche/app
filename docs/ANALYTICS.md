@@ -363,8 +363,15 @@ links have) are a later option.
 
 - **Which reads which:** last 7/30/90 days → AE (fresh to the minute);
   12 months and the staff view → D1 rollups plus today from AE.
-- **Times** are UTC days in v1; the dashboard says "days in UTC". Days in
-  the creator's time zone are a later option (rollup per hour first).
+- **Times** (#689): the last 7, 30 and 90 days are days in the creator's own
+  time zone, as Analytics Engine keeps each moment: midnights are worked out
+  in the app (`startOfDate`) and days grouped with `formatDateTime`'s time
+  zone. The zone is `?tz=`, else Cloudflare's `cf.timezone`, else UTC
+  (`requestZone`); nothing is stored, and `ZoneSwitch` offers the device's
+  zone when its clock differs. The nightly totals stay UTC days, so 12
+  months, the staff view and the fallback from D1 are in UTC, and the screen
+  says so. A zone the SQL API turns down is read in UTC.
+  `get_page_stats` takes `time_zone`, UTC if left out.
 
 ## 8. The owner's view (app)
 
@@ -563,7 +570,8 @@ Sources (read 6 Dec 2026):
   links once; `<details>` toggles, a player's play and `#` jumps aren't
   requests.
 - **Reading.** Sampled data reads as estimates above about 100 a day; a
-  reader failure is "unavailable", never an error page; days are UTC.
+  reader failure is "unavailable", never an error page; days are
+  the creator's own, or UTC for the kept totals (section 7).
 - **Staff and cross-page views.** A value seen fewer than 5 times in the
   range folds into `(other)` (D10); deleted sites never show.
 

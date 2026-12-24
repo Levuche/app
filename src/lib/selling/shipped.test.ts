@@ -349,6 +349,6 @@ test('a type that ships where Levuche’s pages don’t sell ships nothing (#400
     readTypeShipping({ definition: { shipping: { countries } } });
   assert.deepEqual(type(['US', 'CA'])?.countries, ['US', 'CA']);
   // The address is typed on the payment page, which would take one there.
-  for (const blocked of ['DE', 'GB', 'MC'])
+  for (const blocked of ['DE', 'GB', 'MC', 'IN', 'BR', 'MX'])
     assert.equal(type(['US', blocked]), null, blocked);
 });
