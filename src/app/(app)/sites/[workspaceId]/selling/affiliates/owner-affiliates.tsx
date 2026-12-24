@@ -19,6 +19,7 @@ import { CopyAddress } from '@/components/copy-address';
 import { formatPrice } from '@/lib/billing';
 import { joinProgramPath } from '@/lib/selling/owner-affiliates';
 import {
+  earnedOf,
   FANS_CHANGED,
   LIMITS,
   moneyWords,
@@ -267,7 +268,7 @@ export function OwnerAffiliates({
         </Card>
       ) : null}
 
-      {fans.length ? (
+      {earned.some((one) => earnedOf(one) > 0) ? (
         <Card data-owner-affiliates-earned>
           <CardHeader title={WORDS.earned.title} level={3} />
           <div className="grid gap-4 sm:grid-cols-3">
@@ -276,7 +277,8 @@ export function OwnerAffiliates({
                 key={part}
                 label={WORDS.earned[part]}
                 value={
-                  moneyWords(earned, (one) => one[part]) || WORDS.earned.nothing
+                  moneyWords(earned, (one) => one[part]) ||
+                  formatPrice({ amount: 0, currency: earned[0]!.currency })
                 }
               />
             ))}
@@ -298,7 +300,7 @@ export function OwnerAffiliates({
 
       <Card>
         <CardHeader title={WORDS.howTitle} level={3} />
-        <ol className="text-lv-text-2 m-0 flex max-w-180 flex-col gap-1 ps-5">
+        <ol className="text-lv-text-2 m-0 flex max-w-180 list-decimal flex-col gap-1 ps-5">
           {WORDS.how.map((line) => (
             <li key={line}>{line}</li>
           ))}

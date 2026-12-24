@@ -219,11 +219,11 @@ export function FansTable({
                 return (
                   <TableRow key={fan.id} data-fan={fan.id}>
                     <TableCell>
-                      <span className="flex min-w-0 flex-col">
+                      <span className="flex min-w-32 flex-col">
                         <span className="text-lv-text font-semibold break-words">
                           {nameOf(fan)}
                         </span>
-                        <span className="text-app-small text-lv-text-3 break-all">
+                        <span className="text-app-small text-lv-text-3 wrap-anywhere">
                           {WORDS.code(fan.code)}
                           {fan.name && fan.email ? `, ${fan.email}` : ''}
                         </span>
@@ -240,7 +240,9 @@ export function FansTable({
                       </StatusChip>
                     </TableCell>
                     <TableCell label={WORDS.columns.joined}>
-                      {fan.joinedAt ? <LocalTime iso={fan.joinedAt} /> : null}
+                      {fan.joinedAt ? (
+                        <LocalTime iso={fan.joinedAt} style="date" />
+                      ) : null}
                     </TableCell>
                     <TableCell label={WORDS.columns.earned} numeric>
                       {moneyWords(fan.totals, earnedOf) || (

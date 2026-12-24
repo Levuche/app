@@ -754,7 +754,6 @@ export const CREATOR_SELLING_WORDS = {
         held: 'Held',
         ready: 'Ready to pay',
         paid: 'Paid',
-        nothing: 'Nothing yet',
       },
       fans: {
         title: 'Fans',
@@ -2482,6 +2481,7 @@ export const FAN_AFFILIATE_WORDS = {
   },
   joined: {
     title: (name: string) => `You share ${name}`,
+    asked: (name: string) => `You asked to share ${name}`,
     /** With no live page to name. */
     yours: 'Your affiliate program',
     pending:
