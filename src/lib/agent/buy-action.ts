@@ -24,6 +24,7 @@ import {
   PACKS,
   packsPath,
 } from '../packs.ts';
+import { packSections } from '../section-menu.ts';
 import { appUrl } from '../site.ts';
 import {
   actorSite,
@@ -166,6 +167,12 @@ async function packBuyable(
     throw new McpToolError(`This page already has the ${name}.`, {
       code: 'nothing_to_change',
     });
+  // Every section in it is free for now: never charge for that.
+  if (!packSections(pack).length)
+    throw new McpToolError(
+      `Every section in the ${name} is free for now, so there’s nothing to buy.`,
+      { code: 'nothing_to_change' }
+    );
   if (!actor.addOns)
     throw new McpToolError('Levuche can’t reach buying from here.', {
       code: 'not_now',

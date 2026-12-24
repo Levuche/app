@@ -11,7 +11,8 @@ keeps what visitors send on your page's **Answers** tab. The page's owner
 and admins also get each one by email, and a Form can send each answer to
 a webhook too ([Editing your page](editing.md)).
 
-Answers stay until you delete them or delete the page.
+Answers stay until you delete them or delete the page, unless you
+[choose how long to keep them](#choose-how-long-to-keep-answers).
 
 ## Find an answer
 
@@ -74,6 +75,22 @@ can't be brought back, so download a CSV first if you want a copy.
 
 Only the owner and admins can download or delete answers ([Your
 team](team.md)).
+
+## Choose how long to keep answers
+
+Under **How long answers are kept**, at the bottom of the **Answers** tab,
+choose when answers are deleted: after **30 days**, **90 days**, **6
+months**, **1 year** or **2 years**. Then choose **Save**. Older answers are
+deleted each night, for every form on your page. It's off until you choose a
+time, and **Only when I delete them** turns it off again.
+
+If some answers are already that old, you're told how many and asked once
+more. Deleted answers can't be brought back, so download a CSV first if you
+want a copy. Copies in your email, your CSV files or another tool aren't
+deleted.
+
+If you say in your [Privacy policy](policies.md) how long you keep what
+visitors send, keep the two the same.
 
 ## If something goes wrong
 

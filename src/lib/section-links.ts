@@ -34,6 +34,29 @@ import {
   type MessageChannel,
   type SocialPlatform,
 } from '@levuche/ui';
+import {
+  isLiveType,
+  LIVE_SECTIONS,
+  LIVE_TYPES,
+  liveSource,
+  type LiveType,
+} from './live-sections.ts';
+
+/** What to paste in a live section whose link isn't the kind it reads (#253). */
+const LIVE_LINKS: Readonly<Record<LiveType, string>> = {
+  'latest-videos':
+    'Videos come from a YouTube channel. Paste its link, such as https://www.youtube.com/@name.',
+  'latest-posts':
+    'Posts come from a blog. Paste its link, starting with https://.',
+  'podcast-episodes':
+    'Episodes come from a podcast’s RSS feed. Paste its link, starting with https://.',
+  'repo-card':
+    'That isn’t a GitHub repository. Paste its link, such as https://github.com/name/repo.',
+  'repo-list':
+    'That isn’t a GitHub profile. Paste its link, such as https://github.com/name.',
+  'package-stats':
+    'That isn’t an npm package. Paste its link, such as https://www.npmjs.com/package/name.',
+};
 
 /** The host of a link, lower case and without "www.", or null. */
 function hostOf(link: string): string | null {
@@ -255,6 +278,8 @@ export function sectionFieldProblem(
   )
     return 'This is your calendar’s secret address. Use its public address instead.';
   if (!isSafeHref(link)) return null;
+  if (isLiveType(type) && name === LIVE_SECTIONS[type].setting)
+    return liveSource(type, link) ? null : LIVE_LINKS[type];
   if (type === 'youtube-video' && name === 'video') return youtubeProblem(link);
   if (name === 'url' && type in PLAYERS) return playerProblem(type, link);
   if (type === 'calendar-embed' && name === 'src')
@@ -279,6 +304,9 @@ const RULED: Readonly<Record<string, string>> = {
   'ticket-embed': 'src',
   'booking-embed': 'src',
   'message-card': 'to',
+  ...Object.fromEntries(
+    LIVE_TYPES.map((type) => [type, LIVE_SECTIONS[type].setting])
+  ),
   ...Object.fromEntries(Object.keys(PLAYERS).map((type) => [type, 'url'])),
 };
 
