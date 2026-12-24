@@ -35,7 +35,7 @@ import type {
   ServiceOrder,
   ServiceState,
 } from '@/lib/selling/service-progress';
-import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { BUYER_ACCOUNT_WORDS, BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { countryName } from '@/lib/stats-words';
 
@@ -395,6 +395,7 @@ export function OrderView({
   callNote,
   contact,
   home,
+  accountHref,
   theme,
   footer,
 }: {
@@ -419,6 +420,8 @@ export function OrderView({
   contact?: SellerContact | null;
   /** The creator's page, for Back to the page; none on the neutral page. */
   home?: string;
+  /** Everything the buyer bought on this page (#381), if they can sign in. */
+  accountHref?: string;
   theme?: SiteTheme;
   footer?: ReactNode;
 }) {
@@ -652,6 +655,20 @@ export function OrderView({
       </div>
     );
   }
+  // Every order from here, for someone who bought more than once (#381).
+  if (accountHref && !change && order?.standing !== 'confirming')
+    body = (
+      <div className="flex flex-col gap-5">
+        {body}
+        <a
+          href={accountHref}
+          className="text-site-link self-start text-sm font-semibold underline underline-offset-2"
+          data-order-account=""
+        >
+          {order && link ? BUYER_ACCOUNT_WORDS.all : BUYER_ACCOUNT_WORDS.find}
+        </a>
+      </div>
+    );
   return (
     <CreatorPage
       frame="column"

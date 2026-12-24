@@ -97,6 +97,10 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     renderer.drawn += 1;
     return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${preview ? ' preview' : ''}`;
   },
+  account({ site, view }) {
+    renderer.drawn += 1;
+    return `account ${site.handle} ${JSON.stringify(view)}`;
+  },
   program({ site, noindex, programs, termsHref, joinHref, terms, program }) {
     renderer.drawn += 1;
     return `program ${site.handle} ${JSON.stringify({ at: program, programs, termsHref, join: programs?.map((one) => joinHref(one.id)), terms, noindex })} <a href="/buy/b1">Buy</a>`;
@@ -511,6 +515,7 @@ test('when answering fails, the visitor gets the error page', async () => {
     policy: () => '',
     buy: () => '',
     order: () => '',
+    account: () => '',
     program: () => '',
     share: async () => new ArrayBuffer(0),
     picture: async () => null,

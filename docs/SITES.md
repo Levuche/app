@@ -452,8 +452,9 @@ Page views and clicks also go to Analytics Engine
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
-  pictures and videos from https only), HSTS and no cookies but one a
-  visitor's own press sets for [page states](#page-states). Nothing loads
+  pictures and videos from https only), HSTS and no cookies but the
+  two a visitor's own press sets: for [page states](#page-states), and for
+  [signing in as a buyer](#a-buyers-account-381). Nothing loads
   from another site before the visitor presses it: a YouTube section's
   cover is the creator's own or a copy of YouTube's kept with the site's
   pictures when it was published (#262), never YouTube's from Google. The app's
@@ -547,11 +548,46 @@ and a tick posted anyway is ignored.
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
 
+### A buyer's account (#381)
+
+`<page>/access` signs a buyer in with an emailed link, and `<page>/account`
+shows what they bought from this page and, for a fan of the page's own
+affiliate program, their link and what they earned. The server part is
+`sites/src/account.ts`, the links and cookies are in
+`src/lib/selling/buyer-access.ts`, and the view is
+`src/components/page-account-view.tsx`. Off unless both settings in
+[DEPLOY.md](DEPLOY.md) are there.
+
+- **It never says who bought here.** Every email gets the same answer, sent
+  before Buildbase is asked. A link goes only to someone who bought from the
+  page or shares it: up to 5 an hour to one address, and 5 asks a minute
+  from one visitor (`ACCESS_LIMITER`).
+- **The link** is sealed (AES-GCM) with the page's id, lasts 15 minutes and
+  works once. Opening it only shows Continue, so a mail scanner doesn't use
+  it up; the press does.
+- **The cookie** is sealed the same way and lasts 30 days on that one page:
+  `__Host-levuche_buyer` on a subdomain or an own domain, and kept to
+  `/<handle>` on the dev host. It isn't a Buildbase or Levuche session, and
+  a creator's session is never read. Signing out ends it, copies included.
+- **What's kept.** `buyer_access` (0091) has only keyed hashes: links used,
+  cookies signed out of, and links sent this hour. No email. The nightly
+  job removes ended rows.
+- **What it shows** is read from Buildbase on every view with the org key,
+  for this page's workspace only: the orders paid with that email (as a
+  guest or as the person who verified it), each linking to the same `/order`
+  page as its receipt. When Buildbase doesn't answer, it says so.
+- **Where it's linked.** "Your purchases" in the footer of a page that sells
+  or has an open program, and on every order page. It works while a page is
+  paused or offline, as `/order` does. A page or policy a creator already
+  has at the address wins.
+
+Joining a program and setting up being paid stay on the app's page to join.
+
 ### A page's own affiliates (app#1024)
 
 Someone in a page owner's own affiliate program shares the page as
-`?ref=<their code>`. Creator pages run no script and set no cookie, so the
-code rides only on the page's own links (`sites/src/owner-affiliates.ts`):
+`?ref=<their code>`. Creator pages run no script and set no cookie for
+it, so the code rides only on the page's own links (`sites/src/owner-affiliates.ts`):
 the kept copy never has it, and that visitor's answer gets it added to the
 links to the page's buy pages and its other pages, then isn't kept anywhere
 (`private, no-store`). Closing the tab forgets it. The buy page keeps the
@@ -1025,8 +1061,9 @@ part is `src/lib/page-states.ts`.
 
 ## Page stats
 
-Creator pages run no scripts and set no cookies but the page-state cookie a
-visitor's own press sets (see [Page states](#page-states)), so their
+Creator pages run no scripts and set no cookies but the two a visitor's own
+press asks for (see [Page states](#page-states) and
+[A buyer's account](#a-buyers-account-381)), so their
 visitors need no cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
 Views and clicks are counted by the sites Worker itself, which sees every
 request, in Workers Analytics Engine (#167). What comes next, visit

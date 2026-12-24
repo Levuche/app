@@ -69,6 +69,9 @@
 //   workspace's orders as its seller reads them (SaleView: the order with
 //   appFee and sellerAmount), newest first, `limit` and `page` as Buildbase
 //   pages them, by `paymentStatus` when asked (#438's Sales tab).
+// - GET /api/v1/server/commerce/buyers/orders?email=&sellerType=&sellerId=
+//   with the org API key: what a proven email bought from one seller, each
+//   with its token (#381), for the sites Worker's /account.
 // - GET /api/v1/server/commerce/orders/:id (server.commerce.orders.get, the
 //   org API key only): one order, as the sites Worker reads each buyer's
 //   before it emails them (#279). 404 ORDER_NOT_FOUND for no such order.
@@ -2165,6 +2168,44 @@ export function createSelling({
           body: { order: saleOf(kept), shipment },
         };
       }
+    }
+
+    // What an email bought from one seller (#381), for the org key: newest
+    // first, each with its token, as `commerce/buyers/orders` answers.
+    if (path === '/api/v1/server/commerce/buyers/orders' && method === 'GET') {
+      if (headers.authorization !== `Bearer ${apiToken}`)
+        return { status: 401, body: 'Unauthorized' };
+      const email = (params.get('email') ?? '').trim().toLowerCase();
+      const sellerId = params.get('sellerId');
+      if (!email || params.get('sellerType') !== 'workspace' || !sellerId)
+        return { status: 400, body: { message: 'Name the buyer and seller' } };
+      const [page, limit] = ['page', 'limit'].map((name, n) =>
+        Number(params.get(name) ?? [1, 20][n])
+      );
+      const bought = [...orders.values()]
+        .filter(
+          (kept) =>
+            kept.workspaceId === sellerId &&
+            kept.order.buyer?.email?.toLowerCase() === email &&
+            [
+              'paid',
+              'partially_paid',
+              'partially_refunded',
+              'refunded',
+            ].includes(kept.order.paymentStatus)
+        )
+        .reverse();
+      return {
+        status: 200,
+        body: {
+          docs: bought
+            .slice((page - 1) * limit, page * limit)
+            .map((kept) => ({ ...kept.order, token: kept.token })),
+          total: bought.length,
+          page,
+          limit,
+        },
+      };
     }
 
     const [, serverOrder] =

@@ -224,7 +224,8 @@ API roles are per environment, so give the dev key's role the same.
   reminders): create `emails_api_sends`, read `workspaces` and `users`.
 - **Selling**: create `marketplace_orders` (guest checkout, #350) and read
   them (a creator's bookings in their own calendar, #372; emails to buyers,
-  #279), admin
+  #279), update them and read `marketplace_affiliate_programs` (a buyer's
+  account, #381), admin
   rights on marketplace sellers (the staff pause), `docs:read` (Seller
   terms), and a session from `token.exchange`.
 - **Help guides** (#469): create, read and update `docs`, `docs_folders`,
@@ -452,6 +453,17 @@ those terms at `/affiliates/terms`, so its key's API role needs `docs:read`
 too. To see the public program page on dev before the terms exist, set
 `SELLING_SKIP_AGREEMENTS` to `on` and `BUILDBASE_ENVIRONMENT` to the dev
 environment's key on the dev sites Worker; production never sets either.
+
+Buyers sign in on creators' pages (#381, [SITES.md](SITES.md#a-buyers-account-381))
+where the sites Worker has both `BUYER_ACCOUNTS` (a plain variable) set to
+`on` and the secret `BUYER_ACCESS_SECRET`, 32 characters or more, made for
+this Worker alone (`openssl rand -hex 32`); without either, `/access` and
+`/account` aren't there. Dev first, and only once Buildbase has
+`GET /api/v1/server/commerce/buyers/orders` there. That Worker's key then
+needs **read and update** on `marketplace_orders` (each order comes with the
+token that opens it, which can also cancel its booking) and **read** on
+`marketplace_affiliate_programs` where `OWNER_AFFILIATES` is on. A new
+`BUYER_ACCESS_SECRET` signs every buyer out and ends the links already sent.
 
 `STRIPE_FEE_ESTIMATE` (a plain variable, #198) is Stripe's processing fee
 estimate the app takes off each sale when it shows a creator "You get

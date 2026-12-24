@@ -236,3 +236,72 @@ test('with JavaScript off, a free download is still claimed as a plain form', as
     await plain.close();
   }
 });
+
+test('a buyer signs in with an emailed link and finds what they got', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const { handle, blockId } = await freeOnSale(page, request, 'Free account');
+  const pageUrl = `${SITES}/${handle}`;
+  const email = `buyer-${handle}@example.com`;
+  await page.context().clearCookies();
+  await page.goto(`${pageUrl}/buy/${blockId}`);
+  await page.getByLabel('Your email').fill(email);
+  await page.getByLabel('Your name').fill('Test Buyer');
+  await page.getByRole('button', { name: 'Get it free' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Check your email' })
+  ).toBeVisible();
+
+  // From the page's footer, to the email box.
+  await page.goto(pageUrl);
+  await page.getByRole('link', { name: 'Your purchases' }).click();
+  await expect(page).toHaveURL(`${pageUrl}/access`);
+  await expectNoA11yViolations(page);
+  await page.getByLabel('Your email').fill(email);
+  await page.getByRole('button', { name: 'Email me a link' }).click();
+  const main = page.locator('main');
+  await expect(main).toContainText('If you bought here');
+  await expectNoA11yViolations(page);
+
+  // The link the stand-in was asked to email: opened, then Continue.
+  let path = '';
+  await expect
+    .poll(async () => {
+      const sent = (await (await request.get(`${MOCK}/e2e/emails`)).json()) as {
+        to: { email: string };
+        text?: string;
+      }[];
+      const mail = sent.find(
+        (one) => one.to.email === email && one.text?.includes('/access/')
+      );
+      path = /\/[\w-]+\/access\/[0-9a-f]+/.exec(mail?.text ?? '')?.[0] ?? '';
+      return path;
+    })
+    .toContain(`/${handle}/access/`);
+  await page.goto(`${SITES}${path}`);
+  await expect(main).toContainText(email);
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page).toHaveURL(`${pageUrl}/account`);
+  await expect(main.locator('[data-purchase="download"]')).toHaveCount(1);
+  await expect(main).toContainText('Free glaze chart');
+  await expectNoA11yViolations(page);
+  await main.getByRole('link', { name: /^Get your files/ }).click();
+  await expect(
+    page.getByRole('link', { name: /^Download / }).first()
+  ).toBeVisible();
+
+  // Signed out, the account asks again, and the link is used up.
+  await page
+    .getByRole('link', { name: 'See everything you bought here' })
+    .click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(`${pageUrl}/access`);
+  await page.goto(`${pageUrl}/account`);
+  await expect(page).toHaveURL(`${pageUrl}/access`);
+  await page.goto(`${SITES}${path}`);
+  await expect(main).toContainText('doesn’t work any more');
+});
