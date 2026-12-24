@@ -118,6 +118,7 @@ import {
   saveBlock,
   saveLayout,
 } from './actions';
+import type { SaleMoved } from './sale-card';
 import { CallPanel, SellingPanel } from './selling-panel';
 import { useDesignSave, useFrameSave } from './use-page-saves';
 import { useCheckedSaves } from '@/lib/use-checked-saves';
@@ -721,6 +722,31 @@ export function PageEditor({
       }
     );
     saving.current.set(block.id, next);
+  };
+
+  /**
+   * After a Put on sale press (#803): the page's selling checks are read
+   * again. A press that moved the section to its product's price now
+   * (#1444) saved the section too, so it takes the new `sell` and saved
+   * time, as a pick does, and its next save isn't refused.
+   */
+  const putOnSale = (block: Block, moved?: SaleMoved) => {
+    if (moved && !removed.current.has(block.id)) {
+      // After any save of the section still on its way, so that one's
+      // older time doesn't take this one's place.
+      const next = (saving.current.get(block.id) ?? Promise.resolve()).then(
+        () => savedAt.current.set(block.id, moved.updatedAt)
+      );
+      saving.current.set(block.id, next);
+      setBlocks((all) =>
+        all.map((b) =>
+          b.id === block.id
+            ? { ...b, props: { ...b.props, sell: moved.sell } }
+            : b
+        )
+      );
+    }
+    router.refresh();
   };
 
   /** A section the server just made, with its first saved time. */
@@ -2117,7 +2143,7 @@ export function PageEditor({
                                 picked={pickedItem(block.props)}
                                 canSell={canSell && !readOnly}
                                 onPick={(product) => pick(block, product)}
-                                onPutOnSale={() => router.refresh()}
+                                onPutOnSale={(moved) => putOnSale(block, moved)}
                               />
                             ) : takesProduct(block.type) &&
                               (sellsHere(block) ||
@@ -2130,7 +2156,7 @@ export function PageEditor({
                                 picked={pickedItem(block.props)}
                                 canSell={canSell && !readOnly}
                                 onPick={(product) => pick(block, product)}
-                                onPutOnSale={() => router.refresh()}
+                                onPutOnSale={(moved) => putOnSale(block, moved)}
                               />
                             ) : null}
                             <AskedSetting.Provider

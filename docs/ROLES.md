@@ -281,6 +281,10 @@ everyone who sees the list may export and delete it.
   Seller terms through `siteAction('connectPayouts')` (the owner, as seller
   of record), and Put on sale refuses anyone without `sell`, an editor
   included: editors lay out a selling section but don't put it on sale.
+  A press at a price the section doesn't name yet (#1444: Buildbase
+  retired the sold one) also writes the section's `sell`, so it needs
+  page edit (`SITE_EDIT`) too, as picking a product does. No new role or
+  permission: owner and admins hold both.
   Screens decide with `getSite().allows(action)`, the same check.
   Start selling (`/sites/<id>/selling/setup`, #187) shows its steps to the
   owner only; others there are told to ask the owner. The Selling area
