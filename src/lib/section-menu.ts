@@ -51,6 +51,7 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'link-list': 'A list of buttons that go anywhere',
   'link-card': 'One link with its page’s picture and title',
   'featured-link': 'One link shown big, with a picture',
+  'action-card': 'A bold card for your main offer, one press anywhere on it',
   'logo-tile': 'A square link with a big logo',
   'link-chip': 'A small link in its brand’s colour',
   'app-badges': 'Get your app on the App Store and Google Play',
@@ -92,6 +93,7 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'github-profile': 'Your GitHub profile, with followers, repos and stars',
   'top-picks': 'Things you recommend, with affiliate links marked',
   'event-list': 'Your next events or tour dates, with ticket links',
+  'event-card': 'One event with its date, place, tickets and calendar button',
   'locked-link': 'A link behind a code, an age check or a warning',
 };
 

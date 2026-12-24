@@ -21,6 +21,7 @@ export const GALLERY_PAGES: readonly string[] = [
   'link-list',
   'link-card',
   'featured-link',
+  'action-card',
   'logo-tile',
   'link-chip',
   'app-badges',
@@ -75,6 +76,7 @@ export const GALLERY_PAGES: readonly string[] = [
   'github-profile',
   'top-picks',
   'event-list',
+  'event-card',
   'locked-link',
 ];
 

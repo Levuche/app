@@ -87,6 +87,7 @@ export const EDITOR_BLOCKS = [
   'link-list',
   'link-card',
   'featured-link',
+  'action-card',
   'logo-tile',
   'link-chip',
   'app-badges',
@@ -128,6 +129,7 @@ export const EDITOR_BLOCKS = [
   'github-profile',
   'top-picks',
   'event-list',
+  'event-card',
   'locked-link',
 ] as const;
 
@@ -511,7 +513,9 @@ const NOT_YET_WORDS: Readonly<
 
 /**
  * What the app asks of a section's settings beyond ui's registry: Events
- * needs an event to show (ui lets an app fetch them instead), and a locked
+ * and an Event card need what to show (ui lets an app fetch it from the
+ * event's link instead, which this one doesn't), an Action card a link, as
+ * it sells nothing here (#1187), and a locked
  * link needs its link, and what its kind of lock asks for (#513).
  */
 const ASKED_HERE: Readonly<
@@ -521,6 +525,14 @@ const ASKED_HERE: Readonly<
   >
 > = {
   'event-list': { data: { required: true } },
+  'event-card': {
+    title: { required: true },
+    start: { required: true },
+    href: { help: 'Where visitors get tickets or read more.' },
+  },
+  'action-card': {
+    href: { required: true, help: 'Where the whole card leads.' },
+  },
   [LOCKED_LINK]: {
     href: {
       required: true,
@@ -650,6 +662,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'link-card': 'Link card',
   'save-contact': 'Save contact',
   'featured-link': 'Featured link',
+  'action-card': 'Action card',
   'logo-tile': 'Logo tile',
   'link-chip': 'Link chip',
   'app-badges': 'App badges',
@@ -687,6 +700,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'github-profile': 'GitHub profile',
   'top-picks': 'Top picks',
   'event-list': 'Events',
+  'event-card': 'Event card',
   'locked-link': 'Locked link',
 };
 

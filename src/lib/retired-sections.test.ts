@@ -83,6 +83,9 @@ const EVER_SAVED = [
   'calendar-embed',
   'ticket-embed',
   'booking-embed',
+  // First offered 24 Dec 2026 (#1187).
+  'action-card',
+  'event-card',
   'featured-pack',
   'pack-row',
   'lead-magnet',

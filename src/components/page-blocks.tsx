@@ -1,4 +1,5 @@
 import {
+  ActionCard,
   BuyLink,
   cn,
   AmazonMusicEmbed,
@@ -67,6 +68,7 @@ import {
   AudioPlayer,
   GitHubProfile,
   TopPicks,
+  EventCard,
   EventList,
   LockedLink,
   ServiceCard,
@@ -127,6 +129,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'save-contact': SaveContact,
   'link-card': LinkCard,
   'featured-link': FeaturedLink,
+  'action-card': ActionCard,
   'logo-tile': LogoTile,
   'link-chip': LinkChip,
   'app-badges': AppBadges,
@@ -178,6 +181,7 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'github-profile': GitHubProfile,
   'top-picks': TopPicks,
   'event-list': EventList,
+  'event-card': EventCard,
   'locked-link': LockedLink,
 };
 
