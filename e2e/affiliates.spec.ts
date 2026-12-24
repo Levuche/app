@@ -80,6 +80,14 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
      FROM sites WHERE workspace_id = '${id}'`
   );
   const screen = `${APP}/sites/${id}/selling/affiliates`;
+  /** Someone else's browser, off the page first so nothing signs back in. */
+  const comeBackAs = async (
+    cookies: Awaited<ReturnType<ReturnType<typeof page.context>['cookies']>>
+  ) => {
+    await page.goto('about:blank');
+    await page.context().clearCookies();
+    await page.context().addCookies(cookies);
+  };
   // Kept with the help guides' pictures (ci.yml), to look at each screen at
   // the sizes a review wants, in light and dark. Once, on the desktop run.
   const shot = async (name: string) => {
@@ -141,6 +149,13 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
     'No fans yet'
   );
 
+  // Its link to join opens once the page knows the program.
+  const isOpen = () =>
+    JSON.stringify(
+      d1(`SELECT is_open FROM owner_programs WHERE program_id = '${programId}'`)
+    );
+  await expect.poll(isOpen).toContain('"is_open":1');
+
   // The owner can't join their own, and is told why.
   const joinLink = `${APP}/affiliates/join/${programId}`;
   await page.goto(joinLink);
@@ -151,7 +166,7 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   );
 
   // Signed out, anyone reads what it pays.
-  await page.context().clearCookies();
+  await comeBackAs([]);
   await page.goto(joinLink);
   await expect(page.locator('[data-join-program]')).toContainText(
     '25% of each sale'
@@ -177,7 +192,6 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   const fanCookies = await page.context().cookies();
 
   // The creator sees who waits, in the menu too, and says yes.
-  await page.context().clearCookies();
   await signInAs(page, creator);
   await page.goto(screen);
   await expect(
@@ -195,14 +209,12 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   ).toHaveCount(0);
 
   // Now the fan has a link, with their code on it.
-  await page.context().clearCookies();
-  await page.context().addCookies(fanCookies);
+  await comeBackAs(fanCookies);
   await page.goto(joinLink);
   await expect(page.locator('[data-join-link]')).toContainText(`ref=${code}`);
   await shot('join-active');
 
   // Paused: nobody new can join, and the page's own link to it closes.
-  await page.context().clearCookies();
   await signInAs(page, creator);
   await page.goto(screen);
   await page
@@ -211,21 +223,12 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await page.getByRole('menuitem', { name: 'Pause program' }).click();
   await expect(program).toContainText('Paused');
   await expect(page.locator('[data-owner-program-page]')).toHaveCount(0);
-  await expect
-    .poll(() =>
-      JSON.stringify(
-        d1(
-          `SELECT is_open FROM owner_programs WHERE program_id = '${programId}'`
-        )
-      )
-    )
-    .toContain('"is_open":0');
+  await expect.poll(isOpen).toContain('"is_open":0');
 
   // Whoever is in it is told, and still sees what they earned, with the
   // page itself offline too.
   const creatorCookies = await page.context().cookies();
-  await page.context().clearCookies();
-  await page.context().addCookies(fanCookies);
+  await comeBackAs(fanCookies);
   await page.goto(joinLink);
   await expect(page.locator('[data-join-not-open]')).toContainText(
     'This program isn’t open right now'
@@ -242,8 +245,7 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await expectNoA11yViolations(page, '[data-join-status]');
   await shot('join-offline');
   d1(`UPDATE sites SET status = 'live' WHERE workspace_id = '${id}'`);
-  await page.context().clearCookies();
-  await page.context().addCookies(creatorCookies);
+  await comeBackAs(creatorCookies);
   await page.goto(screen);
 
   // Removing a fan asks first.
