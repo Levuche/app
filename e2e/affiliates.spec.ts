@@ -95,6 +95,11 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
+      // Nothing runs off the side of the screen.
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${name} at ${width} px`
+      ).toBeLessThanOrEqual(width);
       await page.screenshot({
         path: join(
           'test-results/help-pictures/affiliates',
