@@ -346,6 +346,56 @@ export async function fetchLinkJson(
   }
 }
 
+/** A text answer: a feed, or a web page read past its head. */
+export interface LinkText {
+  text: string;
+  /** Its type as the server gave it, without parameters, lower case. */
+  type: string;
+  /** The address it came from, after redirects. */
+  url: string;
+}
+
+/** The text of `bytes`, in the characters its server or its XML names. */
+function decoded(bytes: Uint8Array, contentType: string): string {
+  const start = new TextDecoder('latin1').decode(bytes.subarray(0, 200));
+  const named =
+    /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ??
+    /<\?xml[^>]*\sencoding\s*=\s*["']([\w-]+)["']/i.exec(start)?.[1];
+  try {
+    return new TextDecoder(named ?? 'utf-8').decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes);
+  }
+}
+
+/**
+ * The start of the text at a public https address, up to `limit` bytes or
+ * until `stopAt` says it has enough: for a feed, whose newest items come
+ * first, however long it is. Null when it can't be read or isn't text.
+ */
+export async function fetchLinkText(
+  link: string,
+  {
+    limit,
+    accept,
+    stopAt,
+  }: { limit: number; accept: string; stopAt?: (text: string) => boolean },
+  options: FetchOptions = {}
+): Promise<LinkText | null> {
+  const got = await fetchChecked(link, accept, { ...options, httpsOnly: true });
+  if (!got) return null;
+  const header = got.response.headers.get('content-type') ?? '';
+  const type = header.split(';')[0].trim().toLowerCase();
+  if (/^(image|audio|video|font)\//.test(type)) {
+    await got.response.body?.cancel().catch(() => {});
+    return null;
+  }
+  const bytes = await readUpTo(got.response, limit, false, stopAt);
+  return bytes?.length
+    ? { text: decoded(bytes, header), type, url: got.url }
+    : null;
+}
+
 const NAMED: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -394,7 +444,7 @@ export function plainText(html: string, max: number): string {
 }
 
 /** A tag's attributes, by lower-case name. */
-function attributes(tag: string): Map<string, string> {
+export function attributes(tag: string): Map<string, string> {
   const found = new Map<string, string>();
   const pattern = /([^\s"'<>/=]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
   for (const match of tag.matchAll(pattern)) {

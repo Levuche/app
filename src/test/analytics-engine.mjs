@@ -19,18 +19,23 @@ function column(point, expr) {
   let m = /^blob(\d+)$/.exec(e);
   if (m) return point.blobs[Number(m[1]) - 1] ?? '';
   if (e === 'index1') return point.index1;
-  if (e === "formatDateTime(timestamp, '%Y-%m-%d')")
-    return point.timestamp.slice(0, 10);
+  m = /^formatDateTime\(timestamp, '%Y-%m-%d'(?:, '([^']+)')?\)$/.exec(e);
+  if (m)
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: m[1] ?? 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(Date.parse(point.timestamp));
   throw new Error(`The stand-in can't read ${e}`);
 }
 
 function condition(point, cond) {
   const c = cond.trim();
-  let m = /^timestamp (>=|<) toDateTime\('([\d-]+) 00:00:00'\)$/.exec(c);
+  let m = /^timestamp (>=|<) toDateTime\('([\d-]+ [\d:]{8})'\)$/.exec(c);
   if (m) {
     const t = point.timestamp.replace('T', ' ').slice(0, 19);
-    const at = `${m[2]} 00:00:00`;
-    return m[1] === '>=' ? t >= at : t < at;
+    return m[1] === '>=' ? t >= m[2] : t < m[2];
   }
   m = /^index1 IN \((.*)\)$/.exec(c);
   if (m)

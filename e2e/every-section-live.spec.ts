@@ -3,6 +3,7 @@ import { deflateSync } from 'node:zlib';
 import { mintAgentToken } from '@buildbase/sdk/mcp';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { APP, livePage, newCreator, signInAs, SITES } from './live-page';
+import { liveSections } from './live-sections';
 import { SETTINGS } from './section-settings';
 
 // A published page that uses every section the app offers, read back from
@@ -137,8 +138,11 @@ const PLAYS_IN_PLACE = [
  * still there, never gone.
  */
 const PLAYERS = new Set(['calendar-embed', 'ticket-embed', 'booking-embed']);
-/** Sections the app reads from their own site before they show (#1014). */
-const READ_FROM_SOURCE = new Set(['github-profile']);
+/** Sections the app reads from their own site before they show (#1014, #253). */
+const READ_FROM_SOURCE = new Set([
+  'github-profile',
+  ...Object.keys(liveSections()),
+]);
 
 const drawnAs = (types: string[], shown: string[]) =>
   types.map((type, i) =>
@@ -158,9 +162,10 @@ test('a page with every section publishes, and each shows on the live page and i
 
   // Every section the app offers has settings here.
   const { sections } = await tool(request, token, 'get_section_catalog', {});
-  // A GitHub profile shows only once the app has read it from GitHub
-  // (#1014), which this run, reaching no other site, can't do; what it draws
-  // from what's kept is in src/lib/no-script-sections.test.ts.
+  // A section the app reads shows only once it has read it from its site
+  // (#1014, #253), which this run, reaching no other site, can't do; what
+  // each draws from what's kept is in src/lib/no-script-sections.test.ts
+  // and the render check's live-sections page.
   const types: string[] = sections
     .map((section: { type: string }) => section.type)
     .filter((type: string) => !READ_FROM_SOURCE.has(type));

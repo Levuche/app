@@ -28,6 +28,9 @@ US, Stripe may send you a Form 1099-K for the payments it handled for you.
   don't charge EU or UK VAT on your Levuche sales. When Levuche opens sales
   there, Levuche will charge and pay that VAT itself, and we'll tell you
   before that starts.
+- Buyers in India, Brazil and Mexico can't buy through Levuche for now
+  either, because tax there can be due from the first sale. People there can
+  still get your free downloads and book your free calls.
 
 ## Charging tax at checkout
 
@@ -57,9 +60,10 @@ agreed to about taxes.
 
 ## If something goes wrong
 
-- **A buyer in the EU or the UK can't pay**: that's expected for now.
-  Levuche doesn't take payments from buyers there yet, and the checkout
-  tells them before they pay.
+- **A buyer in the EU, the UK, India, Brazil or Mexico can't pay**: that's
+  expected for now. Levuche doesn't take payments from buyers there yet, and
+  the checkout tells them before they pay. Buyers in Cuba, Iran and North
+  Korea can't buy or claim anything, because US sanctions rule it out.
 - **You got a tax form from Stripe**: it lists the payments Stripe handled
   for you. Keep it with your sales records, and ask an accountant how to
   report it where you live.

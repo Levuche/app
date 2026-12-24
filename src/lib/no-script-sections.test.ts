@@ -25,6 +25,12 @@ type Field = import('@levuche/ui').SettingField;
 const BLOCK_SAMPLES: Record<string, Record<string, unknown>> = {
   'message-card': { channel: 'email', to: 'hello@example.com' },
   'github-profile': { profile: 'https://github.com/ada-example' },
+  'latest-videos': { channel: 'https://www.youtube.com/@ada-example' },
+  'latest-posts': { feed: 'https://blog.example.com/feed' },
+  'podcast-episodes': { feed: 'https://show.example.com/rss' },
+  'repo-card': { repo: 'https://github.com/ada-example/engine' },
+  'repo-list': { profile: 'https://github.com/ada-example' },
+  'package-stats': { package: 'https://www.npmjs.com/package/engine' },
   'youtube-video': { video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
   'spotify-embed': {
     url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
@@ -145,6 +151,26 @@ function oneAtATime(fields: readonly Field[], type: string) {
   });
 }
 
+/** A picture kept in the site's own pictures. */
+const KEPT =
+  'https://app.example.com/files/0f8d6c1e-5b0a-4c55-9a3e-2b7f1d9c4e10';
+
+const REPO = {
+  name: 'engine',
+  owner: 'ada-example',
+  description: 'A small engine.',
+  stars: 42,
+  forks: 7,
+  language: 'TypeScript',
+  languageColor: '#3178c6',
+};
+
+/** What a live section keeps (#253), read from `of`. */
+const live = (of: string, shown: unknown) => ({
+  data: { of, shown },
+  updatedAt: '2026-12-14T10:00:00.000Z',
+});
+
 /**
  * What the app read and kept on a section it reads (READ_BLOCKS, #12),
  * for the sample link above: the page draws it from these.
@@ -164,6 +190,43 @@ const READ_SAMPLES: Readonly<Record<string, Record<string, unknown>>> = {
     },
     updatedAt: '2026-12-14T10:00:00.000Z',
   },
+  'latest-videos': live('youtube:@ada-example', [
+    {
+      title: 'How the engine works',
+      href: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      thumbnail: KEPT,
+      at: '2026-11-12T10:00:00.000Z',
+    },
+    { title: 'Notes', href: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
+  ]),
+  'latest-posts': live('https://blog.example.com/feed', [
+    {
+      title: 'On engines',
+      href: 'https://blog.example.com/engines',
+      excerpt: 'What they can and can’t do.',
+      image: KEPT,
+      at: '2026-11-12T10:00:00.000Z',
+    },
+  ]),
+  'podcast-episodes': live('https://show.example.com/rss', [
+    {
+      title: '1. Hello',
+      audioUrl: 'https://audio.example.com/1.mp3',
+      href: 'https://show.example.com/1',
+      transcriptUrl: 'https://show.example.com/1.html',
+      image: KEPT,
+      at: '2026-11-04T06:00:00.000Z',
+      seconds: 2520,
+    },
+  ]),
+  'repo-card': live('ada-example/engine', REPO),
+  'repo-list': live('ada-example', [REPO, { ...REPO, name: 'notes' }]),
+  'package-stats': live('engine', {
+    name: 'engine',
+    version: '1.2.3',
+    weeklyDownloads: 1200,
+    history: [900, 1000, 1200],
+  }),
 };
 
 /** Each set of settings to draw a section with, named. */

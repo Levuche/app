@@ -86,13 +86,14 @@ test('a program names its page only while the page is live', async () => {
   await keepOwnerPrograms(db, site.id, [kept]);
   // Again, as each look at the links does.
   await keepOwnerPrograms(db, site.id, [kept]);
-  assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'not live yet');
+  const pageNow = async () => (await pagesOfPrograms(db, [ID])).get(ID);
+  assert.deepEqual(await pageNow(), { handle: 'fan-page', live: false });
   assert.equal(await livePageOfProgram(db, ID), null, 'not live yet');
 
   assert.equal(await store.publish(site.id, 'user-1', null), 1);
   assert.deepEqual(
     [...(await pagesOfPrograms(db, [ID, ID, 'f'.repeat(24), "x' OR 1=1"]))],
-    [[ID, { handle: 'fan-page' }]]
+    [[ID, { handle: 'fan-page', live: true }]]
   );
   // Its page to join takes the live version's look.
   const live = await livePageOfProgram(db, ID);
@@ -100,7 +101,8 @@ test('a program names its page only while the page is live', async () => {
   assert.ok(Array.isArray(JSON.parse(live?.snapshot ?? '{}').pages));
   assert.equal(await livePageOfProgram(db, "x' OR 1=1"), null);
   await store.setOffline(site.id, true);
-  assert.equal((await pagesOfPrograms(db, [ID])).size, 0, 'offline');
+  // Someone in it still finds what they earned.
+  assert.deepEqual(await pageNow(), { handle: 'fan-page', live: false });
   assert.equal(await livePageOfProgram(db, ID), null, 'offline');
   assert.equal((await pagesOfPrograms(db, [])).size, 0);
 });
@@ -125,11 +127,12 @@ test('a page’s open programs follow Buildbase’s latest list', async () => {
   assert.deepEqual(await openProgramsOf(db, site.id), []);
 });
 
-test('a fan’s pages are the live ones they’re in or waiting for', () => {
-  const [on, off, waits] = ['1', '2', '3'].map((n) => n.repeat(24));
+test('a fan’s pages say what keeps each from earning', () => {
+  const [on, off, waits, gone] = ['1', '2', '3', '4'].map((n) => n.repeat(24));
   const pages = new Map([
-    [on, { handle: 'maya' }],
-    [waits, { handle: 'sam' }],
+    [on, { handle: 'maya', live: true }],
+    [off, { handle: 'lee', live: false }],
+    [waits, { handle: 'sam', live: true }],
   ]);
   const row = (programId: unknown, status = 'active') => ({
     programId,
@@ -141,8 +144,10 @@ test('a fan’s pages are the live ones they’re in or waiting for', () => {
         docs: [
           row(on),
           row(waits, 'pending'),
-          // No live page, banned, and a row that isn't one.
           row(off),
+          row(on, 'paused'),
+          // A deleted page, removed by the owner, and a row that isn't one.
+          row(gone),
           row(on, 'banned'),
           row(7),
           null,
@@ -151,8 +156,10 @@ test('a fan’s pages are the live ones they’re in or waiting for', () => {
       pages
     ),
     [
-      { programId: on, handle: 'maya', waiting: false },
-      { programId: waits, handle: 'sam', waiting: true },
+      { programId: on, handle: 'maya', held: null },
+      { programId: waits, handle: 'sam', held: 'waiting' },
+      { programId: off, handle: 'lee', held: 'offline' },
+      { programId: on, handle: 'maya', held: 'paused' },
     ]
   );
   assert.deepEqual(sharedPagesFrom(null, pages), []);

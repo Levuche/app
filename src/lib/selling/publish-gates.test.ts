@@ -618,7 +618,7 @@ const TURN_ON: Record<
       store().updateBlock(sellingBlockId, { ...BOOKING, sell: SELL });
   },
   'pack-missing': async () => {
-    const block = await store().addBlock(homeId, 'repo-card', {});
+    const block = await store().addBlock(homeId, 'contribution-graph', {});
     assert.ok(block);
     return () => store().removeBlock(block.id);
   },

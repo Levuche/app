@@ -313,5 +313,9 @@ export const ONLY: Record<
   'sell-kind': () =>
     draftOf(sellingBlock('b1', { sell: { planVersionId: 'plan1' } })),
   'pack-missing': () =>
-    draftOf(sellingBlock(), { id: 'r1', type: 'repo-card', props: {} }),
+    draftOf(sellingBlock(), {
+      id: 'r1',
+      type: 'contribution-graph',
+      props: {},
+    }),
 };

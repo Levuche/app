@@ -190,3 +190,60 @@ test('a page with no answers says how to get some', async ({
   );
   await expect(page.locator('[data-answers-csv]')).toHaveCount(0);
 });
+
+test('the owner chooses how long answers are kept; an editor can’t (#663)', async ({
+  page,
+  request,
+}) => {
+  const owner = newCreator();
+  const editor = newCreator();
+  const id = await teamPage(page, request, owner, { [editor]: 'editor' });
+  seedAnswers(id);
+  // One of them is far older than any length offered.
+  d1(
+    `UPDATE form_answers SET created_at = '2020-01-01T09:00:00.000Z'
+     WHERE block_id = 'gone-section' AND site_id =
+       (SELECT id FROM sites WHERE workspace_id = '${id}')`
+  );
+  const kept = () =>
+    d1<{ days: number | null }>(
+      `SELECT answers_keep_days AS days FROM sites WHERE workspace_id = '${id}'`
+    )[0].days;
+  await page.goto(`${APP}/sites/${id}/answers`);
+  const keep = page.locator('[data-answers-keep]');
+  // Off unless chosen, with nothing to save.
+  await expect(keep).toHaveAttribute('data-answers-keep', 'never');
+  await expect(keep.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  await keep.getByLabel('Delete answers').selectOption('730');
+  await keep.getByRole('button', { name: 'Save' }).click();
+  const ask = keep.locator('[data-answers-keep-ask]');
+  await expect(ask).toContainText(
+    '1 answer is older than 2 years and will be deleted tonight.'
+  );
+  await expectNoA11yViolations(page);
+  expect(kept()).toBeNull();
+  // Keep them: nothing was saved.
+  await ask.getByRole('button', { name: 'Keep them' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(keep.getByLabel('Delete answers')).toHaveValue('never');
+
+  await keep.getByLabel('Delete answers').selectOption('730');
+  await ask.getByRole('button', { name: 'Delete after 2 years' }).click();
+  await expect(keep.locator('[data-answers-keep-said]')).toHaveText(
+    'Saved. Answers are deleted after 2 years.'
+  );
+  await expect(keep).toHaveAttribute('data-answers-keep', '730');
+  expect(kept()).toBe(730);
+  // Going back to never asks nothing.
+  await keep.getByLabel('Delete answers').selectOption('never');
+  await keep.getByRole('button', { name: 'Save' }).click();
+  await expect(keep.locator('[data-answers-keep-said]')).toHaveText(
+    'Saved. Answers stay until you delete them.'
+  );
+  expect(kept()).toBeNull();
+
+  await signInAs(page, editor);
+  await page.goto(`${APP}/sites/${id}/answers`);
+  await expect(page.locator('[data-answers-keep]')).toHaveCount(0);
+});

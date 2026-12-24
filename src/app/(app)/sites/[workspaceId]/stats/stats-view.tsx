@@ -15,6 +15,7 @@ import {
   channelName,
   clickRate,
   countryName,
+  daysIn,
   DEVICE_NAMES,
   pageName,
   RANGE_NAMES,
@@ -23,7 +24,9 @@ import {
   targetName,
 } from '@/lib/stats-words';
 import { cn } from '@levuche/kit';
+import { statsHref } from './stats-href';
 import { ViewsChart } from './views-chart';
+import { ZoneSwitch } from './zone-switch';
 
 const card =
   'bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border min-w-0';
@@ -38,9 +41,11 @@ const n = (value: number) => value.toLocaleString('en');
 function RangePicker({
   workspaceId,
   range,
+  chosenZone,
 }: {
   workspaceId: string;
   range: Range;
+  chosenZone?: string;
 }) {
   return (
     <nav
@@ -53,7 +58,7 @@ function RangePicker({
         {RANGES.map((one) => (
           <li key={one}>
             <Link
-              href={`/sites/${workspaceId}/stats?range=${one}`}
+              href={statsHref(workspaceId, one, chosenZone)}
               aria-current={one === range ? 'page' : undefined}
               data-range={one}
               className="text-app-label text-lv-text-2 rounded-app-sm aria-[current=page]:bg-lv-surface aria-[current=page]:text-lv-text aria-[current=page]:shadow-app-xs focus-visible:outline-lv-focus inline-flex h-7 items-center px-3 whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11"
@@ -295,19 +300,29 @@ export function StatsView({
   handle,
   range,
   answer,
+  zone,
+  chosenZone,
   published,
 }: {
   workspaceId: string;
   handle: string;
   range: Range;
   answer: StatsAnswer;
+  /** The time zone asked for; the report says the one it got. */
+  zone: string;
+  /** Set when it was chosen in the address, so the ranges keep it. */
+  chosenZone?: string;
   /** The days (YYYY-MM-DD) a version went live. */
   published: string[];
 }) {
   if (!answer.ok)
     return (
       <>
-        <RangePicker workspaceId={workspaceId} range={range} />
+        <RangePicker
+          workspaceId={workspaceId}
+          range={range}
+          chosenZone={chosenZone}
+        />
         <p role="status" data-stats-unavailable className={card}>
           {STATS_WORDS.unavailable} Try again in a few minutes.
         </p>
@@ -326,7 +341,11 @@ export function StatsView({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <RangePicker workspaceId={workspaceId} range={range} />
+        <RangePicker
+          workspaceId={workspaceId}
+          range={range}
+          chosenZone={chosenZone}
+        />
         {empty ? null : (
           <a
             href={csv}
@@ -498,8 +517,12 @@ export function StatsView({
         </>
       )}
       <p data-stats-explainer className="text-lv-text-2 text-app-small m-0">
-        {STATS_WORDS.explainer}
+        {STATS_WORDS.explainer}{' '}
+        <span data-stats-zone={report.zone}>{daysIn(report.zone, range)}</span>
       </p>
+      {range === 365 || answer.history ? null : (
+        <ZoneSwitch workspaceId={workspaceId} range={range} zone={zone} />
+      )}
     </>
   );
 }

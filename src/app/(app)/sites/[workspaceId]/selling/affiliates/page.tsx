@@ -1,7 +1,12 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ButtonLink } from '@/components/app-ui/button';
+import { Card } from '@/components/app-ui/card';
+import { EmptyState } from '@/components/app-ui/empty-state';
 import { affiliateTermsFor } from './terms';
+import { emailFirst } from '@/lib/guest';
+import { siteAddress } from '@/lib/handle';
+import { PROGRAM_PATH } from '@/lib/selling/affiliate-page';
 import { ownerAffiliatesOn } from '@/lib/selling/switches';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
@@ -47,25 +52,34 @@ export default async function SellingAffiliates({ params }: Props) {
   if (terms !== 'agreed')
     return (
       <SellingFrame tab="affiliates">
-        <section
-          data-owner-affiliates-terms={terms}
-          className="border-lv-line rounded-app-lg p-card flex max-w-180 flex-col items-start gap-3 border"
-        >
-          <p className="m-0">{AREA.affiliates.terms[terms]}</p>
-          {terms === 'to-agree' && access.allows('connectPayouts') ? (
-            <ButtonLink look="primary" href={`/sites/${workspaceId}`}>
-              {AREA.affiliates.terms.button}
-            </ButtonLink>
-          ) : null}
-        </section>
+        <Card data-owner-affiliates-terms={terms}>
+          <EmptyState
+            kind="first-use"
+            headingLevel={3}
+            title={AREA.affiliates.terms.title[terms]}
+            className="py-10"
+            actions={
+              terms === 'to-agree' && access.allows('connectPayouts') ? (
+                <ButtonLink look="primary" href={`/sites/${workspaceId}`}>
+                  {AREA.affiliates.terms.button}
+                </ButtonLink>
+              ) : null
+            }
+          >
+            <p className="m-0">{AREA.affiliates.terms[terms]}</p>
+          </EmptyState>
+        </Card>
       </SellingFrame>
     );
   return (
     <SellingFrame tab="affiliates">
       <OwnerAffiliates
         workspaceId={workspaceId}
-        canManage={access.allows('sell')}
+        // A guest gives an email first (#1275).
+        canManage={access.allows('sell') && !emailFirst(access, 'sell')}
         appUrl={appUrl}
+        pageUrl={`https://${siteAddress(access.site.handle)}/${PROGRAM_PATH}`}
+        live={access.site.status === 'live'}
       />
     </SellingFrame>
   );

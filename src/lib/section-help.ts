@@ -76,6 +76,13 @@ export const GALLERY_PAGES: readonly string[] = [
   'top-picks',
   'event-list',
   'locked-link',
+  // Read from their own sites (#253).
+  'latest-videos',
+  'latest-posts',
+  'podcast-episodes',
+  'repo-card',
+  'repo-list',
+  'package-stats',
 ];
 
 /**

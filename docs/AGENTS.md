@@ -410,7 +410,8 @@ tab's report through the same reader (`readStats`, docs/SITES.md
 `siteAccess`, the "traffic stats" row in ROLES.md): totals with the range
 before, views by day (not for 12 months), channels, referring sites,
 campaigns, pages, countries, devices, links and short links by source, the
-top 20 of each. Only daily totals; an email or phone link says only its
+top 20 of each. Days are in `time_zone` when it's given, else UTC (#689).
+Only daily totals; an email or phone link says only its
 kind. When Analytics Engine can't be read it answers from D1's daily
 totals with a `note`, and if even that fails, `not_now`.
 

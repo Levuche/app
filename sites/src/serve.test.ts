@@ -315,6 +315,76 @@ test('a live site serves its published home page, cached by version', async () =
   );
 });
 
+test('a live section shows what was read since the publish, and only then is the page drawn again (#253)', async () => {
+  const { store, site } = await liveSite('ws-newest', 'newest-one');
+  const [home] = await store.pages(site.id);
+  const repo = 'https://github.com/riya/bread-timer';
+  const kept = (stars: number) => ({
+    of: 'riya/bread-timer',
+    shown: { name: 'bread-timer', owner: 'riya', stars, forks: 0 },
+  });
+  const block = await store.addBlock(home.id, 'repo-card', { repo });
+  assert.ok(block);
+  const saved = await store.updateBlockIf(
+    block.id,
+    { repo, data: kept(1), updatedAt: '2026-12-01T10:00:00.000Z' },
+    block.updatedAt
+  );
+  assert.ok(saved.ok);
+  assert.ok(await store.publish(site.id, 'user-1', null));
+
+  // What the page is drawn with, from the renderer's own input.
+  let stars: unknown;
+  const looking: Renderer = {
+    ...renderer,
+    page(input) {
+      const one = input.page.blocks.find((b) => b.type === 'repo-card');
+      const props = one?.props as { data?: ReturnType<typeof kept> };
+      stars = props.data?.shown.stars;
+      return renderer.page(input);
+    },
+  };
+  const cache = memoryCache();
+  const visit = (etag = '') =>
+    serve(
+      new Request('https://newest-one.levuche.page/', {
+        headers: etag ? { 'If-None-Match': etag } : {},
+      }),
+      env,
+      looking,
+      cache
+    );
+  const first = await visit();
+  assert.equal(stars, 1);
+  const etag = first.headers.get('ETag') ?? '';
+
+  await env.DB.prepare(
+    `INSERT INTO live_reads
+       (site_id, block_id, type, source, data, read_at, changed_at, next_at)
+     VALUES (?1, ?2, 'repo-card', 'riya/bread-timer', ?3, ?4, ?4, ?4)`
+  )
+    .bind(
+      site.id,
+      block.id,
+      JSON.stringify(kept(2)),
+      '2026-12-02T10:00:00.000Z'
+    )
+    .run();
+  const newer = await visit(etag);
+  assert.equal(newer.status, 200);
+  assert.equal(newer.headers.get('X-Levuche-Cache'), 'miss');
+  assert.equal(stars, 2);
+
+  // Read again with nothing new: the same copy, for the browser too.
+  await env.DB.prepare(
+    `UPDATE live_reads SET read_at = '2026-12-02T13:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  assert.equal((await visit()).headers.get('X-Levuche-Cache'), 'hit');
+  assert.equal((await visit(newer.headers.get('ETag') ?? '')).status, 304);
+});
+
 test('a site that isn’t live says why, and is never indexed', async () => {
   const unpublished = siteStore(env.DB, { workspaceId: 'ws-draft' });
   assert.ok(await unpublished.create('not-yet'));
@@ -3219,14 +3289,19 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
   }
 });
 
-test('buyers in the EU, the UK or nowhere known can’t buy from any page', async () => {
+test('buyers in a blocked country or nowhere known can’t buy from any page', async () => {
   const { blockId } = await sellingSite('buywhere');
   const bb = standInBuildbase();
   await killSwitch(true);
   try {
     const at = `https://buywhere.levuche.page/buy/${blockId}`;
     // The item names no countries of its own: Levuche's list still holds.
-    for (const country of ['GB', 'DE', 'FR', 'IE', 'NL', 'XX', 'T1', '']) {
+    for (const country of [
+      ...['GB', 'DE', 'FR', 'IE', 'NL'],
+      ...['IN', 'BR', 'MX'],
+      ...['CU', 'IR', 'KP'],
+      ...['XX', 'T1', ''],
+    ]) {
       const view = await buyView(
         await serve(buyer(at, {}, country), buyEnv(), renderer)
       );
