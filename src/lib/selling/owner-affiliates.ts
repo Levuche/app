@@ -94,6 +94,24 @@ export async function openProgramsOf(
   return results.map(({ id }) => id);
 }
 
+/**
+ * Every program of a page, open or closed: a fan of one the owner closed
+ * still sees what they earned (#381).
+ */
+export async function programsOf(
+  db: Pick<D1Database, 'prepare'>,
+  siteId: string
+): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT program_id AS id FROM owner_programs
+       WHERE site_id = ?1 ORDER BY program_id DESC LIMIT 5`
+    )
+    .bind(siteId)
+    .all<{ id: string }>();
+  return results.map(({ id }) => id);
+}
+
 /** The live page a program is for, as anyone may see it. */
 export interface ProgramPage {
   handle: string;

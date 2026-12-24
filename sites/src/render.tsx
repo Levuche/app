@@ -23,6 +23,12 @@ import {
 import { pageTheme } from '../../src/lib/page-fonts';
 import { wordsForPage } from '../../src/lib/page-words';
 import { visitorWords } from '../../src/lib/visitor-words';
+import {
+  ACCESS_PATH,
+  ACCOUNT_PATH,
+  BUYER_ACCOUNT_WORDS,
+  BuyerAccountView,
+} from '../../src/components/page-account-view';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
 import {
@@ -611,6 +617,7 @@ export const render: Renderer = {
     example,
     affiliate,
     program,
+    account,
     preview,
   }) {
     const { title, description } = shareText(page, site.handle);
@@ -700,6 +707,7 @@ export const render: Renderer = {
               tagLinks={snapshot.settings?.tagLinks}
               affiliate={affiliate}
               program={program}
+              account={account}
             />
           }
         />
@@ -720,6 +728,7 @@ export const render: Renderer = {
     badge,
     affiliate,
     program,
+    account,
     preview,
   }) {
     const home = snapshot.pages.find((one) => one.path === '');
@@ -766,6 +775,7 @@ export const render: Renderer = {
               tagLinks={snapshot.settings?.tagLinks}
               affiliate={affiliate}
               program={program}
+              account={account}
             />
           }
         />
@@ -785,6 +795,7 @@ export const render: Renderer = {
     badge,
     affiliate,
     program,
+    account,
     programs,
     joinHref,
     termsHref,
@@ -860,6 +871,7 @@ export const render: Renderer = {
               tagLinks={snapshot.settings?.tagLinks}
               affiliate={affiliate}
               program={program}
+              account={account}
             />
           }
         />
@@ -946,6 +958,39 @@ export const render: Renderer = {
       ),
     });
   },
+  account({ site, snapshot, inApp, app, website, policies, look, name, view }) {
+    const design = snapshot ? readDesign(snapshot.theme) : {};
+    return document({
+      title: `${view.view === 'access' ? BUYER_ACCOUNT_WORDS.signIn : BUYER_ACCOUNT_WORDS.link} | ${name}`,
+      // Never the emailed link's own address: its token stays out of the head.
+      url: `${site.base}/${view.view === 'access' ? ACCESS_PATH : ACCOUNT_PATH}`,
+      noindex: true,
+      inApp,
+      design,
+      look,
+      children: (
+        <BuyerAccountView
+          view={view}
+          seller={name}
+          home={`${site.base}/`}
+          theme={snapshot ? designTheme(design) : undefined}
+          footer={
+            snapshot ? (
+              <SiteFooter
+                legal={snapshot.legal}
+                policies={policies}
+                base={site.base}
+                report={reportUrl(app, site.handle, ACCOUNT_PATH)}
+                handle={site.handle}
+                website={website}
+                tagLinks={snapshot.settings?.tagLinks}
+              />
+            ) : undefined
+          }
+        />
+      ),
+    });
+  },
   order({
     site,
     snapshot,
@@ -963,6 +1008,7 @@ export const render: Renderer = {
     zone,
     change,
     callNote,
+    accountHref,
   }) {
     const home = snapshot?.pages.find((one) => one.path === '');
     const siteName = site
@@ -994,6 +1040,7 @@ export const render: Renderer = {
           zone={zone}
           change={change}
           callNote={callNote}
+          accountHref={accountHref}
           contact={snapshot ? readSellerContact(snapshot.legal) : null}
           home={site ? `${site.base}/` : undefined}
           theme={snapshot ? designTheme(design) : undefined}

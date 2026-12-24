@@ -9,11 +9,11 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccountTermsNote } from '@/components/account-terms-note';
 import { CreatorPage } from '@/components/creator-page';
+import { FanEarnings } from '@/components/fan-earnings';
 import { PressOnce } from '@/components/press-once';
 import { ProgramCard } from '@/components/program-view';
 import { SignInButton } from '@/components/sign-in';
 import { TermsText } from '@/components/terms-text';
-import { formatPrice } from '@/lib/billing';
 import { getUser } from '@/lib/buildbase';
 import type { SiteSnapshot } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
@@ -332,31 +332,7 @@ function Joined({
       {row.status === 'pending' ? null : (
         <section className="flex min-w-0 flex-col gap-3" data-join-earned>
           <SiteHeading as="h2">{say.earned}</SiteHeading>
-          {row.totals.length ? (
-            row.totals.map((one) => (
-              <dl
-                key={one.currency}
-                className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-3"
-              >
-                {(['held', 'ready', 'paid'] as const).map((key) => (
-                  <div
-                    key={key}
-                    className="border-site-border rounded-block-inner flex flex-col gap-1 border p-4"
-                  >
-                    <dt className="text-site-text-2 text-sm">{say[key]}</dt>
-                    <dd className="m-0 text-xl font-bold">
-                      {formatPrice({
-                        amount: one[key],
-                        currency: one.currency,
-                      })}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ))
-          ) : (
-            <SiteText>{say.none}</SiteText>
-          )}
+          <FanEarnings totals={row.totals} />
         </section>
       )}
       {row.status === 'active' ? <HowPaid programId={programId} /> : null}

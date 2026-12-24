@@ -7,7 +7,7 @@ import {
   levucheLegal,
 } from '@/lib/legal';
 import { footerPolicyLinks, type ShownPolicy } from '@/lib/policy-pins';
-import { PROGRAM_PAGE_WORDS } from '@/lib/selling-copy';
+import { BUYER_ACCOUNT_WORDS, PROGRAM_PAGE_WORDS } from '@/lib/selling-copy';
 import {
   levucheLink,
   tagFooterLinks,
@@ -58,6 +58,7 @@ export function SiteFooter({
   tagLinks = false,
   affiliate,
   program,
+  account,
 }: {
   /** The site's saved policy links (SiteSnapshot.legal). */
   legal: unknown;
@@ -94,6 +95,8 @@ export function SiteFooter({
    * open: a link after the page's policies.
    */
   program?: string | null;
+  /** The buyer's own account on the page (#381), where they can sign in. */
+  account?: string | null;
 }) {
   const own = (href: string, slot: LevucheLinkSlot) =>
     handle
@@ -117,6 +120,9 @@ export function SiteFooter({
             customLinks(legal, isSafeHref)
           )
         ),
+        ...(account
+          ? [{ label: BUYER_ACCOUNT_WORDS.link, href: account }]
+          : []),
         ...(program ? [{ label: PROGRAM_PAGE_WORDS.link, href: program }] : []),
       ]}
       credit={

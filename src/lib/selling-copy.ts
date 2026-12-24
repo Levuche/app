@@ -2354,6 +2354,68 @@ export const FAN_AFFILIATE_WORDS = {
 } as const;
 
 /**
+ * A buyer's own account on a creator's page (#381). @levuche/ui writes the
+ * sign-in steps and the purchases page's heading and sign-out in the page's
+ * language; these are the parts it has no words for. Not on a board yet.
+ */
+export const BUYER_ACCOUNT_WORDS = {
+  /** The link in the page's footer, and on an order. */
+  link: 'Your purchases',
+  /** The browser tab while signing in. */
+  signIn: 'Sign in',
+  all: 'See everything you bought here',
+  /** On an order page whose link opens nothing. */
+  find: 'Sign in to see your purchases',
+  kind: {
+    download: 'Download',
+    call: 'Call',
+    service: 'Custom work',
+    shipped: 'Sent to you',
+    tip: 'Tip',
+    other: 'Order',
+  },
+  open: {
+    download: 'Get your files',
+    call: 'See the booking',
+    service: 'See how it’s going',
+    shipped: 'Track it',
+    tip: 'See your order',
+    other: 'See your order',
+  },
+  /** Beside a purchase, when there's more to say than that it's paid. */
+  standing: {
+    'part-paid': 'Deposit paid',
+    'partly-refunded': 'Partly refunded',
+    refunded: 'Refunded',
+    disputed: 'Disputed with your bank',
+  },
+  newer: 'Newer purchases',
+  older: 'Older purchases',
+  busy: 'We can’t show your purchases right now. Please try again in a minute.',
+  /** Under the email box, on a page with an affiliate program. */
+  sharing: 'If you share this page to earn, use the email you joined with.',
+  share: {
+    title: 'Pages you share',
+    hint: 'When someone opens your link and buys in the same visit, you earn.',
+    copy: 'Press and hold the link, or select it, to copy it.',
+    paid: 'Set how you’re paid',
+    busy: 'We can’t show what you’ve earned right now. Please try again in a minute.',
+  },
+  /** The email with the link. Plain text, from Levuche for the creator. */
+  email: {
+    subject: (creator: string) => `Your link to ${creator}`,
+    body: (creator: string, link: string, minutes: number) =>
+      [
+        `Open this link to sign in to your account with ${creator}:`,
+        link,
+        `It works once, for ${minutes} minutes.`,
+        'If you didn’t ask for it, you can ignore this email. Nobody can sign in without the link.',
+        `Sent by Levuche for ${creator}.`,
+      ].join('\n\n'),
+  },
+} as const;
+
+/**
  * A page's own affiliate program on the page itself (app#1018), read by
  * anyone before they sign in: only what the program and the fans' terms say.
  */

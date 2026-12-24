@@ -37,6 +37,7 @@ import {
   siteIconPath,
   refCode,
   type ShareCard,
+  shareText,
 } from '../../src/lib/sharing.ts';
 import { movedPage } from '../../src/lib/page-store.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
@@ -95,13 +96,17 @@ import {
   buyPath,
   pinnedService,
 } from '../../src/lib/selling/buy.ts';
-import {
-  type BuyEnv,
-  buyFormAction,
-  type BuyView,
-  versionSales,
-} from './buy.ts';
+import { buyFormAction, type BuyView, versionSales } from './buy.ts';
+import { ACCOUNT_PATH } from '../../src/lib/selling/buyer-access.ts';
 import { carryRef, visitRef } from './owner-affiliates.ts';
+import {
+  type AccountEnv,
+  buyerAccountsOn,
+  isAccountPath,
+  isAccountPost,
+  serveAccount,
+} from './account.ts';
+import type { AccessView, AccountView } from '@/components/page-account-view';
 import {
   type FanTerms,
   programsShown,
@@ -115,7 +120,8 @@ import {
 } from '../../src/lib/selling/affiliate-page.ts';
 import { joinProgramPath } from '../../src/lib/selling/owner-affiliates.ts';
 
-export interface SitesEnv extends SitesConfig, PriceConfig, FormEnv, BuyEnv {
+export interface SitesEnv
+  extends SitesConfig, PriceConfig, FormEnv, AccountEnv {
   DB: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
@@ -280,6 +286,8 @@ export interface Renderer {
     affiliate?: string | null;
     /** Where the page's own affiliate program is, for the footer (#1018). */
     program?: string | null;
+    /** The buyer's account (#381), for the footer of a page that sells. */
+    account?: string | null;
     /** A preview link's page (preview.ts): its "Preview only" badge. */
     preview?: PreviewBadge;
   }): string | Promise<string>;
@@ -302,6 +310,8 @@ export interface Renderer {
     affiliate?: string | null;
     /** As for `page`. */
     program?: string | null;
+    /** The buyer's account (#381), for the footer of a page that sells. */
+    account?: string | null;
     /** A preview link's page, as for `page`. */
     preview?: PreviewBadge;
   }): string | Promise<string>;
@@ -322,6 +332,8 @@ export interface Renderer {
     badge?: boolean;
     affiliate?: string | null;
     /** The page's own address for its program. */
+    /** The buyer's account (#381), for the footer. */
+    account?: string | null;
     program: string;
     /** Null when Buildbase couldn't be asked. */
     programs: PublicProgram[] | null;
@@ -352,6 +364,19 @@ export interface Renderer {
    * in the page's look when the page that sold it is known; drawn for one
    * buyer, never kept. With no site, Levuche's neutral page.
    */
+  /** A buyer signing in, and what they bought (#381). */
+  account(input: {
+    site: Located;
+    snapshot: SiteSnapshot | null;
+    inApp: InApp;
+    app: string;
+    website: string;
+    policies: ShownPolicy[];
+    look?: PageLook;
+    /** The page's name, as its buyers know it. */
+    name: string;
+    view: AccessView | AccountView;
+  }): string | Promise<string>;
   order(input: {
     site: Located | null;
     snapshot: SiteSnapshot | null;
@@ -373,6 +398,8 @@ export interface Renderer {
     zone?: string;
     change?: OrderChange;
     callNote?: CallNote;
+    /** Where this buyer's account is on the page (#381), if it has one. */
+    accountHref?: string;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -860,6 +887,8 @@ async function orderAnswer(
     zone: outcome.zone,
     change: outcome.change,
     callNote: outcome.callNote,
+    accountHref:
+      site && buyerAccountsOn(env) ? `${site.base}/${ACCOUNT_PATH}` : undefined,
   });
   const shown = init(
     'text/html; charset=utf-8',
@@ -877,6 +906,110 @@ async function orderAnswer(
   return new Response(head ? null : html, {
     status: outcome.status,
     headers: shown,
+  });
+}
+
+/**
+ * A buyer's sign-in or account (#381) as a response, never kept and never
+ * indexed; null when the creator's own page or policy has the address.
+ */
+async function accountAnswer(
+  state: Extract<SiteState, { kind: 'site' }>,
+  site: Located,
+  {
+    request,
+    url,
+    env,
+    render,
+    inApp,
+    app,
+    website,
+    later,
+  }: {
+    request: Request;
+    url: URL;
+    env: SitesEnv;
+    render: Renderer;
+    inApp: InApp;
+    app: string;
+    website: string;
+    later: (work: Promise<unknown>) => void;
+  }
+): Promise<Response | null> {
+  const { siteId, liveVersion } = state;
+  // The page's look, from its live version: a paused page has one too.
+  const [snapshot, policies] =
+    liveVersion !== null
+      ? await Promise.all([
+          versionSnapshot(env.DB, siteId, liveVersion),
+          pinnedPolicies(env.DB, siteId, liveVersion),
+        ])
+      : [null, []];
+  if (
+    snapshot?.pages.some((one) => one.path === site.path) ||
+    policies.some((one) => one.slug === site.path)
+  )
+    return null;
+  const home = snapshot?.pages.find((one) => one.path === '');
+  const name = home ? shareText(home, site.handle).title : site.handle;
+  const outcome = await serveAccount({
+    request,
+    url,
+    env,
+    siteId,
+    base: site.base,
+    path: site.path,
+    name,
+    app,
+    later,
+  });
+  if (!outcome) return null;
+  const head = request.method === 'HEAD';
+  const init = (type: string, extra: Record<string, string> = {}) =>
+    headers(env, type, {
+      ...NO_CACHE,
+      'X-Robots-Tag': 'noindex, nofollow',
+      // The link's token is in the address. Not no-referrer: then a browser
+      // posts the form with Origin: null, which our own check refuses.
+      'Referrer-Policy': 'same-origin',
+      Vary: 'Cookie, User-Agent',
+      ...extra,
+    });
+  if (outcome.kind === 'refused')
+    return new Response(null, {
+      status: outcome.status,
+      headers: init('text/plain'),
+    });
+  if (outcome.kind === 'slow')
+    return new Response(
+      head ? null : 'That’s a lot at once. Try again in a minute.',
+      {
+        status: 429,
+        headers: init('text/plain; charset=utf-8', { 'Retry-After': '60' }),
+      }
+    );
+  if (outcome.kind === 'go') {
+    const redirect = init('text/plain', { Location: outcome.location });
+    if (outcome.cookie) redirect.append('Set-Cookie', outcome.cookie);
+    return new Response(null, { status: 303, headers: redirect });
+  }
+  const html = await render.account({
+    site,
+    snapshot,
+    inApp,
+    app,
+    website,
+    policies,
+    look: snapshot ? await pageLook(snapshot, site) : undefined,
+    name,
+    view: outcome.view,
+  });
+  return new Response(head ? null : html, {
+    status: outcome.status,
+    headers: init(
+      'text/html; charset=utf-8',
+      outcome.status === 503 ? { 'Retry-After': '60' } : {}
+    ),
   });
 }
 
@@ -925,7 +1058,20 @@ export async function serve(
     request.method === 'POST' &&
     !post &&
     /\/order\/(move|cancel|pay)$/.test(url.pathname);
-  if (request.method !== 'GET' && !head && !post && !buyPost && !orderPost)
+  // Signing in and out as a buyer (#381), at /access and /account/sign-out.
+  const accountPost =
+    request.method === 'POST' &&
+    !post &&
+    isAccountPost(url.pathname) &&
+    buyerAccountsOn(env);
+  if (
+    request.method !== 'GET' &&
+    !head &&
+    !post &&
+    !buyPost &&
+    !orderPost &&
+    !accountPost
+  )
     return new Response(null, {
       status: 405,
       headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
@@ -1268,6 +1414,29 @@ export async function serve(
     });
   }
 
+  // A buyer's account (#381), on any page that isn't deleted, as the order
+  // page is: a page or policy the creator has at the address wins.
+  if (isAccountPath(site.path) && buyerAccountsOn(env)) {
+    if (state.kind !== 'site' || state.status === 'deleted')
+      return missing(state.kind === 'site' ? 'removed' : state.kind);
+    const answered = await accountAnswer(state, site, {
+      request,
+      url,
+      env,
+      render,
+      inApp,
+      app,
+      website,
+      later,
+    });
+    if (answered) return answered;
+  }
+  if (accountPost)
+    return new Response(null, {
+      status: 405,
+      headers: headers(env, 'text/plain', { Allow: 'GET, HEAD' }),
+    });
+
   if (!live) {
     if (state.kind !== 'site') return missing(state.kind);
     // A permanent showcase shows its draft's pages as an example.
@@ -1335,6 +1504,8 @@ export async function serve(
     live.hasProgram && programsShown(env)
       ? `${site.base}/${PROGRAM_PATH}`
       : null;
+  // Buyers sign in here (#381), linked from the footer of a page that sells.
+  const accounts = buyerAccountsOn(env);
   // A person's GET is counted (#167): not HEAD, the robots that read a link
   // before anyone opens it, prefetches or scripts (#456). A visitor who
   // sent Global Privacy Control or Do Not Track writes no point at all (D5).
@@ -1533,6 +1704,10 @@ export async function serve(
           sales: forSale(pinnedSales, site),
           affiliate: live.badgeRef,
           program,
+          account:
+            accounts && (pinnedSales.size > 0 || program)
+              ? `${site.base}/${ACCOUNT_PATH}`
+              : null,
         }),
         app,
         env.DB
@@ -1766,6 +1941,7 @@ export async function serve(
         badge,
         affiliate,
         program,
+        account: accounts ? `${site.base}/${ACCOUNT_PATH}` : null,
         programs,
         joinHref: (id) => `${app}${joinProgramPath(id)}`,
         termsHref:
@@ -1797,7 +1973,7 @@ export async function serve(
     return ref ? carryRef(tagged, ref, site.base) : tagged;
   };
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${program ? '-ap' : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': forVisitor
       ? 'private, no-store'
@@ -1860,7 +2036,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${program ? '&ap=1' : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -1880,6 +2056,7 @@ export async function serve(
     badge,
     affiliate,
     program,
+    accounts,
     pings: !noPings,
     sentForm,
     states: keptStates,
@@ -1968,6 +2145,8 @@ async function draw(
     affiliate?: string | null;
     /** Where the page's own affiliate program is, for the footer. */
     program?: string | null;
+    /** Buyers can sign in here (#381): the footer of a page that sells says so. */
+    accounts?: boolean;
     pings: boolean;
     /** The form section just sent (C7): its thank-you is drawn. */
     sentForm?: string | null;
@@ -2020,6 +2199,10 @@ async function draw(
     badge: how.badge,
     affiliate: how.affiliate ?? null,
     program: how.program ?? null,
+    account:
+      how.accounts && (pinnedSales.size > 0 || how.program)
+        ? `${site.base}/${ACCOUNT_PATH}`
+        : null,
   };
   const sentForm = how.sentForm ?? null;
   const drawn = page

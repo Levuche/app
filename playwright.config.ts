@@ -169,6 +169,9 @@ export default defineConfig({
             '--var CHECKOUT_HOSTS:localhost --var BUY_ITEM_CACHE_SECONDS:0',
             // Buyers are asked about the seller's emails (#279).
             '--var BUYER_EMAILS:on',
+            // Buyers sign in on creators' pages (#381), with a made-up secret.
+            '--var BUYER_ACCOUNTS:on',
+            '--var BUYER_ACCESS_SECRET:e2e-not-a-secret-e2e-not-a-secret',
           ].join(' '),
           // The icons answer at the root of every host, whatever its state.
           url: `http://localhost:${sitesPort}/favicon.ico`,
