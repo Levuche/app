@@ -60,7 +60,7 @@ test('a save sends only what Levuche allows, and brings an older program inside'
       holdDays: 30,
       windowDays: 30,
       join: 'open',
-      payoutMethods: ['transfer', 'paypal'],
+      payoutMethods: ['paypal'],
     }
   );
   const older: EditableProgram = {
@@ -79,25 +79,6 @@ test('a save sends only what Levuche allows, and brings an older program inside'
   assert.equal(sent.windowDays, LIMITS.maxWindowDays);
   assert.equal(sent.join, 'invite');
   assert.equal(sent.description, 'Share my prints');
-});
-
-test('a save keeps every way fans are paid, the program’s default first', () => {
-  const sentFor = (payoutMethods?: string[]) =>
-    programInput(NEW_PROGRAM, {
-      name: 'Fans',
-      description: null,
-      kind: 'percent',
-      percentBps: 2000,
-      holdDays: 30,
-      windowDays: 30,
-      join: 'open',
-      payoutMethods,
-    }).payoutMethods;
-  assert.deepEqual(sentFor(['transfer', 'paypal']), ['transfer', 'paypal']);
-  assert.deepEqual(sentFor(['paypal', 'transfer']), ['paypal', 'transfer']);
-  assert.deepEqual(sentFor(['transfer']), ['transfer', 'paypal']);
-  assert.deepEqual(sentFor(['wise_export', 'paypal']), ['paypal', 'transfer']);
-  assert.deepEqual(sentFor(undefined), ['transfer', 'paypal']);
 });
 
 test('the days offered keep a program’s own, never one under the least', () => {

@@ -183,7 +183,7 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
     '25% of each sale'
   );
   await expect(page.locator('[data-join-program]')).toContainText(
-    'You’re paid through Stripe or PayPal.'
+    'You’re paid through PayPal.'
   );
   await expect(
     page.getByRole('button', { name: 'Join with your email' })
@@ -226,18 +226,11 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await comeBackAs(fanCookies);
   await page.goto(joinLink);
   await expect(page.locator('[data-join-link]')).toContainText(`ref=${code}`);
-  // They're paid through Stripe, or PayPal where Stripe can't pay them.
+  // They're paid through PayPal, once they say where.
   const paid = page.locator('[data-join-payout]');
-  await paid.getByRole('button', { name: 'Set up with Stripe' }).click();
-  await expect(paid).toContainText('Choose the country of your bank account.');
+  await expect(paid).toContainText('Your share waits here until you add');
   await expectNoA11yViolations(page, '[data-join-program]');
   await shot('join-active');
-  await paid
-    .getByLabel('Country of your bank account')
-    .selectOption({ label: 'Another country' });
-  await expect(paid).toContainText('Stripe can’t pay people there.');
-  await paid.getByRole('button', { name: 'Use PayPal' }).click();
-  await expect(paid.getByRole('radio', { name: /^PayPal/ })).toBeChecked();
   await paid.getByLabel('PayPal email', { exact: true }).fill('fan@e2e.test');
   await paid.getByLabel('PayPal email again').fill('fan@e2e.tes');
   await paid.getByRole('button', { name: 'Save' }).click();

@@ -8,8 +8,8 @@
  * (`affiliates.sellerLimits`). LIMITS says the same ones before a save, so
  * the form never offers what would be refused: change both together. That
  * is why there's no fixed amount (refused while a highest percent is set),
- * no choice of how fans are paid (Levuche pays them, so every program offers
- * each way Levuche does), and no click window (a fan's code lasts one visit,
+ * no choice of how fans are paid (Levuche pays them all by PayPal), and no
+ * click window (a fan's code lasts one visit,
  * docs/SITES.md).
  */
 import { formatPrice } from '../billing.ts';
@@ -21,8 +21,8 @@ export const LIMITS = {
   /** The days a share may be held. */
   holdDays: [30, 45, 60, 90, 120],
   maxWindowDays: 90,
-  /** How Levuche pays fans; the first is a new program's default. */
-  payoutMethods: ['transfer', 'paypal'],
+  /** How Levuche pays fans: PayPal alone (the owner, 2026-12-24). */
+  payoutMethods: ['paypal'],
   /** Buildbase's own: programs one page may have, and its text lengths. */
   programs: 3,
   name: 100,
@@ -69,7 +69,6 @@ export interface EditableProgram {
   holdDays: number;
   windowDays: number;
   join: JoinMode;
-  payoutMethods?: readonly string[];
 }
 
 export const draftOfProgram = (program: EditableProgram): ProgramDraft => ({
@@ -100,20 +99,6 @@ export function draftProblems(draft: ProgramDraft): ProgramField[] {
   return problems;
 }
 
-type PayoutMethod = (typeof LIMITS.payoutMethods)[number];
-
-/**
- * Every way Levuche pays fans, the program's own first, so a save never
- * takes one away from fans who already chose it.
- */
-export const payoutMethodsOf = (
-  now: readonly string[] = []
-): PayoutMethod[] => {
-  const place = (one: string) =>
-    now.includes(one) ? now.indexOf(one) : now.length;
-  return [...LIMITS.payoutMethods].sort((a, b) => place(a) - place(b));
-};
-
 /**
  * What a save sends. Every field Buildbase limits goes along, so a program
  * made before the limits is brought inside them instead of refused for a
@@ -128,7 +113,7 @@ export function programInput(draft: ProgramDraft, now?: EditableProgram) {
     holdDays: draft.holdDays,
     windowDays: Math.min(now?.windowDays ?? 30, LIMITS.maxWindowDays),
     join: draft.join,
-    payoutMethods: payoutMethodsOf(now?.payoutMethods),
+    payoutMethods: [...LIMITS.payoutMethods],
   };
 }
 
