@@ -10,6 +10,7 @@ const {
   DESIGN_FIX,
   designProblems,
   draftFiles,
+  draftPriceReminder,
   draftPrivacyReminder,
   MISSING_BACKGROUND,
   MISSING_PICTURE,
@@ -220,6 +221,45 @@ test('a section linked to a real product still asks for a Privacy policy', () =>
     ),
     null
   );
+});
+
+test('a page that shows prices is reminded of a Refund policy and a Legal notice (#664)', () => {
+  const priced = [{ type: 'membership-card', props: membership }];
+  const stamp = { number: 1 };
+  assert.equal(draftPriceReminder(pageOf(priced)), 'both');
+  // Linked, or written with a published version; a draft doesn't count.
+  assert.equal(
+    draftPriceReminder(
+      pageOf(priced, { refund: 'https://sam.example/refunds' })
+    ),
+    'notice'
+  );
+  assert.equal(
+    draftPriceReminder(pageOf(priced), [{ kind: 'notice', newest: stamp }]),
+    'refund'
+  );
+  assert.equal(
+    draftPriceReminder(pageOf(priced), [
+      { kind: 'refund', newest: null },
+      { kind: 'notice', newest: stamp },
+    ]),
+    'refund'
+  );
+  assert.equal(
+    draftPriceReminder(
+      pageOf(priced, { refund: 'https://sam.example/refunds' }),
+      [{ kind: 'notice', newest: stamp }]
+    ),
+    null
+  );
+  // Nothing to say with no price, a free one, or a product Levuche sells,
+  // whose policies the selling checks ask for.
+  for (const block of [
+    { type: 'link-list', props: { links: [] } },
+    { type: 'booking-card', props: booking },
+    { type: 'membership-card', props: { ...membership, sell: PRODUCT } },
+  ])
+    assert.equal(draftPriceReminder(pageOf([block])), null, block.type);
 });
 
 test('an existing page gets the same reminder as before', () => {

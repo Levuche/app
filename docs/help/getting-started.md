@@ -49,7 +49,6 @@ Everything you do is a draft. Nobody but your team sees it yet.
 - **Draft**: your changes before you publish them.
 - **Version**: a copy kept each time you publish, so you can
   [go back](versions.md).
-- **Pack**: a set of extra sections, coming later.
 
 ## If something goes wrong
 

@@ -94,6 +94,11 @@ now**, or untick it the next time you publish your page.
   on your page is linked to one of your products. A booking or membership
   card with only a price and a link to another site doesn't count. It's a
   reminder too.
+- **"Your page shows prices."**: a section shows a price of yours, such as a
+  booking card or a link with a price, and you have no Refund policy or no
+  Legal notice. Add the ones you need. Some countries ask sellers for a Legal
+  notice, so check the rules where you live. It's a reminder too, and it goes
+  once your page has both.
 - **A policy says "Not on your page yet."**: publish a version of it, then
   put it on your live page or publish your page.
 - **"This page has 30 policies and pages, as many as it can. Remove one

@@ -194,6 +194,10 @@ Under **More** in **Settings**:
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
 
+Each setting says when visitors see a change: some wait until you publish,
+and some, such as **Search engines** and **Short links and QR codes**, change
+your live page straight away.
+
 ## Your footer
 
 Every page of your site ends with a footer. To change what it says, choose

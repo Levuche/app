@@ -344,6 +344,44 @@ test('a form and a newsletter sign-up link the creator’s Privacy policy, else 
   await expectNoA11yViolations(visitor);
 });
 
+test('Publish reminds a page that shows prices of a Refund policy and a Legal notice, and never stops it (#664)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Priced');
+  const reminder = page.locator('[data-price-reminder]');
+  await page.goto(`/sites/${id}/publish`);
+  // A new page's own two fixes: its links and its social accounts.
+  const fixes = page.locator('[data-needs-fix]');
+  await expect(fixes).toHaveCount(2);
+  await expect(reminder).toHaveCount(0);
+
+  const [home] = d1<{ pageId: string }>(
+    `SELECT p.id AS pageId FROM sites s JOIN pages p ON p.site_id = s.id
+     WHERE s.workspace_id = '${id}' AND p.path = '' LIMIT 1`
+  );
+  expect(home).toBeTruthy();
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position) VALUES
+       ('b-${id.slice(-8)}-p', '${home.pageId}', 'booking-card',
+        '{"title":"One hour","price":"$40","href":"https://cal.example/hour"}', 98);`
+  );
+  await page.reload();
+  await expect(reminder).toHaveAttribute('data-price-reminder', 'both');
+  await expect(reminder).toContainText('Add a Refund policy');
+  // A reminder, not a fix: the list of what holds a publish back is the same.
+  await expect(fixes).toHaveCount(2);
+  await expectNoA11yViolations(page);
+
+  await linkPolicy(page, id, 'Refund policy', 'https://ask.example/refunds');
+  await page.goto(`/sites/${id}/publish`);
+  await expect(reminder).toHaveAttribute('data-price-reminder', 'notice');
+  await linkPolicy(page, id, 'Legal notice', 'https://ask.example/notice');
+  await page.goto(`/sites/${id}/publish`);
+  await expect(page.locator('#publish-now')).toBeVisible();
+  await expect(reminder).toHaveCount(0);
+});
+
 test('a page in Hindi has its built-in words in Hindi, in the editor and on its private link (#1335)', async ({
   page,
   browser,

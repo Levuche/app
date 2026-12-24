@@ -1587,8 +1587,9 @@ with nothing to change.
   `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
   with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
-  which also lists the paid packs' sections locked, with their pack's name
-  and its price for the page (#196), so none of them can reach a page until
+  which also lists the sections of a paid pack the page can buy locked, with
+  their pack's name and its price for the page (#196; none while no pack has
+  a price, #660), so none of them can reach a page until
   #197 adds them to the draft; a pack is bought per page in Settings >
   Section packs, as a Buildbase add-on granting `pack-<name>`;
   and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only
