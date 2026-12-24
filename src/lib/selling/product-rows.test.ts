@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import '../../test/load-ui.ts';
 
 const {
+  notOnPageWords,
   productKind,
   productRows,
   productsShown,
@@ -68,6 +69,45 @@ test('pay what you want reads as its least; no price reads as nothing', () => {
   const rows = productRows([pwyw, none], { onPage: {}, sold: null, words });
   assert.equal(rows[0].price, 'Pay what you want, from $1');
   assert.equal(rows[1].price, '');
+});
+
+test('a service whose packages differ in price reads "From" its least (#348)', () => {
+  // As the section's list, the sale card and the buy page say it. Made-up
+  // amounts.
+  const packages = (small: number, large: number) =>
+    item('s', {
+      typeKey: 'service',
+      variants: [
+        {
+          id: 'small',
+          prices: [{ id: 'p1', mode: 'fixed', amount: small, currency: 'usd' }],
+        },
+        {
+          id: 'large',
+          prices: [{ id: 'p2', mode: 'fixed', amount: large, currency: 'usd' }],
+        },
+      ],
+    });
+  const [differ] = productRows([packages(1100, 2300)], {
+    onPage: {},
+    sold: {},
+    words,
+  });
+  assert.equal(differ.price, 'From $11');
+  // The same price for each package is that price, with no "From".
+  const [same] = productRows([packages(1100, 1100)], {
+    onPage: {},
+    sold: {},
+    words,
+  });
+  assert.equal(same.price, '$11');
+  // A download with two variants keeps its first price: only what a
+  // section sells by its packages or sizes says "From".
+  const [download] = productRows(
+    [{ ...packages(1100, 2300), typeKey: 'download' }],
+    { onPage: {}, sold: {}, words }
+  );
+  assert.equal(download.price, '$11');
 });
 
 test('a free product reads as Free and counts people who claimed (#365)', () => {
@@ -235,6 +275,39 @@ test('a product’s sheet names the sections that take its kind (#1280)', () => 
   );
   // A new tip says what it is, as a new free download does.
   assert.match(sheet.kind.tip, /Tip jar/);
+});
+
+test('a draft’s sheet says to publish it before a section can pick it', () => {
+  const { sheet } = CREATOR_SELLING_WORDS.productsTable;
+  for (const kind of [
+    'download',
+    'free',
+    'tip',
+    'shipped',
+    'call',
+    'service',
+  ] as const) {
+    // On sale: add the section and pick it there, as before.
+    assert.equal(
+      notOnPageWords(kind, 'published', sheet),
+      sheet.notOnPage[kind]
+    );
+    assert.doesNotMatch(notOnPageWords(kind, 'published', sheet), /Publish/);
+    // A draft: a section's list doesn't offer it, so publishing is first.
+    const draft = notOnPageWords(kind, 'draft', sheet);
+    assert.match(draft, /^Not on your page yet\. Publish it first, then add /);
+    // The same sections, by the same names.
+    assert.equal(
+      draft.replace('Publish it first, then add ', 'Add '),
+      sheet.notOnPage[kind]
+    );
+  }
+  assert.match(notOnPageWords('service', 'draft', sheet), /Service section/);
+  // The section's empty list says where a draft goes on sale.
+  assert.match(
+    CREATOR_SELLING_WORDS.saleCard.noProducts.body,
+    /A draft shows here once you publish it in Selling, under Products\./
+  );
 });
 
 test('no "No products yet" before Buildbase has answered once (#1280)', () => {

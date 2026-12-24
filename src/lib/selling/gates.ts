@@ -55,6 +55,7 @@ import {
   SECTION_PRICE_MODES,
 } from './products.ts';
 import { SERVICE_TYPE, type ServiceTerms } from './services.ts';
+import { productPriceWords } from './service-words.ts';
 import {
   isShipped,
   type ShippedFacts,
@@ -452,10 +453,16 @@ function checkSection(
     return {
       sale: {
         product: item.title,
-        // "From" the lowest, for a shipped product's sizes (#349).
+        // "From" the lowest, for a shipped product's sizes (#349) and a
+        // service's packages (#348), as the picker and the page say it.
         price: shipped
           ? cardWords(card, CREATOR_SELLING_WORDS.price)
-          : priceWords(price),
+          : item.service
+            ? productPriceWords(
+                { ...terms, currency: price.currency, service: item.service },
+                CREATOR_SELLING_WORDS.price
+              )
+            : priceWords(price),
         // Pay what you want: the least a buyer pays.
         amount: card.amount,
         currency: card.currency.toLowerCase(),
