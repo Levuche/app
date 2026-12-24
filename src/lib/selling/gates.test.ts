@@ -234,6 +234,23 @@ test('a page with only pack sections asks only about packs', () => {
   assert.deepEqual(gatesOf(draft, context), []);
 });
 
+test('Top picks sells nothing here, so it asks for no selling check (#1011)', () => {
+  // It's in ui's selling group, but only links to other sites.
+  const picks = {
+    id: 't1',
+    type: 'top-picks',
+    props: { picks: [{ name: 'A kiln', href: 'https://example.com/kiln' }] },
+  };
+  assert.deepEqual(sellingSections(draftOf(picks)), []);
+  assert.equal(needsSellingCheck(draftOf(picks)), false);
+  // One in that group that isn't offered still counts.
+  assert.equal(
+    sellingSections(draftOf({ id: 'c1', type: 'course-card', props: {} }))
+      .length,
+    1
+  );
+});
+
 test('anything the check can’t answer fails closed', () => {
   const draft = draftOf(sellingBlock());
   assert.deepEqual(sellingGates(draft, null), { state: 'cant-check' });

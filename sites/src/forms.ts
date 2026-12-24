@@ -94,14 +94,14 @@ const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data'];
  * Whether the send came from a page on this site: a browser names where a
  * form was sent from, and a form on another site has no business here.
  */
-function fromThisSite(request: Request, url: URL) {
+export function fromThisSite(request: Request, url: URL) {
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return false;
   const origin = request.headers.get('Origin');
   return !origin || origin === url.origin;
 }
 
 /** The send's fields, or null when it isn't a form or is too big. */
-async function readSend(request: Request): Promise<FormData | null> {
+export async function readSend(request: Request): Promise<FormData | null> {
   const type = request.headers.get('Content-Type')?.split(';')[0].trim();
   if (!type || !FORM_TYPES.includes(type.toLowerCase())) return null;
   const length = Number(request.headers.get('Content-Length') ?? 0);

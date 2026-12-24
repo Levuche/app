@@ -73,6 +73,9 @@ export const GALLERY_PAGES: readonly string[] = [
   'audio-player',
   // Read from GitHub's public API (#1014).
   'github-profile',
+  'top-picks',
+  'event-list',
+  'locked-link',
 ];
 
 /**

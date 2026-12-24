@@ -85,6 +85,7 @@ import type { ShownService } from './service-order.ts';
 import {
   formBlockId,
   SENT_QUERY,
+  UNLOCK_QUERY,
   type FormState,
 } from '../../src/lib/forms.ts';
 import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
@@ -909,7 +910,11 @@ export async function serve(
   // the only other POST a site takes.
   if (request.method === 'POST' && isPingAddress(request.url))
     return countPing(request, env, render, own, cache);
-  const post = request.method === 'POST' && formBlockId(url) !== null;
+  // Or a locked link's code (#513).
+  const unlockId = formBlockId(url, UNLOCK_QUERY);
+  const post =
+    request.method === 'POST' &&
+    (formBlockId(url) !== null || unlockId !== null);
   // The buy page's press (#190), at /buy/<section id>.
   const buyPost =
     request.method === 'POST' && !post && /\/buy\/[^/]+$/.test(url.pathname);
@@ -1453,19 +1458,33 @@ export async function serve(
     if (!snapshot) return missing('no-page');
     // Loaded only for a send: it reads @levuche/ui's checks, which a page
     // view never needs.
-    const { receiveForm } = await import('./forms.ts');
-    const outcome = await receiveForm({
-      request,
-      url,
-      env,
-      site,
-      siteId: live.siteId,
-      version,
-      snapshot,
-      blockId: formBlockId(url)!,
-      appUrl: app,
-      later,
-    });
+    const formId = formBlockId(url);
+    const outcome = formId
+      ? await (
+          await import('./forms.ts')
+        ).receiveForm({
+          request,
+          url,
+          env,
+          site,
+          siteId: live.siteId,
+          version,
+          snapshot,
+          blockId: formId,
+          appUrl: app,
+          later,
+        })
+      : await (
+          await import('./unlock.ts')
+        ).receiveUnlock({
+          request,
+          url,
+          env,
+          site,
+          siteId: live.siteId,
+          snapshot,
+          blockId: unlockId!,
+        });
     if (outcome.kind === 'refused')
       return new Response(null, {
         status: outcome.status,

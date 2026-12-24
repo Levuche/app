@@ -941,6 +941,28 @@ runs the page and links Levuche Privacy on the environment's website
 (`formPrivacyLink` in `src/lib/policy-pins.ts`, #662). Publishing is never
 stopped for it.
 
+## Locked links
+
+A locked link (`locked-link`, #513) puts a link behind a code, an age check
+or a warning. An age check and a warning open in the page (`<details>`),
+with the link in it. A code is checked here: `readyProps` leaves the `code`
+and the `href` behind it out of every page, preview and copy, and the live
+page posts what the visitor typed to `?unlock=<block id>`
+(`src/lib/locked-link.ts`, `sites/src/unlock.ts`).
+
+- **Checks.** The same as a form's send: from this site, a form, to a
+  finished locked link with a code on that page of the live version (else
+  403, 400, 404). `FORM_LIMITER` takes 5 tries a minute from one visitor to
+  one site (its own key, `unlock:`), counted before the code is looked at.
+- **Right.** The page goes on to the link with a refresh, as a form's
+  `next` does, and shows it for a browser that doesn't follow. Only an
+  `https://` or `http://` page can be behind a code.
+- **Wrong**, or too many tries: the box again, open, with "wrong code" (422
+  or 429). Nothing is kept or counted, and the code is never logged.
+- **Reports.** `/staff/reports/<id>` lists the links behind codes
+  (`hiddenLinks`), since the page doesn't show them. Showcases leave the
+  section out, so a copy never carries someone's code.
+
 ## Page states
 
 A section can show or hide once a visitor has done something (C14): a
