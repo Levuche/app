@@ -4,6 +4,7 @@ import {
   readSale,
   readSaleDetail,
   readSalesPage,
+  refundSteps,
   salesPageOf,
 } from './sales.ts';
 
@@ -189,6 +190,102 @@ test('an order never paid has no sheet, and a refunded one has nothing left to r
       ?.refundable,
     0
   );
+});
+
+/**
+ * A service paid in two parts (#395), as Buildbase answers one order: the
+ * deposit, then the rest. Every amount and id is made up.
+ */
+const inParts = (over: Record<string, unknown> = {}) =>
+  sale({
+    total: 4200,
+    partPlan: { kind: 'deposit' },
+    parts: [
+      { index: 0, amount: 2100, status: 'paid' },
+      { index: 1, amount: 2100, status: 'paid' },
+    ],
+    payments: [
+      { id: id(21), kind: 'deposit', amount: 2100, refunded: 0 },
+      { id: id(22), kind: 'balance', amount: 2100, refunded: 0 },
+    ],
+    ...over,
+  });
+
+test('an order paid in parts is refunded one payment at a time', () => {
+  // Buildbase refuses a refund that names no payment once an order is in
+  // parts, so "Refund $42" from the Orders sheet asked for nothing it could
+  // give. Each payment still to go back is its own refund, oldest first.
+  const both = readSaleDetail(inParts());
+  assert.ok(both);
+  assert.equal(both.inParts, true);
+  assert.equal(both.refundable, 4200);
+  assert.deepEqual(both.payments, [
+    { id: id(21), amount: 2100, refunded: 0 },
+    { id: id(22), amount: 2100, refunded: 0 },
+  ]);
+  assert.deepEqual(refundSteps(both), [
+    { paymentId: id(21) },
+    { paymentId: id(22) },
+  ]);
+
+  // A second press goes on with what is left: the deposit went back.
+  const half = readSaleDetail(
+    inParts({
+      paymentStatus: 'partially_refunded',
+      refunded: 2100,
+      payments: [
+        { id: id(21), kind: 'deposit', amount: 2100, refunded: 2100 },
+        { id: id(22), kind: 'balance', amount: 2100, refunded: 0 },
+      ],
+    })
+  );
+  assert.ok(half);
+  assert.deepEqual(refundSteps(half), [{ paymentId: id(22) }]);
+
+  // Only the deposit paid so far: that one payment, by name.
+  const deposit = readSaleDetail(
+    inParts({
+      parts: [
+        { index: 0, amount: 2100, status: 'paid' },
+        { index: 1, amount: 2100, status: 'due' },
+      ],
+      payments: [{ id: id(21), kind: 'deposit', amount: 2100, refunded: 0 }],
+    })
+  );
+  assert.ok(deposit);
+  assert.equal(deposit.refundable, 2100);
+  assert.deepEqual(refundSteps(deposit), [{ paymentId: id(21) }]);
+
+  // The list leaves payments out: nothing to ask for until the order is
+  // read on its own, never a refund that names no payment.
+  const listed = readSaleDetail(inParts({ payments: undefined }));
+  assert.ok(listed);
+  assert.equal(listed.inParts, true);
+  assert.deepEqual(listed.payments, []);
+  assert.deepEqual(refundSteps(listed), []);
+  // A payment with an id that isn't one is never named.
+  assert.deepEqual(
+    readSaleDetail(
+      inParts({ payments: [{ id: 'not-an-id', amount: 2100, refunded: 0 }] })
+    )?.payments,
+    []
+  );
+});
+
+test('an order paid at once is one refund of what is left', () => {
+  const whole = readSaleDetail(sale());
+  assert.ok(whole);
+  assert.equal(whole.inParts, false);
+  assert.deepEqual(refundSteps(whole), [{}]);
+  // Its payments don't change that: a subscription's renewals are payments
+  // too, and its order isn't in parts.
+  const renewed = readSaleDetail(
+    sale({
+      payments: [{ id: id(31), kind: 'full', amount: 1200, refunded: 0 }],
+    })
+  );
+  assert.ok(renewed);
+  assert.deepEqual(refundSteps(renewed), [{}]);
 });
 
 /** A shirt sold and posted, as the list answers it; made up. */

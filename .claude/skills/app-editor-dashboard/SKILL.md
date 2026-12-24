@@ -2820,6 +2820,19 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   nobody could press it. `SaleDetail.ship` (`sales.ts`) says where an order
   stands and holds the address: draw it only inside `data-clarity-mask`,
   and keep it out of `orderTexts` and `ordersCsv`.
+- Refund in the order sheet gives back all that is left, and an order in
+  parts (a service's deposit and rest, #395) goes back one payment at a
+  time: Buildbase refuses a refund there that names no payment ("This
+  refund cannot be made as asked"). `refundSteps` (`sales.ts`) says which
+  refunds to ask for: one that names nothing for an order paid at once,
+  else one `paymentId` for each payment with something left, oldest first.
+  The list leaves `payments` out, so the sheet reads the order on its own
+  (`useSalesApi().get`) before it asks, and shows what went back when a
+  later payment is refused. `refundAll` (`service-work.ts`) does the same
+  on the server for Turn down and refund. Found on dev (24 Dec 2026): a
+  delivered order with both parts paid couldn't be refunded from Orders.
+  e2e: `services.spec.ts` presses it; the stand-in answers a refund as
+  Buildbase does, `{ order, refund }`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`

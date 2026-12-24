@@ -460,6 +460,37 @@ test('the creator starts, charges, delivers a file, and turns one down', async (
   );
   expect(agent.status()).toBe(403);
 
+  // The delivered order, paid in two parts, is refunded in full from
+  // Orders: one refund for each payment, never one that names none (#1438).
+  await page.goto(`${APP}/sites/${id}/selling/orders?order=${firstId}`);
+  const orderSheet = page.locator('[data-sheet="order-sheet"]');
+  await expect(orderSheet).toContainText('Test portrait');
+  await orderSheet.locator('[data-order-refund-start]').click();
+  await expect(orderSheet.locator('[data-order-refund-confirm]')).toContainText(
+    'This sends $40 back'
+  );
+  await orderSheet.locator('[data-order-refund-send]').click();
+  await expect(orderSheet.locator('[data-order-refund]')).toContainText(
+    'This order is fully refunded.'
+  );
+  const refundsAsked = (
+    (await (
+      await request.get(`${MOCK}/e2e/calls?workspaceId=${id}`)
+    ).json()) as {
+      kind: string;
+      orderId?: string;
+      asked?: { paymentId?: string };
+    }[]
+  ).filter((call) => call.kind === 'sale-refund' && call.orderId === firstId);
+  expect(refundsAsked).toHaveLength(2);
+  expect(refundsAsked.every((call) => call.asked?.paymentId)).toBe(true);
+  expect(new Set(refundsAsked.map((call) => call.asked?.paymentId)).size).toBe(
+    2
+  );
+  // Requests says so too.
+  await page.goto(`${APP}/sites/${id}/selling/requests/${firstId}`);
+  await expect(detail.locator('[data-request-group="refunded"]')).toBeVisible();
+
   // Another one is turned down: all of it goes back.
   const second = await order('A very large mural');
   const secondId = second.searchParams.get('order')!;

@@ -2097,11 +2097,24 @@ export function createSelling({
             (one) => !given.paymentId || one.id === given.paymentId
           )
         );
-        if (kept.refunds.length >= payments.length) {
-          order.paymentStatus = 'refunded';
-          order.refunded = payments.reduce((all, one) => all + one.amount, 0);
-        }
-        return { status: 200, body: view() };
+        // What went back so far: all of it, or the payments named.
+        const back = payments.filter((one, index) =>
+          kept.refunds.includes(index)
+        );
+        const amount = back.at(-1)?.amount ?? 0;
+        order.refunded = back.reduce((all, one) => all + one.amount, 0);
+        order.paymentStatus =
+          back.length >= payments.length ? 'refunded' : 'partially_refunded';
+        for (const one of back) one.refunded = one.amount;
+        // As Buildbase answers a refund: the order as it now stands, and
+        // the refund made.
+        return {
+          status: 200,
+          body: {
+            order: view(),
+            refund: { id: hex24(`refund:${saleId}:${back.length}`), amount },
+          },
+        };
       }
       if (saleAct === 'parts/1/charge') {
         if (!['due', 'failed'].includes(order.parts?.[1].status))
