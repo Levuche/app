@@ -62,7 +62,8 @@ agreed to about taxes.
 
 - **A buyer in the EU, the UK, India, Brazil or Mexico can't pay**: that's
   expected for now. Levuche doesn't take payments from buyers there yet, and
-  the checkout tells them before they pay.
+  the checkout tells them before they pay. Buyers in Cuba, Iran and North
+  Korea can't buy or claim anything, because US sanctions rule it out.
 - **You got a tax form from Stripe**: it lists the payments Stripe handled
   for you. Keep it with your sales records, and ask an accountant how to
   report it where you live.

@@ -524,7 +524,8 @@ included, as they share the UK's and France's VAT), or to one whose country
 Cloudflare can't tell: the buy page says it isn't sold there and starts no
 checkout. Nothing paid is sold in India, Brazil or Mexico either (#1454),
 where tax can be owed from the first sale; a free download or a free call
-still works there. The list is `BLOCKED_BUYER_COUNTRIES` in
+still works there. Nothing is sold or given in Cuba, Iran or North Korea,
+which US sanctions cover. The list is `BLOCKED_BUYER_COUNTRIES` in
 `src/lib/selling/buyer-countries.ts`; add a country code there to keep out
 another country. The buy page and the order page show the seller's name
 and the contact details the creator set in Settings > Selling: the email

@@ -9,7 +9,9 @@
  * India, Brazil and Mexico are out too (the owner, 2026-12-24, #1454): a
  * foreign digital seller can owe tax there from the first sale, Brazil's
  * from 2027-01-01. Only what's paid is kept from them: a free download or
- * a free call is no sale, so people there may still have one.
+ * a free call is no sale, so people there may still have one. Cuba, Iran
+ * and North Korea are out of everything, free or paid: US sanctions cover
+ * the whole country, and Levuche is a US company's.
  *
  * The Isle of Man is part of the UK for VAT and Monaco is part of France,
  * but Cloudflare gives each its own code, so both are listed too (#821).
@@ -68,14 +70,22 @@ const INSIDE_VAT_AREA = ['IM', 'MC'] as const;
 const NOTHING_PAID = ['IN', 'BR', 'MX'] as const;
 
 /**
+ * Whole countries under US sanctions: Cuba, Iran and North Korea. The
+ * parts of Ukraine under them read as `UA` here, so this can't tell them
+ * apart.
+ */
+const SANCTIONED = ['CU', 'IR', 'KP'] as const;
+
+/**
  * Buyers here can't buy from any Levuche page: the EU, the UK, the Isle of
- * Man and Monaco, and India, Brazil and Mexico.
+ * Man and Monaco, India, Brazil and Mexico, and Cuba, Iran and North Korea.
  */
 export const BLOCKED_BUYER_COUNTRIES: ReadonlySet<string> = new Set([
   ...EU,
   'GB',
   ...INSIDE_VAT_AREA,
   ...NOTHING_PAID,
+  ...SANCTIONED,
 ]);
 
 /**

@@ -3219,7 +3219,7 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
   }
 });
 
-test('buyers in the EU, the UK, India, Brazil, Mexico or nowhere known can’t buy from any page', async () => {
+test('buyers in a blocked country or nowhere known can’t buy from any page', async () => {
   const { blockId } = await sellingSite('buywhere');
   const bb = standInBuildbase();
   await killSwitch(true);
@@ -3229,6 +3229,7 @@ test('buyers in the EU, the UK, India, Brazil, Mexico or nowhere known can’t b
     for (const country of [
       ...['GB', 'DE', 'FR', 'IE', 'NL'],
       ...['IN', 'BR', 'MX'],
+      ...['CU', 'IR', 'KP'],
       ...['XX', 'T1', ''],
     ]) {
       const view = await buyView(

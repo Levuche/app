@@ -400,7 +400,8 @@ held by `form-action`.
   `T1` reads as null), refused as not sold here when it's null or in
   `BLOCKED_BUYER_COUNTRIES` (`src/lib/selling/buyer-countries.ts`: the EU's
   27 and the UK, for every page and item, and India, Brazil and Mexico for
-  anything paid (#1454), where a free claim or call still works; add a code
+  anything paid (#1454), where a free claim or call still works, and Cuba,
+  Iran and North Korea for everything (US sanctions); add a code
   there to keep out another country, and take it off the `download`, `tip`
   and `service` item types in Buildbase, dev and production), then the
   item's own buyer countries. The checkout

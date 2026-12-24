@@ -737,8 +737,9 @@ export async function serveBuy({
     return page('not-taking-orders', read);
   if (read!.buy.soldOut) return page('sold-out', read);
   // Where the buyer is: Levuche's own list first (no EU or UK buyers,
-  // nothing paid in India, Brazil or Mexico, and none whose country isn't
-  // known), then the item's own.
+  // nothing paid in India, Brazil or Mexico, nothing at all in Cuba, Iran
+  // or North Korea, and none whose country isn't known), then the item's
+  // own.
   const buyerCountry = buyerCountryOf(
     url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
       ? env.TEST_BUYER_COUNTRY
