@@ -70,7 +70,14 @@ export function OtherEmail({ email }: { email: string }) {
  * longer says, as what they earned is still paid. It draws in the app's colours, so it stands on the app's
  * own surface whatever the page looks like.
  */
-export function HowPaid({ programId }: { programId: string }) {
+export function HowPaid({
+  programId,
+  country,
+}: {
+  programId: string;
+  /** Where they seem to be, to start the account's country with. */
+  country: string | null;
+}) {
   const { data, refetch } = useAffiliate();
   const program = useAffiliateProgram(programId);
   const mine = data.find((row) => row.programId === programId);
@@ -85,11 +92,16 @@ export function HowPaid({ programId }: { programId: string }) {
       className="bg-lv-surface text-lv-text border-lv-line font-app flex flex-col gap-3 rounded-lg border p-4"
     >
       <h2 className="m-0 text-lg font-semibold">{FAN_AFFILIATE_WORDS.paid}</h2>
-      <AffiliatePayoutSetup
-        affiliate={mine}
-        methods={program.data?.payoutMethods}
-        onSaved={() => void refetch()}
-      />
+      {/* The SDK leaves this part without its own root, and its button and
+          boxes take their look from it. */}
+      <div className="saas-os-ui bg-transparent">
+        <AffiliatePayoutSetup
+          affiliate={mine}
+          methods={program.data?.payoutMethods}
+          defaultCountry={country ?? undefined}
+          onSaved={() => void refetch()}
+        />
+      </div>
     </section>
   );
 }

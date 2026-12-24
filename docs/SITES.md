@@ -1244,7 +1244,9 @@ editors (viewers see it with nothing to change). The rules are in
   `utm_medium=creator_page`, `utm_campaign` naming the link, and on a
   published site `utm_content` with its handle, so Levuche's analytics
   show which creator pages send people to levuche.com and the app. Nothing
-  is stored on the visitor's device.
+  is stored on the visitor's device. A page that hides its badge (the
+  yearly no-badge add-on) shows no Made with Levuche either (#659); the
+  other footer links stay.
 - **Hide from search engines.** Every page of the live site says
   `noindex` (a meta tag and `X-Robots-Tag`) and the sitemap is gone;
   `robots.txt` still lets crawlers in, so they read the `noindex` and drop

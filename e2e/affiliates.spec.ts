@@ -127,6 +127,10 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   // Nothing yet: one thing to do.
   await page.goto(screen);
   await expect(page.locator('[data-owner-affiliates-first]')).toBeVisible();
+  // On a phone too, where the menu is a row that scrolls sideways.
+  await expect(
+    page.locator('[data-sub-menu-item="affiliates"]:visible')
+  ).toBeInViewport({ ratio: 1 });
   await expectNoA11yViolations(page, '[data-selling-screen]');
   await shot('first');
   await page.getByRole('button', { name: 'New program' }).click();
@@ -219,6 +223,13 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await comeBackAs(fanCookies);
   await page.goto(joinLink);
   await expect(page.locator('[data-join-link]')).toContainText(`ref=${code}`);
+  // Buildbase's part for getting paid is drawn with its own look.
+  const setUp = page
+    .locator('[data-join-payout]')
+    .getByRole('button', { name: 'Set up payouts' });
+  await expect(setUp).toBeVisible();
+  await expect(setUp).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expectNoA11yViolations(page, '[data-join-program]');
   await shot('join-active');
 
   // Paused: nobody new can join, and the page's own link to it closes.

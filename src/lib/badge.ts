@@ -1,5 +1,6 @@
 // The floating "Get your own page" badge (#8) and the yearly no-badge
-// add-on that lets a page hide it. The add-on, its price and its terms are
+// add-on that lets a page hide it, and the footer's "Made with Levuche"
+// with it (#659, owner's yes on 24 Dec 2026). The add-on, its price and its terms are
 // set in Buildbase (Billing > Add-ons), never here: its offer is found by
 // the feature it grants (NO_BADGE_FEATURE) and its price is read from it.
 // Plain functions, no Buildbase client, so Settings and the tests share
@@ -71,7 +72,7 @@ export function badgeOutcome(
   switch (done) {
     case 'badge-paid':
       return owned
-        ? 'Thanks. This page can hide the badge now.'
+        ? 'Thanks. This page can hide the badge and “Made with Levuche” now.'
         : 'Thanks. Your payment is still being confirmed, so reload this page in a moment.';
     case 'badge-not-paid':
       return 'You didn’t finish paying, so nothing was charged.';

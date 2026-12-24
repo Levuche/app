@@ -216,15 +216,16 @@ a section has its own **Line above** switch in its settings.
 
 Your live page shows a small **Get your own page** button in its
 bottom-left corner, so visitors who like your page can make one of their
-own. It opens in a new tab, so your page stays open for them. **Made with Levuche** stays in your footer either way.
+own. It opens in a new tab, so your page stays open for them. Your footer also says **Made with
+Levuche**.
 
-To hide the badge, buy the yearly extra for your page:
+To hide both, buy the yearly extra for your page:
 
 1. Choose **Settings**, then **Footer**.
 2. Under **"Get your own page" badge**, choose **Hide the badge for** and
    pay on the checkout page. Only the owner and admins can buy it.
-3. Back in **Footer**, untick **Show the badge on my page** and choose
-   **Save**. The badge goes at once, with no publish. Editors can switch it
+3. Back in **Footer**, untick **Show the badge and "Made with
+   Levuche"** and choose **Save**. Both go at once, with no publish. Editors can switch it
    too, once the page has the extra.
 
 Under the badge's setting, **Footer** also counts how many new pages
@@ -243,7 +244,10 @@ your bios**.
 
 Settings shows when the extra's year ends. Choose **Renew for another year**
 any time before then: the new year starts when the current one ends. If it
-isn't renewed, the badge comes back.
+isn't renewed, the badge and **Made with Levuche** come back.
+
+Levuche's own terms and policies and **Report this page** always stay in your
+footer.
 
 ## Take your page down
 

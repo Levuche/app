@@ -1079,7 +1079,9 @@ condition inside it.
   year" while Buildbase still sells one (one-time 365-day offer, two held at
   most); without it "Hide the badge for $X a year" (`BuyForm`,
   `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
-  adds ", no badge" when hidden.
+  adds ", no badge" when hidden. Hiding the badge also takes "Made with
+  Levuche" out of the footer (#659, owner's yes 24 Dec 2026), so the box
+  reads "Show the badge and “Made with Levuche”".
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
@@ -3020,8 +3022,10 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187).
-  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026), the version
-  published at `legal/seller-terms`; with the list empty, every selling
+  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026) and 1.2 (24 Dec
+  2026, #1454's countries); the newest in effect must be the one published
+  at `legal/seller-terms`, so release the row first and publish the doc
+  right after, or nobody can agree in between; with the list empty, every selling
   page showed terms-stale in production. A new version is a row with the
   hash from the website's `content/legal-versions.json`. Test builds
   set the versions through the `SELLER_TERMS_VERSIONS` env (JSON, in

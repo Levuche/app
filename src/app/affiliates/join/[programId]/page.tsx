@@ -5,6 +5,7 @@ import {
   SiteText,
 } from '@levuche/ui';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccountTermsNote } from '@/components/account-terms-note';
@@ -46,6 +47,10 @@ type Props = {
   searchParams: Promise<{ said?: string | string[] }>;
 };
 
+/** Cloudflare's guess at where the visitor is; null when it has none. */
+const countryOf = (header: string | null) =>
+  header && /^[A-Z]{2}$/.test(header) && header !== 'XX' ? header : null;
+
 /** What the last press answered, in words; null for anything else. */
 function problemOf(said: unknown): string | null {
   if (typeof said !== 'string') return null;
@@ -75,6 +80,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
     getUser(),
   ]);
   const person = user && !isGuest(user) ? user : null;
+  const country = countryOf((await headers()).get('cf-ipcountry'));
   if (!live) {
     // Offline or deleted: nobody joins, but a fan's money is still theirs.
     const theirs = person ? await fanRow(programId) : null;
@@ -89,6 +95,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
             offline
             program={null}
             programId={programId}
+            country={country}
           />
         ) : (
           <SiteText data-join-closed>{WORDS.closed}</SiteText>
@@ -138,7 +145,9 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
               <header className="flex flex-col gap-2">
                 <SiteHeading as="h1" size="lg" className="break-words">
                   {row && row !== 'unread'
-                    ? WORDS.joined.title(name)
+                    ? row.status === 'pending'
+                      ? WORDS.joined.asked(name)
+                      : WORDS.joined.title(name)
                     : PROGRAM_PAGE_WORDS.title(name)}
                 </SiteHeading>
                 {!row && program && program !== 'unread' && terms ? (
@@ -154,6 +163,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
                   program={program === 'unread' ? null : program}
                   closed={program === null}
                   programId={programId}
+                  country={country}
                 />
               ) : program && program !== 'unread' && terms ? (
                 <>
@@ -321,6 +331,7 @@ function Joined({
   link,
   program,
   programId,
+  country,
   closed = false,
   offline = false,
 }: {
@@ -330,6 +341,7 @@ function Joined({
   /** Null once it closed to new people; theirs still counts. */
   program: PublicProgram | null;
   programId: string;
+  country: string | null;
   /** Nobody new can join: a sale through their link may not earn. */
   closed?: boolean;
   /** The page itself isn't live, so no link opens it. */
@@ -353,9 +365,11 @@ function Joined({
             {link}
           </p>
           <CopyLink link={link} />
-          <SiteText muted className="text-sm">
-            {say.linkHint}
-          </SiteText>
+          {closed ? null : (
+            <SiteText muted className="text-sm">
+              {say.linkHint}
+            </SiteText>
+          )}
           <SiteText className="text-sm">{WORDS.say}</SiteText>
         </section>
       ) : row.status === 'active' ? null : (
@@ -368,7 +382,7 @@ function Joined({
         </section>
       )}
       {row.status === 'active' || row.status === 'paused' ? (
-        <HowPaid programId={programId} />
+        <HowPaid programId={programId} country={country} />
       ) : null}
       {program ? <ProgramCard program={program} /> : null}
     </div>

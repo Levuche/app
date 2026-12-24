@@ -171,7 +171,7 @@ export function TextField({
       className={cn(
         box,
         (prefix || suffix || checking || valid) &&
-          'h-full rounded-none border-0 ring-0 focus:ring-0',
+          'h-full rounded-none border-0 ring-0 focus:ring-0 aria-invalid:ring-0',
         inputClassName
       )}
       {...input}
