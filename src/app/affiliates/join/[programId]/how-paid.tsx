@@ -17,9 +17,17 @@ const WORDS = FAN_AFFILIATE_WORDS.payout;
 /**
  * How a fan is paid: PayPal, the one way Levuche pays affiliates (the
  * owner's choice, 2026-12-24). Buildbase keeps the address and checks it.
- * It stands on the app's own surface, whatever the page looks like.
+ * It stands on the app's own surface, in the page's light or dark: the
+ * visitor's own setting would put a dark box on a light page.
  */
-export function HowPaid({ programId }: { programId: string }) {
+export function HowPaid({
+  programId,
+  look,
+}: {
+  programId: string;
+  /** Unset follows the visitor, as the page does. */
+  look?: 'light' | 'dark';
+}) {
   const { data, refetch } = useAffiliate();
   const mine = data.find((row) => row.programId === programId);
   if (mine?.status !== 'active' && mine?.status !== 'paused') return null;
@@ -28,6 +36,7 @@ export function HowPaid({ programId }: { programId: string }) {
   return (
     <section
       data-join-payout
+      data-lv={look}
       aria-labelledby="how-paid"
       className="bg-lv-surface text-lv-text border-lv-line font-app flex min-w-0 flex-col gap-4 rounded-lg border p-4"
     >
