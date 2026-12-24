@@ -638,7 +638,13 @@ button per screen.
   account menu (`[data-account-legal]`, #699), on this environment's
   website (`websiteUrl`) in a new tab. The app has no footer, so don't
   add one for them; Help, Chat with us and Service status are already in
-  the menus. A page's paid status on Home is a separate, open question.
+  the menus.
+- **Home says whether the page is bought** (`[data-paid]`, #699): the
+  link beside the status reads `paidWords(paid)` from `billing.ts`,
+  the same words as Settings' Payment row, and goes to `paymentHref`
+  (Payment, open). It shows to every role (`seeBought`) and only when
+  Buildbase answered (`paidKnown`): no answer isn't "Not bought yet".
+  It's a text link, not a chip, so it reads as something to press.
 - "Make another page" is in the account menu (`AccountMenu`), not on a
   page's screens. **AI agents** (the app's `/agents` screen, which opens
   Buildbase's Connected agents screen for disconnecting, only when
