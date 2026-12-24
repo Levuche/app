@@ -201,7 +201,9 @@ test('packs that can’t be read fail closed', async ({ page, request }) => {
 
   // Add a section names no pack it can't price (#660).
   const sheet = await openAddSection(page, id);
-  await expect(sheet.locator('[data-section]').first()).toBeVisible();
+  await expect(sheet.getByText('No sections match “reviews”')).toBeVisible();
+  await sheet.getByLabel('Find a section').fill('');
+  await expect(sheet.locator('[data-section="faq-list"]')).toBeVisible();
   await expect(sheet.locator('[data-section-locked]')).toHaveCount(0);
 });
 
