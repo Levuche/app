@@ -10,7 +10,8 @@
  * their words, links and settings, the pictures (copied into the new page,
  * so they stay when the showcase changes), its look, its frame and where
  * each section sits on each screen. The sections a showcase leaves out
- * (forms, Save contact, message buttons, selling) stay out of the copy too.
+ * (forms, Save contact, message buttons, selling) stay out of the copy too,
+ * and so does the example's own "Make yours" band (#1107, make-yours.ts).
  *
  * The database and the bucket are passed in, so this runs in tests too.
  */
@@ -28,6 +29,7 @@ import { fileKey, fontKey } from './files.ts';
 import { inTurns } from './in-turns.ts';
 import type { PageFrame } from './page-layout.ts';
 import type { pageStore } from './page-store.ts';
+import { withoutMakeYours } from './make-yours.ts';
 import { isShowcaseLinkToken, leftOutOfShowcase } from './showcase.ts';
 import {
   permanentShowcaseByHandle,
@@ -77,6 +79,7 @@ export function copiedBlocks(
 ) {
   return (page?.blocks ?? [])
     .filter((block) => !leftOutOfShowcase(block.type) && !isSelling(block.type))
+    .flatMap((block) => withoutMakeYours(block) ?? [])
     .map(withoutProduct);
 }
 

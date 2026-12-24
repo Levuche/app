@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId } from 'react';
 import { SeenField, useSeen } from '@/components/seen-field';
 import { CopyAddress } from '@/components/copy-address';
+import { WhenLiveNote } from '@/components/when-live';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
 import {
@@ -287,8 +288,9 @@ export function ShortLinks({
       <p className="m-0">
         Short, easy addresses under your own link, for your bio, videos and
         print. Visitors go straight on to where each one points, and every visit
-        is counted. A change works at once, with no publish.
+        is counted.
       </p>
+      <WhenLiveNote when="now" />
       {!live ? (
         <p className="m-0 font-semibold" data-short-links-not-live>
           Your short links work once your page is live.

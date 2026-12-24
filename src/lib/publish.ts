@@ -15,6 +15,7 @@ import {
   blockProblems,
   detailsKind,
   linkAddresses,
+  sellsProduct,
 } from './blocks.ts';
 import { styleProblems } from './custom-style.ts';
 import type { AgentChange, SiteSnapshot } from './db.ts';
@@ -24,8 +25,9 @@ import {
   readDesign,
   type PageDesign,
 } from './design.ts';
-import { privacyReminder, type WrittenPolicy } from './legal.ts';
+import { priceReminder, privacyReminder, type WrittenPolicy } from './legal.ts';
 import { saleNote } from './selling/sale-note.ts';
+import { showsOwnPrice } from './shown-prices.ts';
 import { appUrl } from './site.ts';
 
 export interface NeedsFix {
@@ -183,6 +185,21 @@ export const draftPrivacyReminder = (
     isSafeHref,
     written
   );
+
+/**
+ * Whether to remind the creator of a Refund policy and a Legal notice
+ * before the draft goes live (#664): a section shows a price Levuche doesn't
+ * sell at, and one of them is missing. Never a reason to hold back a publish.
+ */
+export const draftPriceReminder = (
+  draft: SiteSnapshot,
+  written: readonly WrittenPolicy[] = []
+) =>
+  draft.pages.some((page) =>
+    page.blocks.some((block) => showsOwnPrice(block, sellsProduct))
+  )
+    ? priceReminder(draft.legal, isSafeHref, written)
+    : null;
 
 /** One line of the Publish sheet's list of what AI agents changed. */
 export interface AgentChangeLine {
