@@ -733,7 +733,7 @@ export const CREATOR_SELLING_WORDS = {
         },
         description: 'A few words for fans',
         descriptionHint: 'What you’d like them to share, for example.',
-        paid: 'Levuche pays your fans for you, through Stripe to their bank account or through PayPal. Each fan picks one.',
+        paid: 'Levuche pays your fans for you, through PayPal.',
         newSales:
           'A change counts for new sales. What fans already earned stays the same.',
         make: 'Start program',
@@ -2509,20 +2509,14 @@ export const FAN_AFFILIATE_WORDS = {
   /** How a fan is paid, on the page where they joined. */
   payout: {
     title: 'How you’re paid',
-    pick: 'Choose one',
-    ways: { transfer: 'Bank account, through Stripe', paypal: 'PayPal' },
-    wayHints: {
-      transfer:
-        'Stripe checks who you are, then sends your share to your bank.',
-      paypal: 'Your share goes to your PayPal account.',
-    },
     cameBack: 'Your last payout came back',
     confirm: 'Check your email',
     confirmSent: (email: string) =>
-      `We sent a link to ${email}. Your payouts change once you open it.`,
+      `We sent a link to ${email}. We use your new PayPal email once you open it.`,
     heldUntil: (date: string) =>
       `You changed how you’re paid, so your next payout waits until ${date}. It keeps your money safe.`,
     paypal: {
+      lead: 'We pay you through PayPal. Your share waits here until you add your PayPal email.',
       email: 'PayPal email',
       again: 'PayPal email again',
       emailProblem: 'Type the email you use for PayPal.',
@@ -2530,35 +2524,8 @@ export const FAN_AFFILIATE_WORDS = {
       save: 'Save',
       saved: 'Saved.',
       goesTo: (email: string) => `Your share goes to ${email} on PayPal.`,
+      waiting: (email: string) => `Your share will go to ${email} on PayPal.`,
       change: 'Change',
-    },
-    stripe: {
-      country: 'Country of your bank account',
-      countryHint: 'You can’t change it after you start.',
-      countryPick: 'Choose a country',
-      countryMissing: 'Choose the country of your bank account.',
-      another: 'Another country',
-      elsewhere: 'Stripe can’t pay people there. You can use PayPal instead.',
-      elsewhereOnly:
-        'Stripe can’t pay people there, and this program has no other way yet.',
-      usePayPal: 'Use PayPal',
-      use: 'Use this bank account',
-      ready: 'Your Stripe account is ready to use.',
-      failed: 'Stripe didn’t open. Please try again.',
-      status: {
-        onboarding: 'You started with Stripe and have a few steps left.',
-        in_review:
-          'Stripe is checking your details. There’s nothing to do right now.',
-        active: 'Stripe is set up. Your share goes to your bank account.',
-        restricted: 'Stripe needs something more before it can pay you.',
-      },
-      open: {
-        none: 'Set up with Stripe',
-        onboarding: 'Finish with Stripe',
-        in_review: 'See your details',
-        active: 'Change your details',
-        restricted: 'Continue with Stripe',
-      },
     },
   },
   /** The rule on saying so, on its own. */

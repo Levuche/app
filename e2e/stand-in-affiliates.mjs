@@ -24,7 +24,7 @@ export const MADE_UP_LIMITS = {
   maxPercentBps: 5000,
   minHoldDays: 30,
   maxWindowDays: 90,
-  payoutMethods: ['transfer', 'paypal'],
+  payoutMethods: ['paypal'],
 };
 
 /**
@@ -275,7 +275,7 @@ export function createAffiliates({ now = () => new Date() } = {}) {
           windowDays: 30,
           holdDays: 30,
           join: 'open',
-          payoutMethods: ['transfer'],
+          payoutMethods: ['paypal'],
           minPayout: null,
           itemIds: [],
           active: true,
