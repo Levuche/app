@@ -28,8 +28,8 @@ export async function PagesYouShare() {
             >
               {siteAddress(page.handle)}
             </Link>
-            {page.waiting ? (
-              <span className="text-lv-text-2"> {WORDS.waiting}</span>
+            {page.held ? (
+              <span className="text-lv-text-2"> {WORDS.held[page.held]}</span>
             ) : null}
           </li>
         ))}

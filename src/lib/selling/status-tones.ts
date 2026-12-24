@@ -52,3 +52,13 @@ export const orderTone = (standing: string): ChipTone =>
 /** A parcel's status (#401), in the order's sheet. */
 export const parcelTone = (status: string): ChipTone =>
   PARCEL[status] ?? 'plain';
+
+const FAN: Record<string, ChipTone> = {
+  pending: 'draft',
+  active: 'ok',
+  paused: 'plain',
+  banned: 'plain',
+};
+
+/** A fan in one of the page's affiliate programs (app#1022). */
+export const fanTone = (status: string): ChipTone => FAN[status] ?? 'plain';
