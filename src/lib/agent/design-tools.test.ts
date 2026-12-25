@@ -1428,19 +1428,19 @@ test('an uploaded font goes in a section’s font, a text style and rich text by
         font: FontSetting;
         headingFont: FontSetting;
         textStyles: {
-          properties: { text: { properties: { family: FontSetting } } };
+          properties: { title: { properties: { family: FontSetting } } };
         };
         buttonStyle: { properties: { family: FontSetting } };
       };
     };
-  }>(getSectionSchema, { type: 'text-block' });
+  }>(getSectionSchema, { type: 'text-block', look: true });
   const settingsOf = schema.settings.properties;
   for (const setting of [settingsOf.font, settingsOf.headingFont]) {
     assert.equal(setting.enum, undefined);
     assert.match(setting.description ?? '', /own uploaded fonts, by its name/);
     assert.match(setting.description ?? '', /"g:inter"/);
   }
-  const styleFont = settingsOf.textStyles.properties.text.properties.family;
+  const styleFont = settingsOf.textStyles.properties.title.properties.family;
   assert.equal(styleFont.enum, undefined);
   assert.match(styleFont.description ?? '', /as "u:" and its name/);
   assert.ok(Array.isArray(settingsOf.buttonStyle.properties.family.enum));

@@ -647,12 +647,65 @@ export const listFontsTool = defineMcpTool<never, AgentContext>({
 });
 
 /** set_design's type_scale: one text style group per role (app#1142). */
-const TYPE_SCALE_SCHEMA = settingsToJsonSchema(TYPE_SCALE_SETTINGS);
+const TYPE_SCALE_SCHEMA = typeScaleSchema();
 
-/** set_design's section_defaults: ui's own fields, as a section's are. */
-const SECTION_DEFAULTS_SCHEMA = settingsToJsonSchema(
-  PAGE_SECTION_DEFAULT_SETTINGS
-);
+/**
+ * Each role takes the same settings, so they're spelled out once, on the
+ * title, and the fonts are left to list_fonts: every agent reads this
+ * schema on every connection (#1498).
+ */
+function typeScaleSchema() {
+  const schema = settingsToJsonSchema(TYPE_SCALE_SETTINGS);
+  const [first, ...others] = Object.entries(schema.properties ?? {});
+  const [name, role] = first;
+  // Every font by name is list_fonts' answer.
+  const family = { ...role.properties!.family };
+  delete family.enum;
+  return {
+    ...schema,
+    properties: {
+      [name]: {
+        ...role,
+        type: ['object', 'null'],
+        properties: {
+          ...role.properties,
+          family: {
+            ...family,
+            description:
+              'A font as list_fonts gives it, such as "book" or "g:inter", or one of the site’s own as "u:" and its name.',
+          },
+        },
+      },
+      ...Object.fromEntries(
+        others.map(([other, { description }]) => [
+          other,
+          {
+            type: ['object', 'null'],
+            description: [description, `The same settings as ${name}.`]
+              .filter(Boolean)
+              .join(' '),
+          },
+        ])
+      ),
+    },
+  };
+}
+
+/**
+ * set_design's section_defaults: ui's own fields, as a section's are, by
+ * name. What each takes is 10 KB, so it stays in get_section_schema (#1498).
+ */
+const SECTION_DEFAULTS_SCHEMA = {
+  properties: Object.fromEntries(
+    PAGE_SECTION_DEFAULT_SETTINGS.map(({ name, label, type }) => [
+      name,
+      {
+        title: label,
+        type: type === 'group' ? ['object', 'null'] : ['string', 'null'],
+      },
+    ])
+  ),
+};
 
 export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
@@ -863,7 +916,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         type: ['object', 'null'],
         additionalProperties: false,
         description:
-          'Every section’s look, set once for the page: shadow, surface (card style), buttonStyle and badge (a badge’s look, not its words), each the same as a section’s own setting of that name. Send only what to change: each one sent replaces the page’s, null takes it off; section_defaults null takes them all off. A section with its own value keeps it. Stays across looks. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same.',
+          'Every section’s look, set once for the page: shadow, surface (card style), buttonStyle and badge (a badge’s look, not its words), each the same as a section’s own setting of that name (badge as tag), which get_section_schema gives with look true. Send only what to change: each one sent replaces the page’s, null takes it off; section_defaults null takes them all off. A section with its own value keeps it. Stays across looks. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same.',
       },
     },
     required: ['site_id'],
