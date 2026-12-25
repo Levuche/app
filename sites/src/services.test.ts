@@ -16,6 +16,7 @@ import {
 } from '../../src/lib/selling/services.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-services-'));
@@ -57,7 +58,7 @@ before(async () => {
     persist: { path: join(dir, 'v3') },
   });
   env = {
-    DB: proxy.env.DB,
+    DB: groupedD1(proxy.env.DB),
     BUILD_ID: 'test',
     SELLING: 'on',
     BUILDBASE_API_TOKEN: 'org1:secret',

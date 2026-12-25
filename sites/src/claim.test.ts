@@ -22,6 +22,7 @@ import { forgetBuyReads } from './buy.ts';
 import type { RateLimit } from './forms.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-claims-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -32,7 +33,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  env = { DB: proxy.env.DB, BUILD_ID: 'test' };
+  env = { DB: groupedD1(proxy.env.DB), BUILD_ID: 'test' };
   await killSwitch(true);
 });
 

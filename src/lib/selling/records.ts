@@ -11,6 +11,7 @@
  * side, for /buy, which has no workspace of its own.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import { sellingDb, type SellingEnv } from './db.ts';
 import { storedMode, type Acceptance, type SaleCard } from './current.ts';
 import { readServiceText, SERVICE_TYPE } from './services.ts';
 import { readChoices } from './shipped.ts';
@@ -344,25 +345,36 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
           .bind(workspaceId, siteId, version)
           .all<SaleConfirmation>()
       ).results,
-
-    /** Buyers' consents on the page, newest first: no buyer's details. */
-    buyerConsents: async (
-      siteId: string,
-      limit = 100
-    ): Promise<BuyerConsent[]> =>
-      (
-        await db
-          .prepare(
-            `SELECT id, order_id AS orderId, block_id AS blockId,
-             item_id AS itemId, kind, wording_version AS wordingVersion,
-             consented_at AS consentedAt FROM buyer_consents
-             WHERE ${OWN} AND site_id = ?2
-             ORDER BY consented_at DESC, rowid DESC LIMIT ?3`
-          )
-          .bind(workspaceId, siteId, limit)
-          .all<BuyerConsent>()
-      ).results,
   };
+}
+
+/**
+ * Buyers' consents on a page of this workspace, newest first: no buyer's
+ * details. None for another workspace's page.
+ */
+export async function buyerConsents(
+  env: SellingEnv,
+  workspaceId: string,
+  siteId: string,
+  limit = 100
+): Promise<BuyerConsent[]> {
+  const own = await env.DB.prepare(
+    'SELECT 1 AS yes FROM sites WHERE id = ?2 AND workspace_id = ?1'
+  )
+    .bind(workspaceId, siteId)
+    .first();
+  if (!own) return [];
+  const selling = sellingDb(env);
+  const { results } = await selling
+    .prepare(
+      `SELECT id, order_id AS orderId, block_id AS blockId,
+       item_id AS itemId, kind, wording_version AS wordingVersion,
+       consented_at AS consentedAt FROM buyer_consents WHERE site_id = ?1
+       ORDER BY consented_at DESC, rowid DESC LIMIT ?2`
+    )
+    .bind(siteId, limit)
+    .all<BuyerConsent>();
+  return results;
 }
 
 /**
@@ -372,7 +384,7 @@ export function sellingRecords(db: D1Database, workspaceId: string) {
  * same order keeps the first and answers false.
  */
 export async function recordBuyerConsent(
-  db: D1Database,
+  env: SellingEnv,
   given: {
     orderId: string;
     siteId: string;
@@ -383,11 +395,16 @@ export async function recordBuyerConsent(
   }
 ): Promise<boolean> {
   if (!isBuyerConsentKind(given.kind)) return false;
-  const { meta } = await db
+  const site = await env.DB.prepare('SELECT 1 AS yes FROM sites WHERE id = ?1')
+    .bind(given.siteId)
+    .first();
+  if (!site) return false;
+  const selling = sellingDb(env);
+  const { meta } = await selling
     .prepare(
       `INSERT OR IGNORE INTO buyer_consents
        (id, order_id, site_id, block_id, item_id, kind, wording_version)
-       SELECT ?1, ?2, id, ?4, ?5, ?6, ?7 FROM sites WHERE id = ?3`
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
     )
     .bind(
       crypto.randomUUID(),

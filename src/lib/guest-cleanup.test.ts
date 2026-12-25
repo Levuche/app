@@ -69,7 +69,7 @@ function send(d: ReturnType<typeof delivery>, onFreed?: () => Promise<void>) {
     body: d.body,
     headers: d.headers,
     secret: SECRET,
-    db,
+    env: { DB: db },
     catalog: async () => [],
     onFreed,
   });
@@ -128,7 +128,7 @@ test('an idle guest removed by Buildbase: their unpublished page goes for good',
   let purged = 0;
   const d = guestExpired(page.guestId);
   const answer = await send(d, async () => {
-    purged = await purgeDeletedSites(db, emptyBucket);
+    purged = await purgeDeletedSites({ DB: db }, emptyBucket);
   });
   assert.equal(answer.status, 200);
   assert.equal(answer.body.outcome, 'freed');
@@ -150,7 +150,7 @@ test('an idle guest removed by Buildbase: their unpublished page goes for good',
 test('the address can be taken again once the guest page is freed', async () => {
   const page = await guestPage('free-address');
   await send(guestExpired(page.guestId), async () => {
-    await purgeDeletedSites(db, emptyBucket);
+    await purgeDeletedSites({ DB: db }, emptyBucket);
   });
   const again = await siteStore(db, { workspaceId: 'ws-new-owner' }).create(
     'free-address'
@@ -274,7 +274,7 @@ test('a guest with several pages: all of them go, and the purge hook may fail', 
   assert.equal((await row(two.siteId))?.status, 'deleted');
   assert.equal((await logged(d.id))?.site_id, null);
   // The next purge while creators use the app removes them.
-  await purgeDeletedSites(db, emptyBucket);
+  await purgeDeletedSites({ DB: db }, emptyBucket);
   assert.ok((await row(one.siteId))?.purgedAt);
 });
 

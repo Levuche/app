@@ -316,6 +316,9 @@ The tables that grow with orders (`SELLING_TABLES` in
 ones today) may get a database of their own when this one grows large. So
 that the move is small, the two groups are kept apart from now on:
 
+- All code reaches the selling tables through `sellingDb(env)`, and calls
+  what it answers `selling`. A function that needs both groups takes the
+  `env` (in the app, `databases()` in `src/lib/sites.ts`).
 - No statement names a selling table and any other table together, and no
   `batch()` holds both. Read one, then the other, by the site's id.
 - A change over both writes the selling tables first and the others last,
@@ -326,7 +329,10 @@ that the move is small, the two groups are kept apart from now on:
   batch as a publish.
 
 In tests, `groupedD1` (`src/test/selling-groups.ts`) stands in for D1 and
-throws on a statement or a batch over both.
+throws on a statement or a batch over both; the end-to-end tests run on it
+too. `src/lib/selling/selling-db.test.ts` reads every SQL text of the app,
+the sites Worker and the scripts for the same, and for a selling table asked
+past `sellingDb`.
 
 ## Reading and changing data
 

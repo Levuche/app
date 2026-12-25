@@ -20,6 +20,7 @@ import type { OrderView } from '../../src/lib/selling/order.ts';
 import type { CallView } from '../../src/lib/selling/times.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { forgetBuyReads } from './buy.ts';
 import type { OrderChange } from './order.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
@@ -42,7 +43,7 @@ before(async () => {
     persist: { path: join(dir, 'v3') },
   });
   env = {
-    DB: proxy.env.DB,
+    DB: groupedD1(proxy.env.DB),
     BUILD_ID: 'test',
     SELLING: 'on',
     BUILDBASE_API_TOKEN: API_TOKEN,

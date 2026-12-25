@@ -19,6 +19,7 @@ import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
+import { groupedD1 } from '../test/selling-groups.ts';
 import { serviceOrderStore } from './selling/service-orders.ts';
 import { serviceFileKey } from './selling/service-progress.ts';
 import { buyerEmailStore } from './selling/buyer-email-store.ts';
@@ -33,7 +34,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  db = proxy.env.DB;
+  db = groupedD1(proxy.env.DB);
 });
 
 after(async () => {
@@ -219,7 +220,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     serviceFileKey(`work-${recent.site.id}`),
   ]);
 
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
 
   // The old one: content, picture and address gone; the row stays, emptied.
   assert.equal(objects.has(fileKey(old.fileId)), false);
@@ -267,15 +268,15 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.
-  assert.equal(await purgeDeletedSites(db, bucket), 0);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 0);
 });
 
 test('one call removes at most PURGE_BATCH sites', async () => {
   for (let i = 0; i <= PURGE_BATCH; i += 1)
     await deletedSite(`ws-batch-${i}`, `batch-${i}`, RESTORE_DAYS + 3);
   const { bucket } = memoryBucket([]);
-  assert.equal(await purgeDeletedSites(db, bucket), PURGE_BATCH);
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), PURGE_BATCH);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
 });
 
 test('a site that was put on sale is never emptied, and never fills the batch', async () => {
@@ -298,7 +299,7 @@ test('a site that was put on sale is never emptied, and never fills the batch', 
   ]);
 
   // The one without a press goes, though five older ones stand before it.
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
   assert.equal(await never.store.purged(), true);
   assert.equal(objects.has(fileKey(never.fileId)), false);
 
@@ -308,7 +309,7 @@ test('a site that was put on sale is never emptied, and never fills the batch', 
   assert.equal(objects.has(fontKey(first.fontId)), true);
   assert.equal(objects.has(serviceFileKey(`work-${first.site.id}`)), true);
   for (const one of sold) assert.equal(await one.store.purged(), false);
-  assert.equal(await purgeDeletedSites(db, bucket), 0);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 0);
 });
 
 test('a workspace goes only with a site that never sold', async () => {
@@ -320,7 +321,7 @@ test('a workspace goes only with a site that never sold', async () => {
   };
   // Not emptied yet: Buildbase isn't asked.
   assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), false);
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
   assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), true);
   assert.deepEqual(asked, ['ws-gone']);
 
@@ -336,7 +337,7 @@ test('Buildbase refusing or not answering keeps everything, with one log line', 
     'busy',
     RESTORE_DAYS + 1
   );
-  assert.equal(await purgeDeletedSites(db, memoryBucket([]).bucket), 1);
+  assert.equal(await purgeDeletedSites({ DB: db }, memoryBucket([]).bucket), 1);
   const before = await rowsOf(site.id);
   const log = t.mock.method(console, 'error', () => {});
   for (const reason of ['403 Forbidden', 'fetch failed']) {

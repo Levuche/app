@@ -39,6 +39,7 @@ import { hasCheckoutPolicies } from '../../src/lib/legal.ts';
 import type { ShownPolicy } from '../../src/lib/policy-pins.ts';
 import type { SaleCard } from '../../src/lib/selling/current.ts';
 import { CALL_TYPE, type CallTimes } from '../../src/lib/selling/calls.ts';
+import { sellingDb } from '../../src/lib/selling/db.ts';
 import type { LiveItem } from '../../src/lib/selling/gates.ts';
 import {
   allowedCheckout,
@@ -1276,7 +1277,7 @@ async function answerBuy(
     if (typeof done.order?._id !== 'string') return;
     // A yes that can't be kept is a no: the buyer is simply never emailed.
     if (news)
-      await recordBuyerConsent(env.DB, {
+      await recordBuyerConsent(env, {
         orderId: done.order._id,
         siteId,
         blockId,
@@ -1289,7 +1290,7 @@ async function answerBuy(
         )
       );
     if (!kept) return;
-    await tipMessageStore(env.DB)
+    await tipMessageStore(sellingDb(env))
       .save(siteId, done.order._id, kept)
       .catch((error: unknown) =>
         // The error's kind only: its text could carry what was bound.
@@ -1336,7 +1337,7 @@ async function answerBuy(
   // couldn't do. The checkout then ends unpaid, by itself.
   if (asked) {
     try {
-      await serviceOrderStore(env.DB).start({
+      await serviceOrderStore(sellingDb(env)).start({
         siteId,
         orderId: typeof done.order?._id === 'string' ? done.order._id : '',
         blockId,
