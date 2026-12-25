@@ -375,7 +375,7 @@ test('the published list puts each Seller terms version in effect from its day',
       before: '1.2',
       version: '1.3',
       textHash:
-        'e05155c6a549015055df24c636c819bb6e6a40fea717313bc3e189583a57f837',
+        '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
     },
   ];
   for (const day of days) {

@@ -424,6 +424,9 @@ const ANALYTICS_ACCOUNT = 'e2e0'.repeat(8);
 const statsPoints = [];
 const statsDown = new Set();
 
+const EXAMPLE_PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#c9b8a8"/></svg>';
+
 async function readText(req) {
   let raw = '';
   for await (const chunk of req) raw += chunk;
@@ -443,6 +446,16 @@ createServer(async (req, res) => {
     return send(res, 204);
   }
   if (path === '/health') return send(res, 200, { status: 'ok' });
+  // An example drawing's picture (NEXT_PUBLIC_EXAMPLE_PICTURES_ORIGIN in
+  // e2e.env): a plain one for any name (#1507).
+  if (req.method === 'GET' && path.startsWith('/examples/')) {
+    res.writeHead(200, {
+      'Content-Type': 'image/svg+xml',
+      'Cache-Control': 'public, max-age=3600',
+    });
+    res.end(EXAMPLE_PICTURE);
+    return;
+  }
 
   if (req.method === 'POST' && path === '/api/v1/auth/request') {
     const { state = '', redirect, method } = await readJson(req);
