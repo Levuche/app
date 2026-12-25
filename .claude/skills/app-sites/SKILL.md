@@ -720,6 +720,8 @@ without keeping any of these.
 Errors still reach Cloudflare Issues with invocation logs off: Issues finds
 uncaught exceptions, failed invocations, 5xx responses and `console.error`
 with an error without Workers Logs (Cloudflare docs, "Investigate issues").
+`observability.issues.enabled` in `wrangler.jsonc` keeps Issues on; a deploy
+without it turns Issues and the alerts off.
 The email alerts on Issues are in `docs/DEPLOY.md` "Error alerts" (#163);
 don't turn invocation logs on to get alerts.
 

@@ -235,3 +235,17 @@ test('Buildbase’s own selling and billing tools stay off', () => {
   const names = new Set(catalog.tools.map((tool) => tool.name));
   for (const name of moneyTools) assert.equal(names.has(name), false, name);
 });
+
+test('the list of tools stays small enough to read on every connection (#1498)', () => {
+  const sizes = agentTools.map((tool) => ({
+    name: tool.name,
+    size: JSON.stringify([tool.description, tool.inputSchema]).length,
+  }));
+  for (const { name, size } of sizes)
+    assert.ok(
+      size < (name === 'set_design' ? 21_000 : 4_000),
+      `${name}: ${size}`
+    );
+  const all = sizes.reduce((sum, { size }) => sum + size, 0);
+  assert.ok(all < 125_000, `all of them: ${all}`);
+});

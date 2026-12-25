@@ -1871,13 +1871,17 @@ a key. Pictures are copied into the site's own (`keepPicture`).
 - **A run.** Notes the live sections of pages published in the last day,
   then reads the 25 longest due (`RUN_LIMIT`), four at a time. A read that
   gets nothing leaves the page as it was and doubles its wait, to two days
-  at most. A section that left the live page is forgotten; one whose link
+  at most; so does a feed that stops partway, unless all a section keeps had
+  come. When YouTube, GitHub or npm says we've asked too often (429, or
+  GitHub's 403 with no reads left), the rest of the run leaves that service
+  alone and its sections wait an hour (`LIMIT_WAIT_HOURS`), which isn't
+  counted as their miss. A section that left the live page is forgotten; one whose link
   changed starts again. Pictures no page shows any more go with
   `sweepFiles`, which counts `live_reads` as in use.
 - **Settings.** The secret `GITHUB_TOKEN` on the sites Worker too
   ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried.
 - **Log.** `Live sections`, only when there was something to do, with how
-  many were noted, updated, the same, missed, gone or failed.
+  many were noted, updated, the same, missed, limited, gone or failed.
 
 ## Link-card refresh
 
