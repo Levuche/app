@@ -1412,7 +1412,8 @@ screen at `/staff/showcases`.
   Levuche as an example for @name…", and instead of Claim and Remove it
   offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
   exact copy of its home page, sections, words, look, frame and
-  arrangement, with its pictures and fonts copied into the new page, and
+  arrangement, with its pictures, clips and fonts copied into the new page
+  (also those kept for another site by whoever uploads the example's), and
   its other pages where `SITE_PAGES` is on (#6)
   (`src/lib/showcase-copy.ts`, four pictures at a time), left-out sections
   still out. With `quick=1`

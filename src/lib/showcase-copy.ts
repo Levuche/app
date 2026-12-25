@@ -118,11 +118,13 @@ async function bytesOf(bucket: FileBucket, key: string) {
 }
 
 /**
- * Copies the showcase's pictures and fonts that `value` names into the new
- * site, each kept again as an upload would be, and answers old id → new id.
- * A picture that can't be copied (gone, or the new page is full) is left
- * out of the map, so the copy shows nothing there rather than borrowing
- * the showcase's.
+ * Copies the showcase's pictures, clips and fonts that `value` names into
+ * the new site, each kept again as an upload would be, and answers old id →
+ * new id. An example may show a picture or clip kept for another site of
+ * whoever uploads its pictures (its team made one page from another), so
+ * those are copied too; nobody else's are. One that can't be copied (gone,
+ * or the new page is full) is left out of the map: the copy still names the
+ * old one, and Publish asks for another (MISSING_PICTURE).
  */
 async function copyFiles(
   db: D1Database,
@@ -135,8 +137,10 @@ async function copyFiles(
   const [pictures, fonts] = await db.batch<{ id: string; type?: string }>([
     db
       .prepare(
-        `SELECT id, type FROM files WHERE site_id = ?1
-         AND id IN (SELECT value FROM json_each(?2))`
+        `SELECT id, type FROM files
+         WHERE id IN (SELECT value FROM json_each(?2))
+         AND (site_id = ?1 OR uploaded_by IN
+           (SELECT uploaded_by FROM files WHERE site_id = ?1))`
       )
       .bind(input.fromSiteId, JSON.stringify(ids)),
     db
