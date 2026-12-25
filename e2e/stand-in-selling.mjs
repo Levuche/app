@@ -174,8 +174,8 @@
 // with no checkout page. When the variant has a per-buyer limit
 // (`stock.perBuyerLimit`), a claim by an email that already holds that many
 // is refused, 422 CHECKOUT_REFUSED with the problem code
-// CLAIMED_AGAIN_PROBLEM [dev check #366: Buildbase's docs don't name it
-// yet]; only a hash of the email is kept for it. With no limit the same
+// CLAIMED_AGAIN_PROBLEM (`buyer_limit_reached`, as Buildbase answers it
+// since its per-buyer limit counts guests' earlier orders, #1279); only a hash of the email is kept for it. With no limit the same
 // email claims again and again, as Buildbase let it on dev (#1279).
 //
 // Every id, name and amount here is made up for the tests.
@@ -194,7 +194,7 @@ import {
  * The problem code of a second free claim by one email, as the app reads
  * it (CLAIMED_AGAIN_PROBLEMS in src/lib/selling/buy.ts). [dev check #366]
  */
-export const CLAIMED_AGAIN_PROBLEM = 'per_buyer_limit';
+export const CLAIMED_AGAIN_PROBLEM = 'buyer_limit_reached';
 
 /** The made-up organization id in e2e/e2e.env. */
 export const STAND_IN_ORG = '000000000000000000000e2e';
