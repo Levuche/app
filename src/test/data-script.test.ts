@@ -52,7 +52,7 @@ if (args[0] === 'r2') {
 }
 `;
 
-const sql = (text: string) => {
+const sql = (text: string, persistTo = database) => {
   const ran = spawnSync(
     wrangler,
     [
@@ -61,7 +61,7 @@ const sql = (text: string) => {
       'levuche-app',
       '--local',
       '--persist-to',
-      database,
+      persistTo,
       `--command=${text}`,
     ],
     { encoding: 'utf8', env: { ...process.env, CI: '1' } }
@@ -158,18 +158,29 @@ test('with no option a script only reads, and the log holds no count', () => {
   assert.equal(report.write, false);
   assert.equal(report.rows.selling_events, 1);
   assert.equal(report.rows.buyer_consents, 0);
-  // What this database doesn't have yet.
-  assert.equal(report.sellersThatDisagree, null);
-  assert.equal(report.withoutSeller, null);
 });
 
 test('what a migration adds is counted once it is there', () => {
+  // A small database of its own, so a later migration changes nothing here.
+  const older = join(dir, 'older');
+  const env = { DATABASE: older };
   sql(
-    "CREATE TABLE site_sellers (site_id TEXT, seller_id TEXT, to_at TEXT); INSERT INTO site_sellers VALUES ('nobody', 'sel_1', NULL); ALTER TABLE tip_messages ADD COLUMN seller_id TEXT"
+    'CREATE TABLE sites (id TEXT, seller_ref TEXT); CREATE TABLE tip_messages (order_id TEXT)',
+    older
   );
-  const { report } = press({});
+  const before = press({ env });
+  assert.equal(before.status, 0, before.log);
+  assert.equal(before.report.rows.tip_messages, 0);
+  assert.equal(before.report.rows.selling_events, null);
+  assert.equal(before.report.sellersThatDisagree, null);
+  assert.equal(before.report.withoutSeller, null);
+  sql(
+    "CREATE TABLE site_sellers (site_id TEXT, seller_id TEXT, to_at TEXT); INSERT INTO site_sellers VALUES ('nobody', 'sel_1', NULL); ALTER TABLE tip_messages ADD COLUMN seller_id TEXT; INSERT INTO tip_messages VALUES ('o1', NULL)",
+    older
+  );
+  const { report } = press({ env });
   assert.equal(report.sellersThatDisagree, 1);
-  assert.deepEqual(report.withoutSeller, { tip_messages: 0 });
+  assert.deepEqual(report.withoutSeller, { tip_messages: 1 });
 });
 
 test('nothing typed as an option can become a command', () => {
