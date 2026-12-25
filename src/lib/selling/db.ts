@@ -40,23 +40,30 @@ export const SELLING_TABLES: readonly string[] = [
   'course_progress',
 ];
 
-/** The databases whose rows already have a place for their seller. */
-const withSeller = new WeakSet<D1Database>();
+/** The columns of buyer_consents, by database, as last read. */
+const consentColumns = new WeakMap<D1Database, ReadonlySet<string>>();
 
-/**
- * Whether the rows of a sale have a `seller_id` yet: a migration adds it to
- * all of SELLER_ROWS at once, while the Workers go on running. Asked until
- * it says yes, then kept.
- */
-export async function hasSellerColumn(selling: D1Database): Promise<boolean> {
-  if (withSeller.has(selling)) return true;
+/** Whether buyer_consents has a column yet: asked until it does, then kept. */
+async function consentsHave(selling: D1Database, column: string) {
+  if (consentColumns.get(selling)?.has(column)) return true;
   const { results } = await selling
     .prepare('PRAGMA table_info(buyer_consents)')
     .all<{ name: string }>();
-  const there = results.some((column) => column.name === 'seller_id');
-  if (there) withSeller.add(selling);
-  return there;
+  const columns = new Set(results.map((one) => one.name));
+  consentColumns.set(selling, columns);
+  return columns.has(column);
 }
+
+/**
+ * Whether the rows of a sale have a `seller_id` yet: a migration adds it to
+ * all of SELLER_ROWS at once, while the Workers go on running.
+ */
+export const hasSellerColumn = (selling: D1Database): Promise<boolean> =>
+  consentsHave(selling, 'seller_id');
+
+/** Whether a buyer's yes has a place for the hash of its words yet. */
+export const hasConsentText = (selling: D1Database): Promise<boolean> =>
+  consentsHave(selling, 'text_hash');
 
 /** The tables whose rows name the seller, once the column is there. */
 export const SELLER_ROWS = [

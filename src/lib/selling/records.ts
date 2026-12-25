@@ -11,8 +11,14 @@
  * side, for /buy, which has no workspace of its own.
  */
 import type { D1Database } from '@cloudflare/workers-types';
-import { sellerPart, sellingDb, type SellingEnv } from './db.ts';
+import {
+  hasConsentText,
+  sellerPart,
+  sellingDb,
+  type SellingEnv,
+} from './db.ts';
 import { storedMode, type Acceptance, type SaleCard } from './current.ts';
+import { legalTextHash } from './seller-terms-text.ts';
 import { readServiceText, SERVICE_TYPE } from './services.ts';
 import { readChoices } from './shipped.ts';
 import {
@@ -379,8 +385,9 @@ export async function buyerConsents(
 
 /**
  * Records a buyer's consent on /buy, such as the EU digital-content
- * waiver: the order, the section and the wording version. Never an email,
- * a name or an address. Once per order and kind: a second answer for the
+ * waiver: the order, the section, the wording version and the hash of the
+ * words (once the table has a place for it). Never an email, a name or an
+ * address. Once per order and kind: a second answer for the
  * same order keeps the first and answers false.
  */
 export async function recordBuyerConsent(
@@ -388,12 +395,14 @@ export async function recordBuyerConsent(
   given: {
     orderId: string;
     siteId: string;
-    /** Whose order it is (sellerForRow). */
+    /** Whose order it is (sellerOf). */
     sellerId: string | null;
     blockId: string;
     itemId: string;
     kind: BuyerConsentKind;
     wordingVersion: string;
+    /** The words they ticked (consent-texts.ts). */
+    text: string;
   }
 ): Promise<boolean> {
   if (!isBuyerConsentKind(given.kind)) return false;
@@ -403,11 +412,15 @@ export async function recordBuyerConsent(
   if (!site) return false;
   const selling = sellingDb(env);
   const seller = await sellerPart(selling, given.sellerId, 8);
+  const text = (await hasConsentText(selling))
+    ? [await legalTextHash(given.text)]
+    : [];
   const { meta } = await selling
     .prepare(
-      `INSERT OR IGNORE INTO buyer_consents
-       (id, order_id, site_id, block_id, item_id, kind, wording_version${seller.column})
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7${seller.value})`
+      `INSERT INTO buyer_consents
+       (id, order_id, site_id, block_id, item_id, kind, wording_version${seller.column}${text.length ? ', text_hash' : ''})
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7${seller.value}${text.length ? `, ?${8 + seller.bind.length}` : ''})
+       ON CONFLICT (order_id, kind) DO NOTHING`
     )
     .bind(
       crypto.randomUUID(),
@@ -417,7 +430,8 @@ export async function recordBuyerConsent(
       given.itemId,
       given.kind,
       given.wordingVersion,
-      ...seller.bind
+      ...seller.bind,
+      ...text
     )
     .run();
   return meta.changes > 0;

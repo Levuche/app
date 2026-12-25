@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0094, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0100, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -86,6 +86,7 @@ payment details.
 | `0091_buyer_access`           | #381. `buyer_access` (`hash` key, `kind` CHECKed to link, out, sent; site → `sites` ON DELETE CASCADE; `expires_at`): keyed hashes of links used, cookies signed out of and links emailed this hour (`src/lib/selling/buyer-access.ts`). Never an email. The nightly job deletes ended rows (`clearBuyerAccess`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `0093_answers_keep_days`      | #663. `sites.answers_keep_days` (CHECKed to 30, 90, 180, 365, 730; NULL, the default, keeps answers until someone deletes them), with a partial index for the nightly job, which deletes older `form_answers` (`clearOldAnswers`, `src/lib/answers-keep.ts`). Not part of the draft: it applies at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `0094_selling_groundwork`     | `sites.first_order_at` (set once by `noteFirstOrder`, `src/lib/selling/first-order.ts`, on `order.paid` and a free claim's answer; a deleted site comes back offline with `close_reason` 'owner_deleted'), `close_reason`, `seller_country_asked` and `_at` (no writer yet); `site_sellers` (seller id PK, site, `from_at`, `to_at` NULL while it sells there; one open row a site, a trigger aborts DELETE); unique `seller_ref`; `sale_confirmations` by item.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `0100_order_origins`          | `order_origins`, one insert-only row an order (a selling table, no foreign key): page, section, version, press, language, seller, policies and buying terms by hash. Written by the buy page alone, `recordOrderOrigin` (`src/lib/selling/order-origins.ts`): whole or not at all, and a failure never stops the sale. 0095 to 0099 are left for work already open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -609,7 +610,10 @@ id AND workspace_id AND status != 'deleted'`, so another workspace's
   `dashboard` as a second guard. Agents never accept terms or press Put on
   sale.
 - `recordBuyerConsent` (the /buy side) is outside the store, keyed by order,
-  INSERT OR IGNORE: the first answer for an order stands. Kinds are in
+  ON CONFLICT DO NOTHING: the first answer for an order stands. Not INSERT OR
+  IGNORE, which also drops a row the table's checks refuse without a word.
+  Pass the box's own words as `text` (`selling/consent-texts.ts`, the seller
+  left as `{seller}`); their hash is kept once the column is there. Kinds are in
   `BUYER_CONSENTS`; `seller-news` (#279, `selling/buyer-news.ts`) is the
   buyer's tick for the seller's emails, asked only where `BUYER_EMAILS` is
   `on` and never on a free claim. No tick, no email, ever: go through
@@ -617,7 +621,7 @@ id AND workspace_id AND status != 'deleted'`, so another workspace's
 - Never store an IP address or a buyer's email, name or address. The
   country on a consent is two capital letters or NULL.
 - `tip_messages` (#361) is the one place a buyer's own words are kept:
-  `tipMessageStore(db).save` is INSERT OR IGNORE by Buildbase order id
+  `tipMessageStore(db).save` keeps the first by Buildbase order id
   (24 hex, else nothing is written), after the checkout answers, so a
   refused checkout leaves nothing. Read it only through
   `tipMessageStore(db).read` for Selling > Orders (`seeSales`), and draw

@@ -183,7 +183,7 @@ export function tipMessageStore(selling: D1Database) {
   return {
     /**
      * Keeps one message for an order; a second for the same order is
-     * dropped. `sellerId` is whose order it is (sellerForRow).
+     * dropped. `sellerId` is whose order it is (sellerOf).
      */
     async save(
       siteId: string,
@@ -198,9 +198,10 @@ export function tipMessageStore(selling: D1Database) {
       const seller = await sellerPart(selling, sellerId, 5);
       const result = await selling
         .prepare(
-          `INSERT OR IGNORE INTO tip_messages
+          `INSERT INTO tip_messages
            (order_id, site_id, message, created_at${seller.column})
-           VALUES (?1, ?2, ?3, ?4${seller.value})`
+           VALUES (?1, ?2, ?3, ?4${seller.value})
+           ON CONFLICT (order_id) DO NOTHING`
         )
         .bind(orderId, siteId, clean.message, now.toISOString(), ...seller.bind)
         .run();

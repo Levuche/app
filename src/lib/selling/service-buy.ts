@@ -83,6 +83,19 @@ export interface ServiceSummary {
   left?: number;
 }
 
+/** What the box about their card says; undefined with nothing to charge later. */
+export function laterCharge(
+  terms: Pick<ServiceTerms, 'tiers'>,
+  money: (amount: number) => string
+): LaterCharge | undefined {
+  const parts = terms.tiers.filter((tier) => payNow(tier).later > 0);
+  if (!parts.length) return undefined;
+  return {
+    later: terms.tiers.length === 1 ? money(payNow(parts[0]).later) : null,
+    sometimes: parts.length < terms.tiers.length,
+  };
+}
+
 /**
  * The service on its buy page. `stock` is how many are left of each
  * package now, null for one that isn't counted.
@@ -101,17 +114,9 @@ export function serviceSummary(
       ? count
       : null;
   };
-  const parts = terms.tiers.filter((tier) => payNow(tier).later > 0);
+  const card = laterCharge(terms, money);
   const common = {
-    ...(parts.length
-      ? {
-          card: {
-            later:
-              terms.tiers.length === 1 ? money(payNow(parts[0]).later) : null,
-            sometimes: parts.length < terms.tiers.length,
-          },
-        }
-      : {}),
+    ...(card ? { card } : {}),
     deliveryLine: words.delivery(terms.days),
     questions: terms.questions,
   };

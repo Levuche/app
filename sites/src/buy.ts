@@ -12,7 +12,9 @@
 // this Worker. A tip (#361) may carry the fan's optional private message:
 // kept in tip_messages by order id only once Buildbase started the
 // checkout, never with their name or email. The buyer's tick for the
-// seller's emails (#279) is kept the same way, in buyer_consents.
+// seller's emails (#279) is kept the same way, in buyer_consents. Where
+// each order came from (page, section, version, texts shown) is kept in
+// order_origins; losing that row never stops a sale.
 //
 // Something shipped (#400) asks for its options, how many and the country
 // first (src/lib/selling/ship-buy.ts), with the seller's own rates read
@@ -36,7 +38,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import { hasCheckoutPolicies } from '../../src/lib/legal.ts';
-import type { ShownPolicy } from '../../src/lib/policy-pins.ts';
+import type { PinnedPolicy } from '../../src/lib/policy-pins.ts';
 import type { SaleCard } from '../../src/lib/selling/current.ts';
 import { CALL_TYPE, type CallTimes } from '../../src/lib/selling/calls.ts';
 import { sellingDb } from '../../src/lib/selling/db.ts';
@@ -119,8 +121,16 @@ import {
   keepForm,
   keptForm,
 } from '../../src/lib/selling/kept-form.ts';
+import { cardText, newsText } from '../../src/lib/selling/consent-texts.ts';
+import {
+  type OrderMetadataEnv,
+  orderMetadataOn,
+  originMetadata,
+  originOf,
+  recordOrderOrigin,
+} from '../../src/lib/selling/order-origins.ts';
 import { recordBuyerConsent } from '../../src/lib/selling/records.ts';
-import { sellerForRow } from '../../src/lib/selling/seller-rows.ts';
+import { sellerOf } from '../../src/lib/selling/seller-rows.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import {
   cleanTipMessage,
@@ -156,7 +166,7 @@ import type { Located } from './locate.ts';
 import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
-export interface BuyEnv {
+export interface BuyEnv extends OrderMetadataEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
@@ -293,15 +303,18 @@ export type BuyAnswer =
   /** On to pay. `cookies` keep the form for the way back (kept-form.ts). */
   | { kind: 'pay'; location: string; cookies?: string[] };
 
+/** A sale card, with the id of the Put on sale press that made it. */
+export type PinnedSale = SaleCard & { pressId: string };
+
 /** The sale cards a version was published with, by section id. */
 export async function versionSales(
   db: D1Database,
   siteId: string,
   version: number
-): Promise<Map<string, SaleCard>> {
+): Promise<Map<string, PinnedSale>> {
   const { results } = await db
     .prepare(
-      `SELECT c.block_id AS blockId, c.item_id AS itemId,
+      `SELECT c.id AS pressId, c.block_id AS blockId, c.item_id AS itemId,
        c.variant_id AS variantId, c.price_id AS priceId, c.amount,
        c.currency, c.type_key AS typeKey, c.price_mode AS priceMode,
        c.minimum, c.suggested, c.maximum, c.choices, c.minutes, c.service
@@ -310,7 +323,7 @@ export async function versionSales(
        WHERE p.site_id = ?1 AND p.version = ?2`
     )
     .bind(siteId, version)
-    .all<SaleCard & { blockId: string }>();
+    .all<PinnedSale & { blockId: string }>();
   return new Map(results.map(({ blockId, ...card }) => [blockId, card]));
 }
 
@@ -590,7 +603,7 @@ interface BuyAsk {
   version: number;
   snapshot: SiteSnapshot;
   /** The written policies this page version shows (#10). */
-  policies: readonly ShownPolicy[];
+  policies: readonly PinnedPolicy[];
   blockId: string;
 }
 
@@ -1159,6 +1172,16 @@ async function answerBuy(
   const cookies =
     claim || booking ? [] : await keepForm(form, keptAt(url, site, blockId));
 
+  const origin = originOf({
+    snapshot,
+    siteId,
+    version,
+    blockId,
+    itemId: sale.itemId,
+    typeKey: sale.typeKey,
+    pressId: sale.pressId,
+    policies,
+  });
   let answer: Response;
   try {
     answer = await fetch(
@@ -1197,6 +1220,14 @@ async function answerBuy(
           buyerIp: ip,
           ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
           ...(referral ? { referral } : {}),
+          ...(orderMetadataOn(env)
+            ? {
+                metadata: originMetadata(
+                  origin,
+                  news ? NEWS_WORDING_VERSION : null
+                ),
+              }
+            : {}),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }
@@ -1273,14 +1304,28 @@ async function answerBuy(
     order?: { _id?: unknown; seller?: { id?: unknown } | null };
     token?: unknown;
   };
+  let seller: Promise<string | null> | undefined;
   const sellerId = () =>
-    sellerForRow(env, siteId, done.order?.seller?.id ?? read?.buy.sellerId);
-  // The fan's message (#361) and the buyer's yes to emails (#279), kept
-  // only once the order exists and the buyer is on their way to pay or to
-  // their order. Neither ever stops the sale when it can't be kept: it's
-  // logged without the buyer's words.
+    (seller ??= sellerOf(
+      env,
+      siteId,
+      done.order?.seller?.id ?? read?.buy.sellerId
+    ));
+  // Where the order came from, the fan's message (#361) and the buyer's yes
+  // to emails (#279), kept only once the order exists and the buyer is on
+  // their way to pay or to their order. None ever stops the sale when it
+  // can't be kept: it's logged without the buyer's words.
   const keep = async () => {
     if (typeof done.order?._id !== 'string') return;
+    await recordOrderOrigin(env, {
+      orderId: done.order._id,
+      sellerId: await sellerId(),
+      origin,
+    }).catch((error: unknown) =>
+      console.error(
+        `An order's origin was not kept (${error instanceof Error ? error.name : 'unknown'})`
+      )
+    );
     // A yes that can't be kept is a no: the buyer is simply never emailed.
     if (news)
       await recordBuyerConsent(env, {
@@ -1291,6 +1336,7 @@ async function answerBuy(
         itemId: sale.itemId,
         kind: NEWS_CONSENT,
         wordingVersion: NEWS_WORDING_VERSION,
+        text: newsText(),
       }).catch((error: unknown) =>
         console.error(
           `A buyer's yes to emails was not kept (${error instanceof Error ? error.name : 'unknown'})`
@@ -1316,6 +1362,7 @@ async function answerBuy(
         `A page's first order was not noted (${error instanceof Error ? error.name : 'unknown'})`
       )
     );
+    await keep();
     // The owner's choice (#343, OPEN 3.a): by email only, the receipt's
     // link is the one way to the order, and the token stays off screen.
     // Not a call's (#370): its time, and moving it, are on the order page.
@@ -1326,7 +1373,6 @@ async function answerBuy(
     );
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
-    await keep();
     return { kind: 'pay', location: order.href };
   }
   // A claim that Buildbase answers with a payment page: the price became
@@ -1371,6 +1417,7 @@ async function answerBuy(
           itemId: sale.itemId,
           kind: CARD_CONSENT,
           wordingVersion: CARD_WORDING_VERSION,
+          text: cardText(service!),
         });
     } catch (error) {
       // The error's kind only: its text could carry what was bound.

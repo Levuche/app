@@ -66,6 +66,7 @@ async function writeAll(siteId: string, sellerId: string | null) {
     itemId: orderId(),
     kind: 'seller-news',
     wordingVersion: '1',
+    text: 'Yes, please.',
   });
   await tipMessageStore(selling).save(siteId, order, 'Thank you!', sellerId);
   await serviceOrderStore(selling).start({
@@ -165,6 +166,7 @@ test('with the column every new row names its seller, or isn’t written', async
       itemId: order,
       kind: 'seller-news',
       wordingVersion: '1',
+      text: 'Yes, please.',
     }),
     /no seller/
   );

@@ -559,6 +559,25 @@ and a tick posted anyway is ignored.
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
 
+### Where an order came from
+
+Once Buildbase made the order, the buy page keeps one row about it in
+`order_origins`: the site, page, section and published version, the Put on
+sale press, the page's language, who sells there, and the texts the buyer
+was shown, as version and hash: the page's written policies and
+levuche.com's "Buying from a creator" (`BUYING_TERMS_VERSIONS` in
+`src/lib/selling/decisions.ts`; add each new version there before it's
+published). Every kind has one: a download, a parcel, a call, a deposit, a
+tip, and a free claim answered by email. A press sent twice makes one row,
+and a row that can't be kept never stops the sale. It holds nothing about
+the buyer.
+
+With `ORDER_METADATA` set to `on` (a plain variable, the sites Worker only)
+the checkout carries the same facts as the order's `metadata`, with the
+version of the news box's words when it was ticked. **Leave it unset until
+that environment's Buildbase takes `metadata` on a guest checkout:** one
+that doesn't refuses the checkout, and nobody could buy.
+
 ### What buyers are told about their card and their answers (#348)
 
 Every buy page that takes money says who is paid, that Stripe keeps the
@@ -745,6 +764,9 @@ The Worker needs, per deploy:
   ([below](#emails-from-the-seller-279)) and sends what creators write to
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
   is the most copies sent in a UTC day over every page; 0 pauses sending.
+- Optional `ORDER_METADATA`: `on` sends where an order came from along with
+  its checkout ([below](#where-an-order-came-from)), only once Buildbase
+  there takes it.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.

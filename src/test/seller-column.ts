@@ -1,7 +1,7 @@
 /*
  * The selling tables as a later migration leaves them: each row of a sale
- * has a place for its seller, and a buyer's yes, otherwise insert-only,
- * takes the seller it was missing. For tests of code that must work with
+ * has a place for its seller, and a buyer's yes also for the hash of its
+ * words; that row, otherwise insert-only, takes the seller it was missing. For tests of code that must work with
  * the tables of today and of then.
  */
 import type { D1Database } from '@cloudflare/workers-types';
@@ -21,6 +21,11 @@ export async function addSellerColumn(selling: D1Database): Promise<void> {
         `ALTER TABLE ${table} ADD COLUMN seller_id TEXT CHECK (
            seller_id IS NULL OR length(seller_id) BETWEEN 1 AND 64)`
       )
+    ),
+    selling.prepare(
+      `ALTER TABLE buyer_consents ADD COLUMN text_hash TEXT CHECK (
+         text_hash IS NULL OR (
+           length(text_hash) = 64 AND text_hash NOT GLOB '*[^0-9a-f]*'))`
     ),
     selling.prepare(
       `CREATE TRIGGER buyer_consents_no_update BEFORE UPDATE ON buyer_consents
