@@ -19,6 +19,7 @@ import { deleteTools, manageTools } from './manage-actions.ts';
 import { listTeam, teamTools } from './team-actions.ts';
 import { buyPackTool, buyTool } from './buy-action.ts';
 import { uploadPicture } from './picture-tool.ts';
+import { pageTools } from './page-tools.ts';
 import { policyTools } from './policy-tools.ts';
 import { productTools } from './product-tools.ts';
 import { agentPrompts } from './prompts.ts';
@@ -52,6 +53,7 @@ export const MCP_SERVER = {
 export const agentTools = [
   ...readTools,
   ...searchFetchTools,
+  ...pageTools,
   ...draftTools,
   ...discardTools,
   ...designTools,
@@ -108,6 +110,12 @@ type Group = keyof typeof TOOL_GROUPS;
 const GROUP_OF: Record<string, Group> = {
   list_sites: 'pages',
   get_page: 'pages',
+  list_pages: 'pages',
+  add_page: 'pages',
+  copy_page: 'pages',
+  update_page: 'pages',
+  remove_page: 'pages',
+  put_back_page: 'pages',
   search: 'pages',
   fetch: 'pages',
   list_versions: 'pages',
