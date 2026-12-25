@@ -1013,15 +1013,29 @@ The app's database (D1) has one primary, in the eastern US, so a visitor in
 India waits about a quarter of a second for each read a screen makes after
 another (measured from Singapore, Dec 2026).
 
-**A trial, on dev only.** `placement` in `env.dev` of `wrangler.jsonc` asks
-Cloudflare to run the dev app near AWS `us-east-1` instead. The visitor's
-request crosses the world once, and the reads behind it are short.
-Production has no `placement` until the numbers say it should. It's a fixed
-region and not Smart Placement (`"mode": "smart"`), which needs steady
-traffic from several places before it moves a Worker, and dev has little.
+**So it runs beside its database.** `placement` in `wrangler.jsonc` asks
+Cloudflare to run the app, dev and production, near AWS `us-east-1` instead.
+The visitor's request crosses the world once, and the reads behind it are
+short. It's a fixed region and not Smart Placement (`"mode": "smart"`),
+which needs steady traffic from several places before it moves a Worker.
+If the database ever moves, move this with it.
 
-**To measure it,** signed in on app-dev, in the browser's console, before and
-after the deploy:
+**What it gained.** Clicks from the app's menu until the screen showed, from
+India on 25 Dec 2026, three of each, middle one: dev already ran beside its
+database, and production still ran near the visitor.
+
+| Screen   | Beside the database (dev) | Near the visitor (production) |
+| -------- | ------------------------: | ----------------------------: |
+| Home     |                     0.7 s |                         1.6 s |
+| Stats    |                     0.8 s |                         1.7 s |
+| Answers  |                     0.7 s |                         1.7 s |
+| Settings |                     1.2 s |                         2.6 s |
+
+The two had different pages and data, so read it as about twice as quick,
+not to the tenth. Opening a screen by its address gained little.
+
+**To measure it,** signed in, in the browser's console, before and after a
+deploy:
 
 ```js
 for (const path of ['/', '/', '/', '/api/health']) {
@@ -1050,7 +1064,7 @@ Pictures at `/files/<id>` don't get slower: the pictures Worker answers them
 near the visitor ("Pictures near the visitor" above). Build files and
 backgrounds come from the data centre nearest the visitor too.
 
-**To undo it,** take the `placement` line out of `env.dev` and merge. The
+**To undo it,** take the `placement` line out of `wrangler.jsonc` and merge. The
 sites Worker (`levuche.page`) and the pictures Worker aren't part of this:
 they answer near the visitor.
 
