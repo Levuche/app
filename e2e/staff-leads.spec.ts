@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
-import { APP, newCreator, signInAs } from './live-page';
+import { APP, newCreator, newHandle, signInAs } from './live-page';
 import { openMore } from './shell';
 
 // The Levuche team's lead dashboard (owner's plan, 10 Dec 2026, phase 1)
@@ -274,4 +274,38 @@ test('C1, C4 to C7, B9: a lead’s page, its showcase for TikTok, the check and 
   await expect(
     page.locator('[data-lead-page]').getByRole('button')
   ).toHaveCount(0);
+});
+
+test('a creator’s page can’t be linked to a lead by a team member who isn’t on it', async ({
+  page,
+}) => {
+  const address = newHandle();
+  await signInAs(page, newCreator());
+  await page.goto(`${APP}/new`);
+  await page.getByLabel('Page name').fill('Not the team’s');
+  await page.getByLabel('Address').fill(address);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+
+  await signInAs(page, `e2e-domain-ok-${randomUUID()}`);
+  const made = await page.request.post(`${APP}/api/staff/leads`, {
+    data: {
+      displayName: 'Page Creator',
+      accounts: [{ link: `https://www.tiktok.com/@${unique()}` }],
+    },
+  });
+  const { id } = await made.json();
+  const linked = await page.request.post(`${APP}/api/staff/leads/${id}/site`, {
+    data: { address },
+  });
+  expect(linked.status()).toBe(403);
+
+  await page.goto(`${APP}/staff/leads/${id}`);
+  const panel = page.locator('[data-lead-page]');
+  await panel.getByLabel('The page’s address').fill(`${address}.levuche.page`);
+  await panel.getByRole('button', { name: 'Link page' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'You can’t edit that page'
+  );
+  await expect(page.locator('[data-lead-page-site]')).toHaveCount(0);
 });

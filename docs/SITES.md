@@ -1322,8 +1322,10 @@ screen at `/staff/showcases`.
   showcase**. If no page has that address, a new one is made in their own
   account with the usual starting sections, named after the address
   (owner, 9 Dec 2026: no trip to Make a page first; `newPageFor` in
-  `staff/showcases/actions.ts`, result `made-new`). A page they made
-  already is used as it is. Only a page that has never been published can
+  `staff/showcases/actions.ts`, result `made-new`). A page they may
+  edit already is used as it is; anyone else's is refused (`mayMakeShowcase`
+  in `src/lib/showcase-access.ts`, also for linking a page to a lead), and a
+  showcase already is any team member's to work on. Only a page that has never been published can
   be one. A refusal (address taken by a paused or deleted page, bad
   address, Buildbase refusing the new workspace, a published page) shows
   in the form beside what was typed (`[data-make-refused]`), not only in
