@@ -1208,6 +1208,9 @@ export const CREATOR_SELLING_WORDS = {
         percentProblem: (least: number, most: number) =>
           `Type a whole number from ${least} to ${most}.`,
         questions: 'Questions for the buyer',
+        /** What may not be asked, as the Seller terms say. */
+        dontAsk:
+          'Ask only what you need to do the work. Don’t ask for passwords, card or bank details, ID numbers or health details.',
         none: 'No questions yet. Buyers give only their name and email.',
         add: 'Add a question',
         full: (most: number) =>
@@ -1341,7 +1344,7 @@ export const CREATOR_SELLING_WORDS = {
     charge: {
       title: 'The rest to pay',
       lead: (left: Money) =>
-        `${left} is left to pay. It’s charged to the card the buyer used.`,
+        `${left} is left to pay. It’s charged to the card the buyer used. They agreed to that only once the work is ready, so charge it then.`,
       failedLead: (left: Money) =>
         `The buyer’s card was refused for the last ${left}. They can pay it on their order page, or you can try the card again.`,
       button: (left: Money) => `Charge ${left}`,
@@ -2043,6 +2046,21 @@ export const BUYER_SELLING_WORDS = {
       /** Under the email box's hint. */
       declined: (creator: string) =>
         `${creator} may turn your request down. If so, you get a full refund.`,
+      /**
+       * The box to tick before a card is kept for the rest of a deposit
+       * (#348). Not on a board. Changing it raises CARD_WORDING_VERSION
+       * (selling/service-buy.ts).
+       */
+      card: (
+        creator: string,
+        { later, sometimes }: { later: Money | null; sometimes: boolean }
+      ) =>
+        `${sometimes ? 'If my package takes a deposit, I agree' : 'I agree'} that my card is kept and charged ${
+          later ? `the last ${later}` : 'the rest of the price'
+        }, once, when ${creator} says my order is ready.`,
+      /** Where the answers go, by whether the service asks any. */
+      answers: (creator: string, days: number) =>
+        `Levuche keeps your answers for ${creator} and deletes them ${days} days after your order is delivered or refunded. Don’t include passwords, card or bank details, ID numbers or health details.`,
     },
     /**
      * The order page (#395). {seller} is filled in by ui. A request has no
@@ -2082,7 +2100,7 @@ export const BUYER_SELLING_WORDS = {
       requested: {
         subject: (creator: string) => `${creator} has your request`,
         body: (title: string, creator: string, day: string) =>
-          `${creator} has your request: ${title}. It’s due by ${day}. We’ll email you when it’s ready.`,
+          `${creator} has your request: ${title}. It’s due by ${day}. We’ll email you when it’s ready. The rest of the price is then charged to the card you used, once, as you agreed.`,
         open: 'Follow it on your order page:',
       },
       declined: {
@@ -2206,6 +2224,9 @@ export const BUYER_SELLING_WORDS = {
       line: `${creator} sells this through Levuche, which hosts the page.`,
       link: 'Buying from a creator',
     }),
+    /** What the card is for, and who sees it. Not on a board. */
+    card: (creator: string) =>
+      `You pay ${creator} through Stripe, which keeps your card details. ${creator} and Levuche never see your full card number. Your card is used only for this order.`,
     /**
      * The unticked box for the seller's emails (#279). Not on a board.
      * Changing it raises NEWS_WORDING_VERSION (selling/buyer-news.ts).

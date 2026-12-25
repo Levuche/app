@@ -73,6 +73,8 @@ import {
   termsOf,
 } from '../../src/lib/selling/price-terms.ts';
 import {
+  CARD_CONSENT,
+  CARD_WORDING_VERSION,
   readServiceForm,
   SERVICE_FORM_BYTES,
   type ServiceInvalid,
@@ -1334,6 +1336,8 @@ async function answerBuy(
   // The buyer's answers (#395), before they go on to pay: with nowhere else
   // to keep them, an order whose answers were lost is one the creator
   // couldn't do. The checkout then ends unpaid, by itself.
+  // Their yes to the card being charged again is kept the same way: with no
+  // record of it, the rest couldn't rightly be charged.
   if (asked) {
     try {
       await serviceOrderStore(env.DB).start({
@@ -1346,10 +1350,19 @@ async function answerBuy(
         orderToken: typeof done.token === 'string' ? done.token : '',
         answers: asked.answers,
       });
+      if (asked.card)
+        await recordBuyerConsent(env.DB, {
+          orderId: typeof done.order?._id === 'string' ? done.order._id : '',
+          siteId,
+          blockId,
+          itemId: sale.itemId,
+          kind: CARD_CONSENT,
+          wordingVersion: CARD_WORDING_VERSION,
+        });
     } catch (error) {
       // The error's kind only: its text could carry what was bound.
       console.error(
-        `A service order's answers were not kept (${error instanceof Error ? error.name : 'unknown'})`
+        `A service order's answers or card consent were not kept (${error instanceof Error ? error.name : 'unknown'})`
       );
       return page('busy', read, 503, {
         values: { ...buyer.values, ...askedBack },

@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { BUYER_SELLING_WORDS } from '../selling-copy.ts';
-import { readServiceForm, serviceSummary } from './service-buy.ts';
+import { CARD_FIELD, readServiceForm, serviceSummary } from './service-buy.ts';
 import type { ServiceTerms } from './services.ts';
 
 const WORDS = BUYER_SELLING_WORDS.service.buy;
@@ -54,6 +54,7 @@ const form = (fields: Record<string, string>) => {
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 };
+const DEPOSIT = { variant: 'small', euConsent: 'yes' };
 const GOOD = {
   variant: 'large',
   'q.brief': '  A cat\r\nasleep\u0000 ',
@@ -63,6 +64,7 @@ const GOOD = {
 test('several packages are picked from, each with its price, deposit and spots', () => {
   const stock = { small: 2, large: 0 };
   assert.deepEqual(serviceSummary(TERMS, 'usd', stock, WORDS, 'small'), {
+    card: { later: null, sometimes: true },
     deliveryLine: 'Delivered within 7 days of your order.',
     questions: TERMS.questions,
     choices: {
@@ -91,6 +93,7 @@ test('one package says its deposit and spots beside its price', () => {
     deliveryLine: 'Delivered within 7 days of your order.',
     questions: TERMS.questions,
     deposit: { now: '$20', later: '$20' },
+    card: { later: '$20', sometimes: false },
     left: 1,
   });
   // Plenty left, or not counted, isn't said.
@@ -142,6 +145,44 @@ test('each answer is held to its question, and comes back to be fixed', () => {
   );
 });
 
+test('a card is kept only for a deposit, and only once the buyer agreed', () => {
+  // The box says when, how much and that it's once.
+  const card = (terms: ServiceTerms) => {
+    const { card: later } = serviceSummary(terms, 'usd', {}, WORDS);
+    return later ? WORDS.card('Sam', later) : null;
+  };
+  assert.equal(
+    card(ONE),
+    'I agree that my card is kept and charged the last $20, once, when Sam says my order is ready.'
+  );
+  assert.equal(
+    card({ ...TERMS, tiers: [ONE.tiers[0], ONE.tiers[0]] }),
+    'I agree that my card is kept and charged the rest of the price, once, when Sam says my order is ready.'
+  );
+  assert.match(card(TERMS) ?? '', /^If my package takes a deposit, I agree/);
+  const whole = { ...TERMS, tiers: [TERMS.tiers[1]] };
+  assert.equal(card(whole), null);
+
+  // Not ticked, or anything but its own yes, is a no.
+  for (const value of ['', 'no', 'on']) {
+    const read = readServiceForm(
+      form({ ...GOOD, ...DEPOSIT, [CARD_FIELD]: value }),
+      TERMS
+    );
+    assert.ok('invalid' in read, value);
+    assert.deepEqual(read.invalid, { card: true }, value);
+  }
+  const yes = readServiceForm(form({ ...GOOD, ...DEPOSIT }), TERMS);
+  assert.ok('tier' in yes);
+  assert.equal(yes.card, true);
+  // A package paid whole now keeps no card, ticked or not.
+  for (const more of [form(GOOD), form({ ...GOOD, [CARD_FIELD]: 'yes' })]) {
+    const read = readServiceForm(more, TERMS);
+    assert.ok('tier' in read);
+    assert.equal(read.card, false);
+  }
+});
+
 test('no AI agent tool reads buyers’ answers', () => {
   const agent = join(import.meta.dirname, '..', 'agent');
   for (const file of readdirSync(agent).filter((one) => one.endsWith('.ts'))) {
@@ -161,7 +202,7 @@ test('a package must be picked when there are several', () => {
     assert.deepEqual(read.invalid, { variant: true }, variant);
   }
   const { variant: _none, ...rest } = GOOD;
-  const one = readServiceForm(form(rest), ONE);
+  const one = readServiceForm(form({ ...rest, [CARD_FIELD]: 'yes' }), ONE);
   assert.ok('tier' in one);
   assert.equal(one.tier.variantId, 'small');
 });

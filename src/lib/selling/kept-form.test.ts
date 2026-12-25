@@ -45,9 +45,15 @@ test('a form is kept for its own buy page and read back as typed', async () => {
   assert.doesNotMatch(local, /Secure/);
 });
 
-test('a yes to emails and the bots’ field are never kept', async () => {
+test('a yes and the bots’ field are never kept', async () => {
   const cookies = await keepForm(
-    formOf({ name: 'Asha', newsConsent: 'yes', refresh: '1', email: '' }),
+    formOf({
+      name: 'Asha',
+      newsConsent: 'yes',
+      euConsent: 'yes',
+      refresh: '1',
+      email: '',
+    }),
     AT
   );
   assert.deepEqual(await read(header(cookies)), { name: 'Asha' });
