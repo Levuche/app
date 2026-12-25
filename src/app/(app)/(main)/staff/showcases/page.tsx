@@ -76,6 +76,7 @@ const MAKE_REFUSALS = new Set([
   'not-changed',
   'do-not-contact',
   'other-lead',
+  'not-member',
 ]);
 
 const DONE: Record<string, string> = {
@@ -96,6 +97,8 @@ const DONE: Record<string, string> = {
     'Not made: this creator is a lead marked Do not contact, so no showcase is made for them.',
   'other-lead':
     'Not made: that page is a lead’s, and the account belongs to another lead. Check the Leads screen.',
+  'not-member':
+    'That address is a page you can’t edit, so you can’t make it a showcase. Use another address, or ask someone on that page’s team.',
   published:
     'That page has been published, so it is public already and can’t be a showcase. Make a new page for the creator instead.',
   'removed-before':

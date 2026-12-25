@@ -18,7 +18,8 @@ import {
   readShowcaseFor,
   showcaseLinkPath,
 } from '@/lib/showcase';
-import { bbWrites } from '@/lib/buildbase';
+import { bb, bbWrites } from '@/lib/buildbase';
+import { mayMakeShowcase } from '@/lib/showcase-access';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import {
   endShowcase,
@@ -53,6 +54,10 @@ function confirmed(form: FormData, handle: string | null | undefined) {
     .toLowerCase();
   return Boolean(handle) && typed === handle;
 }
+
+/** What the signed-in team member may do in a page's workspace. */
+const permissionsIn = (workspaceId: string) =>
+  bb.workspace.permissions(workspaceId);
 
 /** The page's handle, to check the typed one against. */
 async function handleOf(siteId: string): Promise<string | null> {
@@ -99,6 +104,9 @@ export async function make(form: FormData) {
   // (leads, phase 2, B9).
   if (await doNotContactFor(db, { siteId: found, account }))
     refuse('do-not-contact');
+  // Being on the team is no way into a creator's page.
+  if (found && !(await mayMakeShowcase(db, found, permissionsIn)))
+    refuse('not-member');
   const siteId = found ?? (await newPageFor(handle, refuse));
   // A page linked to a lead goes in the lead's history too.
   const lead = found ? await leadOfSite(db, found) : null;

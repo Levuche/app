@@ -1141,6 +1141,34 @@ test('a refused showcase says why in the form and keeps what was typed', async (
   });
 });
 
+test('a creator’s page can’t be made a showcase by a team member who isn’t on it', async ({
+  page,
+}) => {
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  await makeSite(page, 'Not the team’s', handle);
+  await signInAs(page, STAFF);
+  await page.goto(`${APP}/staff/showcases`);
+  await openMakeForm(page);
+  await page.getByLabel('The page’s address (its handle)').fill(handle);
+  await page.getByLabel('The creator’s account').fill('@not.the.teams');
+  await confirmWith(
+    page,
+    page.getByRole('button', { name: 'Make it a showcase' }),
+    handle
+  );
+  await expect(page.locator('[data-make-refused="not-member"]')).toContainText(
+    'a page you can’t edit'
+  );
+  expect(
+    d1<{ showcaseFor: string | null }>(
+      `SELECT s.showcase_for AS showcaseFor FROM sites s
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE h.handle = '${handle}'`
+    )
+  ).toEqual([{ showcaseFor: null }]);
+});
+
 /**
  * Presses a staff showcase action (owner, 9 Dec 2026): its sheet offers no
  * button until the page's address is typed exactly; then it goes.

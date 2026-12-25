@@ -18,6 +18,7 @@ import { database, fileBucket, fontQueue } from '@/lib/sites';
 import { logFailedCall } from './call-log';
 import { agentRevocations } from './revocations';
 import { agentTools, BUILTIN_TOOLS, MCP_PATH, MCP_SERVER } from './catalog';
+import { compactAnswers } from './compact-answers';
 import { GROUP_SCOPES } from './held';
 import { agentPrompts, LEVUCHE_INSTRUCTIONS } from './prompts';
 import { type AgentContext, SCOPES } from './tools';
@@ -85,7 +86,7 @@ export async function agentStack(): Promise<AgentStack | null> {
       path: MCP_PATH,
       serverInfo: { name: MCP_SERVER.name, version: MCP_SERVER.version },
       // catalog.ts lists them, so GET /api/agent/tools shows the same.
-      tools: agentTools,
+      tools: agentTools.map(compactAnswers),
       builtinTools: { include: [...BUILTIN_TOOLS] },
       scopes: [
         SCOPES.read,

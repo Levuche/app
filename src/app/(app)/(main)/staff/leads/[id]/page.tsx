@@ -65,6 +65,8 @@ const DONE: Record<string, string> = {
   limited: 'Too many changes this minute. Wait a minute and try again.',
   'not-found': 'That account is gone. Reload the page.',
   'no-site': 'No Levuche page at that address.',
+  'not-member':
+    'You can’t edit that page, so you can’t link it or make it a showcase. Ask someone on that page’s team.',
   'page-linked': 'Page linked.',
   'page-unlinked': 'Page unlinked. The page itself is as it was.',
   'has-site': 'This lead has a page already. Unlink it first.',

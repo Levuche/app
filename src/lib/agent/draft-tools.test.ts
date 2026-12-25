@@ -289,19 +289,89 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
   }
 });
 
-test('get_section_schema gives a closed schema with required settings', async () => {
-  const { settings } = await call<{
-    settings: {
-      required?: string[];
-      additionalProperties: boolean;
-      properties: Record<string, { description?: string }>;
+type Schema = {
+  type?: string | string[];
+  required?: string[];
+  additionalProperties?: boolean;
+  description?: string;
+  properties?: Record<string, Schema>;
+  items?: Schema;
+};
+
+test('get_section_schema gives what a section holds, and how it looks when asked (#1498)', async () => {
+  const image = await call<{
+    settings: Schema;
+    look_settings: {
+      same_for_every_section: string[];
+      this_section: string[];
+      text_styles_for: string[];
     };
   }>(getSectionSchema, { type: 'site-image' });
-  assert.equal(settings.additionalProperties, false);
-  assert.deepEqual(settings.required, ['src', 'alt']);
-  assert.match(settings.properties.src.description ?? '', /\/files\//);
-  assert.ok(settings.properties.tone, 'the look is there too');
+  assert.deepEqual(image.settings.required, ['src', 'alt']);
+  assert.match(image.settings.properties?.src.description ?? '', /\/files\//);
+  assert.equal(image.settings.properties?.tone, undefined, 'no look');
+  assert.ok(image.look_settings.same_for_every_section.includes('tone'));
+  assert.ok(image.look_settings.this_section.includes('textStyles'));
+
+  const whole = await call<{ settings: Schema; look_settings?: unknown }>(
+    getSectionSchema,
+    { type: 'site-image', look: true }
+  );
+  assert.equal(whole.settings.additionalProperties, false);
+  assert.deepEqual(whole.settings.required, ['src', 'alt']);
+  assert.ok(whole.settings.properties?.tone, 'the look is there');
+  assert.equal(whole.look_settings, undefined);
+  await fails(
+    getSectionSchema,
+    { type: 'site-image', look: 'yes' },
+    'invalid_arguments'
+  );
   await fails(getSectionSchema, { type: 'script-tag' }, 'invalid_arguments');
+});
+
+test('every setting of every section is in one of its two answers, and both stay small (#1498)', async () => {
+  const size = (value: unknown) => JSON.stringify(value).length;
+  for (const type of OFFERED_BLOCKS) {
+    const short = await call<{
+      settings: Schema;
+      look_settings: {
+        same_for_every_section: string[];
+        this_section: string[];
+      };
+    }>(getSectionSchema, { type });
+    const whole = await call<{ settings: Schema }>(getSectionSchema, {
+      type,
+      look: true,
+    });
+    const { same_for_every_section, this_section } = short.look_settings;
+    assert.deepEqual(
+      [
+        ...Object.keys(short.settings.properties ?? {}),
+        ...same_for_every_section,
+        ...this_section,
+      ].sort(),
+      Object.keys(whole.settings.properties ?? {}).sort(),
+      type
+    );
+    // A group left to an earlier one names a group that is spelled out.
+    const at = (path: string) =>
+      path
+        .split('.')
+        .reduce<Schema | undefined>(
+          (one, step) =>
+            step.endsWith('[]')
+              ? one?.properties?.[step.slice(0, -2)]?.items
+              : one?.properties?.[step],
+          whole.settings
+        );
+    for (const [, path] of JSON.stringify(whole.settings).matchAll(
+      /The same settings as ([\w.[\]]+?)\."/g
+    ))
+      assert.ok(at(path)?.properties, `${type} ${path}`);
+    // About 4 characters are a token: 5,000 and 15,000 of them.
+    assert.ok(size(short) < 20_000, `${type}: ${size(short)}`);
+    assert.ok(size(whole) < 60_000, `${type} with its look: ${size(whole)}`);
+  }
 });
 
 test('get_section_schema names the section’s help page, where it has one (#471)', async () => {
@@ -344,28 +414,43 @@ test('get_section_schema lists the parts a section draws, by the names its custo
   }
 });
 
-test('get_section_catalog gives every section with the settings get_section_schema gives', async () => {
-  const { sections } = await call<{
+test('get_section_catalog gives every section’s settings in a few words each (#1498)', async () => {
+  const answer = await call<{
     sections: {
       type: string;
       name: string;
-      settings: unknown;
-      parts: unknown;
+      settings: Record<string, string>;
     }[];
   }>(getSectionCatalog, {});
   assert.deepEqual(
-    sections.map((s) => s.type),
+    answer.sections.map((s) => s.type),
     [...OFFERED_BLOCKS]
   );
-  for (const section of sections) {
-    const one = await call<{ name: string; settings: unknown; parts: unknown }>(
+  for (const section of answer.sections) {
+    const one = await call<{ name: string; settings: Schema }>(
       getSectionSchema,
       { type: section.type }
     );
     assert.equal(section.name, one.name);
-    assert.deepEqual(section.settings, one.settings, section.type);
-    assert.deepEqual(section.parts, one.parts, section.type);
+    assert.deepEqual(
+      Object.keys(section.settings),
+      Object.keys(one.settings.properties ?? {}),
+      section.type
+    );
+    assert.deepEqual(
+      Object.keys(section.settings).filter((name) =>
+        section.settings[name].endsWith(', required')
+      ),
+      Object.keys(section.settings).filter((name) =>
+        one.settings.required?.includes(name)
+      ),
+      section.type
+    );
   }
+  const image = answer.sections.find((s) => s.type === 'site-image');
+  assert.equal(image?.settings.src, 'text, required');
+  // All of it was 4 MB, which no agent can read.
+  assert.ok(JSON.stringify(answer).length < 40_000);
   await fails(getSectionCatalog, { type: 'site-image' }, 'invalid_arguments');
 });
 
@@ -425,7 +510,7 @@ test('a section’s space above and below reaches get_section_schema and add_sec
         { properties?: Record<string, { maximum?: number }> }
       >;
     };
-  }>(getSectionSchema, { type: 'section-heading' });
+  }>(getSectionSchema, { type: 'section-heading', look: true });
   const space = settings.properties.space;
   assert.ok(space, 'the space group is offered');
   assert.equal(space.properties?.top?.maximum, 96);
@@ -451,7 +536,7 @@ test('a section’s space above and below reaches get_section_schema and add_sec
 test('when a section appears and how its items appear reach get_section_schema and update_section (#766)', async () => {
   const { settings } = await call<{
     settings: { properties: Record<string, { enum?: string[] }> };
-  }>(getSectionSchema, { type: 'link-list' });
+  }>(getSectionSchema, { type: 'link-list', look: true });
   assert.ok(settings.properties.motion?.enum?.includes('still'));
   assert.deepEqual(settings.properties.itemEntrance?.enum, [
     'together',
@@ -569,7 +654,10 @@ test('the schema gives each setting its most characters, and a longer one is ref
   assert.match(contact?.email?.description ?? '', /An email address/);
   assert.match(contact?.address?.description ?? '', /At most 300 characters/);
   const faq = (
-    await call<{ settings: Property }>(getSectionSchema, { type: 'faq-list' })
+    await call<{ settings: Property }>(getSectionSchema, {
+      type: 'faq-list',
+      look: true,
+    })
   ).settings.properties?.items?.items?.properties;
   // An answer is rich text (app#1151): room for a document's JSON, and its
   // words held to 2,000.
@@ -838,7 +926,7 @@ test('agents list style presets and give a section one (#730)', async () => {
 test('a section’s hovers and tap reach get_section_schema and update_section (#767)', async () => {
   const { settings } = await call<{
     settings: { properties: Record<string, { enum?: string[] }> };
-  }>(getSectionSchema, { type: 'link-list' });
+  }>(getSectionSchema, { type: 'link-list', look: true });
   for (const name of ['hover', 'cardHover', 'buttonHover', 'rowHover'])
     assert.deepEqual(settings.properties[name]?.enum, [
       'lift',
@@ -886,7 +974,7 @@ test('Catch the eye reaches agents and stays on one section of a page (#785)', a
         { properties?: Record<string, { enum?: string[] }> }
       >;
     };
-  }>(getSectionSchema, { type: 'link-list' });
+  }>(getSectionSchema, { type: 'link-list', look: true });
   assert.deepEqual(settings.properties.attention?.properties?.effect?.enum, [
     'none',
     'shine',
@@ -989,7 +1077,7 @@ test('a membership card’s period sent as "" or null shows no period (B1)', asy
 
   const { settings } = await call<{
     settings: { properties: Record<string, { description?: string }> };
-  }>(getSectionSchema, { type: 'membership-card' });
+  }>(getSectionSchema, { type: 'membership-card', look: true });
   assert.match(
     settings.properties.period.description ?? '',
     /send "" or null, to show none/
@@ -1023,6 +1111,7 @@ test('a live status’s ring and pulse reach get_section_schema and update_secti
   };
   const { settings } = await call<{ settings: Property }>(getSectionSchema, {
     type: 'text-block',
+    look: true,
   });
   const status = settings.properties?.presence?.properties ?? {};
   assert.deepEqual(status.ring?.enum, ['card', 'color', 'none']);
@@ -1221,16 +1310,20 @@ test('the Publish sheet lists what agents changed, as it comes to now', async ()
 test('badge details, and a badge on a link list row, reach get_section_schema and update_section (#756)', async () => {
   type Property = {
     type?: string;
+    description?: string;
     properties?: Record<string, Property>;
     items?: Property;
   };
   const DETAILS = ['line', 'lineWidth', 'size', 'spacing', 'caps', 'x', 'y'];
   const { settings } = await call<{ settings: Property }>(getSectionSchema, {
     type: 'link-list',
+    look: true,
   });
-  // Every section's badge, from the look.
-  const look = settings.properties?.tag?.properties ?? {};
-  for (const name of DETAILS) assert.ok(look[name], `tag.${name}`);
+  // Every section's badge, from the look: a row's was spelled out first.
+  assert.match(
+    settings.properties?.tag?.description ?? '',
+    /The same settings as links\[\]\.tag\./
+  );
   // And each row's own.
   const row = settings.properties?.links?.items?.properties?.tag?.properties;
   for (const name of ['text', ...DETAILS]) assert.ok(row?.[name], name);
@@ -1406,7 +1499,7 @@ test('a link list’s row style reaches agents, with a warning when its icon won
   for (const type of ['link-list', 'link-card']) {
     const { settings } = await call<{
       settings: { properties: Record<string, { properties?: object }> };
-    }>(getSectionSchema, { type });
+    }>(getSectionSchema, { type, look: true });
     assert.ok(settings.properties.rowStyle?.properties, type);
   }
   type Answer = {
@@ -1641,6 +1734,7 @@ test('a profile’s photo, tick and name details reach get_section_schema and up
   };
   const { settings } = await call<{ settings: Property }>(getSectionSchema, {
     type: 'creator-header',
+    look: true,
   });
   const details = settings.properties?.headerStyle?.properties ?? {};
   assert.deepEqual(Object.keys(details).sort(), [
