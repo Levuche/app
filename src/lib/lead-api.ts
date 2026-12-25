@@ -111,6 +111,8 @@ export function refusal(
 type PageRefusal =
   | { kind: 'not-found' | 'locked' | 'limited' }
   | { kind: 'no-site' | 'has-site' | 'no-page' | 'no-account' }
+  /** The page isn't one the team member may edit (showcase-access.ts). */
+  | { kind: 'not-member' }
   | { kind: 'no-showcase' | 'too-many-links' }
   | {
       kind: 'taken' | 'other-lead';
@@ -140,6 +142,14 @@ export function pageRefusal(result: PageRefusal) {
       return answer(
         { error: 'This lead has a page already. Unlink it first.' },
         409
+      );
+    case 'not-member':
+      return answer(
+        {
+          error:
+            'You can’t edit that page, so you can’t link it or make it a showcase.',
+        },
+        403
       );
     case 'no-page':
       return answer(
