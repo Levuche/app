@@ -55,19 +55,15 @@ function helpView(href: string, guides: readonly GuideTitle[]): View | null {
 }
 
 /**
- * Takes `inert` off what holds the panel, so it can be used over a sheet that
- * made the page around it inert. Answers how to put it back as the sheet had
- * it, which does nothing once the sheet has closed too.
+ * Takes off the `inert` that a sheet put on the panel, with the rest of the
+ * page around it, so the panel can be used over that sheet. Answers how to
+ * put it back, which does nothing once the sheet has closed too.
  */
 function liftInert(panel: HTMLElement, sheet: HTMLDialogElement) {
-  const lifted: HTMLElement[] = [];
-  for (let one = panel.parentElement; one; one = one.parentElement)
-    if (one.inert) {
-      one.inert = false;
-      lifted.push(one);
-    }
+  if (!panel.inert) return null;
+  panel.inert = false;
   return () => {
-    if (sheet.open) for (const one of lifted) one.inert = true;
+    if (sheet.open) panel.inert = true;
   };
 }
 
@@ -102,9 +98,9 @@ function readGuides(): Promise<Guide[]> {
  *
  * Opened from inside a dialog, as a product's or an order's sheet (#1040),
  * it's modal and over that sheet, which stays as it was under it. A
- * FormSheet makes the page around it inert, this panel with it, and Chromium
- * keeps even a modal dialog dead there. So the panel lifts that while it's
- * open (a modal dialog blocks everything else by itself) and puts it back.
+ * FormSheet marks everything else in <body> inert, this panel itself too, and
+ * showModal() doesn't undo that. So it comes off while the panel is open over
+ * the sheet, and goes back after.
  *
  * Links to other guides open in the panel too; a link to a screen in the
  * app goes there and closes the panel. /help and /help/<slug> stay as
@@ -124,7 +120,7 @@ export function HelpPanelProvider({
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  /** Makes the page around the sheet inert again (liftInert). */
+  /** Makes the panel inert again under a sheet still open (liftInert). */
   const putBack = useRef<(() => void) | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [full, setFull] = useState<Guide[] | null>(null);

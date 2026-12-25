@@ -479,10 +479,10 @@ test fails when a heading in the guide is renamed without it. A product's
 and an order's sheet have Help beside Close (`help` on `Sheet` and
 `FormSheet`; places in `PRODUCT_HELP`, by kind, and `ORDER_HELP`). A
 `GuideLink` inside any open `<dialog>` opens the panel with `showModal()`
-over that dialog (`data-over-sheet`), at every width. A FormSheet has made
-the page around it inert, and Chromium keeps a modal dialog inside an
-`inert` element dead (seen in CI, whatever the HTML spec says), so the panel
-lifts `inert` from what holds it while it's open and puts it back on close.
+over that dialog (`data-over-sheet`), at every width. A FormSheet marks
+every other child of `<body>` inert, and the panel is one of them; a modal
+dialog with `inert` on itself is dead, so `liftInert` takes it off while the
+panel is open and puts it back on close.
 A FormSheet leaves Escape alone while any modal dialog is open.
 Escape closes the guide alone, and a guide's link to a screen opens a new
 tab, since the sheet may hold unsaved words. Tax at
