@@ -424,3 +424,134 @@ test('a package with no spots left can’t be bought, and all of them gone is so
     bb.restore();
   }
 });
+
+/** The form fields an answer kept in the buyer's browser, as it sends them. */
+const cookiesOf = (answer: Response) =>
+  answer.headers
+    .getSetCookie()
+    .filter((one) => !one.includes('Max-Age=0'))
+    .map((one) => one.split(';')[0])
+    .join('; ');
+
+const FORM = {
+  ...BUYER,
+  variant: 'large',
+  'q.brief': 'A cat, asleep\nOn a blue chair',
+};
+
+test('going back from the payment page keeps what the buyer typed', async () => {
+  const { site, blockId } = await serviceSite('service-back');
+  const bb = standIn();
+  try {
+    const at = `https://service-back.levuche.page/buy/${blockId}`;
+    const sent = await press(at, { ...FORM, newsConsent: 'yes' });
+    assert.equal(sent.status, 303);
+    const back = String(bb.checkouts()[0].body?.cancelUrl);
+    assert.equal(back, `${at}?back=1`);
+    // No detail of the buyer's in the address, on the way out or back.
+    assert.doesNotMatch(back, /asha|cat/i);
+
+    // Only for this buy page, and out of reach of any script.
+    const [cookie] = sent.headers.getSetCookie();
+    assert.match(cookie, /^buy_form_0=/);
+    assert.match(cookie, new RegExp(`; Path=/buy/${blockId}; `));
+    for (const part of ['Max-Age=3600', 'HttpOnly', 'Secure', 'SameSite=Lax'])
+      assert.ok(cookie.includes(part), part);
+
+    const Cookie = cookiesOf(sent);
+    const again = await visit(back, { headers: { Cookie } });
+    assert.equal(again.status, 200);
+    assert.match(again.headers.get('Cache-Control') ?? '', /no-store/);
+    const view = await drawn(again);
+    assert.equal(view.state, 'open');
+    assert.deepEqual(view.values, {
+      ...BUYER,
+      service: {
+        variant: 'large',
+        answers: { brief: FORM['q.brief'] },
+      },
+    });
+    assert.equal(
+      (view.service as { choices: { selected?: string } }).choices.selected,
+      'large'
+    );
+    assert.equal(view.invalid, undefined);
+    assert.equal(view.action, `/buy/${blockId}`);
+
+    // A visit that isn't a way back draws an empty form, as ever, and so
+    // does a way back with nothing kept, or with something made up.
+    for (const [address, header] of [
+      [at, Cookie],
+      [back, ''],
+      [back, 'buy_form_0=1.nonsense'],
+    ] as const) {
+      const fresh = await drawn(
+        await visit(address, { headers: { Cookie: header } })
+      );
+      assert.equal(fresh.state, 'open');
+      assert.equal(fresh.values, undefined);
+    }
+
+    // Still nothing of the buyer's name or email on our side.
+    assert.doesNotMatch(JSON.stringify(await kept(site.id)), /asha/i);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a press that meets a busy Buildbase keeps the form for Try again', async () => {
+  const { blockId } = await serviceSite('service-busy');
+  const bb = standIn();
+  try {
+    const at = `https://service-busy.levuche.page/buy/${blockId}`;
+    for (const fail of ['item', 'checkout'] as const) {
+      const working = globalThis.fetch;
+      globalThis.fetch = (async (
+        input: RequestInfo | URL,
+        init?: RequestInit
+      ) =>
+        fail === 'item' || String(input).endsWith('/checkout')
+          ? new Response('{}', { status: 503 })
+          : working(input, init)) as typeof fetch;
+      const answer = await press(at, FORM);
+      globalThis.fetch = working;
+      const view = await drawn(answer);
+      assert.equal(view.state, 'busy', fail);
+      assert.equal(view.retry, `/buy/${blockId}?back=1`, fail);
+      // Tried again too soon: the next try still brings it back.
+      globalThis.fetch = (async () =>
+        new Response('{}', { status: 503 })) as typeof fetch;
+      const soon = await drawn(await visit(`${at}?back=1`));
+      globalThis.fetch = working;
+      assert.equal(soon.state, 'busy', fail);
+      assert.equal(soon.retry, `/buy/${blockId}?back=1`, fail);
+      const again = await drawn(
+        await visit(`${at}?back=1`, { headers: { Cookie: cookiesOf(answer) } })
+      );
+      assert.equal(again.state, 'open', fail);
+      assert.deepEqual(
+        again.values,
+        {
+          ...BUYER,
+          service: { variant: 'large', answers: { brief: FORM['q.brief'] } },
+        },
+        fail
+      );
+    }
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a page only visited keeps nothing in the browser', async () => {
+  const { blockId } = await serviceSite('service-visit');
+  const bb = standIn();
+  try {
+    const answer = await visit(
+      `https://service-visit.levuche.page/buy/${blockId}`
+    );
+    assert.deepEqual(answer.headers.getSetCookie(), []);
+  } finally {
+    bb.restore();
+  }
+});
