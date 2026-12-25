@@ -14,7 +14,13 @@
   // Errors only: invocation logs would keep each visitor's address and
   // browser for 7 days (as in sites/wrangler.jsonc). Never add "placement"
   // here: the point is to run where the visitor is.
-  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // Issues is what the error alerts read; without it here every deploy
+  // turns it off again (docs/DEPLOY.md, "Error alerts").
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "issues": { "enabled": true },
+  },
   // A route runs before the custom domain on the same address, so this path
   // comes here and everything else still reaches the app.
   "routes": [
