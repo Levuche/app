@@ -201,7 +201,8 @@ export interface SaleDetail extends SaleRow {
   lines: SaleLine[];
   /**
    * The app's fee and what the seller keeps, before Stripe's fees: of what
-   * came in, not of a price whose rest was never paid (#1482).
+   * came in, not of a price whose rest was never paid (#1482), and less
+   * what refunds took back. `paid - refunded` is the two together.
    */
   appFee: number;
   sellerAmount: number;
@@ -284,11 +285,41 @@ function sharesOf(order: Record<string, unknown>, paid: number, total: number) {
   const appFee = count(order.appFee);
   const sellerAmount = count(order.sellerAmount);
   if (paid >= total) return { appFee, sellerAmount };
-  const share = (amount: number) => Math.round((amount * paid) / total);
+  // Rounded down, as Buildbase splits a fee between payments: a cent more
+  // would stay behind once the payment is refunded.
+  const share = (amount: number) => Math.floor((amount * paid) / total);
   const fee = share(appFee);
   // Anything that is neither's, such as tax the app hands on.
   const other = share(Math.max(total - appFee - sellerAmount, 0));
   return { appFee: fee, sellerAmount: Math.max(paid - fee - other, 0) };
+}
+
+/**
+ * The same two after refunds. Buildbase leaves both as they were sold, and
+ * says on each refund how much of the app's fee went back with it. The
+ * seller pays the rest of the refund, so with the fee given back a full
+ * refund leaves both at 0, and with the fee kept the seller is out by it:
+ * that amount is below 0, as their Stripe balance is.
+ */
+function keptOf(
+  order: Record<string, unknown>,
+  shares: { appFee: number; sellerAmount: number },
+  refunded: number
+) {
+  const withRefunds = (Array.isArray(order.refunds) ? order.refunds : [])
+    .map(record)
+    .filter((refund) => !['failed', 'canceled'].includes(text(refund.status)))
+    .reduce((all, refund) => all + count(refund.appFeeReturned), 0);
+  // `appFeeRefunded` is Stripe's own running total, which also has a fee
+  // given back in Stripe's dashboard; it can come a moment later.
+  const feeBack = Math.min(
+    Math.max(withRefunds, count(order.appFeeRefunded)),
+    shares.appFee
+  );
+  return {
+    appFee: shares.appFee - feeBack,
+    sellerAmount: shares.sellerAmount - refunded + feeBack,
+  };
 }
 
 /** One SaleView as its sheet; null when it isn't one, or was never paid. */
@@ -338,7 +369,7 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
       }))
       .filter((item) => HEX24.test(item.id)),
     lines,
-    ...sharesOf(order, paid, row.total),
+    ...keptOf(order, sharesOf(order, paid, row.total), row.refunded),
     paid,
     // Of a price in parts (#395), only what came in can go back.
     refundable: Math.max(paid - row.refunded, 0),
