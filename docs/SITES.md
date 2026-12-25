@@ -1258,7 +1258,9 @@ editors (viewers see it with nothing to change). The rules are in
   #682); the sharing card's title stays the name.
   Up to 70 and 200 characters, one line each. They're part of the home
   page's draft (`pages.share_title`, `pages.share_description`), so they
-  go live with the next publish.
+  go live with the next publish. Every other page has its own, in its page
+  settings in the editor; left empty, its title is "Page | Site name" and it
+  has no description.
 - **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
   sites Worker from the home page's profile (photo or initials, name,
   tagline), the site's address and the theme's colours
@@ -1639,8 +1641,15 @@ editor (`edit/page-strip.tsx`), up to 10 with Home (`MAX_PAGES` in
 `src/lib/site-pages.ts`): add one of a few kinds, name it, give it an
 address, show or hide it in the menu, move, copy and remove it. A new page
 starts hidden: its address opens it, no menu lists it and search engines are
-told to leave it out. Home stays first, shown and at the site's own address.
-All of it is the draft's until Publish, which sends every page out together
+told to leave it out. Home stays first, shown and at the site's own address. Any page can be made
+Home (`makeHome` in `page-store.ts`): the two swap in one batch, the old Home
+gets back the address it was live at or a free one, and it's one line on the
+Publish screen (`home` in `draft-changes.ts`), so a discard puts both back.
+The site's name still comes from the first page with a profile when Home has
+none (`siteName` in `sharing.ts`).
+A page can be inside one other (`shop/cakes`, `pagePathError` in
+`site-pages.ts`): only its address says so, the menu lists both, and the inner
+ones follow when the outer one's address changes. All of it is the draft's until Publish, which sends every page out together
 from the publish screen; a removed page can be put back until then. Adding
 and copying need `SITE_PAGES`
 ([DEPLOY.md](DEPLOY.md#several-pages-on-one-site)). On the left, the page's blocks ("sections" on screen) in reading

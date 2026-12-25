@@ -16,10 +16,11 @@ import type { PageSnapshot, SiteSnapshot } from './db.ts';
 import { PART, type Part } from './draft-saves.ts';
 import type { LegalLinks } from './legal.ts';
 import { sameJson } from './same-json.ts';
+import { freePagePath } from './site-pages.ts';
 
 /** One part of the draft that differs from the live version. */
 export interface DraftChange {
-  /** Picks the part out: `block:<id>`, `order:<page>`, `pages`, `design`… */
+  /** Picks the part out: `block:<id>`, `order:<page>`, `home`, `design`… */
   key: string;
   kind:
     | 'section-added'
@@ -32,6 +33,7 @@ export interface DraftChange {
     | 'page-added'
     | 'page-removed'
     | 'page-order'
+    | 'home'
     | 'design'
     | 'footer'
     | 'policy-links'
@@ -39,6 +41,8 @@ export interface DraftChange {
     | 'sharing-look'
     | 'tag-links';
   pageId?: string;
+  /** The page that was Home, for a change of Home. */
+  oldHomeId?: string;
   /** The page's name, for a change to the settings of one that isn't Home. */
   page?: string;
   blockId?: string;
@@ -166,11 +170,22 @@ const shared = (pages: PageSnapshot[], others: PageSnapshot[]) => {
   return pages.flatMap((page) => (there.has(page.id) ? [page.id] : []));
 };
 
+/** The page at the site's own address. */
+const homeOf = (site: SiteSnapshot) =>
+  site.pages.find((page) => page.path === '');
+
+/** The Home of each when they aren't the same page, or null (#22). */
+function homesOf(draft: SiteSnapshot, live: SiteSnapshot) {
+  const [now, was] = [homeOf(draft), homeOf(live)];
+  return now && was && now.id !== was.id ? { now, was } : null;
+}
+
 /**
  * Every part of `draft` that differs from `live` (liveAsDraft's answer),
  * page by page in reading order, then the parts that belong to the whole
  * site. Empty when the two are the same. A page only one of them has is one
- * change, whatever is on it.
+ * change, whatever is on it. Another page as Home is one change too, with
+ * the addresses and the places the two pages swap.
  */
 export function draftChanges(
   draft: SiteSnapshot,
@@ -178,6 +193,7 @@ export function draftChanges(
 ): DraftChange[] {
   const changes: DraftChange[] = [];
   const lives = new Map(live.pages.map((page) => [page.id, page]));
+  const homes = homesOf(draft, live);
   for (const page of draft.pages) {
     const was = lives.get(page.id);
     const pageId = page.id;
@@ -235,8 +251,10 @@ export function draftChanges(
       changes.push({ key: `frame:${pageId}`, kind: 'frame', pageId });
     if (
       page.title !== was.title ||
-      page.hidden !== was.hidden ||
-      page.path !== was.path
+      (page.hidden !== was.hidden && pageId !== homes?.now.id) ||
+      (page.path !== was.path &&
+        pageId !== homes?.now.id &&
+        pageId !== homes?.was.id)
     )
       changes.push({
         key: `page:${pageId}`,
@@ -258,9 +276,18 @@ export function draftChanges(
         kind: 'page-removed',
         pageId: page.id,
       });
+  if (homes)
+    changes.push({
+      key: 'home',
+      kind: 'home',
+      pageId: homes.now.id,
+      oldHomeId: homes.was.id,
+    });
+  const apart = (ids: string[]) =>
+    ids.filter((id) => id !== homes?.now.id && id !== homes?.was.id).join();
   if (
-    shared(draft.pages, live.pages).join() !==
-    shared(live.pages, draft.pages).join()
+    apart(shared(draft.pages, live.pages)) !==
+    apart(shared(live.pages, draft.pages))
   )
     changes.push({ key: 'pages', kind: 'page-order' });
   if (!sameJson(draft.theme, live.theme))
@@ -293,8 +320,12 @@ function ownAddresses(
     if (had.get(page.id) === page.path) return page;
     const now = had.get(page.id);
     let path = page.path;
-    if (used.has(path) && now !== undefined && !used.has(now)) path = now;
-    for (let n = 2; used.has(path); n++) path = `${page.path}-${n}`;
+    // Nobody is given the site's own address: only its Home has that.
+    if (used.has(path) && now && !used.has(now)) path = now;
+    // One that was Home, back beside the Home there is now, has a name only.
+    const base = page.path || freePagePath(page.title, used);
+    if (used.has(path)) path = base;
+    for (let n = 2; used.has(path); n++) path = `${base}-${n}`;
     used.add(path);
     return path === page.path ? page : { ...page, path };
   });
@@ -317,7 +348,8 @@ function ownAddresses(
  * The same goes for pages (#22): an added one is taken off, a removed one
  * comes back after the nearest page before it, with everything on it, and
  * their order is the live one again. An address another page of the draft
- * has now stays with that page.
+ * has now stays with that page. The live Home is Home again with `home`,
+ * which a new page that is Home can't be taken off without.
  *
  * An arrangement may name a section that's gone or miss one that's back:
  * the page fits every arrangement before it's drawn (src/lib/arrange.ts).
@@ -328,10 +360,36 @@ export function withoutChanges(
   keys: readonly string[]
 ): SiteSnapshot {
   const picked = new Set(keys);
+  const homes = homesOf(draft, live);
+  if (homes) {
+    const { now, was } = homes;
+    if (
+      picked.has(`page:${now.id}`) &&
+      !live.pages.some((page) => page.id === now.id)
+    )
+      picked.add('home');
+    if (picked.has('home') && !draft.pages.some((page) => page.id === was.id))
+      picked.add(`page:${was.id}`);
+  }
+  const homeBack = homes && picked.has('home') ? homes : null;
   const lives = new Map(live.pages.map((page) => [page.id, page]));
   let pages = draft.pages.flatMap((page): PageSnapshot[] => {
     const was = lives.get(page.id);
-    if (!was) return picked.has(`page:${page.id}`) ? [] : [page];
+    if (!was) {
+      if (picked.has(`page:${page.id}`)) return [];
+      return [
+        // A new page that was to be Home keeps its place under its own name.
+        page.id === homeBack?.now.id
+          ? {
+              ...page,
+              path: freePagePath(
+                page.title,
+                new Set(draft.pages.map((one) => one.path))
+              ),
+            }
+          : page,
+      ];
+    }
     const before = new Map(was.blocks.map((block) => [block.id, block]));
     let blocks = page.blocks.flatMap((block) => {
       if (!picked.has(`block:${block.id}`)) return [block];
@@ -371,13 +429,22 @@ export function withoutChanges(
       else layouts[screen] = was.layouts[screen];
     }
     const whole = picked.has(`page:${page.id}`);
+    // Both addresses, and that the new Home shows, go with the Home.
+    const isNow = page.id === homes?.now.id;
+    const swaps = isNow || page.id === homes?.was.id;
     const sharing = picked.has(`sharing:${page.id}`);
     return [
       {
         ...page,
         title: whole ? was.title : page.title,
-        path: whole ? was.path : page.path,
-        hidden: whole ? was.hidden : page.hidden,
+        path: swaps
+          ? homeBack
+            ? was.path
+            : page.path
+          : whole
+            ? was.path
+            : page.path,
+        hidden: (isNow ? homeBack : whole) ? was.hidden : page.hidden,
         frame: picked.has(`frame:${page.id}`) ? was.frame : page.frame,
         shareTitle: sharing ? was.shareTitle : page.shareTitle,
         shareDescription: sharing
@@ -400,6 +467,22 @@ export function withoutChanges(
       page
     );
   });
+  if (homeBack && lives.has(homeBack.now.id)) {
+    // The page goes back to its live place among the others.
+    const index = live.pages.findIndex((page) => page.id === homeBack.now.id);
+    const [moved] = pages.splice(
+      pages.findIndex((page) => page.id === homeBack.now.id),
+      1
+    );
+    const before = live.pages
+      .slice(0, index)
+      .findLast((earlier) => pages.some((now) => now.id === earlier.id));
+    pages.splice(
+      before ? pages.findIndex((now) => now.id === before.id) + 1 : 0,
+      0,
+      moved
+    );
+  }
   if (picked.has('pages')) {
     const here = new Map(pages.map((page) => [page.id, page]));
     const inLiveOrder = live.pages.flatMap((page) => here.get(page.id) ?? []);
@@ -409,6 +492,11 @@ export function withoutChanges(
     );
   }
   pages = ownAddresses(pages, draft.pages);
+  // Home is first whatever else goes back.
+  pages = [
+    ...pages.filter((page) => page.path === ''),
+    ...pages.filter((page) => page.path !== ''),
+  ];
   let legal: LegalLinks | undefined = draft.legal;
   if (picked.has('policy-links')) {
     // The live links, with the draft's own footer and contact details.
@@ -470,6 +558,11 @@ export function changedParts(changes: readonly DraftChange[]): Part[] {
     )
       add(PART.page(change.pageId));
     if (change.kind === 'page-order') add(PART.pages());
+    if (change.kind === 'home' && change.pageId && change.oldHomeId) {
+      add(PART.pages());
+      add(PART.page(change.pageId));
+      add(PART.page(change.oldHomeId));
+    }
     if (change.kind === 'design') add(PART.design());
     if (change.kind === 'footer') add(PART.footer());
     if (change.kind === 'policy-links') add(PART.policyLinks());
@@ -503,6 +596,7 @@ export function changesInWords(changes: readonly DraftChange[]): string {
   return listed(
     [
       pages === 1 ? '1 page' : pages ? `${pages} pages` : '',
+      has('home') ? 'which page is Home' : '',
       has('page-order') ? 'the order of pages' : '',
       sections === 1 ? '1 section' : sections ? `${sections} sections` : '',
       has('order') ? 'the order of sections' : '',

@@ -114,6 +114,9 @@ What it costs:
   [preview link](preview-link.md).
 - **Publishing it costs one payment**, once for each page. After that you can
   change it and publish again as often as you like.
+- **Several pages on one site** cost more, also once, and you only pay the
+  difference if you've bought the site already. See
+  [Several pages on one site](more-pages.md#publish-and-pay).
 - **Extras are yearly and up to you**, such as [your own domain](own-domain.md)
   or hiding the "Get your own page" badge.
 
