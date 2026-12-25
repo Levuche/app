@@ -1,6 +1,6 @@
 // Smaller copies of uploaded pictures (#24), so a phone downloads a picture
 // near the size it shows at rather than the whole upload. The picture route
-// (src/app/files/[id]/route.ts) makes a copy with the Images binding when
+// (serve-picture.ts) makes a copy with the Images binding when
 // asked for one of these widths; creator pages (sites/src/pictures.ts) list
 // them in each picture's srcset. Cloudflare Images' free plan counts each
 // picture at each width once a month (5,000 a month, all formats of one

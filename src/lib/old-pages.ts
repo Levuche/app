@@ -12,6 +12,8 @@
  * To draw the snapshot again from older code, put this file in that copy
  * of the app and run `node scripts/old-pages-snapshot.ts` there. Only add
  * pages here, never change one, or the comparison stops meaning anything.
+ * Where ui renames what draws the same, sameDrawing() reads the new name as
+ * the old one, so the snapshot stays the one from before.
  */
 import { createHash } from 'node:crypto';
 import { createElement, type ComponentType, type ReactNode } from 'react';
@@ -45,14 +47,40 @@ function section(block: Section, index: number): ReactNode {
 
 /** A page drawn: its theme around its sections. */
 function draw(theme: Theme, sections: readonly Section[]): string {
-  return renderToStaticMarkup(
-    createElement(
-      ui.CreatorTheme as ComponentType<{ theme: Theme; children?: ReactNode }>,
-      { theme },
-      sections.map(section)
+  return sameDrawing(
+    renderToStaticMarkup(
+      createElement(
+        ui.CreatorTheme as ComponentType<{
+          theme: Theme;
+          children?: ReactNode;
+        }>,
+        { theme },
+        sections.map(section)
+      )
     )
   );
 }
+
+/**
+ * ui 0.32.4 gave words set apart a second colour, for small words where the
+ * page's own is faint (app#731). Its class asks for that colour first and
+ * falls back to the old one, so a page without it draws as before. A page
+ * that sets one says so in its style, which still counts as a change.
+ */
+const sameDrawing = (html: string) =>
+  html
+    .replaceAll(
+      'var(--site-highlight-title,var(--site-highlight-color,currentColor))',
+      'var(--site-highlight-color,currentColor)'
+    )
+    .replaceAll(
+      'var(--site-highlight-small,var(--site-highlight-color,currentColor))',
+      'var(--site-highlight-color,currentColor)'
+    )
+    .replaceAll(
+      'var(--site-highlight-small,var(--site-highlight-color,var(--site-text)))',
+      'var(--site-highlight-color,var(--site-text))'
+    );
 
 const fingerprint = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 16);

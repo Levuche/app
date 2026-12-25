@@ -40,6 +40,7 @@ export default defineConfig([
     '.open-next/**',
     '.wrangler/**',
     'sites/.wrangler/**',
+    'pictures/.wrangler/**',
     'sites/generated/**',
     'cloudflare-env.d.ts',
     'playwright-report/**',

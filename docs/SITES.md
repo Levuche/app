@@ -1771,7 +1771,9 @@ action:
 Pictures are shown at `<app address>/files/<id>`, kept by browsers for a
 year (the address never changes), sent with `Content-Security-Policy:
 sandbox` and `Content-Disposition: inline`, so a file can never run as a
-page. Creator sites show them from there too; on dev that address is behind
+page. A small Worker of its own answers that address near the visitor
+([DEPLOY.md](DEPLOY.md), "Pictures near the visitor"). Creator sites show
+them from there too; on dev that address is behind
 Cloudflare Access, which is fine for the team.
 
 Free catalogue fonts (#1134) don't come from the app at all: they load from
