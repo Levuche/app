@@ -61,10 +61,11 @@ test('a page’s policies, held addresses and reports are looked up, not searche
   assert.equal((await reads.list(site.id)).length, 1);
   assert.ok(await reads.get(site.id, made.id));
   await reads.takenSlugs(site.id);
+  await reads.ownSlugs(site.id, made.id);
   await newestPolicies(watched, site.id);
   await siteStore(watched, { workspaceId: 'ws-pol-plan' }).heldHandles(site.id);
   asked.push('SELECT 1 FROM reports r WHERE r.site_id = ?1');
-  assert.ok(asked.length >= 7);
+  assert.ok(asked.length >= 8);
   for (const sql of asked) {
     const { results } = await db
       .prepare(`EXPLAIN QUERY PLAN ${sql}`)
@@ -275,6 +276,9 @@ test('addresses other policies and pages have are taken', async () => {
   assert.equal(taken.has('privacy'), true);
   assert.equal(taken.has('my-privacy'), true);
   assert.equal((await store.takenSlugs(site.id, made.id)).size, 0);
+  // What it has is its own to keep, and nobody else's.
+  assert.deepEqual([...(await store.ownSlugs(site.id, made.id))], [...taken]);
+  assert.equal((await store.ownSlugs(site.id, 'another')).size, 0);
 });
 
 test('a policy the live page shows is taken off with a publish first', async () => {

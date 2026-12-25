@@ -326,8 +326,11 @@ export const savePolicy = siteAction(
     );
     const policyId = String(form.get('policyId') ?? '');
     const intent = form.get('intent');
-    const taken = await store.takenSlugs(site.id, policyId);
-    const checked = checkPolicyFields(Object.fromEntries(form), taken);
+    const [taken, own] = await Promise.all([
+      store.takenSlugs(site.id, policyId),
+      store.ownSlugs(site.id, policyId),
+    ]);
+    const checked = checkPolicyFields(Object.fromEntries(form), taken, own);
     if (checked.errors)
       return {
         errors: checked.errors,
