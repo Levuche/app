@@ -164,6 +164,7 @@ export const uploadPicture = defineMcpTool<never, AgentContext>({
     if (!files)
       throw new McpToolError('Pictures can’t be kept here right now.', {
         code: 'not_available',
+        status: 503,
       });
 
     // The same key again: the picture it kept, while the site still has it

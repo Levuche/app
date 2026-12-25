@@ -29,6 +29,7 @@ import {
   fetchLinkJson,
   fetchLinkPicture,
   fetchLinkText,
+  type LinkText,
   plainText,
 } from './link-details.ts';
 import {
@@ -138,11 +139,40 @@ const PICTURES_AT_ONCE = 4;
 const FEED_TYPES =
   'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1';
 
+/**
+ * The services many pages' sections are read from. One that says it's had
+ * enough of us says so for all of them, unlike a creator's own blog.
+ */
+export const SHARED_SERVICES = {
+  'latest-videos': 'youtube',
+  'repo-card': 'github',
+  'repo-list': 'github',
+  'package-stats': 'npm',
+} as const satisfies Partial<Record<LiveType, string>>;
+export type SharedService =
+  (typeof SHARED_SERVICES)[keyof typeof SHARED_SERVICES];
+
+/** The shared service a section of `type` is read from, if any. */
+export const serviceOf = (type: LiveType): SharedService | undefined =>
+  (SHARED_SERVICES as Partial<Record<LiveType, SharedService>>)[type];
+
 interface Reading {
   fetch?: FetchOptions['fetch'];
   /** GitHub's key (GITHUB_TOKEN), when the Worker has one. */
   token?: string;
+  /** Told when the site says we've used up our reads for now. */
+  onLimit?: () => void;
 }
+
+/**
+ * Whether a refusal says we've asked too often. GitHub also answers 403 for
+ * one repository it has blocked, which says nothing about the others.
+ */
+const usedUp = (status: number, headers: Headers) =>
+  status === 429 ||
+  (status === 403 &&
+    (headers.get('x-ratelimit-remaining') === '0' ||
+      headers.has('retry-after')));
 
 const missOf = (status: number | undefined): LiveMiss =>
   status === 404 || status === 410
@@ -154,7 +184,7 @@ const missOf = (status: number | undefined): LiveMiss =>
 /** The text at `link`, or why not. A site's 403 isn't told from no answer. */
 async function text(
   link: string,
-  { fetch }: Reading,
+  { fetch, onLimit }: Reading,
   limit: number,
   accept: string,
   stopAt?: (text: string) => boolean
@@ -163,7 +193,14 @@ async function text(
   const got = await fetchLinkText(
     link,
     { limit, accept, stopAt },
-    { fetch, timeoutMs: READ_MS, onRefused: (code) => void (status = code) }
+    {
+      fetch,
+      timeoutMs: READ_MS,
+      onRefused: (code, headers) => {
+        status = code;
+        if (usedUp(code, headers)) onLimit?.();
+      },
+    }
   );
   if (got) return got;
   const miss = missOf(status);
@@ -172,17 +209,36 @@ async function text(
 
 type Found = { via: string; items: FeedItem[] } | LiveMiss;
 
+/**
+ * The items in what was read, or why not. A site that stopped partway gives
+ * only the start of its feed: enough when that holds all a section keeps,
+ * and otherwise no answer, so a page never loses posts to a slow blog.
+ */
+function itemsIn(
+  { text, url, broken }: LinkText,
+  enough: number
+): FeedItem[] | 'unread' | null {
+  const items = readFeed(text, url);
+  return broken && (items?.length ?? 0) < enough ? 'unread' : items;
+}
+
 /** The feed at `link`, or the one the page there names. */
-async function feedAt(link: string, how: Reading): Promise<Found> {
+async function feedAt(
+  link: string,
+  how: Reading,
+  enough: number
+): Promise<Found> {
   const got = await text(link, how, MAX_FEED_BYTES, FEED_TYPES);
   if (typeof got === 'string') return got;
-  const items = readFeed(got.text, got.url);
+  const items = itemsIn(got, enough);
+  if (items === 'unread') return items;
   if (items) return { via: link, items };
   const named = feedInPage(got.text, got.url);
   if (!named || named === link) return 'no-feed';
   const feed = await text(named, how, MAX_FEED_BYTES, FEED_TYPES);
   if (typeof feed === 'string') return feed;
-  const inFeed = readFeed(feed.text, feed.url);
+  const inFeed = itemsIn(feed, enough);
+  if (inFeed === 'unread') return inFeed;
   return inFeed ? { via: named, items: inFeed } : 'no-feed';
 }
 
@@ -190,9 +246,13 @@ const channelFeed = (id: string) =>
   `https://www.youtube.com/feeds/videos.xml?channel_id=${id}`;
 
 /** A YouTube channel's feed: at once for its id, by its page for a name. */
-async function channelAt(source: string, how: Reading): Promise<Found> {
+async function channelAt(
+  source: string,
+  how: Reading,
+  enough: number
+): Promise<Found> {
   const name = source.slice('youtube:'.length);
-  if (!name.startsWith('@')) return feedAt(channelFeed(name), how);
+  if (!name.startsWith('@')) return feedAt(channelFeed(name), how, enough);
   const page = await text(
     `https://www.youtube.com/${encodeURI(name)}`,
     how,
@@ -202,7 +262,7 @@ async function channelAt(source: string, how: Reading): Promise<Found> {
   );
   if (typeof page === 'string') return page;
   const id = channelIdInPage(page.text);
-  return id ? feedAt(channelFeed(id), how) : 'unread';
+  return id ? feedAt(channelFeed(id), how, enough) : 'unread';
 }
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -278,7 +338,10 @@ async function github(path: string, limit: number, how: Reading) {
     timeoutMs: READ_MS,
     httpsOnly: true,
     headers: githubHeaders(how.token),
-    onRefused: (code) => void (status = code),
+    onRefused: (code, headers) => {
+      status = code;
+      if (usedUp(code, headers)) how.onLimit?.();
+    },
   });
   if (json !== null) return { json };
   // Only the status, so the Worker's logs show why (never the key).
@@ -305,11 +368,9 @@ async function topRepos(login: string, how: Reading) {
       MAX_API_BYTES,
       how
     );
-    if (typeof got === 'string') {
-      if (page === 1) return got;
-      break;
-    }
-    if (!Array.isArray(got.json)) return page === 1 ? 'unread' : null;
+    // All its pages or none: the best-known one may be on any of them.
+    if (typeof got === 'string') return got;
+    if (!Array.isArray(got.json)) return 'unread';
     for (const one of got.json as unknown[]) {
       const raw = record(one);
       const repo = raw?.fork === true ? null : readRepo(raw);
@@ -352,13 +413,23 @@ async function npmPackageAt(
   now: number
 ): Promise<PackageData | LiveMiss> {
   let status: number | undefined;
-  const options = { fetch: how.fetch, timeoutMs: READ_MS, httpsOnly: true };
+  const options = {
+    fetch: how.fetch,
+    timeoutMs: READ_MS,
+    httpsOnly: true,
+    onRefused: (code: number, headers: Headers) => {
+      if (usedUp(code, headers)) how.onLimit?.();
+    },
+  };
   const path = name.replace('/', '%2F');
   const from = dayOf(now - (MAX_WEEKS * 7 + 3) * DAY);
   const [latest, downloads] = await Promise.all([
     fetchLinkJson(`https://registry.npmjs.org/${path}/latest`, MAX_API_BYTES, {
       ...options,
-      onRefused: (code) => void (status = code),
+      onRefused: (code, headers) => {
+        status = code;
+        options.onRefused(code, headers);
+      },
     }),
     fetchLinkJson(
       `https://api.npmjs.org/downloads/range/${from}:${dayOf(now - DAY)}/${name}`,
@@ -495,12 +566,18 @@ export async function readLive(
     previous = null,
     now = Date.now(),
     token,
+    onLimit,
     ...pictures
-  }: Pictures & { previous?: LiveData | null; now?: number; token?: string }
+  }: Pictures & {
+    previous?: LiveData | null;
+    now?: number;
+    token?: string;
+    onLimit?: () => void;
+  }
 ): Promise<LiveData | LiveMiss> {
   const of = liveSource(type, link);
   if (!of) return 'wrong-link';
-  const how: Reading = { fetch: pictures.fetch, token };
+  const how: Reading = { fetch: pictures.fetch, token, onLimit };
   const before = previous?.of === of ? previous : null;
   switch (type) {
     case 'repo-card': {
@@ -511,21 +588,24 @@ export async function readLive(
     }
     case 'repo-list': {
       const shown = await topRepos(of, how);
-      if (typeof shown === 'string') return shown;
-      return shown ? { of, shown } : 'unread';
+      return typeof shown === 'string' ? shown : { of, shown };
     }
     case 'package-stats': {
       const shown = await npmPackageAt(of, how, now);
       return typeof shown === 'string' ? shown : { of, shown };
     }
   }
-  // The feed found last time first; when it's gone, look for it again.
-  let found: Found = before?.via ? await feedAt(before.via, how) : 'unread';
-  if (typeof found === 'string')
+  // The feed found last time first; when it's gone, look for it again. A
+  // site that says it's asked too often isn't asked for anything else.
+  const enough = MAX_ITEMS[type];
+  let found: Found = before?.via
+    ? await feedAt(before.via, how, enough)
+    : 'unread';
+  if (typeof found === 'string' && found !== 'limit')
     found =
       type === 'latest-videos'
-        ? await channelAt(of, how)
-        : await feedAt(of, how);
+        ? await channelAt(of, how, enough)
+        : await feedAt(of, how, enough);
   if (typeof found === 'string') return found;
   const items = liveShown(type, itemsFrom(type, found.items));
   if (!items) return 'empty';

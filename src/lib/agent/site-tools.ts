@@ -186,6 +186,7 @@ export const readLinkCard = defineMcpTool<never, AgentContext>({
     if (!files)
       throw new McpToolError('Links can’t be read here right now.', {
         code: 'not_available',
+        status: 503,
       });
     const actor = agentActor(ctx);
     if (await linkReadsUsedUp(actor.userId))

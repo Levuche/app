@@ -15,6 +15,7 @@ import { appUrl } from '@/lib/site';
 import { agentSkill } from '@/lib/agent-discovery';
 import { agentCallsUsedUp, creatorAgentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket, fontQueue } from '@/lib/sites';
+import { logFailedCall } from './call-log';
 import { agentRevocations } from './revocations';
 import { agentTools, BUILTIN_TOOLS, MCP_PATH, MCP_SERVER } from './catalog';
 import { GROUP_SCOPES } from './held';
@@ -162,16 +163,7 @@ export async function agentStack(): Promise<AgentStack | null> {
           error instanceof McpToolError
             ? error.message
             : 'Something went wrong in Levuche. Try again in a moment.',
-        onError: (error, { method, tool }) => {
-          console.error(
-            JSON.stringify({
-              message: 'Agent call failed',
-              method,
-              tool,
-              error: error.message,
-            })
-          );
-        },
+        onError: logFailedCall,
         onToolCall: (event) => {
           console.log(
             JSON.stringify({
