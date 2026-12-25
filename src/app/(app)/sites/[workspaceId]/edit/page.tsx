@@ -27,6 +27,7 @@ import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { sellingVisible } from '@/lib/selling/switches';
+import { withoutKey } from '@/lib/section-keys';
 import {
   database,
   getSite,
@@ -236,6 +237,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             selling={sellingVisible(site, process.env)}
             canSell={can(SELLING_MANAGE)}
             packs={packsShown(packs, offers)}
+            withoutSections={withoutKey(process.env)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}
             heading={open.isHome ? 'Edit your page' : `Edit ${open.title}`}

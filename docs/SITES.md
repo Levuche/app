@@ -1875,12 +1875,14 @@ pictures and uploads still on their way.
 
 ## Live sections
 
-Latest videos, Latest posts, Podcast episodes, Repository, Repositories and
-Package stats (#253) show what another site publishes. The app reads it on
-the server, never a visitor's browser: `src/lib/live-read.ts`, from a
-YouTube channel's feed, a blog's or a podcast's, GitHub's public API and
-npm's. Only YouTube, as Twitch lists a channel's videos only to an app with
-a key. Pictures are copied into the site's own (`keepPicture`).
+Latest videos, Latest posts, Podcast episodes, Repository, Repositories,
+Package stats, Contributions and Live status (#253) show what another site
+publishes. The app reads it on the server, never a visitor's browser:
+`src/lib/live-read.ts`, from a YouTube channel's feed, a blog's or a
+podcast's, GitHub's public API, npm's and Twitch's. Videos come only from
+YouTube, and live or offline only from Twitch: YouTube tells it only to an
+app with a Google key, under terms the Privacy policy would have to name.
+Pictures are copied into the site's own (`keepPicture`).
 
 - **In the draft.** The section's button and a pasted link read it through
   `POST /api/sites/<id>/read-section` (`src/lib/section-read.ts`) and keep
@@ -1894,6 +1896,13 @@ a key. Pictures are copied into the site's own (`keepPicture`).
   `withLiveReads` shows whichever is newer, the version's own read or that
   one. The newest `changed_at` is in the page's cache key and ETag, so a
   page is drawn again only when what it shows changed.
+- **Live status** (`src/lib/twitch.ts`) is asked on every run, up to 200
+  channels in two questions (`STATUS_LIMIT`), apart from the 25 others, so a
+  page follows its channel within about 15 minutes. "Live" is believed for
+  45 minutes (`LIVE_FOR_MS`) and dropped after two checks that got nothing,
+  so no page says it hours after a stream ended. The viewers aren't kept: a
+  number from minutes ago would mislead. The page links to the channel and
+  plays nothing itself, so Twitch sets no cookies.
 - **A run.** Notes the live sections of pages published in the last day,
   then reads the 25 longest due (`RUN_LIMIT`), four at a time. A read that
   gets nothing leaves the page as it was and doubles its wait, to two days
@@ -1905,7 +1914,11 @@ a key. Pictures are copied into the site's own (`keepPicture`).
   changed starts again. Pictures no page shows any more go with
   `sweepFiles`, which counts `live_reads` as in use.
 - **Settings.** The secret `GITHUB_TOKEN` on the sites Worker too
-  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried.
+  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried,
+  but for Contributions, which GitHub answers only with a key (GraphQL): a
+  live page then keeps what it was published with. Twitch's
+  `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` on both Workers: without
+  them on the app, Live status isn't offered (`src/lib/section-keys.ts`).
 - **Log.** `Live sections`, only when there was something to do, with how
   many were noted, updated, the same, missed, limited, gone or failed.
 

@@ -352,6 +352,7 @@ export function PageEditor({
   selling = false,
   canSell = false,
   packs,
+  withoutSections,
   addedByAgents = [],
   agentAsks = [],
   initialPresets = [],
@@ -417,6 +418,8 @@ export function PageEditor({
    * section (#196).
    */
   packs?: readonly PackShown[];
+  /** Sections Levuche has no key for yet (section-keys.ts). */
+  withoutSections?: readonly string[];
   /**
    * The sections an AI agent added since the live version: a selling one
    * reads "Not on sale yet · added by your assistant" (#193).
@@ -2694,6 +2697,7 @@ export function PageEditor({
                 key={addOpened}
                 selling={selling}
                 packs={packs}
+                without={withoutSections}
                 packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
                 onPick={addPicked}
               />

@@ -43,6 +43,8 @@ const LINKS: Record<LiveType, string> = {
   'repo-card': 'https://github.com/riya/bread-timer',
   'repo-list': 'https://github.com/riya',
   'package-stats': 'https://www.npmjs.com/package/bread-timer',
+  'contribution-graph': 'https://github.com/riya',
+  'live-status': 'https://www.twitch.tv/riya',
 };
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => void;
@@ -101,6 +103,8 @@ async function readFrom(type: LiveType, answer: Handler, onLimit?: () => void) {
       by: 'creator',
       appUrl: APP,
       fetch: web.fetch,
+      token: 'made-up-key',
+      twitch: { id: 'made-up-id', secret: 'made-up-secret' },
       onLimit,
     });
     return { read, asked: web.asked };
@@ -163,7 +167,13 @@ test('a site that hangs up partway never costs a page its posts', async () => {
   const { read } = await readFrom('latest-posts', cut(15));
   assert.ok(typeof read === 'object');
   assert.equal((read.shown as unknown[]).length, 12);
-  for (const type of ['repo-card', 'repo-list', 'package-stats'] as const) {
+  for (const type of [
+    'repo-card',
+    'repo-list',
+    'package-stats',
+    'contribution-graph',
+    'live-status',
+  ] as const) {
     const { read } = await readFrom(type, (_, response) => {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.write('{"name":"bread', () => response.destroy());
@@ -305,6 +315,8 @@ async function pageWith(handle: string, types: LiveType[]) {
       'repo-card': 'repo',
       'repo-list': 'profile',
       'package-stats': 'package',
+      'contribution-graph': 'profile',
+      'live-status': 'channel',
     }[type];
     const block = await store.addBlock(home.id, type, {
       [setting]: LINKS[type],
@@ -334,6 +346,13 @@ const SHOWN: Record<LiveType, unknown> = {
     version: '1.0.0',
     weeklyDownloads: 5,
     history: [4, 5],
+  },
+  'contribution-graph': { weeks: [[1, 0, 2]] },
+  'live-status': {
+    live: true,
+    channel: 'Riya',
+    url: 'https://www.twitch.tv/riya',
+    title: 'Throwing bowls',
   },
 };
 
@@ -372,15 +391,25 @@ test('when every service is limiting us, a live page keeps all it showed', async
   try {
     const now = start + 2 * HOUR;
     const run = await runLiveRefresh(
-      { db, bucket: memoryBucket, appUrl: APP, fetch: web.fetch },
+      {
+        db,
+        bucket: memoryBucket,
+        appUrl: APP,
+        fetch: web.fetch,
+        token: 'made-up-key',
+        twitch: { id: 'made-up-id', secret: 'made-up-secret' },
+      },
       { now }
     );
     // The blog and the podcast are the creator's own sites: their misses.
-    assert.equal(run.limited, 4);
-    assert.equal(run.missed, 2);
+    // Whether a channel is live is asked again sooner than in an hour.
+    assert.equal(run.limited, 5);
+    assert.equal(run.missed, 3);
     assert.equal(run.failed, 0);
     for (const row of await rows(site.id)) {
-      const own = ['latest-posts', 'podcast-episodes'].includes(row.type);
+      const own = ['latest-posts', 'podcast-episodes', 'live-status'].includes(
+        row.type
+      );
       assert.equal(row.misses, own ? 1 : 0, row.type);
       if (!own)
         assert.equal(

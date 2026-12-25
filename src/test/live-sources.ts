@@ -33,10 +33,13 @@ export type Answer =
 export function madeUpWeb(answers: Record<string, Answer> = {}) {
   const asked: string[] = [];
   const headers: Record<string, string>[] = [];
+  /** What was sent with each, if anything. */
+  const sent: (string | undefined)[] = [];
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     asked.push(url);
     headers.push({ ...(init?.headers as Record<string, string>) });
+    sent.push(typeof init?.body === 'string' ? init.body : undefined);
     const answer = answers[url];
     if (!answer) return new Response('missing', { status: 404 });
     if ('status' in answer)
@@ -53,7 +56,7 @@ export function madeUpWeb(answers: Record<string, Answer> = {}) {
       headers: { 'content-type': answer.type },
     });
   }) as typeof globalThis.fetch;
-  return { answers, asked, headers, fetch };
+  return { answers, asked, headers, sent, fetch };
 }
 
 /** A blog's feed with these posts, newest first. */

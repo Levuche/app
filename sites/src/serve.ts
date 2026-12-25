@@ -170,6 +170,12 @@ export interface SitesEnv
    * it GitHub answers far fewer reads.
    */
   GITHUB_TOKEN?: string;
+  /**
+   * Twitch's client ID and its secret (docs/DEPLOY.md), the same as the
+   * app's, to tell whether a channel is live (#253).
+   */
+  TWITCH_CLIENT_ID?: string;
+  TWITCH_CLIENT_SECRET?: string;
   /** Secret: a Cloudflare token with Account Analytics Read (#460). */
   CF_ANALYTICS_TOKEN?: string;
   /** The account id, passed at deploy from the CLOUDFLARE_ACCOUNT_ID variable. */

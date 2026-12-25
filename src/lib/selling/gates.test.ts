@@ -171,7 +171,7 @@ test('page lines name no section; section lines name theirs', () => {
     )
       assert.deepEqual([gate.blockId, gate.section], [null, null], code);
     else if (code === 'pack-missing')
-      assert.deepEqual([gate.blockId, gate.pack], ['r1', 'developer']);
+      assert.deepEqual([gate.blockId, gate.pack], ['r1', 'growth']);
     else assert.equal(gate.blockId, 'b1', code);
   }
 });
@@ -261,7 +261,7 @@ test('lines come in the gate table’s order, sections in page order', () => {
   context.policies.privacy = false;
   context.confirmations = {};
   const draft = draftOf(
-    { id: 'r1', type: 'contribution-graph', props: {} },
+    { id: 'r1', type: 'review-summary', props: {} },
     sellingBlock('b1'),
     sellingBlock('b2')
   );
@@ -286,9 +286,9 @@ test('a page with only pack sections asks only about packs', () => {
   context.paid = false;
   context.open = false;
   context.seller = null;
-  const draft = draftOf({ id: 'r1', type: 'contribution-graph', props: {} });
+  const draft = draftOf({ id: 'r1', type: 'review-summary', props: {} });
   assert.deepEqual(codes(gatesOf(draft, context)), ['pack-missing']);
-  context.packs = { known: true, owned: ['developer'] };
+  context.packs = { known: true, owned: ['growth'] };
   assert.deepEqual(gatesOf(draft, context), []);
 });
 
@@ -321,7 +321,7 @@ test('anything the check can’t answer fails closed', () => {
   packs.packs = { known: false };
   assert.deepEqual(
     sellingGates(
-      draftOf({ id: 'r1', type: 'contribution-graph', props: {} }),
+      draftOf({ id: 'r1', type: 'review-summary', props: {} }),
       packs
     ),
     { state: 'cant-check' }
