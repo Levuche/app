@@ -28,12 +28,21 @@ export function BeforeAfter({
   before,
   after,
   beforeLabel,
+  live,
+  draft,
 }: {
   /** The live version's frame, or null when nothing is live yet. */
   before: string | null;
   after: string;
   /** "Live now, version 3", or "Ready, version 3" while taken down. */
   beforeLabel: string;
+  /**
+   * Which version is live, and when the draft last changed. A frame keeps
+   * its address through a publish, a discard and an undo, so each of these
+   * draws its own again when it changes.
+   */
+  live: number | null;
+  draft: string;
 }) {
   const [screen, setScreen] = useState<ViewScreen>('phone');
   const [side, setSide] = useState<Side>('after');
@@ -94,6 +103,7 @@ export function BeforeAfter({
       <div className={both ? 'relative grid gap-3 sm:grid-cols-2' : 'grid'}>
         {both ? (
           <Pane
+            key={`live ${live}`}
             label={beforeLabel}
             src={before}
             width={width}
@@ -103,6 +113,7 @@ export function BeforeAfter({
           />
         ) : null}
         <Pane
+          key={`draft ${draft}`}
           label="Your draft"
           src={after}
           width={width}

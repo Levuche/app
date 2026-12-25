@@ -253,6 +253,41 @@ test('a version past the last ten stays listed, but its pictures are cleared', a
   await expectNoA11yViolations(page);
 });
 
+test('Publish draws both sides again after a discard, an undo and a publish', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'First look');
+  rename(id, 'Second look');
+  await page.goto(`${APP}/sites/${id}/publish`);
+  const look = page.locator('[data-before-after]');
+  const shows = async (side: 'before' | 'after', name: string) =>
+    expect(
+      page
+        .frameLocator(`[data-${side}] iframe`)
+        .getByRole('heading', { name, includeHidden: true })
+    ).toHaveCount(1);
+  await shows('before', 'First look');
+  await shows('after', 'Second look');
+
+  // Without leaving the screen or reloading it, as a creator does it.
+  await page.locator('[data-discard-changes] > button').click();
+  await page
+    .getByRole('dialog', { name: 'Discard your changes?' })
+    .getByRole('button', { name: 'Discard changes' })
+    .click();
+  await shows('after', 'First look');
+  await page.getByRole('button', { name: 'Put the changes back' }).click();
+  await shows('after', 'Second look');
+
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(look.locator('[data-before] figcaption')).toHaveText(
+    'Live now, version 2'
+  );
+  await shows('before', 'Second look');
+});
+
 test('Publish shows the live version beside the draft, scrolling together', async ({
   page,
   request,
