@@ -29,6 +29,7 @@ const {
 } = await import('./design-tools.ts');
 const { addSection, getSectionSchema, updateSection } =
   await import('./draft-tools.ts');
+const { ChangedMeanwhile, overLatest } = await import('./over-latest.ts');
 const { readDesign } = await import('../design.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
@@ -1428,19 +1429,19 @@ test('an uploaded font goes in a section’s font, a text style and rich text by
         font: FontSetting;
         headingFont: FontSetting;
         textStyles: {
-          properties: { text: { properties: { family: FontSetting } } };
+          properties: { title: { properties: { family: FontSetting } } };
         };
         buttonStyle: { properties: { family: FontSetting } };
       };
     };
-  }>(getSectionSchema, { type: 'text-block' });
+  }>(getSectionSchema, { type: 'text-block', look: true });
   const settingsOf = schema.settings.properties;
   for (const setting of [settingsOf.font, settingsOf.headingFont]) {
     assert.equal(setting.enum, undefined);
     assert.match(setting.description ?? '', /own uploaded fonts, by its name/);
     assert.match(setting.description ?? '', /"g:inter"/);
   }
-  const styleFont = settingsOf.textStyles.properties.text.properties.family;
+  const styleFont = settingsOf.textStyles.properties.title.properties.family;
   assert.equal(styleFont.enum, undefined);
   assert.match(styleFont.description ?? '', /as "u:" and its name/);
   assert.ok(Array.isArray(settingsOf.buttonStyle.properties.family.enum));
@@ -2035,4 +2036,104 @@ test('set_design sets the page language, and get_design shows it (ui#471)', asyn
     await fails(setDesign, { site_id: MINE, language }, 'invalid_arguments');
   const back = await call<Answer>(setDesign, { site_id: MINE, language: null });
   assert.equal(back.design.language, 'en');
+});
+
+test('design changes sent at the same moment all stay (#1504)', async () => {
+  // As agents do: one setting each, side by side.
+  const sent = {
+    entrance: 'fade',
+    hover: 'glow',
+    text_size: 'large',
+    language: 'hi',
+    section_gap: 41,
+    page_width: 701,
+    card_corners: 7,
+    menu: 'side',
+  };
+  await Promise.all(
+    Object.entries(sent).map(([field, value]) =>
+      call(setDesign, { site_id: MINE, [field]: value })
+    )
+  );
+  const { design } = await call<{ design: Record<string, unknown> }>(
+    getDesign,
+    { site_id: MINE }
+  );
+  const { section_gap, page_width, card_corners, ...rest } = sent;
+  for (const [field, value] of Object.entries(rest))
+    assert.equal(design[field], value, field);
+  assert.deepEqual(
+    { ...(design.sizing as object), button_corners: null },
+    { page_width, section_gap, card_corners, button_corners: null }
+  );
+});
+
+test('an agent’s design change keeps what the creator saved in between (#1504)', async () => {
+  const site = await store().current();
+  assert.ok(site);
+  await call(setDesign, { site_id: MINE, text_size: 'normal', hover: 'lift' });
+  // The creator's save lands after the agent read the design: the first
+  // save over it finds another one there.
+  const real = db.batch.bind(db);
+  let between = false;
+  const during = new Proxy(db, {
+    get(target, key) {
+      if (key === 'batch')
+        return async (statements: Parameters<typeof real>[0]) => {
+          if (!between) {
+            between = true;
+            const design = readDesign(await store().theme(site.id));
+            await store().setTheme(site.id, { ...design, textSize: 'large' });
+          }
+          return real(statements);
+        };
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  await setDesign.execute(
+    { site_id: MINE, hover: 'glow' } as never,
+    { ...(ctx() as object), custom: { db: during } } as never
+  );
+  assert.ok(between);
+  const { design } = await call<{ design: Record<string, unknown> }>(
+    getDesign,
+    { site_id: MINE }
+  );
+  assert.equal(design.hover, 'glow');
+  assert.equal(design.text_size, 'large');
+});
+
+test('sharing changes sent at the same moment all stay (#1504)', async () => {
+  await call(setSharing, { site_id: MINE, title: null, description: null });
+  await Promise.all([
+    call(setSharing, { site_id: MINE, title: 'Maya' }),
+    call(setSharing, { site_id: MINE, description: 'Pots from Leeds' }),
+    call(setSharing, { site_id: MINE, bar_color: '#123456' }),
+    call(setSharing, {
+      site_id: MINE,
+      icon: fileUrl(appUrl, KEPT),
+    }),
+  ]);
+  const { sharing } = await call<{ sharing: Record<string, unknown> }>(
+    getDesign,
+    { site_id: MINE }
+  );
+  assert.equal(sharing.title, 'Maya');
+  assert.equal(sharing.description, 'Pots from Leeds');
+  assert.equal(sharing.bar_color, '#123456');
+  assert.equal(sharing.icon, fileUrl(appUrl, KEPT));
+});
+
+test('a change that keeps losing its turn says so, and isn’t called saved', async () => {
+  let tries = 0;
+  await assert.rejects(
+    overLatest(async () => {
+      tries++;
+      throw new ChangedMeanwhile();
+    })(),
+    (error: unknown) =>
+      error instanceof McpToolError && error.code === 'conflict'
+  );
+  assert.ok(tries > 8);
 });

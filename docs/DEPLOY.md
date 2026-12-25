@@ -862,21 +862,26 @@ Sending them to New Relic too is a Cloudflare setting, not code: see #204.
 
 The Workers `levuche-app`, `levuche-sites` and `levuche-pictures` have
 Workers observability on in their `wrangler.jsonc`, so their errors and 5xx
-responses are recorded.
-Alerts are set in the Cloudflare dashboard, once for each Worker (#163):
+responses are recorded. Two parts make an alert (#163):
 
-1. **Workers & Pages** → the Worker → **Observability** → turn on **Issues**.
-   Issues groups uncaught exceptions, failed invocations, 5xx responses and
-   `console.error` calls with an error.
-2. Add an email alert that fires on the first new issue, one for each
-   production Worker: a threshold alert on Real-Time Issues, a count of 1 or
-   more a minute, sent to the same address as the website's alert.
-   "levuche-app errors" and "levuche-sites errors" are there;
-   `levuche-pictures` still needs its own (25 Dec 2026).
+1. **Issues**, turned on by `observability.issues.enabled` in each Worker's
+   `wrangler.jsonc`. It groups uncaught exceptions, failed invocations, 5xx
+   responses and `console.error` calls. Keep it in the files: a deploy
+   without it turns Issues off, whatever was pressed in the dashboard, and
+   the alerts then never fire (found on 25 Dec 2026;
+   `src/test/error-alerts.test.ts` checks the three files).
+2. **An email alert** for each production Worker, set once in the Cloudflare
+   dashboard under **Observability** → **Monitors**: a threshold on Workers
+   Real-Time Issues, a count of 1 or more a minute, sent to the same address
+   as the website's alert. They are "levuche-app errors", "levuche-sites
+   errors" and "levuche-pictures errors".
 
-The dev Workers (`levuche-app-dev`, `levuche-sites-dev`) have no alert, so
-testing on dev doesn't send mail. Turn Issues on there too if you want to
-look at dev errors in the dashboard.
+The dev Workers have Issues on too, from the same files, but no alert, so
+testing on dev doesn't send mail.
+
+Log with `console.error` only what someone should look into, since each one
+can send mail. An AI agent told no (a wrong size, a page that isn't theirs)
+is a `console.warn` (`src/lib/agent/call-log.ts`).
 
 `levuche-sites` and `levuche-pictures` keep invocation logs off
 (`invocation_logs: false`), so visitors' IPs and user agents aren't stored.
@@ -885,7 +890,8 @@ tracing. Leave it off.
 
 Source: Cloudflare, Workers Issues, "Investigate issues" ("Issues detection
 does not require Workers Logs or tracing") and Workers Logs, "Alert on
-application events".
+application events". That a deploy without the setting turns Issues off is on
+the Workers Issues page too.
 
 ## Live chat (Crisp)
 

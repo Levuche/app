@@ -10,7 +10,9 @@
  * reads the ones that are due, a few at a time. Each is read as the live
  * version has it now: one that's gone, or whose link changed, starts again.
  * A read that gets nothing leaves the page as it was and waits longer each
- * time, so a site that's down, or gone, isn't asked over and over.
+ * time, so a site that's down, or gone, isn't asked over and over. When
+ * YouTube, GitHub or npm limits how often it answers, the rest of the run
+ * leaves it alone, and its sections are tried again an hour later.
  *
  * Plain functions with the database, the bucket and `fetch` passed in, so
  * they run in the Worker and in tests.
@@ -20,7 +22,12 @@ import type { SiteSnapshot } from './db.ts';
 import { REFRESH_USER } from './draft-saves.ts';
 import { type FileBucket, sweepFiles } from './files.ts';
 import { inTurns } from './in-turns.ts';
-import { type LiveMiss, readLive } from './live-read.ts';
+import {
+  type LiveMiss,
+  readLive,
+  serviceOf,
+  type SharedService,
+} from './live-read.ts';
 import {
   isLiveType,
   LIVE_SECTIONS,
@@ -47,6 +54,11 @@ const AT_ONCE = 4;
 const LOOK_BACK_HOURS = 24;
 /** The longest wait after reads that got nothing, in hours. */
 const MAX_WAIT_HOURS = 48;
+/**
+ * How long a section waits when YouTube, GitHub or npm says it has answered
+ * us enough for now: GitHub's limit starts again every hour.
+ */
+export const LIMIT_WAIT_HOURS = 1;
 
 const HOUR = 3_600_000;
 const iso = (time: number) => new Date(time).toISOString();
@@ -71,6 +83,8 @@ interface Context {
   /** GitHub's key (GITHUB_TOKEN), when the Worker has one. */
   token?: string;
   fetch?: typeof fetch;
+  /** The shared services that said so in this run: asked no more in it. */
+  limited?: Set<SharedService>;
 }
 
 /**
@@ -151,7 +165,7 @@ export async function dueReads(
   });
 }
 
-export type ReadOutcome = 'updated' | 'same' | 'missed' | 'gone';
+export type ReadOutcome = 'updated' | 'same' | 'missed' | 'limited' | 'gone';
 
 /** How long until a section is read again, after `misses` in a row. */
 export const waitHours = (type: LiveType, misses: number) =>
@@ -178,6 +192,19 @@ export async function refreshRead(
       .run();
     return 'gone';
   }
+  const service = serviceOf(type);
+  // Not this section's doing, so it doesn't count as one of its misses.
+  const waitForLimit = async () => {
+    await db
+      .prepare(
+        'UPDATE live_reads SET next_at = ?3 WHERE site_id = ?1 AND block_id = ?2'
+      )
+      .bind(siteId, blockId, iso(now + LIMIT_WAIT_HOURS * HOUR))
+      .run();
+    return 'limited' as const;
+  };
+  if (service && context.limited?.has(service)) return waitForLimit();
+  let limited = false;
   // What the page shows now: the last read here, or what was published.
   const published = liveData(type, props.data);
   const own = due.source === source ? liveData(type, parsed(due.data)) : null;
@@ -197,8 +224,13 @@ export async function refreshRead(
     fetch: context.fetch,
     previous: before,
     now,
+    onLimit: () => void (limited = true),
   }).catch(() => 'unread' as const);
   const missed = typeof read === 'string';
+  if (missed && limited && service) {
+    context.limited?.add(service);
+    return waitForLimit();
+  }
   const misses = missed ? due.misses + 1 : 0;
   const data = missed ? before : read;
   const shown = (one: LiveData | null) => JSON.stringify(one?.shown ?? null);
@@ -247,16 +279,18 @@ export async function runLiveRefresh(
     updated: 0,
     same: 0,
     missed: 0,
+    limited: 0,
     gone: 0,
     failed: 0,
   };
   const changed = new Set<string>();
+  const inRun: Context = { ...context, limited: new Set() };
   await inTurns(
     await dueReads(context.db, { now, limit }),
     AT_ONCE,
     async (due) => {
       try {
-        const outcome = await refreshRead(context, due, now);
+        const outcome = await refreshRead(inRun, due, now);
         run[outcome] += 1;
         if (outcome === 'updated' || outcome === 'gone')
           changed.add(due.siteId);
