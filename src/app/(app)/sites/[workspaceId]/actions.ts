@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { GRID_SCREENS } from '@levuche/ui';
 import { redirect } from 'next/navigation';
 import { mustBuyFor, PAGES_FEATURE } from '@/lib/billing';
-import { requireUser } from '@/lib/buildbase';
+import { currentSessionId, requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { MAX_BLOCKS, siteStore } from '@/lib/db';
 import {
   exampleArrangement,
@@ -36,6 +37,8 @@ import { mayHideBadge } from '@/lib/badge';
 import { PART } from '@/lib/draft-saves';
 import { savePart } from '@/lib/saved-part';
 import { aBoolean, seenIn, textFields } from '@/lib/seen';
+import { askStopUnsold, type DeleteStop, deleteStop } from '@/lib/selling/sold';
+import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 /** A deleted page's guard: getSite answers for it only when asked to. */
 const deletedSiteAction = guardWith((workspaceId) =>
@@ -73,23 +76,54 @@ export const setSiteOffline = siteAction(
   }
 );
 
+const DELETE_WORDS = CREATOR_SELLING_WORDS.deletePage;
+
+/** Why the page wasn't deleted; a page that was leaves the screen. */
+export type DeleteSiteResult = {
+  ok: false;
+  message: string;
+  why?: DeleteStop;
+  /** What was typed, kept in the box for another try. */
+  typed?: string;
+} | null;
+
 /**
  * Deletes the site at /sites/<workspace id> (#26) once its admin has typed
  * its handle to confirm. Visitors see at once that it was removed; it can
  * be brought back as it was for RESTORE_DAYS, then it's removed for good.
+ * A page that sold stays, and says why (selling/sold.ts).
  * Only the site's owner can, checked here with Buildbase on every call.
  */
 export const deleteSite = siteAction(
   'delete',
-  { workspace: fromForm, refused: refusedByThrowing },
-  async ({ site }, form: FormData): Promise<void> => {
+  { workspace: fromForm, refused: refusedAsMessage },
+  async (
+    { site },
+    _previous: DeleteSiteResult,
+    form: FormData
+  ): Promise<DeleteSiteResult> => {
     const workspaceId = site.workspaceId;
     const typed = String(form.get('confirm') ?? '')
       .trim()
       .toLowerCase();
     if (typed !== site.handle)
-      throw new Error('Type the page’s address to delete it.');
-    await siteStore(await database(), { workspaceId }).deleteSite(site.id);
+      return { ok: false, message: 'Type the page’s address to delete it.' };
+    const db = await database();
+    const why = await deleteStop(db, site, async (id) =>
+      askStopUnsold(id, {
+        serverUrl: buildbase.serverUrl,
+        sessionId: await currentSessionId(),
+      })
+    );
+    if (why === 'busy')
+      return { ok: false, why, message: DELETE_WORDS.busy, typed };
+    if (why)
+      return {
+        ok: false,
+        why,
+        message: why === 'sold' ? DELETE_WORDS.sold : DELETE_WORDS.justSold,
+      };
+    await siteStore(db, { workspaceId }).deleteSite(site.id);
     revalidatePath('/', 'layout');
     redirect(`/sites/${workspaceId}`);
   }

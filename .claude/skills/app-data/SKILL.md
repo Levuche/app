@@ -188,7 +188,9 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   `listSites` (`removePurgedWorkspace`) with the admin's session. A site with
   a row in `sale_confirmations` is never emptied and its workspace never
   deleted: buyers keep what they paid for. The condition stands in the
-  query, so such sites don't fill the batch.
+  query, so such sites don't fill the batch. Anything that deletes a page
+  asks `deleteStop` (`src/lib/selling/sold.ts`) first: where `WIND_DOWN` is
+  on, a page that sold stays and the screen says why.
 - Short links (#30) go through `shortLinkStore(db, { workspaceId })`
   (`src/lib/short-link-store.ts`), scoped like `policyStore`. Check with
   `checkShortLink(form, { isSafeHref, taken: await store.names(siteId) })`

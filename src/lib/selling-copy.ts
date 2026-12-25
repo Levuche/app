@@ -967,6 +967,16 @@ export const CREATOR_SELLING_WORDS = {
     showBody: 'Read the message',
   },
 
+  /** Deleting a page that sold, or may have: Settings, More. */
+  deletePage: {
+    sold: 'People got something from this page, so it can’t be deleted.',
+    soldNext:
+      'Want to stop? Take your products off your pages, or write to us at',
+    justSold: 'Someone just bought from it, so it can’t be deleted.',
+    justSoldNext: 'Write to us at',
+    busy: 'We can’t check that right now.',
+    tryAgain: 'Try again',
+  },
   /**
    * How buyers reach the seller (Settings > Selling): shown at checkout
    * and on the order page. Not on a board yet.

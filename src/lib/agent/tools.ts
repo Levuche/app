@@ -16,10 +16,12 @@ import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
 import type { FontQueue } from '../font-uploads.ts';
 import { siteAddress } from '../handle.ts';
+import { buildbase } from '../buildbase-config.ts';
 import { domainsOf } from '../domain-store.ts';
 import { type DomainRow, domainState } from '../domains.ts';
 import type { Shooter } from '../page-screenshots.ts';
 import type { SellingSources } from '../selling.ts';
+import { askStopUnsold } from '../selling/sold.ts';
 import type { SellerItemsApi } from '../selling/seller-items.ts';
 import { type Actor, actorSites, siteAccess } from '../ops/access.ts';
 import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
@@ -84,6 +86,11 @@ export function agentActor(ctx: McpToolContext<AgentContext>): Actor {
     workspace: ctx.bb.workspace,
     team: { users: ctx.bb.users, invitations: ctx.bb.invitations },
     addOns: ctx.bb.addOns,
+    stopUnsold: (workspaceId) =>
+      askStopUnsold(workspaceId, {
+        serverUrl: buildbase.serverUrl,
+        sessionId: ctx.auth.sessionId,
+      }),
   };
 }
 

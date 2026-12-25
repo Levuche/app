@@ -21,6 +21,8 @@ import {
 } from '../db.ts';
 import { handleProblem, siteAddress } from '../handle.ts';
 import { appeal, MAX_NOTE, pauseNotice } from '../moderation.ts';
+import { type DeleteStop, deleteStop, hasSold } from '../selling/sold.ts';
+import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { appUrl } from '../site.ts';
 import { starterBlocks } from '../starter.ts';
 import { actorSite, flag, type HeldAction, heldTool } from './held.ts';
@@ -367,6 +369,21 @@ export const askToLookAgain: HeldAction = {
   },
 };
 
+/** The refusal of a page that sold, or may have, in the dashboard's words. */
+function keptBecause(why: DeleteStop) {
+  const words = CREATOR_SELLING_WORDS.deletePage;
+  if (why === 'busy')
+    return new McpToolError(`${words.busy} ${words.tryAgain}.`, {
+      code: 'not_now',
+    });
+  return new McpToolError(
+    why === 'sold'
+      ? `${words.sold} ${words.soldNext} levuche.com/contact.`
+      : `${words.justSold} ${words.justSoldNext} levuche.com/contact.`,
+    { code: 'not_allowed' }
+  );
+}
+
 export const deleteSite: HeldAction = {
   tool: 'delete_site',
   group: 'delete',
@@ -395,6 +412,7 @@ export const deleteSite: HeldAction = {
         'confirm_address isn’t this page’s address. Check list_sites.',
         { code: 'invalid_arguments' }
       );
+    if (hasSold(site)) throw keptBecause('sold');
     return {
       workspaceId: site.workspaceId,
       args: { site_id: site.workspaceId, confirm_address: site.handle },
@@ -410,6 +428,8 @@ export const deleteSite: HeldAction = {
       throw new McpToolError('The page’s address changed.', {
         code: 'not_now',
       });
+    const why = await deleteStop(env.db, site, actor.stopUnsold);
+    if (why) throw keptBecause(why);
     if (!(await store.deleteSite(site.id)))
       throw new McpToolError('The page wasn’t deleted. Try again.', {
         code: 'not_now',

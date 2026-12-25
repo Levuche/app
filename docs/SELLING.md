@@ -62,6 +62,13 @@ keeps a page's seller once Buildbase has one, and so does the team's pause.
 `order.paid` also notes the page's first order (`sites.first_order_at`),
 before the event's own row, so a failed write is sent again.
 
+A page with a first order can't be deleted where `WIND_DOWN` is on
+([DEPLOY.md](DEPLOY.md)): `src/lib/selling/sold.ts` answers for Settings, its
+server action and an agent's `delete_site` alike. `hasSold` reads the day.
+`deleteStop` is asked right before a delete: a page with a seller first has
+its open checkouts ended by Buildbase, no answer means nothing is deleted,
+and an order that came meanwhile is noted, so the page stays.
+
 ## Home notices
 
 Home (`src/app/(app)/sites/[workspaceId]/selling-notices.tsx`) shows them

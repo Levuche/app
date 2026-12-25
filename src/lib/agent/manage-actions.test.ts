@@ -17,6 +17,7 @@ import { McpToolError } from '@buildbase/sdk/mcp';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
+import { setSeller } from '../selling/switches.ts';
 import { migratedD1 } from '../../test/d1.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-manage-actions-'));
@@ -279,6 +280,54 @@ test('a paused page is asked about once', async () => {
       'nothing_to_change'
     );
   });
+});
+
+test('a page that sold is kept, and the agent hears why', async (t) => {
+  const id = 'c'.repeat(24);
+  const store = siteStore(db, { workspaceId: id });
+  const made = await store.create('ravisold');
+  assert.ok(made);
+  const input = { site_id: id, confirm_address: 'ravisold' };
+  const refusal = async (key: string) => {
+    let said = '';
+    await assert.rejects(
+      async () => call('delete_site', { ...input, request_key: key }),
+      (error: unknown) => {
+        said = (error as Error).message;
+        return error instanceof McpToolError;
+      }
+    );
+    return said;
+  };
+  const real = globalThis.fetch;
+  let answer = Response.json({ sold: false, ended: 0 });
+  globalThis.fetch = (async () => answer) as typeof fetch;
+  process.env.WIND_DOWN = 'on';
+  t.after(() => {
+    globalThis.fetch = real;
+    delete process.env.WIND_DOWN;
+  });
+  await setSeller(db, made.id, 'seller-ravisold');
+  await allowing('delete', async () => {
+    // Buildbase can't tell: nothing is deleted.
+    answer = Response.json({}, { status: 502 });
+    assert.equal(
+      await refusal('sold-key-1'),
+      'We can’t check that right now. Try again.'
+    );
+    // Someone bought meanwhile.
+    answer = Response.json({ code: 'SELLER_HAS_ORDERS' }, { status: 409 });
+    assert.equal(
+      await refusal('sold-key-2'),
+      'Someone just bought from it, so it can’t be deleted. Write to us at levuche.com/contact.'
+    );
+    // From now on it isn't even asked.
+    assert.equal(
+      await refusal('sold-key-3'),
+      'People got something from this page, so it can’t be deleted. Want to stop? Take your products off your pages, or write to us at levuche.com/contact.'
+    );
+  });
+  assert.equal((await site(id)).status, 'unpublished');
 });
 
 test('with "allow" a page is deleted and brought back', async () => {

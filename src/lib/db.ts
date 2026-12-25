@@ -73,6 +73,8 @@ export interface Site {
   sellingAllowed: boolean;
   /** Buildbase's seller id, once the page has started selling (D3). */
   sellerRef: string | null;
+  /** The day of its first order, paid or free (noteFirstOrder); it stays. */
+  firstOrderAt: string | null;
   /**
    * The seller's account holder (D3): the Buildbase user who agreed and
    * did Stripe's form. Null before selling starts.
@@ -187,6 +189,7 @@ const SITE_COLUMNS = `s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.show_badge AS showBadge,
   s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
   s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
+  s.first_order_at AS firstOrderAt,
   s.showcase_for AS showcaseFor,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt`;
