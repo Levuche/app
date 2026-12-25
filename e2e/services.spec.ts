@@ -513,6 +513,11 @@ test('the creator starts, charges, delivers a file, and turns one down', async (
   await expect(orderSheet.locator('[data-order-refund]')).toContainText(
     'This order is fully refunded.'
   );
+  // Nothing is left for the seller, nor of Levuche's fee.
+  for (const row of ['Levuche’s fee', 'You get, before Stripe’s fees'])
+    await expect(
+      orderSheet.locator('dt', { hasText: row }).locator('+ dd')
+    ).toHaveText('$0');
   const refundsAsked = (
     (await (
       await request.get(`${MOCK}/e2e/calls?workspaceId=${id}`)

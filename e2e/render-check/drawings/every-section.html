@@ -280,7 +280,7 @@
 <div data-grid-block="s13" class="[grid-column:var(--grid-p-col)] [grid-row:var(--grid-p-row)] @3xl:[grid-column:var(--grid-t-col)] @3xl:[grid-row:var(--grid-t-row)] @5xl:[grid-column:var(--grid-d-col)] @5xl:[grid-row:var(--grid-d-row)] mb-4 flex min-w-0 flex-col *:grow" style="--grid-p-col:1 / span 10;--grid-p-row:21 / span 2;--grid-t-col:5 / span 6;--grid-t-row:18 / span 2;--grid-d-col:8 / span 3;--grid-d-row:11 / span 2">
 <article class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block relative border-2 border-transparent" data-block="membership-card" data-tone="surface" data-block-size="md" data-radius="theme">
 <div class="flex items-center justify-between gap-2">
-<h2 data-part="title" data-edit="title" data-edit-kind="text" class="text-block-title m-0 font-bold">Club</h2>
+<h2 data-part="title" data-edit="title" data-edit-kind="text" class="text-block-title m-0 min-w-0 font-bold">Club</h2>
 </div>
 <p class="m-0">
 <span data-part="price" class="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
@@ -295,7 +295,7 @@
 <path d="M5 12l5 5 9-10">
 </path>
 </svg>
-<span data-part="text" data-edit="perks.0" data-edit-kind="text">A monthly workshop</span>
+<span data-part="text" data-edit="perks.0" data-edit-kind="text" class="min-w-0">A monthly workshop</span>
 </li>
 </ul>
 <a data-part="button" data-edit="href" data-edit-kind="link" href="https://example.com/join" target="_blank" rel="noopener noreferrer" data-action="join" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm w-full" ping="/sample-every-section/_c/1/s13.0">
@@ -490,9 +490,9 @@
 <h2 data-part="title" data-edit="title" data-edit-kind="text" class="m-0 font-bold">My letter</h2>
 </div>
 <form class="flex flex-col gap-2" action="?form=s26#s-s26" method="post">
-<span class="flex gap-2 flex-row">
-<input data-part="input" class="bg-site-field text-site-on-field border-site-field-border rounded-site-button min-h-control-md w-full min-w-0 border-2 px-3.5 font-[inherit] text-base pointer-fine:text-sm focus-visible:border-site-button focus-visible:outline-none flex-1" type="email" required="" aria-label="Email" autoComplete="email" placeholder="you@email.com" name="email"/>
-<button type="submit" data-part="button" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm flex-none">
+<span class="flex gap-2 flex-row flex-wrap">
+<input data-part="input" class="bg-site-field text-site-on-field border-site-field-border rounded-site-button min-h-control-md w-full min-w-0 border-2 px-3.5 font-[inherit] text-base pointer-fine:text-sm focus-visible:border-site-button focus-visible:outline-none flex-[1_1_5rem]" type="email" required="" aria-label="Email" autoComplete="email" placeholder="you@email.com" name="email"/>
+<button type="submit" data-part="button" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm max-w-full flex-none [overflow-wrap:anywhere]">
 <span data-edit="buttonLabel" data-edit-kind="text">Subscribe</span>
 </button>
 </span>

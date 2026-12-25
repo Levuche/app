@@ -1226,7 +1226,20 @@ export function createSelling({
       MADE_UP_FEE_RULES[feeRules.get(kept.workspaceId) ?? 'now'] ??
       MADE_UP_FEE_RULES.now;
     const appFee = Math.round((kept.order.total * percentBps) / 10000);
-    return { ...kept.order, appFee, sellerAmount: kept.order.total - appFee };
+    // Each refund gives its part of the fee back, as Buildbase does.
+    const { refunded, total } = kept.order;
+    const refunds = refunded
+      ? [
+          {
+            id: hex24(`refund:${kept.order._id}`),
+            amount: refunded,
+            appFeeReturned: Math.floor((appFee * refunded) / total),
+            status: 'succeeded',
+            createdAt: iso(),
+          },
+        ]
+      : [];
+    return { ...kept.order, appFee, sellerAmount: total - appFee, refunds };
   }
 
   /** Adds a parcel to an order, or moves its newest one (#400, #401). */
@@ -2098,7 +2111,7 @@ export function createSelling({
           refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
         })
       );
-      const view = () => ({ ...order, payments });
+      const view = () => ({ ...saleOf(kept), payments });
       if (!saleAct) return { status: 200, body: view() };
       const given = (await read()) ?? {};
       log({

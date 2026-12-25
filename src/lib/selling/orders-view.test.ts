@@ -182,12 +182,12 @@ test('an order shows, sorts, downloads and is found by what came in (#1482)', ()
     refunded: 450,
     refundable: 0,
     inParts: true,
-    appFee: 18,
-    sellerAmount: 432,
+    appFee: 0,
+    sellerAmount: 0,
   });
   assert.equal(buyerPaid(declined, words), '$4.50 of $9.00');
   assert.equal(buyerPaid(order(5), words), '$5.00');
-  assert.match(ordersCsv([declined], words), /,\$4\.50,\$4\.50,\$4\.32/);
+  assert.match(ordersCsv([declined], words), /,\$4\.50,\$4\.50,\$0\.00/);
   assert.deepEqual(
     ids(
       ordersShown(
