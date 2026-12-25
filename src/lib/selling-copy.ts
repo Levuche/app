@@ -1422,6 +1422,8 @@ export const CREATOR_SELLING_WORDS = {
       yours: 'You get',
       status: 'Status',
     },
+    /** A deposit whose rest hasn't come in, or never will: "$45 of $90". */
+    paidOf: (paid: Money, total: Money) => `${paid} of ${total}`,
     noun: 'orders',
     download: 'Download CSV',
     more: (n: number) =>

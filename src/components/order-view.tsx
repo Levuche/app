@@ -476,6 +476,12 @@ export function OrderView({
     const declined = service?.state === 'refunded' && service.order.declinedAt;
     const cur = order.total.currency;
     const parts = order.standing === 'part-paid' ? order.parts : null;
+    // Declined with the rest never paid (#1482): the price says so too.
+    const came =
+      parts ??
+      (declined && order.parts && order.parts.paid < order.total.amount
+        ? order.parts
+        : null);
     const left = parts
       ? formatPrice({ amount: parts.left, currency: cur })
       : '';
@@ -522,9 +528,9 @@ export function OrderView({
             // A free claim (#365) reads "Free", never "$0.00".
             order.total.amount === 0
               ? BUYER_SELLING_WORDS.price.free
-              : parts
+              : came
                 ? SERVICE.paidOf(
-                    formatPrice({ amount: parts.paid, currency: cur }),
+                    formatPrice({ amount: came.paid, currency: cur }),
                     formatPrice(order.total)
                   )
                 : formatPrice(order.total)

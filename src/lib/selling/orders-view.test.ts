@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  buyerPaid,
   orderNumber,
   ordersCsv,
   ordersShown,
@@ -54,6 +55,7 @@ const STANDING: Record<string, string> = {
 const words = {
   standing: (standing: string) => STANDING[standing] ?? standing,
   money: (amount: number) => `$${(amount / 100).toFixed(2)}`,
+  paidOf: (paid: string, total: string) => `${paid} of ${total}`,
 };
 
 const query = (over: Record<string, unknown> = {}) => ({
@@ -170,6 +172,35 @@ test('the CSV has a row an order, with its lines, buyer and money', () => {
     lines[1],
     `${orders[2].id},2026-12-03T04:00:00.000Z,"Presets, Large × 2",Buyer 3,buyer3@example.com,Paid,USD,$3.00,$0.00,$2.88`
   );
+});
+
+test('an order shows, sorts, downloads and is found by what came in (#1482)', () => {
+  // A $9 service declined with only its deposit paid: $4.50 came in.
+  const declined = order(9, {
+    standing: 'refunded',
+    paid: 450,
+    refunded: 450,
+    refundable: 0,
+    inParts: true,
+    appFee: 18,
+    sellerAmount: 432,
+  });
+  assert.equal(buyerPaid(declined, words), '$4.50 of $9.00');
+  assert.equal(buyerPaid(order(5), words), '$5.00');
+  assert.match(ordersCsv([declined], words), /,\$4\.50,\$4\.50,\$4\.32/);
+  assert.deepEqual(
+    ids(
+      ordersShown(
+        [order(5), declined, order(4)],
+        query({ rest: { sort: 'amount' } }),
+        words
+      )
+    ),
+    ['4', '9', '5']
+  );
+  // Found by either figure the row shows.
+  for (const one of ['$4.50', '$9.00'])
+    assert.ok(orderTexts(declined, words).includes(one), one);
 });
 
 test('orders that ship filter by what is left to send, and the CSV leaves the address out (#401)', () => {

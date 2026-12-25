@@ -68,7 +68,24 @@ export const orderNumber = (id: string) => id.slice(-8).toUpperCase();
 export interface OrderWords {
   standing: (standing: OrderStanding) => string;
   money: (amount: number, currency: string) => string;
+  /** What came in of a price that hasn't been paid in full. */
+  paidOf: (paid: string, total: string) => string;
 }
+
+/**
+ * What the buyer paid, as Orders and Overview show it: "$45 of $90" for a
+ * deposit whose rest hasn't come in, or never will (#1482).
+ */
+export const buyerPaid = (
+  order: Pick<SaleDetail, 'paid' | 'total' | 'currency'>,
+  words: Pick<OrderWords, 'money' | 'paidOf'>
+) =>
+  order.paid < order.total
+    ? words.paidOf(
+        words.money(order.paid, order.currency),
+        words.money(order.total, order.currency)
+      )
+    : words.money(order.total, order.currency);
 
 /** Everything an order can be found by. */
 export function orderTexts(order: SaleDetail, words: OrderWords): string[] {
@@ -87,6 +104,7 @@ export function orderTexts(order: SaleDetail, words: OrderWords): string[] {
     order.buyer.email ?? '',
     words.standing(order.standing),
     words.money(order.total, order.currency),
+    words.money(order.paid, order.currency),
     words.money(order.sellerAmount, order.currency),
     order.currency,
     day,
@@ -114,7 +132,7 @@ const sortValue = (order: SaleDetail, key: OrderColumn) => {
     case 'email':
       return order.buyer.email;
     case 'amount':
-      return order.total;
+      return order.paid;
     case 'yours':
       return order.sellerAmount;
     case 'status':
@@ -195,7 +213,7 @@ export function ordersCsv(
       order.buyer.email ?? '',
       words.standing(order.standing),
       order.currency.toUpperCase(),
-      words.money(order.total, order.currency),
+      words.money(order.paid, order.currency),
       words.money(order.refunded, order.currency),
       words.money(order.sellerAmount, order.currency),
     ]),

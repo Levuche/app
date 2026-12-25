@@ -14,7 +14,7 @@ import { currentSessionId } from '@/lib/buildbase';
 import { readAllSales } from '@/lib/selling';
 import { sellingPaths } from '@/lib/selling/gates';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
-import { orderNumber } from '@/lib/selling/orders-view';
+import { buyerPaid, orderNumber } from '@/lib/selling/orders-view';
 import type { SaleDetail } from '@/lib/selling/sales';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
@@ -148,7 +148,7 @@ export default async function SellingOverview({ params }: Props) {
                       </span>
                     </TableCell>
                     <TableCell label={COLUMNS.amount} numeric>
-                      {ORDER_WORDS.money(order.total, order.currency)}
+                      {buyerPaid(order, ORDER_WORDS)}
                     </TableCell>
                     <TableCell label={COLUMNS.status}>
                       {ORDER_WORDS.standing(order.standing)}
