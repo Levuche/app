@@ -18,7 +18,6 @@ import {
   buyerAccountsSecret,
   buyerEmail,
   isUsed,
-  LINK_MINUTES,
   mayEmailLink,
   openAccess,
   sealAccess,
@@ -26,6 +25,7 @@ import {
   signOut,
   useLink as spendLink,
 } from '../../src/lib/selling/buyer-access.ts';
+import { buyerAccessEmail } from '../../src/lib/selling/buyer-access-email.ts';
 import {
   BOUGHT_PER_PAGE,
   boughtFrom,
@@ -38,7 +38,6 @@ import {
   programsOf,
 } from '../../src/lib/selling/owner-affiliates.ts';
 import { ownerAffiliatesOn } from '../../src/lib/selling/switches.ts';
-import { BUYER_ACCOUNT_WORDS } from '../../src/lib/selling-copy.ts';
 import { sendTransactionalEmail } from '../../src/lib/transactional-email.ts';
 import {
   type BuyEnv,
@@ -187,15 +186,11 @@ async function emailLink(asked: Asked, secret: string, seller: string) {
   const name = seller.replace(/\s+/g, ' ').trim().slice(0, 80);
   await sendTransactionalEmail(
     { serverUrl: key.server, token: key.token },
-    {
+    buyerAccessEmail({
       to: email,
-      subject: BUYER_ACCOUNT_WORDS.email.subject(name),
-      text: BUYER_ACCOUNT_WORDS.email.body(
-        name,
-        `${base}/${ACCESS_PATH}/${token}`,
-        LINK_MINUTES
-      ),
-    },
+      creator: name,
+      link: `${base}/${ACCESS_PATH}/${token}`,
+    }),
     `buyer-access-${crypto.randomUUID()}`,
     'buyer-access-mail-failed'
   );

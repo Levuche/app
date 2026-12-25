@@ -23,6 +23,27 @@ test('sending is off without an org API key shaped <orgId>:<secret>', () => {
   );
 });
 
+test('only a sign-in email says so to Buildbase', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const answer = (async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return new Response('{}', { status: 202 });
+  }) as unknown as typeof fetch;
+  const config = { serverUrl: 'https://api.example', token: 'org:secret' };
+  const email = { to: 'someone@example.com', subject: 'S', text: 'T' };
+  await sendTransactionalEmail(config, email, 'key-1', 'failed', answer);
+  await sendTransactionalEmail(
+    config,
+    { ...email, signIn: true },
+    'key-2',
+    'failed',
+    answer
+  );
+  assert.equal('category' in sent[0], false);
+  assert.equal(sent[1].category, 'auth');
+  assert.equal('signIn' in sent[1], false);
+});
+
 test('a refusal logs only the label and the status, never the address', async () => {
   const lines: unknown[][] = [];
   const quiet = console.error;
