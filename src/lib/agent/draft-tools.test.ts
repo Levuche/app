@@ -1405,6 +1405,34 @@ test('publish_site hands publishing to the creator and changes nothing', async (
   await fails(publishSite, { site_id: OTHERS }, 'not_found');
 });
 
+test('publish_site says which page a fix is on when the site has several (#1500)', async () => {
+  const { publishSite } = await import('./publish-tool.ts');
+  const { pageStore } = await import('../page-store.ts');
+  const site = await siteStore(db, { workspaceId: MINE }).current();
+  assert.ok(site);
+  type Fixes = { needs_fixing: { label: string; page?: string }[] };
+  const one = await call<Fixes>(publishSite, { site_id: MINE });
+  assert.ok(one.needs_fixing.every((fix) => fix.page === undefined));
+
+  const pages = pageStore(db, { workspaceId: MINE });
+  const shop = await pages.add(site.id, { title: 'Shop', path: 'shop-1500' }, [
+    { type: 'link-list', props: { links: [] } },
+  ]);
+  assert.ok(shop && typeof shop === 'object');
+  try {
+    const several = await call<Fixes>(publishSite, { site_id: MINE });
+    assert.deepEqual(
+      several.needs_fixing
+        .filter((fix) => fix.page === 'Shop')
+        .map((fix) => fix.label),
+      ['Links']
+    );
+    assert.ok(several.needs_fixing.every((fix) => fix.page));
+  } finally {
+    assert.ok(await pages.setRemoved(shop.id, true));
+  }
+});
+
 /** Runs `body` with this deploy built for selling and MINE in the pilot. */
 async function inPilot(body: () => Promise<void>) {
   const site = await siteStore(db, { workspaceId: MINE }).current();

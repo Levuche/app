@@ -10,6 +10,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { AskedAnswer } from './service-buy.ts';
 import {
+  ANSWERS_KEPT_DAYS,
   type DeliveredFile,
   DUE_MAIL_MS,
   dueAt,
@@ -46,8 +47,6 @@ export interface NightOrder {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** How long after delivery or a refund the answers are kept (S4). */
-export const ANSWERS_KEPT_DAYS = 180;
 /**
  * How long after delivery the buyer's order token is kept for emails; after
  * a refund, only as long as its email is tried.

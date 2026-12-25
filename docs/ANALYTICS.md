@@ -361,6 +361,9 @@ links have) are a later option.
   for a missed day while AE still has it. Kept 25 months (D4), deleted
   with the site when `purgeOldSites` purges it.
 
+- **Adding up** (#1503): D1 sums the range itself and answers with the day
+  totals and the top 100 values of each list, the rest as `(other)`, so a
+  busy site's year (over 100,000 rows) never comes into the Worker.
 - **Which reads which:** last 7/30/90 days → AE (fresh to the minute);
   12 months and the staff view → D1 rollups plus today from AE.
 - **Times** (#689): the last 7, 30 and 90 days are days in the creator's own
@@ -386,7 +389,9 @@ summary on Home.
   Referring sites, then Campaigns (source / medium / campaign).
 - **What they press:** links ranked by clicks: label, section, where it
   goes, clicks, share. Short links in the same list, marked, with their
-  own sources (this makes "clicks by source" true).
+  own sources (this makes "clicks by source" true). On a site with several
+  pages each link says its page (#1502); the footer's links, on every page,
+  are one row. Ten rows show, the rest open under "Show all".
 - **Pages:** views per page (home, /shop, policies).
 - **Where and on what:** countries, devices.
 - **Your own visits:** shown apart, not in the totals.
