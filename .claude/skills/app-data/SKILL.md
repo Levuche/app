@@ -709,6 +709,14 @@ table that grows with orders goes on that list. Tests: wrap the D1 with
 Previews share the dev database, so a PR's new column isn't there until
 merge.
 
+## Scripts on a database
+
+Copies, fills and counts run only from the workflow "Run a data script",
+never from a computer: a dry run unless `--write` is given, counts only in
+the private report. Build one on `dataScript` (`scripts/data-script.mjs`) and
+add its name to the workflow's list (docs/DATABASE.md, Scripts on a
+database).
+
 ## Restoring
 
 D1 Time Travel (30 days): `npx wrangler d1 time-travel info|restore
@@ -719,8 +727,12 @@ owner's call.
 Nightly copies beyond 30 days (#560): the Database backup workflow puts a
 checked, gzipped export of production and dev in the private bucket named
 by `BACKUP_BUCKET`; `backupProblems` (`src/lib/backup-check.ts`) refuses an
-export missing `sites`, `pages` or `blocks`, or one where a table of 10 or
-more rows lost over half since the night before. Restore into a new empty
+export missing one of `NEEDED_TABLES`, with no sites, or one where a table
+of 10 or more rows lost over half since the night before. A failure is red
+and opens an issue. A new table we can't lose joins `NEEDED_TABLES` after its
+migration ran on production; a dropped one joins `GONE_TABLES`. That log is
+public: a script there runs Wrangler through `scripts/quiet-wrangler.mjs`,
+and counts go only in the bucket. Restore into a new empty
 database, never over the live one (docs/DATABASE.md, Backups). Pictures in
 R2 have no copy yet.
 

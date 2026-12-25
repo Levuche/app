@@ -44,8 +44,9 @@ has no page cap of its own.
 
 A handle is 3 to 30 lowercase letters and numbers with single hyphens
 between them. Levuche's own words, words a visitor could take for an
-official page, and well-known brands are kept back (`RESERVED_HANDLES` in
-`src/lib/handle.ts`); the team can keep more back as `reserved` rows in the
+official page, the names of its buying and selling pages, and well-known
+brands are kept back (`RESERVED_HANDLES` in `src/lib/handle.ts`); whoever
+has one already keeps it. The team can keep more back as `reserved` rows in the
 `handles` table. A handle is unique across every site, and stays held for a
 while after its site is deleted (a `held` row), so old links never land on
 someone else.

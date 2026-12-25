@@ -137,7 +137,7 @@ export function FansTable({
     </Button>
   );
 
-  const columns = 4 + (manyPrograms ? 1 : 0) + (canManage ? 1 : 0);
+  const columns = 5 + (manyPrograms ? 1 : 0) + (canManage ? 1 : 0);
   return (
     <section
       className="flex min-w-0 flex-col gap-3"
@@ -185,6 +185,7 @@ export function FansTable({
               ) : null}
               <TableHead>{WORDS.columns.status}</TableHead>
               <TableHead>{WORDS.columns.joined}</TableHead>
+              <TableHead>{WORDS.columns.payPal}</TableHead>
               <TableHead numeric>{WORDS.columns.earned}</TableHead>
               {canManage ? (
                 <TableHead>{WORDS.columns.actions}</TableHead>
@@ -243,6 +244,14 @@ export function FansTable({
                       {fan.joinedAt ? (
                         <LocalTime iso={fan.joinedAt} style="date" />
                       ) : null}
+                    </TableCell>
+                    <TableCell label={WORDS.columns.payPal}>
+                      <span
+                        className={fan.payPal ? undefined : 'text-lv-text-2'}
+                        data-fan-paypal={fan.payPal ? 'added' : 'none'}
+                      >
+                        {fan.payPal ? WORDS.payPal.added : WORDS.payPal.none}
+                      </span>
                     </TableCell>
                     <TableCell label={WORDS.columns.earned} numeric>
                       {moneyWords(fan.totals, earnedOf) || (

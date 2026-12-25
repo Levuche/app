@@ -59,6 +59,26 @@ test("Levuche's own words and well-known brands are kept back", () => {
     assert.equal(isHandle(handle), true, `${handle} is a handle at all`);
 });
 
+test("the names of Levuche's buying and selling pages are kept back", () => {
+  const kept = `access affiliate affiliate-program affiliates app-dev bank booking
+    bookings buy buyer buyer-dev buyers cancel claim claims closed
+    course courses customer customers dispute disputes domains download
+    downloads earnings fan fans fonts gift gifts inbox library
+    marketplace member members membership memberships message messages
+    partner partners payout payouts policies purchase purchases receipt
+    receipts refund refunds request requests return returns seller
+    sellers selling sites-dev stop-emails subscription subscriptions tax
+    taxes ticket tickets unsubscribe wallet`;
+  for (const handle of kept.split(/\s+/))
+    assert.match(handleProblem(handle) ?? '', /kept for Levuche\.$/, handle);
+  // Too short to be a handle at all.
+  for (const handle of ['me', 'my'])
+    assert.match(handleProblem(handle) ?? '', /3 to 30/, handle);
+  // A name with one of them in it is anyone's.
+  for (const handle of ['fan-club', 'gifts-by-sam'])
+    assert.equal(handleProblem(handle), null, handle);
+});
+
 test('suggestions are valid, unreserved and different', () => {
   const names = handleSuggestions('sam');
   assert.ok(names.length >= 4);

@@ -251,6 +251,21 @@ export function policyStore(
       );
     },
 
+    /** Every address a policy has had, which stay its own to keep. */
+    async ownSlugs(siteId: string, policyId: string) {
+      const { results } = await db
+        .prepare(
+          `SELECT DISTINCT v.slug FROM policy_versions v
+           JOIN policies p ON p.id = v.policy_id
+           JOIN sites s ON s.id = p.site_id
+           WHERE s.workspace_id = ?1 AND s.id = ?2 AND p.id = ?3
+           AND p.removed_at IS NULL`
+        )
+        .bind(workspaceId, siteId, policyId)
+        .all<{ slug: string }>();
+      return new Set(results.map((row) => row.slug));
+    },
+
     /**
      * A new policy with `fields` (checked first) as its draft, at the end
      * of the list. 'full' at MAX_POLICIES, 'kind' when the page already has

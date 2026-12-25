@@ -1320,7 +1320,10 @@ things watch for that:
 - `locate` lowercases the path, so `/go/Spring` reaches `spring`. Short
   link names are lowercase for that reason, and `go` is in
   `RESERVED_POLICY_SLUGS`. Policy addresses have no slash, so they never
-  meet a `go/<name>` path.
+  meet a `go/<name>` path. A name added there later stops new pages and
+  policies only: a page's own address isn't checked again, and a policy
+  keeps every address it has had (`ownSlugs`, passed to
+  `checkPolicyFields`).
 - The sites Worker can't ask Buildbase about payment; it trusts `live`,
   which only a paid publish sets. A refund or dispute reaches it as
   `offline`, set by the app's billing webhook (#282, docs/SITES.md
