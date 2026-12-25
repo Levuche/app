@@ -95,6 +95,6 @@ test('every selling table of today is on the list', async () => {
     .filter((name) =>
       /^(buyer_(consents|email)|selling_events|tip_|service_|order_)/.test(name)
     );
-  assert.equal(today.length, 9);
+  assert.equal(today.length, 10);
   for (const name of today) assert.ok(SELLING_TABLES.includes(name), name);
 });

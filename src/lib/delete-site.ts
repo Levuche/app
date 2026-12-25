@@ -90,7 +90,8 @@ export async function purgeDeletedSites(
       gone('DELETE FROM order_answers WHERE site_id = ?1'),
       gone('DELETE FROM service_orders WHERE site_id = ?1'),
       // Emails to buyers (#279) and who asked them to stop go too; the
-      // yeses are buyer_consents, which are records and stay.
+      // yeses are buyer_consents, which are records and stay, as does
+      // where an order came from (order_origins): ids and hashes only.
       gone('DELETE FROM buyer_email_recipients WHERE site_id = ?1'),
       gone('DELETE FROM buyer_emails WHERE site_id = ?1'),
       gone('DELETE FROM buyer_email_stops WHERE site_id = ?1'),

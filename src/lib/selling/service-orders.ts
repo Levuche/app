@@ -24,7 +24,7 @@ const ORDER_ID = /^[a-f0-9]{24}$/;
 /** What the buy page keeps for an order it started. */
 export interface NewServiceOrder {
   siteId: string;
-  /** Whose order it is (sellerForRow). */
+  /** Whose order it is (sellerOf). */
   sellerId: string | null;
   orderId: string;
   blockId: string;
@@ -117,10 +117,11 @@ export function serviceOrderStore(selling: D1Database) {
       await selling.batch([
         selling
           .prepare(
-            `INSERT OR IGNORE INTO service_orders
+            `INSERT INTO service_orders
              (order_id, site_id, block_id, title, package, delivery_days,
               order_token, created_at${seller.column})
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8${seller.value})`
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8${seller.value})
+             ON CONFLICT (order_id) DO NOTHING`
           )
           .bind(
             order.orderId,
@@ -136,10 +137,11 @@ export function serviceOrderStore(selling: D1Database) {
         ...order.answers.map((one, position) =>
           selling
             .prepare(
-              `INSERT OR IGNORE INTO order_answers
+              `INSERT INTO order_answers
                (order_id, site_id, position, question_key, question, answer,
                 created_at${answers.column})
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7${answers.value})`
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7${answers.value})
+               ON CONFLICT (order_id, question_key) DO NOTHING`
             )
             .bind(
               order.orderId,

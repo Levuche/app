@@ -399,6 +399,10 @@ held by `form-action`.
   picked package on the server too, and its yes is a `card-on-file` row in
   `buyer_consents`. Never start a checkout that saves a card without it,
   and raise `CARD_WORDING_VERSION` when its words change.
+- Every order started on `/buy` gets an `order_origins` row in `keep()`
+  (`docs/SITES.md` "Where an order came from"). A new way out of the press
+  that has an order calls `keep()` first, and nothing in it but a service's
+  answers and card yes may stop the buyer.
 - Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
   `sites.selling_allowed`), then Buildbase's item (`items.get` with a
   session from `token.exchange` of the org key, kept until a minute before

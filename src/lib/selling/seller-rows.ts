@@ -13,20 +13,18 @@ const idOf = (value: unknown): string | null =>
     : null;
 
 /**
- * The seller for a new row of this site: the one the site keeps, else the
- * one Buildbase just `answered` with, which the site then keeps too. Null
- * while the tables have no place for it, and when nobody knows. Never
- * throws: the store refuses a row without a seller, and its caller already
- * says what a lost row means.
+ * Whose sale it is on this site: the seller the site keeps, else the one
+ * Buildbase just `answered` with, which the site then keeps too. Null when
+ * nobody knows. Never throws: the store refuses a row without a seller, and
+ * its caller already says what a lost row means.
  */
-export async function sellerForRow(
+export async function sellerOf(
   env: SellingEnv,
   siteId: string,
   answered?: unknown
 ): Promise<string | null> {
   const given = idOf(answered);
   try {
-    if (!(await hasSellerColumn(sellingDb(env)))) return null;
     const site = await env.DB.prepare(
       'SELECT seller_ref AS seller FROM sites WHERE id = ?1'
     )
@@ -41,4 +39,21 @@ export async function sellerForRow(
     );
     return given;
   }
+}
+
+/**
+ * The seller for a new row of this site (sellerOf). Null, with nothing
+ * asked or kept, while the tables have no place for it.
+ */
+export async function sellerForRow(
+  env: SellingEnv,
+  siteId: string,
+  answered?: unknown
+): Promise<string | null> {
+  try {
+    if (!(await hasSellerColumn(sellingDb(env)))) return null;
+  } catch {
+    // Its own read below says what is wrong.
+  }
+  return sellerOf(env, siteId, answered);
 }

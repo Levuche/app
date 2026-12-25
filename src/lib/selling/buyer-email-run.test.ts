@@ -446,6 +446,7 @@ test('the page’s yeses are its own seller-news ones', async () => {
     blockId: 'b1',
     itemId: id(9),
     wordingVersion: '1',
+    text: 'Yes, please.',
   };
   await recordBuyerConsent(
     { DB: db },

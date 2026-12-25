@@ -319,6 +319,7 @@ test('the database refuses any UPDATE or DELETE of a record', async () => {
       itemId: card.itemId,
       kind: 'digital-content-waiver',
       wordingVersion: '1',
+      text: 'Yes, please.',
     }
   );
   for (const table of ['consents', 'sale_confirmations', 'buyer_consents']) {
@@ -369,6 +370,7 @@ test('a buyer consent keeps no buyer details, once per order', async () => {
     itemId: card.itemId,
     kind: 'digital-content-waiver' as const,
     wordingVersion: '1',
+    text: 'Yes, please.',
   };
   assert.equal(await recordBuyerConsent({ DB: db }, given), true);
   assert.equal(await recordBuyerConsent({ DB: db }, given), false);

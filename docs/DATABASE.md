@@ -92,7 +92,8 @@ refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
 keeps its form answers when its owner chose a time (#663, applies at once),
 `0094_selling_groundwork.sql` for `site_sellers` and for
 `sites.first_order_at`, `close_reason` and `seller_country_asked` (selling,
-below),
+below), `0100_order_origins.sql` for `order_origins`, where each order came
+from (below; 0095 to 0099 are left for work already open),
 `0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
 agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
@@ -167,6 +168,7 @@ addresses a page holds and its reports:
 | `site_sellers`           | Buildbase seller: the site it sells or sold on, from when and until when (0094); never deleted                                                                                                                                                                                                                                           |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279; `card-on-file`, a yes to the card being charged the rest of a deposit, #348): order, section, wording version; once per order; no buyer details                                                                                  |
+| `order_origins`          | order started on /buy: the page, section and version it came from, its Put on sale press, the page's language, the seller, and the policies and "Buying from a creator" shown, by version and text hash (0100); no buyer details; insert-only                                                                                            |
 | `tip_messages`           | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
 | `buyer_emails`           | email a creator wrote to buyers (#279): subject, message, seller's name, product or all, where it stands, when it may start                                                                                                                                                                                                              |
 | `buyer_email_recipients` | copy of one: the order whose buyer said yes and when, where it stands, tries, and a one-way hash of page and address once sent; its id is the stop link's code; no address or name                                                                                                                                                       |
@@ -231,7 +233,7 @@ sites Worker reads one by name (`shortLinkFor`) and adds to its `clicks`
 
 Selling (#186, `src/lib/selling/`) keeps what a creator and a buyer
 agreed to, and nothing else. `consents`, `sale_confirmations`,
-`buyer_consents` and `selling_switches` are insert-only: triggers abort any
+`buyer_consents`, `order_origins` and `selling_switches` are insert-only: triggers abort any
 UPDATE or DELETE, and `siteStore(...).selling` has no method that changes
 or removes a row. Purging a deleted site keeps them (only its
 `version_sales` pins go with its versions). No row holds an IP address or a
@@ -324,8 +326,8 @@ Form entries get their own table in a later migration.
 ## Two groups of tables
 
 The tables that grow with orders (`SELLING_TABLES` in
-`src/lib/selling/db.ts`: `buyer_consents`, `selling_events`, `tip_messages`,
-`service_orders`, `order_answers`, `service_mails` and the `buyer_email*`
+`src/lib/selling/db.ts`: `order_origins`, `buyer_consents`, `selling_events`,
+`tip_messages`, `service_orders`, `order_answers`, `service_mails` and the `buyer_email*`
 ones today) may get a database of their own when this one grows large. So
 that the move is small, the two groups are kept apart from now on:
 
@@ -345,11 +347,18 @@ that the move is small, the two groups are kept apart from now on:
   six tables of `SELLER_ROWS`; the code works before and after it. The
   stores add the column's part with `sellerPart`, which asks once whether it
   is there and refuses a row without a seller; the seller comes from
-  `sellerForRow` (`src/lib/selling/seller-rows.ts`): `sites.seller_ref`,
+  `sellerOf` (`src/lib/selling/seller-rows.ts`; `sellerForRow` asks only
+  once the column is there): `sites.seller_ref`,
   else the one Buildbase's checkout answered, which the site then keeps. The
   sites Worker's 03:00 run fills rows written without one
   (`sites/src/fill-seller-ids.ts`) for a site that only ever had one seller,
-  and logs the ids of the others as `unsure`.
+  and logs the ids of the others as `unsure`. The same migration adds
+  `text_hash` to `buyer_consents`, the hash of the words ticked
+  (`src/lib/selling/consent-texts.ts`); a yes is kept without it until then.
+- `order_origins` is written by the buy page alone (`recordOrderOrigin`,
+  `src/lib/selling/order-origins.ts`), once Buildbase made the order. The
+  row can't be changed, so one that can't be whole isn't written: it's
+  logged and the sale goes on. Nothing reads it yet.
 
 In tests, `addSellerColumn` (`src/test/seller-column.ts`) puts that column
 there. `groupedD1` (`src/test/selling-groups.ts`) stands in for D1 and

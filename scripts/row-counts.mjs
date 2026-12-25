@@ -7,6 +7,7 @@ import { dataScript } from './data-script.mjs';
 
 /** Every table with rows of sales, orders or what buyers agreed to. */
 const COUNTED = [
+  'order_origins',
   'buyer_consents',
   'selling_events',
   'tip_messages',
