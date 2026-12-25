@@ -1,18 +1,24 @@
 name: Database backup
 
 # Every night, the D1 database of production and of dev is exported,
-# checked (tables there, no table that lost more than half its rows since
-# the night before) and put, gzipped, in the private R2 bucket named by the
-# BACKUP_BUCKET repository variable (#560, scripts/backup-database.mjs).
-# The bucket's lifecycle rule deletes old copies. Until the variable is
-# set, this says so and backs up nothing. A failed check fails the run,
-# which GitHub emails about. "Run workflow" backs up now. How to restore:
-# docs/DATABASE.md, Backups.
+# checked (the tables we can't lose are there, none lost more than half its
+# rows since the night before) and put, gzipped, in the private R2 bucket
+# named by the BACKUP_BUCKET repository variable (#560,
+# scripts/backup-database.mjs). The bucket's lifecycle rule deletes old
+# copies. Without the variable nothing is saved, so the run fails. On Sundays
+# the size of production's database is compared with two lines
+# (scripts/database-size.mjs).
+#
+# This log and the issues are public: they say saved, failed or which line
+# was passed, never a count or a size. Those are in the bucket. "Run
+# workflow" does all of it now. How to restore: docs/DATABASE.md, Backups.
 
 on:
   schedule:
     # 21:30 UTC, 03:00 in India, when the pages are quietest.
     - cron: '30 21 * * *'
+    # Sundays an hour later: only the size.
+    - cron: '30 22 * * 0'
   workflow_dispatch:
 
 permissions:
@@ -25,6 +31,7 @@ concurrency:
 jobs:
   backup:
     name: Back up ${{ matrix.target }}
+    if: ${{ github.event.schedule != '30 22 * * 0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -56,3 +63,68 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: node scripts/backup-database.mjs "$TARGET"
+
+  size:
+    name: Check the database's size
+    if: ${{ github.event.schedule != '30 21 * * *' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      passed: ${{ steps.size.outputs.passed }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Compare the size with the lines
+        id: size
+        run: node scripts/database-size.mjs
+
+  # GitHub mails a failed schedule only to whoever last changed its cron, so
+  # an issue tells everyone who watches this repository's issues.
+  report:
+    name: Open an issue when something is wrong
+    needs: [backup, size]
+    # Not failure(): a job that hit its time limit reads "cancelled".
+    if: >-
+      ${{ always() && (contains(needs.*.result, 'failure')
+      || contains(needs.*.result, 'cancelled') || needs.size.outputs.passed) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BACKUP: ${{ needs.backup.result }}
+          SIZE: ${{ needs.size.result }}
+          PASSED: ${{ needs.size.outputs.passed }}
+        run: |
+          # A public issue: that it failed and where, never a size or a count.
+          tell() {
+            export title="$1"
+            number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f labels=ops -f per_page=100 \
+              --jq '[.[] | select(.title == $ENV.title)][0].number // empty')
+            if [ -n "$number" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="Again: $2" > /dev/null
+            else
+              gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$2" -f 'labels[]=ops' > /dev/null
+            fi
+          }
+          case "$BACKUP" in failure | cancelled) tell 'Database backup failed' "$RUN" ;; esac
+          case "$SIZE" in failure | cancelled) tell 'Database size check failed' "$RUN" ;; esac
+          if [ -n "$PASSED" ]; then
+            tell 'The database passed a size line' "levuche-app is past $PASSED. What to do then: docs/DATABASE.md, Size. $RUN"
+          fi

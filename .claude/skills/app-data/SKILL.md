@@ -698,8 +698,12 @@ owner's call.
 Nightly copies beyond 30 days (#560): the Database backup workflow puts a
 checked, gzipped export of production and dev in the private bucket named
 by `BACKUP_BUCKET`; `backupProblems` (`src/lib/backup-check.ts`) refuses an
-export missing `sites`, `pages` or `blocks`, or one where a table of 10 or
-more rows lost over half since the night before. Restore into a new empty
+export missing one of `NEEDED_TABLES`, with no sites, or one where a table
+of 10 or more rows lost over half since the night before. A failure is red
+and opens an issue. A new table we can't lose joins `NEEDED_TABLES` after its
+migration ran on production; a dropped one joins `GONE_TABLES`. That log is
+public: a script there runs Wrangler through `scripts/quiet-wrangler.mjs`,
+and counts go only in the bucket. Restore into a new empty
 database, never over the live one (docs/DATABASE.md, Backups). Pictures in
 R2 have no copy yet.
 
