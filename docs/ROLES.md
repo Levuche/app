@@ -266,13 +266,18 @@ everyone who sees the list may export and delete it.
 
 - Check a **permission**, never a role name. The one exception is the owner
   (`isOwner`), because Buildbase locks every permission on for admins.
+- Orders, buyers and money (`seeSales`, `sell`) are for the owner and
+  admins. One rule in `holds` (`permissions.ts`) decides it for every
+  screen, server action, route and agent tool, and one test there walks
+  every role (#438).
 - `getSite(workspaceId)` (screens and server functions) and
   `siteAccess()` (AI agents) give `can(permission)`, `may(need)` and
   `isOwner`, asked of Buildbase once per request. Agent tools name the
   action: `actorSite(actor, db, id, { allow: 'publish' })`. Refusals and
   "who can" lines come from `WHO_CAN` in `permissions.ts`. A role Levuche
   doesn't know (a custom role made in the console) gets exactly its
-  permissions and shows its Buildbase name (`roleName`).
+  permissions, sales and money aside, and shows its Buildbase name
+  (`roleName`).
 - Your pages and AI agents list many pages, so `listSites()` doesn't ask
   Buildbase about the ones the person made: Buildbase's own list names who
   made each (`createdBy`), and that person is its owner
