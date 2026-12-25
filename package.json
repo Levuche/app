@@ -37,7 +37,7 @@
   "dependencies": {
     "@buildbase/sdk": "^1.21.0",
     "@levuche/kit": "github:Levuche/kit#v0.6.1",
-    "@levuche/ui": "github:Levuche/ui#12312a4757682923bec3dc28530155b0b44d3ca2",
+    "@levuche/ui": "github:Levuche/ui#v0.32.6",
     "@stripe/connect-js": "^3.5.1",
     "@tiptap/core": "3.35.3",
     "@tiptap/extension-bold": "3.35.3",

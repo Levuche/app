@@ -70,7 +70,8 @@ function draw(theme: Theme, sections: readonly Section[]): string {
  * ui 0.32.6 tells a list to fill its section, which it already did unless
  * the section's words are centred or at the end, where it shrank to a
  * sliver, and lets words too long for their card break or go below what
- * stands beside them (ROOM).
+ * stands beside them (ROOM). It also puts a name and its tick in a wrapper,
+ * so the tick stays after the name's last word (NAME_AND_TICK).
  */
 const SMALL_ICON =
   'width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
@@ -98,9 +99,12 @@ const ROOM: readonly (readonly [now: string, before: string])[] = [
   ['flex-[1_1_5rem]', 'flex-1'],
   ['max-w-full flex-none [overflow-wrap:anywhere]', 'flex-none'],
 ];
+const NAME_AND_TICK =
+  /<span data-name-tick=""(?: style="[^"]*")?><span>(<span data-part="name"[^>]*>[^<]*<\/span>)<\/span>(<span[^>]* data-tick=""[^>]*><svg[^>]*><path[^>]*><\/path><\/svg><\/span>)<\/span>/g;
 
 const sameDrawing = (html: string) =>
   ROOM.reduce((all, [now, before]) => all.replaceAll(now, before), html)
+    .replace(NAME_AND_TICK, '$1$2')
     .replaceAll(
       'var(--site-highlight-title,var(--site-highlight-color,currentColor))',
       'var(--site-highlight-color,currentColor)'
