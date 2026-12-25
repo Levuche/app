@@ -58,6 +58,92 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+// Buildbase's own mark, "Powered by BuildBase" (SDK 1.24.0), sits at the foot
+// of the Account dialog's menu: on its menu page on a phone. Buildbase shows
+// it unless the organization may hide it and has (Hide BuildBase badge in
+// its console), so nothing here turns it off, and the stand-in server, which
+// doesn't answer that question, gets the mark like any organization that
+// hasn't. The SDK draws it in a closed shadow root, where a locator can't
+// look, so this goes by three other things: the plain link the SDK keeps in
+// the page under the drawn one, which says where a click came from; the room
+// the mark takes; and the link's name as the browser reads it out.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`Buildbase's Account dialog carries its mark in ${scheme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page
+      .context()
+      .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
+    await page.goto('/new');
+    await (await accountButton(page)).click();
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByRole('heading', { name: 'Account' })
+    ).toBeVisible();
+
+    // Which app, which of its screens and which organization (e2e/e2e.env).
+    const link = dialog.locator('a[href*="utm_campaign=powered-by"]');
+    await expect(link).toHaveCount(1);
+    const said = new URL((await link.getAttribute('href'))!);
+    expect(said.origin).toBe('https://www.buildbase.app');
+    expect(Object.fromEntries(said.searchParams)).toMatchObject({
+      utm_source: 'localhost',
+      utm_medium: 'sdk-badge',
+      utm_campaign: 'powered-by',
+      utm_content: 'settings-profile',
+      utm_term: '000000000000000000000e2e',
+    });
+
+    // On a phone the dialog opens on the screen; the mark is on its menu.
+    const mark = link.locator('xpath=..');
+    if (!(await mark.isVisible())) {
+      await dialog
+        .getByRole('button', { name: 'Back', exact: true })
+        .first()
+        .click();
+    }
+    await expect(mark).toBeVisible();
+    const atTheFoot = async () => {
+      const box = (await mark.boundingBox())!;
+      const frame = (await dialog.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(40);
+      // Flush with the dialog's foot, give or take its border and padding.
+      expect(
+        Math.abs(box.y + box.height - (frame.y + frame.height))
+      ).toBeLessThanOrEqual(12);
+    };
+    await atTheFoot();
+
+    // What the browser reads out is the drawn mark, shadow root or not.
+    const chrome = await page.context().newCDPSession(page);
+    await expect
+      .poll(async () => {
+        const { nodes } = await chrome.send('Accessibility.getFullAXTree');
+        return nodes
+          .filter((node) => !node.ignored && node.role?.value === 'link')
+          .map((node) => String(node.name?.value ?? ''))
+          .filter((name) => name.includes('Powered by BuildBase'));
+      })
+      .toHaveLength(1);
+
+    // A stylesheet of ours can't take it away: Buildbase decides, not the app.
+    await page.addStyleTag({
+      content:
+        "[role='dialog'] a[href*='buildbase'], [role='dialog'] div:has(> a[href*='utm_campaign=powered-by']) { display: none !important; opacity: 0 !important; }",
+    });
+    await page.waitForTimeout(1500);
+    await expect(mark).toBeVisible();
+    await atTheFoot();
+
+    await testInfo.attach(`buildbase-mark-${scheme}`, {
+      body: await dialog.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+}
+
 // The members bar was read out as the raw message "{hasSeatPricing, select,
 // true {Seats} other {Members}}" (#1266).
 test('no name in the Members screen is a raw message', async ({ page }) => {

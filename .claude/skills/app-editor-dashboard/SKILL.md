@@ -363,6 +363,19 @@ text-small font-bold`; live `bg-lv-success-soft text-lv-success`, draft
   light and dark, and drop a rule Buildbase has fixed. The stand-in
   Buildbase answers few of those tabs ("Not in the test server"), so
   look on the dev app signed in, where the data is real.
+- **"Powered by BuildBase" is Buildbase's, not ours** (SDK 1.24.0, 25 Dec
+  2026): a small link at the foot of the Account dialog's menu (the menu
+  page on a phone) and under the plans in the plan picker. Buildbase shows
+  it unless **Hide BuildBase badge** is on in its console (Users >
+  Branding > Advanced) and the plan grants white-label; one switch covers
+  it and the sign-in page's badge, and it is off for Levuche in both
+  environments. No prop, `ui` key, message or rule in `globals.css` hides
+  it: the SDK puts it back, or pins a copy over the dialog's corner, so
+  don't try. It takes the `.saas-os-ui` theme's `--muted`, `--border`
+  and `--foreground`. Its link names the host, the open screen and the
+  organization in UTM fields. It is drawn in a closed shadow root, where
+  locators can't look: `e2e/sdk-theme.spec.ts` reads the plain link the
+  SDK keeps under it, its size, and the browser's accessibility tree.
 
 ## The Team places (staff only, in the app shell)
 
