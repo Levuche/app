@@ -398,6 +398,8 @@ test('the rest of a deposit is charged, or the buyer is asked to pay it', async 
   // A deposit has no receipt yet, so its buyer got their page's address.
   assert.equal(requested.subject, 'Sam has your request');
   assert.match(requested.text, new RegExp(`token=${TOKEN}`));
+  // Told again that the card they used is charged the rest.
+  assert.match(requested.text, /charged to the card you used, once/);
   assert.match(asked.text, /\$20/);
   assert.match(asked.text, /Nothing was charged/);
   assert.deepEqual(more, []);

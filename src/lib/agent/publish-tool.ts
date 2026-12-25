@@ -98,6 +98,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
       needs_fixing: fixes.map((fix) => ({
         section_id: fix.blockId,
         label: fix.label,
+        ...(fix.page ? { page: fix.page.title } : {}),
         problems: fix.problems,
       })),
       // Several pages are bought once before they go live (#1499).

@@ -393,6 +393,12 @@ held by `form-action`.
   with `renderBuy` drawing a button that does nothing. The stand-in's ids
   never reach the HTML (`pack-row.test.ts`). Never draw `pack-row` as a
   `FeaturedPack` again: the editor names them as two sections.
+- A deposit saves the card for a later charge, so the buyer agrees first
+  (#348, `docs/SITES.md` "What buyers are told about their card"): the box
+  is ui's required one (`CARD_FIELD`, posted as `euConsent`), asked of the
+  picked package on the server too, and its yes is a `card-on-file` row in
+  `buyer_consents`. Never start a checkout that saves a card without it,
+  and raise `CARD_WORDING_VERSION` when its words change.
 - Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
   `sites.selling_allowed`), then Buildbase's item (`items.get` with a
   session from `token.exchange` of the org key, kept until a minute before

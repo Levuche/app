@@ -12,6 +12,7 @@ import type {
   D1PreparedStatement,
 } from '@cloudflare/workers-types';
 import {
+  LEAD_PLATFORMS,
   allowedMoves,
   cleanDate,
   cleanText,
@@ -223,7 +224,8 @@ export interface FoundLead {
 /**
  * Finds leads by handles, links or names (A9). Each query that reads as an
  * account (a link, or a handle with its platform given) is matched exactly
- * after normalizing; anything else is matched against names and handles.
+ * after normalizing, and so is "@handle" on any platform. Only a name, or a
+ * handle nobody has just as typed, reads through the list (#1508).
  */
 export async function findLeads(
   db: D1Database,
@@ -233,21 +235,33 @@ export async function findLeads(
   const found = new Map<string, FoundLead>();
   const accounts: ParsedAccount[] = [];
   const words: string[] = [];
+  const handles: string[] = [];
   for (const raw of queries.slice(0, 20)) {
     const text = cleanText(raw)?.slice(0, 200);
     if (!text) continue;
     const parsed = parseAccount(text, platform ?? null);
     if (parsed.ok) accounts.push(parsed.account);
+    else if (/^@\S+$/.test(text)) handles.push(text.slice(1).toLowerCase());
     else words.push(text.replace(/^@/, '').toLowerCase());
   }
-  for (const match of await leadsWithAccounts(db, accounts))
-    found.set(match.leadId, {
-      id: match.leadId,
-      displayName: match.displayName,
-      status: match.status,
-      matched: `${match.platform}:${match.handle}`,
-      accounts: [],
-    });
+  const exact = async (some: { platform: LeadPlatform; handle: string }[]) => {
+    const matches = await leadsWithAccounts(db, some);
+    for (const match of matches)
+      found.set(match.leadId, {
+        id: match.leadId,
+        displayName: match.displayName,
+        status: match.status,
+        matched: `${match.platform}:${match.handle}`,
+        accounts: [],
+      });
+    return matches.length > 0;
+  };
+  await exact(accounts);
+  for (const handle of handles)
+    if (
+      !(await exact(LEAD_PLATFORMS.map((one) => ({ platform: one, handle }))))
+    )
+      words.push(handle);
   for (const word of words) {
     const like = `%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const { results } = await db

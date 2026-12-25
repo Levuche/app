@@ -12,6 +12,7 @@ import {
   DIMENSIONS,
   dimensionSql,
   isSiteId,
+  mergeFooterLinks,
   query,
   readRecent,
   shapeReport,
@@ -29,6 +30,8 @@ import {
 /** Values kept per site, day, kind and dimension; the rest are summed. */
 export const TOP_VALUES = 50;
 export const OTHER = '(other)';
+/** Values read back for each dimension over a range; the rest are summed. */
+export const TOP_READ = 100;
 /** How long daily totals are kept (D4). */
 export const KEEP_MONTHS = 25;
 
@@ -109,7 +112,9 @@ export async function rollupRows(
       bySite.set(siteId, list);
     }
     for (const [siteId, values] of bySite)
-      for (const { value, count } of topWithOther(values))
+      for (const { value, count } of topWithOther(
+        dim === 'link' ? mergeFooterLinks(values) : values
+      ))
         rows.push({ siteId, day, kind, dim, value, count });
   });
   return { ok: true, rows };
@@ -228,48 +233,63 @@ export async function readRollups(
   range: Range = 365
 ): Promise<StatsReport> {
   if (!isSiteId(siteId)) throw new Error('A site id is not an id');
-  const { results } = await db
-    .prepare(
-      `SELECT day, kind, dim, value, count FROM page_stats_daily
-       WHERE site_id = ?1 AND day >= ?2 AND day < ?3`
-    )
-    .bind(siteId, previousFrom, to)
-    .all<{
-      day: string;
-      kind: string;
-      dim: string;
-      value: string;
-      count: number;
-    }>();
-  const inRange = results.filter((r) => r.day >= from);
-  const totals = (rows: typeof results) =>
-    rows
-      .filter((r) => r.dim === 'total')
-      .map((r) => ({ day: r.day, kind: r.kind, n: r.count }));
+  // The database adds the days up (#1503): a busy site has over 100,000
+  // rows a year, and the app needs the sums alone.
+  const [days, before, lists] = await db.batch<{
+    day: string;
+    kind: string;
+    dim: Dimension;
+    value: string;
+    n: number;
+  }>([
+    db
+      .prepare(
+        `SELECT day, kind, count AS n FROM page_stats_daily
+         WHERE site_id = ?1 AND day >= ?2 AND day < ?3 AND dim = 'total'`
+      )
+      .bind(siteId, from, to),
+    db
+      .prepare(
+        `SELECT kind, dim, SUM(count) AS n FROM page_stats_daily
+         WHERE site_id = ?1 AND day >= ?2 AND day < ?3
+         AND (dim = 'total' OR (dim = 'channel' AND value = 'internal'))
+         GROUP BY kind, dim`
+      )
+      .bind(siteId, previousFrom, from),
+    db
+      .prepare(
+        `WITH sums AS (
+           SELECT dim, value, SUM(count) AS n FROM page_stats_daily
+           WHERE site_id = ?1 AND day >= ?2 AND day < ?3 AND dim != 'total'
+           GROUP BY dim, value
+         ), ranked AS (
+           SELECT dim, value, n, ROW_NUMBER() OVER (
+             PARTITION BY dim ORDER BY value = ?4, n DESC, value
+           ) AS place FROM sums
+         )
+         SELECT dim, IIF(place <= ?5, value, ?4) AS value, SUM(n) AS n
+         FROM ranked GROUP BY 1, 2`
+      )
+      .bind(siteId, from, to, OTHER, TOP_READ),
+  ]);
   const values: Partial<Record<Dimension, Count[]>> = {};
-  for (const dim of DIMENSION_NAMES) {
-    const sums = new Map<string, number>();
-    for (const r of inRange)
-      if (r.dim === dim) sums.set(r.value, (sums.get(r.value) ?? 0) + r.count);
-    values[dim] = [...sums].map(([value, count]) => ({ value, count }));
-  }
-  const self = values.channel?.find((one) => one.value === 'self')?.count ?? 0;
+  for (const { dim, value, n } of lists.results)
+    (values[dim] ??= []).push({ value, count: n });
   return shapeReport({
     range,
     from,
     to,
-    days: dayTotals(totals(inRange), from, to),
+    days: dayTotals(days.results, from, to),
+    // Only their sum is shown, so all of it stands on one day.
     previousDays: dayTotals(
-      totals(results.filter((r) => r.day < from)),
+      before.results
+        .filter((row) => row.dim === ('total' as string))
+        .map((row) => ({ ...row, day: previousFrom })),
       previousFrom,
       from
     ),
-    self,
-    innerBefore: results
-      .filter(
-        (r) => r.day < from && r.dim === 'channel' && r.value === 'internal'
-      )
-      .reduce((sum, r) => sum + r.count, 0),
+    self: values.channel?.find((one) => one.value === 'self')?.count ?? 0,
+    innerBefore: before.results.find((row) => row.dim === 'channel')?.n ?? 0,
     values,
     sampled: false,
   });

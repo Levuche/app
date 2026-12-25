@@ -144,7 +144,7 @@ test('the SQL: sample-weighted sums, a lower time bound, the site, never self in
       '2026-12-06',
       { bySite: true }
     ),
-    `SELECT index1 AS site, blob14 AS v0, blob15 AS v1, blob16 AS v2, blob17 AS v3, blob18 AS v4, SUM(_sample_interval) AS n FROM levuche_page_stats WHERE timestamp >= toDateTime('2026-12-05 00:00:00') AND timestamp < toDateTime('2026-12-06 00:00:00') AND blob1 = 'link' AND blob12 != 'self' GROUP BY site, v0, v1, v2, v3, v4 ORDER BY n DESC`
+    `SELECT index1 AS site, blob14 AS v0, blob15 AS v1, blob16 AS v2, blob17 AS v3, blob18 AS v4, blob2 AS v5, SUM(_sample_interval) AS n FROM levuche_page_stats WHERE timestamp >= toDateTime('2026-12-05 00:00:00') AND timestamp < toDateTime('2026-12-06 00:00:00') AND blob1 = 'link' AND blob12 != 'self' GROUP BY site, v0, v1, v2, v3, v4, v5 ORDER BY n DESC`
   );
   // Every query counts with SUM(_sample_interval), never COUNT().
   for (const sql of [
@@ -341,6 +341,7 @@ test('a site’s last 7 days: totals, change, sources, links and short links', a
     targetHost: 'shop.example',
     targetPath: '/hat',
     label: 'Shop my hats',
+    page: '/',
     count: 2,
   });
   assert.deepEqual(r.shortLinks, [
@@ -359,13 +360,44 @@ test('a site’s last 7 days: totals, change, sources, links and short links', a
   const csv = reportCsv(r);
   assert.match(
     csv,
-    /^section,day or value,views,link clicks,short link clicks\n/
+    /^section,day or value,views,link clicks,short link clicks,page\n/
   );
   assert.match(csv, /\nday,2026-12-06,1,1,0\n/);
   assert.match(csv, /\nchannel,instagram,3,,\n/);
-  assert.match(csv, /\nlink,Shop my hats \(shop\.example\/hat\),,2,\n/);
+  assert.match(csv, /\nlink,Shop my hats \(shop\.example\/hat\),,2,,\/\n/);
   assert.match(csv, /\nshort link,spring,,,2\n/);
   assert.match(csv, /\nyour own visits,,1,,\n/);
+});
+
+test('a link says which page it is on, and the footer’s are one link on every page (#1502)', async () => {
+  const link = { kind: 'link', host: 'shop.example', target: '/hat' } as const;
+  const shop = { ...link, block: 'link-list', label: 'Shop' };
+  const footer = {
+    ...link,
+    block: 'footer',
+    key: 'footer.link.0',
+    label: 'Shop',
+  };
+  const points = [
+    point('2026-12-06', { ...shop, key: 'home.0', path: '/' }),
+    point('2026-12-06', { ...shop, key: 'tour.0', path: '/tour' }),
+    point('2026-12-05', { ...shop, key: 'tour.0', path: '/tour' }),
+    // The page's address was /gigs until today.
+    point('2026-12-01', { ...shop, key: 'tour.0', path: '/gigs' }),
+    point('2026-12-06', { ...footer, path: '/' }),
+    point('2026-12-06', { ...footer, path: '/tour' }),
+  ];
+  const answer = await readRecent(config(points), SITE, 7, NOW);
+  assert.ok(answer.ok);
+  assert.deepEqual(
+    answer.report.links.map(({ key, page, count }) => ({ key, page, count })),
+    [
+      { key: 'tour.0', page: '/tour', count: 3 },
+      { key: 'footer.link.0', page: '', count: 2 },
+      { key: 'home.0', page: '/', count: 1 },
+    ]
+  );
+  assert.match(reportCsv(answer.report), /\nlink,Shop [^\n]+,,3,,\/tour\n/);
 });
 
 test('Home’s card asks for its totals and three lists, not the whole report', async () => {

@@ -282,6 +282,56 @@ test('a creator sees where visitors came from and what they pressed', async ({
   await expect(chart.locator('[data-bar]')).toHaveCount(30);
 });
 
+test('on a site with several pages, a pressed link says its page, and a long list folds (#1502)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'Two pages');
+  const site = siteIdOf(id);
+  const press = (at: number, path: string) =>
+    point(site, 'link', 0, {
+      url: `https://t.levuche.page${path}`,
+      link: {
+        key: `b${at}.0`,
+        blockType: 'link-list',
+        label: 'Shop',
+        href: 'https://shop.example/hat',
+      },
+    });
+  await loadStats(request, {
+    points: [
+      point(site, 'view', 0),
+      point(site, 'view', 0, { url: 'https://t.levuche.page/tour' }),
+      press(0, '/'),
+      press(0, '/'),
+      ...Array.from({ length: 12 }, (_, at) => press(at + 1, '/tour')),
+    ],
+  });
+  await page.goto(`/sites/${id}/stats?range=7`);
+  const links = list(page, 'links');
+  await expect(
+    links.locator('[data-link-row="b0.0"] [data-link-page]')
+  ).toHaveText('on Home');
+  await expect(
+    links.locator('[data-link-row="b1.0"] [data-link-page]')
+  ).toHaveText('on /tour');
+  // Ten rows, then the rest, under the same columns.
+  const rows = links.locator('[data-link-row]');
+  await expect(rows.filter({ visible: true })).toHaveCount(10);
+  await expectNoA11yViolations(page);
+  await links.getByText('Show all 13').click();
+  await expect(rows.filter({ visible: true })).toHaveCount(13);
+  const left = async (at: number) =>
+    (await rows.nth(at).locator('td').first().boundingBox())?.x;
+  expect(await left(12)).toBeCloseTo((await left(0)) ?? -1, 0);
+  await expectNoA11yViolations(page);
+  const csv = decodeURIComponent(
+    (await page.locator('[data-stats-csv]').getAttribute('href')) ?? ''
+  );
+  expect(csv).toContain(',/tour\n');
+});
+
 test('a new page says how to get visits; 12 months come from the daily totals', async ({
   page,
   request,

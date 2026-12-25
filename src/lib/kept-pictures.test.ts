@@ -22,6 +22,7 @@ const {
   keepOutsidePictures,
   MAX_NEW_COPIES,
   outsidePictures,
+  picturesLeftOut,
   unkeptPictures,
   withCopiesShown,
   withKeptPictures,
@@ -197,6 +198,52 @@ async function versionSnapshot(siteId: string, number: number) {
     .first<{ snapshot: string }>();
   return JSON.parse(row?.snapshot ?? '{}') as SiteSnapshot;
 }
+
+test('a version says which sections went live without a picture, with their page when there are several (#1500)', () => {
+  const header = (id: string, avatar: string) => ({
+    id,
+    type: 'creator-header',
+    props: { name: 'Maya', avatar },
+  });
+  const one = snapshotOf([header('a', PHOTO), header('b', COVER)]);
+  assert.deepEqual(
+    picturesLeftOut(withKeptPictures(one, { [COVER]: UPLOAD })),
+    [{ blockId: 'a', label: 'Profile' }]
+  );
+  const several = {
+    ...one,
+    theme: { background: { type: 'image', src: BACK } },
+    pages: [
+      {
+        ...one.pages[0],
+        id: 'p1',
+        title: 'Home',
+        blocks: [header('a', PHOTO)],
+      },
+      {
+        ...one.pages[0],
+        id: 'p2',
+        title: 'Shop',
+        blocks: [header('b', COVER)],
+      },
+    ],
+  } as SiteSnapshot;
+  assert.deepEqual(picturesLeftOut(withKeptPictures(several, {})), [
+    { blockId: 'a', label: 'Profile', page: { id: 'p1', title: 'Home' } },
+    { blockId: 'b', label: 'Profile', page: { id: 'p2', title: 'Shop' } },
+    { blockId: null, label: 'Background' },
+  ]);
+  assert.deepEqual(
+    picturesLeftOut(
+      withKeptPictures(several, {
+        [PHOTO]: UPLOAD,
+        [COVER]: UPLOAD,
+        [BACK]: UPLOAD,
+      })
+    ),
+    []
+  );
+});
 
 test('publishing shows a copy in the version, keeps the draft, and reuses the copy', async () => {
   const { store, site } = await siteWith('kept-one', PHOTO);
