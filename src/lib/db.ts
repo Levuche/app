@@ -1007,7 +1007,7 @@ export function siteStore(
       const row = await db
         .prepare(
           `SELECT 1 AS yes FROM sites WHERE workspace_id = ?1
-           AND purged_at IS NOT NULL
+           AND purged_at IS NOT NULL AND first_order_at IS NULL
            AND NOT EXISTS (
              SELECT 1 FROM sale_confirmations c
              JOIN sites s ON s.id = c.site_id WHERE s.workspace_id = ?1

@@ -56,8 +56,11 @@ workspace. An order or payout is matched by its seller's subject
 (`type: 'workspace'`), then by the seller id in `sites.seller_ref`, then by
 an item a Put on sale press named (`sale_confirmations.item_id`).
 `seller.status_changed` carries only `sellerId`, so it matches only through
-`seller_ref`, which today is kept only when the team pauses a page in the
-pilot (`src/lib/selling/pause-seller.ts`).
+the sellers kept in `site_sellers`, former ones included: Start selling
+keeps a page's seller once Buildbase has one, and so does the team's pause.
+
+`order.paid` also notes the page's first order (`sites.first_order_at`),
+before the event's own row, so a failed write is sent again.
 
 ## Home notices
 

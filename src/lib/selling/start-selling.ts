@@ -211,6 +211,8 @@ export interface StartSellingLoad {
   sources: StartSellingSources;
   /** Told when the terms' text changed under a known version. */
   onTermsChanged?: (terms: ShownTerms) => void | Promise<void>;
+  /** Told Buildbase's seller of this page, as soon as there is one. */
+  onSeller?: (sellerId: string) => void;
   now?: Date;
 }
 
@@ -245,6 +247,7 @@ export async function loadStartSelling(
       sources.termsVersions(),
       open ? sources.seller(workspaceId) : null,
     ]);
+    if (seller?.id) load.onSeller?.(seller.id);
     const accepted = consents.filter((one) => one.kind === 'seller-terms');
     const holder = Boolean(
       site.sellingHolder && load.members.has(site.sellingHolder)

@@ -90,6 +90,9 @@ refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
 [SITES.md](SITES.md#link-card-refresh)), and
 `0093_answers_keep_days.sql` for `sites.answers_keep_days`, how long a page
 keeps its form answers when its owner chose a time (#663, applies at once),
+`0094_selling_groundwork.sql` for `site_sellers` and for
+`sites.first_order_at`, `close_reason` and `seller_country_asked` (selling,
+below),
 `0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
 agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
@@ -161,6 +164,7 @@ addresses a page holds and its reports:
 | `agent_settings`         | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`               | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
 | `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080); insert-only                                      |
+| `site_sellers`           | Buildbase seller: the site it sells or sold on, from when and until when (0094); never deleted                                                                                                                                                                                                                                           |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279): order, section, wording version; once per order; no buyer details                                                                                                                                                               |
 | `tip_messages`           | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
@@ -199,7 +203,8 @@ handle, so the address is free. The `sites` row stays, emptied, with
 scheduled job: a site's overview calls it after answering, a few sites at a
 time. The Buildbase workspace is deleted when one of its admins next opens
 the app (`listSites`), since only their session can. A site with a product that
-was ever put on sale (a row in `sale_confirmations`) is never emptied, and
+was ever put on sale (a row in `sale_confirmations`), or with a first order
+(`first_order_at`), is never emptied, and
 its workspace is never deleted, because buyers keep what they paid for.
 
 Policies (#10, `src/lib/policies.ts`, `src/lib/policy-store.ts`) have
@@ -249,6 +254,14 @@ off when its row is missing). Selling sections show in the editor with the
 first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
+`setSeller` (`src/lib/selling/switches.ts`) writes `seller_ref`, who sells
+now, and `site_sellers`, who sold when, in one batch; Start selling calls it
+once Buildbase has a seller. `sites.first_order_at` is the day of the first
+order, paid or free: `noteFirstOrder` (`src/lib/selling/first-order.ts`)
+writes it once, on `order.paid` and on a free claim's answer, and it never
+moves. An order paid after the page was deleted brings the page back as
+offline, with `close_reason` `owner_deleted`. `seller_country_asked` has no
+writer yet.
 
 `tip_messages` (0056) is the one place selling keeps something a buyer
 wrote: the optional message a fan leaves with a tip on `/buy`, up to 300

@@ -314,6 +314,12 @@ test('a claim answers "Check your email", never the token, and sends no amount',
     const location = response.headers.get('Location') ?? '';
     assert.equal(location, `${at}?claimed=1`);
     assert.doesNotMatch(location, /tok-made-up|o1/);
+    // A free order is the site's first order too, though it goes by email.
+    const noted = await env.DB.prepare(
+      `SELECT first_order_at AS at FROM sites
+       WHERE id = (SELECT site_id FROM handles WHERE handle = 'claimmail')`
+    ).first<{ at: string | null }>();
+    assert.ok(noted?.at);
     const [started] = bb.checkouts();
     assert.ok(started);
     const sent = started.body as Record<string, unknown>;

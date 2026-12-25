@@ -40,6 +40,7 @@ import type { ShownPolicy } from '../../src/lib/policy-pins.ts';
 import type { SaleCard } from '../../src/lib/selling/current.ts';
 import { CALL_TYPE, type CallTimes } from '../../src/lib/selling/calls.ts';
 import { sellingDb } from '../../src/lib/selling/db.ts';
+import { noteFirstOrder } from '../../src/lib/selling/first-order.ts';
 import type { LiveItem } from '../../src/lib/selling/gates.ts';
 import {
   allowedCheckout,
@@ -1304,6 +1305,11 @@ async function answerBuy(
     typeof done.order?._id === 'string' &&
     typeof done.token === 'string'
   ) {
+    await noteFirstOrder(env.DB, siteId, new Date()).catch((error: unknown) =>
+      console.error(
+        `A page's first order was not noted (${error instanceof Error ? error.name : 'unknown'})`
+      )
+    );
     // The owner's choice (#343, OPEN 3.a): by email only, the receipt's
     // link is the one way to the order, and the token stays off screen.
     // Not a call's (#370): its time, and moving it, are on the order page.

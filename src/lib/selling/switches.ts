@@ -199,21 +199,65 @@ export async function siteSeller(db: D1Database, siteId: string) {
 }
 
 /**
+ * Makes a Buildbase seller the one who sells on this site now: its row in
+ * `site_sellers`, the end of another seller's, and `sites.seller_ref`, all
+ * in one batch, and the same when run again. False, with nothing changed,
+ * when that seller stands at another site: an error for staff.
+ */
+export async function setSeller(
+  db: D1Database,
+  siteId: string,
+  sellerId: string,
+  at = new Date()
+): Promise<boolean> {
+  const now = at.toISOString();
+  const [, , kept] = await db.batch([
+    db
+      .prepare(
+        `UPDATE site_sellers SET to_at = ?3
+         WHERE site_id = ?2 AND seller_id != ?1 AND to_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM site_sellers
+           WHERE seller_id = ?1 AND site_id != ?2)`
+      )
+      .bind(sellerId, siteId, now),
+    db
+      .prepare(
+        `INSERT INTO site_sellers (seller_id, site_id, from_at)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT (seller_id) DO UPDATE SET to_at = NULL
+         WHERE site_id = excluded.site_id`
+      )
+      .bind(sellerId, siteId, now),
+    db
+      .prepare(
+        `UPDATE sites SET seller_ref = ?1 WHERE id = ?2
+         AND EXISTS (SELECT 1 FROM site_sellers
+           WHERE seller_id = ?1 AND site_id = ?2 AND to_at IS NULL)`
+      )
+      .bind(sellerId, siteId),
+  ]);
+  if (kept.meta.changes > 0) return true;
+  console.error(
+    JSON.stringify({ message: 'A seller stands at another site', siteId })
+  );
+  return false;
+}
+
+/**
  * Keeps the seller Buildbase has for the page's workspace (#771), once:
  * a ref already kept is never replaced here. True when it was written.
  */
 export async function keepSellerRef(
   db: D1Database,
   siteId: string,
-  sellerRef: string
+  sellerRef: string,
+  at = new Date()
 ) {
-  const result = await db
-    .prepare(
-      `UPDATE sites SET seller_ref = ?2 WHERE id = ?1 AND seller_ref IS NULL`
-    )
-    .bind(siteId, sellerRef)
-    .run();
-  return (result.meta.changes ?? 0) > 0;
+  const site = await db
+    .prepare('SELECT 1 AS yes FROM sites WHERE id = ?1 AND seller_ref IS NULL')
+    .bind(siteId)
+    .first();
+  return site !== null && setSeller(db, siteId, sellerRef, at);
 }
 
 /** The site at a handle (its own, not a held one), for the staff screen. */
