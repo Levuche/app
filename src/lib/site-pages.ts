@@ -17,8 +17,16 @@ import type { StarterBlock } from './starter.ts';
 /** The most pages a site holds, Home counted. */
 export const MAX_PAGES = 10;
 
+/** Refusals the editor and the agents' tools both give. */
+export const PAGES_FULL = `A site holds up to ${MAX_PAGES} pages. Remove one to add another.`;
+export const PAGE_TAKEN = 'Another page or policy has this address.';
+export const PAGES_NOT_YET = 'More pages aren’t offered yet.';
+
 /** The longest name a page takes: it has to fit a menu. */
 export const MAX_PAGE_TITLE = 40;
+
+/** AgentChange's blockType when what's put in order is the site's pages. */
+export const ORDER_OF_PAGES = 'pages';
 
 /** The deploy's settings, as process.env or a Worker's env holds them. */
 export interface SitePagesEnv {
@@ -111,7 +119,7 @@ export function pagePathError(
     return 'Two letters are kept for languages. Use a longer address.';
   if (RESERVED_POLICY_SLUGS.has(path))
     return `${path} is kept for Levuche. Try another address.`;
-  if (taken.has(path)) return 'Another page or policy has this address.';
+  if (taken.has(path)) return PAGE_TAKEN;
   return null;
 }
 

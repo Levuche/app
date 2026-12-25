@@ -13,8 +13,10 @@ import { madeAnchor } from '@/lib/section-anchor';
 import { fromFirst } from '@/lib/site-action';
 import {
   isPageKind,
-  MAX_PAGES,
+  PAGE_TAKEN,
   pagePathError,
+  PAGES_FULL,
+  PAGES_NOT_YET,
   pageStart,
   pageTitle,
   pageTitleError,
@@ -36,9 +38,6 @@ import type { EditResult } from './actions';
 const EDIT = { workspace: fromFirst, refused: (error: string) => ({ error }) };
 
 const GONE = 'This page is no longer on your site. Reload to see your pages.';
-const FULL = `A site holds up to ${MAX_PAGES} pages. Remove one to add another.`;
-const TAKEN = 'Another page or policy has this address.';
-const NOT_YET = 'More pages aren’t offered yet.';
 
 const storeOf = async (site: { workspaceId: string }) =>
   pageStore(await database(), { workspaceId: site.workspaceId });
@@ -48,8 +47,8 @@ const added = (
   saved: PartSaved<{ id: string } | 'full' | 'taken'>
 ): EditResult<string> => {
   if (!saved.ok) return { error: saved.changed ?? GONE };
-  if (saved.value === 'full') return { error: FULL };
-  if (saved.value === 'taken') return { error: TAKEN };
+  if (saved.value === 'full') return { error: PAGES_FULL };
+  if (saved.value === 'taken') return { error: PAGE_TAKEN };
   return { ok: saved.value.id };
 };
 
@@ -64,7 +63,7 @@ export const addPage = siteAction(
     name: string,
     address: string
   ): Promise<EditResult<string>> => {
-    if (!sitePagesOn(process.env)) return { error: NOT_YET };
+    if (!sitePagesOn(process.env)) return { error: PAGES_NOT_YET };
     if (!isPageKind(kind)) return { error: 'Pick what kind of page it is.' };
     const title = pageTitle(name);
     const store = await storeOf(access.site);
@@ -95,7 +94,7 @@ export const copyPage = siteAction(
     workspaceId: string,
     pageId: string
   ): Promise<EditResult<string>> => {
-    if (!sitePagesOn(process.env)) return { error: NOT_YET };
+    if (!sitePagesOn(process.env)) return { error: PAGES_NOT_YET };
     const store = await storeOf(access.site);
     return added(
       await savePart(access, PART.pages(), (note) => store.copy(pageId, note()))
@@ -142,7 +141,7 @@ export const savePageSettings = siteAction(
       )
     );
     if (!saved.ok) return { error: saved.changed ?? GONE };
-    if (saved.value === 'taken') return { error: TAKEN };
+    if (saved.value === 'taken') return { error: PAGE_TAKEN };
     return { ok: { title, path } };
   }
 );
@@ -184,7 +183,7 @@ export const setPageRemoved = siteAction(
       store.setRemoved(pageId, Boolean(removed), note())
     );
     if (!saved.ok) return { error: saved.changed ?? GONE };
-    return saved.value === 'full' ? { error: FULL } : { ok: true };
+    return saved.value === 'full' ? { error: PAGES_FULL } : { ok: true };
   }
 );
 

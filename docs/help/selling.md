@@ -16,9 +16,12 @@ selling is under **Selling** in your page's menu.
 3. **Set up payments with Stripe.** Stripe checks who you are and where
    to send your money. It takes about 5 to 10 minutes, and you can leave
    and come back.
-4. **Add your Terms, Refund and Privacy policies.** Buyers read these
+4. **Add your contact email.** Buyers write to it about an order or a
+   refund. They see it at checkout and on their order page. You can change
+   it later under **Seller details**.
+5. **Add your Terms, Refund and Privacy policies.** Buyers read these
    before they pay. See [Policies](policies.md).
-5. **Add your first product.** The step is done once a product is on
+6. **Add your first product.** The step is done once a product is on
    sale. A draft doesn't count yet.
 
 Only the page's owner can agree to the Seller terms and set up payments.
