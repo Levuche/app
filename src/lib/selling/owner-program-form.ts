@@ -13,7 +13,7 @@
  * docs/SITES.md).
  */
 import { formatPrice } from '../billing.ts';
-import { isProgramId } from './owner-affiliates.ts';
+import { isProgramId, payPalAdded } from './owner-affiliates.ts';
 
 export const LIMITS = {
   minPercentBps: 100,
@@ -173,6 +173,8 @@ export interface FanInTable {
   code: string;
   status: FanStatus;
   joinedAt: string;
+  /** Whether they added a PayPal address. */
+  payPal: boolean;
   totals: MoneyTotals[];
 }
 
@@ -223,6 +225,7 @@ export function fansFrom(
           code: text(affiliate.code),
           status: affiliate.status as FanStatus,
           joinedAt: text(affiliate.joinedAt),
+          payPal: payPalAdded(affiliate.payoutDestination),
           totals: totalsFrom(affiliate.totals),
         },
       ];
