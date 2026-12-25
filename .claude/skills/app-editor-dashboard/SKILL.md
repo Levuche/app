@@ -481,6 +481,8 @@ and an order's sheet have Help beside Close (`help` on `Sheet` and
 `GuideLink` inside any open `<dialog>` opens the panel with `showModal()`
 over that dialog (`data-over-sheet`), at every width: the sheet is modal, or
 has made the page around it inert, and only a modal dialog is live there.
+In e2e, press things in it with `page.mouse` there: Playwright's `click()`
+refuses anything inside `[inert]`, and doesn't know a modal dialog stays live.
 Escape closes the guide alone, and a guide's link to a screen opens a new
 tab, since the sheet may hold unsaved words. Tax at
 checkout opens `selling-tax`. The guide says only what the app's own words
