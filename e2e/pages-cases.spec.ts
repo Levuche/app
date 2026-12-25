@@ -471,7 +471,11 @@ test('a site holds ten pages, however the last one gets there', async ({
   await page.keyboard.press('Escape');
   await addPage(page, 'About');
 
-  // Ten: nothing adds an eleventh.
+  // Ten: nothing adds an eleventh, and the open one is in sight however
+  // many come before it, also when its address is opened.
+  await expect(card(page, 'About')).toBeInViewport({ ratio: 0.9 });
+  await page.reload();
+  await expect(card(page, 'About')).toBeInViewport({ ratio: 0.9 });
   await expect(strip(page)).toContainText('10 of 10 pages');
   await expect(
     strip(page).getByRole('button', { name: 'Add a page' })
@@ -493,6 +497,7 @@ test('a site holds ten pages, however the last one gets there', async ({
     'aria-current',
     'page'
   );
+  await expect(card(page, 'Page 2 copy')).toBeInViewport({ ratio: 0.9 });
   await expect(strip(page)).toContainText('10 of 10 pages');
   await expect(
     page.getByRole('button', { name: 'Put back About' })
