@@ -158,7 +158,9 @@ export async function removePurgedWorkspace(
     await remove(workspaceId);
     return true;
   } catch (error) {
-    console.error(
+    // A warning: any member who isn't an admin gets this on every visit, and
+    // an error would send the team mail each time.
+    console.warn(
       JSON.stringify({
         message: 'Could not delete the workspace of a removed site',
         workspaceId,
