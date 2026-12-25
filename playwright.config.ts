@@ -134,8 +134,10 @@ export default defineConfig({
         },
         {
           // The app's D1 waits while the Worker below or a test writes to
-          // the file they share (e2e/patient-d1.mjs).
-          command: `CI=1 npx wrangler d1 migrations apply DB --local && set -a && . ./e2e/e2e.env && set +a && node --import ./e2e/app-patient-d1.mjs node_modules/next/dist/bin/next start -p ${port}`,
+          // the file they share (e2e/patient-d1.mjs), and the made-up sites
+          // live sections are read from are answered in it
+          // (e2e/app-stand-in-web.mjs).
+          command: `CI=1 npx wrangler d1 migrations apply DB --local && set -a && . ./e2e/e2e.env && set +a && node --import ./e2e/app-patient-d1.mjs --import ./e2e/app-stand-in-web.mjs node_modules/next/dist/bin/next start -p ${port}`,
           url: `http://localhost:${port}/api/health`,
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,
