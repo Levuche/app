@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { newCreator, setRole, signInAs, teamPage } from './live-page';
+import { APP, newCreator, setRole, signInAs, teamPage } from './live-page';
 
 // Every role on one page (#441), against the stand-in Buildbase server
 // (e2e/mock-buildbase.mjs): what each sees on Settings, and what the server
@@ -150,6 +150,15 @@ test('each role sees and may do what the matrix says, on one page', async ({
         const answer = await page.goto(`/sites/${id}/buyers/any`);
         expect(answer?.status(), role).toBe(404);
       }
+
+      // Orders and their CSV are for the owner and admins (#438); anyone
+      // else lands on Start selling, which says who to ask.
+      await page.goto(`/sites/${id}/selling/orders`);
+      await expect(page, role).toHaveURL(
+        want.sell ? /\/selling\/orders$/ : /\/selling\/setup$/
+      );
+      const csv = await page.request.get(`${APP}/api/sites/${id}/orders`);
+      expect(csv.status() === 403, `${role}: the orders CSV`).toBe(!want.sell);
 
       // The server asks again, whatever the screen showed.
       const sale = await putOnSale(page, id);
