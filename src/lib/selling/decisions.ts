@@ -248,6 +248,12 @@ export const BUYING_TERMS_VERSIONS: readonly {
     textHash:
       '1eb8608fefb0362b1800d4a38be8e76aefe37e91f3f4dc059f851bc4fd4efb8b',
   },
+  {
+    version: '1.3',
+    effectiveAt: '2027-01-28T00:00:00.000Z',
+    textHash:
+      'a38660eb67da421a2fb2fb883045743bd9129fc619e9df4c22fc08e85d1548a2',
+  },
 ];
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;

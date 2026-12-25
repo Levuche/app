@@ -413,7 +413,8 @@ test('a buyer’s pages asked for at the creator’s domain go on to levuche.pag
         assert.equal(response.status, 302, what);
         assert.equal(
           response.headers.get('Location'),
-          `${page.ours}${path}?${query}&tz=Asia%2FKolkata`,
+          // A file is handed out from the order page alone, so its link opens that.
+          `${page.ours}${/^\/order\/(file|invoice|work)$/.test(path) ? '/order' : path}?${query}&tz=Asia%2FKolkata`,
           what
         );
         assert.equal(response.headers.get('Cache-Control'), 'no-store', what);
