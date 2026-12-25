@@ -18,6 +18,7 @@ import type {
   ServiceSummary,
   ServiceValues,
 } from '@/lib/selling/service-buy';
+import { ANSWERS_KEPT_DAYS } from '@/lib/selling/service-progress';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
 import { type CallView, timesHref } from '@/lib/selling/times';
@@ -294,8 +295,20 @@ export function BuyView({
                 ...(tip && invalid?.message
                   ? { answers: { message: true } }
                   : {}),
-                ...(service ? invalid?.service : {}),
+                ...(service
+                  ? {
+                      variant: invalid?.service?.variant,
+                      answers: invalid?.service?.answers,
+                      euConsent: invalid?.service?.card,
+                    }
+                  : {}),
               }}
+              // ui's required box, for the card (CARD_FIELD).
+              euConsent={
+                service?.card
+                  ? BUYER_SELLING_WORDS.service.buy.card(seller, service.card)
+                  : undefined
+              }
               choices={service?.choices}
               deposit={service?.deposit}
               questions={
@@ -337,6 +350,19 @@ export function BuyView({
                       {BUYER_SELLING_WORDS.service.buy.declined(seller)}
                     </span>
                   ) : null}
+                  {service?.questions.length ? (
+                    <span data-answers-kept="">
+                      {BUYER_SELLING_WORDS.service.buy.answers(
+                        seller,
+                        ANSWERS_KEPT_DAYS
+                      )}
+                    </span>
+                  ) : null}
+                  {claim ? null : (
+                    <span data-card-use="">
+                      {BUYER_SELLING_WORDS.checkout.card(seller)}
+                    </span>
+                  )}
                   {contact ? (
                     <CheckoutContact seller={seller} contact={contact} />
                   ) : null}

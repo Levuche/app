@@ -23,6 +23,29 @@ export const PACKAGE_FIELD = 'variant';
 /** A question's field, as ui posts it. */
 export const answerField = (key: string) => `q.${key}`;
 
+/**
+ * The box a buyer ticks before their card is kept and charged the rest of a
+ * deposit. Card rules want their yes first, with when and how much, and a
+ * record of it. It is ui's required box, which posts this name; nothing
+ * else uses that box, since buyers in the EU can't buy (buyer-countries.ts).
+ */
+export const CARD_FIELD = 'euConsent';
+/** The yes, as buyer_consents keeps it (BUYER_CONSENTS). */
+export const CARD_CONSENT = 'card-on-file' as const;
+/**
+ * The version of the box's words (BUYER_SELLING_WORDS.service.buy.card).
+ * Raise it when they change, so each yes names the words it was given to.
+ */
+export const CARD_WORDING_VERSION = '1';
+
+/** What the box says will be charged later. */
+export interface LaterCharge {
+  /** The amount, when there is one package; null when it's the one picked. */
+  later: string | null;
+  /** Some packages take the whole price now, so the box says "if". */
+  sometimes: boolean;
+}
+
 /** A buyer's answers by question key. */
 export type Answers = Record<string, string>;
 
@@ -52,6 +75,8 @@ export interface ServiceSummary {
     selected?: string;
   };
   deposit?: { now: string; later: string };
+  /** The buyer's card is charged again later: the box asks first. */
+  card?: LaterCharge;
   deliveryLine: string;
   questions: ServiceQuestion[];
   /** Spots left of the one package; the choices say their own. */
@@ -76,7 +101,17 @@ export function serviceSummary(
       ? count
       : null;
   };
+  const parts = terms.tiers.filter((tier) => payNow(tier).later > 0);
   const common = {
+    ...(parts.length
+      ? {
+          card: {
+            later:
+              terms.tiers.length === 1 ? money(payNow(parts[0]).later) : null,
+            sometimes: parts.length < terms.tiers.length,
+          },
+        }
+      : {}),
     deliveryLine: words.delivery(terms.days),
     questions: terms.questions,
   };
@@ -165,7 +200,13 @@ export function readServiceForm(
   form: FormData,
   terms: ServiceTerms
 ):
-  | { tier: ServiceTier; answers: AskedAnswer[]; values: ServiceValues }
+  | {
+      tier: ServiceTier;
+      answers: AskedAnswer[];
+      values: ServiceValues;
+      /** They agreed to their card being charged the rest later. */
+      card: boolean;
+    }
   | { invalid: ServiceInvalid; values: ServiceValues } {
   const picked = typed(form.get(PACKAGE_FIELD)).slice(0, 64);
   const tier = tierOf(terms, picked || null);
@@ -184,15 +225,19 @@ export function readServiceForm(
     else if (answer)
       answers.push({ key: question.key, question: question.label, answer });
   }
-  if (!tier || Object.keys(wrong).length)
+  // Asked only of the package picked: one paid whole keeps no card.
+  const card = Boolean(tier && payNow(tier).later > 0);
+  const noYes = card && form.get(CARD_FIELD) !== 'yes';
+  if (!tier || noYes || Object.keys(wrong).length)
     return {
       invalid: {
         ...(tier ? {} : { variant: true }),
+        ...(noYes ? { card: true } : {}),
         ...(Object.keys(wrong).length ? { answers: wrong } : {}),
       },
       values,
     };
-  return { tier, answers, values };
+  return { tier, answers, values, card };
 }
 
 export interface ServiceValues {
@@ -201,5 +246,7 @@ export interface ServiceValues {
 }
 export interface ServiceInvalid {
   variant?: boolean;
+  /** The box about their card wasn't ticked. */
+  card?: boolean;
   answers?: Record<string, boolean>;
 }

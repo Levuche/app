@@ -106,12 +106,14 @@ export const FREE_CLAIM_DELIVERY: FreeClaimDelivery = 'email';
 
 /**
  * What a buyer agrees to on /buy (buyer_consents.kind), by its wording
- * version: the EU digital-content waiver, and emails from the seller
- * (#279, buyer-news.ts).
+ * version: the EU digital-content waiver, emails from the seller (#279,
+ * buyer-news.ts), and their card kept for the rest of a deposit (#348,
+ * service-buy.ts).
  */
 export const BUYER_CONSENTS = [
   'digital-content-waiver',
   'seller-news',
+  'card-on-file',
 ] as const;
 
 export type BuyerConsentKind = (typeof BUYER_CONSENTS)[number];
