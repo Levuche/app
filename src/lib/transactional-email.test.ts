@@ -44,6 +44,28 @@ test('only a sign-in email says so to Buildbase', async () => {
   assert.equal('signIn' in sent[1], false);
 });
 
+test('an email from a seller carries their name and reply address', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const answer = (async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return new Response('{}', { status: 202 });
+  }) as unknown as typeof fetch;
+  const config = { serverUrl: 'https://api.example', token: 'org:secret' };
+  const email = { to: 'someone@example.com', subject: 'S', text: 'T' };
+  await sendTransactionalEmail(config, email, 'key-1', 'failed', answer);
+  await sendTransactionalEmail(
+    config,
+    { ...email, fromName: 'Asha via Levuche', replyTo: 'asha@example.com' },
+    'key-2',
+    'failed',
+    answer
+  );
+  // Left out, not empty: Levuche's own emails go as they always have.
+  assert.deepEqual(Object.keys(sent[0]), ['to', 'subject', 'text']);
+  assert.equal(sent[1].fromName, 'Asha via Levuche');
+  assert.equal(sent[1].replyTo, 'asha@example.com');
+});
+
 test('a refusal logs only the label and the status, never the address', async () => {
   const lines: unknown[][] = [];
   const quiet = console.error;

@@ -897,7 +897,7 @@ export const CREATOR_SELLING_WORDS = {
     subject: 'Subject',
     body: 'Message',
     bodyHint:
-      'Plain text. Web addresses become links. We add your contact details and a link to stop these emails.',
+      'Plain text. Web addresses become links. We add your contact details and a link to stop these emails. Replies go to your contact email.',
     test: 'Send me a test',
     testing: 'Sending…',
     tested: (email: string) => `Test sent to ${email}.`,
@@ -2250,7 +2250,10 @@ export const BUYER_SELLING_WORDS = {
     why: (seller: string) =>
       `You get this because you bought from ${seller} and said yes to their news.`,
     stop: 'Stop these emails',
-    write: (seller: string, email: string) => `Write to ${seller}: ${email}`,
+    write: (seller: string, email: string) =>
+      `Reply to this email to write to ${seller}, or use ${email}`,
+    /** The sender's name in the inbox. */
+    from: (seller: string) => `${seller} via Levuche`,
     sentWith: 'Sent with Levuche.',
     report: 'Report this email',
     page: {

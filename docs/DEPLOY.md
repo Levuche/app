@@ -530,7 +530,9 @@ Off until the owner turns it on, on dev first. How it works:
 1. In Buildbase's console, have a working sender on a verified domain, and
    give the API key's role **read** on `marketplace_orders` (it already
    creates `emails_api_sends`). Without the read, each run logs
-   `buyer-emails-ended orders-401` and nothing goes.
+   `buyer-emails-ended orders-401` and nothing goes. The server has to know
+   `fromName` and `replyTo` on `POST /api/v1/server/emails/send`: an older
+   one refuses the email with a 400.
 2. Set the plain variable `BUYER_EMAILS` to `on` on both Workers, the app
    and the sites one, in the dashboard. On the app alone creators could
    queue emails nobody sends; on the sites Worker alone buyers are asked and

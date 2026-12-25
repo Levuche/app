@@ -149,7 +149,7 @@ test('the day’s limit over every page is the deploy’s, 1,000 unless set', ()
 
 test('every copy says why it came, who sent it and how to stop it', () => {
   const code = newStopCode();
-  const { subject, text, html } = buyerEmailMessage({
+  const { subject, text, html, fromName, replyTo } = buyerEmailMessage({
     email: {
       subject: 'New wallpapers',
       body: 'Hello <b>you</b> & all.\nSee https://example.com/a?b=1&c=2.\n\nBye "now"',
@@ -161,6 +161,9 @@ test('every copy says why it came, who sent it and how to stop it', () => {
     code,
   });
   assert.equal(subject, 'New wallpapers');
+  // The buyer sees who wrote, and a reply reaches them, not Levuche.
+  assert.equal(fromName, 'Test {{seller}} <script> via Levuche');
+  assert.equal(replyTo, 'seller@example.com');
   for (const part of [text, html]) {
     assert.ok(part.includes(`https://app.example/stop-emails/${code}`));
     assert.ok(part.includes('https://app.example/report/test-page'));

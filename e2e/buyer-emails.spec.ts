@@ -15,7 +15,13 @@ test.skip(
 
 const ORG_KEY = '000000000000000000000e2e:e2e-not-a-key';
 
-type Sent = { to: { email: string }; subject: string; text: string };
+type Sent = {
+  to: { email: string };
+  subject: string;
+  text: string;
+  fromName?: string;
+  replyTo?: string;
+};
 
 test('a creator emails buyers who said yes, and one stops them', async ({
   page,
@@ -139,6 +145,9 @@ test('a creator emails buyers who said yes, and one stops them', async ({
   }).toPass();
   const copy = (await sent()).find((one) => one.to.email === yes);
   expect(copy?.text).toContain('Something new for you.');
+  // Under the seller's name, and a reply reaches the seller.
+  expect(copy?.fromName).toMatch(/\S via Levuche$/);
+  expect(copy?.replyTo).toBe('seller@example.com');
   expect((await sent()).some((one) => one.to.email === never)).toBe(false);
   await expect(async () => {
     await page.goto(emails);

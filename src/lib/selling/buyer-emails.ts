@@ -15,6 +15,7 @@
  */
 import type { SellerContact } from '../seller-contact.ts';
 import { BUYER_SELLING_WORDS } from '../selling-copy.ts';
+import type { TextEmail } from '../transactional-email.ts';
 import type { SaleDetail } from './sales.ts';
 
 const HOUR = 3_600_000;
@@ -213,8 +214,8 @@ const noTags = (text: string) =>
 /**
  * The email as a buyer gets it: the creator's words, then why it came, the
  * link that stops them, who sent it with their address, and how to report
- * it. Buildbase sends from Levuche's own sender with no reply address, so
- * the footer says where to write.
+ * it. It comes from Levuche's own sending address under the seller's name,
+ * and a reply goes straight to the seller's contact email.
  */
 export function buyerEmailMessage(given: {
   email: BuyerEmailDraft;
@@ -224,7 +225,9 @@ export function buyerEmailMessage(given: {
   appUrl: string;
   handle: string;
   code: string;
-}): { subject: string; text: string; html: string } {
+}): Required<
+  Pick<TextEmail, 'subject' | 'text' | 'html' | 'fromName' | 'replyTo'>
+> {
   const words = BUYER_SELLING_WORDS.newsEmail;
   const app = given.appUrl.replace(/\/+$/, '');
   const seller = noTags(given.seller);
@@ -252,5 +255,11 @@ export function buyerEmailMessage(given: {
   )}${small(
     `${escaped(words.sentWith)} ${link(report, words.report)}`
   )}</div></div>`;
-  return { subject: noTags(given.email.subject), text, html };
+  return {
+    subject: noTags(given.email.subject),
+    text,
+    html,
+    fromName: words.from(given.seller.slice(0, 100)),
+    replyTo: given.contact.email,
+  };
 }
