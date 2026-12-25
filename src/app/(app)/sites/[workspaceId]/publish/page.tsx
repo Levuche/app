@@ -777,6 +777,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     : viewFramePath(workspaceId, 'live')
                 }
                 after={viewFramePath(workspaceId, 'draft')}
+                live={site.liveVersion}
+                draft={site.draftChangedAt}
                 beforeLabel={
                   site.status === 'offline'
                     ? `Ready, version ${site.liveVersion}`
