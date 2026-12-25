@@ -339,7 +339,8 @@ function statPoint(
     },
   });
   return {
-    timestamp: `${dayAgo(daysAgo)}T12:00:00.000Z`,
+    // This moment, that many days ago: that day in every time zone (#689).
+    timestamp: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
     index1: siteId,
     dataset: 'levuche_page_stats_e2e',
     sampleInterval: 1,
