@@ -1087,8 +1087,8 @@ export function designHighlightColor(design: PageDesign): string | null {
 /**
  * Why a colour for words set apart wouldn't read on the page (or, with
  * `look`, on a section's tone), in light or dark (for a page that follows
- * the device, either), or null when it does. It needs 3 to 1, as a title
- * does: small words draw a shade of it that reads (highlightShades, #731).
+ * the device, either), or null when it reads. It needs what a title needs, 3
+ * to 1: ui draws small words in the nearest shade that reads as text does.
  */
 export function highlightColorProblem(
   design: PageDesign,
