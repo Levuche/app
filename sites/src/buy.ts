@@ -40,6 +40,7 @@ import type { ShownPolicy } from '../../src/lib/policy-pins.ts';
 import type { SaleCard } from '../../src/lib/selling/current.ts';
 import { CALL_TYPE, type CallTimes } from '../../src/lib/selling/calls.ts';
 import { sellingDb } from '../../src/lib/selling/db.ts';
+import { noteFirstOrder } from '../../src/lib/selling/first-order.ts';
 import type { LiveItem } from '../../src/lib/selling/gates.ts';
 import {
   allowedCheckout,
@@ -74,6 +75,8 @@ import {
   termsOf,
 } from '../../src/lib/selling/price-terms.ts';
 import {
+  CARD_CONSENT,
+  CARD_WORDING_VERSION,
   readServiceForm,
   SERVICE_FORM_BYTES,
   type ServiceInvalid,
@@ -117,6 +120,7 @@ import {
   keptForm,
 } from '../../src/lib/selling/kept-form.ts';
 import { recordBuyerConsent } from '../../src/lib/selling/records.ts';
+import { sellerForRow } from '../../src/lib/selling/seller-rows.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import {
   cleanTipMessage,
@@ -1266,9 +1270,11 @@ async function answerBuy(
   // A free claim completes at once, with no payment page: on to the order.
   const done = body as {
     url?: unknown;
-    order?: { _id?: unknown };
+    order?: { _id?: unknown; seller?: { id?: unknown } | null };
     token?: unknown;
   };
+  const sellerId = () =>
+    sellerForRow(env, siteId, done.order?.seller?.id ?? read?.buy.sellerId);
   // The fan's message (#361) and the buyer's yes to emails (#279), kept
   // only once the order exists and the buyer is on their way to pay or to
   // their order. Neither ever stops the sale when it can't be kept: it's
@@ -1280,6 +1286,7 @@ async function answerBuy(
       await recordBuyerConsent(env, {
         orderId: done.order._id,
         siteId,
+        sellerId: await sellerId(),
         blockId,
         itemId: sale.itemId,
         kind: NEWS_CONSENT,
@@ -1291,7 +1298,7 @@ async function answerBuy(
       );
     if (!kept) return;
     await tipMessageStore(sellingDb(env))
-      .save(siteId, done.order._id, kept)
+      .save(siteId, done.order._id, kept, await sellerId())
       .catch((error: unknown) =>
         // The error's kind only: its text could carry what was bound.
         console.error(
@@ -1304,6 +1311,11 @@ async function answerBuy(
     typeof done.order?._id === 'string' &&
     typeof done.token === 'string'
   ) {
+    await noteFirstOrder(env.DB, siteId, new Date()).catch((error: unknown) =>
+      console.error(
+        `A page's first order was not noted (${error instanceof Error ? error.name : 'unknown'})`
+      )
+    );
     // The owner's choice (#343, OPEN 3.a): by email only, the receipt's
     // link is the one way to the order, and the token stays off screen.
     // Not a call's (#370): its time, and moving it, are on the order page.
@@ -1335,10 +1347,13 @@ async function answerBuy(
   // The buyer's answers (#395), before they go on to pay: with nowhere else
   // to keep them, an order whose answers were lost is one the creator
   // couldn't do. The checkout then ends unpaid, by itself.
+  // Their yes to the card being charged again is kept the same way: with no
+  // record of it, the rest couldn't rightly be charged.
   if (asked) {
     try {
       await serviceOrderStore(sellingDb(env)).start({
         siteId,
+        sellerId: await sellerId(),
         orderId: typeof done.order?._id === 'string' ? done.order._id : '',
         blockId,
         title: read!.buy.title || shows.title || pageName,
@@ -1347,10 +1362,20 @@ async function answerBuy(
         orderToken: typeof done.token === 'string' ? done.token : '',
         answers: asked.answers,
       });
+      if (asked.card)
+        await recordBuyerConsent(env, {
+          orderId: typeof done.order?._id === 'string' ? done.order._id : '',
+          siteId,
+          sellerId: await sellerId(),
+          blockId,
+          itemId: sale.itemId,
+          kind: CARD_CONSENT,
+          wordingVersion: CARD_WORDING_VERSION,
+        });
     } catch (error) {
       // The error's kind only: its text could carry what was bound.
       console.error(
-        `A service order's answers were not kept (${error instanceof Error ? error.name : 'unknown'})`
+        `A service order's answers or card consent were not kept (${error instanceof Error ? error.name : 'unknown'})`
       );
       return page('busy', read, 503, {
         values: { ...buyer.values, ...askedBack },

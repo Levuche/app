@@ -101,7 +101,11 @@ test("Buildbase's seller, fee and products are read as the creator, once each", 
     );
     if (url.endsWith('/selling'))
       return Response.json({
-        seller: { status: 'active', abilities: { canSell: true } },
+        seller: {
+          _id: 'seller-1',
+          status: 'active',
+          abilities: { canSell: true },
+        },
         selling: { feeRule: { percentBps: 400 } },
       });
     return Response.json({
@@ -117,6 +121,7 @@ test("Buildbase's seller, fee and products are read as the creator, once each", 
   assert.deepEqual(await read.seller('w1'), {
     canSell: true,
     payoutsPaused: false,
+    id: 'seller-1',
   });
   assert.equal((await read.feeRule('w1'))?.percentBps, 400);
   assert.equal(await read.products('w1'), 3);
@@ -362,12 +367,20 @@ test('Start selling reads the page, fails closed and tells staff of changed text
     { kind: 'seller-terms', version: 't-1', textHash: TERMS_HASH }
   );
   page.sellingHolder = 'u1';
+  const sellers: string[] = [];
   const agreed = await load({
     sources: sources({
-      seller: async () => ({ canSell: true, payoutsPaused: false }),
+      seller: async () => ({
+        canSell: true,
+        payoutsPaused: false,
+        id: 'seller-1',
+      }),
       products: async () => 2,
     }),
+    onSeller: (id) => sellers.push(id),
   });
+  // Who sells here is told, to be kept with the page.
+  assert.deepEqual(sellers, ['seller-1']);
   assert.equal(agreed?.facts.termsAgreed, true);
   assert.equal(agreed?.terms, null);
   assert.equal(agreed?.current, 'contact');

@@ -127,12 +127,14 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     await tipMessageStore(db).save(
       site.id,
       createHash('sha256').update(workspaceId).digest('hex').slice(0, 24),
-      'Thanks for the show'
+      'Thanks for the show',
+      null
     )
   );
   // An email to buyers (#279), its copies and who asked to stop.
   const queued = await buyerEmailStore(db, site.id).queue({
     sentBy: 'u1',
+    sellerId: null,
     seller: 'Test seller',
     email: { subject: 'News', body: 'Hello' },
     itemId: null,
@@ -146,6 +148,7 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
   // A buyer's answers to a service's questions (#395): the same.
   await serviceOrderStore(db).start({
     siteId: site.id,
+    sellerId: null,
     orderId: createHash('sha256')
       .update(`service-${workspaceId}`)
       .digest('hex')
@@ -339,7 +342,9 @@ test('Buildbase refusing or not answering keeps everything, with one log line', 
   );
   assert.equal(await purgeDeletedSites({ DB: db }, memoryBucket([]).bucket), 1);
   const before = await rowsOf(site.id);
-  const log = t.mock.method(console, 'error', () => {});
+  const log = t.mock.method(console, 'warn', () => {});
+  // An error sends the team mail (docs/DEPLOY.md), and this can come daily.
+  const mailed = t.mock.method(console, 'error', () => {});
   for (const reason of ['403 Forbidden', 'fetch failed']) {
     log.mock.resetCalls();
     const went = await removePurgedWorkspace(db, 'ws-busy', () =>
@@ -353,85 +358,7 @@ test('Buildbase refusing or not answering keeps everything, with one log line', 
       error: reason,
     });
   }
-  // The row is still there to find it by on the next visit.
-  assert.equal(await store.purged(), true);
-  assert.deepEqual(await rowsOf(site.id), before);
-});
-
-test('a site that was put on sale is never emptied, and never fills the batch', async () => {
-  // Deleted first, so they are the first the purge would look at.
-  const sold = [];
-  for (let i = 0; i < PURGE_BATCH; i += 1) {
-    const one = await deletedSite(`ws-sold-${i}`, `sold-${i}`, 90);
-    await putOnSale(one.site.id);
-    sold.push(one);
-  }
-  const never = await deletedSite('ws-unsold', 'unsold', RESTORE_DAYS + 1);
-  const [first] = sold;
-  const before = await rowsOf(first.site.id);
-  assert.ok(before.pages && before.service_orders && before.handles);
-  const { bucket, objects } = memoryBucket([
-    fileKey(first.fileId),
-    fontKey(first.fontId),
-    serviceFileKey(`work-${first.site.id}`),
-    fileKey(never.fileId),
-  ]);
-
-  // The one without a press goes, though five older ones stand before it.
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
-  assert.equal(await never.store.purged(), true);
-  assert.equal(objects.has(fileKey(never.fileId)), false);
-
-  // The one with a press keeps every row, its files and its workspace.
-  assert.deepEqual(await rowsOf(first.site.id), before);
-  assert.equal(objects.has(fileKey(first.fileId)), true);
-  assert.equal(objects.has(fontKey(first.fontId)), true);
-  assert.equal(objects.has(serviceFileKey(`work-${first.site.id}`)), true);
-  for (const one of sold) assert.equal(await one.store.purged(), false);
-  assert.equal(await purgeDeletedSites(db, bucket), 0);
-});
-
-test('a workspace goes only with a site that never sold', async () => {
-  const gone = await deletedSite('ws-gone', 'gone', RESTORE_DAYS + 1);
-  const { bucket } = memoryBucket([]);
-  const asked: string[] = [];
-  const remove = async (id: string) => {
-    asked.push(id);
-  };
-  // Not emptied yet: Buildbase isn't asked.
-  assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), false);
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
-  assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), true);
-  assert.deepEqual(asked, ['ws-gone']);
-
-  // Emptied, though a product of it was once put on sale: kept.
-  await putOnSale(gone.site.id);
-  assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), false);
-  assert.deepEqual(asked, ['ws-gone']);
-});
-
-test('Buildbase refusing or not answering keeps everything, with one log line', async (t) => {
-  const { store, site } = await deletedSite(
-    'ws-busy',
-    'busy',
-    RESTORE_DAYS + 1
-  );
-  assert.equal(await purgeDeletedSites(db, memoryBucket([]).bucket), 1);
-  const before = await rowsOf(site.id);
-  const log = t.mock.method(console, 'error', () => {});
-  for (const reason of ['403 Forbidden', 'fetch failed']) {
-    log.mock.resetCalls();
-    const went = await removePurgedWorkspace(db, 'ws-busy', () =>
-      Promise.reject(new Error(reason))
-    );
-    assert.equal(went, false);
-    assert.equal(log.mock.callCount(), 1);
-    assert.deepEqual(JSON.parse(String(log.mock.calls[0].arguments[0])), {
-      message: 'Could not delete the workspace of a removed site',
-      workspaceId: 'ws-busy',
-      error: reason,
-    });
-  }
+  assert.equal(mailed.mock.callCount(), 0);
   // The row is still there to find it by on the next visit.
   assert.equal(await store.purged(), true);
   assert.deepEqual(await rowsOf(site.id), before);

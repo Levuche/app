@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0083, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0094, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -85,6 +85,7 @@ payment details.
 | `0090_page_addresses`         | #22. `page_addresses` (site and path as key, `page_id` with no foreign key): every address a page went out at, upserted by `publish` for sites with several pages. `movedPage` (`src/lib/page-store.ts`) finds where that page is in the version being served; the sites Worker asks only when no page or policy is at the address, and answers 301. (0084 to 0089 are left for work already open.)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `0091_buyer_access`           | #381. `buyer_access` (`hash` key, `kind` CHECKed to link, out, sent; site → `sites` ON DELETE CASCADE; `expires_at`): keyed hashes of links used, cookies signed out of and links emailed this hour (`src/lib/selling/buyer-access.ts`). Never an email. The nightly job deletes ended rows (`clearBuyerAccess`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `0093_answers_keep_days`      | #663. `sites.answers_keep_days` (CHECKed to 30, 90, 180, 365, 730; NULL, the default, keeps answers until someone deletes them), with a partial index for the nightly job, which deletes older `form_answers` (`clearOldAnswers`, `src/lib/answers-keep.ts`). Not part of the draft: it applies at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `0094_selling_groundwork`     | `sites.first_order_at` (set once by `noteFirstOrder`, `src/lib/selling/first-order.ts`, on `order.paid` and a free claim's answer; a deleted site comes back offline with `close_reason` 'owner_deleted'), `close_reason`, `seller_country_asked` and `_at` (no writer yet); `site_sellers` (seller id PK, site, `from_at`, `to_at` NULL while it sells there; one open row a site, a trigger aborts DELETE); unique `seller_ref`; `sale_confirmations` by item.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -187,7 +188,9 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   `listSites` (`removePurgedWorkspace`) with the admin's session. A site with
   a row in `sale_confirmations` is never emptied and its workspace never
   deleted: buyers keep what they paid for. The condition stands in the
-  query, so such sites don't fill the batch.
+  query, so such sites don't fill the batch. Anything that deletes a page
+  asks `deleteStop` (`src/lib/selling/sold.ts`) first: where `WIND_DOWN` is
+  on, a page that sold stays and the screen says why.
 - Short links (#30) go through `shortLinkStore(db, { workspaceId })`
   (`src/lib/short-link-store.ts`), scoped like `policyStore`. Check with
   `checkShortLink(form, { isSafeHref, taken: await store.names(siteId) })`
@@ -650,12 +653,19 @@ DESC`: two flips in one millisecond keep their order.
   `BUILDBASE_API_TOKEN`, which then needs admin rights for marketplace
   sellers); a 409 counts as already paused, and it never throws. Unpausing
   the page does not resume the seller.
-- Nothing writes `sites.seller_ref` when a creator starts selling: the app
-  finds the seller by workspace (#771). So the pause of a page in the
-  selling pilot with no `seller_ref` looks the seller up first
-  (`findSeller`, `marketplace.sellers.list`, paged, matched by
-  `subject.type === 'workspace'`), keeps it with `keepSellerRef` (only
-  while empty) and then pauses it. Pages outside the pilot never ask.
+- `setSeller` (`switches.ts`) writes `sites.seller_ref` (who sells now) and
+  `site_sellers` (who sold when) in one batch, never one without the other;
+  a seller of another site is refused and logged. `keepSellerRef` calls it
+  while `seller_ref` is empty: from Start selling (`onSeller`, after the
+  answer) and from the staff pause, which looks up a seller not kept yet
+  (`findSeller`, matched by `subject.type === 'workspace'`). Events find the
+  site through `site_sellers`, so a former seller's still do.
+- A new row about a sale names its seller: take the id from
+  `sellerForRow(env, siteId, answered)` and give it to the store, which adds
+  the column with `sellerPart` once a migration has made it, and throws
+  without a seller. A new store of such rows goes in `SELLER_ROWS`
+  (`selling/db.ts`), so the nightly fill covers it. D1 takes at most five
+  SELECTs in one UNION.
 
 - Publishing pins what went on sale (#192): `publish(..., policyIds,
 confirmationIds)` inserts `version_sales` rows for the selling checks'

@@ -190,13 +190,122 @@ function Ranked({
   );
 }
 
+interface PressedLink {
+  id: string;
+  label: string;
+  section: string;
+  /** The page it's on, in words; empty on a site with one page. */
+  page: string;
+  to: string;
+  count: number;
+  short: boolean;
+  sources: string;
+}
+
+/**
+ * Pressed links as a table. Its columns have fixed shares, so the rest of
+ * the list (`more`), a table of its own under "Show all", lines up with the
+ * first ten; its headings are there for screen readers.
+ */
+function LinkTable({
+  rows,
+  total,
+  more = false,
+}: {
+  rows: PressedLink[];
+  total: number;
+  more?: boolean;
+}) {
+  return (
+    <table
+      aria-label={more ? 'The rest of what visitors press' : undefined}
+      aria-labelledby={more ? undefined : 'stats-links'}
+      className="w-full min-w-140 table-fixed border-collapse text-left"
+    >
+      <colgroup>
+        <col className="w-[31%]" />
+        <col className="w-[21%]" />
+        <col className="w-[26%]" />
+        <col className="w-[12%]" />
+        <col className="w-[10%]" />
+      </colgroup>
+      <thead className={more ? 'sr-only' : 'text-lv-text-2 text-app-small'}>
+        <tr>
+          <th scope="col" className="py-2 pr-3 font-semibold">
+            Link
+          </th>
+          <th scope="col" className="py-2 pr-3 font-semibold">
+            Section
+          </th>
+          <th scope="col" className="py-2 pr-3 font-semibold">
+            Goes to
+          </th>
+          <th scope="col" className="py-2 pr-3 text-right font-semibold">
+            Clicks
+          </th>
+          <th scope="col" className="py-2 text-right font-semibold">
+            Share
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr
+            key={row.id}
+            data-link-row={row.id}
+            className="border-lv-line border-t"
+          >
+            <th
+              scope="row"
+              className="py-2 pr-3 align-top font-semibold break-words"
+            >
+              {row.label}
+              {row.short ? (
+                <span className="bg-lv-accent-soft text-lv-on-accent-soft text-app-small ml-2 inline-flex rounded-full px-2 font-semibold">
+                  Short link
+                </span>
+              ) : null}
+              {row.sources ? (
+                <span className="text-lv-text-2 text-app-small block font-normal">
+                  From {row.sources}
+                </span>
+              ) : null}
+            </th>
+            <td className="py-2 pr-3 align-top break-words">
+              {row.section}
+              {row.page ? (
+                <span
+                  data-link-page
+                  className="text-lv-text-2 text-app-small block"
+                >
+                  on {row.page}
+                </span>
+              ) : null}
+            </td>
+            <td className="py-2 pr-3 align-top break-all">{row.to}</td>
+            <td className="py-2 pr-3 text-right align-top tabular-nums">
+              {n(row.count)}
+            </td>
+            <td className="py-2 text-right align-top tabular-nums">
+              {share(row.count, total)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Links({ report }: { report: StatsReport }) {
   const total =
     report.links.reduce((sum, one) => sum + one.count, 0) +
     report.shortLinks.reduce((sum, one) => sum + one.count, 0);
-  const rows = [
+  // Which page a link is on (#1502), once visitors opened more than one.
+  const several = report.pages.length > 1;
+  const rows: PressedLink[] = [
     ...report.links.map((one) => ({
       id: one.key,
+      page: several && one.page ? pageName(one.page) : '',
       label: one.label || 'A link',
       section: sectionName(one.blockType),
       to: targetName(one.targetHost, one.targetPath),
@@ -206,6 +315,7 @@ function Links({ report }: { report: StatsReport }) {
     })),
     ...report.shortLinks.map((one) => ({
       id: `go/${one.name}`,
+      page: '',
       label: `/go/${one.name}`,
       section: 'Short link',
       to: '',
@@ -229,64 +339,22 @@ function Links({ report }: { report: StatsReport }) {
         {STATS_WORDS.shortLinksExact}
       </p>
       {rows.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
-            <thead className="text-lv-text-2 text-app-small">
-              <tr>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Link
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Section
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Goes to
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                  Clicks
-                </th>
-                <th scope="col" className="py-2 text-right font-semibold">
-                  Share
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.id}
-                  data-link-row={row.id}
-                  className="border-lv-line border-t"
-                >
-                  <th
-                    scope="row"
-                    className="max-w-56 py-2 pr-3 align-top font-semibold break-words"
-                  >
-                    {row.label}
-                    {row.short ? (
-                      <span className="bg-lv-accent-soft text-lv-on-accent-soft text-app-small ml-2 inline-flex rounded-full px-2 font-semibold">
-                        Short link
-                      </span>
-                    ) : null}
-                    {row.sources ? (
-                      <span className="text-lv-text-2 text-app-small block font-normal">
-                        From {row.sources}
-                      </span>
-                    ) : null}
-                  </th>
-                  <td className="py-2 pr-3 align-top">{row.section}</td>
-                  <td className="max-w-56 py-2 pr-3 align-top break-all">
-                    {row.to}
-                  </td>
-                  <td className="py-2 pr-3 text-right align-top tabular-nums">
-                    {n(row.count)}
-                  </td>
-                  <td className="py-2 text-right align-top tabular-nums">
-                    {share(row.count, total)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        // It scrolls sideways on a phone, so a keyboard can reach it.
+        <div
+          role="group"
+          aria-label="Links by clicks"
+          tabIndex={0}
+          className="focus-visible:outline-lv-focus overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <LinkTable rows={rows.slice(0, 10)} total={total} />
+          {rows.length > 10 ? (
+            <details className="border-lv-line min-w-140 border-t">
+              <summary className="text-lv-link sticky left-0 w-fit cursor-pointer py-2">
+                Show all {rows.length}
+              </summary>
+              <LinkTable rows={rows.slice(10)} total={total} more />
+            </details>
+          ) : null}
         </div>
       ) : (
         <p className="text-lv-text-2 m-0">No clicks yet.</p>

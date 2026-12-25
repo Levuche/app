@@ -12,6 +12,7 @@ import {
   TEST_CODE,
 } from '@/lib/selling/buyer-emails';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
+import { sellerForRow } from '@/lib/selling/seller-rows';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { appUrl } from '@/lib/site';
@@ -66,11 +67,10 @@ export const sendBuyerEmail = siteAction(
       revalidatePath(sellingTabPath(access.site.workspaceId, 'emails'));
       return no(WORDS.refused.changed);
     }
-    const queued = await buyerEmailStore(
-      sellingDb(await databases()),
-      access.site.id
-    ).queue({
+    const env = await databases();
+    const queued = await buyerEmailStore(sellingDb(env), access.site.id).queue({
       sentBy: access.userId,
+      sellerId: await sellerForRow(env, access.site.id),
       seller: audience.seller,
       email: checked.email,
       itemId,

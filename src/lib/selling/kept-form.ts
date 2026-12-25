@@ -8,11 +8,12 @@
  * computer it should.
  *
  * It isn't sealed: it opens nothing, and what it says is checked as typed,
- * never trusted. A price, an order or a yes to emails is never in it.
+ * never trusted. A price, an order or a yes (to emails, or to their card
+ * being kept) is never in it.
  */
 import { HONEYPOT_FIELD } from './buy.ts';
 import { NEWS_FIELD } from './buyer-news.ts';
-import { SERVICE_FORM_BYTES } from './service-buy.ts';
+import { CARD_FIELD, SERVICE_FORM_BYTES } from './service-buy.ts';
 
 /** On the buy page's address: draw the form as it was left. */
 export const BACK_QUERY = 'back';
@@ -26,7 +27,7 @@ const PART = 3500;
 export const MOST_PARTS = 4;
 
 /** Never drawn again: a new yes, a new press, and the bots' field. */
-const LEFT_OUT = new Set([NEWS_FIELD, HONEYPOT_FIELD, 'refresh']);
+const LEFT_OUT = new Set([NEWS_FIELD, CARD_FIELD, HONEYPOT_FIELD, 'refresh']);
 
 const through = (
   data: Uint8Array<ArrayBuffer>,

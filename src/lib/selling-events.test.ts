@@ -19,6 +19,7 @@ import {
   sellingNotices,
 } from './selling-events.ts';
 import { starterBlocks } from './starter.ts';
+import { setSeller } from './selling/switches.ts';
 import { migratedD1 } from '../test/d1.ts';
 import { groupedD1 } from '../test/selling-groups.ts';
 
@@ -252,6 +253,40 @@ test('order.paid is kept for its page and counted once per order', async () => {
   });
   // The event is in the selling log only, not the billing log.
   assert.equal(await billingRow(d.id), null);
+});
+
+test('order.paid notes the page’s first order, once', async () => {
+  const site = await newSite('ws-sell-first', 'sell-first');
+  const firstOf = async () =>
+    (
+      await db
+        .prepare('SELECT first_order_at AS at FROM sites WHERE id = ?1')
+        .bind(site.id)
+        .first<{ at: string | null }>()
+    )?.at;
+  const d = delivery('order.paid', { order: order('ws-sell-first', 'o-1') });
+  await send(d);
+  const first = await firstOf();
+  // The order's own time, as the log keeps it.
+  assert.equal(
+    new Date(String(first)).getTime(),
+    new Date(String((await row(d.id))?.event_at)).getTime()
+  );
+  await send(d);
+  await send(delivery('order.paid', { order: order('ws-sell-first', 'o-2') }));
+  assert.equal(await firstOf(), first);
+});
+
+test('a former seller’s events still find the site', async () => {
+  const site = await newSite('ws-sell-former', 'sell-former');
+  await setSeller(db, site.id, 'seller-former');
+  await setSeller(db, site.id, 'seller-now');
+  const d = delivery('seller.status_changed', {
+    sellerId: 'seller-former',
+    status: 'active',
+  });
+  assert.equal((await send(d)).body.outcome, 'recorded');
+  assert.equal((await row(d.id))?.site_id, site.id);
 });
 
 test('order.refunded keeps full or partial, and a full refund counts', async () => {

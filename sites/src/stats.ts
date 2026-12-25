@@ -29,7 +29,9 @@
 // five utm_ tags, an ad click id's value, the referrer's path, or anything
 // kept on their device. Count with SUM(_sample_interval), never COUNT().
 
+import { MISSED_CLICK } from '../../src/lib/page-stats.ts';
 import { isCountedVisit } from '../../src/lib/short-links.ts';
+import { loggable } from './log.ts';
 import { cleanTag } from '../../src/lib/clean-tag.ts';
 import { VIA_PARAM } from '../../src/lib/visit-marks.ts';
 
@@ -447,5 +449,33 @@ export function record(
     });
   } catch (error) {
     console.error('A page stat was not recorded', error);
+  }
+}
+
+/**
+ * A short link's click that couldn't be added to its total in D1 (#1506):
+ * logged with the site and the link, and counted for the team's Growth
+ * screen in Analytics Engine, which works while the database doesn't.
+ * Nothing about the visitor is in either. The point isn't under a site's id,
+ * so no page's stats and no nightly total ever has it.
+ */
+export function clickMissed(
+  dataset: StatsDataset | undefined,
+  siteId: string,
+  linkName: string,
+  error: unknown
+): void {
+  console.error(
+    `A short link click was not counted: site ${siteId}, link ${linkName}`,
+    loggable(error)
+  );
+  try {
+    dataset?.writeDataPoint({
+      indexes: [MISSED_CLICK],
+      blobs: [MISSED_CLICK],
+      doubles: [0, 0],
+    });
+  } catch (failed) {
+    console.error('A page stat was not recorded', failed);
   }
 }

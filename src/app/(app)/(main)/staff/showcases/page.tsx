@@ -38,6 +38,7 @@ import {
 } from '@/lib/table';
 import {
   showcaseCandidates,
+  showcaseLeftOut,
   showcaseList,
   type ShowcaseListRow,
 } from '@/lib/showcase-store';
@@ -255,6 +256,11 @@ export default async function ShowcasesPage({ searchParams }: Props) {
     found.filter((row) => inFilter(row, query.state)),
     query.page,
     PER_PAGE
+  );
+  // Read only for the rows on this page of the table (#1508).
+  const leftOut = await showcaseLeftOut(
+    db,
+    shown.rows.map((row) => row.siteId)
   );
 
   return (
@@ -506,6 +512,7 @@ export default async function ShowcasesPage({ searchParams }: Props) {
                 <ShowcaseRowView
                   key={`${row.siteId}-${row.claim?.id ?? ''}`}
                   row={row}
+                  leftOut={leftOut.get(row.siteId) ?? []}
                   admin={admin}
                   canEdit={member.has(row.workspaceId)}
                 />
@@ -640,11 +647,14 @@ function TakedownLog({
 function ShowcaseRowView({
   row,
   admin,
+  leftOut,
   canEdit,
 }: {
   row: Listed;
   admin: boolean;
   /** The team member is in the page's workspace, so its editor opens. */
+  /** The sections its share link leaves out, by name. */
+  leftOut: string[];
   canEdit: boolean;
 }) {
   const { label, tone } = SHOWCASE_STATES[row.state];
@@ -677,9 +687,9 @@ function ShowcaseRowView({
             </Link>
           </>
         ) : null}
-        {row.leftOut.length > 0 ? (
+        {leftOut.length > 0 ? (
           <p className="text-lv-text-2 text-app-small m-0 mt-1">
-            Left out of the share link: {row.leftOut.join(', ')}
+            Left out of the share link: {leftOut.join(', ')}
           </p>
         ) : null}
       </TableCell>

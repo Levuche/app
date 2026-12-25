@@ -11,7 +11,8 @@
  *
  * A site with a product that was ever put on sale is left alone, whole, and
  * so is its workspace: buyers keep what they paid for. Only a press on Put
- * on sale makes a product buyable, so no press means nothing was sold.
+ * on sale makes a product buyable, so no press means nothing was sold; the
+ * day of the first order says the same of a site that did.
  *
  * There's no scheduled job: the app calls this now and then while creators
  * use it, a few sites at a time. The database and the bucket are passed in,
@@ -45,7 +46,7 @@ export async function purgeDeletedSites(
   const { results: sites } = await db
     .prepare(
       `SELECT id FROM sites WHERE status = 'deleted' AND purged_at IS NULL
-       AND deleted_at <= ?1
+       AND deleted_at <= ?1 AND first_order_at IS NULL
        AND NOT EXISTS (
          SELECT 1 FROM sale_confirmations c WHERE c.site_id = sites.id
        )
@@ -157,7 +158,9 @@ export async function removePurgedWorkspace(
     await remove(workspaceId);
     return true;
   } catch (error) {
-    console.error(
+    // A warning: any member who isn't an admin gets this on every visit, and
+    // an error would send the team mail each time.
+    console.warn(
       JSON.stringify({
         message: 'Could not delete the workspace of a removed site',
         workspaceId,

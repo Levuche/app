@@ -559,6 +559,32 @@ and a tick posted anyway is ignored.
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
 
+### What buyers are told about their card and their answers (#348)
+
+Every buy page that takes money says who is paid, that Stripe keeps the
+card details, that the card is used only for this order, and that neither
+the seller nor Levuche sees its full number (`checkout.card`).
+
+**A deposit** saves the card and charges it again, so the buyer agrees
+first: card rules, as Stripe explains them, want their yes before the card
+is kept, with when it's charged and how much. A service with a deposit
+shows a box that starts empty (`service.buy.card`): "I agree that my card is
+kept and charged the last $20, once, when [seller] says my order is ready."
+With several packages it says "the rest of the price", and each package says
+its own amounts. A press without it for a package with a deposit draws the
+form again and starts no checkout. The yes is a `card-on-file` row in
+`buyer_consents` with the version of the words (`CARD_WORDING_VERSION`),
+kept before the buyer goes on to pay. When it can't be kept, they meet the
+busy page instead, as when their answers can't be. The email that says a
+request arrived tells them about the later charge again.
+
+The box is ui's required one, which posts `euConsent`. A box for buyers in
+the EU would need a name of its own in ui first.
+
+**Answers.** A service with questions says that Levuche keeps the answers
+for the seller, for how long (`ANSWERS_KEPT_DAYS`), and what not to put in
+them. The creator reads the same list where they write the questions.
+
 ### The buy form, kept for the way back
 
 A buyer who leaves the payment page with its Back link, or meets the busy
@@ -575,8 +601,8 @@ product's options, quantity and country.
   checkout's `cancelUrl` and the busy page's Try again. A plain visit draws
   an empty form, as on a shared computer. The address never holds what the
   buyer typed.
-- **Never in it:** a price, the order, or the tick for the seller's emails,
-  which the buyer gives again.
+- **Never in it:** a price, the order, or a tick (the seller's emails, the
+  card kept for a deposit), which the buyer gives again.
 - A form too long for four cookies isn't kept, and `cancelUrl` is then the
   plain address. A call comes back to its free times, and a free claim has
   no payment page.

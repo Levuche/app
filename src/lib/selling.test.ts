@@ -80,11 +80,14 @@ test('the seller in each state, as the checks read it', async () => {
       assert.deepEqual(
         seller,
         {
+          id: seller?.id,
           canSell: SELLING_STATES.includes(state),
           payoutsPaused: state === 'payouts_paused',
         },
         state
       );
+    // Its id, to be kept with the page.
+    if (seller) assert.ok(seller.id);
   }
   assert.ok(asked.every((call) => call.session === 'made-up-session'));
 });

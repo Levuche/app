@@ -24,6 +24,7 @@
 // (./selling-events.test.ts).
 import type { D1Database } from '@cloudflare/workers-types';
 import { sellingDb, type SellingEnv } from './selling/db.ts';
+import { noteFirstOrder } from './selling/first-order.ts';
 
 /**
  * The selling events the app takes; the owner subscribes the webhook to
@@ -161,7 +162,10 @@ async function siteFor(
   }
   if (event.sellerId) {
     const row = await db
-      .prepare('SELECT id FROM sites WHERE seller_ref = ?1')
+      .prepare(
+        `SELECT site_id AS id FROM site_sellers WHERE seller_id = ?1
+         UNION ALL SELECT id FROM sites WHERE seller_ref = ?1 LIMIT 1`
+      )
       .bind(event.sellerId)
       .first<{ id: string }>();
     if (row) return row.id;
@@ -179,6 +183,12 @@ async function siteFor(
   }
   return null;
 }
+
+/** An event's own time; now when it gives none that can be read. */
+const timeOf = (at: string | null) => {
+  const time = new Date(at ?? Number.NaN);
+  return Number.isNaN(time.getTime()) ? new Date() : time;
+};
 
 const isDuplicate = (error: unknown) =>
   /UNIQUE constraint failed|PRIMARY KEY/i.test(
@@ -211,6 +221,9 @@ export async function takeSellingEvent(
 
   const siteId = await siteFor(env.DB, event);
   const outcome: SellingOutcome = siteId ? 'recorded' : 'no-site';
+  // Before the event's own row: when this fails, Buildbase sends it again.
+  if (siteId && event.name === 'order.paid')
+    await noteFirstOrder(env.DB, siteId, timeOf(event.at));
   let fresh = true;
   try {
     await selling

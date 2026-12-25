@@ -45,6 +45,7 @@ import { siteAddress } from '@/lib/handle';
 import { MAX_PAGES } from '@/lib/site-pages';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
+import { picturesLeftOut } from '@/lib/kept-pictures';
 import { myAffiliate } from '@/lib/my-affiliate';
 import { policiesChanged } from '@/lib/policy-store';
 import {
@@ -79,6 +80,7 @@ import { viewFramePath, viewPath } from '@/lib/page-view';
 import { BeforeAfter } from './before-after';
 import { publishSite, putChangesBack } from './actions';
 import { DiscardChanges } from './discard-changes';
+import { SectionRows } from './section-rows';
 import { WhatChanged } from './what-changed';
 import { PolicyPins } from '../policies/policy-pins';
 import { outcome } from './outcome';
@@ -378,6 +380,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
     justLive && /^published-(left-out-)?1$/.test(String(done))
       ? await myAffiliate()
       : null;
+  // Right after a publish that couldn't copy a picture from another site:
+  // the sections the version went live without it (#1500).
+  const missed = /^published-left-out-(\d+)$/.exec(String(doneNow));
+  const version = missed
+    ? await store.versionSnapshot(site.id, Number(missed[1]))
+    : null;
+  const leftOut = version ? picturesLeftOut(version) : [];
   // What agents asked on this page that waits on them, or that their own
   // agent asked (#786): a publish, going live, selling.
   const agentAsks = await waitingRequests([
@@ -412,6 +421,30 @@ export default async function PublishPage({ params, searchParams }: Props) {
             <p role="status" className="m-0 font-semibold empty:hidden">
               {said}
             </p>
+            {leftOut.length ? (
+              <section
+                aria-labelledby="pictures-left-out"
+                data-pictures-left-out
+                className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-2 border"
+              >
+                <h2
+                  id="pictures-left-out"
+                  className="text-app-heading m-0 font-semibold"
+                >
+                  Pictures to upload
+                </h2>
+                <p className="m-0">
+                  Visitors don&apos;t see these pictures. Upload them in the
+                  editor, then publish again.
+                </p>
+                <SectionRows
+                  rows={leftOut}
+                  kind="picture-left-out"
+                  workspaceId={workspaceId}
+                  editable={editable}
+                />
+              </section>
+            ) : null}
             <WaitingRequests id="publish-requests" items={agentAsks} />
             {saveAlone ? <GuestSave workspaceId={workspaceId} /> : null}
             {justLive ? (
@@ -568,29 +601,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
                         links or sample pictures. You can publish anyway, but
                         visitors will see them.
                       </p>
-                      <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
-                        {leftovers.map((left) => (
-                          <li key={left.blockId} data-example-leftover>
-                            <StatusChip tone="draft">
-                              From an example
-                            </StatusChip>
-                            <span className="flex min-w-0 flex-1 flex-col">
-                              <span className="font-medium">{left.label}</span>
-                              <span className="text-lv-text-2 text-app-small">
-                                {left.what.join(' ')}
-                              </span>
-                            </span>
-                            {editable ? (
-                              <Link
-                                className={buttonClasses('outline', 'h-8 px-3')}
-                                href={`/sites/${workspaceId}/edit?block=${left.blockId}`}
-                              >
-                                Change {left.label.toLowerCase()}
-                              </Link>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
+                      <SectionRows
+                        rows={leftovers}
+                        chip="From an example"
+                        kind="example-leftover"
+                        workspaceId={workspaceId}
+                        editable={editable}
+                      />
                     </section>
                   ) : null}
                   <p className="m-0">

@@ -49,6 +49,9 @@
 //   goes on: rest 'failed' or 'paid', refunded true for all of it. Test only.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
+// - POST /api/v1/public/workspaces/:id/selling/stop-unsold: ends the open
+//   checkouts of a workspace that hasn't sold, { sold: false, ended }; one
+//   that sold is 409 SELLER_HAS_ORDERS. Not published yet.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
 //   workspace's own items, newest first, by `status` (#188's picker).
 // - POST /api/v1/public/workspaces/:id/items (workspaces.items.create, #369):
@@ -144,6 +147,8 @@
 //   on a call's time (#370), as a buyer paying meanwhile does.
 // - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
 //   starts that many minutes from now, so its rules' windows close (#371).
+// - POST /e2e/stop-unsold { workspaceId, answer }: what the route below
+//   answers it from then on: off (404), busy (502) or sold (409).
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -449,6 +454,8 @@ export function createSelling({
   /** Seller and item reads (the app's publish checks), oldest first. */
   const reads = [];
   const off = { all: false, workspaces: new Set() };
+  /** What stop-unsold answers a workspace, when a test says so. */
+  const stops = new Map();
   const limited = { all: false, workspaces: new Set() };
   /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
   const limitedAddresses = new Set();
@@ -1473,6 +1480,13 @@ export function createSelling({
       else off.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/stop-unsold') {
+      const { workspaceId, answer } = await read();
+      if (!workspaceId || !['off', 'busy', 'sold'].includes(answer))
+        return { status: 400, body: { message: 'workspaceId and answer' } };
+      stops.set(workspaceId, answer);
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/fee-rule') {
       const { workspaceId, rule } = await read();
       if (!workspaceId || !Object.hasOwn(MADE_UP_FEE_RULES, rule))
@@ -1786,6 +1800,45 @@ export function createSelling({
           },
         },
       };
+    }
+
+    // Asked before a page is deleted: its open checkouts end, unless it sold.
+    const [, stopWorkspace] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/selling\/stop-unsold$/
+      ) ?? [];
+    if (stopWorkspace && method === 'POST') {
+      const refused = member?.(stopWorkspace);
+      if (refused) return refused;
+      log({ kind: 'stop-unsold', workspaceId: stopWorkspace });
+      const own = [...orders.values()].filter(
+        (kept) => kept.workspaceId === stopWorkspace
+      );
+      const sold = own.some((kept) => kept.order.paymentStatus !== 'unpaid');
+      const answer = stops.get(stopWorkspace) ?? (sold ? 'sold' : 'ended');
+      if (answer === 'off')
+        return { status: 404, body: { success: false, message: 'Not found' } };
+      if (answer === 'busy')
+        return {
+          status: 502,
+          body: {
+            error: true,
+            message: 'Stripe didn’t answer',
+            code: 'STRIPE_ERROR',
+          },
+        };
+      if (answer === 'sold')
+        return {
+          status: 409,
+          body: {
+            error: true,
+            message: 'This workspace has orders',
+            code: 'SELLER_HAS_ORDERS',
+          },
+        };
+      const open = own.filter((kept) => kept.order.checkout === 'open');
+      for (const { order } of open) order.checkout = 'expired';
+      return { status: 200, body: { sold: false, ended: open.length } };
     }
 
     // #799: the seller's invoice details, which <SellerInvoicing> reads

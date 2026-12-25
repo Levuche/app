@@ -963,6 +963,20 @@ export const OPERATIONS = {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/selling',
     answers: { 200: workspaceSelling },
   },
+  // Asked before a page is deleted (sold.ts). Not published yet. 404 while its
+  // setting is off.
+  'workspaces.selling.stopUnsold.create': {
+    path: 'POST /api/v1/public/workspaces/{workspaceId}/selling/stop-unsold',
+    answers: {
+      200: {
+        type: 'object',
+        required: ['sold', 'ended'],
+        properties: { sold: { type: 'boolean', const: false }, ended: integer },
+      },
+      409: commerceRefusal('SELLER_HAS_ORDERS'),
+      502: commerceRefusal('STRIPE_ERROR'),
+    },
+  },
   'workspaces.items.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
     answers: { 200: workspaceItems },

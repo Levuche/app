@@ -18,6 +18,7 @@ import {
   UNDO_MS,
 } from './buyer-emails.ts';
 import { NEWS_CONSENT } from './buyer-news.ts';
+import { sellerPart } from './db.ts';
 
 export type BuyerEmailStatus =
   'queued' | 'sending' | 'sent' | 'cancelled' | 'stopped';
@@ -115,6 +116,8 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
     queue: async (
       given: {
         sentBy: string;
+        /** Whose buyers these are (sellerForRow). */
+        sellerId: string | null;
         seller: string;
         email: BuyerEmailDraft;
         itemId: string | null;
@@ -130,12 +133,14 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
         order: person.orderId,
         yes: person.yesAt,
       }));
+      const seller = await sellerPart(selling, given.sellerId, 14);
+      const copySeller = await sellerPart(selling, given.sellerId, 4);
       const [added] = await selling.batch([
         selling
           .prepare(
             `INSERT INTO buyer_emails (id, site_id, sent_by, seller_name,
-             subject, body, item_id, created_at, send_after)
-             SELECT ?4, ?1, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+             subject, body, item_id, created_at, send_after${seller.column})
+             SELECT ?4, ?1, ?5, ?6, ?7, ?8, ?9, ?10, ?11${seller.value}
              WHERE (SELECT COUNT(*) FROM buyer_emails WHERE ${COUNTED}) < ?12
              AND (SELECT COUNT(*) FROM buyer_emails WHERE site_id = ?1
                AND status != 'cancelled' AND created_at > ?3) < ?13`
@@ -153,18 +158,19 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
             now.toISOString(),
             new Date(now.getTime() + UNDO_MS).toISOString(),
             EMAILS_PER_DAY,
-            EMAILS_PER_MONTH
+            EMAILS_PER_MONTH,
+            ...seller.bind
           ),
         selling
           .prepare(
             `INSERT INTO buyer_email_recipients
-             (id, email_id, site_id, order_id, yes_at)
+             (id, email_id, site_id, order_id, yes_at${copySeller.column})
              SELECT json_extract(value, '$.code'), ?2, ?1,
-             json_extract(value, '$.order'), json_extract(value, '$.yes')
+             json_extract(value, '$.order'), json_extract(value, '$.yes')${copySeller.value}
              FROM json_each(?3)
              WHERE EXISTS (SELECT 1 FROM buyer_emails WHERE id = ?2)`
           )
-          .bind(siteId, id, JSON.stringify(copies)),
+          .bind(siteId, id, JSON.stringify(copies), ...copySeller.bind),
       ]);
       if (added.meta.changes > 0) return { id };
       return { refused: (await limitHit(now)) ?? 'day' };

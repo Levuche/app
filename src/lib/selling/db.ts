@@ -39,3 +39,47 @@ export const SELLING_TABLES: readonly string[] = [
   'job_state',
   'course_progress',
 ];
+
+/** The databases whose rows already have a place for their seller. */
+const withSeller = new WeakSet<D1Database>();
+
+/**
+ * Whether the rows of a sale have a `seller_id` yet: a migration adds it to
+ * all of SELLER_ROWS at once, while the Workers go on running. Asked until
+ * it says yes, then kept.
+ */
+export async function hasSellerColumn(selling: D1Database): Promise<boolean> {
+  if (withSeller.has(selling)) return true;
+  const { results } = await selling
+    .prepare('PRAGMA table_info(buyer_consents)')
+    .all<{ name: string }>();
+  const there = results.some((column) => column.name === 'seller_id');
+  if (there) withSeller.add(selling);
+  return there;
+}
+
+/** The tables whose rows name the seller, once the column is there. */
+export const SELLER_ROWS = [
+  'buyer_consents',
+  'tip_messages',
+  'service_orders',
+  'order_answers',
+  'buyer_emails',
+  'buyer_email_recipients',
+] as const;
+
+/**
+ * The seller's part of an INSERT into one of SELLER_ROWS, `at` being the
+ * number of its value: nothing while the column isn't there. Throws when it
+ * is and no seller is given: a row nobody answers for is never written.
+ */
+export async function sellerPart(
+  selling: D1Database,
+  sellerId: string | null,
+  at: number
+): Promise<{ column: string; value: string; bind: string[] }> {
+  if (!(await hasSellerColumn(selling)))
+    return { column: '', value: '', bind: [] };
+  if (!sellerId) throw new Error('A row of a sale has no seller');
+  return { column: ', seller_id', value: `, ?${at}`, bind: [sellerId] };
+}
