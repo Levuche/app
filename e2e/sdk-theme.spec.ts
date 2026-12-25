@@ -83,7 +83,8 @@ for (const scheme of ['light', 'dark'] as const) {
       dialog.getByRole('heading', { name: 'Account' })
     ).toBeVisible();
 
-    // Which app, which of its screens and which organization (e2e/e2e.env).
+    // Which app, which of its screens and which organization: its id and,
+    // off production, the environment's key after it (e2e/e2e.env).
     const link = dialog.locator('a[href*="utm_campaign=powered-by"]');
     await expect(link).toHaveCount(1);
     const said = new URL((await link.getAttribute('href'))!);
@@ -93,7 +94,7 @@ for (const scheme of ['light', 'dark'] as const) {
       utm_medium: 'sdk-badge',
       utm_campaign: 'powered-by',
       utm_content: 'settings-profile',
-      utm_term: '000000000000000000000e2e',
+      utm_term: '000000000000000000000e2e-testtest',
     });
 
     // On a phone the dialog opens on the screen; the mark is on its menu.

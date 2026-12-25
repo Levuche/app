@@ -373,7 +373,8 @@ text-small font-bold`; live `bg-lv-success-soft text-lv-success`, draft
   it: the SDK puts it back, or pins a copy over the dialog's corner, so
   don't try. It takes the `.saas-os-ui` theme's `--muted`, `--border`
   and `--foreground`. Its link names the host, the open screen and the
-  organization in UTM fields. It is drawn in a closed shadow root, where
+  organization (with the environment's key after it, off production) in
+  UTM fields. It is drawn in a closed shadow root, where
   locators can't look: `e2e/sdk-theme.spec.ts` reads the plain link the
   SDK keeps under it, its size, and the browser's accessibility tree.
 
