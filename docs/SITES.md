@@ -1641,7 +1641,12 @@ editor (`edit/page-strip.tsx`), up to 10 with Home (`MAX_PAGES` in
 `src/lib/site-pages.ts`): add one of a few kinds, name it, give it an
 address, show or hide it in the menu, move, copy and remove it. A new page
 starts hidden: its address opens it, no menu lists it and search engines are
-told to leave it out. Home stays first, shown and at the site's own address.
+told to leave it out. Home stays first, shown and at the site's own address. Any page can be made
+Home (`makeHome` in `page-store.ts`): the two swap in one batch, the old Home
+gets back the address it was live at or a free one, and it's one line on the
+Publish screen (`home` in `draft-changes.ts`), so a discard puts both back.
+The site's name still comes from the first page with a profile when Home has
+none (`siteName` in `sharing.ts`).
 All of it is the draft's until Publish, which sends every page out together
 from the publish screen; a removed page can be put back until then. Adding
 and copying need `SITE_PAGES`

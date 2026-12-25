@@ -51,6 +51,7 @@ import {
 import {
   addPage,
   copyPage,
+  makeHomePage,
   movePage,
   type PageLink,
   pageLink,
@@ -230,6 +231,19 @@ export function PageStrip({
                   router.refresh();
                 }
               ),
+          },
+          {
+            label: 'Make this Home',
+            icon: <HomeIcon />,
+            onSelect: () =>
+              run(makeHomePage(workspaceId, open.id), () => {
+                toast.show(`${open.title} is Home now`, {
+                  tone: 'ok',
+                  detail: `${shown[0].title} is the page after it. Visitors see this after you publish.`,
+                });
+                router.push(`/sites/${workspaceId}/edit`);
+                router.refresh();
+              }),
           },
           {
             label: 'Move earlier',

@@ -290,6 +290,39 @@ test('an agent renames, shows, moves and copies pages, and Home stays Home', asy
   ]);
 });
 
+test('an agent makes another page Home', async () => {
+  await call(addPage, { name: 'Shop' });
+  const { pages } = await call(updatePage, { path: 'shop', make_home: true });
+  assert.deepEqual(
+    pages.map((page) => [page.name, page.is_home, page.in_menu]),
+    [
+      ['Shop', true, true],
+      [pages[1].name, false, true],
+    ]
+  );
+  assert.equal(pages[0].path, '');
+  await fails(
+    updatePage,
+    { path: pages[1].path, make_home: false },
+    'invalid_arguments',
+    /always has a Home/
+  );
+  await fails(
+    updatePage,
+    { path: pages[1].path, make_home: true, position: 1 },
+    'invalid_arguments'
+  );
+  // And back.
+  const again = await call(updatePage, {
+    path: pages[1].path,
+    make_home: true,
+  });
+  assert.deepEqual(
+    again.pages.map((page) => page.path),
+    ['', 'shop']
+  );
+});
+
 test('an agent sets what a page’s link says when it’s shared', async () => {
   await call(addPage, { name: 'Shop' });
   const { page } = await call(updatePage, {

@@ -26,7 +26,7 @@ import { sellingVisible } from '@/lib/selling/switches';
 import { NOTHING_PICKED, shipView } from '@/lib/selling/ship-buy';
 import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { countryName } from '@/lib/stats-words';
-import { shareText } from '@/lib/sharing';
+import { siteName } from '@/lib/sharing';
 import { database, getSite, sitePolicies } from '@/lib/sites';
 
 const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
@@ -127,8 +127,7 @@ export default async function BuyersPage({ params }: Props) {
       : undefined;
 
   const base = `https://${siteAddress(site.handle)}`;
-  const home = draft.pages.find((one) => one.path === '');
-  const pageName = home ? shareText(home, site.handle).title : site.handle;
+  const pageName = siteName(draft.pages, site.handle);
   const back = sellingPaths(workspaceId).section(blockId);
 
   return (

@@ -266,6 +266,26 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   });
   expect(old.status()).toBe(301);
   expect(old.headers().location).toMatch(/\/free-recipes$/);
+
+  // Any page can be the first thing visitors see.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  const cards = page.locator('[data-page-card]');
+  const first = (await cards.first().textContent())!;
+  await card(page, 'Recipes').click();
+  await expect(card(page, 'Recipes')).toHaveAttribute('aria-current', 'page');
+  await option(page, 'Recipes', 'Make this Home');
+  await expect(page.getByText('Recipes is Home now')).toBeVisible();
+  await expect(cards.first()).toContainText('Recipes');
+  await expect(cards.first()).toHaveAttribute('aria-current', 'page');
+  await expect(cards.nth(1)).toContainText(first.slice(0, 4));
+  await pictures(page, testInfo, 'new-home');
+  await publish(4);
+  expect(await html('')).toContain('<title>Ten recipes from Nova</title>');
+  const gone = await request.get(`${SITES}/${handle}/free-recipes`, {
+    maxRedirects: 0,
+  });
+  expect(gone.status()).toBe(301);
+  expect(gone.headers().location).toMatch(new RegExp(`/${handle}/?$`));
 });
 
 test('an example with several pages shows them, and a copy brings them (#6)', async ({

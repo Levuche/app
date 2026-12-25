@@ -41,7 +41,15 @@ Open the page, then choose the three dots beside the row:
   choose **Put back** under the row.
 
 Home is always first and always in the menu. It opens at your site's own
-address, so it can't be moved, hidden or removed.
+address, so it has no address to change.
+
+Want visitors to land on another page? Open that page, choose the dots, then
+**Make this Home**. It opens at your site's own address from the next publish,
+and the page that was Home comes right after it, with an address of its own.
+Links to the new Home's old address still work. A link to one section of the
+old Home opens the new Home instead, so make those links again. In Stats, visits
+are counted by address, so your site's own address counts the new Home from
+then on.
 
 Left empty, a page's shared title is its name and your site's, as in "Shop |
 Sam Rivera". Home's title and description, and the picture every page's link

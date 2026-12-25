@@ -187,6 +187,29 @@ export function shareText(page: SharedPage, handle: string) {
 }
 
 /**
+ * The page that says whose site it is: Home when it has a profile with a
+ * name, else the first page that has one, since any page can be Home (#22).
+ * Undefined when the site has no Home.
+ */
+export function facePage<Page extends SharedPage & { path: string }>(
+  pages: readonly Page[]
+): Page | undefined {
+  const home = pages.find((page) => page.path === '');
+  if (!home || profile(home).name) return home;
+  return pages.find((page) => profile(page).name) ?? home;
+}
+
+/** The site's name: Home's own title, else its owner's, else the handle. */
+export function siteName(
+  pages: readonly (SharedPage & { path: string })[],
+  handle: string
+): string {
+  const home = pages.find((page) => page.path === '');
+  const face = facePage(pages);
+  return text(home?.shareTitle) ?? (face && profile(face).name) ?? handle;
+}
+
+/**
  * The home page's title in a browser's tab and in search results (#682):
  * the creator's own, or else their name and what they do ("Nova Lane:
  * Designer, teacher and maker"), since a name alone tells a searcher

@@ -357,6 +357,11 @@ export const updatePage = defineMcpTool<never, AgentContext>({
         description:
           'Its place among the pages: Home is always 0, so 1 is right after Home.',
       },
+      make_home: {
+        type: 'boolean',
+        description:
+          'true makes it the site’s Home: it opens at the site’s own address, first in the menu, and the Home until now becomes the page after it. Only when the creator asked for it.',
+      },
       share_title: {
         type: ['string', 'null'],
         maxLength: MAX_SHARE_TITLE,
@@ -382,6 +387,7 @@ export const updatePage = defineMcpTool<never, AgentContext>({
       'new_path',
       'in_menu',
       'position',
+      'make_home',
       'share_title',
       'share_description',
     ]);
@@ -390,6 +396,7 @@ export const updatePage = defineMcpTool<never, AgentContext>({
     const store = storeOf(ctx, site);
     const inMenu = yesOrNo(args.in_menu, 'in_menu');
     const { position } = args;
+    const makeHome = yesOrNo(args.make_home, 'make_home');
     const shareTitle = shareWords(
       args.share_title,
       'share_title',
@@ -406,12 +413,13 @@ export const updatePage = defineMcpTool<never, AgentContext>({
         args.new_path,
         inMenu,
         position,
+        makeHome,
         shareTitle,
         shareDescription,
       ].every((one) => one === undefined)
     )
       refuse(
-        'Send what to change: name, new_path, in_menu, position, share_title or share_description.',
+        'Send what to change: name, new_path, in_menu, position, make_home, share_title or share_description.',
         'invalid_arguments'
       );
     if (
@@ -430,6 +438,21 @@ export const updatePage = defineMcpTool<never, AgentContext>({
     )
       refuse(
         'position is a whole number from 1, right after Home.',
+        'invalid_arguments'
+      );
+    if (makeHome === false)
+      refuse(
+        'A site always has a Home. Send make_home true for the page that should be it.',
+        'invalid_arguments'
+      );
+    if (
+      makeHome &&
+      (args.new_path !== undefined ||
+        inMenu === false ||
+        position !== undefined)
+    )
+      refuse(
+        'Home has the site’s own address and is first in the menu, so send make_home without new_path, in_menu or position.',
         'invalid_arguments'
       );
     if (
@@ -487,6 +510,14 @@ export const updatePage = defineMcpTool<never, AgentContext>({
       if (!(await store.move(page.id, position as number)))
         refuse('That page is gone. Call list_pages again.', 'not_found');
       await notePage(ctx, site, page.id, 'reordered');
+    }
+    if (makeHome && !page.isHome) {
+      if (!(await store.makeHome(page.id)))
+        refuse(
+          'The pages changed at the same time, so Home is still the same page. Call list_pages and try again.',
+          'conflict'
+        );
+      await notePage(ctx, site, page.id, 'changed');
     }
     return changedPage(ctx, site, page.id);
   },

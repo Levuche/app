@@ -342,6 +342,80 @@ export function pageStore(
     },
 
     /**
+     * Makes a page the site's Home (#22): it opens at the site's own address,
+     * first and in the menu, and the Home until now becomes a page like the
+     * others, right after it. That one gets back the address it's live at,
+     * or a free one from its name. False when the page is gone or somebody
+     * chose another Home meanwhile; true for the page that is Home already.
+     */
+    async makeHome(
+      pageId: string,
+      note?: D1PreparedStatement
+    ): Promise<boolean> {
+      const page = await find(pageId);
+      if (!page || page.removed) return false;
+      if (page.isHome) return true;
+      const pages = await listed(page.siteId);
+      const old = pages.find((one) => one.isHome);
+      if (!old) return false;
+      const [used, live] = await Promise.all([
+        this.taken(page.siteId),
+        this.live(page.siteId),
+      ]);
+      used.delete(page.path);
+      const was = live.find((one) => one.id === old.id)?.path;
+      const path = was && !used.has(was) ? was : freePagePath(old.title, used);
+      try {
+        const answers = await db.batch([
+          freed(page.siteId, path),
+          // Out of the way first: an address, and Home, is one page's only.
+          db
+            .prepare(
+              `UPDATE pages SET is_home = 0, path = '~' || id,
+               updated_at = ${NOW}
+               WHERE id = ?2 AND is_home = 1 AND ${OWN}
+               AND EXISTS (SELECT 1 FROM pages p WHERE p.id = ?3
+                 AND p.site_id = pages.site_id AND p.removed = 0)`
+            )
+            .bind(workspaceId, old.id, pageId),
+          db
+            .prepare(
+              `UPDATE pages SET is_home = 1, path = '', hidden = 0,
+               updated_at = ${NOW}
+               WHERE id = ?2 AND removed = 0 AND ${OWN}
+               AND NOT EXISTS (SELECT 1 FROM pages p
+                 WHERE p.site_id = pages.site_id AND p.is_home = 1)`
+            )
+            .bind(workspaceId, pageId),
+          ...(note ? [note] : []),
+          db
+            .prepare(
+              `UPDATE pages SET path = ?3
+               WHERE id = ?2 AND path = '~' || id AND removed = 0 AND ${OWN}`
+            )
+            .bind(workspaceId, old.id, path),
+          // Only behind the new Home: not when another got there first.
+          ...[pageId, ...pages.map((one) => one.id)]
+            .filter((one, at) => at === 0 || one !== pageId)
+            .map((one, position) =>
+              db
+                .prepare(
+                  `UPDATE pages SET position = ?4
+                   WHERE id = ?3 AND site_id = ?2 AND position != ?4 AND ${OWN}
+                   AND EXISTS (SELECT 1 FROM pages p
+                     WHERE p.id = ?5 AND p.is_home = 1)`
+                )
+                .bind(workspaceId, page.siteId, one, position, pageId)
+            ),
+        ]);
+        return answers[2].meta.changes > 0;
+      } catch (error) {
+        if (taken(error)) return false;
+        throw error;
+      }
+    },
+
+    /**
      * Takes a page off the site at the next publish, or puts it back. Its
      * sections stay until then. A page put back whose address another took
      * meanwhile gets a free one; 'full' when the site has MAX_PAGES others.
@@ -397,7 +471,8 @@ export function pageStore(
 /**
  * Where the page that once had `path` on a site is in `pages`, the version
  * being served, or null: a page that got a new address keeps sending
- * visitors on from its old ones (#22). Any site's: the sites Worker's read.
+ * visitors on from its old ones (#22). '' for one that's Home now. Any
+ * site's: the sites Worker's read.
  */
 export async function movedPage(
   db: D1Database,
@@ -412,7 +487,7 @@ export async function movedPage(
     )
     .bind(siteId, path)
     .first<{ id: string }>();
-  return (row && pages.find((page) => page.id === row.id)?.path) || null;
+  return (row && pages.find((page) => page.id === row.id)?.path) ?? null;
 }
 
 /** A copied section's settings with no product in them. */

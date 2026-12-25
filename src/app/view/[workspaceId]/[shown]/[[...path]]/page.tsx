@@ -21,7 +21,7 @@ import {
 } from '@/lib/policy-pins';
 import { previewSales } from '@/lib/selling/buy';
 import { sellingRecords } from '@/lib/selling/records';
-import { shareText } from '@/lib/sharing';
+import { siteName } from '@/lib/sharing';
 import { siteMenu, untitled } from '@/lib/site-menu';
 import { site as levuche } from '@/lib/site';
 import { database, getSite } from '@/lib/sites';
@@ -75,7 +75,6 @@ export default async function ViewFrame({ params }: Props) {
   if (!page) {
     const policy = at && policies.find((one) => one.slug === at);
     if (!policy) notFound();
-    const home = snapshot.pages.find((one) => one.path === '');
     return (
       <>
         <ScrollTogether />
@@ -83,9 +82,7 @@ export default async function ViewFrame({ params }: Props) {
           policy={policy}
           theme={designTheme(design)}
           words={words}
-          pageName={
-            home ? shareText(home, site.handle).title : siteAddress(site.handle)
-          }
+          pageName={siteName(snapshot.pages, siteAddress(site.handle))}
           home={base}
           menu={menu}
           footer={

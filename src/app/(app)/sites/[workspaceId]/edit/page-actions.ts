@@ -185,6 +185,19 @@ export const movePage = siteAction(
   }
 );
 
+/** Makes a page the site's Home; the Home until now becomes a page after it. */
+export const makeHomePage = siteAction(
+  'edit',
+  EDIT,
+  async (access, workspaceId: string, pageId: string): Promise<EditResult> => {
+    const store = await storeOf(access.site);
+    const saved = await savePart(access, PART.pages(), (note) =>
+      store.makeHome(pageId, note())
+    );
+    return saved.ok ? { ok: true } : { error: saved.changed ?? GONE };
+  }
+);
+
 /**
  * Takes a page off the site at the next publish, or puts it back. What's on
  * it stays until then, so it can come back as it was.
