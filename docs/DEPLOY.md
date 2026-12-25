@@ -469,7 +469,9 @@ where the sites Worker has both `BUYER_ACCOUNTS` (a plain variable) set to
 `on` and the secret `BUYER_ACCESS_SECRET`, 32 characters or more, made for
 this Worker alone (`openssl rand -hex 32`); without either, `/access` and
 `/account` aren't there. Dev first, and only once Buildbase has
-`GET /api/v1/server/commerce/buyers/orders` there. That Worker's key then
+`GET /api/v1/server/commerce/buyers/orders` there, and takes `category` on
+`POST /api/v1/server/emails/send` (without it, every sign-in email is
+refused). That Worker's key then
 needs **read and update** on `marketplace_orders` (each order comes with the
 token that opens it, which can also cancel its booking) and **read** on
 `marketplace_affiliate_programs` where `OWNER_AFFILIATES` is on. A new

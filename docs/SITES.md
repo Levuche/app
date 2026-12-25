@@ -594,6 +594,9 @@ affiliate program, their link and what they earned. The server part is
   before Buildbase is asked. A link goes only to someone who bought from the
   page or shares it: up to 5 an hour to one address, and 5 asks a minute
   from one visitor (`ACCESS_LIMITER`).
+- **The email** (`src/lib/selling/buyer-access-email.ts`) goes as Buildbase's
+  sign-in mail (`category: auth`): its link isn't click-tracked, and a buyer
+  who unsubscribed still gets it.
 - **The link** is sealed (AES-GCM) with the page's id, lasts 15 minutes and
   works once. Opening it only shows Continue, so a mail scanner doesn't use
   it up; the press does.

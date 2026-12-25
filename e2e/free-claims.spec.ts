@@ -280,9 +280,14 @@ test('a buyer signs in with an emailed link and finds what they got', async ({
       const sent = (await (await request.get(`${MOCK}/e2e/emails`)).json()) as {
         to: { email: string };
         text?: string;
+        category?: string;
       }[];
+      // Sent as sign-in mail, so its link isn't click-tracked.
       const mail = sent.find(
-        (one) => one.to.email === email && one.text?.includes('/access/')
+        (one) =>
+          one.to.email === email &&
+          one.category === 'auth' &&
+          one.text?.includes('/access/')
       );
       path = /\/[\w-]+\/access\/[0-9a-f]+/.exec(mail?.text ?? '')?.[0] ?? '';
       return path;

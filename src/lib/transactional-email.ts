@@ -35,6 +35,13 @@ export interface TextEmail {
   subject: string;
   text: string;
   html?: string;
+  /**
+   * A one-time sign-in link: Buildbase sends it as sign-in mail, so its link
+   * goes as written, not through click tracking (which would copy the link
+   * into the tracking address), and someone who unsubscribed still gets it.
+   * Nothing else may set it.
+   */
+  signIn?: true;
 }
 
 /**
@@ -95,6 +102,7 @@ export async function askToSend(
                 subject: email.subject,
                 text: email.text,
                 ...(email.html ? { html: email.html } : {}),
+                ...(email.signIn ? { category: 'auth' } : {}),
               }
         ),
         signal: AbortSignal.timeout(10_000),
