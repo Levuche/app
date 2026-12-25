@@ -162,13 +162,13 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expect(news).not.toBeChecked();
 
   // Pressed, it goes on to the checkout page at the confirmed price, and
-  // cancelling there comes back to the buy page.
+  // cancelling there comes back to the buy page as it was left (#1485).
   await press(page);
   await expect(
     page.getByRole('heading', { name: 'Pay 12.00 USD' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page).toHaveURL(buyUrl);
+  await expect(page).toHaveURL(`${buyUrl}?back=1`);
 
   // Left empty it's a no; ticked, the yes is kept by order, once.
   expect(newsKept(id)).toBe(0);
