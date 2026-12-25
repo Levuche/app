@@ -67,7 +67,7 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   // Calls (#369), free ones included: `#bookings` is still to be written
   // on levuche.com too, so the link opens the top of the page until then.
   call: 'bookings',
-  // Custom work (#348): `#services` is still to be written there too.
+  // Custom work (#348): its section comes with Seller terms 1.3.
   service: 'services',
 };
 
@@ -188,6 +188,12 @@ export interface SellerTermsVersion {
  * 1.2 names the buyer countries closed in Dec 2026 (#1454): India, Brazil,
  * Mexico, Cuba, Iran and North Korea. In effect the day it was announced,
  * by the owner's call.
+ *
+ * 1.3 adds the section for custom work (#348). Account holders are told by
+ * email 30 days before, with the new words. `announcedAt` is its own day, not
+ * the email's: Home's card would otherwise ask a page to agree while
+ * levuche.com/seller-terms still shows 1.2. Publish the doc on that day, not
+ * before.
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -204,6 +210,14 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
     textHash:
       '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
     announcedAt: '2026-12-24T00:00:00.000Z',
+    changes: ['seller-terms'],
+  },
+  {
+    version: '1.3',
+    effectiveAt: '2027-01-28T00:00:00.000Z',
+    textHash:
+      'e05155c6a549015055df24c636c819bb6e6a40fea717313bc3e189583a57f837',
+    announcedAt: '2027-01-28T00:00:00.000Z',
     changes: ['seller-terms'],
   },
 ];
