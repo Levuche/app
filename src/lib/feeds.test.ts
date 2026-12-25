@@ -52,6 +52,24 @@ test('a blog’s RSS: title, page, date, a line of text and a picture', () => {
   ]);
 });
 
+test('a post’s line leaves out what WordPress adds after it', () => {
+  const line = (description: string) =>
+    readFeed(
+      rss(
+        `<item><title>Bread</title><description><![CDATA[${description}]]></description></item>`
+      ),
+      BLOG
+    )?.[0].excerpt;
+  const added =
+    '<p>The post <a href="https://blog.example.com/bread">Bread</a> appeared first on <a href="https://blog.example.com">Riya bakes</a>.</p>';
+  assert.equal(line(`<p>Two hours.</p>${added}`), 'Two hours.');
+  assert.equal(line(added), undefined);
+  assert.equal(
+    line('The post office sells bread.'),
+    'The post office sells bread.'
+  );
+});
+
 test('Atom: the page’s own link, and YouTube’s feed with its covers', () => {
   const items = readFeed(
     `<?xml version="1.0"?>

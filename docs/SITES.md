@@ -379,6 +379,12 @@ Page views and clicks also go to Analytics Engine
   More, the browser's own dialog, as creator pages run no script. Under a
   name is a fact read from that page: its next event's date, else how many
   things it offers (`src/lib/site-menu.ts`, `src/components/site-menu.tsx`).
+  That is Shelf, every site's to start with. Its creator can pick another in
+  the Design tab, under Layout, once the site has several pages (the
+  design's `menu`, so it's published, discarded and copied with the rest of
+  the look): Big index, one Pages button that opens them all in large
+  letters, or Side, the names in a column beside the page on a computer and
+  wrapped on top of it on a smaller screen.
   Hidden pages aren't in it, open from their address and say `noindex`. A
   page that got a new address keeps its old ones: each publish notes where
   every page went out (`page_addresses`), and an old address answers 301 to
@@ -1246,7 +1252,9 @@ editors (viewers see it with nothing to change). The rules are in
   `utm_medium=creator_page`, `utm_campaign` naming the link, and on a
   published site `utm_content` with its handle, so Levuche's analytics
   show which creator pages send people to levuche.com and the app. Nothing
-  is stored on the visitor's device.
+  is stored on the visitor's device. A page that hides its badge (the
+  yearly no-badge add-on) shows no Made with Levuche either (#659); the
+  other footer links stay.
 - **Hide from search engines.** Every page of the live site says
   `noindex` (a meta tag and `X-Robots-Tag`) and the sitemap is gone;
   `robots.txt` still lets crawlers in, so they read the `noindex` and drop

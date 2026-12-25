@@ -24,6 +24,9 @@ const {
   withAccent,
   withBackground,
   withRows,
+  withMenu,
+  designMenu,
+  DESIGN_MENUS,
   designRows,
   withFont,
   withGlowCorner,
@@ -1038,6 +1041,15 @@ test('words set apart take a font and a colour of their own', () => {
   assert.ok(highlightColorProblem(design, '#f6e0d0'));
   assert.equal(withHighlightColor(design, '#f6e0d0'), design);
   assert.equal(withHighlightColor(design, 'url(x)'), design);
+  // One a title can carry (3 to 1) is kept as picked, and small words get a
+  // shade of it that reads as text does (#731).
+  assert.equal(highlightColorProblem(design, '#DC6530'), null);
+  const orange = withHighlightColor(design, '#DC6530');
+  assert.equal(designHighlightColor(orange), '#dc6530');
+  const shades = siteThemeStyle(designTheme(orange)) as Record<string, string>;
+  assert.equal(shades['--site-highlight-color'], '#dc6530');
+  assert.match(shades['--site-highlight-small'] ?? '', /^#[0-9a-f]{6}$/);
+  assert.notEqual(shades['--site-highlight-small'], '#dc6530');
   // Back to the heading font and the words' own colour.
   const back = withHighlightColor(withHighlightFont(design, null), null);
   assert.equal(back.highlightFont, undefined);
@@ -1281,6 +1293,22 @@ test('even rows are kept, stay across looks and reach the page', () => {
   assert.equal(withLook(even, 'night').rows, 'even');
   assert.equal(designTheme(even).rows, 'even');
   assert.equal(withRows(even, 'auto').rows, undefined);
+});
+
+test('the menu between pages is Shelf until another is picked, and stays across looks (#6)', () => {
+  assert.equal(designMenu(readDesign({})), 'shelf');
+  assert.equal(readDesign({ menu: 'burger' }).menu, undefined);
+  for (const menu of ['index', 'side'] as const) {
+    const picked = withMenu(readDesign({ look: 'clean' }), menu);
+    assert.equal(designMenu(readDesign(picked)), menu);
+    assert.equal(withLook(picked, 'night').menu, menu);
+    assert.equal(designTheme(picked).menu, menu);
+    assert.equal('menu' in withMenu(picked, 'shelf'), false);
+  }
+  assert.deepEqual(
+    DESIGN_MENUS.map((one) => one.id),
+    ['shelf', 'index', 'side']
+  );
 });
 
 test('a right-to-left page language makes the live page read right to left (ui#471)', () => {

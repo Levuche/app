@@ -144,6 +144,8 @@ test('the line above the footer stays unless it is turned off (#784)', () => {
 
 test('the Settings row says what the footer shows', () => {
   assert.equal(footerSummary({}), 'Only your policies and Made with Levuche');
+  // Hidden with the badge (#659).
+  assert.equal(footerSummary({}, false), 'Only your policies');
   assert.equal(
     footerSummary({ menu: [{ label: 'a', href: '/a' }] }),
     '1 small link'

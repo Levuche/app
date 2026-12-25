@@ -78,18 +78,19 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     affiliate,
     program,
     preview,
+    madeWith,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
-  buy({ site, view }) {
+  buy({ site, view, madeWith }) {
     renderer.drawn += 1;
-    return `buy ${site.handle} ${JSON.stringify(view)}`;
+    return `buy ${site.handle} ${JSON.stringify(view)}${madeWith === false ? ' nocredit' : ''}`;
   },
-  order({ site, url, order, consent, policies, fileNote, summary }) {
+  order({ site, url, order, consent, policies, fileNote, summary, madeWith }) {
     renderer.drawn += 1;
     return `order ${site?.handle ?? '-'} ${JSON.stringify({
       url,
@@ -98,15 +99,24 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
       footer: policies.length,
       summary,
       fileNote,
-    })}`;
+    })}${madeWith === false ? ' nocredit' : ''}`;
   },
-  policy({ site, policy, noindex, policies, badge, affiliate, preview }) {
+  policy({
+    site,
+    policy,
+    noindex,
+    policies,
+    badge,
+    affiliate,
+    preview,
+    madeWith,
+  }) {
     renderer.drawn += 1;
-    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${preview ? ' preview' : ''}`;
+    return `policy ${site.handle}/${policy.slug} v${policy.number} ${policy.title}: ${policy.body} noindex=${noindex} footer=${policies.map((one) => one.slug).join(',')}${affiliate ? ` ref=${affiliate}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${preview ? ' preview' : ''}`;
   },
-  account({ site, view }) {
+  account({ site, view, madeWith }) {
     renderer.drawn += 1;
-    return `account ${site.handle} ${JSON.stringify(view)}`;
+    return `account ${site.handle} ${JSON.stringify(view)}${madeWith === false ? ' nocredit' : ''}`;
   },
   program({ site, noindex, programs, termsHref, joinHref, terms, program }) {
     renderer.drawn += 1;
@@ -980,14 +990,15 @@ test('the badge (#8) shows on live pages and hides at once, in its own copy', as
   assert.ok(await store.setShowBadge(site.id, false));
   const hidden = await get('https://badge-live.levuche.page/', {}, cache);
   assert.equal(hidden.headers.get('X-Levuche-Cache'), 'miss');
-  assert.match(await hidden.text(), / nobadge$/);
+  // "Made with Levuche" goes with it (#659).
+  assert.match(await hidden.text(), / nobadge nocredit$/);
   assert.notEqual(hidden.headers.get('ETag'), shown.headers.get('ETag'));
 
   // Back on, the shown copy is kept still.
   assert.ok(await store.setShowBadge(site.id, true));
   const back = await get('https://badge-live.levuche.page/', {}, cache);
   assert.equal(back.headers.get('X-Levuche-Cache'), 'hit');
-  assert.doesNotMatch(await back.text(), /nobadge/);
+  assert.doesNotMatch(await back.text(), /nobadge|nocredit/);
 });
 
 test('the owner’s affiliate code rides on the badge at once, in the page’s own copy', async () => {
@@ -1012,10 +1023,10 @@ test('the owner’s affiliate code rides on the badge at once, in the page’s o
   assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
   assert.match(await again.text(), / ref=MAYA_K$/);
 
-  // With the badge hidden, "Made with Levuche" still carries it.
+  // With the badge hidden, neither link shows, so nothing carries it (#659).
   assert.ok(await store.setShowBadge(site.id, false));
   const hidden = await get('https://badge-ref.levuche.page/', {}, cache);
-  assert.match(await hidden.text(), / ref=MAYA_K nobadge$/);
+  assert.match(await hidden.text(), / ref=MAYA_K nobadge nocredit$/);
   assert.ok(await store.setShowBadge(site.id, true));
 
   // They left the program: the plain copy comes back.
@@ -4885,6 +4896,12 @@ test('a preview link draws the draft at levuche.page/preview, uncounted and unse
     )
   );
   assert.doesNotMatch(body, /sales=/);
+  // "Made with Levuche" shows here as it will on the live page (#659).
+  assert.doesNotMatch(body, /nocredit/);
+  assert.ok(await store.setShowBadge(site.id, false));
+  const bare = await serve(visitor(address), withStats, renderer);
+  assert.match(await bare.text(), / nobadge nocredit preview-of=/);
+  assert.ok(await store.setShowBadge(site.id, true));
   // Not counted, kept, listed or sent on as a referrer; no form posts and
   // the page has an origin of its own.
   assert.equal(stats.points.length, 0);

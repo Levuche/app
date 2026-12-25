@@ -116,6 +116,7 @@ export default async function DraftPreview({ params, searchParams }: Props) {
             legal={found.draft.legal}
             policies={policies}
             base={`/draft/${token}`}
+            madeWith={found.showBadge}
           />
         }
       />

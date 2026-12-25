@@ -8,8 +8,9 @@
  * (`affiliates.sellerLimits`). LIMITS says the same ones before a save, so
  * the form never offers what would be refused: change both together. That
  * is why there's no fixed amount (refused while a highest percent is set),
- * no other way to be paid, and no click window (a fan's code lasts one
- * visit, docs/SITES.md).
+ * no choice of how fans are paid (Levuche pays them all by PayPal), and no
+ * click window (a fan's code lasts one visit,
+ * docs/SITES.md).
  */
 import { formatPrice } from '../billing.ts';
 import { isProgramId } from './owner-affiliates.ts';
@@ -20,6 +21,8 @@ export const LIMITS = {
   /** The days a share may be held. */
   holdDays: [30, 45, 60, 90, 120],
   maxWindowDays: 90,
+  /** How Levuche pays fans: PayPal alone (the owner, 2026-12-24). */
+  payoutMethods: ['paypal'],
   /** Buildbase's own: programs one page may have, and its text lengths. */
   programs: 3,
   name: 100,
@@ -110,7 +113,7 @@ export function programInput(draft: ProgramDraft, now?: EditableProgram) {
     holdDays: draft.holdDays,
     windowDays: Math.min(now?.windowDays ?? 30, LIMITS.maxWindowDays),
     join: draft.join,
-    payoutMethod: 'transfer' as const,
+    payoutMethods: [...LIMITS.payoutMethods],
   };
 }
 

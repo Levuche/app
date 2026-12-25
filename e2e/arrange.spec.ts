@@ -21,8 +21,8 @@ async function openEditor(page: Page, name: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
-  await page.goto(page.url().replace(/\/brand\?start=1$/, '/edit'));
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, '/edit'));
   await expect(
     page.getByRole('heading', { name: 'Edit your page', level: 1 })
   ).toBeVisible();

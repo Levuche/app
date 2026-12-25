@@ -449,7 +449,10 @@ Worker, a `?ref=` code on a creator's page then rides to the buy page and
 the checkout (app#1024). Leave it off until Buildbase's sellers' programs
 are on for the same environment, with their limits set (app#1021). The
 program form offers only what those limits allow, so change `LIMITS` in
-`src/lib/selling/owner-program-form.ts` with them. Both
+`src/lib/selling/owner-program-form.ts` with them. Fans are
+paid by PayPal alone (the owner's choice, 2026-12-24), so the limits must
+allow `paypal`, or each save is refused, and Buildbase must hold the app's
+PayPal details, or what fans earned waits. Both
 agreements must be published first, or nothing opens even when it's on: the
 Seller terms version with the section on it (`affiliates: true` in
 `SELLER_TERMS_VERSIONS`), and the fans' terms, Buildbase Docs
@@ -560,6 +563,17 @@ every publish. In this order, dev then production:
 3. Set `SITE_PAGES` to `on`.
 
 The one-page add-on stays as it is, granting `site` alone.
+
+What a refund leaves (`mustBuyFor` in `src/lib/billing.ts`; every order is
+tested in `e2e/pages-cases.spec.ts`):
+
+- The add-on with both: the site goes offline. Buying one page again doesn't
+  bring back a version with several: they publish Home alone, or buy more.
+- The add-on with `pages` alone: what's live stays. The next publish with
+  several pages, an older version with several, and putting such a version
+  back online ask for it again.
+- The one-page add-on, with `pages` kept: the site goes offline, and one
+  page's price brings all of it back.
 
 ## Help guides on levuche.com
 
@@ -954,6 +968,53 @@ limit Images refuses new copies (error 9422) without charging, and the route
 sends the original with `X-Picture-Copy: original` and an hour's browser
 cache, so pages still work and get small copies again next month. Moving to
 the paid Images plan is the owner's call.
+
+## Where the app runs
+
+By default Cloudflare runs a Worker in the data centre nearest the visitor.
+The app's database (D1) has one primary, in the eastern US, so a visitor in
+India waits about a quarter of a second for each read a screen makes after
+another (measured from Singapore, Dec 2026).
+
+**A trial, on dev only.** `placement` in `env.dev` of `wrangler.jsonc` asks
+Cloudflare to run the dev app near AWS `us-east-1` instead. The visitor's
+request crosses the world once, and the reads behind it are short.
+Production has no `placement` until the numbers say it should. It's a fixed
+region and not Smart Placement (`"mode": "smart"`), which needs steady
+traffic from several places before it moves a Worker, and dev has little.
+
+**To measure it,** signed in on app-dev, in the browser's console, before and
+after the deploy:
+
+```js
+for (const path of ['/', '/', '/', '/api/health']) {
+  const start = performance.now();
+  const answer = await fetch(path, { cache: 'no-store' });
+  await answer.text();
+  console.log(
+    path,
+    Math.round(performance.now() - start),
+    'ms',
+    answer.headers.get('cf-placement')
+  );
+}
+```
+
+`cf-placement` is `remote-` and the data centre's code when the Worker ran
+away from the visitor, and `local-` when it didn't.
+
+**What gets slower:**
+
+- An answer that reads no data, such as `/api/health`: it crosses the world
+  too.
+- A picture at `/files/<id>`: the Worker's copies (`X-Edge-Cache`) are kept
+  where the Worker runs, so a first view comes from there. Build files and
+  backgrounds still come from the data centre nearest the visitor.
+- Calls to Buildbase, if it's nearer the visitor than the eastern US.
+
+**To undo it,** take the `placement` line out of `env.dev` and merge. The
+sites Worker (`levuche.page`) isn't part of this: it serves copies near the
+visitor.
 
 ## Running cost (#549)
 

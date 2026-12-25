@@ -59,6 +59,7 @@ export default async function DraftPolicy({ params }: Props) {
             legal={found.draft.legal}
             policies={policies}
             base={base}
+            madeWith={found.showBadge}
           />
         }
       />

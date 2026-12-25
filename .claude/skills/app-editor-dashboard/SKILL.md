@@ -1,6 +1,6 @@
 ---
 name: app-editor-dashboard
-description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Brand, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
+description: The Levuche app's screens and how they are laid out - app shell and header, the sites list, a site's tabs (Home, Page, Stats, Answers, Sales, Settings), the page editor (blocks list, settings panel, preview with phone/tablet/desktop, EditMode and BlockFrame), the Publish screen, Make a site, staff screens, the public Help screen and its guides in docs/help - with their files, layout classes, sizing presets, shared buttons and icons, saving, and the layout decisions the owner made. Use before changing or adding any screen, panel, card, button or layout in the app.
 ---
 
 # App screens: dashboard and editor
@@ -618,7 +618,7 @@ button per screen.
 - The app shell (`src/components/app-shell/`, app#839) draws them, from
   the layout `sites/[workspaceId]/layout.tsx`, not from each screen:
   **Home** `/sites/id`, **Page** `/sites/id/edit` (Publish and Buyers
-  count as Page), **Brand** `/sites/id/brand` (#3), **Stats**
+  count as Page), **Stats**
   `/sites/id/stats` (#461), **Answers** `/sites/id/answers` (with the
   unread count), **Sales** `/sites/id/sales` (#438: only on a page that
   sells, `sellingVisible`, to the owner and admins, `seeSales`; it lists
@@ -1079,7 +1079,9 @@ condition inside it.
   year" while Buildbase still sells one (one-time 365-day offer, two held at
   most); without it "Hide the badge for $X a year" (`BuyForm`,
   `allows('buy')`) or "Ask an admin"; can't read: says so. The row's value
-  adds ", no badge" when hidden.
+  adds ", no badge" when hidden. Hiding the badge also takes "Made with
+  Levuche" out of the footer (#659, owner's yes 24 Dec 2026), so the box
+  reads "Show the badge and “Made with Levuche”".
   Then **More**, closed, holding
   `Part`s (`data-more`, h2): versions (`EarlierVersions`), private
   (`PrivateLink`, both in `versions.tsx`), tags (`TagLinksSetting`), search
@@ -1397,10 +1399,13 @@ answer?.seen)` and `<SeenField>` (`src/components/seen-field.tsx`) put
   gets a note from `sectionSettingNote` (`src/lib/setting-notes.ts`) saying
   it follows the page's), and
   "Size and spacing" (`[data-design-sizing]`, C18:
-  ui's `PAGE_SIZING_SETTINGS` through `SettingsFields`, with
-  `sizingFields(design, frame)` giving each slider the page's usual size
-  from `usualSizing` as its start, so nothing is saved until moved;
-  `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
+  ui's `PAGE_SIZING_SETTINGS` in words (#706), `SizeFields` in
+  `size-fields.tsx`: Small, Medium, Large or Custom for each
+  (`[data-size=<key>]`, `data-size-step`), from `src/lib/size-steps.ts`. The
+  design keeps pixels as before; the page's usual size (`usualSizing`) is
+  always one of the words, picking it saves nothing, and a number that
+  matches none reads as Custom, which opens the slider and box
+  (`sizingFields(design, frame)`); `withSizing` per key, `withoutSizing` behind "Back to the usual sizes"
   (`[data-design-sizing-reset]`); `withLook` keeps width and gap, drops
   exact corners), "Custom style" (`[data-design-custom-style]`, C19: ui's
   `PAGE_CUSTOM_STYLE_SETTING` through `SettingsFields`, saved by
@@ -1514,26 +1519,26 @@ Owner's picks (30 Nov 2026): sections open in place, one Add, Publish as a
 sheet, a phone bar, creators' words on screen ("section", "Style",
 "Saved", "Update your page").
 
-- Brand (`brand/page.tsx`, `brand/brand-screen.tsx`): the logo (the
-  site's Buildbase picture, `site.image`, changed through
-  `SiteSettingButton tab="general"`; with none, the bubble shows
-  `initials(name)` and the words say "the first letters of its name", as
-  the page does, #702), then the editor's own `DesignPanel`
-  beside the overview's `PagePreview`, saving through `saveDesign` (after
-  700 ms, as the editor) and `savePageFrame`; its status line is
-  `[data-brand-saving]`. Both screens share the draft theme, so a change on
-  one shows on the other after a load. `pictureUploader` lives in
-  `edit/picture-uploader.ts` for both. Leaving the screen inside the app
-  saves a pick still waiting on its 700 ms. Its Help is `GuideLink brand`
-  (`docs/help/brand.md`, "Your brand"), which holds every Design choice in
-  detail; the editing guide only points there, so a new Design choice is
-  written up in brand.md and the editing guide is left alone.
-- First run (#18): `createSite` redirects to `/sites/id/brand?start=1`, the
-  Brand screen with h1 "Make it look like yours", `[data-first-run-step]`
-  "Step 2 of 2" (`/new` says "Step 1 of 2") and the primary link "Next:
-  fill in your page" to `/edit`. Nothing has to be picked. e2e helpers that
-  make a page expect `/brand\?start=1$` and strip it to get the id; a new
-  helper must too.
+- Brand is gone (#702, #865; owner's yes, 24 Dec 2026): everything it had is
+  on the editor's Design tab, and `/sites/id/brand` redirects to
+  `/edit?tab=design` (`?start=1` kept). The logo comes last there
+  (`edit/logo-field.tsx`, `[data-design-logo]`: the site's Buildbase picture,
+  `site.image`, changed through `SiteSettingButton tab="general"`, never in
+  the draft). No page draws it: visitors see the Profile section's photo, or
+  the initials of its name (`profile` in `lib/sharing.ts`), so its words say
+  that and never promise it on the page, as the Brand screen's did. The
+  tab's own Help is `GuideLink brand` (`docs/help/brand.md`, "Your brand"),
+  which holds every Design choice in detail; the editing guide only points
+  there, so a new Design choice is written up in brand.md and the editing
+  guide is left alone.
+- First run (#18): `createSite` redirects to `/edit?tab=design&start=1`,
+  where `FirstLook` (`edit/first-look.tsx`, `[data-first-look]`) takes the
+  setup strip's place: h2 "Make it look like yours", `[data-first-run-step]`
+  "Step 2 of 2" (`/new` says "Step 1 of 2") and "Next: fill in your page",
+  which shows the sections in place and drops `tab` and `start` from the
+  address. Nothing has to be picked. e2e helpers that make a page expect
+  `/edit\?tab=design&start=1$` and strip it to get the id; a new helper
+  must too.
 - Page (`edit/page.tsx`): inside the app shell, `PageEditor` with
   `heading` (h1 "Edit your page"), `help` (`GuideLink editing`), `notice`
   (`PrivacyReminder`) and `publishing` (`published`, `changes`, `paid`,
@@ -1714,7 +1719,13 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
     sells nothing, so `sellingSections` skips a section in that group that
     `isEditorBlock` offers; Events' `data` is typed by the creator, and
-    `ASKED_HERE` (blocks.ts) makes it needed; a Locked link's `code` is in
+    `ASKED_HERE` (blocks.ts) makes it needed. Action card and Event card
+    joined on 24 Dec 2026 (#1187), from ui's core pack: they sell nothing
+    here (not in `takesProduct`), so `ASKED_HERE` asks for an Action card's
+    link and an Event card's title and start. An Event card's "In 4 months"
+    and "Ended" wait for a script, so a live page never shows them, and a
+    past event stays until its creator takes it off. Pricing table stays
+    out, for the selling plan. A Locked link's `code` is in
     the panel (`SERVER_ONLY`) but `readyProps` never gives it, nor the link
     behind it, to a page (docs/SITES.md "Locked links"). Discount code, Tile
     gallery, Video tile and Audio player draw their Copy and play buttons
@@ -2490,8 +2501,7 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   **Layout** group in the editor (#706). The button is the same switch as
   the preview header's Arrange (`arranging` in `page-editor.tsx`; on a
   phone it also moves to the preview view), is off with a reason under One
-  column, and only shows where `onArrange` is given, so the Brand tab's
-  `DesignPanel` has none. A new layout setting goes in this run, not
+  column. A new layout setting goes in this run, not
   elsewhere in the panel: the owner's complaint was setting the layout in
   one place and arranging in another, with nothing saying so. An e2e test
   checks the order.
@@ -3017,8 +3027,10 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187).
-  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026), the version
-  published at `legal/seller-terms`; with the list empty, every selling
+  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026) and 1.2 (24 Dec
+  2026, #1454's countries); the newest in effect must be the one published
+  at `legal/seller-terms`, so release the row first and publish the doc
+  right after, or nobody can agree in between; with the list empty, every selling
   page showed terms-stale in production. A new version is a row with the
   hash from the website's `content/legal-versions.json`. Test builds
   set the versions through the `SELLER_TERMS_VERSIONS` env (JSON, in

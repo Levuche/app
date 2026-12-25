@@ -25,6 +25,9 @@ const COMPONENTS: Record<string, unknown> = {
   'text-block': ui.TextBlock,
   'link-card': ui.LinkCard,
   'featured-link': ui.FeaturedLink,
+  // Offered since 24 Dec 2026 (#1187).
+  'action-card': ui.ActionCard,
+  'event-card': ui.EventCard,
   'booking-card': ui.BookingCard,
   'membership-card': ui.MembershipCard,
   // With the collection (C8) and form (C7) sections in the app.
@@ -40,6 +43,10 @@ const SAMPLE: Record<string, Record<string, unknown>> = {
   'text-block': {},
   'link-card': { href: 'https://example.com' },
   'featured-link': { href: 'https://example.com' },
+  'action-card': { buttonLabel: 'Book a call', href: 'https://example.com' },
+  // No calendar button: ui names it, and the calendar entry, with the title
+  // as typed, marks and all.
+  'event-card': { start: '2027-02-13T10:00', calendar: false },
   'booking-card': { duration: '15 min', price: 'Free' },
   'membership-card': { price: '$49', perks: ['All guides'] },
   collection: { items: [{ title: 'Notion starter guide' }] },

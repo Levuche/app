@@ -230,7 +230,7 @@ test('links to other sites carry the page’s tags, with its handle and section 
   await page.getByLabel('Page name').fill('Tagged links');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   // A new page starts with Tag links on, and Settings shows an example.
   await page.goto(`${APP}/sites/${id}/settings?open=tags`);

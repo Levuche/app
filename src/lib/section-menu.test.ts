@@ -60,6 +60,8 @@ const CLIENT_WITHOUT_SCRIPT: readonly string[] = [
   'image-carousel',
   // Shows both pictures, split where the creator set it.
   'before-after',
+  // Shows its date and place; only how far away it is waits for a script.
+  'event-card',
   // Opens in the page; a code is posted to the sites Worker (#513).
   'locked-link',
 ];
@@ -87,6 +89,8 @@ test('every section in the panel can be filled in there and needs nothing fetche
       assert.ok(
         !info.appOnly.includes(prop) ||
           (isPostingBlock(type) && prop !== 'data') ||
+          // An Action card's `action` is only its press's name in counting.
+          (type === 'action-card' && prop === 'action') ||
           (READ_BLOCKS.includes(type) && prop === 'data'),
         `${type} needs ${prop}`
       );

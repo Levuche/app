@@ -68,7 +68,7 @@ test('no name in the Members screen is a raw message', async ({ page }) => {
   await page.getByLabel('Page name').fill('Members page');
   await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`/sites/${id}/settings?open=team`);
   await page.locator('[data-site-setting="users"]').click();
@@ -96,7 +96,7 @@ test('the search icon in Switch workspace sits in the middle of its field', asyn
     await page.getByLabel('Page name').fill(name);
     await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
     await page.getByRole('button', { name: 'Make the page' }).click();
-    await expect(page).toHaveURL(/\/brand\?start=1$/);
+    await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
   }
   await siteSwitcher(page).click();
   const field = page.getByRole('dialog').getByPlaceholder('Search workspaces');

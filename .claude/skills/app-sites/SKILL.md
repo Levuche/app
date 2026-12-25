@@ -143,7 +143,7 @@ inside the creator's theme): the creator's own footer from
 `snapshot.legal.footer` when they wrote one (small links, copyright line,
 credits; `footerProps` in `src/lib/footer.ts` starts a "/page" link at the
 base), the creator's policy links from `snapshot.legal`, then small print
-"Made with Levuche", Levuche Terms,
+"Made with Levuche" (off with the badge, `madeWith`), Levuche Terms,
 Levuche Privacy, Cookie policy (`levucheLegal(WEBSITE_URL)`: levuche.com,
 or dev.levuche.com on dev; can't be removed) and "Report this page"
 (`${APP_URL}/report/<handle>`, `nofollow`). The footer's own words (the
@@ -292,7 +292,11 @@ position (`sites/src/broken-picture.test.ts`).
   it in a `data-page-footer` spacer, so pings count it as `footer.badge` and
   it never covers the footer's last line. `showBadge` comes from `findSite`
   (the row, not the version) like `hideFromSearch`: the cache key carries
-  `&nb=1` and the ETag `-nb` when hidden, so switching needs no publish. The
+  `&nb=1` and the ETag `-nb` when hidden, so switching needs no publish.
+  Hidden, it takes the footer's "Made with Levuche" with it (#659): every
+  render that draws `SiteFooter` passes `madeWith` from `showBadge`, on
+  order, buy, account, preview and program pages too; Levuche's policies
+  and Report this page stay. A new page with a footer passes it as well. The
   ping path draws with the badge so its key is in the link table. Hiding it
   Past the top of the page its words fold away and only the bag is left
   (#638): `sites/src/site.css` ties two keyframes to scrolling

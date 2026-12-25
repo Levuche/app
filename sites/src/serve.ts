@@ -296,6 +296,8 @@ export interface Renderer {
     account?: string | null;
     /** A preview link's page (preview.ts): its "Preview only" badge. */
     preview?: PreviewBadge;
+    /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
+    madeWith?: boolean;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -320,6 +322,8 @@ export interface Renderer {
     account?: string | null;
     /** A preview link's page, as for `page`. */
     preview?: PreviewBadge;
+    /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
+    madeWith?: boolean;
   }): string | Promise<string>;
   /**
    * The page's own affiliate programs at `/affiliates`, or with `terms`
@@ -348,6 +352,8 @@ export interface Renderer {
     /** The terms' address; null on a dev deploy that skips them. */
     termsHref: string | null;
     terms?: FanTerms;
+    /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
+    madeWith?: boolean;
   }): string | Promise<string>;
   /**
    * The checkout summary at `/buy/<section id>` (#190): drawn for one
@@ -364,6 +370,8 @@ export interface Renderer {
     view: BuyView;
     /** The page owner's affiliate code, for "Made with Levuche". */
     affiliate?: string | null;
+    /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
+    madeWith?: boolean;
   }): string | Promise<string>;
   /**
    * The order page at `/order` (#191): one guest order, read by its token,
@@ -382,6 +390,8 @@ export interface Renderer {
     /** The page's name, as its buyers know it. */
     name: string;
     view: AccessView | AccountView;
+    /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
+    madeWith?: boolean;
   }): string | Promise<string>;
   order(input: {
     site: Located | null;
@@ -408,6 +418,8 @@ export interface Renderer {
     callNote?: CallNote;
     /** Where this buyer's account is on the page (#381), if it has one. */
     accountHref?: string;
+    /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
+    madeWith?: boolean;
   }): string | Promise<string>;
   /** The sharing picture, as PNG bytes (#7). */
   share(input: { card: ShareCard }): Promise<ArrayBuffer>;
@@ -805,6 +817,7 @@ async function orderAnswer(
     site,
     siteId,
     liveVersion,
+    showBadge,
     url,
   }: {
     env: SitesEnv;
@@ -816,6 +829,8 @@ async function orderAnswer(
     site: Located | null;
     siteId: string | null;
     liveVersion: number | null;
+    /** The page shows its badge, and so "Made with Levuche" (#659). */
+    showBadge: boolean;
     url: string;
   }
 ): Promise<Response> {
@@ -904,6 +919,7 @@ async function orderAnswer(
     callNote: outcome.callNote,
     accountHref:
       site && buyerAccountsOn(env) ? `${site.base}/${ACCOUNT_PATH}` : undefined,
+    madeWith: showBadge,
   });
   const shown = init(
     'text/html; charset=utf-8',
@@ -1018,6 +1034,7 @@ async function accountAnswer(
     look: snapshot ? await pageLook(snapshot, site) : undefined,
     name,
     view: outcome.view,
+    madeWith: state.showBadge,
   });
   return new Response(head ? null : html, {
     status: outcome.status,
@@ -1192,6 +1209,7 @@ export async function serve(
       site: null,
       siteId: null,
       liveVersion: null,
+      showBadge: true,
       url: `${url.origin}/order`,
     });
   }
@@ -1425,6 +1443,7 @@ export async function serve(
       site,
       siteId: state.siteId,
       liveVersion: state.liveVersion,
+      showBadge: state.showBadge,
       url: `${site.base}/order`,
     });
   }
@@ -1627,6 +1646,7 @@ export async function serve(
         look: await pageLook(snapshot, site),
         view: outcome.view,
         affiliate: live.badgeRef,
+        madeWith: badge,
       }),
       outcome.status,
       buyHeaders('text/html; charset=utf-8')
@@ -1718,6 +1738,7 @@ export async function serve(
           states: nowStates,
           sales: forSale(pinnedSales, site),
           affiliate: live.badgeRef,
+          madeWith: badge,
           program,
           account:
             accounts && (pinnedSales.size > 0 || program)
@@ -1954,6 +1975,7 @@ export async function serve(
         policies,
         look: await pageLook(snapshot, site),
         badge,
+        madeWith: badge,
         affiliate,
         program,
         account: accounts ? `${site.base}/${ACCOUNT_PATH}` : null,
@@ -2158,7 +2180,7 @@ async function draw(
     app: string;
     website: string;
     hidden: boolean;
-    /** Draw the "Get your own page" badge (#8). */
+    /** Draw the "Get your own page" badge (#8) and "Made with Levuche" (#659). */
     badge: boolean;
     /** The page owner's affiliate code, for the badge and "Made with Levuche". */
     affiliate?: string | null;
@@ -2225,6 +2247,7 @@ async function draw(
     policies,
     look,
     badge: how.badge,
+    madeWith: how.badge,
     affiliate: how.affiliate ?? null,
     program: how.program ?? null,
     account:
@@ -2350,6 +2373,8 @@ async function drawPreview(
     policies,
     look: await pageLook(snapshot, site),
     badge: false,
+    // As the live page will show it.
+    madeWith: found.showBadge,
     preview,
   };
   const html = page
@@ -2577,7 +2602,8 @@ async function countPing(
           app: appUrl(env),
           website: websiteUrl(env),
           hidden: state.hideFromSearch,
-          // With the badge, so its press has a key in the table (#8).
+          // With the badge and "Made with Levuche", so a press on either has a
+          // key in the table (#8, #659).
           badge: true,
           liveReadAt: state.liveReadAt,
           pings: true,

@@ -42,14 +42,14 @@ choice allows, and so undercount: read them as trends.
 
 | Event                  | When                                                                                                                    | Props                                                       |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `site_created`         | the Brand tab opens on a new page (`?start=1`), or the editor on a quick copy (`?made=1`, #1110)                        | none                                                        |
+| `site_created`         | the Design tab opens on a new page (`?start=1`), or the editor on a quick copy (`?made=1`, #1110)                       | none                                                        |
 | `guest_started`        | a guest (#1108) opens a quick copy of a showcase, once per guest                                                        | none                                                        |
 | `checkout_email_added` | a guest's email code was accepted at Buy or Save my page (#1111): they are an account now                               | none                                                        |
 | `guest_move_started`   | a guest whose email already has an account pressed Sign in and keep this page (#1112); the page moves once they sign in | none                                                        |
 | `handle_claimed`       | the page's address changed in Settings                                                                                  | none                                                        |
 | `block_added`          | a section was added in the editor                                                                                       | `type`, the section's kind                                  |
 | `block_removed`        | a section was removed                                                                                                   | `type`                                                      |
-| `picture_uploaded`     | a picture was saved, in the editor or on the Brand tab                                                                  | `size`: `under_100kb`, `100_500kb`, `500kb_2mb`, `over_2mb` |
+| `picture_uploaded`     | a picture was saved, in the editor                                                                                      | `size`: `under_100kb`, `100_500kb`, `500kb_2mb`, `over_2mb` |
 | `published`            | a version went live                                                                                                     | `first`: true for version 1                                 |
 | `rolled_back`          | an earlier version was made live                                                                                        | none                                                        |
 | `went_offline`         | Take your page down was pressed                                                                                         | none                                                        |

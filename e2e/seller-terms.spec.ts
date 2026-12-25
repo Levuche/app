@@ -69,7 +69,7 @@ async function sellingPage(page: Page, request: APIRequestContext) {
   await page.getByLabel('Page name').fill('Seller terms');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`${APP}/sites/${id}/edit`);
   for (const name of ['Social icons', 'Links']) {
@@ -233,7 +233,7 @@ test('a page that never agreed to the Seller terms sees no card and asks Buildba
   await page.getByLabel('Page name').fill('No selling');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
   await page.goto(`${APP}/sites/${id}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

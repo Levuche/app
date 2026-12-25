@@ -1421,6 +1421,23 @@ export function siteStore(
     },
 
     /**
+     * How many pages the site's live version has, which is what comes back
+     * when it's put online again (#6): 1 while it has none.
+     */
+    async livePageCount(siteId: string): Promise<number> {
+      const row = await db
+        .prepare(
+          `SELECT json_array_length(v.snapshot, '$.pages') AS pages
+           FROM sites s
+           JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
+           WHERE s.id = ?2 AND s.workspace_id = ?1`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ pages: number | null }>();
+      return row?.pages ?? 1;
+    },
+
+    /**
      * Takes a live site offline, or puts an offline one back live with the
      * version it had. Paused (by the Levuche team), unpublished and deleted
      * sites don't change. True when the site changed. Either way clears a
@@ -2901,20 +2918,33 @@ export async function draftByPreviewToken(
   db: D1Database,
   token: string,
   now = new Date()
-): Promise<{ siteId: string; handle: string; draft: SiteSnapshot } | null> {
+): Promise<{
+  siteId: string;
+  handle: string;
+  draft: SiteSnapshot;
+  /** The live page's badge and "Made with Levuche" (#8, #659). */
+  showBadge: boolean;
+} | null> {
   if (!/^[0-9a-z]{64}$/.test(token)) return null;
   const site = await db
     .prepare(
-      `SELECT s.id, h.handle FROM sites s
+      `SELECT s.id, h.handle, s.show_badge AS showBadge FROM sites s
        JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
        WHERE s.preview_token = ?1 AND s.status NOT IN ('paused', 'deleted')
        AND s.showcase_for IS NULL AND s.preview_token_ends_at > ?2`
     )
     .bind(token, now.toISOString())
-    .first<{ id: string; handle: string }>();
+    .first<{ id: string; handle: string; showBadge: number }>();
   if (!site) return null;
   const draft = await readDraft(db, site.id);
-  return draft && { siteId: site.id, handle: site.handle, draft };
+  return (
+    draft && {
+      siteId: site.id,
+      handle: site.handle,
+      draft,
+      showBadge: site.showBadge !== 0,
+    }
+  );
 }
 
 /** What a preview link's address shows (sites/src/preview.ts). */
@@ -2925,6 +2955,8 @@ export type PreviewFound =
       handle: string;
       endsAt: string;
       draft: SiteSnapshot;
+      /** The live page's badge and "Made with Levuche" (#8, #659). */
+      showBadge: boolean;
     }
   /** It was made, and has ended; or its page is paused, deleted, a
    * showcase or in another workspace now. Nothing of the page is shown. */
@@ -2945,7 +2977,7 @@ export async function previewByCode(
   if (!/^[0-9a-z]{32}$/.test(code)) return null;
   const row = await db
     .prepare(
-      `SELECT s.id, h.handle, l.ends_at AS endsAt,
+      `SELECT s.id, h.handle, l.ends_at AS endsAt, s.show_badge AS showBadge,
        (l.ends_at > ?3 AND l.workspace_id = s.workspace_id
         AND s.status NOT IN ('paused', 'deleted')
         AND s.showcase_for IS NULL) AS open
@@ -2955,7 +2987,13 @@ export async function previewByCode(
        WHERE l.code = ?1 AND h.handle = ?2`
     )
     .bind(code, handle, now.toISOString())
-    .first<{ id: string; handle: string; endsAt: string; open: number }>();
+    .first<{
+      id: string;
+      handle: string;
+      endsAt: string;
+      showBadge: number;
+      open: number;
+    }>();
   if (!row) return null;
   if (!row.open) return { kind: 'ended' };
   const draft = await readDraft(db, row.id);
@@ -2966,5 +3004,6 @@ export async function previewByCode(
     handle: row.handle,
     endsAt: row.endsAt,
     draft,
+    showBadge: row.showBadge !== 0,
   };
 }

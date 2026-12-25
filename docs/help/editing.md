@@ -28,7 +28,7 @@ many of your first steps are done. **See your steps** opens the full list on
   shows), **Style** (its colours, size, corners, how it lines up and its
   shadow) and **More** (words for screen readers, how links open,
   **Hide on** to hide it on some screens, and **Custom style (advanced)**
-  for your own CSS on that section: see Brand and design). The tabs stay at the top while
+  for your own CSS on that section: see [Your brand](brand.md#custom-style)). The tabs stay at the top while
   you scroll a long one.
 - Choices show every option at once: tap one, or **Auto** to leave it to
   the section. A colour has a swatch: tap it for your page's own colours,
@@ -103,10 +103,8 @@ many of your first steps are done. **See your steps** opens the full list on
 
 ## Change how your page looks
 
-Choose **Design** above your sections (**Sections** takes you back), or
-the **Brand** tab, which has the same choices and your logo. You can pick a
-look, light or dark, colours, a background, a font and a layout, and the
-preview changes as you pick. [Your brand](brand.md) goes through each one.
+Choose **Design** above your sections (**Sections** takes you back). You can
+pick a look, light or dark, colours, a background, a font and a layout, and the preview changes as you pick. [Your brand](brand.md) goes through each one.
 
 ## Use the same look on several sections
 
@@ -493,6 +491,22 @@ Add **Events** and an entry for each date: a **Title**, the **Date** as
 visitors read it, the place and a ticket link. With a **Date and time**,
 visitors can add it to their calendar. Take past events out yourself; they
 don't leave the page on their own.
+
+For one big date, add **Event card** instead. Type its **Title** and when it
+**Starts**, then add the **Venue** and **City** (or turn on **Online**), a
+**Picture** and your ticket link under **Event page or tickets**. Pick the
+**Time zone** where it happens, so visitors elsewhere read the right time.
+Visitors get an **Add to calendar** button, which you can turn off. Turn on
+**Sold out** when the tickets are gone, and remove the card once the event is
+over.
+
+## Lead visitors to one thing
+
+Add **Action card** when you want visitors to do one thing above all, such as
+book a call or see your new shop. Type a **Title**, the **Words on the bar**
+and the **Link**. The whole card is one press, in your page's highlight
+colour. A **Description**, a picture beside the words, a price and a
+**Ribbon** such as "Most popular" are optional. One on a page works best.
 
 ## Let visitors write to you
 

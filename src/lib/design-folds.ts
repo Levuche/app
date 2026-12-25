@@ -3,8 +3,7 @@
  * its name and a line on what's in it, which opens its settings under it.
  * Only Look starts open, so the tab reads as a short list first. The groups
  * a creator opened stay open on that device the next time (and the ones
- * they closed, closed). The Brand screen draws the same panel as cards and
- * folds nothing.
+ * they closed, closed).
  */
 export const DESIGN_FOLDS = [
   {

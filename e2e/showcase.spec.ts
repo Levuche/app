@@ -11,6 +11,7 @@ import {
   SITES,
   signInAs,
 } from './live-page';
+import { seedPages } from './site-pages';
 
 // Showcase pages (#565) against the stand-in Buildbase server and the local
 // D1: the Levuche team makes one, shares it, and a visitor with the link
@@ -47,7 +48,7 @@ async function makeSite(page: Page, name: string, handle: string) {
   await page.getByLabel('Page name').fill(name);
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   return page.url().split('/sites/')[1].split('/')[0];
 }
 
@@ -393,6 +394,48 @@ async function shareShowcase(page: Page) {
   );
   return { handle, id, url: await field.inputValue() };
 }
+
+test('a showcase with several pages is claimed with all of them, for $29 (#6)', async ({
+  page,
+  browser,
+  request,
+}) => {
+  const { handle, id, url } = await shareShowcase(page);
+  seedPages(id, ['Shop', 'About']);
+  // The sections of a new page that are still to fill in would stop Publish.
+  d1(
+    `DELETE FROM blocks WHERE type IN ('social-icons', 'link-list')
+     AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id
+       WHERE s.workspace_id = '${id}')`
+  );
+  const creator = await (await browser.newContext(device())).newPage();
+  await signInAs(creator, newCreator());
+  await creator.goto(url);
+  await creator.locator('[data-showcase-banner] summary').click();
+  await creator.getByRole('button', { name: 'Claim this page' }).click();
+  await creator.getByRole('button', { name: 'Pay and claim' }).click();
+  // One checkout for the page and the rest, never $9 and then $20.
+  await expect(
+    creator.getByRole('heading', { name: 'Pay $29.00' })
+  ).toBeVisible();
+  await creator.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(creator).toHaveURL(/\/sites\/[^/]+\/publish\?done=claimed$/);
+  const theirs = creator.url().split('/sites/')[1].split('/')[0];
+  await creator.goto(`${APP}/sites/${theirs}/edit`);
+  await expect(
+    creator.locator('[data-page-strip]').getByRole('link')
+  ).toHaveText([/^Home/, /^Shop/, /^About/]);
+
+  // Nothing more to pay before its pages go live.
+  await creator.goto(`${APP}/sites/${theirs}/publish`);
+  await expect(creator.locator('[data-buy]')).toHaveCount(0);
+  await creator.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(creator.getByRole('status').first()).toHaveText(
+    'Version 1 is live.'
+  );
+  for (const path of ['', '/shop', '/about'])
+    expect((await request.get(`${SITES}/${handle}${path}`)).status()).toBe(200);
+});
 
 test('a creator claims a showcase by paying, and it moves into their account', async ({
   page,
@@ -882,7 +925,7 @@ test('a permanent showcase keeps its link, offers no claim, and anyone can make 
   await creator.getByLabel('Page name').fill('My copy');
   await creator.getByLabel('Address').fill(mine);
   await creator.getByRole('button', { name: 'Make the page' }).click();
-  await expect(creator).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(creator).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const types = (ws: string) =>
     d1<{ type: string }>(
       `SELECT b.type FROM blocks b JOIN pages p ON p.id = b.page_id

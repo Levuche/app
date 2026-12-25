@@ -14,7 +14,8 @@ import { BuyForm } from './buy-form';
 /**
  * The floating "Get your own page" badge (#8), in Settings > Footer. Every
  * live page shows it in its bottom-left corner. A page that holds the
- * yearly no-badge add-on can switch it off, and the change shows at once,
+ * yearly no-badge add-on can switch it off, with the footer's "Made with
+ * Levuche" (#659), and the change shows at once,
  * with no publish. Without the add-on, those who manage the page's billing
  * see its price and Buy (the server checks again, prepareBuy), a guest that
  * their email comes first (#1272); everyone else is told to ask an admin.
@@ -55,8 +56,9 @@ export function BadgeSetting({
       </h3>
       <p className="m-0">
         A small button in the bottom-left corner of your live page that lets
-        visitors make a page of their own. “Made with Levuche” stays in your
-        footer either way.
+        visitors make a page of their own. Hiding it also takes “Made with
+        Levuche” out of your footer. Levuche’s policies and Report this page
+        stay.
       </p>
       <p data-badge-inspired="" className="text-lv-text-2 m-0">
         {inspired === 0
@@ -80,7 +82,7 @@ export function BadgeSetting({
               className="accent-lv-primary size-5 shrink-0"
             />
             <label htmlFor={`${id}-badge`} className="font-semibold">
-              Show the badge on my page
+              Show the badge and “Made with Levuche”
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-3 empty:hidden">
@@ -106,8 +108,8 @@ export function BadgeSetting({
       ) : null}
       {owned && shown.until ? (
         <p className="text-lv-text-2 text-app-small m-0" data-badge-until="">
-          Paid until {dayWords(shown.until)}. If it isn’t renewed, the badge
-          comes back then.
+          Paid until {dayWords(shown.until)}. If it isn’t renewed, the badge and
+          “Made with Levuche” come back then.
         </p>
       ) : null}
       {owned && shown.price && canBuy ? (

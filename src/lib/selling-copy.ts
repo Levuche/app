@@ -733,7 +733,7 @@ export const CREATOR_SELLING_WORDS = {
         },
         description: 'A few words for fans',
         descriptionHint: 'What you’d like them to share, for example.',
-        paid: 'Levuche pays fans through Stripe, to their own bank account.',
+        paid: 'Levuche pays your fans for you, through PayPal.',
         newSales:
           'A change counts for new sales. What fans already earned stays the same.',
         make: 'Start program',
@@ -754,7 +754,6 @@ export const CREATOR_SELLING_WORDS = {
         held: 'Held',
         ready: 'Ready to pay',
         paid: 'Paid',
-        nothing: 'Nothing yet',
       },
       fans: {
         title: 'Fans',
@@ -2482,6 +2481,7 @@ export const FAN_AFFILIATE_WORDS = {
   },
   joined: {
     title: (name: string) => `You share ${name}`,
+    asked: (name: string) => `You asked to share ${name}`,
     /** With no live page to name. */
     yours: 'Your affiliate program',
     pending:
@@ -2506,7 +2506,28 @@ export const FAN_AFFILIATE_WORDS = {
     ready: 'Ready to pay',
     paid: 'Paid',
   },
-  paid: 'How you’re paid',
+  /** How a fan is paid, on the page where they joined. */
+  payout: {
+    title: 'How you’re paid',
+    cameBack: 'Your last payout came back',
+    confirm: 'Check your email',
+    confirmSent: (email: string) =>
+      `We sent a link to ${email}. We use your new PayPal email once you open it.`,
+    heldUntil: (date: string) =>
+      `You changed how you’re paid, so your next payout waits until ${date}. It keeps your money safe.`,
+    paypal: {
+      lead: 'We pay you through PayPal. Your share waits here until you add your PayPal email.',
+      email: 'PayPal email',
+      again: 'PayPal email again',
+      emailProblem: 'Type the email you use for PayPal.',
+      againProblem: 'The two emails don’t match.',
+      save: 'Save',
+      saved: 'Saved.',
+      goesTo: (email: string) => `Your share goes to ${email} on PayPal.`,
+      waiting: (email: string) => `Your share will go to ${email} on PayPal.`,
+      change: 'Change',
+    },
+  },
   /** The rule on saying so, on its own. */
   say: 'When you share a page you earn from, say so next to your link.',
   tell: 'When you share a page you earn from, say so next to your link. You don’t earn on what you buy yourself.',
@@ -2601,7 +2622,7 @@ export const PROGRAM_PAGE_WORDS = {
   ways: {
     transfer: 'Stripe',
     paypal: 'PayPal',
-    wise: 'Wise',
+    wise_export: 'Wise',
     manual: 'the page’s owner',
   },
   approval: 'The page’s owner says yes to each person before they earn.',

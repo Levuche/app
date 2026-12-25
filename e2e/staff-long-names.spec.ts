@@ -29,7 +29,7 @@ test('a button naming a long page address wraps on a phone', async ({
   await page.getByLabel('Page name').fill('A long address');
   await page.getByLabel('Address').fill(handle);
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
 
   // Staff turn selling off for it, so it's listed with a button that
   // names it.

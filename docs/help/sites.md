@@ -22,8 +22,8 @@ teammates. You can have up to 5 pages.
 
 5. Choose **Make the page**.
 6. Pick a look, colours and a background, or keep the one it starts with.
-   You can change them any time on the **Brand** tab.
-7. Choose **Next: fill in your page**. The editor opens, ready to fill in.
+   You can change them any time under **Design** in the editor.
+7. Choose **Next: fill in your page**. Your sections open, ready to fill in.
 
 If the address is taken, pick another; your page name stays filled in.
 
@@ -89,10 +89,8 @@ whether it's live at the top. On a phone, the bar at the bottom has **Home**,
 - **Home**: whether your page is live, your link to copy or share, and what
   to do next. Beside the status, **Bought** or **Not bought yet** says
   whether the page is paid for, and opens **Payment** in Settings.
-- **Page**: change what's on your page, then publish.
-- **Brand**: your logo, look, colours, font and background, with a small
-  look at your page. It has the same choices as **Design** in the editor
-  (see [Editing your page](editing.md)).
+- **Page**: change what's on your page, then publish. **Design** there has
+  your look, colours, font, background and logo ([Your brand](brand.md)).
 - **Settings**: things you set once or rarely, like how your link looks when
   it's shared, your policies, payment and your team. Earlier versions, the
   private link, search engines and taking your page down are under
@@ -218,15 +216,16 @@ a section has its own **Line above** switch in its settings.
 
 Your live page shows a small **Get your own page** button in its
 bottom-left corner, so visitors who like your page can make one of their
-own. It opens in a new tab, so your page stays open for them. **Made with Levuche** stays in your footer either way.
+own. It opens in a new tab, so your page stays open for them. Your footer also says **Made with
+Levuche**.
 
-To hide the badge, buy the yearly extra for your page:
+To hide both, buy the yearly extra for your page:
 
 1. Choose **Settings**, then **Footer**.
 2. Under **"Get your own page" badge**, choose **Hide the badge for** and
    pay on the checkout page. Only the owner and admins can buy it.
-3. Back in **Footer**, untick **Show the badge on my page** and choose
-   **Save**. The badge goes at once, with no publish. Editors can switch it
+3. Back in **Footer**, untick **Show the badge and "Made with
+   Levuche"** and choose **Save**. Both go at once, with no publish. Editors can switch it
    too, once the page has the extra.
 
 Under the badge's setting, **Footer** also counts how many new pages
@@ -245,7 +244,10 @@ your bios**.
 
 Settings shows when the extra's year ends. Choose **Renew for another year**
 any time before then: the new year starts when the current one ends. If it
-isn't renewed, the badge comes back.
+isn't renewed, the badge and **Made with Levuche** come back.
+
+Levuche's own terms and policies and **Report this page** always stay in your
+footer.
 
 ## Take your page down
 

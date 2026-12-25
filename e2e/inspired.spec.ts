@@ -22,11 +22,9 @@ test.skip(
 /** A live page in the night look, as the badge's visitors find it. */
 async function nightPage(page: Page, request: Parameters<typeof livePage>[1]) {
   const made = await livePage(page, request, 'Night Owl');
-  await page.goto(`${APP}/sites/${made.id}/brand`);
+  await page.goto(`${APP}/sites/${made.id}/edit?tab=design`);
   await page.locator('[data-look="night"]').click();
-  await expect(page.locator('[data-brand-saving]')).toHaveText(
-    'Saved to your draft. It goes live when you publish.'
-  );
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
   await page.goto(`${APP}/sites/${made.id}/publish`);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('status').first()).toHaveText(
@@ -98,7 +96,7 @@ test('a new page starts with that look, and the page it came from counts it', as
   await expectNoA11yViolations(page);
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   // Its look came across.
   await expect(
     page.locator('[data-look="night"] input[type="radio"]')
@@ -111,7 +109,7 @@ test('a new page starts with that look, and the page it came from counts it', as
   await page.getByLabel('Page name').fill('Fresh start');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/brand\?start=1$/);
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   await expect(
     page.locator('[data-look="night"] input[type="radio"]')
   ).not.toBeChecked();

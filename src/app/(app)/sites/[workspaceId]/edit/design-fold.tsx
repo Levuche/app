@@ -63,23 +63,19 @@ export function useDesignFolds(): DesignFolds {
  * One group of the Design tab (#706): a row with its name and a line on
  * what's in it, and its settings under it when open. A native <details>,
  * so it opens before the editor's script has loaded, and a search in the
- * page opens the group that holds the match. With `fold` off (the Brand
- * screen's cards) the settings are drawn as they are.
+ * page opens the group that holds the match.
  */
 export function DesignGroup({
-  fold,
   name,
   open,
   onOpen,
   children,
 }: {
-  fold: boolean;
   name: DesignFold;
   open: boolean;
   onOpen: (open: boolean) => void;
   children: ReactNode;
 }) {
-  if (!fold) return <>{children}</>;
   const group = DESIGN_FOLDS.find((one) => one.name === name);
   return (
     <details

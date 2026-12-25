@@ -16,7 +16,7 @@ import { SignInButton } from '@/components/sign-in';
 import { TermsText } from '@/components/terms-text';
 import { getUser } from '@/lib/buildbase';
 import type { SiteSnapshot } from '@/lib/db';
-import { designTheme, readDesign } from '@/lib/design';
+import { colorScheme, designTheme, readDesign } from '@/lib/design';
 import { isGuest, shownEmail } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
 import { wordsForPage } from '@/lib/page-words';
@@ -27,7 +27,8 @@ import { FAN_AFFILIATE_WORDS, PROGRAM_PAGE_WORDS } from '@/lib/selling-copy';
 import { shareText } from '@/lib/sharing';
 import { database } from '@/lib/sites';
 import { joinProgram } from './actions';
-import { CopyLink, HowPaid, OtherEmail } from './fan-controls';
+import { CopyLink, OtherEmail } from './fan-controls';
+import { HowPaid } from './how-paid';
 import { fanLink, fanRow, invited, programNow } from './reads';
 import { fanTermsFor } from './terms';
 
@@ -89,6 +90,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
             offline
             program={null}
             programId={programId}
+            look="light"
           />
         ) : (
           <SiteText data-join-closed>{WORDS.closed}</SiteText>
@@ -110,6 +112,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
       : false;
   const snapshot = JSON.parse(live.snapshot) as SiteSnapshot;
   const design = readDesign(snapshot.theme);
+  const scheme = colorScheme(design);
   const front = snapshot.pages.find((one) => one.path === '');
   const name = front ? shareText(front, live.handle).title : live.handle;
   const home = `https://${siteAddress(live.handle)}/`;
@@ -138,7 +141,9 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
               <header className="flex flex-col gap-2">
                 <SiteHeading as="h1" size="lg" className="break-words">
                   {row && row !== 'unread'
-                    ? WORDS.joined.title(name)
+                    ? row.status === 'pending'
+                      ? WORDS.joined.asked(name)
+                      : WORDS.joined.title(name)
                     : PROGRAM_PAGE_WORDS.title(name)}
                 </SiteHeading>
                 {!row && program && program !== 'unread' && terms ? (
@@ -154,6 +159,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
                   program={program === 'unread' ? null : program}
                   closed={program === null}
                   programId={programId}
+                  look={scheme === 'light dark' ? undefined : scheme}
                 />
               ) : program && program !== 'unread' && terms ? (
                 <>
@@ -321,6 +327,7 @@ function Joined({
   link,
   program,
   programId,
+  look,
   closed = false,
   offline = false,
 }: {
@@ -330,6 +337,8 @@ function Joined({
   /** Null once it closed to new people; theirs still counts. */
   program: PublicProgram | null;
   programId: string;
+  /** The page's own light or dark; unset when it follows the visitor. */
+  look?: 'light' | 'dark';
   /** Nobody new can join: a sale through their link may not earn. */
   closed?: boolean;
   /** The page itself isn't live, so no link opens it. */
@@ -353,9 +362,11 @@ function Joined({
             {link}
           </p>
           <CopyLink link={link} />
-          <SiteText muted className="text-sm">
-            {say.linkHint}
-          </SiteText>
+          {closed ? null : (
+            <SiteText muted className="text-sm">
+              {say.linkHint}
+            </SiteText>
+          )}
           <SiteText className="text-sm">{WORDS.say}</SiteText>
         </section>
       ) : row.status === 'active' ? null : (
@@ -368,7 +379,7 @@ function Joined({
         </section>
       )}
       {row.status === 'active' || row.status === 'paused' ? (
-        <HowPaid programId={programId} />
+        <HowPaid programId={programId} look={look} />
       ) : null}
       {program ? <ProgramCard program={program} /> : null}
     </div>
