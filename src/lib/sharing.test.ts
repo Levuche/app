@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   barColorHex,
   cleanShareText,
+  facePage,
   iconHash,
   levucheLink,
   MAX_SHARE_TITLE,
@@ -18,6 +19,7 @@ import {
   shareText,
   siteIconHash,
   siteIconPath,
+  siteName,
   taggedHref,
   tagFooterLinks,
   tagOutboundLinks,
@@ -50,6 +52,29 @@ test('the title and description come from the profile unless the creator sets th
     title: 'sam',
     description: null,
   });
+});
+
+test('a site keeps its name when a page with no profile is Home (#22)', () => {
+  const plain = { path: '', blocks: [] };
+  const about = { path: 'about', ...header({ name: 'Sam Rivers' }) };
+  assert.equal(siteName([plain, about], 'sam'), 'Sam Rivers');
+  assert.equal(facePage([plain, about]), about);
+  // Home's own words and profile come first.
+  const own = { path: '', ...header({ name: 'Sam' }) };
+  assert.equal(siteName([own, about], 'sam'), 'Sam');
+  assert.equal(facePage([own, about]), own);
+  assert.equal(
+    siteName([{ ...plain, shareTitle: 'Hats' }, about], 'sam'),
+    'Hats'
+  );
+  // Another page's title for shared links is that page's alone.
+  assert.equal(
+    siteName([plain, { ...about, shareTitle: 'About me' }], 'sam'),
+    'Sam Rivers'
+  );
+  assert.equal(siteName([plain], 'sam'), 'sam');
+  assert.equal(siteName([], 'sam'), 'sam');
+  assert.equal(facePage([]), undefined);
 });
 
 test('the search title says what the creator does, unless they set one (#682)', () => {

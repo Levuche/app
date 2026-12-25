@@ -49,6 +49,8 @@ export interface FetchOptions {
    * own host, never to a redirect elsewhere.
    */
   headers?: Record<string, string>;
+  /** Sent with a POST, as to GraphQL. A redirect is then never followed. */
+  body?: string;
   /** Told the status and headers of a refusal, as 403 or 404. */
   onRefused?: (status: number, headers: Headers) => void;
 }
@@ -110,6 +112,9 @@ async function fetchChecked(
     try {
       response = await run(url, {
         redirect: 'manual',
+        ...(options.body !== undefined
+          ? { method: 'POST', body: options.body }
+          : {}),
         headers: {
           Accept: accept,
           // A plain name, so sites can tell what is asking.
@@ -124,7 +129,8 @@ async function fetchChecked(
     if (response.status >= 300 && response.status < 400) {
       const next = response.headers.get('location');
       await response.body?.cancel().catch(() => {});
-      if (!next) return null;
+      // What's sent goes to the address it was meant for, and no other.
+      if (!next || options.body !== undefined) return null;
       try {
         url = new URL(next, url).toString();
       } catch {

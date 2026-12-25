@@ -42,6 +42,12 @@ export interface TextEmail {
    * Nothing else may set it.
    */
   signIn?: true;
+  /**
+   * Who it is from, when that isn't Levuche: the name shown as the sender
+   * and where a reply goes. The sending address stays Levuche's own.
+   */
+  fromName?: string;
+  replyTo?: string;
 }
 
 /**
@@ -103,6 +109,8 @@ export async function askToSend(
                 text: email.text,
                 ...(email.html ? { html: email.html } : {}),
                 ...(email.signIn ? { category: 'auth' } : {}),
+                ...(email.fromName ? { fromName: email.fromName } : {}),
+                ...(email.replyTo ? { replyTo: email.replyTo } : {}),
               }
         ),
         signal: AbortSignal.timeout(10_000),

@@ -109,6 +109,8 @@ type PageOut = {
   position?: number;
   is_home: boolean;
   in_menu: boolean;
+  share_title?: string | null;
+  share_description?: string | null;
   state: string;
 };
 type Pages = {
@@ -286,6 +288,102 @@ test('an agent renames, shows, moves and copies pages, and Home stays Home', asy
     'My story copy',
     'Shop',
   ]);
+});
+
+test('an agent puts a page inside another, one step deep', async () => {
+  await call(addPage, { name: 'Shop' });
+  const { page } = await call(addPage, { name: 'Cakes', path: 'shop/cakes' });
+  assert.match(page.address ?? '', /\/shop\/cakes$/);
+  await fails(
+    addPage,
+    { name: 'A', path: 'news/a' },
+    'invalid_arguments',
+    /news/
+  );
+  await fails(
+    addPage,
+    { name: 'A', path: 'shop/cakes/a' },
+    'invalid_arguments'
+  );
+  const moved = await call(updatePage, { path: 'shop', new_path: 'store' });
+  assert.deepEqual(
+    moved.pages.map((one) => one.path),
+    ['', 'store', 'store/cakes']
+  );
+  await call(addPage, { name: 'About' });
+  await fails(
+    updatePage,
+    { path: 'store', new_path: 'about/store' },
+    'invalid_arguments',
+    /pages inside it/
+  );
+  assert.equal(
+    (await call(updatePage, { path: 'store/cakes', new_path: 'cakes' })).page
+      .path,
+    'cakes'
+  );
+});
+
+test('an agent makes another page Home', async () => {
+  await call(addPage, { name: 'Shop' });
+  const { pages } = await call(updatePage, { path: 'shop', make_home: true });
+  assert.deepEqual(
+    pages.map((page) => [page.name, page.is_home, page.in_menu]),
+    [
+      ['Shop', true, true],
+      [pages[1].name, false, true],
+    ]
+  );
+  assert.equal(pages[0].path, '');
+  await fails(
+    updatePage,
+    { path: pages[1].path, make_home: false },
+    'invalid_arguments',
+    /always has a Home/
+  );
+  await fails(
+    updatePage,
+    { path: pages[1].path, make_home: true, position: 1 },
+    'invalid_arguments'
+  );
+  // And back.
+  const again = await call(updatePage, {
+    path: pages[1].path,
+    make_home: true,
+  });
+  assert.deepEqual(
+    again.pages.map((page) => page.path),
+    ['', 'shop']
+  );
+});
+
+test('an agent sets what a page’s link says when it’s shared', async () => {
+  await call(addPage, { name: 'Shop' });
+  const { page } = await call(updatePage, {
+    path: 'shop',
+    share_title: '  Hats by   Sam ',
+    share_description: 'Knitted to order.',
+  });
+  assert.equal(page.share_title, 'Hats by Sam');
+  assert.equal(page.share_description, 'Knitted to order.');
+  // Only what's sent changes; null clears.
+  const cleared = await call(updatePage, {
+    path: 'shop',
+    share_description: null,
+  });
+  assert.equal(cleared.page.share_title, 'Hats by Sam');
+  assert.equal(cleared.page.share_description, null);
+  await fails(
+    updatePage,
+    { path: 'shop', share_title: 'x'.repeat(71) },
+    'invalid_arguments'
+  );
+  await fails(
+    updatePage,
+    { share_title: 'Sam' },
+    'invalid_arguments',
+    /set_sharing/
+  );
 });
 
 test('a removed page comes back with what was on it, and gives its address up', async () => {

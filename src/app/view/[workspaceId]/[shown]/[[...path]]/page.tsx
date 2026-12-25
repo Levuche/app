@@ -21,7 +21,7 @@ import {
 } from '@/lib/policy-pins';
 import { previewSales } from '@/lib/selling/buy';
 import { sellingRecords } from '@/lib/selling/records';
-import { shareText } from '@/lib/sharing';
+import { siteName } from '@/lib/sharing';
 import { siteMenu, untitled } from '@/lib/site-menu';
 import { site as levuche } from '@/lib/site';
 import { database, getSite } from '@/lib/sites';
@@ -51,13 +51,13 @@ export const metadata: Metadata = {
 export default async function ViewFrame({ params }: Props) {
   const { workspaceId, shown: asked, path = [] } = await params;
   const shown = readShown(asked);
-  if (shown === null || path.length > 1) notFound();
+  if (shown === null || path.length > 2) notFound();
   const { site } = await getSite(workspaceId);
   const db = await database();
   const found = await siteStore(db, { workspaceId }).shown(site.id, shown);
   if (found?.kind !== 'shown') notFound();
   const { snapshot, version } = found;
-  const at = path[0] ? decodeURIComponent(path[0]) : '';
+  const at = path.map(decodeURIComponent).join('/');
   const base = viewFramePath(workspaceId, shown);
   const policies =
     version === null
@@ -75,7 +75,6 @@ export default async function ViewFrame({ params }: Props) {
   if (!page) {
     const policy = at && policies.find((one) => one.slug === at);
     if (!policy) notFound();
-    const home = snapshot.pages.find((one) => one.path === '');
     return (
       <>
         <ScrollTogether />
@@ -83,9 +82,7 @@ export default async function ViewFrame({ params }: Props) {
           policy={policy}
           theme={designTheme(design)}
           words={words}
-          pageName={
-            home ? shareText(home, site.handle).title : siteAddress(site.handle)
-          }
+          pageName={siteName(snapshot.pages, siteAddress(site.handle))}
           home={base}
           menu={menu}
           footer={

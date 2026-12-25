@@ -618,7 +618,7 @@ const TURN_ON: Record<
       store().updateBlock(sellingBlockId, { ...BOOKING, sell: SELL });
   },
   'pack-missing': async () => {
-    const block = await store().addBlock(homeId, 'contribution-graph', {});
+    const block = await store().addBlock(homeId, 'review-summary', {});
     assert.ok(block);
     return () => store().removeBlock(block.id);
   },
@@ -629,8 +629,8 @@ function copyFor(code: (typeof SELLING_GATES)[number], section: string) {
   if (code === 'pack-missing') {
     const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
     return {
-      line: words.line(section, 'Developer'),
-      fix: words.fixNoPrice('Developer'),
+      line: words.line(section, 'Growth'),
+      fix: words.fixNoPrice('Growth'),
     };
   }
   const words = CREATOR_SELLING_WORDS.publish.needsAFix[code];

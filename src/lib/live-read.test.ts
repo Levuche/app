@@ -301,6 +301,80 @@ test('a profile’s best-known repositories, without its forks', async () => {
   );
 });
 
+test('a year of contributions, with its total and streaks counted from its days', async () => {
+  const GRAPHQL = 'https://api.github.com/graphql';
+  const link = 'https://github.com/Riya';
+  const year = (weeks: number[][]) => ({
+    json: {
+      data: {
+        user: {
+          contributionsCollection: {
+            contributionCalendar: {
+              weeks: weeks.map((week) => ({
+                contributionDays: week.map((contributionCount) => ({
+                  contributionCount,
+                })),
+              })),
+            },
+          },
+        },
+      },
+    },
+  });
+  // Today, still 0, doesn't end the streak that ran to yesterday.
+  const weeks = [
+    [1, 2, 3, 4],
+    [5, 0, 0, 1, 0, 0, 0],
+    [2, 2, 0],
+  ];
+  const { read, asked, sent, headers, answers } = reader({
+    [GRAPHQL]: year(weeks),
+  });
+  const token = 'made-up-key';
+  const data = ok(await read('contribution-graph', link, { token }));
+  assert.deepEqual(data, {
+    of: 'riya',
+    shown: { weeks, total: 20, currentStreak: 2, longestStreak: 5 },
+  });
+  assert.deepEqual(asked, [GRAPHQL]);
+  assert.deepEqual(JSON.parse(sent[0]!).variables, { login: 'riya' });
+  assert.equal(headers[0].Authorization, `Bearer ${token}`);
+
+  // Without a key GitHub isn't asked at all, and the words don't blame it.
+  assert.equal(await read('contribution-graph', link), 'no-key');
+  assert.equal(asked.length, 1);
+  assert.match(missMessage('contribution-graph', 'no-key'), /just now/);
+
+  // GitHub says 200 for these, and what's wrong in the answer.
+  const says = (type: string) => ({
+    json: { data: { user: null }, errors: [{ type, message: 'no' }] },
+  });
+  answers[GRAPHQL] = says('NOT_FOUND');
+  assert.equal(await read('contribution-graph', link, { token }), 'not-found');
+  answers[GRAPHQL] = says('RATE_LIMITED');
+  assert.equal(await read('contribution-graph', link, { token }), 'limit');
+  // A calendar with a hole in it would draw days in the wrong row.
+  for (const broken of [
+    [],
+    [[1], [1, 2], [3]],
+    [[1, -1]],
+    [Array(8).fill(1)],
+    Array(55).fill([1, 1, 1, 1, 1, 1, 1]),
+  ]) {
+    answers[GRAPHQL] = year(broken);
+    assert.equal(await read('contribution-graph', link, { token }), 'unread');
+  }
+  // Someone with none this year still has a year to show.
+  answers[GRAPHQL] = year([[0, 0, 0]]);
+  const none = ok(await read('contribution-graph', link, { token }));
+  assert.deepEqual(none.shown, {
+    weeks: [[0, 0, 0]],
+    total: 0,
+    currentStreak: 0,
+    longestStreak: 0,
+  });
+});
+
 test('a package’s version and its downloads by week', async () => {
   const now = Date.parse('2026-12-24T10:00:00Z');
   const days = (counts: number[]) => ({

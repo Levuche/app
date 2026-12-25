@@ -8,7 +8,7 @@
  * Plain functions with relative imports only, for the sites Worker, the app
  * and Node's tests.
  */
-import { profile } from './sharing.ts';
+import { facePage, profile } from './sharing.ts';
 
 /** The parts of a page this file reads. */
 export interface MenuPage {
@@ -122,7 +122,7 @@ export function siteMenu(
   const home = pages.find((page) => page.path === '');
   const shown = pages.filter((page) => page.path !== '' && !page.hidden);
   if (!home || shown.length === 0) return null;
-  const { name, photo } = profile(home);
+  const { name, photo } = profile(facePage(pages) ?? home);
   return {
     name: name ?? handle,
     photo,

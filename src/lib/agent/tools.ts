@@ -118,7 +118,7 @@ export const siteIdInput = {
 export const pathInput = {
   type: 'string',
   description:
-    "The page's address after the site's, as 'about' (list_pages). Leave out for the home page.",
+    "The page's address after the site's, as 'about', or 'shop/cakes' for a page inside another (list_pages). Leave out for the home page.",
 } as const;
 
 /**

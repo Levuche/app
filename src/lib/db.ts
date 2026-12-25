@@ -674,9 +674,10 @@ function agentChangesOf(
       ids: pages('order'),
     },
     {
-      // The page itself (#1499): its name, address or place in the menu.
+      // The page itself (#1499): its name, address, place in the menu
+      // or being Home.
       where: `(block_id IS NULL AND action = 'changed' AND page_id IN ?)`,
-      ids: pages('page'),
+      ids: [...pages('page'), ...pages('home')],
     },
     {
       where: `(block_id IS NULL AND action = 'removed' AND page_id IN ?)`,
@@ -874,11 +875,25 @@ function draftWrites(
       }),
     ];
   });
+  const homeOf = (snapshot: SiteSnapshot) =>
+    snapshot.pages.find((page) => page.path === '')?.id;
+  const home = homeOf(to);
+  const newHome = home !== undefined && home !== homeOf(from);
   const look = to.settings ?? {};
   const gone = from.pages.filter(
     (page) => !to.pages.some((one) => one.id === page.id)
   );
   return [
+    // One Home at a time: the old one steps down first (#22).
+    ...(newHome
+      ? [
+          db
+            .prepare(
+              'UPDATE pages SET is_home = 0 WHERE site_id = ?1 AND is_home = 1'
+            )
+            .bind(siteId),
+        ]
+      : []),
     ...(gone.length
       ? [
           db
@@ -909,6 +924,15 @@ function draftWrites(
         ]
       : []),
     ...statements,
+    ...(newHome
+      ? [
+          db
+            .prepare(
+              'UPDATE pages SET is_home = 1 WHERE site_id = ?1 AND id = ?2'
+            )
+            .bind(siteId, home),
+        ]
+      : []),
     db
       .prepare(
         `UPDATE sites SET theme = ?2, legal = ?3, tag_links = ?4,

@@ -4757,6 +4757,52 @@ test('levuche.page/order sends the buyer on to the page that sold it (#191)', as
   }
 });
 
+test('a page inside another is served at its address, on both hosts (#22)', async () => {
+  const workspaceId = 'ws-inside';
+  const store = siteStore(env.DB, { workspaceId });
+  const pages = pageStore(env.DB, { workspaceId });
+  const site = await store.create('inside-page', starterBlocks('inside-page'));
+  assert.ok(site);
+  for (const path of ['shop', 'shop/cakes'])
+    await pages.add(site.id, { title: path, path }, [
+      { type: 'section-heading', props: { title: path } },
+    ]);
+  await store.publish(site.id, 'sam', null);
+  const inner = await get('https://inside-page.levuche.page/shop/cakes');
+  assert.equal(inner.status, 200);
+  assert.match(await inner.text(), /page inside-page\/shop\/cakes blocks=1/);
+  for (const path of ['shop/pies', 'cakes', 'shop/cakes/red'])
+    assert.equal(
+      (await get(`https://inside-page.levuche.page/${path}`)).status,
+      404,
+      path
+    );
+});
+
+test('a page that becomes Home is at the site’s address, and its old one goes there (#22)', async () => {
+  const workspaceId = 'ws-new-home';
+  const store = siteStore(env.DB, { workspaceId });
+  const pages = pageStore(env.DB, { workspaceId });
+  const site = await store.create('new-home', starterBlocks('new-home'));
+  assert.ok(site);
+  const added = await pages.add(site.id, { title: 'Shop', path: 'shop' }, [
+    { type: 'section-heading', props: { title: 'Shop' } },
+  ]);
+  assert.ok(added && typeof added === 'object');
+  await store.publish(site.id, 'sam', null);
+  assert.equal((await get('https://new-home.levuche.page/shop')).status, 200);
+  await pages.makeHome(added.id);
+  const old = (await store.pages(site.id))[1].path;
+  await store.publish(site.id, 'sam', null);
+  const home = await get('https://new-home.levuche.page/');
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /page new-home\/ blocks=1/);
+  const moved = await get('https://new-home.levuche.page/shop');
+  assert.equal(moved.status, 301);
+  assert.equal(moved.headers.get('Location'), 'https://new-home.levuche.page');
+  assert.equal((await get(`https://new-home.levuche.page/${old}`)).status, 200);
+});
+
 test('a permanent showcase shows its draft at its address as an example, never indexed', async () => {
   const store = siteStore(env.DB, { workspaceId: 'ws-example' });
   const site = await store.create('our-example', starterBlocks('our-example'));

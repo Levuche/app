@@ -25,7 +25,8 @@ new version went live. Choose **Show as a table** to read the numbers.
 - **Referring sites**: views by the site itself, such as instagram.com.
 - **Campaigns**: views by the tags on the links you share.
 - **What visitors press**: presses for each link and short link.
-- **Pages**: views for each page of your site.
+- **Pages**: views for each page of your site, if it has
+  [several](more-pages.md).
 - **Countries**: views by country.
 - **Devices**: views on phones, tablets and computers.
 - **Your own visits**: your own views, opened from Levuche. They aren't in any number above.

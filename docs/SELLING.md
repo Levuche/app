@@ -161,10 +161,13 @@ isn't live, staff turned selling off for it, or the kill switch is off.
 
 **What every copy has.** Why it came, a stop link, the seller's name, contact
 email and postal address (an email can't be sent without one in Seller
-details) and a report link. Buildbase sends it from Levuche's own sender and
-its API has no way to set the sender's name, a reply address or a
-List-Unsubscribe header, so the footer says where to write. Double braces are
-refused, since Buildbase reads them as merge tags.
+details) and a report link. It goes from Levuche's own sending address, with
+"{seller} via Levuche" as the sender's name (`fromName`) and the seller's
+contact email as the reply address (`replyTo`), so a buyer's reply goes
+straight to the seller and never to Levuche. That email is the one in Seller
+details, which we check is an address, not that it's theirs. Buildbase's API
+has no way yet to set a List-Unsubscribe header. Double braces are refused,
+since Buildbase reads them as merge tags.
 
 **Stopping.** `/stop-emails/<code>` in the app asks once, then keeps the stop
 in `buyer_email_stops`, for that page alone. Opening the link changes
