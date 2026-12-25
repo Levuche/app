@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 import {
+  copyTitle,
   freePagePath,
   MAX_PAGE_TITLE,
   PAGE_KINDS,
@@ -51,6 +52,31 @@ test('a name is one tidy line that fits a menu', () => {
   assert.ok(pageTitleError(''));
   assert.ok(pageTitleError('x'.repeat(MAX_PAGE_TITLE + 1)));
   assert.equal(pageTitleError('Shop'), null);
+});
+
+test('every copy of a page has a name of its own that fits', () => {
+  assert.equal(copyTitle('Shop', new Set(['Shop'])), 'Shop copy');
+  assert.equal(copyTitle('Shop copy', new Set(['Shop copy'])), 'Shop copy 2');
+  for (const title of [
+    'Shop',
+    'Handmade sourdough and gift boxes',
+    'Handmade sourdough bread and gift boxes!',
+    'x'.repeat(MAX_PAGE_TITLE),
+  ]) {
+    const names = new Set([title]);
+    let last = title;
+    for (let n = 0; n < 9; n++) {
+      last = copyTitle(last, names);
+      assert.equal(pageTitleError(last), null, last);
+      assert.ok(!names.has(last), last);
+      names.add(last);
+    }
+    if (title.includes(' ')) assert.match(last, / copy 9$/);
+  }
+  assert.equal(
+    copyTitle('Handmade sourdough bread and gift boxes!', new Set()),
+    'Handmade sourdough bread and gift copy'
+  );
 });
 
 test('a new page never holds back a publish', () => {

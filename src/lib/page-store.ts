@@ -10,7 +10,7 @@ import type {
 } from '@cloudflare/workers-types';
 import type { Page } from './db.ts';
 import { policyStore } from './policy-store.ts';
-import { freePagePath, MAX_PAGES } from './site-pages.ts';
+import { copyTitle, freePagePath, MAX_PAGES } from './site-pages.ts';
 import type { StarterBlock } from './starter.ts';
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -74,16 +74,16 @@ export function pageStore(
         .bind(workspaceId, siteId, id, position)
     );
 
-  /** A site's page ids in menu order, and Home's frame. */
+  /** A site's pages in menu order, removed ones too. */
   const listed = async (siteId: string) =>
     (
       await db
         .prepare(
-          `SELECT id, is_home AS isHome, removed FROM pages
+          `SELECT id, title, is_home AS isHome, removed FROM pages
            WHERE site_id = ?2 AND ${OWN} ORDER BY position, created_at`
         )
         .bind(workspaceId, siteId)
-        .all<{ id: string; isHome: 0 | 1; removed: 0 | 1 }>()
+        .all<{ id: string; title: string; isHome: 0 | 1; removed: 0 | 1 }>()
     ).results;
 
   const insert = (
@@ -176,7 +176,11 @@ export function pageStore(
     ): Promise<{ id: string } | 'full' | 'taken' | null> {
       const from = await find(pageId);
       if (!from || from.removed) return null;
-      const title = `${from.title.slice(0, 35).trim()} copy`;
+      const all = await listed(from.siteId);
+      const title = copyTitle(
+        from.title,
+        new Set(all.map((page) => page.title))
+      );
       const path = freePagePath(title, await this.taken(from.siteId));
       const [blocks, layouts] = await db.batch<{
         id: string;
@@ -199,7 +203,7 @@ export function pageStore(
       const now = new Map(
         blocks.results.map((block) => [block.id, crypto.randomUUID()] as const)
       );
-      const ids = (await listed(from.siteId)).map((page) => page.id);
+      const ids = all.map((page) => page.id);
       ids.splice(ids.indexOf(pageId) + 1, 0, id);
       try {
         const answers = await db.batch([
@@ -306,7 +310,12 @@ export function pageStore(
       const pages = await listed(page.siteId);
       const kept = pages.filter((one) => !one.removed && one.id !== pageId);
       const at = Math.max(1, Math.min(kept.length, Math.trunc(to)));
-      kept.splice(at, 0, { id: pageId, isHome: 0, removed: 0 });
+      kept.splice(at, 0, {
+        id: pageId,
+        title: page.title,
+        isHome: 0,
+        removed: 0,
+      });
       await db.batch([
         // The removed ones after them: they're in no menu.
         ...inOrder(page.siteId, [

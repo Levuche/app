@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import {
   ArrowLeftIcon,
   CopyIcon,
@@ -120,6 +120,20 @@ export function PageStrip({
   const open = shown.find((page) => page.id === openId) ?? shown[0];
   const at = shown.indexOf(open);
   const full = shown.length >= MAX_PAGES;
+
+  // Many pages, or long names, don't fit: the open one is scrolled into the
+  // strip, which alone moves (scrollIntoView could move the screen too).
+  const openCard = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const list = openCard.current?.parentElement;
+    if (!openCard.current || !list) return;
+    const card = openCard.current.getBoundingClientRect();
+    const frame = list.getBoundingClientRect();
+    const before = card.left - frame.left - 4;
+    const after = card.right - frame.right + 4;
+    if (before < 0) list.scrollLeft += before;
+    else if (after > 0) list.scrollLeft += Math.min(after, before);
+  }, [open.id, at]);
 
   /** Runs one change, says why it wasn't made, and shows the pages again. */
   const run = <T,>(
@@ -266,7 +280,11 @@ export function PageStrip({
               const state = pageState(page);
               const here = page.id === open.id;
               return (
-                <li key={page.id} className="shrink-0">
+                <li
+                  key={page.id}
+                  ref={here ? openCard : undefined}
+                  className="shrink-0"
+                >
                   <Link
                     href={pageHref(workspaceId, page)}
                     aria-current={here ? 'page' : undefined}
@@ -278,7 +296,9 @@ export function PageStrip({
                     }`}
                   >
                     {page.isHome ? <HomeIcon /> : null}
-                    <span className="max-w-40 truncate">{page.title}</span>
+                    <span className="max-w-40 truncate" title={page.title}>
+                      {page.title}
+                    </span>
                     {page.isHome && state === 'Draft' ? null : (
                       <StatusChip tone={TONES[state]}>{state}</StatusChip>
                     )}
