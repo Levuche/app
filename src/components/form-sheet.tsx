@@ -27,12 +27,15 @@ const LISTS = 'saas-os-portal';
 export function FormSheet({
   id,
   title,
+  help,
   open,
   onClose,
   children,
 }: {
   id: string;
   title: string;
+  /** Beside Close: the GuideLink to this sheet's part of a guide (#1040). */
+  help?: ReactNode;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -54,13 +57,12 @@ export function FormSheet({
         !one.inert
     );
     for (const one of rest) one.inert = true;
-    // An open list takes its own Escape (and marks it as used).
+    // An open list takes its own Escape (and marks it as used), and so does
+    // a modal dialog over this sheet, as the help panel, wherever focus is.
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (
-        event.target instanceof Element &&
-        event.target.closest(`#${LISTS}, dialog:modal`)
-      )
+      if (document.querySelector('dialog:modal')) return;
+      if (event.target instanceof Element && event.target.closest(`#${LISTS}`))
         return;
       sheet.close();
     };
@@ -90,6 +92,7 @@ export function FormSheet({
         ref={dialog}
         id={id}
         title={title}
+        help={help}
         detail
         broad
         onClose={() => {

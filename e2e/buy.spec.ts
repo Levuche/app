@@ -310,6 +310,15 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await expect(orderSheet).toContainText('Test wallpapers');
   await expect(orderSheet).toContainText('buyer@example.com');
   await expect(orderSheet.locator('[data-order-refund-start]')).toBeVisible();
+  // Help from inside the order (#1040) opens over it, and closes alone.
+  await orderSheet.locator('[data-guide-link="selling"]').click();
+  const orderHelp = page.locator('[data-help-panel]');
+  await expect(
+    orderHelp.getByRole('heading', { name: 'Orders and refunds', exact: true })
+  ).toBeInViewport();
+  await orderHelp.getByRole('button', { name: 'Close help' }).click();
+  await expect(orderHelp).toBeHidden();
+  await expect(orderSheet).toBeVisible();
   await page.goBack();
   await expect(orderSheet).toBeHidden();
   // The whole row opens it too (#1065): a press on a plain cell, here the

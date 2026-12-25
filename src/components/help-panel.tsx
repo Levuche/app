@@ -11,6 +11,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { cn } from '@levuche/kit';
 import { ArrowLeftIcon, CloseIcon } from '@/components/app-icons';
 import { Skeleton, useSkeleton } from '@/components/app-ui/loading';
 import { HelpMarkdown } from '@/components/help-markdown';
@@ -53,6 +54,19 @@ function helpView(href: string, guides: readonly GuideTitle[]): View | null {
     : null;
 }
 
+/**
+ * Takes off the `inert` that a sheet put on the panel, with the rest of the
+ * page around it, so the panel can be used over that sheet. Answers how to
+ * put it back, which does nothing once the sheet has closed too.
+ */
+function liftInert(panel: HTMLElement, sheet: HTMLDialogElement) {
+  if (!panel.inert) return null;
+  panel.inert = false;
+  return () => {
+    if (sheet.open) panel.inert = true;
+  };
+}
+
 /** The guides, fetched once and kept while the app is open. */
 let fetched: Promise<Guide[]> | null = null;
 
@@ -82,6 +96,12 @@ function readGuides(): Promise<Guide[]> {
  * on a phone it's a sheet over the whole screen. Both close with the
  * close button or Escape, and give the keyboard back to what opened them.
  *
+ * Opened from inside a dialog, as a product's or an order's sheet (#1040),
+ * it's modal and over that sheet, which stays as it was under it. A
+ * FormSheet marks everything else in <body> inert, this panel itself too, and
+ * showModal() doesn't undo that. So it comes off while the panel is open over
+ * the sheet, and goes back after.
+ *
  * Links to other guides open in the panel too; a link to a screen in the
  * app goes there and closes the panel. /help and /help/<slug> stay as
  * pages, for a new tab and for anyone signed out.
@@ -100,9 +120,13 @@ export function HelpPanelProvider({
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  /** Makes the panel inert again under a sheet still open (liftInert). */
+  const putBack = useRef<(() => void) | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [full, setFull] = useState<Guide[] | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Opened from a sheet, so it's over that sheet rather than beside it. */
+  const [over, setOver] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -119,10 +143,18 @@ export function HelpPanelProvider({
       const element = dialog.current;
       if (!element) return;
       if (from) opener.current = from;
+      const sheet = from?.closest('dialog');
+      const onSheet = Boolean(sheet && sheet !== element);
+      setOver(onSheet);
       load();
       setView(guide && place ? { guide, hash: `#${place}` } : { guide });
+      // Left open beside the screen, it's under the sheet: open it again.
+      if (onSheet && element.open && !element.matches(':modal'))
+        element.close();
+      if (sheet && onSheet && !element.open)
+        putBack.current = liftInert(element, sheet);
       if (!element.open) {
-        if (window.matchMedia(SIDE_PANEL).matches) element.show();
+        if (!onSheet && window.matchMedia(SIDE_PANEL).matches) element.show();
         else element.showModal();
       }
     },
@@ -177,7 +209,13 @@ export function HelpPanelProvider({
     if (next) {
       event.preventDefault();
       setView(next);
-    } else if (href.startsWith('/')) close();
+    } else if (href.startsWith('/')) {
+      // A sheet under it may hold words that aren't saved yet.
+      if (over) {
+        event.preventDefault();
+        window.open(href, '_blank', 'noopener');
+      } else close();
+    }
   };
 
   const value = useMemo(
@@ -192,8 +230,12 @@ export function HelpPanelProvider({
         ref={dialog}
         aria-labelledby="help-panel-title"
         data-help-panel
-        onClose={() => {
+        onClose={(event) => {
+          // Closed only to open again over a sheet.
+          if (event.currentTarget.open) return;
           setView(null);
+          putBack.current?.();
+          putBack.current = null;
           const back = opener.current;
           opener.current = null;
           if (back?.isConnected) back.focus();
@@ -206,7 +248,17 @@ export function HelpPanelProvider({
             close();
           }
         }}
-        className="font-app bg-lv-surface text-lv-text text-app-body border-lv-line backdrop:bg-lv-overlay lg:top-app-topbar lg:shadow-app-lg ease-app-out open:ease-app-drawer fixed inset-0 z-(--lv-z-sheet) m-0 h-dvh max-h-none w-full max-w-none overscroll-contain p-0 transition-[opacity,translate,display,overlay] transition-discrete duration-(--lv-duration-base) not-open:translate-y-6 not-open:opacity-0 open:flex open:flex-col open:duration-(--lv-duration-slow) motion-reduce:translate-0! lg:right-0 lg:left-auto lg:h-[calc(100dvh-var(--spacing-app-topbar))] lg:w-[25rem] lg:border-s lg:not-open:translate-x-6 lg:not-open:translate-y-0 starting:open:translate-y-6 starting:open:opacity-0 lg:starting:open:translate-x-6 lg:starting:open:translate-y-0"
+        onClick={(event) => {
+          // A press on the shade lands on the dialog itself.
+          if (over && event.target === event.currentTarget) close();
+        }}
+        data-over-sheet={over || undefined}
+        className={cn(
+          'font-app bg-lv-surface text-lv-text text-app-body border-lv-line backdrop:bg-lv-overlay lg:shadow-app-lg ease-app-out open:ease-app-drawer fixed inset-0 z-(--lv-z-sheet) m-0 h-dvh max-h-none w-full max-w-none overscroll-contain p-0 transition-[opacity,translate,display,overlay] transition-discrete duration-(--lv-duration-base) not-open:translate-y-6 not-open:opacity-0 open:flex open:flex-col open:duration-(--lv-duration-slow) motion-reduce:translate-0! lg:right-0 lg:left-auto lg:w-[25rem] lg:border-s lg:not-open:translate-x-6 lg:not-open:translate-y-0 starting:open:translate-y-6 starting:open:opacity-0 lg:starting:open:translate-x-6 lg:starting:open:translate-y-0',
+          over
+            ? 'lg:top-0'
+            : 'lg:top-app-topbar lg:h-[calc(100dvh-var(--spacing-app-topbar))]'
+        )}
       >
         <div className="border-lv-line h-app-topbar flex shrink-0 items-center gap-2 border-b px-3">
           {guide ? (
