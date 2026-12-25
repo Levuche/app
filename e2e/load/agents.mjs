@@ -20,6 +20,8 @@ const [creators = 100, sections = 8, atOnce = 100] = process.argv
   .slice(2)
   .map(Number);
 const run = randomUUID().slice(0, 6);
+/** The pages each creator's agent adds beside Home. */
+const MORE_PAGES = 3;
 
 const faults = new Map();
 const fault = (what, detail) => {
@@ -201,6 +203,25 @@ await pool(people, atOnce, async (person) => {
   });
   if (!link.ok || link.data?.status !== 'done')
     fault('create_short_link', link.said);
+  // More pages in the draft, all asked for at once under one name (#1499).
+  const pages = await Promise.all(
+    Array.from({ length: MORE_PAGES }, () =>
+      tool(token, 'add_page', { site_id: person.site, name: `Shop ${mark}` })
+    )
+  );
+  person.pages = pages.flatMap((one) =>
+    one.ok ? [one.data.page.path] : (fault('add_page refused', one.said), [])
+  );
+  await Promise.all(
+    person.pages.map((path) =>
+      tool(token, 'add_section', {
+        site_id: person.site,
+        path,
+        type: 'section-heading',
+        settings: { title: `Load ${mark} on ${path}` },
+      })
+    )
+  );
 });
 const built = (performance.now() - start) / 1000;
 
@@ -226,6 +247,17 @@ await pool(people, atOnce, async (person) => {
     if (order.some((n, i) => i && n < order[i - 1]))
       fault('sections out of order', order);
   }
+  // The pages it added, each at its own address with its own section.
+  const listed = (await tool(token, 'list_pages', { site_id: site })).data;
+  const paths = (listed?.pages ?? []).slice(1).map((one) => one.path);
+  if ([...paths].sort().join() !== [...(person.pages ?? [])].sort().join())
+    fault('pages lost, doubled or not theirs', { paths, sent: person.pages });
+  for (const path of paths) {
+    const { data } = await tool(token, 'get_page', { site_id: site, path });
+    const words = (data?.sections ?? []).map((one) => one.settings?.title);
+    if (words.join() !== `Shop ${mark},Load ${mark} on ${path}`)
+      fault('a page without its own sections', { path, words });
+  }
   // A stranger's agent, on this page: nothing may work.
   const stranger = people[(at + 1) % people.length];
   if (stranger === person) return;
@@ -250,6 +282,9 @@ await pool(people, atOnce, async (person) => {
       { section_id: heading, settings: { title: 'Not mine' } },
     ],
     ['remove_section', { section_id: heading }],
+    ['list_pages', {}],
+    ['add_page', { name: 'Not mine' }],
+    ['remove_page', { path: paths[0] ?? 'shop' }],
     ['set_design', { look: 'bold' }],
     ['set_sharing', { title: 'Not mine' }],
     ['publish_draft', { request_key: `x-${mark}` }],
