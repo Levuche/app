@@ -23,7 +23,8 @@ import { ORDER_WORDS } from '@/lib/selling/order-words';
 import type { SaleDetail } from '@/lib/selling/sales';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { tipMessageStore, tipMessagesShown } from '@/lib/selling/tips';
-import { database, getSite } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases, getSite } from '@/lib/sites';
 import { readTableQuery, tableHref } from '@/lib/table';
 import { ORDER_PARAM, OrdersTable } from '../orders-table';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
@@ -254,7 +255,7 @@ async function fansMessages(
   if (!paid.length) return {};
   try {
     const { site } = await getSite(workspaceId);
-    const kept = await tipMessageStore(await database()).read(
+    const kept = await tipMessageStore(sellingDb(await databases())).read(
       site.id,
       paid.map((order) => order.id)
     );

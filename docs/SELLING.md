@@ -71,7 +71,7 @@ the words in `selling-copy.ts` (`CREATOR_SELLING_WORDS.homeNotices`):
 - **Stripe couldn't pay you out**: while the latest failed payout has no
   later paid one; it links to Selling > Payouts.
 
-`sellingNotices(db, workspaceId, siteId)` reads both, scoped to the
+`sellingNotices(env, workspaceId, siteId)` reads both, scoped to the
 workspace, so another workspace's id reads nothing.
 
 ## Sales counts

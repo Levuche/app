@@ -8,7 +8,8 @@ import { buyersToEmail, type NewsPerson } from '@/lib/selling/buyer-emails';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
 import { ORDERS_READ_MAX } from '@/lib/selling/orders-view';
 import { readKillSwitch, sellingOpen } from '@/lib/selling/switches';
-import { database, type SiteAccess } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { database, databases, type SiteAccess } from '@/lib/sites';
 
 /** Who the page's emails can go to now, and as whom. */
 export interface NewsAudience {
@@ -29,7 +30,7 @@ export async function newsAudience(
   access: SiteAccess
 ): Promise<NewsAudience | null> {
   const { site } = access;
-  const store = buyerEmailStore(await database(), site.id);
+  const store = buyerEmailStore(sellingDb(await databases()), site.id);
   try {
     const yeses = await store.yeses();
     const nobody = { people: [], products: [], seller: site.name, more: false };

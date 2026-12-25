@@ -19,6 +19,7 @@ import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
+import { groupedD1 } from '../test/selling-groups.ts';
 import { serviceOrderStore } from './selling/service-orders.ts';
 import { serviceFileKey } from './selling/service-progress.ts';
 import { buyerEmailStore } from './selling/buyer-email-store.ts';
@@ -33,7 +34,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  db = proxy.env.DB;
+  db = groupedD1(proxy.env.DB);
 });
 
 after(async () => {
@@ -219,7 +220,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     serviceFileKey(`work-${recent.site.id}`),
   ]);
 
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
 
   // The old one: content, picture and address gone; the row stays, emptied.
   assert.equal(objects.has(fileKey(old.fileId)), false);
@@ -267,15 +268,94 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
 
   // Nothing left to remove.
-  assert.equal(await purgeDeletedSites(db, bucket), 0);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 0);
 });
 
 test('one call removes at most PURGE_BATCH sites', async () => {
   for (let i = 0; i <= PURGE_BATCH; i += 1)
     await deletedSite(`ws-batch-${i}`, `batch-${i}`, RESTORE_DAYS + 3);
   const { bucket } = memoryBucket([]);
-  assert.equal(await purgeDeletedSites(db, bucket), PURGE_BATCH);
-  assert.equal(await purgeDeletedSites(db, bucket), 1);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), PURGE_BATCH);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
+});
+
+test('a site that was put on sale is never emptied, and never fills the batch', async () => {
+  // Deleted first, so they are the first the purge would look at.
+  const sold = [];
+  for (let i = 0; i < PURGE_BATCH; i += 1) {
+    const one = await deletedSite(`ws-sold-${i}`, `sold-${i}`, 90);
+    await putOnSale(one.site.id);
+    sold.push(one);
+  }
+  const never = await deletedSite('ws-unsold', 'unsold', RESTORE_DAYS + 1);
+  const [first] = sold;
+  const before = await rowsOf(first.site.id);
+  assert.ok(before.pages && before.service_orders && before.handles);
+  const { bucket, objects } = memoryBucket([
+    fileKey(first.fileId),
+    fontKey(first.fontId),
+    serviceFileKey(`work-${first.site.id}`),
+    fileKey(never.fileId),
+  ]);
+
+  // The one without a press goes, though five older ones stand before it.
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
+  assert.equal(await never.store.purged(), true);
+  assert.equal(objects.has(fileKey(never.fileId)), false);
+
+  // The one with a press keeps every row, its files and its workspace.
+  assert.deepEqual(await rowsOf(first.site.id), before);
+  assert.equal(objects.has(fileKey(first.fileId)), true);
+  assert.equal(objects.has(fontKey(first.fontId)), true);
+  assert.equal(objects.has(serviceFileKey(`work-${first.site.id}`)), true);
+  for (const one of sold) assert.equal(await one.store.purged(), false);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 0);
+});
+
+test('a workspace goes only with a site that never sold', async () => {
+  const gone = await deletedSite('ws-gone', 'gone', RESTORE_DAYS + 1);
+  const { bucket } = memoryBucket([]);
+  const asked: string[] = [];
+  const remove = async (id: string) => {
+    asked.push(id);
+  };
+  // Not emptied yet: Buildbase isn't asked.
+  assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), false);
+  assert.equal(await purgeDeletedSites({ DB: db }, bucket), 1);
+  assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), true);
+  assert.deepEqual(asked, ['ws-gone']);
+
+  // Emptied, though a product of it was once put on sale: kept.
+  await putOnSale(gone.site.id);
+  assert.equal(await removePurgedWorkspace(db, 'ws-gone', remove), false);
+  assert.deepEqual(asked, ['ws-gone']);
+});
+
+test('Buildbase refusing or not answering keeps everything, with one log line', async (t) => {
+  const { store, site } = await deletedSite(
+    'ws-busy',
+    'busy',
+    RESTORE_DAYS + 1
+  );
+  assert.equal(await purgeDeletedSites({ DB: db }, memoryBucket([]).bucket), 1);
+  const before = await rowsOf(site.id);
+  const log = t.mock.method(console, 'error', () => {});
+  for (const reason of ['403 Forbidden', 'fetch failed']) {
+    log.mock.resetCalls();
+    const went = await removePurgedWorkspace(db, 'ws-busy', () =>
+      Promise.reject(new Error(reason))
+    );
+    assert.equal(went, false);
+    assert.equal(log.mock.callCount(), 1);
+    assert.deepEqual(JSON.parse(String(log.mock.calls[0].arguments[0])), {
+      message: 'Could not delete the workspace of a removed site',
+      workspaceId: 'ws-busy',
+      error: reason,
+    });
+  }
+  // The row is still there to find it by on the next visit.
+  assert.equal(await store.purged(), true);
+  assert.deepEqual(await rowsOf(site.id), before);
 });
 
 test('a site that was put on sale is never emptied, and never fills the batch', async () => {

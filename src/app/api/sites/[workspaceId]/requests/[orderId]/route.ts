@@ -13,7 +13,7 @@ import { refuseCrossSiteFormPost } from '@/lib/same-origin';
 import { refuseAgentRequest } from '@/lib/selling/person-only';
 import { handleRequestAction } from '@/lib/selling/request-actions';
 import { serviceMail } from '@/lib/selling/service-mail-settings';
-import { database, fileBucket, getSite } from '@/lib/sites';
+import { databases, fileBucket, getSite } from '@/lib/sites';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +31,7 @@ export async function POST(
     allowed: allows('sell'),
     siteId: site.id,
     orderId,
-    db: await database(),
+    env: await databases(),
     bucket: fileBucket,
     work: {
       serverUrl: buildbase.serverUrl,

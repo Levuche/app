@@ -308,6 +308,32 @@ claimed showcase; never on a showcase. NULL means the badge carries no
 
 Form entries get their own table in a later migration.
 
+## Two groups of tables
+
+The tables that grow with orders (`SELLING_TABLES` in
+`src/lib/selling/db.ts`: `buyer_consents`, `selling_events`, `tip_messages`,
+`service_orders`, `order_answers`, `service_mails` and the `buyer_email*`
+ones today) may get a database of their own when this one grows large. So
+that the move is small, the two groups are kept apart from now on:
+
+- All code reaches the selling tables through `sellingDb(env)`, and calls
+  what it answers `selling`. A function that needs both groups takes the
+  `env` (in the app, `databases()` in `src/lib/sites.ts`).
+- No statement names a selling table and any other table together, and no
+  `batch()` holds both. Read one, then the other, by the site's id.
+- A change over both writes the selling tables first and the others last,
+  and can run again.
+- `sites`, `consents`, `sale_confirmations`, `version_sales`,
+  `owner_programs`, `booking_feeds` and `buyer_access` aren't in the group:
+  they grow with sellers' own presses, and some are written in the same
+  batch as a publish.
+
+In tests, `groupedD1` (`src/test/selling-groups.ts`) stands in for D1 and
+throws on a statement or a batch over both; the end-to-end tests run on it
+too. `src/lib/selling/selling-db.test.ts` reads every SQL text of the app,
+the sites Worker and the scripts for the same, and for a selling table asked
+past `sellingDb`.
+
 ## Reading and changing data
 
 Every query goes through `siteStore(db, { workspaceId })` in

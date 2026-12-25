@@ -133,7 +133,7 @@ const send = (
     body: d.body,
     headers: d.headers,
     secret: 'secret' in options ? options.secret : SECRET,
-    db,
+    env: { DB: db },
     catalog: options.catalog ?? catalog,
     onTakenOffline: options.onTakenOffline,
     onFanWaiting: options.onFanWaiting,

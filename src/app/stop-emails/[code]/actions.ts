@@ -3,7 +3,8 @@
 import { redirect } from 'next/navigation';
 import { stopEmails } from '@/lib/selling/buyer-email-store';
 import { isStopCode, stopPath } from '@/lib/selling/buyer-emails';
-import { database } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases } from '@/lib/sites';
 
 /**
  * A buyer ends a page's emails to them (#279). The code from their own
@@ -12,6 +13,6 @@ import { database } from '@/lib/sites';
 export async function stopNow(form: FormData) {
   const code = String(form.get('code') ?? '');
   if (!isStopCode(code)) redirect(stopPath('unknown'));
-  await stopEmails(await database(), code);
+  await stopEmails(sellingDb(await databases()), code);
   redirect(stopPath(code));
 }

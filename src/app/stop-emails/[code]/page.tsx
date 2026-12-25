@@ -5,7 +5,8 @@ import { buttonClasses } from '@/lib/button';
 import { stopLinkSite } from '@/lib/selling/buyer-email-store';
 import { TEST_CODE } from '@/lib/selling/buyer-emails';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
-import { database } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases } from '@/lib/sites';
 import { stopNow } from './actions';
 
 const WORDS = BUYER_SELLING_WORDS.newsEmail.page;
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 export default async function StopEmailsPage({ params }: Props) {
   const { code } = await params;
   if (code === TEST_CODE) return <Said body={WORDS.test} />;
-  const link = await stopLinkSite(await database(), code);
+  const link = await stopLinkSite(sellingDb(await databases()), code);
   if (!link) return <Said body={WORDS.unknown} />;
   if (link.stopped)
     return <Said title={WORDS.done(link.seller)} body={WORDS.doneBody} done />;

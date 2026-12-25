@@ -23,6 +23,7 @@
 // No Next.js and relative imports only, so it's tested in plain Node
 // (./selling-events.test.ts).
 import type { D1Database } from '@cloudflare/workers-types';
+import { sellingDb, type SellingEnv } from './selling/db.ts';
 
 /**
  * The selling events the app takes; the owner subscribes the webhook to
@@ -196,22 +197,23 @@ export interface SellingAnswer {
  * 200, so Buildbase doesn't retry it.
  */
 export async function takeSellingEvent(
-  db: D1Database,
+  env: SellingEnv,
   parsed: unknown
 ): Promise<SellingAnswer> {
+  const selling = sellingDb(env);
   const event = readSellingEvent(parsed);
   if (!event) return { status: 400, body: { error: 'not-an-event' } };
-  const seen = await db
+  const seen = await selling
     .prepare('SELECT 1 AS seen FROM selling_events WHERE event_id = ?1')
     .bind(event.id)
     .first();
   if (seen) return { status: 200, body: { received: true, duplicate: true } };
 
-  const siteId = await siteFor(db, event);
+  const siteId = await siteFor(env.DB, event);
   const outcome: SellingOutcome = siteId ? 'recorded' : 'no-site';
   let fresh = true;
   try {
-    await db
+    await selling
       .prepare(
         `INSERT INTO selling_events
          (event_id, event, event_at, site_id, order_id, payout_id, seller_id, state, outcome)
@@ -253,6 +255,13 @@ export async function takeSellingEvent(
     : { status: 200, body: { received: true, duplicate: true } };
 }
 
+/** Whether the site is this workspace's. */
+const ownsSite = async (db: D1Database, workspaceId: string, siteId: string) =>
+  (await db
+    .prepare('SELECT 1 AS yes FROM sites WHERE id = ?1 AND workspace_id = ?2')
+    .bind(siteId, workspaceId)
+    .first()) !== null;
+
 /** What Home tells the owner and admins about a page's selling. */
 export interface SellingNotices {
   /** Orders whose dispute is open, newest first, at most 20. */
@@ -269,16 +278,18 @@ export interface SellingNotices {
  * the order they came in).
  */
 export async function sellingNotices(
-  db: D1Database,
+  env: SellingEnv,
   workspaceId: string,
   siteId: string
 ): Promise<SellingNotices> {
-  const [disputes, payout] = await Promise.all([
-    db
+  const selling = sellingDb(env);
+  // Whose page it is is asked beside the rest, so Home waits for one trip.
+  const [own, disputes, payout] = await Promise.all([
+    ownsSite(env.DB, workspaceId, siteId),
+    selling
       .prepare(
         `SELECT e.order_id AS orderId, MAX(e.event_at) AS at
          FROM selling_events e
-         JOIN sites s ON s.id = e.site_id AND s.workspace_id = ?2
          WHERE e.site_id = ?1 AND e.event = 'order.disputed'
          AND e.state = 'open' AND e.order_id IS NOT NULL
          AND NOT EXISTS (
@@ -288,12 +299,11 @@ export async function sellingNotices(
          )
          GROUP BY e.order_id ORDER BY at DESC LIMIT 20`
       )
-      .bind(siteId, workspaceId)
+      .bind(siteId)
       .all<{ orderId: string; at: string }>(),
-    db
+    selling
       .prepare(
         `SELECT f.event_at AS at FROM selling_events f
-         JOIN sites s ON s.id = f.site_id AND s.workspace_id = ?2
          WHERE f.site_id = ?1 AND f.event = 'payout.failed'
          AND NOT EXISTS (
            SELECT 1 FROM selling_events p
@@ -303,9 +313,10 @@ export async function sellingNotices(
          )
          ORDER BY f.event_at DESC, f.received_at DESC LIMIT 1`
       )
-      .bind(siteId, workspaceId)
+      .bind(siteId)
       .first<{ at: string }>(),
   ]);
+  if (!own) return { disputes: [], payoutFailed: null };
   return { disputes: disputes.results, payoutFailed: payout ?? null };
 }
 
@@ -321,21 +332,26 @@ export interface SellingCounts {
  * sent the event. Levuche keeps no other sales counts yet.
  */
 export async function sellingCounts(
-  db: D1Database,
+  env: SellingEnv,
   workspaceId: string,
   siteId: string
 ): Promise<SellingCounts> {
-  const row = await db
+  const selling = sellingDb(env);
+  const counted = selling
     .prepare(
       `SELECT
          COUNT(DISTINCT CASE WHEN e.event = 'order.paid' THEN e.order_id END) AS paid,
          COUNT(DISTINCT CASE WHEN e.event = 'order.refunded' AND e.state = 'full'
            THEN e.order_id END) AS refunded
        FROM selling_events e
-       JOIN sites s ON s.id = e.site_id AND s.workspace_id = ?2
        WHERE e.site_id = ?1`
     )
-    .bind(siteId, workspaceId)
+    .bind(siteId)
     .first<SellingCounts>();
+  const [own, row] = await Promise.all([
+    ownsSite(env.DB, workspaceId, siteId),
+    counted,
+  ]);
+  if (!own) return { paid: 0, refunded: 0 };
   return { paid: row?.paid ?? 0, refunded: row?.refunded ?? 0 };
 }

@@ -674,6 +674,17 @@ confirmationIds)` inserts `version_sales` rows for the selling checks'
   (`SELLER_TERMS_VERSIONS`). Tests stub them; the D1 contract test is
   `src/lib/selling/publish-gates.test.ts`.
 
+## Two groups of tables
+
+`SELLING_TABLES` (`src/lib/selling/db.ts`) grow with orders and may move to
+a database of their own: never name one in a statement or a `batch()` with
+any other table; read twice instead, write the selling tables first.
+Reach them only through `sellingDb(env)` and call the answer `selling`;
+`selling-db.test.ts` fails otherwise. A new
+table that grows with orders goes on that list. Tests: wrap the D1 with
+`groupedD1` (`src/test/selling-groups.ts`), which throws on a mix. Details:
+`docs/DATABASE.md`.
+
 ## Changing a table
 
 1. `npx wrangler d1 migrations create DB short-name`. Never edit a

@@ -178,7 +178,7 @@ export function tipMessagesShown(
  * checkout; read only by the Orders screen for a page the reader may see
  * sales of. Purged with the page (purgeDeletedSites).
  */
-export function tipMessageStore(db: D1Database) {
+export function tipMessageStore(selling: D1Database) {
   return {
     /** Keeps one message for an order; a second for the same order is dropped. */
     async save(
@@ -190,7 +190,7 @@ export function tipMessageStore(db: D1Database) {
       if (!ORDER_ID.test(orderId)) return false;
       const clean = cleanTipMessage(message);
       if (!('message' in clean) || !clean.message) return false;
-      const result = await db
+      const result = await selling
         .prepare(
           `INSERT OR IGNORE INTO tip_messages
            (order_id, site_id, message, created_at) VALUES (?1, ?2, ?3, ?4)`
@@ -210,7 +210,7 @@ export function tipMessageStore(db: D1Database) {
       // D1 binds up to 100 values a statement: the page and 90 orders.
       for (let at = 0; at < ids.length; at += 90) {
         const part = ids.slice(at, at + 90);
-        const { results } = await db
+        const { results } = await selling
           .prepare(
             `SELECT order_id AS orderId, message FROM tip_messages
              WHERE site_id = ?1 AND order_id IN (${part

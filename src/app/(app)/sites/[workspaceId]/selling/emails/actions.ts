@@ -16,7 +16,8 @@ import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { appUrl } from '@/lib/site';
 import { fromForm, refusedAsMessage } from '@/lib/site-action';
-import { database, type SiteAccess, siteAction } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases, type SiteAccess, siteAction } from '@/lib/sites';
 import { emailConfig, sendTransactionalEmail } from '@/lib/transactional-email';
 import { emailContact, mayEmail, newsAudience } from './load';
 
@@ -66,7 +67,7 @@ export const sendBuyerEmail = siteAction(
       return no(WORDS.refused.changed);
     }
     const queued = await buyerEmailStore(
-      await database(),
+      sellingDb(await databases()),
       access.site.id
     ).queue({
       sentBy: access.userId,
@@ -132,7 +133,7 @@ export const stopBuyerEmail = siteAction(
     // Stopping works with every switch off: it only ever sends less.
     if (!access.allows('seeSales')) return no(WORDS.refused.notNow);
     const stopped = await buyerEmailStore(
-      await database(),
+      sellingDb(await databases()),
       access.site.id
     ).stop(String(form.get('email') ?? ''));
     revalidatePath(sellingTabPath(access.site.workspaceId, 'emails'));

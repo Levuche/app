@@ -129,7 +129,7 @@ async function linkCardNight(env: SitesEnv) {
 const BUYER_EMAIL_CRON = '*/5 * * * *';
 
 async function buyerEmails(env: SitesEnv) {
-  const result = await runBuyerEmails(env.DB, {
+  const result = await runBuyerEmails(env, {
     on: buyerEmailsOn(env) && env.SELLING === 'on',
     config: mailConfig(env),
     appUrl: env.APP_URL || 'https://app.levuche.com',

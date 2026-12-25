@@ -16,7 +16,8 @@ import { buyerEmailsOn } from '@/lib/selling/buyer-news';
 import { ORDERS_READ_MAX } from '@/lib/selling/orders-view';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
-import { database, getSite } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases, getSite } from '@/lib/sites';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
 import { emailContact, newsAudience } from './load';
 import { StopEmail } from './stop-email';
@@ -54,7 +55,7 @@ export default async function SellingEmails({ params }: Props) {
   const [audience, contact, emails] = await Promise.all([
     newsAudience(access),
     emailContact(access),
-    buyerEmailStore(await database(), access.site.id).list(),
+    buyerEmailStore(sellingDb(await databases()), access.site.id).list(),
   ]);
   const live = access.site.status === 'live';
 

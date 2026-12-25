@@ -13,7 +13,6 @@
  *
  * Nothing here logs an answer, a note, an address or a token.
  */
-import type { D1Database } from '@cloudflare/workers-types';
 import type { FileBucket } from '../files.ts';
 import { megabytes } from '../pictures.ts';
 import { readBodyUpTo } from '../read-body.ts';
@@ -24,6 +23,7 @@ import {
   DELIVERY_MAX_BYTES,
   deliveryNameOf,
 } from './delivery-file.ts';
+import { sellingDb, type SellingEnv } from './db.ts';
 import { refuseAgentRequest } from './person-only.ts';
 import { type MailSettings, tellBuyer, tellCreator } from './service-mails.ts';
 import { serviceOrderStore } from './service-orders.ts';
@@ -80,7 +80,7 @@ export interface RequestActionInput {
   allowed: boolean;
   siteId: string;
   orderId: string;
-  db: D1Database;
+  env: SellingEnv;
   bucket: () => Promise<FileBucket>;
   work: WorkConfig;
   mail: MailSettings;
@@ -157,7 +157,7 @@ async function putFile(
  * and nothing had noticed yet (a creator quicker than the webhook).
  */
 export async function noticePaid(
-  db: D1Database,
+  env: SellingEnv,
   order: ServiceOrder,
   sale: Pick<ServiceSale, 'detail' | 'paidAt'>,
   now = new Date()
@@ -165,7 +165,7 @@ export async function noticePaid(
   if (order.paidAt || !isHeld(sale.detail.standing))
     return { order, fresh: false };
   const at = new Date(sale.paidAt ?? now);
-  const fresh = await serviceOrderStore(db).paid(order, at);
+  const fresh = await serviceOrderStore(sellingDb(env)).paid(order, at);
   return {
     order: {
       ...order,
@@ -179,7 +179,7 @@ export async function noticePaid(
 export async function handleRequestAction(
   input: RequestActionInput
 ): Promise<Response> {
-  const { request, siteId, orderId, db, work, now = new Date() } = input;
+  const { request, siteId, orderId, env, work, now = new Date() } = input;
   const agent = refuseAgentRequest(request);
   if (agent) return agent;
   // A form with a file, so the check for forms: the SDK's takes only JSON.
@@ -201,7 +201,7 @@ export async function handleRequestAction(
     return problem(422, 'note-long', PROBLEMS['note-long']);
 
   // This page's own order: another page's id reads as none.
-  const store = serviceOrderStore(db);
+  const store = serviceOrderStore(sellingDb(env));
   const kept = await store.read(siteId, orderId);
   if (!kept) return refusedAnswer('gone');
   const read = await readWork(work, orderId);
@@ -213,14 +213,14 @@ export async function handleRequestAction(
     if (action !== 'decline' || sale.detail.standing !== 'refunded')
       return problem(409, 'changed', PROBLEMS.changed);
   }
-  const { order, fresh } = await noticePaid(db, kept, sale, now);
+  const { order, fresh } = await noticePaid(env, kept, sale, now);
   if (fresh)
-    input.later(() => tellCreator(db, input.mail, siteId, order, 'new'));
+    input.later(() => tellCreator(env, input.mail, siteId, order, 'new'));
   const buyer = { email: sale.detail.buyer.email, seller: sale.seller };
   // A deposit gets no receipt yet: its buyer needs their page's address.
   if (fresh && sale.detail.standing === 'part-paid')
     input.later(() =>
-      tellBuyer(db, input.mail, siteId, order, buyer, { kind: 'requested' })
+      tellBuyer(env, input.mail, siteId, order, buyer, { kind: 'requested' })
     );
 
   switch (action) {
@@ -262,7 +262,7 @@ export async function handleRequestAction(
       }
       input.later(() =>
         tellBuyer(
-          db,
+          env,
           input.mail,
           siteId,
           { ...order, deliveryNote: note },
@@ -295,7 +295,7 @@ export async function handleRequestAction(
       if (charged.result === 'failed') {
         const { amount } = sale.rest;
         input.later(() =>
-          tellBuyer(db, input.mail, siteId, order, buyer, {
+          tellBuyer(env, input.mail, siteId, order, buyer, {
             kind: 'rest',
             amount,
             currency: sale.detail.currency,
@@ -320,7 +320,7 @@ export async function handleRequestAction(
       await store.declined(orderId, note, now);
       input.later(() =>
         tellBuyer(
-          db,
+          env,
           input.mail,
           siteId,
           { ...order, declineNote: note },

@@ -21,6 +21,7 @@ import {
   type EmailConfig,
   sendTransactionalEmail,
 } from '../transactional-email.ts';
+import { sellingDb, type SellingEnv } from './db.ts';
 import { type ServiceMail, serviceOrderStore } from './service-orders.ts';
 import type { ServiceOrder } from './service-progress.ts';
 
@@ -77,7 +78,7 @@ async function pageOf(db: D1Database, siteId: string): Promise<Page | null> {
 
 /** Sends one kind of email to each address, then notes it once one went. */
 async function send(
-  db: D1Database,
+  env: SellingEnv,
   settings: MailSettings,
   order: ServiceOrder,
   kind: ServiceMail,
@@ -98,7 +99,7 @@ async function send(
     )
   );
   if (!sent.some(Boolean)) return 'failed';
-  await serviceOrderStore(db).noteMail(order.orderId, kind);
+  await serviceOrderStore(sellingDb(env)).noteMail(order.orderId, kind);
   return 'sent';
 }
 
@@ -119,7 +120,7 @@ const quietly = async (
 
 /** Tells the owner and admins about a request: it's new, due or late. */
 export function tellCreator(
-  db: D1Database,
+  env: SellingEnv,
   settings: MailSettings,
   siteId: string,
   order: ServiceOrder,
@@ -127,9 +128,9 @@ export function tellCreator(
 ): Promise<MailResult> {
   return quietly(kind, async () => {
     if (!settings.config) return 'off';
-    const store = serviceOrderStore(db);
+    const store = serviceOrderStore(sellingDb(env));
     if (await store.mailed(order.orderId, kind)) return 'already';
-    const page = await pageOf(db, siteId);
+    const page = await pageOf(env.DB, siteId);
     if (!page || !order.dueAt) return 'no-address';
     const title = titleOf(order);
     const day = mailDay(order.dueAt);
@@ -137,7 +138,7 @@ export function tellCreator(
       kind === 'new' ? await store.answers(siteId, order.orderId) : [];
     const words = CREATOR[kind];
     return send(
-      db,
+      env,
       settings,
       order,
       kind,
@@ -169,7 +170,7 @@ export function tellCreator(
  * the order: the address is used here and never kept.
  */
 export function tellBuyer(
-  db: D1Database,
+  env: SellingEnv,
   settings: MailSettings,
   siteId: string,
   order: ServiceOrder,
@@ -180,11 +181,11 @@ export function tellBuyer(
 ): Promise<MailResult> {
   return quietly(mail.kind, async () => {
     if (!settings.config) return 'off';
-    const store = serviceOrderStore(db);
+    const store = serviceOrderStore(sellingDb(env));
     if (await store.mailed(order.orderId, mail.kind)) return 'already';
     if (!buyer.email) return 'no-address';
     const [page, token] = await Promise.all([
-      pageOf(db, siteId),
+      pageOf(env.DB, siteId),
       store.token(order.orderId),
     ]);
     const title = titleOf(order);
@@ -225,7 +226,7 @@ export function tellBuyer(
       ...said,
       link ? `${BUYER[mail.kind].open} ${link}` : BUYER.earlier,
     ];
-    return send(db, settings, order, mail.kind, [buyer.email], {
+    return send(env, settings, order, mail.kind, [buyer.email], {
       subject: BUYER[mail.kind].subject(seller),
       text: [...lines, ...(link ? [BUYER.questions(seller)] : [])].join('\n\n'),
     });

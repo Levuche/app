@@ -42,10 +42,10 @@ export type QueueRefusal = 'day' | 'month' | 'nobody';
 /** Emails that count toward a page's limits: all but one undone in time. */
 const COUNTED = `site_id = ?1 AND status != 'cancelled' AND created_at > ?2`;
 
-export function buyerEmailStore(db: D1Database, siteId: string) {
+export function buyerEmailStore(selling: D1Database, siteId: string) {
   const counted = async (since: Date) =>
     (
-      await db
+      await selling
         .prepare(`SELECT COUNT(*) AS n FROM buyer_emails WHERE ${COUNTED}`)
         .bind(siteId, since.toISOString())
         .first<{ n: number }>()
@@ -66,7 +66,7 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
     /** Every yes on the page. */
     yeses: async (): Promise<NewsYes[]> =>
       (
-        await db
+        await selling
           .prepare(
             `SELECT order_id AS orderId, consented_at AS at
              FROM buyer_consents WHERE site_id = ?1 AND kind = ?2`
@@ -79,7 +79,7 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
     stops: async (): Promise<Map<string, string>> =>
       new Map(
         (
-          await db
+          await selling
             .prepare(
               `SELECT email_key AS key, stopped_at AS at
                FROM buyer_email_stops WHERE site_id = ?1`
@@ -92,7 +92,7 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
     /** The page's latest emails, newest first. */
     list: async (limit = 20): Promise<BuyerEmailRow[]> =>
       (
-        await db
+        await selling
           .prepare(
             `SELECT e.id, e.subject, e.body, e.item_id AS itemId, e.status,
              e.created_at AS createdAt, e.send_after AS sendAfter,
@@ -130,8 +130,8 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
         order: person.orderId,
         yes: person.yesAt,
       }));
-      const [added] = await db.batch([
-        db
+      const [added] = await selling.batch([
+        selling
           .prepare(
             `INSERT INTO buyer_emails (id, site_id, sent_by, seller_name,
              subject, body, item_id, created_at, send_after)
@@ -155,7 +155,7 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
             EMAILS_PER_DAY,
             EMAILS_PER_MONTH
           ),
-        db
+        selling
           .prepare(
             `INSERT INTO buyer_email_recipients
              (id, email_id, site_id, order_id, yes_at)
@@ -175,8 +175,8 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
      * False when it had already finished, or isn't this page's.
      */
     stop: async (id: string, now = new Date()): Promise<boolean> => {
-      const [ended] = await db.batch([
-        db
+      const [ended] = await selling.batch([
+        selling
           .prepare(
             `UPDATE buyer_emails SET finished_at = ?3,
              status = CASE WHEN EXISTS (SELECT 1 FROM buyer_email_recipients
@@ -186,7 +186,7 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
              AND status IN ('queued', 'sending')`
           )
           .bind(siteId, id, now.toISOString()),
-        db
+        selling
           .prepare(
             `UPDATE buyer_email_recipients SET status = 'skipped'
              WHERE email_id = ?2 AND site_id = ?1 AND status = 'waiting'`
@@ -199,9 +199,9 @@ export function buyerEmailStore(db: D1Database, siteId: string) {
 }
 
 /** Which page's emails a stop link is for; null for one we never sent. */
-export async function stopLinkSite(db: D1Database, code: string) {
+export async function stopLinkSite(selling: D1Database, code: string) {
   if (!isStopCode(code)) return null;
-  return db
+  return selling
     .prepare(
       `SELECT e.seller_name AS seller, EXISTS (
          SELECT 1 FROM buyer_email_stops s WHERE s.site_id = r.site_id
@@ -219,12 +219,12 @@ export async function stopLinkSite(db: D1Database, code: string) {
  * they're stopped, now or before; false for a code we never sent.
  */
 export async function stopEmails(
-  db: D1Database,
+  selling: D1Database,
   code: string,
   now = new Date()
 ): Promise<boolean> {
   if (!isStopCode(code)) return false;
-  const { meta } = await db
+  const { meta } = await selling
     .prepare(
       `INSERT INTO buyer_email_stops (site_id, email_key, stopped_at)
        SELECT site_id, email_key, ?2 FROM buyer_email_recipients
