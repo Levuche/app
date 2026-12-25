@@ -14,6 +14,8 @@ export interface ExampleLeftover {
   blockId: string;
   /** The section's name in the editor. */
   label: string;
+  /** The page it's on, when the site has several (#1500). */
+  page?: { id: string; title: string };
   /** What is still there, in plain words. */
   what: string[];
 }
@@ -85,6 +87,7 @@ export function sampleContent(props: unknown): string[] {
 /** The draft's sections that still hold an example's made-up content. */
 export function exampleLeftovers(draft: SiteSnapshot): ExampleLeftover[] {
   const found: ExampleLeftover[] = [];
+  const several = draft.pages.length > 1;
   for (const page of draft.pages)
     for (const block of page.blocks) {
       const what = sampleContent(block.props);
@@ -92,6 +95,7 @@ export function exampleLeftovers(draft: SiteSnapshot): ExampleLeftover[] {
         found.push({
           blockId: block.id,
           label: blockPanel(block.type)?.label ?? block.type,
+          ...(several ? { page: { id: page.id, title: page.title } } : {}),
           what,
         });
     }

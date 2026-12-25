@@ -112,4 +112,16 @@ test('only the sections that still hold example content are listed', () => {
   assert.equal(found[0].blockId, 'block-1');
   assert.deepEqual(found[0].what, [SAMPLE_PICTURE]);
   assert.ok(found[0].label);
+  assert.equal('page' in found[0], false, 'one page is not named');
+
+  // With several pages, each line says which one it's on (#1500).
+  const shop = { ...draft.pages[0], id: 'page-2', path: 'shop', title: 'Shop' };
+  const several = exampleLeftovers({ ...draft, pages: [...draft.pages, shop] });
+  assert.deepEqual(
+    several.map((left) => left.page),
+    [
+      { id: 'page-1', title: 'Home' },
+      { id: 'page-2', title: 'Shop' },
+    ]
+  );
 });
