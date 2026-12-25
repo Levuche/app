@@ -324,18 +324,8 @@ test('the owner works through Start selling, one step at a time', async ({
     helpPanel.getByRole('heading', { name: 'Products', exact: true })
   ).toBeInViewport();
   await expectNoA11yViolations(page, '[data-help-panel]');
-  // Pressed with the mouse itself, so the browser says what's under it: this
-  // fails if the sheet covers the guide or holds it dead. Playwright's click()
-  // can't be asked: it refuses anything inside [inert], as the page is while
-  // the sheet is open, and doesn't know a modal dialog stays live there.
-  const allGuides = await helpPanel
-    .getByRole('button', { name: 'All guides' })
-    .boundingBox();
-  if (!allGuides) throw new Error('All guides isn’t drawn');
-  await page.mouse.click(
-    allGuides.x + allGuides.width / 2,
-    allGuides.y + allGuides.height / 2
-  );
+  // A real press: it fails if the sheet covers the guide or holds it dead.
+  await helpPanel.getByRole('button', { name: 'All guides' }).click();
   await expect(helpPanel.locator('[data-help-guides]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(helpPanel).toBeHidden();

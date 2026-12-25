@@ -54,6 +54,23 @@ function helpView(href: string, guides: readonly GuideTitle[]): View | null {
     : null;
 }
 
+/**
+ * Takes `inert` off what holds the panel, so it can be used over a sheet that
+ * made the page around it inert. Answers how to put it back as the sheet had
+ * it, which does nothing once the sheet has closed too.
+ */
+function liftInert(panel: HTMLElement, sheet: HTMLDialogElement) {
+  const lifted: HTMLElement[] = [];
+  for (let one = panel.parentElement; one; one = one.parentElement)
+    if (one.inert) {
+      one.inert = false;
+      lifted.push(one);
+    }
+  return () => {
+    if (sheet.open) for (const one of lifted) one.inert = true;
+  };
+}
+
 /** The guides, fetched once and kept while the app is open. */
 let fetched: Promise<Guide[]> | null = null;
 
@@ -84,8 +101,10 @@ function readGuides(): Promise<Guide[]> {
  * close button or Escape, and give the keyboard back to what opened them.
  *
  * Opened from inside a dialog, as a product's or an order's sheet (#1040),
- * it's modal and over that sheet, which stays as it was under it. A modal
- * dialog is used even where a FormSheet has made the page around it inert.
+ * it's modal and over that sheet, which stays as it was under it. A
+ * FormSheet makes the page around it inert, this panel with it, and Chromium
+ * keeps even a modal dialog dead there. So the panel lifts that while it's
+ * open (a modal dialog blocks everything else by itself) and puts it back.
  *
  * Links to other guides open in the panel too; a link to a screen in the
  * app goes there and closes the panel. /help and /help/<slug> stay as
@@ -105,6 +124,8 @@ export function HelpPanelProvider({
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  /** Makes the page around the sheet inert again (liftInert). */
+  const putBack = useRef<(() => void) | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [full, setFull] = useState<Guide[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -134,6 +155,8 @@ export function HelpPanelProvider({
       // Left open beside the screen, it's under the sheet: open it again.
       if (onSheet && element.open && !element.matches(':modal'))
         element.close();
+      if (sheet && onSheet && !element.open)
+        putBack.current = liftInert(element, sheet);
       if (!element.open) {
         if (!onSheet && window.matchMedia(SIDE_PANEL).matches) element.show();
         else element.showModal();
@@ -215,6 +238,8 @@ export function HelpPanelProvider({
           // Closed only to open again over a sheet.
           if (event.currentTarget.open) return;
           setView(null);
+          putBack.current?.();
+          putBack.current = null;
           const back = opener.current;
           opener.current = null;
           if (back?.isConnected) back.focus();
