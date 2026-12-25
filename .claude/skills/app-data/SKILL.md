@@ -184,7 +184,10 @@ store.takenSlugs(siteId, policyId))` before `create` or `saveDraft`.
   bytes first), deletes the handle and sets `purged_at`; the row stays for
   `moderation_log`. It runs from the overview with `after()`, there's no
   cron. A workspace whose site is purged is deleted in Buildbase by
-  `listSites` with the admin's session.
+  `listSites` (`removePurgedWorkspace`) with the admin's session. A site with
+  a row in `sale_confirmations` is never emptied and its workspace never
+  deleted: buyers keep what they paid for. The condition stands in the
+  query, so such sites don't fill the batch.
 - Short links (#30) go through `shortLinkStore(db, { workspaceId })`
   (`src/lib/short-link-store.ts`), scoped like `policyStore`. Check with
   `checkShortLink(form, { isSafeHref, taken: await store.names(siteId) })`

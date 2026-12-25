@@ -198,7 +198,9 @@ handle, so the address is free. The `sites` row stays, emptied, with
 `purged_at` set, so the moderation log keeps its history. There's no
 scheduled job: a site's overview calls it after answering, a few sites at a
 time. The Buildbase workspace is deleted when one of its admins next opens
-the app (`listSites`), since only their session can.
+the app (`listSites`), since only their session can. A site with a product that
+was ever put on sale (a row in `sale_confirmations`) is never emptied, and
+its workspace is never deleted, because buyers keep what they paid for.
 
 Policies (#10, `src/lib/policies.ts`, `src/lib/policy-store.ts`) have
 versions of their own. A draft is edited freely; publishing it gives it

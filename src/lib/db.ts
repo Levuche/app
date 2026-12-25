@@ -1001,12 +1001,17 @@ export function siteStore(
     /**
      * Whether the workspace's site was deleted and its content removed for
      * good (#26), so the Buildbase workspace has nothing left to hold.
+     * Never for a workspace that put a product on sale: its orders are there.
      */
     async purged() {
       const row = await db
         .prepare(
           `SELECT 1 AS yes FROM sites WHERE workspace_id = ?1
-           AND purged_at IS NOT NULL`
+           AND purged_at IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM sale_confirmations c
+             JOIN sites s ON s.id = c.site_id WHERE s.workspace_id = ?1
+           )`
         )
         .bind(workspaceId)
         .first<{ yes: 1 }>();
