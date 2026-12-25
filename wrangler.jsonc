@@ -103,6 +103,13 @@
   // levuche.com zone is on the same Cloudflare account as the website.
   "routes": [{ "pattern": "app.levuche.com", "custom_domain": true }],
   "workers_dev": false,
+  // The app runs in the eastern US, where its database is, instead of near
+  // the visitor, so a screen's reads don't each cross the world. env.dev
+  // inherits this. Pictures on creators' pages stay near the visitor, from
+  // the pictures Worker (pictures/), so never put this out without it.
+  // What to measure, and how to undo it: docs/DEPLOY.md, "Where the app
+  // runs".
+  "placement": { "region": "aws:us-east-1" },
   // Keep runtime values set in the dashboard on each deploy.
   "keep_vars": true,
   "env": {
@@ -115,11 +122,6 @@
       "routes": [{ "pattern": "app-dev.levuche.com", "custom_domain": true }],
       "workers_dev": false,
       "preview_urls": true,
-      // A trial, on dev only: the Worker runs in the eastern US, where its
-      // database is, instead of near the visitor, so a screen's reads don't
-      // each cross the world. Production has no placement. What to measure,
-      // and how to undo it: docs/DEPLOY.md, "Where the app runs".
-      "placement": { "region": "aws:us-east-1" },
       "ratelimits": [
         {
           "name": "AUTH_LIMITER",
