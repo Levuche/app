@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { GRID_SCREENS } from '@levuche/ui';
 import { redirect } from 'next/navigation';
+import { mustBuyFor, PAGES_FEATURE } from '@/lib/billing';
 import { requireUser } from '@/lib/buildbase';
 import { MAX_BLOCKS, siteStore } from '@/lib/db';
 import {
@@ -51,16 +52,23 @@ const deletedSiteAction = guardWith((workspaceId) =>
 export const setSiteOffline = siteAction(
   'manage',
   { workspace: fromForm, refused: refusedByThrowing },
-  async ({ site, paid }, form: FormData): Promise<void> => {
+  async ({ site, paid, pagesOwned }, form: FormData): Promise<void> => {
     const workspaceId = site.workspaceId;
     const offline = form.get('offline') === 'true';
-    // Back online is going live again, which a site has to be bought for (#19).
-    if (!offline && !paid)
-      redirect(`/sites/${workspaceId}/publish?done=needs-buying`);
-    await siteStore(await database(), { workspaceId }).setOffline(
-      site.id,
-      offline
-    );
+    const store = siteStore(await database(), { workspaceId });
+    // Back online is going live again, which a site has to be bought for
+    // (#19), with as many pages as the version that comes back has (#6).
+    if (!offline) {
+      const need = mustBuyFor(
+        { paid, pagesOwned },
+        await store.livePageCount(site.id)
+      );
+      if (need)
+        redirect(
+          `/sites/${workspaceId}/publish?done=${need === PAGES_FEATURE ? 'online-needs-pages' : 'needs-buying'}`
+        );
+    }
+    await store.setOffline(site.id, offline);
     revalidatePath(`/sites/${workspaceId}`, 'layout');
   }
 );

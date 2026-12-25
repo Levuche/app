@@ -68,6 +68,7 @@ import { fitsStyle } from './custom-style.ts';
 import { isFontAddress } from './fonts.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sameJson } from './same-json.ts';
+import type { SiteMenuStyle } from './site-menu.ts';
 import {
   readSectionDefaults,
   SECTION_DEFAULT_KEYS,
@@ -86,8 +87,14 @@ import {
  * colour moved only as far as it needs to stand out (`colors.accent`), so
  * the Design tab keeps showing what was picked and says when it moved.
  */
-/** A design as the page draws it: ui's theme, and the page's own rows. */
-export type PageTheme = SiteTheme & { rows?: 'even' };
+/**
+ * A design as the page draws it: ui's theme, the page's own rows, and how
+ * the menu between its pages looks.
+ */
+export type PageTheme = SiteTheme & {
+  rows?: 'even';
+  menu?: Exclude<SiteMenuStyle, 'shelf'>;
+};
 
 export type PageDesign = SiteTheme & {
   look?: SiteLookName;
@@ -96,6 +103,8 @@ export type PageDesign = SiteTheme & {
    * tiles): SiteGrid's `rows`. Left out, rows fit what is in them.
    */
   rows?: 'even';
+  /** The menu between the site's pages (#6); left out, it's Shelf. */
+  menu?: Exclude<SiteMenuStyle, 'shelf'>;
   picked?: Partial<Record<DesignVersion, string>>;
 };
 
@@ -458,6 +467,8 @@ export function readDesign(raw: unknown): PageDesign {
   // The page's other motion choices (ui#317), each left out at its default.
   Object.assign(design, readMotionChoices(raw));
   if (raw.rows === 'even') design.rows = 'even';
+  const menu = oneOf(['index', 'side'] as const, raw.menu);
+  if (menu) design.menu = menu;
   for (const key of [
     'font',
     'displayFont',
@@ -647,6 +658,8 @@ export function withLook(design: PageDesign, look: SiteLookName): PageDesign {
   Object.assign(next, readMotionChoices(design));
   // Nor are even rows: they go with how the page is arranged.
   if (design.rows) next.rows = design.rows;
+  // Nor is the menu: it goes with how many pages there are.
+  if (design.menu) next.menu = design.menu;
   return design.background
     ? fitBackground({ ...next, background: design.background })
     : next;
@@ -1872,6 +1885,44 @@ export function withRows(design: PageDesign, rows: GridRows): PageDesign {
   const next: PageDesign = { ...design };
   if (rows === 'even') next.rows = 'even';
   else delete next.rows;
+  return next;
+}
+
+/**
+ * How the menu between a site's pages looks (#6), in the order they're
+ * offered. Shelf is every site's until its creator picks another.
+ */
+export const DESIGN_MENUS: readonly {
+  id: SiteMenuStyle;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: 'shelf',
+    label: 'Names on top',
+    hint: 'The names stay in view: in a bar on top, and by the thumb on a phone. Best for up to four pages.',
+  },
+  {
+    id: 'index',
+    label: 'One button',
+    hint: 'A Pages button on top opens every page in large letters. Best for many pages or long names.',
+  },
+  {
+    id: 'side',
+    label: 'Names at the side',
+    hint: 'The names stay beside the page on a computer, and go on top of it on a phone.',
+  },
+];
+
+/** The site's menu: Shelf unless the creator picked another. */
+export const designMenu = (design: PageDesign): SiteMenuStyle =>
+  design.menu ?? 'shelf';
+
+/** The design with its menu another way; Shelf leaves it out. */
+export function withMenu(design: PageDesign, menu: SiteMenuStyle): PageDesign {
+  const next: PageDesign = { ...design };
+  if (menu === 'shelf') delete next.menu;
+  else next.menu = menu;
   return next;
 }
 

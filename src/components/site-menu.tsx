@@ -1,5 +1,5 @@
 import { cn, overlayOpener, SiteOverlay, usePageLocale } from '@levuche/ui';
-import type { MenuLink, SiteMenuContent } from '@/lib/site-menu';
+import type { MenuLink, SiteMenuContent, SiteMenuStyle } from '@/lib/site-menu';
 import { visitorWords, type VisitorWords } from '@/lib/visitor-words';
 
 /** How many names show before the rest go under More: phones and tablets. */
@@ -10,17 +10,142 @@ const MANY = 6;
 const MORE_ID = 'site-pages';
 
 /**
- * Shelf, the menu between a site's pages (#6): the names in a bar on top,
+ * The menu between a site's pages (#6), in the style its creator picked in
+ * the Design tab. Whichever it is, it's plain links and the browser's own
+ * dialog, so it works on creator pages, which run no script, and
+ * `data-page-menu` names the style.
+ */
+export function SiteMenu({
+  look,
+  ...menu
+}: SiteMenuContent & { look: SiteMenuStyle }) {
+  return look === 'index' ? (
+    <IndexMenu {...menu} />
+  ) : look === 'side' ? (
+    <SideMenu {...menu} />
+  ) : (
+    <ShelfMenu {...menu} />
+  );
+}
+
+/** The creator's name and photo, which lead Home in every menu. */
+function HomeLink({
+  name,
+  photo,
+  home,
+  className,
+}: Pick<SiteMenuContent, 'name' | 'photo' | 'home'> & { className?: string }) {
+  return (
+    <a
+      href={home.href}
+      aria-current={home.current ? 'page' : undefined}
+      className={cn(
+        'text-site-text flex min-h-14 min-w-0 items-center gap-2.5 text-lg leading-tight font-bold no-underline',
+        className
+      )}
+      style={{ fontFamily: 'var(--site-heading-font, inherit)' }}
+    >
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photo}
+          alt=""
+          width={40}
+          height={40}
+          className="size-10 shrink-0 rounded-full object-cover"
+        />
+      ) : null}
+      <span className="truncate">{name}</span>
+    </a>
+  );
+}
+
+/**
+ * Big index: one button, in view on every screen, that opens every page in
+ * the creator's own large letters (SiteMenuSheet).
+ */
+function IndexMenu({ name, photo, home }: SiteMenuContent) {
+  const words = visitorWords(usePageLocale());
+  return (
+    <header
+      data-page-menu="index"
+      className="bg-site-bg border-site-border sticky top-0 z-30 -mx-4 -mt-6 mb-6 border-b sm:-mx-6 sm:-mt-10 sm:mb-8"
+    >
+      <div className="mx-auto flex w-full max-w-[calc(var(--site-page-width,72rem)+3rem)] items-center gap-4 px-4 sm:min-h-18 sm:px-6">
+        <HomeLink name={name} photo={photo} home={home} className="me-auto" />
+        <nav aria-label={words.menuPages} className="shrink-0">
+          <button
+            type="button"
+            {...overlayOpener(MORE_ID)}
+            className="bg-site-text text-site-bg flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-0 px-5 [font-family:inherit] text-base font-bold"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-5 fill-none stroke-current [stroke-width:2.5] [stroke-linecap:round]"
+            >
+              <path d="M4 8h16M4 16h16" />
+            </svg>
+            {words.menuPages}
+          </button>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * Side: the names beside the page on a computer, in view while it scrolls,
+ * and wrapped under the creator's name on a smaller screen. Every name shows
+ * at every width, so there's no More. CreatorPage leaves the room for it.
+ */
+function SideMenu({ name, photo, home, pages }: SiteMenuContent) {
+  const words = visitorWords(usePageLocale());
+  return (
+    <header
+      data-page-menu="side"
+      className="border-site-border mb-6 border-b pb-4 lg:absolute lg:inset-y-0 lg:start-0 lg:mb-0 lg:w-60 lg:border-e lg:border-b-0 lg:pb-0"
+    >
+      <div className="flex flex-col gap-2 lg:sticky lg:top-0 lg:max-h-dvh lg:gap-6 lg:overflow-y-auto lg:px-6 lg:pt-10 lg:pb-20">
+        <HomeLink name={name} photo={photo} home={home} />
+        <nav
+          aria-label={words.menuPages}
+          className="flex flex-wrap gap-2 lg:flex-col lg:gap-1"
+        >
+          {[home, ...pages].map((page) => (
+            <a
+              key={page.href}
+              href={page.href}
+              aria-current={page.current ? 'page' : undefined}
+              className={cn(
+                'border-site-border flex min-h-11 max-w-full min-w-0 flex-col justify-center rounded-full border px-4 text-base leading-tight font-bold no-underline hover:underline lg:rounded-lg lg:border-transparent lg:px-3 lg:py-2 lg:text-lg',
+                page.current ? 'bg-site-text text-site-bg' : 'text-site-text'
+              )}
+            >
+              <Words
+                title={page.title}
+                fact={factWords(page, words)}
+                factClass="max-lg:hidden"
+              />
+            </a>
+          ))}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * Shelf, the menu a site starts with: the names in a bar on top,
  * and on a phone at the bottom, by the thumb. Under each name is a fact
- * from the page itself (pageFact). Plain links and the browser's own
- * dialog, so it works on creator pages, which run no script. Its presses aren't
- * pinged: the page it opens counts as a view from this site (`internal`).
+ * from the page itself (pageFact). Its presses aren't pinged: the page it
+ * opens counts as a view from this site (`internal`).
  *
  * It sits inside CreatorTheme, first, and takes the page's own colours and
  * fonts: the page's on top, turned round at the bottom of a phone so it
  * stands apart from what scrolls under it.
  */
-export function SiteMenu({ name, photo, home, pages }: SiteMenuContent) {
+function ShelfMenu({ name, photo, home, pages }: SiteMenuContent) {
   const words = visitorWords(usePageLocale());
   const few = pages.length <= FEW;
   // With More there, it takes the last place.
@@ -31,28 +156,11 @@ export function SiteMenu({ name, photo, home, pages }: SiteMenuContent) {
   const under = open >= onPhone;
   return (
     <header
-      data-page-menu=""
+      data-page-menu="shelf"
       className="bg-site-bg border-site-border z-30 -mx-4 -mt-6 mb-6 border-b sm:sticky sm:top-0 sm:-mx-6 sm:-mt-10 sm:mb-8"
     >
       <div className="mx-auto flex w-full max-w-[calc(var(--site-page-width,72rem)+3rem)] items-stretch gap-4 px-4 sm:min-h-18 sm:px-6">
-        <a
-          href={home.href}
-          aria-current={home.current ? 'page' : undefined}
-          className="text-site-text me-auto flex min-h-14 min-w-0 items-center gap-2.5 text-lg leading-tight font-bold no-underline"
-          style={{ fontFamily: 'var(--site-heading-font, inherit)' }}
-        >
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={photo}
-              alt=""
-              width={40}
-              height={40}
-              className="size-10 shrink-0 rounded-full object-cover"
-            />
-          ) : null}
-          <span className="truncate">{name}</span>
-        </a>
+        <HomeLink name={name} photo={photo} home={home} className="me-auto" />
         <nav
           aria-label={words.menuPages}
           className="max-sm:bg-site-text max-sm:text-site-bg flex shrink-0 items-stretch max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:gap-1 max-sm:p-1.5 max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))]"
@@ -112,13 +220,18 @@ const factWords = ({ fact }: MenuLink, words: VisitorWords) =>
     : fact;
 
 /**
- * Every page in one sheet, which the menu's More opens; nothing when they
- * all fit in the bar. It goes after the page, so its title doesn't come
- * before the page's own (#287).
+ * Every page in one sheet, which Shelf's More opens and Big index's button;
+ * nothing when the names all show already. It goes after the page, so its
+ * title doesn't come before the page's own (#287).
  */
-export function SiteMenuSheet({ home, pages }: SiteMenuContent) {
+export function SiteMenuSheet({
+  home,
+  pages,
+  look,
+}: SiteMenuContent & { look: SiteMenuStyle }) {
   const words = visitorWords(usePageLocale());
-  if (pages.length <= FEW) return null;
+  if (look === 'side' || (look === 'shelf' && pages.length <= FEW)) return null;
+  const big = look === 'index';
   return (
     <SiteOverlay
       overlay={{
@@ -136,7 +249,10 @@ export function SiteMenuSheet({ home, pages }: SiteMenuContent) {
               <a
                 href={page.href}
                 aria-current={page.current ? 'page' : undefined}
-                className="text-site-text flex min-h-14 items-center justify-between gap-4 py-2 text-xl font-bold no-underline hover:underline aria-[current=page]:underline"
+                className={cn(
+                  'text-site-text flex min-h-14 items-center justify-between gap-4 py-2 font-bold no-underline hover:underline aria-[current=page]:underline',
+                  big ? 'text-3xl leading-tight sm:text-4xl' : 'text-xl'
+                )}
                 style={{ fontFamily: 'var(--site-heading-font, inherit)' }}
               >
                 <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -164,12 +280,25 @@ const place = (current: boolean) =>
       'max-sm:bg-site-bg max-sm:text-site-text sm:bg-site-text sm:text-site-bg'
   );
 
-function Words({ title, fact }: { title: string; fact: string | null }) {
+function Words({
+  title,
+  fact,
+  factClass,
+}: {
+  title: string;
+  fact: string | null;
+  factClass?: string;
+}) {
   return (
     <>
       <span className="max-w-full truncate">{title}</span>{' '}
       {fact ? (
-        <span className="max-w-full truncate text-xs font-normal sm:text-sm">
+        <span
+          className={cn(
+            'max-w-full truncate text-xs font-normal sm:text-sm',
+            factClass
+          )}
+        >
           {fact}
         </span>
       ) : null}
