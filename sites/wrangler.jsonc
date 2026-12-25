@@ -25,7 +25,13 @@
   // logs: those store every visitor request's headers (IP, user agent) for
   // 7 days, and creator pages keep no visitor's IP. The dev env inherits
   // this (observability is an inheritable key). Keep invocation logs off.
-  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // Issues is what the error alerts read; without it here every deploy
+  // turns it off again (docs/DEPLOY.md, "Error alerts").
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "issues": { "enabled": true },
+  },
   // Production: <handle>.levuche.page, and levuche.page itself, which sends
   // visitors on to levuche.com. The levuche.page zone, its DNS records (the
   // wildcard and the bare domain) and certificate are set up by the owner
