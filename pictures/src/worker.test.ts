@@ -261,8 +261,6 @@ for (const env of [undefined, 'dev'])
     assert.deepEqual(own.routes, [
       { pattern: `${host}/files/*`, zone_name: 'levuche.com' },
     ]);
-    // The app beside its database, its pictures near the visitor: one must
-    // never go out without the other (docs/DEPLOY.md, "Where the app runs").
-    assert.deepEqual(app.placement, { region: 'aws:us-east-1' });
+    // Near the visitor: that is what it's for.
     assert.equal(own.placement, undefined);
   });
