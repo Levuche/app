@@ -199,10 +199,16 @@ export interface SaleDetail extends SaleRow {
   /** What was bought: each line's item id, and its title as sold. */
   items: { id: string; title: string }[];
   lines: SaleLine[];
-  /** The app's fee and what the seller keeps, before Stripe's fees. */
+  /**
+   * The app's fee and what the seller keeps, before Stripe's fees: of what
+   * came in, not of a price whose rest was never paid (#1482).
+   */
   appFee: number;
   sellerAmount: number;
-  /** What came in: less than `total` while a deposit's rest is unpaid. */
+  /**
+   * What came in: less than `total` while a deposit's rest is unpaid, and
+   * for good when the request was declined before it was.
+   */
   paid: number;
   /** What is left to refund. */
   refundable: number;
@@ -268,6 +274,23 @@ function readShip(
   };
 }
 
+/**
+ * The app's fee and the seller's part of what came in (#1482). Buildbase
+ * gives both for the whole price, and takes its fee from each payment in
+ * proportion. The seller's part is worked out from the rest, so the two
+ * never add up to a cent more than was paid.
+ */
+function sharesOf(order: Record<string, unknown>, paid: number, total: number) {
+  const appFee = count(order.appFee);
+  const sellerAmount = count(order.sellerAmount);
+  if (paid >= total) return { appFee, sellerAmount };
+  const share = (amount: number) => Math.round((amount * paid) / total);
+  const fee = share(appFee);
+  // Anything that is neither's, such as tax the app hands on.
+  const other = share(Math.max(total - appFee - sellerAmount, 0));
+  return { appFee: fee, sellerAmount: Math.max(paid - fee - other, 0) };
+}
+
 /** One SaleView as its sheet; null when it isn't one, or was never paid. */
 export function readSaleDetail(body: unknown): SaleDetail | null {
   const row = readSale(body);
@@ -315,8 +338,7 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
       }))
       .filter((item) => HEX24.test(item.id)),
     lines,
-    appFee: count(order.appFee),
-    sellerAmount: count(order.sellerAmount),
+    ...sharesOf(order, paid, row.total),
     paid,
     // Of a price in parts (#395), only what came in can go back.
     refundable: Math.max(paid - row.refunded, 0),

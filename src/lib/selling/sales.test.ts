@@ -272,6 +272,49 @@ test('an order paid in parts is refunded one payment at a time', () => {
   );
 });
 
+test('the fee and what the seller keeps are of what came in (#1482)', () => {
+  const parts = (rest: string) => [
+    { index: 0, amount: 2100, status: 'paid' },
+    { index: 1, amount: 2100, status: rest },
+  ];
+  // Declined before the rest was paid: half the price came in, and went back.
+  const declined = readSaleDetail(
+    inParts({
+      paymentStatus: 'refunded',
+      refunded: 2100,
+      parts: parts('canceled'),
+      appFee: 210,
+      sellerAmount: 3990,
+    })
+  );
+  assert.ok(declined);
+  assert.equal(declined.total, 4200);
+  assert.equal(declined.paid, 2100);
+  assert.equal(declined.appFee, 105);
+  assert.equal(declined.sellerAmount, 1995);
+  assert.equal(declined.refundable, 0);
+
+  // A deposit whose rest is still to come reads the same way; an odd cent of
+  // the fee never makes the two add up to more than was paid.
+  const deposit = readSaleDetail(
+    inParts({
+      paymentStatus: 'partially_paid',
+      parts: parts('due'),
+      appFee: 211,
+      sellerAmount: 3989,
+    })
+  );
+  assert.ok(deposit);
+  assert.equal(deposit.appFee + deposit.sellerAmount, 2100);
+
+  // Paid in full, Buildbase's own figures stand.
+  const whole = readSaleDetail(inParts({ appFee: 210, sellerAmount: 3990 }));
+  assert.ok(whole);
+  assert.equal(whole.paid, 4200);
+  assert.equal(whole.appFee, 210);
+  assert.equal(whole.sellerAmount, 3990);
+});
+
 test('an order paid at once is one refund of what is left', () => {
   const whole = readSaleDetail(sale());
   assert.ok(whole);
