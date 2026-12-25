@@ -938,6 +938,7 @@ export const render: Renderer = {
           refundHref={policyHref('refund')}
           privacyHref={policyHref('privacy')}
           action={view.action}
+          retry={view.retry}
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}

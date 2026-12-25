@@ -3030,6 +3030,7 @@ const buyView = async (response: Response) => {
     price: { amount: number } | null;
     seller: string;
     action: string;
+    values?: Record<string, unknown>;
     invalid?: { email?: boolean };
   };
 };
@@ -3144,7 +3145,8 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
       quantity: 1,
       amount: 1200,
       successUrl: 'https://buypress.levuche.page/order',
-      cancelUrl: at,
+      // Back with the form as it was left (kept-form.ts).
+      cancelUrl: `${at}?back=1`,
       name: 'Asha',
       email: 'asha@example.com',
       buyerCountry: 'US',
@@ -3509,7 +3511,7 @@ test("a page's affiliate link reaches checkout, and never costs a sale (app#1024
     });
     assert.equal(clicks()[0].auth, 'Bearer org1:secret');
     assert.equal(lastCheckout().referral, 'signed-click');
-    assert.equal(lastCheckout().cancelUrl, `${at}?ref=FAN10`);
+    assert.equal(lastCheckout().cancelUrl, `${at}?ref=FAN10&back=1`);
 
     // A code nobody has, too many clicks, Buildbase down or an answer that
     // makes no sense: the sale goes on, with no referral.
@@ -3532,9 +3534,9 @@ test("a page's affiliate link reaches checkout, and never costs a sale (app#1024
     // the switch is off.
     const before = clicks().length;
     assert.equal((await pressed(`${at}?ref=a%20b%3Cc`, on)).status, 303);
-    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal(lastCheckout().cancelUrl, `${at}?back=1`);
     assert.equal((await pressed(`${at}?ref=FAN10`, buyEnv())).status, 303);
-    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal(lastCheckout().cancelUrl, `${at}?back=1`);
     assert.equal(clicks().length, before);
   } finally {
     bb.restore();
@@ -4042,6 +4044,25 @@ test('a tip (#361): ?amount= only prefills, the press checks it again, and the m
     assert.deepEqual(await kept(), [
       { orderId: order, message: 'Thanks for the songs' },
     ]);
+
+    // Back from the payment page, the amount and the message are there.
+    const Cookie = sent.headers
+      .getSetCookie()
+      .map((one) => one.split(';')[0])
+      .join('; ');
+    const back = await buyView(
+      await serve(
+        buyer(String(body.cancelUrl), { headers: { Cookie } }),
+        buyEnv(),
+        renderer
+      )
+    );
+    assert.deepEqual(back.values, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      message: '  Thanks for the songs  ',
+    });
 
     // A tip with no message keeps none.
     bb.now.checkout = () => ({

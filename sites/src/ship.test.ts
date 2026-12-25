@@ -249,6 +249,7 @@ interface Drawn {
     country: string | null;
     noShipping: boolean;
     left: number | null;
+    quantity: { value: number } | null;
     invalid: Record<string, unknown>;
     axes: { selected?: string; values: { soldOut?: boolean }[] }[];
     countries: { code: string }[];
@@ -337,6 +338,24 @@ test('a press starts the picked size, that many, to that country, at its confirm
     assert.equal(call.asked.amount, 2500);
     assert.equal(call.asked.buyerCountry, 'CA');
     assert.equal(call.asked.buyerIpCountry, 'US');
+
+    // Back from the payment page, the picks are as they were left.
+    const Cookie = response.headers
+      .getSetCookie()
+      .map((one) => one.split(';')[0])
+      .join('; ');
+    const back = await drawn(
+      await serve(
+        visit(`${bb.at}?back=1`, { headers: { Cookie } }),
+        env,
+        renderer
+      )
+    );
+    assert.deepEqual(back.values, BUYER);
+    assert.equal(back.ship?.axes[0].selected, 'l');
+    assert.equal(back.ship?.country, 'CA');
+    assert.equal(back.ship?.quantity?.value, 2);
+    assert.equal(bb.checkouts().length, 1);
   } finally {
     bb.restore();
   }
