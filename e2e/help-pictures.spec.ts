@@ -38,7 +38,6 @@ const COOKIE = 'bb-session-id-testtest';
 const APP = 'http://localhost:3100';
 const MOCK = 'http://localhost:3101';
 const OUT = join('test-results', 'help-pictures');
-const DEV_SITE = 'https://dev.levuche.com';
 const LIVE_SITE = 'https://levuche.com';
 
 async function picture(page: Page, name: string) {
@@ -128,11 +127,10 @@ test('a picture of each main screen, for the guides', async ({
   await page
     .context()
     .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
-  // The example previews draw pictures from the dev website, which is
-  // behind team sign-in in CI; take the same files from levuche.com, so
-  // the guide shows them and not broken-picture icons.
-  await page.route('https://dev.levuche.com/examples/**', async (route) => {
-    const url = route.request().url().replace(DEV_SITE, LIVE_SITE);
+  // The example previews draw the stand-in server's plain pictures in the
+  // tests; take the same files from levuche.com, so the guide shows them.
+  await page.route(`${MOCK}/examples/**`, async (route) => {
+    const url = route.request().url().replace(MOCK, LIVE_SITE);
     try {
       await route.fulfill({ response: await route.fetch({ url }) });
     } catch {

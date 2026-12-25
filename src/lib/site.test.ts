@@ -28,6 +28,7 @@ test('the production app links to levuche.com', async () => {
     assert.equal(site.site.websiteUrl, 'https://levuche.com');
     assert.equal(site.galleryUrl, 'https://levuche.com/components');
     assert.equal(site.examplesOrigin, 'https://levuche.com');
+    assert.equal(site.examplePicturesOrigin, 'https://levuche.com');
     assert.equal(site.termsUrl, 'https://levuche.com/terms');
     assert.equal(site.privacyUrl, 'https://levuche.com/privacy');
     assert.equal(
@@ -47,6 +48,8 @@ test('every other copy of the app links to the dev website (#292)', async () => 
     assert.equal(site.site.websiteUrl, 'https://dev.levuche.com');
     assert.equal(site.galleryUrl, 'https://dev.levuche.com/components');
     assert.equal(site.examplesOrigin, 'https://dev.levuche.com');
+    // Behind team sign-in there, so the pictures come from levuche.com (#1507).
+    assert.equal(site.examplePicturesOrigin, 'https://levuche.com');
     assert.equal(site.termsUrl, 'https://dev.levuche.com/terms');
     assert.equal(site.privacyUrl, 'https://dev.levuche.com/privacy');
     assert.equal(

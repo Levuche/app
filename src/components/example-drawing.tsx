@@ -8,7 +8,7 @@ import {
 } from '@levuche/ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks } from '@/components/page-blocks';
-import { examplesOrigin } from '@/lib/site';
+import { examplePicturesOrigin } from '@/lib/site';
 
 /** An example's page as levuche.com draws it, for ExampleThumb's box. */
 export function ExampleDrawing({ example }: { example: Example }) {
@@ -16,7 +16,7 @@ export function ExampleDrawing({ example }: { example: Example }) {
     <PreviewMode>
       <CreatorPage
         blocks={pageBlocks(
-          examplePicturesFrom(example.blocks, examplesOrigin).map(
+          examplePicturesFrom(example.blocks, examplePicturesOrigin).map(
             (block, index) => ({
               id: `${example.slug}-${index}`,
               ...block,

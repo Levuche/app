@@ -304,6 +304,46 @@ test('a new page offers examples under the form, and one starts the page', async
   await expect(picker).toHaveCount(0);
 });
 
+test('an example drawing shows its pictures, asking no website for them (#1507)', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (/^https:\/\/([a-z0-9-]+\.)*levuche\.com\//.test(request.url()))
+      asked.push(request.url());
+  });
+  await signInAs(page, newCreator());
+  await page.goto('/new');
+  const list = page.locator('[data-example-list]');
+  await list.scrollIntoViewIfNeeded();
+  const pictures = list.locator('img[src*="/examples/"]');
+  await expect(pictures.first()).toBeAttached();
+  // The first card's picture is in view, so it loads whatever `loading` says.
+  await expect
+    .poll(() =>
+      pictures.evaluateAll(
+        (all) =>
+          all.filter(
+            (one) => one instanceof HTMLImageElement && one.naturalWidth > 0
+          ).length
+      )
+    )
+    .toBeGreaterThan(0);
+  const broken = await pictures.evaluateAll((all) =>
+    all
+      .filter(
+        (one) =>
+          one instanceof HTMLImageElement &&
+          one.complete &&
+          one.currentSrc !== '' &&
+          one.naturalWidth === 0
+      )
+      .map((one) => one.getAttribute('src'))
+  );
+  expect(broken).toEqual([]);
+  expect(asked).toEqual([]);
+});
+
 test('the overview shows ideas, and applies one only the way they pick (#581)', async ({
   page,
 }) => {
