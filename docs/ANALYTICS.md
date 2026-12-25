@@ -420,6 +420,12 @@ summary on Home.
   `utm_source=levuche_page` sessions on levuche.com.
 - Read from D1 rollups; nothing names a person.
 
+- **Clicks that couldn't be saved** (#1506): a short link sends the visitor
+  on first and adds one to its total in D1 after. When that fails, the sites
+  Worker logs the site and link, and writes a point `missed-click` under
+  that same index, with nothing else in it. Growth shows how many in the
+  range. It's no site's id, so no page's stats and no nightly total has it.
+
 ## 10. Privacy, consent and the law (checked 6 Dec 2026)
 
 Not legal advice. Sources are listed at the end of this section. D9

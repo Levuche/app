@@ -1742,6 +1742,64 @@ test('a short link writes a click point, beside its count', async () => {
   assert.equal((await links.list(site.id))[0]?.clicks, 1);
 });
 
+test('a short link click that can’t be saved is logged and counted for the team, and the visitor still goes on (#1506)', async () => {
+  const { site } = await liveSite('ws-go-missed', 'busy-day');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-go-missed' });
+  assert.ok(
+    await links.create(
+      site.id,
+      {
+        name: 'spring',
+        target: 'https://shop.example.com/sale',
+        source: '',
+        medium: '',
+        campaign: '',
+      },
+      'user-1'
+    )
+  );
+  const stats = statsDataset();
+  const busy = new Proxy(env.DB, {
+    get(target, key) {
+      if (key === 'prepare')
+        return (sql: string) => {
+          if (sql.startsWith('UPDATE short_links SET clicks'))
+            throw new Error('D1_ERROR: D1 DB is overloaded');
+          return target.prepare(sql);
+        };
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const logged: string[] = [];
+  const error = console.error;
+  console.error = (...parts: unknown[]) => void logged.push(parts.join(' '));
+  try {
+    const response = await served(
+      visitor(
+        'https://busy-day.levuche.page/go/spring?ref=secret-tag',
+        { headers: { 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile' } },
+        'US'
+      ),
+      { ...env, DB: busy, PAGE_STATS: stats },
+      renderer
+    );
+    assert.equal(response.status, 302);
+  } finally {
+    console.error = error;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(
+    logged[0],
+    new RegExp(`site ${site.id}, link spring .*overloaded`)
+  );
+  assert.doesNotMatch(logged[0], /secret-tag|iPhone|US\b/);
+  assert.deepEqual(
+    stats.points.filter((one) => one.indexes?.[0] !== site.id),
+    [{ indexes: ['missed-click'], blobs: ['missed-click'], doubles: [0, 0] }]
+  );
+});
+
 test('stats keep only a rough device and the referrer’s host', () => {
   assert.equal(deviceClass(IPHONE), 'phone');
   assert.equal(

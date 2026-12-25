@@ -193,6 +193,19 @@ export function innerSql(
   return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to, zone)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'internal'`;
 }
 
+/** What a short link's click that couldn't be saved is kept as (#1506). */
+export const MISSED_CLICK = 'missed-click';
+
+/** Short link clicks that couldn't be saved, across every page (staff). */
+export function missedClicksSql(
+  dataset: string,
+  from: string,
+  to: string
+): string {
+  if (!DATASET.test(dataset)) throw new Error('Not a dataset');
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to, UTC)} AND index1 IN ('${MISSED_CLICK}') AND blob1 = '${MISSED_CLICK}'`;
+}
+
 /**
  * One dimension's values, most first. `bySite` and `byDay` group by site
  * and day too (the nightly job), with no limit.
