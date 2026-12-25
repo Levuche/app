@@ -21,15 +21,10 @@ export async function signInAs(page: Page, session: string) {
 }
 
 /**
- * A live page: made, emptied of the sections still to fill in, bought in
- * the stand-in Buildbase and published. Answers its workspace id and
- * handle; the Worker serves it at SITES/<handle>.
+ * A page ready to publish and not bought: made, and emptied of the sections
+ * still to fill in. Answers its workspace id and handle.
  */
-export async function livePage(
-  page: Page,
-  request: APIRequestContext,
-  name: string
-) {
+export async function draftPage(page: Page, name: string) {
   const handle = newHandle();
   await page.goto(`${APP}/new`);
   await page.getByLabel('Page name').fill(name);
@@ -44,6 +39,20 @@ export async function livePage(
     await page.getByRole('button', { name: `Remove ${block}` }).click();
     await expect(page.locator('[data-save]')).toHaveText('Saved');
   }
+  return { id, handle };
+}
+
+/**
+ * A live page: a draftPage bought in the stand-in Buildbase and published.
+ * Answers its workspace id and handle; the Worker serves it at
+ * SITES/<handle>.
+ */
+export async function livePage(
+  page: Page,
+  request: APIRequestContext,
+  name: string
+) {
+  const { id, handle } = await draftPage(page, name);
   expect(
     (await request.post(`${MOCK}/e2e/paid`, { data: { workspaceId: id } })).ok()
   ).toBe(true);

@@ -355,6 +355,40 @@ test('when stats can’t be read, the kept daily totals show and say so', async 
   await expect(page.locator('[data-stats-sampled]')).toContainText('estimates');
 });
 
+test('a site with several pages counts each page, and going round them as one visit (#6)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'Counted pages');
+  const site = siteIdOf(id);
+  const inside = { Referer: 'https://t.levuche.page/' };
+  await loadStats(request, {
+    points: [
+      // One visitor opens Home, then Shop twice and About from the menu;
+      // another comes straight to Shop.
+      point(site, 'view', 0, { headers: { Referer: 'https://google.com/' } }),
+      ...['shop', 'shop', 'about'].map((path) =>
+        point(site, 'view', 0, {
+          url: `https://t.levuche.page/${path}`,
+          headers: inside,
+        })
+      ),
+      point(site, 'view', 0, {
+        url: 'https://t.levuche.page/shop',
+        headers: { Referer: 'https://l.instagram.com/' },
+      }),
+    ],
+  });
+  await page.goto(`${APP}/sites/${id}/stats?range=7`);
+  await expect(top(page, 'views').locator('[data-value]')).toHaveText('5');
+  await expect(top(page, 'visits').locator('[data-value]')).toHaveText('2');
+  const pages = list(page, 'pages');
+  await expect(pages).toContainText(/shop\D*3/i);
+  await expect(pages).toContainText(/about\D*1/i);
+  await expectNoA11yViolations(page);
+});
+
 test('everyone on the team sees stats; anyone else gets not found', async ({
   page,
   request,

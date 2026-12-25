@@ -25,6 +25,9 @@ export function outcome(
     return 'Buy your page first, then it can go live.';
   if (done === 'needs-pages')
     return 'This site has several pages. Buy them once, then they can go live together.';
+  // Put back online, with several pages in the version that would come back.
+  if (done === 'online-needs-pages')
+    return 'Your site is still offline: its last published version has several pages, and those aren’t bought. Buy several pages, or publish your draft with Home alone. Then put it back online.';
   if (done === 'not-for-sale') return whyNotForSale(null);
   if (done === 'not-allowed')
     return 'Only admins of this page can buy it. Ask one of them.';

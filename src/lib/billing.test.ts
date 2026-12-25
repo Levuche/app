@@ -110,6 +110,13 @@ test('what a site has to buy follows how many pages it goes live with', () => {
     [none, page, both].map((has) => mustBuyFor(has, 2)),
     ['pages', 'pages', null]
   );
+  // More pages kept, the page itself refunded: one page's price brings it
+  // all back, not the price of both.
+  const more = { paid: false, pagesOwned: true };
+  assert.deepEqual(
+    [1, 2].map((pages) => mustBuyFor(more, pages)),
+    ['site', 'site']
+  );
   assert.equal(hasPages({}), false);
   assert.equal(
     hasPages({ entitlement: { features: { pages: true } } as never }),

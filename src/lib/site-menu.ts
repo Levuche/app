@@ -26,6 +26,12 @@ export interface MenuLink {
   current: boolean;
 }
 
+/**
+ * How the menu looks (docs/SITES.md): Shelf, the names in a bar; Big index,
+ * one button that opens them all; Side, the names beside the page.
+ */
+export type SiteMenuStyle = 'shelf' | 'index' | 'side';
+
 export interface SiteMenuContent {
   /** The creator's name and photo, for the link home. */
   name: string;
