@@ -858,25 +858,28 @@ Sending them to New Relic too is a Cloudflare setting, not code: see #204.
 
 ## Error alerts (Cloudflare Issues)
 
-Both Workers, `levuche-app` and `levuche-sites`, have Workers observability
-on in their `wrangler.jsonc`, so their errors and 5xx responses are recorded.
+The Workers `levuche-app`, `levuche-sites` and `levuche-pictures` have
+Workers observability on in their `wrangler.jsonc`, so their errors and 5xx
+responses are recorded.
 Alerts are set in the Cloudflare dashboard, once for each Worker (#163):
 
 1. **Workers & Pages** → the Worker → **Observability** → turn on **Issues**.
    Issues groups uncaught exceptions, failed invocations, 5xx responses and
    `console.error` calls with an error.
-2. Add an email alert that fires on the first new issue. Both production
-   Workers have one ("levuche-app errors", "levuche-sites errors"): a
-   threshold alert on Real-Time Issues, a count of 1 or more a minute, sent
-   to the same address as the website's alert.
+2. Add an email alert that fires on the first new issue, one for each
+   production Worker: a threshold alert on Real-Time Issues, a count of 1 or
+   more a minute, sent to the same address as the website's alert.
+   "levuche-app errors" and "levuche-sites errors" are there;
+   `levuche-pictures` still needs its own (25 Dec 2026).
 
 The dev Workers (`levuche-app-dev`, `levuche-sites-dev`) have no alert, so
 testing on dev doesn't send mail. Turn Issues on there too if you want to
 look at dev errors in the dashboard.
 
-`levuche-sites` keeps invocation logs off (`invocation_logs: false`), so
-visitors' IPs and user agents aren't stored. That doesn't hide errors: Issues finds
-failures without Workers Logs or tracing. Leave it off.
+`levuche-sites` and `levuche-pictures` keep invocation logs off
+(`invocation_logs: false`), so visitors' IPs and user agents aren't stored.
+That doesn't hide errors: Issues finds failures without Workers Logs or
+tracing. Leave it off.
 
 Source: Cloudflare, Workers Issues, "Investigate issues" ("Issues detection
 does not require Workers Logs or tracing") and Workers Logs, "Alert on
@@ -952,13 +955,15 @@ get the same year-long rule. A changed background must get a new id, as
 `src/lib/background-pictures.ts` says, or visitors keep the old picture.
 
 Pictures at `/files/<id>` are kept for a day in each data centre's Cache
-API ([app-data](../.claude/skills/app-data/SKILL.md)). The
+API ([app-data](../.claude/skills/app-data/SKILL.md)), by the pictures
+Worker ("Pictures near the visitor" below). The
 `X-Edge-Cache` header says whether the copy answered (`HIT`) or D1 and R2
 did (`MISS`). The Cache API only works on a custom domain, so preview links
 on workers.dev always say `MISS`.
 
 `/files/<id>?w=400` or `800` is a smaller copy, made by the Images
-binding (`IMAGES` in `wrangler.jsonc`, prod and dev) in AVIF or WebP when
+binding (`IMAGES` in `pictures/wrangler.jsonc` and, for previews and local
+runs, `wrangler.jsonc`, prod and dev) in AVIF or WebP when
 the browser takes them, and kept per width and format the same way
 (`Vary: Accept`). Creator pages list these in each picture's `srcset`
 (`sites/src/pictures.ts`). It runs on Cloudflare Images' free plan: 5,000
@@ -968,6 +973,51 @@ limit Images refuses new copies (error 9422) without charging, and the route
 sends the original with `X-Picture-Copy: original` and an hour's browser
 cache, so pages still work and get small copies again next month. Moving to
 the paid Images plan is the owner's call.
+
+### Pictures near the visitor
+
+Creator pages load their uploaded pictures and clips from the app's address
+(`app.levuche.com/files/<id>`), but the app may run far from the visitor
+("Where the app runs" below). So a small Worker of its own, in `pictures/`,
+takes that one path:
+
+| Worker                 | Route                         | Deployed from |
+| ---------------------- | ----------------------------- | ------------- |
+| `levuche-pictures-dev` | `app-dev.levuche.com/files/*` | `dev`         |
+| `levuche-pictures`     | `app.levuche.com/files/*`     | `main`        |
+
+A Workers route runs before the custom domain on the same address
+(Cloudflare, "Custom Domains", "Interaction with Routes"), so everything
+else still reaches the app. It has no `placement`, so it runs in the data
+centre nearest the visitor. It answers from that data centre's cache, and
+otherwise reads the picture's row (from the nearest copy of the database,
+where there is one) and its bytes in R2. It only reads, has no secret, keeps
+no request logs and never looks at the app's session cookie, which reaches
+it because the address is the app's. app-dev stays behind the team sign-in:
+Cloudflare Access asks before any Worker runs.
+
+`deploy.yml` puts it out just before the app, with the token it already has
+(Workers Routes: Edit and Zone: Read on `levuche.com`). Both Workers answer
+with the same code, `src/lib/serve-picture.ts`; the app's own
+`/files/[id]` route is for local runs and pull request previews, and answers
+again by itself if the route is ever removed. After each deploy a check
+(`e2e/deployed/app.spec.ts`) asks for a picture that isn't there and fails
+unless this Worker answered (`X-Served-By: levuche-pictures`).
+
+**To undo it,** in this order:
+
+1. If the app has a `placement` ("Where the app runs" below), take that out
+   first, or every picture comes from the eastern US.
+2. Take the two "Deploy the pictures Worker" steps out of `deploy.yml`, and
+   the check above, and merge. That alone leaves the Worker running as it
+   last was.
+3. Delete the Worker in the Cloudflare dashboard (Workers & Pages >
+   `levuche-pictures` > Settings). Its route goes with it, and the app
+   answers the pictures at once.
+
+In a hurry, deleting only its route (Settings > Domains & Routes) hands the
+pictures back to the app until the next deploy. Rolling back the app in
+Cloudflare doesn't roll this Worker back: it has its own versions.
 
 ## Where the app runs
 
@@ -1007,14 +1057,17 @@ away from the visitor, and `local-` when it didn't.
 
 - An answer that reads no data, such as `/api/health`: it crosses the world
   too.
-- A picture at `/files/<id>`: the Worker's copies (`X-Edge-Cache`) are kept
-  where the Worker runs, so a first view comes from there. Build files and
-  backgrounds still come from the data centre nearest the visitor.
 - Calls to Buildbase, if it's nearer the visitor than the eastern US.
+- A font uploaded before app#1148, once for each browser: its old address is
+  the app's, which answers with a redirect the browser keeps for a year.
+
+Pictures at `/files/<id>` don't get slower: the pictures Worker answers them
+near the visitor ("Pictures near the visitor" above). Build files and
+backgrounds come from the data centre nearest the visitor too.
 
 **To undo it,** take the `placement` line out of `env.dev` and merge. The
-sites Worker (`levuche.page`) isn't part of this: it serves copies near the
-visitor.
+sites Worker (`levuche.page`) and the pictures Worker aren't part of this:
+they answer near the visitor.
 
 ## Running cost (#549)
 
@@ -1047,8 +1100,9 @@ takes every creator page down. Write the amounts chosen here:
 
 **Logs.** Workers Logs are billed by size since 1 Dec 2026: 50 GB a month
 included on Workers Paid, then $0.25 a GB, plus storage past 10 GB-month
-(Cloudflare, "Observability pricing"). Both Workers keep console output
-but no invocation logs (`wrangler.jsonc`, `sites/wrangler.jsonc`), so
+(Cloudflare, "Observability pricing"). The Workers keep console output
+but no invocation logs (`wrangler.jsonc`, `sites/wrangler.jsonc`,
+`pictures/wrangler.jsonc`), so
 pictures and fonts don't add a log line each. The staff view can't read log
 volume; Cloudflare's Billing page has it.
 

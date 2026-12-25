@@ -1,0 +1,59 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The pictures Worker: creators' uploaded pictures and clips at the app's
+  // /files/ address, served near the visitor while the app runs next to its
+  // database (docs/DEPLOY.md, "Pictures near the visitor"). It only reads.
+  // Deployed by .github/workflows/deploy.yml, before the app; no secrets
+  // belong in this file.
+  "name": "levuche-pictures",
+  "main": "src/worker.ts",
+  "tsconfig": "tsconfig.json",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  // Errors only: invocation logs would keep each visitor's address and
+  // browser for 7 days (as in sites/wrangler.jsonc). Never add "placement"
+  // here: the point is to run where the visitor is.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // A route runs before the custom domain on the same address, so this path
+  // comes here and everything else still reaches the app.
+  "routes": [
+    { "pattern": "app.levuche.com/files/*", "zone_name": "levuche.com" },
+  ],
+  // The app's own database, bucket and Images binding (wrangler.jsonc). Both
+  // files must name the same ones (pictures/src/worker.test.ts checks).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "levuche-app",
+      "database_id": "1b7f401f-6ef9-4dda-83e7-a7f45f7aaa75",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "levuche-files" }],
+  "images": { "binding": "IMAGES" },
+  "env": {
+    // app-dev.levuche.com, still behind the team sign-in: Cloudflare Access
+    // asks before any Worker runs.
+    "dev": {
+      "name": "levuche-pictures-dev",
+      "routes": [
+        {
+          "pattern": "app-dev.levuche.com/files/*",
+          "zone_name": "levuche.com",
+        },
+      ],
+      "workers_dev": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "levuche-app-dev",
+          "database_id": "4ee5a7b5-da54-41f2-920f-fff0a7f0bbea",
+        },
+      ],
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "levuche-files-dev" },
+      ],
+      "images": { "binding": "IMAGES" },
+    },
+  },
+}
