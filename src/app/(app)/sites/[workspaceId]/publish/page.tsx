@@ -13,6 +13,7 @@ import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { StatusChip } from '@/components/app-ui/status';
 import { PressOnce } from '@/components/press-once';
+import { AccessibilityList } from '@/components/accessibility-list';
 import { PriceReminder, PrivacyReminder } from '@/components/privacy-reminder';
 import {
   PayoutsPaused,
@@ -31,6 +32,7 @@ import {
   priceWords,
   whyNotForSale,
 } from '@/lib/billing';
+import { draftAccessibility } from '@/lib/accessibility';
 import { buttonClasses } from '@/lib/button';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -194,6 +196,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
     ? publishProblems(draft, await keptFiles(db, site.id, draftFiles(draft)))
     : [];
   const remind = draft ? draftPrivacyReminder(draft, policies) : null;
+  const notes = draft ? draftAccessibility(draft) : [];
   const remindPrices = draft ? draftPriceReminder(draft, policies) : null;
   // Before and after beside the screen (#686): shown when the draft's home
   // page has a section to show.
@@ -509,6 +512,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                     missing={remindPrices}
                     workspaceId={workspaceId}
                   />
+                  <AccessibilityList notes={notes} workspaceId={workspaceId} />
                 </>
               ) : null}
               {site.status === 'paused' ? (

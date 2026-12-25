@@ -72,6 +72,7 @@ const {
   designHighlightFont,
   headingColorProblem,
   highlightColorProblem,
+  highlightShades,
   withHeadingColor,
   withHighlightColor,
   withHighlightFont,
@@ -1066,6 +1067,33 @@ test('words set apart take a font and a colour of their own', () => {
   });
   assert.equal(read.highlightFont, undefined);
   assert.equal(read.highlightColor, undefined);
+});
+
+test('the page and a section give one answer for a highlight colour (#731)', () => {
+  const design = readDesign({ colors: { bg: '#F6F0E6', surface: '#FFFFFF' } });
+  // Bright enough for a title, so both take it.
+  assert.equal(highlightColorProblem(design, '#DC6530'), null);
+  assert.equal(highlightColorProblem(design, '#DC6530', {}), null);
+  assert.equal(
+    highlightColorProblem(design, '#DC6530', { tone: 'surface' }),
+    null
+  );
+  const kept = withHighlightColor(design, '#DC6530');
+  assert.equal(designHighlightColor(kept), '#dc6530');
+  // Small words use a deeper shade, which the Design tab names.
+  const [{ version, shade }] = highlightShades(kept);
+  assert.equal(version, 'light');
+  assert.ok(contrastRatio(shade, '#F6F0E6')! >= 4.5);
+  // One that reads as it is needs none, and one too faint is refused by both.
+  assert.deepEqual(highlightShades(withHighlightColor(design, '#9A3E16')), []);
+  assert.deepEqual(highlightShades(design), []);
+  const page = highlightColorProblem(design, '#F2C9A8');
+  assert.equal(page?.needed, 3);
+  assert.deepEqual(highlightColorProblem(design, '#F2C9A8', {}), page);
+  // A section's own card colour is what its words sit on.
+  assert.ok(
+    highlightColorProblem(design, '#DC6530', { colors: { surface: '#C85A28' } })
+  );
 });
 
 test('a colour for words set apart that stops reading isn’t drawn', () => {

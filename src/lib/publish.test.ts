@@ -16,6 +16,7 @@ const {
   MISSING_PICTURE,
   ownFiles,
   publishProblems,
+  sectionHighlightProblem,
 } = await import('./publish.ts');
 const { lookDesign } = await import('./design.ts');
 const { detailsKind, sellsProduct } = await import('./blocks.ts');
@@ -298,4 +299,17 @@ test("what the Publish screen showed of agents' work: the newest change, and a d
   assert.notEqual(both, alone);
   // The editor's own sheet sends no mark: an agent's discard stops it.
   assert.notEqual(alone, agentSeenMark(undefined, null));
+});
+
+test('a section’s highlight colour is held to the page’s own rule (#731)', () => {
+  const design = { colors: { bg: '#F6F0E6', surface: '#FFFFFF' } };
+  assert.equal(
+    sectionHighlightProblem(design, { highlightColor: '#DC6530' }),
+    null
+  );
+  assert.match(
+    sectionHighlightProblem(design, { highlightColor: '#F2C9A8' }) ?? '',
+    /reads? at .* to 1 on this section\. Pick a colour that reads at 3 to 1/
+  );
+  assert.equal(sectionHighlightProblem(design, undefined), null);
 });

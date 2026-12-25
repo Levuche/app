@@ -508,3 +508,33 @@ test('a paid link with no label has to say so in its words (#1252)', () => {
   assert.deepEqual(check([link('कैमरा, विज्ञापन')], { language: 'hi' }), []);
   assert.deepEqual(check([link('カメラ')], { language: 'ja' }), []);
 });
+
+test('finds what the creator’s own list finds (#734), with the tool to fix it', () => {
+  const found = checkDesign({
+    ...naive,
+    design: readDesign({ customCss: 'a { outline: none }' }),
+    pages: [
+      {
+        path: '',
+        blocks: [
+          {
+            id: 'c1',
+            type: 'social-card',
+            props: {
+              platform: 'instagram',
+              handle: 'mia',
+              tile: '2x2',
+              pictures: [{ src: 'https://x.test/a.png' }],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  const picture = found.find((one) => one.kind === 'picture-not-described');
+  assert.equal(picture?.section_id, 'c1');
+  assert.match(picture!.fix, /^update_section with pictures\.0\.alt /);
+  const outlines = found.filter((one) => one.kind === 'focus-outline-hidden');
+  assert.equal(outlines.length, 1);
+  assert.match(outlines[0].fix, /^set_design with custom_css /);
+});

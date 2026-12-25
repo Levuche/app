@@ -1747,6 +1747,14 @@ with `set_footer`. It isn't drawn inside the editor's page canvas.
   sells only when it's linked to a real product (`sellsProduct`): a
   booking or membership card with a typed price and a link elsewhere takes
   no payment here, so it brings no reminder.
+- **What may be hard to read or use (#734).** `src/lib/accessibility.ts`
+  lists, from ui's `pictureDescriptionIssues`, `sectionContrastIssues` and
+  `customStyleWarnings`: pictures with no description and no words beside
+  them, a section's own colours too faint to read, and custom style that
+  hides the focus outline. `AccessibilityList` shows it folded in the
+  editor, its Publish sheet and the Publish screen, and each line opens its
+  setting (`/edit?block=<id>&setting=<path>`, or `?tab=design&setting=customCss`).
+  It never holds back a publish. `check_design` gives agents the same.
 
 ## Pictures
 

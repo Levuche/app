@@ -51,6 +51,10 @@ is set. Every look has a light and a dark version.
   device, each version has its own: choose **Light version** or **Dark
   version** first, then pick the colour for that version. A dark version
   with none of its own keeps its headings in its text colour.
+- Give **Words set apart** (the ones you highlight in a title or text) a
+  colour of their own. Titles show it exactly as you picked it, and small
+  words use a shade of it that's easier to read. The field names that shade.
+  A colour too faint even for a title isn't kept.
 - **Use Night colours again**, or the name of the look you picked, puts the
   look's own colours back.
 - If your page matches the visitor's device, choose **Light version** or
@@ -275,6 +279,10 @@ What you type shows in the preview first. Tap **Apply** to keep it, or
 **Cancel** to go back to the style you had. A style with something left
 to change can't be applied, and nothing of it shows until it's right.
 **Publish** waits for it too.
+
+If your style takes away the outline that shows people on a keyboard where
+they are (`outline: none`), the editor and **Publish** remind you to give
+them one of your own. That one is up to you.
 
 A page can hold 10,000 characters of custom style, a section 2,000.
 
