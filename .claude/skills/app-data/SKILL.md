@@ -685,6 +685,14 @@ confirmationIds)` inserts `version_sales` rows for the selling checks'
 Previews share the dev database, so a PR's new column isn't there until
 merge.
 
+## Scripts on a database
+
+Copies, fills and counts run only from the workflow "Run a data script",
+never from a computer: a dry run unless `--write` is given, counts only in
+the private report. Build one on `dataScript` (`scripts/data-script.mjs`) and
+add its name to the workflow's list (docs/DATABASE.md, Scripts on a
+database).
+
 ## Restoring
 
 D1 Time Travel (30 days): `npx wrangler d1 time-travel info|restore
