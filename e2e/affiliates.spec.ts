@@ -214,6 +214,9 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   const row = page.locator('[data-fan]');
   await expect(row).toContainText(`Code ${code}`);
   await expect(row).toContainText('Waiting for you');
+  await expect(row.locator('[data-fan-paypal]')).toHaveText(
+    'No PayPal address yet'
+  );
   await expectNoA11yViolations(page, '[data-selling-screen]');
   await shot('fan-waiting');
   await row.locator('[data-fan-move="approve"]').click();
@@ -256,6 +259,9 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
     .click();
   await page.getByRole('menuitem', { name: 'Pause program' }).click();
   await expect(program).toContainText('Paused');
+  // That there's an address shows, and the address itself never does.
+  await expect(row.locator('[data-fan-paypal]')).toHaveText('PayPal added');
+  await expect(page.locator('body')).not.toContainText('fan@e2e.test');
   await expect(page.locator('[data-owner-program-page]')).toHaveCount(0);
   await expect.poll(isOpen).toContain('"is_open":0');
 

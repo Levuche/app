@@ -775,6 +775,7 @@ export const CREATOR_SELLING_WORDS = {
           program: 'Program',
           status: 'Status',
           joined: 'Joined',
+          payPal: 'PayPal',
           earned: 'Earned',
           actions: 'Actions',
         },
@@ -784,6 +785,7 @@ export const CREATOR_SELLING_WORDS = {
           paused: 'Paused',
           banned: 'Removed',
         },
+        payPal: { added: 'PayPal added', none: 'No PayPal address yet' },
         noName: 'No name given',
         code: (code: string) => `Code ${code}`,
         nothing: 'Nothing yet',
@@ -848,6 +850,8 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** Bank account and Documents are the owner's (connectPayouts). */
     ownerOnly: {
+      /** After either line, when the owner's name is known. */
+      ask: (owner: string) => `Ask ${owner}.`,
       bank: 'Only the page’s owner can see and change the bank account.',
       documents:
         'Only the page’s owner can see the payments account’s documents.',

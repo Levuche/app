@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * Selling > Documents: Stripe's own list of the payments account's
  * tax forms and statements, to download. The owner's alone
- * (`connectPayouts`); an admin is told who can. Buildbase checks again.
+ * (`connectPayouts`); an admin is told who to ask. Buildbase checks again.
  */
 export default async function SellingDocuments({ params }: Props) {
   const { workspaceId } = await params;
@@ -34,6 +34,7 @@ export default async function SellingDocuments({ params }: Props) {
       ) : (
         <p className="text-lv-text-2 m-0" data-selling-owner-only="documents">
           {AREA.ownerOnly.documents}
+          {access.ownerName ? ` ${AREA.ownerOnly.ask(access.ownerName)}` : ''}
         </p>
       )}
     </SellingFrame>
