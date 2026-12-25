@@ -1,6 +1,6 @@
 /*
  * Reading a request's Range header, for a clip a browser plays from the
- * middle (src/app/files/[id]/route.ts, app#999).
+ * middle (serve-picture.ts, app#999).
  */
 
 /**

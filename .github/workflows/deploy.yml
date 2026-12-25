@@ -168,7 +168,7 @@ jobs:
     environment:
       name: development
       url: https://app-dev.levuche.com
-    # A deploy that has begun (database migrations, then two Workers) always
+    # A deploy that has begun (database migrations, then three Workers) always
     # finishes; the next one waits, and only the newest waits.
     concurrency:
       group: deploy-dev
@@ -231,6 +231,13 @@ jobs:
 
       - name: Apply database migrations (dev)
         run: npx wrangler d1 migrations apply DB --remote --env dev
+
+      # The pictures Worker: app-dev.levuche.com/files/*, so creators'
+      # uploaded pictures come from near the visitor and not from where the
+      # app runs (docs/DEPLOY.md, "Pictures near the visitor"). Before
+      # the app, so the app never goes out ahead of it.
+      - name: Deploy the pictures Worker (dev)
+        run: npm run pictures:deploy:dev
 
       # Between the build and the deploy, the browser source maps go to New
       # Relic and are deleted, so none is served (#165). Without the secret
@@ -404,6 +411,13 @@ jobs:
 
       - name: Apply database migrations (production)
         run: npx wrangler d1 migrations apply DB --remote
+
+      # The pictures Worker: app.levuche.com/files/*, so creators'
+      # uploaded pictures come from near the visitor and not from where the
+      # app runs (docs/DEPLOY.md, "Pictures near the visitor"). Before
+      # the app, so the app never goes out ahead of it.
+      - name: Deploy the pictures Worker (production)
+        run: npm run pictures:deploy
 
       # As in dev: the browser source maps go to New Relic and are deleted
       # before the deploy (#165). The user key reaches the build only once

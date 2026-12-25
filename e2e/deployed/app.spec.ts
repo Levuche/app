@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expectNoA11yViolations } from '../a11y';
 import { expect, test } from '../fixtures';
 import { expectCleanLayout } from '../layout';
@@ -12,6 +13,21 @@ test('@deployed the health check answers', async ({ request }) => {
   const response = await request.get('/api/health');
   expect(response.status()).toBe(200);
   expect(await response.json()).toEqual({ status: 'ok' });
+});
+
+// Creators' pictures live at the app's address but are answered near the
+// visitor, by the pictures Worker (pictures/): `cf-placement: remote-…` here
+// means the app took them itself, from beside its database (docs/DEPLOY.md,
+// "Pictures near the visitor"). No picture is needed to tell: one that was
+// never uploaded is a plain 404 from either.
+test('@deployed pictures are answered near the visitor, not where the app runs', async ({
+  request,
+}) => {
+  await expect(async () => {
+    const missing = await request.get(`/files/${randomUUID()}`);
+    expect(missing.status()).toBe(404);
+    expect(missing.headers()['cf-placement'] ?? 'local').not.toMatch(/^remote/);
+  }).toPass({ timeout: 60_000 });
 });
 
 test('@deployed sign-in shows, works and reads well', async ({

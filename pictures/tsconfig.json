@@ -1,0 +1,4 @@
+{
+  // For bundling the pictures Worker: the app's settings, as sites/ does.
+  "extends": "../tsconfig.json"
+}

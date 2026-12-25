@@ -242,6 +242,9 @@ jobs:
           echo "## Sites Worker" >> "$GITHUB_STEP_SUMMARY"
           grep "Total Upload" sites-output.txt >> "$GITHUB_STEP_SUMMARY" || true
 
+      - name: Bundle the pictures Worker (dry run, no deploy)
+        run: npm run pictures:build
+
       - name: Build for Cloudflare Workers (OpenNext, runs next build)
         run: npm run cf:build
 
