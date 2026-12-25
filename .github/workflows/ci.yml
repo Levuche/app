@@ -260,6 +260,7 @@ jobs:
           npx wrangler deploy --dry-run --outdir .wrangler/dry-run 2>&1 | tee wrangler-output.txt
           echo "## Cloudflare Worker" >> "$GITHUB_STEP_SUMMARY"
           grep "Total Upload" wrangler-output.txt >> "$GITHUB_STEP_SUMMARY" || true
+          node scripts/worker-size.mjs wrangler-output.txt
 
   check:
     name: Check and build

@@ -33,6 +33,7 @@ import {
   type PreviewLink,
 } from './preview-link.ts';
 import { sellingRecords } from './selling/records.ts';
+import { ORDER_OF_PAGES } from './site-pages.ts';
 import type { StarterBlock } from './starter';
 
 export type SiteStatus =
@@ -342,6 +343,8 @@ export interface AgentChange {
    * site's design (pageId is the home page); the search and sharing words
    * or link tagging; the links to the creator's own policy pages
    * (migration 0015); the site's own footer (migration 0054, app#1171).
+   * With no section, `added`, `changed` and `removed` are the page itself
+   * (#1499), and `reordered` with ORDER_OF_PAGES is the order of pages.
    */
   action:
     | 'added'
@@ -359,11 +362,14 @@ export interface AgentChange {
 
 /** The draft part an AI agent's change saved, for draft_saves (#437). */
 export function agentPart(
-  change: Pick<AgentChange, 'action' | 'pageId' | 'blockId'>
+  change: Pick<AgentChange, 'action' | 'pageId' | 'blockId'> &
+    Partial<Pick<AgentChange, 'blockType'>>
 ): Part {
   switch (change.action) {
     case 'reordered':
-      return PART.order(change.pageId);
+      return change.blockType === ORDER_OF_PAGES
+        ? PART.pages()
+        : PART.order(change.pageId);
     case 'design':
       return PART.design();
     case 'layout':
@@ -377,7 +383,9 @@ export function agentPart(
     default:
       return change.blockId
         ? PART.block(change.blockId)
-        : PART.order(change.pageId);
+        : change.action === 'changed'
+          ? PART.page(change.pageId)
+          : PART.pages();
   }
 }
 
@@ -659,10 +667,23 @@ function agentChangesOf(
       ids: blocks,
     },
     {
-      // A page's line: a new order, or a change that names no section.
-      where: `((action = 'reordered' OR (block_id IS NULL
-        AND action IN ('added', 'changed', 'removed'))) AND page_id IN ?)`,
+      where: `(action = 'reordered' AND block_type IS NULL AND page_id IN ?)`,
       ids: pages('order'),
+    },
+    {
+      // The page itself (#1499): its name, address or place in the menu.
+      where: `(block_id IS NULL AND action = 'changed' AND page_id IN ?)`,
+      ids: pages('page'),
+    },
+    {
+      where: `(block_id IS NULL AND action = 'removed' AND page_id IN ?)`,
+      ids: pages('page-removed'),
+    },
+    {
+      where: `(action = 'reordered' AND block_type IN ?)`,
+      ids: picked.some((change) => change.kind === 'page-order')
+        ? [ORDER_OF_PAGES]
+        : [],
     },
     { where: `(action = 'layout' AND page_id IN ?)`, ids: pages('frame') },
     // Everything an agent did on a page that's taken off with the discard.

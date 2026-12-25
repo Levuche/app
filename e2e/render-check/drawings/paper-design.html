@@ -177,7 +177,7 @@
 </div>
 <div data-page-block="s08" class="flex min-w-0 flex-col">
 <div class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="stats-row" data-tone="surface" data-block-size="md" data-radius="theme">
-<dl class="@container m-0 grid gap-4 grid-cols-2">
+<dl class="@container m-0 grid w-full gap-4 grid-cols-2">
 <div class="flex flex-col-reverse gap-1 text-center">
 <dt data-part="label" data-edit="stats.0.label" data-edit-kind="text" class="text-site-text-2 text-sm">Classes taught</dt>
 <dd class="text-block-title m-0 font-bold">
@@ -196,9 +196,9 @@
 <h2 data-part="title" data-edit="title" data-edit-kind="text" class="m-0 font-bold">My letter</h2>
 </div>
 <form class="flex flex-col gap-2" action="?form=s09#s-s09" method="post">
-<span class="flex gap-2 flex-row">
-<input data-part="input" class="bg-site-field text-site-on-field border-site-field-border rounded-site-button min-h-control-md w-full min-w-0 border-2 px-3.5 font-[inherit] text-base pointer-fine:text-sm focus-visible:border-site-button focus-visible:outline-none flex-1" type="email" required="" aria-label="Email" autoComplete="email" placeholder="you@email.com" name="email"/>
-<button type="submit" data-part="button" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm flex-none">
+<span class="flex gap-2 flex-row flex-wrap">
+<input data-part="input" class="bg-site-field text-site-on-field border-site-field-border rounded-site-button min-h-control-md w-full min-w-0 border-2 px-3.5 font-[inherit] text-base pointer-fine:text-sm focus-visible:border-site-button focus-visible:outline-none flex-[1_1_5rem]" type="email" required="" aria-label="Email" autoComplete="email" placeholder="you@email.com" name="email"/>
+<button type="submit" data-part="button" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm max-w-full flex-none [overflow-wrap:anywhere]">
 <span data-edit="buttonLabel" data-edit-kind="text">Subscribe</span>
 </button>
 </span>

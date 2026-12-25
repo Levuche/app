@@ -594,6 +594,9 @@ affiliate program, their link and what they earned. The server part is
   before Buildbase is asked. A link goes only to someone who bought from the
   page or shares it: up to 5 an hour to one address, and 5 asks a minute
   from one visitor (`ACCESS_LIMITER`).
+- **The email** (`src/lib/selling/buyer-access-email.ts`) goes as Buildbase's
+  sign-in mail (`category: auth`): its link isn't click-tracked, and a buyer
+  who unsubscribed still gets it.
 - **The link** is sealed (AES-GCM) with the page's id, lasts 15 minutes and
   works once. Opening it only shows Continue, so a mail scanner doesn't use
   it up; the press does.
@@ -1319,8 +1322,10 @@ screen at `/staff/showcases`.
   showcase**. If no page has that address, a new one is made in their own
   account with the usual starting sections, named after the address
   (owner, 9 Dec 2026: no trip to Make a page first; `newPageFor` in
-  `staff/showcases/actions.ts`, result `made-new`). A page they made
-  already is used as it is. Only a page that has never been published can
+  `staff/showcases/actions.ts`, result `made-new`). A page they may
+  edit already is used as it is; anyone else's is refused (`mayMakeShowcase`
+  in `src/lib/showcase-access.ts`, also for linking a page to a lead), and a
+  showcase already is any team member's to work on. Only a page that has never been published can
   be one. A refusal (address taken by a paused or deleted page, bad
   address, Buildbase refusing the new workspace, a published page) shows
   in the form beside what was typed (`[data-make-refused]`), not only in
@@ -1409,7 +1414,8 @@ screen at `/staff/showcases`.
   Levuche as an example for @name…", and instead of Claim and Remove it
   offers **Make a page like this** (`/new?showcase=<token>&quick=1`): an
   exact copy of its home page, sections, words, look, frame and
-  arrangement, with its pictures and fonts copied into the new page, and
+  arrangement, with its pictures, clips and fonts copied into the new page
+  (also those kept for another site by whoever uploads the example's), and
   its other pages where `SITE_PAGES` is on (#6)
   (`src/lib/showcase-copy.ts`, four pictures at a time), left-out sections
   still out. With `quick=1`
@@ -1865,13 +1871,17 @@ a key. Pictures are copied into the site's own (`keepPicture`).
 - **A run.** Notes the live sections of pages published in the last day,
   then reads the 25 longest due (`RUN_LIMIT`), four at a time. A read that
   gets nothing leaves the page as it was and doubles its wait, to two days
-  at most. A section that left the live page is forgotten; one whose link
+  at most; so does a feed that stops partway, unless all a section keeps had
+  come. When YouTube, GitHub or npm says we've asked too often (429, or
+  GitHub's 403 with no reads left), the rest of the run leaves that service
+  alone and its sections wait an hour (`LIMIT_WAIT_HOURS`), which isn't
+  counted as their miss. A section that left the live page is forgotten; one whose link
   changed starts again. Pictures no page shows any more go with
   `sweepFiles`, which counts `live_reads` as in use.
 - **Settings.** The secret `GITHUB_TOKEN` on the sites Worker too
   ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried.
 - **Log.** `Live sections`, only when there was something to do, with how
-  many were noted, updated, the same, missed, gone or failed.
+  many were noted, updated, the same, missed, limited, gone or failed.
 
 ## Link-card refresh
 

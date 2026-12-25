@@ -35,6 +35,7 @@ import {
   TableSortHead,
 } from '@/components/data-table/table-controls';
 import { FormSheet } from '@/components/form-sheet';
+import { GuideLink } from '@/components/guide-link';
 import { buttonClasses } from '@/lib/button';
 import {
   crossedPrice,
@@ -44,6 +45,7 @@ import {
   givesFiles,
   priceModesOf,
 } from '@/lib/selling/download-files';
+import { PRODUCT_HELP } from '@/lib/selling/help-places';
 import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { sellingTabPath } from '@/lib/selling/tabs';
@@ -623,6 +625,7 @@ function ProductSheet({
     <FormSheet
       id="product-sheet"
       title={title}
+      help={<GuideLink {...PRODUCT_HELP[kind]} />}
       open={Boolean(open)}
       onClose={() => {
         if (open) onClose();

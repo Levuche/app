@@ -14,8 +14,10 @@ import {
   type ChangeLead,
   type LeadMatch,
 } from '@/lib/lead-store';
+import { bb } from '@/lib/buildbase';
 import {
   leadShareLink,
+  leadTest,
   linkLeadSite,
   makeLeadShowcase,
   recordShowcaseTest,
@@ -24,6 +26,7 @@ import {
 } from '@/lib/lead-pages';
 import { isLeadPlatform, type LeadActor } from '@/lib/leads';
 import { readShowcaseFor } from '@/lib/showcase';
+import { mayMakeShowcase } from '@/lib/showcase-access';
 import { database } from '@/lib/sites';
 import { isStaffAdmin } from '@/lib/staff';
 import { requireStaff } from '@/lib/staff-session';
@@ -291,6 +294,10 @@ export async function newBatch(
 // Phase 2: the lead's page, its showcase and its share link. Each answers
 // with a word for the lead screen (DONE there); a refusal changes nothing.
 
+/** What the signed-in team member may do in a page's workspace. */
+const permissionsIn = (workspaceId: string) =>
+  bb.workspace.permissions(workspaceId);
+
 /** Links a page to the lead, by its levuche.page address. */
 export async function linkLeadPage(form: FormData) {
   const actor = await teamMember();
@@ -298,6 +305,8 @@ export async function linkLeadPage(form: FormData) {
   const db = await database();
   const siteId = await siteIdOfHandle(db, text(form, 'address'));
   if (!siteId) return back(id, 'no-site');
+  if (!(await mayMakeShowcase(db, siteId, permissionsIn)))
+    return back(id, 'not-member');
   const result = await linkLeadSite(db, id, siteId, actor);
   back(
     id,
@@ -323,7 +332,12 @@ export async function makeLeadPageShowcase(form: FormData) {
     ? readShowcaseFor(typed, isLeadPlatform(platform) ? platform : undefined)
     : null;
   if (typed && !account) return back(id, 'no-account');
-  const result = await makeLeadShowcase(await database(), id, account, actor);
+  const db = await database();
+  // Asked again: the page may have been claimed since it was linked.
+  const linked = (await leadTest(db, id))?.siteId;
+  if (linked && !(await mayMakeShowcase(db, linked, permissionsIn)))
+    return back(id, 'not-member');
+  const result = await makeLeadShowcase(db, id, account, actor);
   back(
     id,
     result.ok

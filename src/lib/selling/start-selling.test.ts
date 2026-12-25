@@ -25,6 +25,7 @@ const NOTHING: StartFacts = {
   paid: false,
   termsAgreed: false,
   canSell: false,
+  contact: false,
   policies: { terms: false, refund: false, privacy: false },
   products: 0,
 };
@@ -32,6 +33,7 @@ const ALL: StartFacts = {
   paid: true,
   termsAgreed: true,
   canSell: true,
+  contact: true,
   policies: { terms: true, refund: true, privacy: true },
   products: 1,
 };
@@ -40,7 +42,14 @@ test('the steps come in order, buying the page first', () => {
   const none = startSellingSteps(NOTHING);
   assert.deepEqual(
     none.steps.map((one) => one.step),
-    ['buyPage', 'sellerTerms', 'payments', 'policies', 'firstProduct']
+    [
+      'buyPage',
+      'sellerTerms',
+      'payments',
+      'contact',
+      'policies',
+      'firstProduct',
+    ]
   );
   assert.equal(none.current, 'buyPage');
   assert.ok(none.steps.every((one) => !one.done));
@@ -61,6 +70,12 @@ test('the steps come in order, buying the page first', () => {
   });
   assert.equal(early.current, 'payments');
   assert.equal(early.steps.find((one) => one.step === 'policies')?.done, true);
+  // Publish refuses a page that sells with no email buyers can write to, so
+  // it isn't ready until there's one (#1516).
+  assert.equal(
+    startSellingSteps({ ...ALL, contact: false }).current,
+    'contact'
+  );
   // Two of three policies isn't the step done.
   assert.equal(
     startSellingSteps({
@@ -355,8 +370,28 @@ test('Start selling reads the page, fails closed and tells staff of changed text
   });
   assert.equal(agreed?.facts.termsAgreed, true);
   assert.equal(agreed?.terms, null);
-  assert.equal(agreed?.current, 'policies');
+  assert.equal(agreed?.current, 'contact');
   assert.equal(agreed?.facts.products, 2);
+
+  // An email buyers can write to: the contact step is done (#1516). An
+  // address alone, or an email no mail app opens to, isn't one.
+  const ready = sources({
+    seller: async () => ({ canSell: true, payoutsPaused: false }),
+  });
+  for (const contact of [
+    { address: '1 Example Street' },
+    { email: 'not an email' },
+  ])
+    assert.equal(
+      (await load({ sources: ready, legal: { contact } }))?.current,
+      'contact'
+    );
+  const reachable = await load({
+    sources: ready,
+    legal: { contact: { email: 'hello@example.com' } },
+  });
+  assert.equal(reachable?.facts.contact, true);
+  assert.equal(reachable?.current, 'policies');
 
   // The holder left the team: agree again.
   const left = await load({ members: new Set(['u2']) });
@@ -375,6 +410,8 @@ test('Start selling reads the page, fails closed and tells staff of changed text
     const skipped = await load({
       members: new Set(['u2']),
       env: skip,
+      // The skip is for agreements: the email is still asked for.
+      legal: { contact: { email: 'hello@example.com' } },
       sources: sources({
         seller: async () => ({ canSell: true, payoutsPaused: false }),
         products: async () => 1,

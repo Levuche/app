@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 
 const SCRIPT = resolve('scripts/new-relic-sourcemaps.mjs');
@@ -40,9 +40,10 @@ function run(chunks: string[], answers: Record<string, number>) {
   for (const root of roots) {
     mkdirSync(join(dir, root, 'chunks'), { recursive: true });
     for (const chunk of chunks) {
+      mkdirSync(join(dir, root, 'chunks', dirname(chunk)), { recursive: true });
       writeFileSync(
         join(dir, root, 'chunks', chunk),
-        `console.log(1);\n//# sourceMappingURL=${chunk}.map`
+        `console.log(1);\n//# sourceMappingURL=${basename(chunk)}.map`
       );
       writeFileSync(join(dir, root, 'chunks', `${chunk}.map`), '{}');
     }
@@ -64,7 +65,9 @@ function run(chunks: string[], answers: Record<string, number>) {
   );
   const left: string[] = [];
   for (const root of roots)
-    for (const name of readdirSync(join(dir, root, 'chunks')))
+    for (const name of readdirSync(join(dir, root, 'chunks'), {
+      recursive: true,
+    }) as string[])
       if (name.endsWith('.map')) left.push(name);
   rmSync(dir, { recursive: true, force: true });
   return { ...ran, left };
@@ -109,5 +112,17 @@ test('with nothing already held, the second line is left out', () => {
   const ran = run(['new.js'], {});
   assert.match(ran.stdout, /^Source maps sent to New Relic: 1 of 1\.$/m);
   assert.doesNotMatch(ran.stdout, /already had/);
+  assert.deepEqual(ran.left, []);
+});
+
+test('a route’s own chunk is sent at the address the browser asks for', () => {
+  const ran = run(['app/sites/[workspaceId]/(tabs)/page.js'], {
+    'page.js': 500,
+  });
+  // The refusal names the address: brackets encoded, as Next.js asks.
+  assert.match(
+    ran.stderr,
+    /_next\/static\/chunks\/app\/sites\/%5BworkspaceId%5D\/\(tabs\)\/page\.js: 500$/m
+  );
   assert.deepEqual(ran.left, []);
 });

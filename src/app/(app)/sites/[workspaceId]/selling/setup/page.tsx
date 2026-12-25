@@ -6,6 +6,7 @@ import { TermsText } from '@/components/terms-text';
 import { BuyButton } from '@/components/buy-button';
 import { CheckIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
+import { emailFirst, savePageHref } from '@/lib/guest';
 import { formatPrice, priceValue, SITE_FEATURE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
@@ -31,6 +32,7 @@ import { BuyForm } from '../../buy-form';
 import { agreeOnStart } from '../actions';
 import { productsOnPage, startSellingFor } from '../load';
 import { ProductsTable } from '../products-table';
+import { SellerContactForm } from '../seller-contact';
 import { SellerPayments } from '../seller-screens';
 
 const WORDS = CREATOR_SELLING_WORDS.startSelling;
@@ -160,8 +162,8 @@ function Step({
 /**
  * Start selling (#187): the checklist the page's owner works through once
  * to sell from it, each step ticked when done: buy the page, agree to the
- * Seller terms, set up payments with Stripe, add the policies, add a
- * first product. Only the owner sees it (`connectPayouts`, decided in
+ * Seller terms, set up payments with Stripe, add the contact email, add
+ * the policies, add a first product. Only the owner sees it (`connectPayouts`, decided in
  * #431); anyone else is told to ask them. Everything is read fresh and
  * fails closed: if anything didn't answer, nothing is ticked or offered.
  */
@@ -427,6 +429,18 @@ export default async function StartSellingPage({
             workspaceId={workspaceId}
             canManage
             pageName={site.name}
+          />
+        </Step>
+
+        <Step step="contact" start={start}>
+          <p className="m-0">{STEP.contact.body}</p>
+          <SellerContactForm
+            workspaceId={workspaceId}
+            canManage={allows('sell')}
+            saveFirst={
+              emailFirst(access, 'sell') ? savePageHref(workspaceId) : null
+            }
+            contact={null}
           />
         </Step>
 

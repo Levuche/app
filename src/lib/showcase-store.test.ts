@@ -582,6 +582,50 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
   );
 });
 
+test('a copy has its own of a picture the example shows from another site of the same uploader', async () => {
+  const bucket = memoryBucket();
+  const { store, site } = await page('ws-sharedfrom', 'sharedfrom');
+  const { site: other } = await page('ws-othersite', 'othersite');
+  const { site: strangers } = await page('ws-strangers', 'strangers');
+  const upload = async (siteId: string, by: string) => {
+    const kept = await keepPicture(db, bucket, { siteId, by, bytes: png() });
+    assert.ok('file' in kept);
+    return kept.file.id;
+  };
+  const own = await upload(site.id, 'staff1');
+  const shared = await upload(other.id, 'staff1');
+  const theirs = await upload(strangers.id, 'someone');
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  for (const id of [own, shared, theirs])
+    await store.addBlock(home.id, 'image-block', {
+      src: `/files/${id}`,
+      alt: 'A loaf',
+    });
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  await setShowcasePermanent(db, site.id, true);
+  const source = await copyableShowcase(db, 'sharedfrom');
+  assert.ok(source);
+
+  const mine = siteStore(db, { workspaceId: 'ws-sharedcopy' });
+  const copy = await mine.create('sharedcopy');
+  assert.ok(copy);
+  await copyShowcase(db, bucket, mine, { source, siteId: copy.id, by: 'u1' });
+  const { results } = await db
+    .prepare('SELECT id FROM files WHERE site_id = ?1')
+    .bind(copy.id)
+    .all<{ id: string }>();
+  const kept = new Set(results.map((file) => `/files/${file.id}`));
+  const copyHome = (await mine.pages(copy.id)).find((one) => one.isHome)!;
+  // Publish refuses a page that shows a file it doesn't keep, so the first
+  // two are the copy's own; someone else's file is never taken.
+  assert.deepEqual(
+    (await mine.blocks(copyHome.id))
+      .filter((block) => block.type === 'image-block')
+      .map((block) => kept.has(String(block.props.src))),
+    [true, true, false]
+  );
+});
+
 test('a copy brings the example’s other pages only where a site may have several (#6)', async () => {
   const bucket = memoryBucket();
   const { store, site } = await page('ws-pagesfrom', 'pagesfrom');

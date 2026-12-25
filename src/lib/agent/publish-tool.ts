@@ -8,6 +8,7 @@
 import { defineMcpTool } from '@buildbase/sdk/mcp';
 import { hasDraftChanges } from '../db.ts';
 import { keptFiles } from '../files.ts';
+import { mustBuyFor, PAGES_FEATURE } from '../billing.ts';
 import { buildbase } from '../buildbase-config.ts';
 import { policyStore } from '../policy-store.ts';
 import { PRIVACY_REMINDER_WORDS } from '../legal.ts';
@@ -25,6 +26,7 @@ import {
   type SellingContext,
 } from '../selling/gates.ts';
 import { appUrl } from '../site.ts';
+import { PAGES_COST } from './page-tools.ts';
 import {
   type AgentContext,
   inputOf,
@@ -98,6 +100,10 @@ export const publishSite = defineMcpTool<never, AgentContext>({
         label: fix.label,
         problems: fix.problems,
       })),
+      // Several pages are bought once before they go live (#1499).
+      ...(draft && mustBuyFor(access, draft.pages.length) === PAGES_FEATURE
+        ? { going_live: PAGES_COST }
+        : {}),
       ...(remind
         ? {
             privacy_reminder: {

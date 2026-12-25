@@ -53,7 +53,10 @@ async function chunksWithMaps(root, site) {
     const tail = (await readFile(path, 'utf8')).slice(-300);
     const name = /\/\/# sourceMappingURL=([^\s/]+\.map)\s*$/.exec(tail)?.[1];
     if (!name) continue;
-    const url = `${site}/_next/static/${relative(root, path).split(sep).join('/')}`;
+    // As the browser asks for it: Next.js encodes each part of a chunk's
+    // address, so app/sites/[workspaceId] is app/sites/%5BworkspaceId%5D.
+    const address = relative(root, path).split(sep).map(encodeURIComponent);
+    const url = `${site}/_next/static/${address.join('/')}`;
     found.push({ url, map: join(dirname(path), name) });
   }
   return found;

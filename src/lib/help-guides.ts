@@ -20,6 +20,7 @@ import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
 import publishing from '../../docs/help/publishing.md';
 import selling from '../../docs/help/selling.md';
+import sellingDownloads from '../../docs/help/selling-downloads.md';
 import sellingTax from '../../docs/help/selling-tax.md';
 import shortLinks from '../../docs/help/short-links.md';
 import signingIn from '../../docs/help/signing-in.md';
@@ -47,6 +48,7 @@ const SOURCES = {
   publishing,
   policies,
   selling,
+  'selling-downloads': sellingDownloads,
   'selling-tax': sellingTax,
   'free-downloads': freeDownloads,
   'short-links': shortLinks,

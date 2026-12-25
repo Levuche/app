@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -19,7 +19,7 @@
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:deploy:dev": "opennextjs-cloudflare build && opennextjs-cloudflare deploy --env dev",
-    "e2e:build": "set -a && . ./e2e/e2e.env && set +a && next build",
+    "e2e:build": "set -a && . ./e2e/e2e.env && set +a && next build --webpack",
     "e2e": "playwright test",
     "test": "node src/test/d1.ts && node --test \"src/**/*.test.ts\" \"sites/**/*.test.ts\" \"fonts-checker/**/*.test.ts\" \"pictures/**/*.test.ts\"",
     "sites:css": "node sites/build-css.mjs",
@@ -37,7 +37,7 @@
   "dependencies": {
     "@buildbase/sdk": "^1.21.0",
     "@levuche/kit": "github:Levuche/kit#v0.6.1",
-    "@levuche/ui": "github:Levuche/ui#v0.32.4",
+    "@levuche/ui": "github:Levuche/ui#12312a4757682923bec3dc28530155b0b44d3ca2",
     "@stripe/connect-js": "^3.5.1",
     "@tiptap/core": "3.35.3",
     "@tiptap/extension-bold": "3.35.3",
