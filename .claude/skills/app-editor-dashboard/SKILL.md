@@ -3066,7 +3066,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187).
   `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026), 1.2 (24 Dec
-  2026, #1454's countries) and 1.3 (28 Jan 2027, #348's Services section;
+  2026, #1454's countries) and 1.3 (28 Jan 2027, the Services,
+  Goods and Bookings sections of #348, #349 and #344;
   `announcedAt` is the same day, because Home's card links to levuche.com,
   which shows the old text until then); the newest in effect must be the one published
   at `legal/seller-terms`, so release the row first and publish the doc
