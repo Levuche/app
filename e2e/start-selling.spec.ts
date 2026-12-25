@@ -14,8 +14,8 @@ import { APP, MOCK, newCreator, newHandle, signInAs } from './live-page';
 // e2e-1 in e2e/e2e.env, with the made-up fee example split beside them):
 // unticked does nothing, ticked records it and moves on to payments, where
 // Buildbase's own seller screen sits. The seller becoming ready (as Stripe
-// onboarding would leave it), the policies linked and a product made move
-// it to Ready. Anyone else on the team is told to ask the owner, and
+// onboarding would leave it), a contact email saved in its step (#1516),
+// the policies linked and a product made move it to Ready. Anyone else on the team is told to ask the owner, and
 // Settings > Selling shows the seller's screens once it can sell. Every
 // amount and id is MADE UP. Skipped on a deployed preview.
 test.skip(
@@ -143,7 +143,7 @@ test('the owner works through Start selling, one step at a time', async ({
     },
   ]);
 
-  // Stripe done (the stand-in's seller ready): the policies are next.
+  // Stripe done (the stand-in's seller ready): the contact email is next.
   expect(
     (
       await request.post(`${MOCK}/e2e/seller`, {
@@ -156,6 +156,14 @@ test('the owner works through Start selling, one step at a time', async ({
     'data-step-state',
     'done'
   );
+  // Saved in the step itself: it's ticked, and the policies are next.
+  const contact = step(page, 'contact');
+  await expect(contact).toHaveAttribute('data-step-state', 'current');
+  await expectNoA11yViolations(page, '[data-start-selling]');
+  await contact.getByLabel('Email buyers write to').fill('hello@example.com');
+  await contact.getByRole('button', { name: 'Save contact details' }).click();
+  await expect(contact).toHaveAttribute('data-step-state', 'done');
+  await expect(contact).toContainText('Contact email added');
   const policies = step(page, 'policies');
   await expect(policies).toHaveAttribute('data-step-state', 'current');
   await expect(policies.locator('[data-policy="refund"]')).toHaveText(
@@ -184,11 +192,11 @@ test('the owner works through Start selling, one step at a time', async ({
 
   // Policies linked: the first product is next, made in Buildbase's screen.
   d1(
-    `UPDATE sites SET legal = '${JSON.stringify({
+    `UPDATE sites SET legal = json_patch(legal, '${JSON.stringify({
       terms: 'https://example.com/terms',
       refund: 'https://example.com/refunds',
       privacy: 'https://example.com/privacy',
-    })}' WHERE id = ${siteOf(handle)}`
+    })}') WHERE id = ${siteOf(handle)}`
   );
   await page.goto(`${APP}/sites/${id}/selling/setup`);
   await expect(step(page, 'firstProduct')).toHaveAttribute(
@@ -213,7 +221,7 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(page.locator('[data-ready]')).toContainText(
     'Your page can sell.'
   );
-  await expect(page.locator('[data-step-state="done"]')).toHaveCount(5);
+  await expect(page.locator('[data-step-state="done"]')).toHaveCount(6);
   await expectNoA11yViolations(page, '[data-start-selling]');
 
   // Selling is its own area now (#1065), with a sub-menu: Overview first,
@@ -350,7 +358,7 @@ test('a page not bought yet starts with buying it', async ({
     const pending = page.locator('[data-selling-pending]');
     await expect(pending).toContainText('Finish setting up to start selling');
     await expect(pending.locator('[data-selling-pending-progress]')).toHaveText(
-      /^\d of 5 steps done\. Next: Buy your page\.$/
+      /^\d of 6 steps done\. Next: Buy your page\.$/
     );
   }
   await expectNoA11yViolations(page, '[data-selling-area]');

@@ -24,7 +24,7 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                          | **Stats tab** (#461): views, sources, link clicks, CSV                |
 | `/sites/[workspaceId]/view`                 | `view/{page,view-frame}.tsx`, `lib/page-view.ts`                   | **Preview screen**: draft, live, earlier versions, sizes, go back     |
 | `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                           | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
-| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`                 | **Start selling** (#187): the five-step checklist, owner agrees       |
+| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`                 | **Start selling** (#187): the six-step checklist, owner agrees        |
 | `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`                  | redirects to Settings `?open=policies`; cards and action live here    |
 | `…/policies/new`, `…/policies/[policyId]`   | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts`        | `new` redirects to Settings; a written policy's editor and versions   |
 | `/agents`                                   | `(app)/(main)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
@@ -2988,10 +2988,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   (`sellingRefusalWords` words them). It then pins the sales' confirmation
   ids to the new version (`version_sales`, see `app-data`).
 - Start selling (`/sites/[workspaceId]/selling`, #187) is one `<ol>` of
-  five `li#<step>[data-step][data-step-state=done|current|later]`: buyPage
+  six `li#<step>[data-step][data-step-state=done|current|later]`: buyPage
   (BuyButton, or a link to Publish when the price can't be read),
-  sellerTerms, payments, policies, firstProduct. Only the current step
-  shows its body. `startSellingFor` (`selling/load.ts`) works it out from
+  sellerTerms, payments, contact, policies, firstProduct. Only the current
+  step shows its body. contact (#1516) holds Seller details'
+  `SellerContactForm` and is done once `readSellerContact(sites.legal)`
+  finds an email, as the `seller-contact-missing` gate asks. `startSellingFor` (`selling/load.ts`) works it out from
   Buildbase (the creator's session), the published Seller terms
   (`legal/seller-terms` in Buildbase Docs, read with
   `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
