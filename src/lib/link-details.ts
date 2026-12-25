@@ -49,8 +49,8 @@ export interface FetchOptions {
    * own host, never to a redirect elsewhere.
    */
   headers?: Record<string, string>;
-  /** Told the status when the answer is a refusal, as 403 or 404. */
-  onRefused?: (status: number) => void;
+  /** Told the status and headers of a refusal, as 403 or 404. */
+  onRefused?: (status: number, headers: Headers) => void;
 }
 
 /** Host names that never lead to a public page. */
@@ -134,7 +134,7 @@ async function fetchChecked(
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      options.onRefused?.(response.status);
+      options.onRefused?.(response.status, response.headers);
       return null;
     }
     return { response, url };
@@ -142,12 +142,17 @@ async function fetchChecked(
   return null;
 }
 
-/** Up to `limit` bytes of a body, or null when it holds more and `whole`. */
+/**
+ * Up to `limit` bytes of a body, or null when it holds more and `whole`.
+ * `onBroken` is told when the body stopped before its end (the site hung
+ * up, or took too long), with what came before that still answered.
+ */
 export async function readUpTo(
   response: Response,
   limit: number,
   whole: boolean,
-  stopAt?: (text: string) => boolean
+  stopAt?: (text: string) => boolean,
+  onBroken?: () => void
 ): Promise<Uint8Array | null> {
   const declared = Number(response.headers.get('content-length') ?? 0);
   if (whole && declared > limit) {
@@ -186,6 +191,7 @@ export async function readUpTo(
     }
   } catch {
     if (whole) return null;
+    onBroken?.();
   }
   const bytes = new Uint8Array(size);
   let at = 0;
@@ -263,9 +269,9 @@ export async function readLinkPicture(
   let status: number | undefined;
   const got = await fetchChecked(link, 'image/*', {
     ...options,
-    onRefused: (code) => {
+    onRefused: (code, headers) => {
       status = code;
-      options.onRefused?.(code);
+      options.onRefused?.(code, headers);
     },
   });
   if (!got)
@@ -353,6 +359,8 @@ export interface LinkText {
   type: string;
   /** The address it came from, after redirects. */
   url: string;
+  /** The site stopped before the end, or took too long: only the start. */
+  broken?: true;
 }
 
 /** The text of `bytes`, in the characters its server or its XML names. */
@@ -390,9 +398,21 @@ export async function fetchLinkText(
     await got.response.body?.cancel().catch(() => {});
     return null;
   }
-  const bytes = await readUpTo(got.response, limit, false, stopAt);
+  let broken = false;
+  const bytes = await readUpTo(
+    got.response,
+    limit,
+    false,
+    stopAt,
+    () => void (broken = true)
+  );
   return bytes?.length
-    ? { text: decoded(bytes, header), type, url: got.url }
+    ? {
+        text: decoded(bytes, header),
+        type,
+        url: got.url,
+        ...(broken ? { broken } : {}),
+      }
     : null;
 }
 
