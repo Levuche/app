@@ -127,12 +127,14 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     await tipMessageStore(db).save(
       site.id,
       createHash('sha256').update(workspaceId).digest('hex').slice(0, 24),
-      'Thanks for the show'
+      'Thanks for the show',
+      null
     )
   );
   // An email to buyers (#279), its copies and who asked to stop.
   const queued = await buyerEmailStore(db, site.id).queue({
     sentBy: 'u1',
+    sellerId: null,
     seller: 'Test seller',
     email: { subject: 'News', body: 'Hello' },
     itemId: null,
@@ -146,6 +148,7 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
   // A buyer's answers to a service's questions (#395): the same.
   await serviceOrderStore(db).start({
     siteId: site.id,
+    sellerId: null,
     orderId: createHash('sha256')
       .update(`service-${workspaceId}`)
       .digest('hex')

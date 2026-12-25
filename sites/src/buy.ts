@@ -118,6 +118,7 @@ import {
   keptForm,
 } from '../../src/lib/selling/kept-form.ts';
 import { recordBuyerConsent } from '../../src/lib/selling/records.ts';
+import { sellerForRow } from '../../src/lib/selling/seller-rows.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import {
   cleanTipMessage,
@@ -1267,9 +1268,11 @@ async function answerBuy(
   // A free claim completes at once, with no payment page: on to the order.
   const done = body as {
     url?: unknown;
-    order?: { _id?: unknown };
+    order?: { _id?: unknown; seller?: { id?: unknown } | null };
     token?: unknown;
   };
+  const sellerId = () =>
+    sellerForRow(env, siteId, done.order?.seller?.id ?? read?.buy.sellerId);
   // The fan's message (#361) and the buyer's yes to emails (#279), kept
   // only once the order exists and the buyer is on their way to pay or to
   // their order. Neither ever stops the sale when it can't be kept: it's
@@ -1281,6 +1284,7 @@ async function answerBuy(
       await recordBuyerConsent(env, {
         orderId: done.order._id,
         siteId,
+        sellerId: await sellerId(),
         blockId,
         itemId: sale.itemId,
         kind: NEWS_CONSENT,
@@ -1292,7 +1296,7 @@ async function answerBuy(
       );
     if (!kept) return;
     await tipMessageStore(sellingDb(env))
-      .save(siteId, done.order._id, kept)
+      .save(siteId, done.order._id, kept, await sellerId())
       .catch((error: unknown) =>
         // The error's kind only: its text could carry what was bound.
         console.error(
@@ -1345,6 +1349,7 @@ async function answerBuy(
     try {
       await serviceOrderStore(sellingDb(env)).start({
         siteId,
+        sellerId: await sellerId(),
         orderId: typeof done.order?._id === 'string' ? done.order._id : '',
         blockId,
         title: read!.buy.title || shows.title || pageName,

@@ -658,6 +658,12 @@ DESC`: two flips in one millisecond keep their order.
   answer) and from the staff pause, which looks up a seller not kept yet
   (`findSeller`, matched by `subject.type === 'workspace'`). Events find the
   site through `site_sellers`, so a former seller's still do.
+- A new row about a sale names its seller: take the id from
+  `sellerForRow(env, siteId, answered)` and give it to the store, which adds
+  the column with `sellerPart` once a migration has made it, and throws
+  without a seller. A new store of such rows goes in `SELLER_ROWS`
+  (`selling/db.ts`), so the nightly fill covers it. D1 takes at most five
+  SELECTs in one UNION.
 
 - Publishing pins what went on sale (#192): `publish(..., policyIds,
 confirmationIds)` inserts `version_sales` rows for the selling checks'

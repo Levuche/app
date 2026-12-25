@@ -11,7 +11,7 @@
  * side, for /buy, which has no workspace of its own.
  */
 import type { D1Database } from '@cloudflare/workers-types';
-import { sellingDb, type SellingEnv } from './db.ts';
+import { sellerPart, sellingDb, type SellingEnv } from './db.ts';
 import { storedMode, type Acceptance, type SaleCard } from './current.ts';
 import { readServiceText, SERVICE_TYPE } from './services.ts';
 import { readChoices } from './shipped.ts';
@@ -388,6 +388,8 @@ export async function recordBuyerConsent(
   given: {
     orderId: string;
     siteId: string;
+    /** Whose order it is (sellerForRow). */
+    sellerId: string | null;
     blockId: string;
     itemId: string;
     kind: BuyerConsentKind;
@@ -400,11 +402,12 @@ export async function recordBuyerConsent(
     .first();
   if (!site) return false;
   const selling = sellingDb(env);
+  const seller = await sellerPart(selling, given.sellerId, 8);
   const { meta } = await selling
     .prepare(
       `INSERT OR IGNORE INTO buyer_consents
-       (id, order_id, site_id, block_id, item_id, kind, wording_version)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+       (id, order_id, site_id, block_id, item_id, kind, wording_version${seller.column})
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7${seller.value})`
     )
     .bind(
       crypto.randomUUID(),
@@ -413,7 +416,8 @@ export async function recordBuyerConsent(
       given.blockId,
       given.itemId,
       given.kind,
-      given.wordingVersion
+      given.wordingVersion,
+      ...seller.bind
     )
     .run();
   return meta.changes > 0;

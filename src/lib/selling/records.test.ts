@@ -314,6 +314,7 @@ test('the database refuses any UPDATE or DELETE of a record', async () => {
     {
       orderId: '64b0000000000000000000aa',
       siteId,
+      sellerId: null,
       blockId: 'block-1',
       itemId: card.itemId,
       kind: 'digital-content-waiver',
@@ -363,6 +364,7 @@ test('a buyer consent keeps no buyer details, once per order', async () => {
   const given = {
     orderId: '64b0000000000000000000bb',
     siteId,
+    sellerId: null,
     blockId: 'block-1',
     itemId: card.itemId,
     kind: 'digital-content-waiver' as const,

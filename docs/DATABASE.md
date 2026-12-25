@@ -340,8 +340,19 @@ that the move is small, the two groups are kept apart from now on:
   `owner_programs`, `booking_feeds` and `buyer_access` aren't in the group:
   they grow with sellers' own presses, and some are written in the same
   batch as a publish.
+- A row an order leaves names its seller as well as its site, since a site
+  can have another seller one day. A later migration adds `seller_id` to the
+  six tables of `SELLER_ROWS`; the code works before and after it. The
+  stores add the column's part with `sellerPart`, which asks once whether it
+  is there and refuses a row without a seller; the seller comes from
+  `sellerForRow` (`src/lib/selling/seller-rows.ts`): `sites.seller_ref`,
+  else the one Buildbase's checkout answered, which the site then keeps. The
+  sites Worker's 03:00 run fills rows written without one
+  (`sites/src/fill-seller-ids.ts`) for a site that only ever had one seller,
+  and logs the ids of the others as `unsure`.
 
-In tests, `groupedD1` (`src/test/selling-groups.ts`) stands in for D1 and
+In tests, `addSellerColumn` (`src/test/seller-column.ts`) puts that column
+there. `groupedD1` (`src/test/selling-groups.ts`) stands in for D1 and
 throws on a statement or a batch over both; the end-to-end tests run on it
 too. `src/lib/selling/selling-db.test.ts` reads every SQL text of the app,
 the sites Worker and the scripts for the same, and for a selling table asked

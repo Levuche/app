@@ -175,6 +175,7 @@ beforeEach(async () => {
   ]);
   await store().start({
     siteId,
+    sellerId: null,
     orderId: ORDER,
     blockId: 'b1',
     title: 'A made-up portrait',

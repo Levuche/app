@@ -15,6 +15,7 @@ import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
 import { appPerDay } from '../../src/lib/selling/buyer-emails';
 import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
+import { fillSellerIds } from './fill-seller-ids';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
 import { runServiceNight } from './service-night';
@@ -45,7 +46,8 @@ async function answer(
  * from Analytics Engine into D1's daily totals, then the 25-month
  * clean-up, then the own-domain reminder emails (#590,
  * src/lib/domain-reminders.ts), then orders of custom work (#395,
- * ./service-night.ts). Logs one line each; a failed night can be run again for its day
+ * ./service-night.ts), then rows without a seller (./fill-seller-ids.ts).
+ * Logs one line each; a failed night can be run again for its day
  * while Analytics Engine still has it (docs/SITES.md "Reading").
  */
 async function nightly(env: SitesEnv) {
@@ -82,6 +84,13 @@ async function nightly(env: SitesEnv) {
     JSON.stringify({
       message: 'Service orders',
       ...(await runServiceNight(env)),
+    })
+  );
+  // Rows of a sale that don't name their seller yet.
+  console.log(
+    JSON.stringify({
+      message: 'Sellers of rows',
+      ...(await fillSellerIds(env)),
     })
   );
   // Used links and ended sign-ins of buyers (#381) that no longer matter.

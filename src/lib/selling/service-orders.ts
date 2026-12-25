@@ -8,6 +8,7 @@
  * and never by an AI agent. Nothing here logs an answer or an order token.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import { sellerPart } from './db.ts';
 import type { AskedAnswer } from './service-buy.ts';
 import {
   type DeliveredFile,
@@ -22,6 +23,8 @@ const ORDER_ID = /^[a-f0-9]{24}$/;
 /** What the buy page keeps for an order it started. */
 export interface NewServiceOrder {
   siteId: string;
+  /** Whose order it is (sellerForRow). */
+  sellerId: string | null;
   orderId: string;
   blockId: string;
   title: string;
@@ -110,13 +113,15 @@ export function serviceOrderStore(selling: D1Database) {
       if (!ORDER_ID.test(order.orderId) || !order.orderToken)
         throw new Error('A service order has no id or token');
       const at = now.toISOString();
+      const seller = await sellerPart(selling, order.sellerId, 9);
+      const answers = await sellerPart(selling, order.sellerId, 8);
       await selling.batch([
         selling
           .prepare(
             `INSERT OR IGNORE INTO service_orders
              (order_id, site_id, block_id, title, package, delivery_days,
-              order_token, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+              order_token, created_at${seller.column})
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8${seller.value})`
           )
           .bind(
             order.orderId,
@@ -126,15 +131,16 @@ export function serviceOrderStore(selling: D1Database) {
             order.package,
             order.deliveryDays,
             order.orderToken,
-            at
+            at,
+            ...seller.bind
           ),
         ...order.answers.map((one, position) =>
           selling
             .prepare(
               `INSERT OR IGNORE INTO order_answers
                (order_id, site_id, position, question_key, question, answer,
-                created_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+                created_at${answers.column})
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7${answers.value})`
             )
             .bind(
               order.orderId,
@@ -143,7 +149,8 @@ export function serviceOrderStore(selling: D1Database) {
               one.key,
               one.question,
               one.answer,
-              at
+              at,
+              ...answers.bind
             )
         ),
       ]);

@@ -103,6 +103,7 @@ async function make(
   const id = (made += 1).toString(16).padStart(24, '0');
   await store().start({
     siteId,
+    sellerId: null,
     orderId: id,
     blockId: 'b1',
     title,

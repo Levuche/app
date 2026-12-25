@@ -85,6 +85,7 @@ const queue = (count = 2, now = NOON, site = siteId) =>
   buyerEmailStore(db, site).queue(
     {
       sentBy: 'u1',
+      sellerId: null,
       seller: 'Test seller',
       email: { subject: 'News', body: 'Hello' },
       itemId: null,
@@ -439,7 +440,13 @@ test('what each answer from Buildbase means', () => {
 });
 
 test('the page’s yeses are its own seller-news ones', async () => {
-  const given = { siteId, blockId: 'b1', itemId: id(9), wordingVersion: '1' };
+  const given = {
+    siteId,
+    sellerId: null,
+    blockId: 'b1',
+    itemId: id(9),
+    wordingVersion: '1',
+  };
   await recordBuyerConsent(
     { DB: db },
     {

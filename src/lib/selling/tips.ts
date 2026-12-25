@@ -19,6 +19,7 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import { minorDigits } from '../currency.ts';
+import { sellerPart } from './db.ts';
 import type { OrderStanding } from './order.ts';
 import {
   amountFits,
@@ -180,22 +181,28 @@ export function tipMessagesShown(
  */
 export function tipMessageStore(selling: D1Database) {
   return {
-    /** Keeps one message for an order; a second for the same order is dropped. */
+    /**
+     * Keeps one message for an order; a second for the same order is
+     * dropped. `sellerId` is whose order it is (sellerForRow).
+     */
     async save(
       siteId: string,
       orderId: string,
       message: string,
+      sellerId: string | null,
       now = new Date()
     ): Promise<boolean> {
       if (!ORDER_ID.test(orderId)) return false;
       const clean = cleanTipMessage(message);
       if (!('message' in clean) || !clean.message) return false;
+      const seller = await sellerPart(selling, sellerId, 5);
       const result = await selling
         .prepare(
           `INSERT OR IGNORE INTO tip_messages
-           (order_id, site_id, message, created_at) VALUES (?1, ?2, ?3, ?4)`
+           (order_id, site_id, message, created_at${seller.column})
+           VALUES (?1, ?2, ?3, ?4${seller.value})`
         )
-        .bind(orderId, siteId, clean.message, now.toISOString())
+        .bind(orderId, siteId, clean.message, now.toISOString(), ...seller.bind)
         .run();
       return (result.meta?.changes ?? 0) > 0;
     },

@@ -130,6 +130,7 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM service_orders').run();
   await serviceOrderStore(env.DB).start({
     siteId,
+    sellerId: null,
     orderId: ORDER,
     blockId: 'b1',
     title: 'A made-up portrait',
