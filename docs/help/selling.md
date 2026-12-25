@@ -3,8 +3,9 @@
 Sell a download, a call, something you ship or your work, take tips or
 give a file away from your Levuche page.
 You're the seller: taxes, refunds and disputes are yours, and Levuche
-takes a small fee on each sale, only when you sell. Everything about
-selling is under **Selling** in your page's menu.
+takes a small fee on each sale, only when you sell. The
+[fees page](https://levuche.com/fees) shows how much, with an example.
+Everything about selling is under **Selling** in your page's menu.
 
 ## Before your page can sell
 
@@ -75,6 +76,10 @@ shows once it has been checked; the screen looks again by itself.
 The list of files holds every file uploaded for your page, so a product
 can list another product's file. Buyers of a product get only the files
 in its own releases.
+
+[Selling a download](selling-downloads.md) goes through all of it: which
+kinds of file you can upload, what buyers get and how to send out a new
+version.
 
 ### Products you ship
 
@@ -149,6 +154,25 @@ fees.
 To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
+
+### If a buyer disputes a payment
+
+A buyer can ask their bank to take a payment back. That's a dispute. The
+order is then under **Disputed** in your **Orders**, and **Home** says that
+a buyer disputed an order.
+
+1. Open the order and write to the buyer. Many disputes start because
+   someone didn't recognise the payment.
+2. Answer the dispute in your Stripe account before the date Stripe gives.
+   Stripe asks for proof of the sale, such as the order, your description
+   and your messages with the buyer. With no answer, the money goes back to
+   the buyer.
+3. If the order has something to post that you haven't sent yet, hold it
+   back until the bank has decided.
+
+A buyer of a download keeps it until the dispute is settled. The bank
+decides, not Levuche, and Stripe charges a fee for a dispute: see the
+[fees page](https://levuche.com/fees).
 
 ## Requests
 
@@ -234,6 +258,14 @@ and an AI assistant can't.
 The line at the top says whether your page can sell and whether payouts
 are on. If payouts aren't on yet, choose **Check your bank account**.
 
+Stripe pays you, and Stripe sets when. Your first payout usually takes
+longer than the ones after it. Refunds and disputes come out of the same
+balance.
+
+If your bank turns a payout down, **Home** tells you and the money goes back
+to your balance. Check the bank account, and once it's right the money goes
+out again.
+
 **Bank account** holds your payments account's details and the bank
 account your payouts go to, and **Documents** has its tax forms and
 statements to download. Only the page's owner sees those two.
@@ -245,6 +277,22 @@ contact email shows at checkout and on the order page, and a page that
 sells can't be published without it.
 
 For the taxes on your sales, see [Taxes when you sell](selling-tax.md).
+
+## Stop selling
+
+You can stop selling one product, or everything, at any time.
+
+- **One product**: open it under **Selling**, **Products**, and choose
+  **Archive**. It's no longer sold. To sell it again later, open it and
+  choose **Publish**.
+- **Everything**: archive each product that's on sale.
+
+Then take its section off your page, or pick another product in it, and
+publish, so visitors don't find something they can't buy.
+
+People who already bought keep what they bought, and their order pages keep
+working. You still answer their questions and refund requests, and orders or
+calls that are already paid still have to be sent, delivered or refunded.
 
 ## If something goes wrong
 

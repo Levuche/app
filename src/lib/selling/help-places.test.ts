@@ -53,6 +53,21 @@ test('the selling guide names no fee number and promises no payout date', () => 
     assert.doesNotMatch(body, banned);
 });
 
+test('the download guide links the fees and never gives a number (website#184)', () => {
+  const { body, blocks } = guide('selling-downloads');
+  assert.ok(JSON.stringify(blocks).includes('https://levuche.com/fees'));
+  assert.doesNotMatch(body, /\d\s?%/);
+  assert.doesNotMatch(body, /[$€£₹]\s?\d/);
+  for (const banned of [
+    /build ?base/i,
+    /stripe connect/i,
+    /platform fee/i,
+    /merchant of record/i,
+    /\bbeta\b/i,
+  ])
+    assert.doesNotMatch(body, banned);
+});
+
 test('the tax guide says what Tax at checkout does (#352)', () => {
   const { body } = guide('selling-tax');
   // The screen its Help button is on, and the choice that screen offers.
