@@ -57,20 +57,6 @@ async function fullSite(page: Page, request: APIRequestContext, look: string) {
 
 const PATHS = ['', ...Array.from({ length: 9 }, (_, n) => `/full-${n + 1}`)];
 
-/**
- * Faults of the sections themselves (#1527), so a new one still fails. Take a
- * line out with its fix in @levuche/ui.
- */
-const KNOWN = [
-  // Newsletter sign-up: one long word on its button, on the smallest screen.
-  /^off-screen .*form.*button\.rounded-site-button.* on long 320$/,
-  /^page-scroll .* on long 320$/,
-  // Membership card: one long word in its title.
-  /^text-escapes .*h2\.text-block-title.*"Members .* on long 320$/,
-  // Testimonials: initials cut an emoji in half.
-  /^text-escapes .*figcaption\.mt-auto.*span\.bg-site-button.* on odd /,
-];
-
 test('ten pages of sixty sections hold their layout on every screen', async ({
   page,
   request,
@@ -97,9 +83,7 @@ test('ten pages of sixty sections hold their layout on every screen', async ({
     ([line, on]) => `${line} on ${[...on].join(', ')}`
   );
   console.log(`LAYOUT ${report.length}\n${report.join('\n')}`);
-  expect(
-    report.filter((line) => !KNOWN.some((fault) => fault.test(line)))
-  ).toEqual([]);
+  expect(report).toEqual([]);
 });
 
 /** Times for one opening of a page, as the browser measured them. */
