@@ -506,7 +506,7 @@ export async function serveOrder({
 const PAY_FORM_BYTES = 2048;
 
 /** The order and token a Pay the rest press posts; null when it has none. */
-async function postedLink(request: Request): Promise<OrderLink | null> {
+export async function postedLink(request: Request): Promise<OrderLink | null> {
   const length = Number(request.headers.get('Content-Length') ?? 0);
   const type = request.headers.get('Content-Type') ?? '';
   if (

@@ -95,6 +95,19 @@ to now by a refund's `addon.revoked`).
    here". The host's row is read once per visit. While the database is out
    of reach, the domain's last copy in that data centre answers, as at a
    handle address.
+4. **A buyer's pages stand on levuche.page.** The order page, sign-in and
+   "Your purchases" (`/order…`, `/access…`, `/account…`) are at the page's
+   handle address, in the page's look, also when it has its own domain:
+   checkouts and free claims come back there, emails link there, and "Your
+   purchases" in the footer leads there. The same paths at the domain,
+   ready, lapsed or not yet ready, answer 302 with the same path and query
+   (`no-store`), so older links open. A press there does nothing: it gets a
+   403 page with **Open it**, since a browser stops a form that ends at
+   another address. `buyersBase` and `isBuyersPath`
+   (`sites/src/locate.ts`) say which address and which paths; any new path
+   for buyers goes there too. A creator's own page or policy at `access` or
+   `account` wins and stays with their other pages. The way back, the
+   footer's policies and a fan's link name the domain.
 
 Dev and production share the one levuche.page zone, its custom hostnames
 and its one `*/*` route, which belongs to the production Worker. So
@@ -628,7 +641,7 @@ affiliate program, their link and what they earned. The server part is
   works once. Opening it only shows Continue, so a mail scanner doesn't use
   it up; the press does.
 - **The cookie** is sealed the same way and lasts 30 days on that one page:
-  `__Host-levuche_buyer` on a subdomain or an own domain, and kept to
+  `__Host-levuche_buyer` on a page's levuche.page address, and kept to
   `/<handle>` on the dev host. It isn't a Buildbase or Levuche session, and
   a creator's session is never read. Signing out ends it, copies included.
 - **What's kept.** `buyer_access` (0091) has only keyed hashes: links used,
@@ -918,7 +931,8 @@ tool.
 
 ## The order page
 
-After paying, Buildbase sends the buyer to `<page>/order` with the order and
+After paying, Buildbase sends the buyer to `/order` on the page's
+levuche.page address (see "Own domains") with the order and
 a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
 The page reads the order fresh from Buildbase each time: what was bought,
