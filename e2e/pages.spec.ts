@@ -71,6 +71,15 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
   await expect(dialog).toContainText('kept for Levuche');
   await expectNoA11yViolations(page, 'dialog[open]');
   await pictures(page, testInfo, 'add-a-page');
+  // Its guide opens over the form, at adding a page, and keeps what's typed.
+  await dialog.locator('[data-guide-link="more-pages"]').click();
+  const help = page.locator('[data-help-panel]');
+  await expect(
+    help.getByRole('heading', { name: 'Add a page', exact: true })
+  ).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(dialog.getByLabel('Page address')).toHaveValue('buy');
   await page.keyboard.press('Escape');
 
   await option(page, 'Shop', 'Show in the menu');

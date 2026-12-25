@@ -29,6 +29,7 @@ import {
   useToast,
 } from '@/components/app-ui';
 import { CopyAddress } from '@/components/copy-address';
+import { GuideLink } from '@/components/guide-link';
 import { LinkPending } from '@/components/link-pending';
 import type { ChipTone } from '@/lib/app-ui';
 import { buttonClasses } from '@/lib/button';
@@ -562,6 +563,7 @@ function AddForm({
       ) : null}
       {failed ? <Banner tone="err" title={failed} /> : null}
       <DialogActions>
+        <GuideLink guide="more-pages" place="add-a-page" />
         <Button type="submit" look="primary" loading={busy}>
           Add page
         </Button>
@@ -630,6 +632,7 @@ function SettingsForm({
       )}
       {failed ? <Banner tone="err" title={failed} /> : null}
       <DialogActions>
+        <GuideLink guide="more-pages" place="change-a-page" />
         <Button type="submit" look="primary" loading={busy}>
           Save
         </Button>
