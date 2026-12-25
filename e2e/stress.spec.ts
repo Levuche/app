@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   type APIRequestContext,
@@ -39,6 +38,7 @@ async function fullSite(page: Page, request: APIRequestContext, look: string) {
   const kept = (await agentTool(request, session, 'upload_picture', {
     site_id: id,
     data: readFileSync('public/icon-192.png').toString('base64'),
+    request_key: 'full-site',
   })) as { picture: { address: string } };
   d1(
     `${fullSiteSql(id, kept.picture.address)}
@@ -173,9 +173,16 @@ test('the fullest page and its menu open in time on slow phones and networks', a
     );
     const sheet = visitor.getByRole('dialog', { name: 'Pages' });
     await expect(sheet).toBeVisible();
+    // The next page. The menu's links name the site's own address, which has
+    // no port here, so the page is opened by its path.
+    const link = sheet.getByRole('link').nth(3);
+    const href = (await link.getAttribute('href')) ?? '';
+    expect(new URL(href).pathname).toBe(`/${handle}/full-3`);
     const from = Date.now();
-    await sheet.getByRole('link').nth(3).click();
-    await visitor.waitForURL(`**/${handle}/full-3`);
+    await visitor.goto(`${SITES}${new URL(href).pathname}`, {
+      waitUntil: 'commit',
+      timeout: 60_000,
+    });
     await expect(visitor.locator('[data-block]').first()).toBeVisible();
     const next = Date.now() - from;
     console.log(
@@ -228,11 +235,7 @@ test('changes an agent sends at the same moment all stay', async ({
 }) => {
   const session = newCreator();
   await signInAs(page, session);
-  const { site_id: site } = await agentTool(request, session, 'create_site', {
-    name: 'Two at once',
-    handle: `two-${randomUUID().slice(0, 8)}`,
-    request_key: randomUUID(),
-  });
+  const { id: site } = await livePage(page, request, 'Two at once');
   // Sections: eight are added at once, and all eight are there.
   const before = await agentTool(request, session, 'get_page', {
     site_id: site,
@@ -260,11 +263,7 @@ test('two design changes an agent sends at the same moment both stay', async ({
 }) => {
   const session = newCreator();
   await signInAs(page, session);
-  const { site_id: site } = await agentTool(request, session, 'create_site', {
-    name: 'Two designs',
-    handle: `design-${randomUUID().slice(0, 8)}`,
-    request_key: randomUUID(),
-  });
+  const { id: site } = await livePage(page, request, 'Two designs');
   for (let n = 0; n < 5; n++) {
     const sizes = { section_gap: 20 + n, page_width: 600 + n };
     await Promise.all(

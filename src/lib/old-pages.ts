@@ -69,8 +69,11 @@ function draw(theme: Theme, sections: readonly Section[]): string {
  *
  * ui 0.32.6 tells a list to fill its section, which it already did unless
  * the section's words are centred or at the end, where it shrank to a
- * sliver, and lets words too long for their card break (ROOM).
+ * sliver, and lets words too long for their card break or go below what
+ * stands beside them (ROOM).
  */
+const SMALL_ICON =
+  'width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
 const ROOM: readonly (readonly [now: string, before: string])[] = [
   ['@container m-0 grid w-full gap-4', '@container m-0 grid gap-4'],
   ['class="@container w-full"', 'class="@container"'],
@@ -81,6 +84,19 @@ const ROOM: readonly (readonly [now: string, before: string])[] = [
     'flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere] ',
     'flex min-w-0 flex-col gap-0.5 ',
   ],
+  ['text-block-title m-0 min-w-0 font-bold', 'text-block-title m-0 font-bold'],
+  ['data-part="text" class="min-w-0">', 'data-part="text">'],
+  ['data-edit-kind="text" class="min-w-0">', 'data-edit-kind="text">'],
+  ['class="min-w-0 whitespace-pre-line"', 'class="whitespace-pre-line"'],
+  [
+    `inline-flex items-center gap-1.5 [overflow-wrap:anywhere]"><svg ${SMALL_ICON} class="flex-none">`,
+    `inline-flex items-center gap-1.5"><svg ${SMALL_ICON}>`,
+  ],
+  ['class="font-semibold [overflow-wrap:anywhere]"', 'class="font-semibold"'],
+  // A long sign-up button goes below its box.
+  ['class="flex gap-2 flex-row flex-wrap"', 'class="flex gap-2 flex-row"'],
+  ['flex-[1_1_5rem]', 'flex-1'],
+  ['max-w-full flex-none [overflow-wrap:anywhere]', 'flex-none'],
 ];
 
 const sameDrawing = (html: string) =>
