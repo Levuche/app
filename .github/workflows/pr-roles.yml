@@ -9,7 +9,8 @@ name: Roles
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize, ready_for_review]
-    branches: [dev, main]
+    # The parent branch of the first selling release: its parts get every check.
+    branches: [dev, main, feature/selling-release-1]
 
 permissions:
   contents: read
