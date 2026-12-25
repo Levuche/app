@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   type APIRequestContext,
@@ -219,4 +220,67 @@ test('every visit, link press and short link of a crowd is counted', async ({
   const said = load('visits.mjs', handle, 480, 40);
   console.log(said);
   expect(said).toContain('Every one counted');
+});
+
+test('changes an agent sends at the same moment all stay', async ({
+  page,
+  request,
+}) => {
+  const session = newCreator();
+  await signInAs(page, session);
+  const { site_id: site } = await agentTool(request, session, 'create_site', {
+    name: 'Two at once',
+    handle: `two-${randomUUID().slice(0, 8)}`,
+    request_key: randomUUID(),
+  });
+  // Sections: eight are added at once, and all eight are there.
+  const before = await agentTool(request, session, 'get_page', {
+    site_id: site,
+  });
+  await Promise.all(
+    Array.from({ length: 8 }, (_, n) =>
+      agentTool(request, session, 'add_section', {
+        site_id: site,
+        type: 'section-heading',
+        settings: { title: `At once ${n}` },
+      })
+    )
+  );
+  const after = await agentTool(request, session, 'get_page', {
+    site_id: site,
+  });
+  expect((after.sections as unknown[]).length).toBe(
+    (before.sections as unknown[]).length + 8
+  );
+});
+
+test('two design changes an agent sends at the same moment both stay', async ({
+  page,
+  request,
+}) => {
+  // Known fault (#1504): both say saved, and one is lost. Take this line out
+  // with the fix; the test then says so by itself.
+  test.fail();
+  const session = newCreator();
+  await signInAs(page, session);
+  const { site_id: site } = await agentTool(request, session, 'create_site', {
+    name: 'Two designs',
+    handle: `design-${randomUUID().slice(0, 8)}`,
+    request_key: randomUUID(),
+  });
+  for (let n = 0; n < 5; n++) {
+    const sizes = { section_gap: 20 + n, page_width: 600 + n };
+    await Promise.all(
+      Object.entries(sizes).map(([key, size]) =>
+        agentTool(request, session, 'set_design', {
+          site_id: site,
+          [key]: size,
+        })
+      )
+    );
+    const { design } = await agentTool(request, session, 'get_design', {
+      site_id: site,
+    });
+    expect((design as { sizing: object }).sizing).toMatchObject(sizes);
+  }
 });
