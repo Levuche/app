@@ -24,12 +24,14 @@
  * Wording awaiting the owner's read: the boards' agent wrote these and the
  * owner hasn't confirmed them yet (design PR #42). Use them as they are;
  * when the owner answers, change them here and drop them from this list.
- * - The five Start selling step titles (CREATOR_SELLING_WORDS.startSelling
+ * - The board's five Start selling step titles (CREATOR_SELLING_WORDS.startSelling
  *   .steps.*.title).
  * - The Needs a fix lines for selling-off, holder-missing and sell-kind
  *   (CREATOR_SELLING_WORDS.needsAFix).
  * - Payouts paused (CREATOR_SELLING_WORDS.publish.payoutsPaused).
  * - Can't check selling (CREATOR_SELLING_WORDS.publish.cantCheck).
+ * - Not on a board, added for the contact email (#1516): its Start selling
+ *   step (startSelling.steps.contact).
  * - Not on a board, added with the publish gates (#192): the fix buttons
  *   when no price can be shown (publish.buyPage, the pack's fixNoPrice), the
  *   refusals after a publish that didn't go out (publish.refused,
@@ -443,6 +445,11 @@ export const CREATOR_SELLING_WORDS = {
         title: 'Set up payments with Stripe',
         done: 'Payments set up',
         body: 'Stripe checks who you are and where to send your money. It takes about 5 to 10 minutes; you can leave and come back.',
+      },
+      contact: {
+        title: 'Add your contact email',
+        done: 'Contact email added',
+        body: 'Buyers write to it about an order or a refund. They see it at checkout and on their order page.',
       },
       policies: {
         title: 'Add your Terms, Refund and Privacy policies',

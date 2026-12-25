@@ -8,8 +8,11 @@
  *    still on the team.
  * 3. Set up payments with Stripe: the page's seller can sell (Buildbase's
  *    seller abilities), in Buildbase's embedded seller screen.
- * 4. Add your Terms, Refund and Privacy policies: linked or written.
- * 5. Add your first product: a published or unlisted item (a draft
+ * 4. Add your contact email: how buyers reach the seller, as saved in the
+ *    draft (seller-contact.ts). Publish refuses a page that sells without
+ *    it, so it's asked for here first (#1516).
+ * 5. Add your Terms, Refund and Privacy policies: linked or written.
+ * 6. Add your first product: a published or unlisted item (a draft
  *    doesn't count, and the step's body says so), made in
  *    Buildbase's embedded products screen.
  *
@@ -25,6 +28,7 @@ import {
   sellingPolicyDrafts,
 } from '../selling.ts';
 import type { WrittenPolicy } from '../legal.ts';
+import { readSellerContact } from '../seller-contact.ts';
 import { pageTermsCurrent } from './current.ts';
 import type { SellerTermsVersion } from './decisions.ts';
 import {
@@ -42,11 +46,12 @@ import {
 } from './switches.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 
-/** The five steps, in the order they're done. */
+/** The six steps, in the order they're done. */
 export const START_STEPS = [
   'buyPage',
   'sellerTerms',
   'payments',
+  'contact',
   'policies',
   'firstProduct',
 ] as const;
@@ -60,6 +65,8 @@ export interface StartFacts {
   termsAgreed: boolean;
   /** The page's seller can sell. */
   canSell: boolean;
+  /** An email buyers can write to is saved. */
+  contact: boolean;
   policies: { terms: boolean; refund: boolean; privacy: boolean };
   /** Policies with a draft waiting that doesn't count until published. */
   policyDrafts?: { terms: boolean; refund: boolean; privacy: boolean };
@@ -79,6 +86,7 @@ export function startSellingSteps(facts: StartFacts): StartSteps {
     buyPage: facts.paid,
     sellerTerms: facts.termsAgreed,
     payments: facts.canSell,
+    contact: facts.contact,
     policies:
       facts.policies.terms && facts.policies.refund && facts.policies.privacy,
     firstProduct: facts.products > 0,
@@ -195,7 +203,7 @@ export interface StartSellingLoad {
   paid: boolean;
   /** The workspace's members' user ids, to find the account holder. */
   members: ReadonlySet<string>;
-  /** The page's policy links (sites.legal), as saved. */
+  /** The page's policy links and contact (sites.legal), as saved. */
   legal: unknown;
   /** Its written policies (policyStore.list). */
   written: readonly WrittenPolicy[];
@@ -252,6 +260,7 @@ export async function loadStartSelling(
       paid: load.paid,
       termsAgreed,
       canSell,
+      contact: readSellerContact(load.legal) !== null,
       policies: skipped
         ? { terms: true, refund: true, privacy: true }
         : sellingPolicies(load.legal, load.written),
