@@ -295,6 +295,12 @@ test("an agent lists its tools and the creator's pages", async ({
     expect.arrayContaining([
       'list_sites',
       'get_page',
+      'list_pages',
+      'add_page',
+      'copy_page',
+      'update_page',
+      'remove_page',
+      'put_back_page',
       'list_sections',
       'get_section_schema',
       'get_section_catalog',

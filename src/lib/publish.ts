@@ -29,6 +29,7 @@ import { priceReminder, privacyReminder, type WrittenPolicy } from './legal.ts';
 import { saleNote } from './selling/sale-note.ts';
 import { showsOwnPrice } from './shown-prices.ts';
 import { appUrl } from './site.ts';
+import { ORDER_OF_PAGES } from './site-pages.ts';
 
 export interface NeedsFix {
   /** The block to fix, or null for the page as a whole. */
@@ -299,6 +300,34 @@ export function agentChangeLines(
           label: page.title,
           page: page.title,
           what: 'layout',
+          links: [],
+        });
+      continue;
+    }
+    if (change.action === 'reordered' && change.blockType === ORDER_OF_PAGES) {
+      lines.set('pages', {
+        blockId: null,
+        label: 'Order of pages',
+        page: '',
+        what: 'site',
+        links: [],
+      });
+      continue;
+    }
+    if (!change.blockId && change.action !== 'reordered') {
+      // The page itself (#1499), by what it comes to now.
+      const key = `page:${change.pageId}`;
+      if (change.action === 'added') added.add(change.pageId);
+      const isNew = added.has(change.pageId);
+      // Added then removed, or removed then put back, comes to nothing.
+      if (page && change.action === 'removed') continue;
+      if (!page && isNew) lines.delete(key);
+      else
+        lines.set(key, {
+          blockId: null,
+          label: page ? `${page.title} page` : 'A page',
+          page: '',
+          what: isNew ? 'added' : page ? 'changed' : 'removed',
           links: [],
         });
       continue;
