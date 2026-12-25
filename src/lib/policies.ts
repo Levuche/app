@@ -195,6 +195,34 @@ export const RESERVED_POLICY_SLUGS: ReadonlySet<string> = new Set([
   'robots',
   'sitemap',
   'static',
+  // Kept for Levuche's own pages for buyers and sellers. A policy or page
+  // already at one of these keeps it.
+  'accounts',
+  'cancel',
+  'claim',
+  'closed',
+  'downloads',
+  'earnings',
+  'files',
+  'inbox',
+  'invoice',
+  'invoices',
+  'logout',
+  'messages',
+  'orders',
+  'payment',
+  'payments',
+  'payouts',
+  'purchases',
+  'receipt',
+  'receipts',
+  'request',
+  'requests',
+  'sign-in',
+  'sign-out',
+  'signin',
+  'signout',
+  'stop-emails',
 ]);
 
 /**
@@ -242,18 +270,20 @@ export function freeSlug(base: string, taken: ReadonlySet<string>): string {
 /**
  * What's wrong with `slug` as a policy's address, or null when it's fine:
  * small letters, digits and dashes, not one Levuche keeps, and not one of
- * the page's own addresses or another policy's (`taken`).
+ * the page's own addresses or another policy's (`taken`). One the policy
+ * has already (`own`) stays its own, kept by Levuche since or not.
  */
 export function slugError(
   slug: string,
-  taken: ReadonlySet<string> = new Set()
+  taken: ReadonlySet<string> = new Set(),
+  own: ReadonlySet<string> = new Set()
 ): string | null {
   if (!slug) return 'Give this policy an address, such as privacy.';
   if (slug.length > MAX_POLICY_SLUG)
     return `Use an address of up to ${MAX_POLICY_SLUG} characters.`;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug))
     return 'Use only small letters, numbers and dashes, such as shipping-and-returns.';
-  if (RESERVED_POLICY_SLUGS.has(slug))
+  if (RESERVED_POLICY_SLUGS.has(slug) && !own.has(slug))
     return `${slug} is kept for Levuche. Try another address.`;
   if (taken.has(slug)) return 'Another policy or page has this address.';
   return null;
@@ -279,7 +309,8 @@ const text = (value: unknown) =>
  */
 export function checkPolicyFields(
   form: Partial<Record<string, unknown>>,
-  taken: ReadonlySet<string> = new Set()
+  taken: ReadonlySet<string> = new Set(),
+  own: ReadonlySet<string> = new Set()
 ):
   | { fields: PolicyFields; errors?: undefined }
   | { fields?: undefined; errors: PolicyFieldErrors } {
@@ -295,7 +326,7 @@ export function checkPolicyFields(
     errors.title = `Use a title of up to ${MAX_POLICY_TITLE} characters.`;
   if (fields.description.length > MAX_POLICY_DESCRIPTION)
     errors.description = `Use a description of up to ${MAX_POLICY_DESCRIPTION} characters.`;
-  const slug = slugError(fields.slug, taken);
+  const slug = slugError(fields.slug, taken, own);
   if (slug) errors.slug = slug;
   if (fields.body.length > MAX_POLICY_TEXT)
     errors.body = `This is too long. Use up to ${MAX_POLICY_TEXT.toLocaleString('en')} characters.`;

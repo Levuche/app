@@ -3,10 +3,10 @@
 // ops/access.ts) both ask Buildbase for the person's `{ role, isOwner,
 // permissions }` once per request and check it here, so a screen, a server
 // function and an agent tool can't disagree. Check an action or a
-// permission, never a role name: the one rule that names a role is that
-// Buildbase locks every permission on for admins (`holds`). Plain
-// TypeScript with no imports, so node's test runner and the Worker both
-// load it.
+// permission, never a role name: the only two rules that name a role are in
+// `holds`: Buildbase locks every permission on for admins, and sales and
+// money are for the owner and admins. Plain TypeScript with no imports, so
+// node's test runner and the Worker both load it.
 
 /** Change the draft: sections, design, brand, policies, short links… */
 export const SITE_EDIT = 'app:site:edit';
@@ -133,14 +133,24 @@ export function ownerMembership(
   return maker && maker === userId ? { role: ROLE.admin, isOwner: true } : null;
 }
 
+/** Orders, buyers and money: for the owner and admins (#431, #438). */
+const OWNER_AND_ADMINS: ReadonlySet<string> = new Set([
+  SELLING_VIEW,
+  SELLING_MANAGE,
+]);
+
 /**
  * Whether the person holds a permission as Buildbase resolves it. Admins
  * hold every one: Buildbase locks admin on in the matrix, and a workspace
- * can't take one away from them.
+ * can't take one away from them. Sales and money are for the owner and
+ * admins; here, so a screen, a server action, a route and an agent tool
+ * all ask the one rule.
  */
 export function holds(me: Membership, permission: string) {
   if (!me.role) return false;
-  return me.role === ROLE.admin || (me.permissions ?? []).includes(permission);
+  if (me.role === ROLE.admin) return true;
+  if (OWNER_AND_ADMINS.has(permission) && me.isOwner !== true) return false;
+  return (me.permissions ?? []).includes(permission);
 }
 
 /** Whether the person meets a need: a permission, the owner or the team. */
