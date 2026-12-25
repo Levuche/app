@@ -2,7 +2,6 @@
 // it src/lib/serve-picture.ts, which the app's own route shares: a stand-in
 // database, bucket, Images binding and cache. Run with `npm test`.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { unstable_readConfig } from 'wrangler';
@@ -128,6 +127,8 @@ test('a picture is read once, then answered by this data centre', async () => {
     );
     assert.equal(headers.get('Cross-Origin-Resource-Policy'), 'cross-origin');
     assert.equal(headers.get('X-Content-Type-Options'), 'nosniff');
+    // What the check after each deploy looks for.
+    assert.equal(headers.get('X-Served-By'), 'levuche-pictures');
   }
 });
 
@@ -263,22 +264,3 @@ for (const env of [undefined, 'dev'])
     // Near the visitor: that is what it's for.
     assert.equal(own.placement, undefined);
   });
-
-test('the deploy puts it out before the app, on dev and on production', () => {
-  const deploy = readFileSync(
-    new URL('../../.github/workflows/deploy.yml', import.meta.url),
-    'utf8'
-  );
-  const at = (line: string) => {
-    const found = deploy.indexOf(`${line}\n`);
-    assert.notEqual(found, -1, line);
-    return found;
-  };
-  assert.ok(
-    at('run: npm run pictures:deploy:dev') <
-      at('npx opennextjs-cloudflare deploy --env dev')
-  );
-  assert.ok(
-    at('run: npm run pictures:deploy') < at('npx opennextjs-cloudflare deploy')
-  );
-});

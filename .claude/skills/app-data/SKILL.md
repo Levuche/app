@@ -339,18 +339,19 @@ Browser shrinks to WebP (640 px avatar, 2000 otherwise) →
 or without a Content-Length, as the font upload does: never
 `request.arrayBuffer()` on a body a visitor sends) → server re-reads,
 ≤4096 px a side, strips Exif/XMP/IPTC → `files/<id>` + `files` row →
-served at `/files/<id>` by `servePicture` (`src/lib/serve-picture.ts`): on
-the real hosts from the pictures Worker (`pictures/`, a route on
-`<app>/files/*`, so near the visitor wherever the app runs; docs/DEPLOY.md
-"Pictures near the visitor"), and in local runs and previews from the app's
-own route. Change the shared function, never one of the two (immutable, `CSP: sandbox`; each data centre keeps a
+served at `/files/<id>` (immutable, `CSP: sandbox`; each data centre keeps a
 copy in the Cache API for a day, keyed by the address without its query, and
 `X-Edge-Cache: HIT|MISS` says which answered, since Worker responses have no
 `cf-cache-status`; `?w=400|800` is a smaller AVIF/WebP copy from the
 `IMAGES` binding, kept per width and Accept class, only widths ≤85% of the
 picture's own (`src/lib/picture-sizes.ts`; any other `?w` is the original;
 a copy Images won't make, such as past the free plan's 5,000 a month, sends
-the original with `X-Picture-Copy: original`, never cached for a year). A picture copied from a
+the original with `X-Picture-Copy: original`, never cached for a year).
+On the real hosts the pictures Worker (`pictures/`, a route on
+`<app>/files/*`) answers that address, near the visitor wherever the app
+runs (docs/DEPLOY.md, "Pictures near the visitor"); in local runs and
+previews the app's own route does. Both call `servePicture`
+(`src/lib/serve-picture.ts`), so change that and never one of the two. A picture copied from a
 linked page for a link card (#5), or YouTube's cover for a video section
 with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same

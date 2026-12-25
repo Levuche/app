@@ -235,9 +235,10 @@ jobs:
       # The pictures Worker: app-dev.levuche.com/files/*, so creators'
       # uploaded pictures come from near the visitor and not from where the
       # app runs (docs/DEPLOY.md, "Pictures near the visitor"). Before
-      # the app, so the app never goes out ahead of it.
+      # the app, so the app never goes out ahead of it. A branch put on
+      # the dev app may be older than this Worker and have no such script.
       - name: Deploy the pictures Worker (dev)
-        run: npm run pictures:deploy:dev
+        run: npm run --if-present pictures:deploy:dev
 
       # Between the build and the deploy, the browser source maps go to New
       # Relic and are deleted, so none is served (#165). Without the secret

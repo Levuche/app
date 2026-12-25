@@ -28,6 +28,12 @@ const APP_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
 };
 
+/**
+ * Says this Worker answered and not the app, for the check after each
+ * deploy (e2e/deployed/app.spec.ts).
+ */
+const SERVED_BY = 'levuche-pictures';
+
 const plain = (
   text: string,
   status: number,
@@ -84,6 +90,7 @@ const worker = {
     );
     for (const [name, value] of Object.entries(APP_HEADERS))
       response.headers.set(name, value);
+    response.headers.set('X-Served-By', SERVED_BY);
     return response;
   },
 };
