@@ -58,6 +58,9 @@
 //   one of the workspace's own items as its seller reads it, its benefits in
 //   full (a file's seriesId, a link's url, a message's text), for the
 //   publish checks' product-empty (#357). Another workspace's is 404.
+// - PUT on the same address (workspaces.items.update): the item's content,
+//   whole, as Buildbase saves it: a benefit left out is gone (#1597).
+// - POST its /publish: a draft goes out, published from now (#1597).
 // - GET /api/v1/public/workspaces/:id/releases (workspaces.releases.list):
 //   the releases of the workspace's file series, by `seriesId` and
 //   `status`. A file item has one release, published unless its content is
@@ -131,6 +134,7 @@
 //   stock? }], questions? }: one variant for each package (deposit in basis
 //   points), its own `delivery_days` and questions, as Buildbase's item
 //   carries them, with content manual. Sent again, it replaces them.
+//   draft true makes it a draft, never published (#1597).
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
@@ -270,6 +274,31 @@ export const SHIPPED_ITEM_TYPE = {
     checkoutMode: 'buy',
     shipping: { countries: MADE_UP_SHIPS_TO },
     afterRefund: 'keep',
+  },
+};
+
+/** The item type of a download (#779), as the owner sets it up in Buildbase. */
+export const DOWNLOAD_ITEM_TYPE = {
+  key: 'download',
+  name: 'Download',
+  description: '',
+  version: 1,
+  definition: {
+    key: 'download',
+    name: 'Download',
+    sellers: ['user', 'workspace'],
+    pricing: { modes: ['fixed', 'pwyw'], currencies: ['usd'] },
+    maxVariants: 1,
+    stock: { modes: ['none'], perBuyerLimit: false },
+    benefits: ['file', 'link', 'message'],
+    fields: [],
+    variantFields: [],
+    questions: [],
+    sellerQuestions: false,
+    questionsPer: 'order',
+    review: 'none',
+    checkoutMode: 'buy',
+    afterRefund: 'revoke',
   },
 };
 
@@ -598,6 +627,43 @@ export function createSelling({
     return [];
   }
 
+  /** An item as its seller reads it: without the buyer-only `restricted`. */
+  function ownItemView(entry) {
+    const item = { ...entry.item };
+    delete item.restricted;
+    return {
+      ...item,
+      status: entry.state === 'removed' ? 'archived' : item.status,
+      benefits: entry.saved ?? sellerBenefits(item._id, entry.content),
+      problems: [],
+      createdAt: item.publishedAt ?? item.updatedAt,
+    };
+  }
+
+  /**
+   * Saves an item's content whole, as Buildbase does: a benefit the save
+   * leaves out is gone (#1597). What Buildbase alone sets stays as it was.
+   */
+  function saveItem(entry, given) {
+    const { item } = entry;
+    entry.saved = given.benefits ?? [];
+    entry.item = {
+      ...given,
+      _id: item._id,
+      typeKey: item.typeKey,
+      typeVersion: item.typeVersion,
+      seller: item.seller,
+      status: item.status,
+      publishedAt: item.publishedAt,
+      restricted: item.restricted,
+      // Buyers see each benefit's kind and title only.
+      benefits: entry.saved.map(({ id, kind, title }) =>
+        title ? { id, kind, title } : { id, kind }
+      ),
+      updatedAt: iso(),
+    };
+  }
+
   /** The release a file item's series holds (ReleaseView). */
   function releaseOf(entry) {
     const id = entry.item._id;
@@ -776,10 +842,15 @@ export function createSelling({
     if (given.service && given.content === undefined) given.content = 'manual';
     if (given.content !== undefined) {
       entry.content = given.content;
+      delete entry.saved;
       // Buyers see each benefit's kind and title only.
       item.benefits = sellerBenefits(item._id, given.content).map(
         ({ id, kind, title }) => (title ? { id, kind, title } : { id, kind })
       );
+    }
+    if (given.draft) {
+      item.status = 'draft';
+      item.publishedAt = null;
     }
     if (given.stock !== undefined) variant.stock.available = given.stock;
     if (given.perBuyerLimit === null) delete variant.stock.perBuyerLimit;
@@ -1853,7 +1924,7 @@ export function createSelling({
     const [, ownWorkspace, ownItem] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)$/) ??
       [];
-    if (ownWorkspace && method === 'GET') {
+    if (ownWorkspace && (method === 'GET' || method === 'PUT')) {
       reads.push({ at: iso(), kind: 'contents', workspaceId: ownWorkspace });
       const refused = member?.(ownWorkspace);
       if (refused) return refused;
@@ -1861,19 +1932,23 @@ export function createSelling({
       const entry = items.get(ownItem);
       if (!entry || entry.workspaceId !== ownWorkspace)
         return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
-      // A seller reads its own item without the buyer-only `restricted`.
-      const item = { ...entry.item };
-      delete item.restricted;
-      return {
-        status: 200,
-        body: {
-          ...item,
-          status: entry.state === 'removed' ? 'archived' : item.status,
-          benefits: sellerBenefits(item._id, entry.content),
-          problems: [],
-          createdAt: item.publishedAt ?? item.updatedAt,
-        },
-      };
+      if (method === 'PUT') saveItem(entry, await read());
+      return { status: 200, body: ownItemView(entry) };
+    }
+
+    const [, publishWorkspace, publishItem] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)\/publish$/
+      ) ?? [];
+    if (publishWorkspace && method === 'POST') {
+      const refused = member?.(publishWorkspace);
+      if (refused) return refused;
+      const entry = items.get(publishItem);
+      if (!entry || entry.workspaceId !== publishWorkspace)
+        return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+      entry.item.status = 'published';
+      entry.item.publishedAt = iso();
+      return { status: 200, body: ownItemView(entry) };
     }
 
     const [, releasesWorkspace] =

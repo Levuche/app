@@ -1153,6 +1153,10 @@ export const CREATOR_SELLING_WORDS = {
       filesLead:
         'Upload the files, then publish them in a release. The list holds every file uploaded for your page. Buyers of this product get only the files in its releases, on their order page.',
       filesAfterSave: 'Save the product first, then add its files here.',
+      /** The product was saved, but its files couldn't be kept (#1597). */
+      filesLost: 'Saved, but its files came off',
+      filesLostFix:
+        'Press Add files to this download to put them back. What you uploaded is still there.',
       aside: 'Where it shows and its files',
       /** A shipped product's side of the sheet (#349). */
       shipping: 'Shipping',
