@@ -1,0 +1,79 @@
+name: Run a data script
+
+# The one way a script touches a remote database (docs/DATABASE.md, Scripts
+# on a database): copies, fills and counts. Only the scripts listed below,
+# dev from the dev branch and production from main, and a dry run unless the
+# options say --write. The log is public: a script prints only done or failed
+# and the name of its report (scripts/data-script.mjs). Counts and lists are
+# in that report, in the private bucket under scripts/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Which script
+        required: true
+        type: choice
+        # A new script adds its name here, in its own pull request.
+        options:
+          - row-counts
+      target:
+        description: Which database (production runs from main only)
+        required: true
+        type: choice
+        options: [dev, production]
+      options:
+        description: Such as --dry-run or --write
+        required: false
+        default: '--dry-run'
+
+permissions:
+  contents: read
+
+# One at a time on each database; the others wait, all of them.
+concurrency:
+  group: data-script-${{ inputs.target }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  run:
+    name: ${{ inputs.script }} on ${{ inputs.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.target == 'production' && 'production' || 'development' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          REPORT_BUCKET: ${{ vars.BACKUP_BUCKET }}
+          # A key that only reads, where it's saved; until then the
+          # environment's own.
+          BUILDBASE_SCRIPTS_TOKEN: ${{ secrets.BUILDBASE_SCRIPTS_TOKEN || secrets.BUILDBASE_API_TOKEN }}
+          SCRIPT: ${{ inputs.script }}
+          TARGET: ${{ inputs.target }}
+          OPTIONS: ${{ inputs.options }}
+        run: |
+          if [ "$TARGET" = production ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Production runs from main only."
+            exit 1
+          fi
+          # Words only, so nothing typed here can become a command.
+          if ! [[ "$OPTIONS" =~ ^[a-zA-Z0-9=:._\ -]*$ ]]; then
+            echo "::error::Only words and dashes."
+            exit 1
+          fi
+          read -ra words <<< "$OPTIONS"
+          node "scripts/$SCRIPT.mjs" "$TARGET" "${words[@]}"

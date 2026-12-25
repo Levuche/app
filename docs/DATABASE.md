@@ -367,6 +367,44 @@ migration:
 npx wrangler d1 migrations apply DB --local
 ```
 
+## Scripts on a database
+
+A script that copies, fills or counts rows runs only from the workflow
+**Run a data script** (`.github/workflows/data-script.yml`: Actions > Run a
+data script > Run workflow), so nobody needs a key on their own computer and
+every run is written down. Choose the script and the database. Dev runs from
+the `dev` branch, production from `main` only, and the owner presses that
+one. Two runs on one database wait for each other.
+
+- **It's a dry run unless the options say `--write`.** Run it once without,
+  read the report, then run it again with it.
+- **The log is public**, so it says only done or failed, which step, and the
+  name of the report. Counts, ids and lists are in the report, at
+  `scripts/<production|dev>/<time>-<script>.json` in the private bucket
+  that `BACKUP_BUCKET` names. Open it with
+  `npx wrangler r2 object get <bucket>/<name> --remote --pipe`.
+- **Options are words and dashes only**, and a script refuses one it
+  doesn't have.
+
+| Script       | What it does                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `row-counts` | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables |
+
+**A new script** goes on the list in its own pull request:
+
+1. `scripts/<name>.mjs` calls `dataScript('<name>', work)` from
+   `scripts/data-script.mjs`, which reads the database, the options and
+   `--write`, keeps the log quiet and saves the report that `work` returns.
+2. It writes only when `write` is true, and can run twice with the same end.
+   It keeps the ids it changed in its report, so a change can be undone.
+3. Its name goes in the workflow's list and in the table above. It tests
+   with no option, with `--write` and a second time, like
+   `src/test/data-script.test.ts`.
+
+A script that asks Buildbase uses `BUILDBASE_SCRIPTS_TOKEN`, a key that only
+reads. Until that is saved in the `development` and `production`
+environments, the workflow gives it the environment's `BUILDBASE_API_TOKEN`.
+
 ## Backups and restoring
 
 D1 keeps every change for 30 days on the Workers Paid plan, 7 on Free
