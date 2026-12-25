@@ -3156,7 +3156,7 @@ or page address.
   nor `getUser()`. Don't move it under `(app)`: that layout asks for a
   session.
 - **Guides are `docs/help/*.md`**, imported as text at build time
-  (`turbopack.rules['*.md'] = { type: 'text' }` in `next.config.ts`, types
+  (`'*.md'` under both `webpack` and `turbopack` in `next.config.ts`, types
   in `src/markdown.d.ts`). Nothing reads the disk at run time (the Worker
   has none). A new guide is listed by hand in `src/lib/help-guides.ts`
   (`SOURCES`, in list order); `src/lib/help.test.ts` fails while a file is
