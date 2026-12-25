@@ -58,6 +58,8 @@ const LIVE_LINKS: Readonly<Record<LiveType, string>> = {
     'That isn’t an npm package. Paste its link, such as https://www.npmjs.com/package/name.',
   'contribution-graph':
     'That isn’t a GitHub profile. Paste its link, such as https://github.com/name.',
+  'live-status':
+    'Whether you’re live comes from a Twitch channel. Paste its link, such as https://www.twitch.tv/name.',
 };
 
 /** The host of a link, lower case and without "www.", or null. */

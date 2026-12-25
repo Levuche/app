@@ -66,6 +66,8 @@ const LIVE_BEFORE: Readonly<Record<LiveType, string>> = {
     'Reads it now. Once published, your page keeps its version and downloads up to date by itself.',
   'contribution-graph':
     'Reads them now. Once published, your page keeps your days and streaks up to date by itself.',
+  'live-status':
+    'Asks Twitch now. Once published, your page checks by itself about every 15 minutes.',
 };
 
 /**

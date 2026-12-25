@@ -2,7 +2,8 @@
  * The sections that show something the app reads from another site (#253):
  * a YouTube channel's newest videos, a blog's newest posts, a podcast's
  * newest episodes, a GitHub repository or a profile's best-known ones, a
- * person's year of contributions there, and an npm package. The server reads them (live-read.ts) and keeps what it
+ * person's year of contributions there, an npm package, and whether a Twitch
+ * channel is live. The server reads them (live-read.ts) and keeps what it
  * read on the section, as `data` and `updatedAt` (blocks.ts LIVE_SETTINGS),
  * so a visitor's browser never asks those sites for it.
  *
@@ -20,6 +21,7 @@ import {
   channelOf,
   type ContributionData,
   isSafeHref,
+  type LiveStatusData,
   type PackageData,
   type PodcastEpisode,
   type PostItem,
@@ -58,6 +60,8 @@ export interface LiveShown {
   'repo-list': RepoData[];
   'package-stats': PackageData;
   'contribution-graph': ContributionData;
+  /** Without the viewers: a number from minutes ago would mislead. */
+  'live-status': Pick<LiveStatusData, 'live' | 'channel' | 'url' | 'title'>;
 }
 export type LiveType = keyof LiveShown;
 
@@ -149,6 +153,16 @@ export const LIVE_SECTIONS: Readonly<Record<LiveType, LiveSection>> = {
     button: 'Read from GitHub',
     fix: 'Choose Read from GitHub, so the section has something to show.',
   },
+  'live-status': {
+    setting: 'channel',
+    kind: 'channel',
+    // Every run: a little under the 15 minutes between two (worker.ts).
+    hours: 0.2,
+    missing: 'Whether you’re live, from Twitch',
+    site: 'Twitch',
+    button: 'Check Twitch now',
+    fix: 'Choose Check Twitch now, so the section has something to show.',
+  },
 };
 
 export const LIVE_TYPES = Object.keys(LIVE_SECTIONS) as LiveType[];
@@ -164,11 +178,13 @@ export const liveLink = (type: LiveType, props: Record<string, unknown>) => {
 
 /**
  * The source a section's link names, in one spelling, or null when the app
- * can't read it: a link that isn't one, or a Twitch channel, whose videos
- * only a key from Twitch can list.
+ * can't read it: a link that isn't one, a Twitch channel's videos, or
+ * whether a YouTube channel is live, which only Google's key tells.
  */
 export function liveSource(type: LiveType, link: string): string | null {
   if (type === 'latest-videos' && channelOf(link)?.service !== 'youtube')
+    return null;
+  if (type === 'live-status' && channelOf(link)?.service !== 'twitch')
     return null;
   return sourceId(LIVE_SECTIONS[type].kind, link);
 }
@@ -374,6 +390,38 @@ export function contributionYear(value: unknown): ContributionData | null {
   };
 }
 
+/** A Twitch channel's own page. */
+const TWITCH_PAGE = /^https:\/\/www\.twitch\.tv\/[a-z0-9_]{1,25}$/;
+
+function liveStatus(value: unknown): LiveShown['live-status'] | null {
+  if (!isRecord(value) || typeof value.live !== 'boolean') return null;
+  const channel = words(value.channel, 50);
+  if (!channel || typeof value.url !== 'string' || !TWITCH_PAGE.test(value.url))
+    return null;
+  return tidy({
+    live: value.live,
+    channel,
+    url: value.url,
+    title: value.live ? words(value.title, MAX_ITEM_TITLE) : undefined,
+  });
+}
+
+/** A channel that has stopped, or that nobody has checked for a while. */
+export const offline = ({
+  channel,
+  url,
+}: LiveShown['live-status']): LiveShown['live-status'] => ({
+  live: false,
+  channel,
+  url,
+});
+
+/**
+ * How long "live" is believed without another look. A page that says so
+ * hours after the stream ended is worse than one that misses its start.
+ */
+export const LIVE_FOR_MS = 45 * 60_000;
+
 /** What a section of `type` shows, checked part by part; null when nothing. */
 export function liveShown<T extends LiveType>(
   type: T,
@@ -400,6 +448,8 @@ export function liveShown<T extends LiveType>(
         return packageStats(value);
       case 'contribution-graph':
         return isRecord(value) ? contributionYear(value.weeks) : null;
+      case 'live-status':
+        return liveStatus(value);
     }
   };
   return read() as LiveShown[T] | null;
@@ -439,14 +489,21 @@ export function fitted<T extends LiveType>(data: LiveData<T>): LiveData<T> {
  */
 export function liveSectionShown(
   type: LiveType,
-  props: Record<string, unknown>
+  props: Record<string, unknown>,
+  now = Date.now()
 ): { data: LiveShown[LiveType]; updatedAt: string } | null {
   const source = liveSource(type, liveLink(type, props));
   const data = liveData(type, props.data);
   const updatedAt = readAt(props.updatedAt);
-  return source && data && updatedAt && data.of === source
-    ? { data: data.shown, updatedAt }
-    : null;
+  if (!source || !data || !updatedAt || data.of !== source) return null;
+  const old = now - Date.parse(updatedAt) > LIVE_FOR_MS;
+  return {
+    data:
+      type === 'live-status' && old
+        ? offline(data.shown as LiveShown['live-status'])
+        : data.shown,
+    updatedAt,
+  };
 }
 
 /** English dates as "12 Nov 2026", which reads one way everywhere. */

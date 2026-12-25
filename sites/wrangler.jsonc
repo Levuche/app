@@ -86,7 +86,8 @@
   // Every five minutes, emails to buyers (#279, BUYER_EMAIL_CRON): does
   // nothing until BUYER_EMAILS is "on" (docs/DEPLOY.md).
   // Every 15 minutes, live sections that are due (#253, LIVE_CRON). Its
-  // GitHub ones want the secret GITHUB_TOKEN (docs/DEPLOY.md).
+  // GitHub ones want the secret GITHUB_TOKEN, and its Twitch ones
+  // TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET (docs/DEPLOY.md).
   "triggers": {
     "crons": ["0 3 * * *", "30 3 * * *", "*/5 * * * *", "*/15 * * * *"],
   },

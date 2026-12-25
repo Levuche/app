@@ -42,6 +42,7 @@ export const SectionPicker = memo(function SectionPicker({
   selling = false,
   packs = [],
   packsHref,
+  without,
 }: {
   onPick: (type: EditorBlockType | SellingBlockType) => void;
   selling?: boolean;
@@ -49,6 +50,8 @@ export const SectionPicker = memo(function SectionPicker({
   packs?: readonly PackShown[];
   /** Settings > Section packs, where a pack is bought. */
   packsHref?: string;
+  /** Sections Levuche has no key for yet (withoutKey). */
+  without?: readonly string[];
 }) {
   // A pack as Buildbase gave it, or its name alone while that isn't known.
   const packOf = (pack: PaidPack): PackShown =>
@@ -65,7 +68,11 @@ export const SectionPicker = memo(function SectionPicker({
   const [locked, setLocked] = useState<SectionChoice | null>(null);
   const lastLocked = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const options = { selling, packs: packsOnShow(packs).map((one) => one.pack) };
+  const options = {
+    selling,
+    packs: packsOnShow(packs).map((one) => one.pack),
+    without,
+  };
   const found = findSections(query, group ?? undefined, options);
   const searching = query.trim() !== '';
   const groups = shownGroups(options);

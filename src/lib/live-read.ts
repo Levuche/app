@@ -1,10 +1,12 @@
 /*
  * Reading what a live section shows from its own site (#253), on the
  * server: a YouTube channel's feed, a blog's or a podcast's, GitHub's
- * public API and npm's. Only a year of contributions needs a key, GitHub's
- * (GITHUB_TOKEN), which also allows many more reads of the rest. Pictures are copied into the site's
- * own pictures, so a live page loads none from anywhere else; only an
- * episode's audio plays from its own host, once a visitor presses play.
+ * public API and npm's, and Twitch's. A year of contributions needs a key,
+ * GitHub's (GITHUB_TOKEN), which also allows many more reads of the rest,
+ * and whether a channel is live needs Twitch's (twitch.ts). Pictures are
+ * copied into the site's own pictures, so a live page loads none from
+ * anywhere else; only an episode's audio plays from its own host, once a
+ * visitor presses play.
  *
  * `readLive` is used by the editor ("Get the newest videos" and the like,
  * section-read.ts) and by the live page's refresh (live-refresh.ts).
@@ -37,13 +39,23 @@ import {
   type KeptEpisode,
   type KeptPost,
   type KeptVideo,
+  LIVE_SECTIONS,
   type LiveData,
+  type LiveShown,
   liveShown,
   liveSource,
   type LiveType,
+  MAX_ITEM_TITLE,
   MAX_ITEMS,
   MAX_WEEKS,
 } from './live-sections.ts';
+import {
+  channelName,
+  streamsOf,
+  type TwitchKey,
+  type TwitchMiss,
+  type TwitchStream,
+} from './twitch.ts';
 
 /** Why a section's source couldn't be read. */
 export type LiveMiss =
@@ -68,11 +80,11 @@ export function missMessage(type: LiveType, miss: LiveMiss): string {
   if (miss === 'limit')
     return type === 'package-stats'
       ? `npm is limiting how often it answers just now. ${later}`
-      : serviceOf(type) === 'github'
-        ? 'GitHub is limiting how often it answers just now. Try again later.'
+      : serviceOf(type) === 'github' || type === 'live-status'
+        ? `${LIVE_SECTIONS[type].site} is limiting how often it answers just now. Try again later.`
         : `That site is limiting how often it answers just now. ${later}`;
   if (miss === 'no-key')
-    return 'Levuche can’t read that from GitHub just now. Try again later.';
+    return `Levuche can’t read that from ${LIVE_SECTIONS[type].site} just now. Try again later.`;
   switch (type) {
     case 'latest-videos':
       return miss === 'wrong-link'
@@ -128,6 +140,12 @@ export function missMessage(type: LiveType, miss: LiveMiss): string {
         : miss === 'not-found'
           ? 'GitHub has no person by that name. An organisation has no contributions of its own, so use a person’s link.'
           : `GitHub didn’t answer with those contributions. ${later}`;
+    case 'live-status':
+      return miss === 'wrong-link'
+        ? 'Use a Twitch channel’s link, such as https://www.twitch.tv/name.'
+        : miss === 'not-found'
+          ? 'Twitch has no channel at that link. Check it.'
+          : `Twitch didn’t answer. ${later}`;
   }
 }
 
@@ -171,6 +189,10 @@ interface Reading {
   fetch?: FetchOptions['fetch'];
   /** GitHub's key (GITHUB_TOKEN), when the Worker has one. */
   token?: string;
+  /** Twitch's, when the Worker has one. */
+  twitch?: TwitchKey;
+  /** Who is live, when a run has asked for all its channels at once. */
+  streams?: Map<string, TwitchStream> | TwitchMiss;
   /** Told when the site says we've used up our reads for now. */
   onLimit?: () => void;
 }
@@ -452,6 +474,44 @@ async function contributionsOf(login: string, how: Reading) {
   );
 }
 
+/** Whether a Twitch channel is live now, and with what. */
+async function statusOf(
+  login: string,
+  how: Reading,
+  before: LiveData | null
+): Promise<LiveShown['live-status'] | LiveMiss> {
+  if (!how.twitch) {
+    console.warn('Twitch not read: without TWITCH_CLIENT_ID and _SECRET');
+    return 'no-key';
+  }
+  const asking = { key: how.twitch, fetch: how.fetch, timeoutMs: READ_MS };
+  const missed = (miss: TwitchMiss) => {
+    if (miss === 'limit') how.onLimit?.();
+    return miss;
+  };
+  const streams = how.streams ?? (await streamsOf([login], asking));
+  if (typeof streams === 'string') return missed(streams);
+  const stream = streams.get(login);
+  let channel =
+    stream?.channel ??
+    (before?.shown as LiveShown['live-status'] | undefined)?.channel;
+  // Twitch says nothing of a channel that isn't on, or isn't there.
+  if (!channel) {
+    const named = await channelName(login, asking);
+    if (typeof named === 'string') return missed(named);
+    if (!named.name) return 'not-found';
+    channel = named.name;
+  }
+  return (
+    liveShown('live-status', {
+      live: Boolean(stream),
+      channel,
+      url: `https://www.twitch.tv/${login}`,
+      title: stream ? plainText(stream.title, MAX_ITEM_TITLE) : undefined,
+    }) ?? 'unread'
+  );
+}
+
 const DAY = 86_400_000;
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
@@ -633,18 +693,22 @@ export async function readLive(
     previous = null,
     now = Date.now(),
     token,
+    twitch,
+    streams,
     onLimit,
     ...pictures
-  }: Pictures & {
-    previous?: LiveData | null;
-    now?: number;
-    token?: string;
-    onLimit?: () => void;
-  }
+  }: Pictures &
+    Omit<Reading, 'fetch'> & { previous?: LiveData | null; now?: number }
 ): Promise<LiveData | LiveMiss> {
   const of = liveSource(type, link);
   if (!of) return 'wrong-link';
-  const how: Reading = { fetch: pictures.fetch, token, onLimit };
+  const how: Reading = {
+    fetch: pictures.fetch,
+    token,
+    twitch,
+    streams,
+    onLimit,
+  };
   const before = previous?.of === of ? previous : null;
   switch (type) {
     case 'repo-card': {
@@ -659,6 +723,11 @@ export async function readLive(
     }
     case 'contribution-graph': {
       const shown = await contributionsOf(of, how);
+      return typeof shown === 'string' ? shown : { of, shown };
+    }
+    case 'live-status': {
+      const login = of.slice('twitch:'.length);
+      const shown = await statusOf(login, how, before);
       return typeof shown === 'string' ? shown : { of, shown };
     }
     case 'package-stats': {

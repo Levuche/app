@@ -267,10 +267,10 @@ test('a section pack: only an admin, a pack the page hasn’t, and fail closed',
     { site_id: OWN, pack: 'media', request_key: 'pack-media' },
     'nothing_to_change'
   );
-  // Feeds has no offer on sale here.
+  // So is every section in Feeds, with no offer here either.
   await packFails(
     { site_id: OWN, pack: 'feeds', request_key: 'pack-feeds' },
-    'not_now'
+    'nothing_to_change'
   );
   await packFails(
     { site_id: OWN, pack: 'core', request_key: 'pack-core' },

@@ -63,6 +63,13 @@ const SECTIONS = [
     button: 'Read from GitHub',
     shows: '364 contributions',
   },
+  {
+    type: 'live-status',
+    setting: 'channel',
+    link: 'https://www.twitch.tv/e2e_riya',
+    button: 'Check Twitch now',
+    shows: 'Glazing the big plates',
+  },
 ] as const;
 type Section = (typeof SECTIONS)[number];
 

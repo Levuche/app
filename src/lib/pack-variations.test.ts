@@ -1,4 +1,4 @@
-// The ten sections of the Growth, Feeds and Developer packs that creators
+// The eleven sections of the Growth, Feeds and Developer packs that creators
 // can add: every choice, switch and number their settings offer is tried in
 // a real browser by e2e/pack-sections.spec.ts, from e2e/pack-variations.ts.
 // A new option fails here until it's tried there too. Run with `npm test`.
@@ -45,8 +45,8 @@ const untried = (field: Field, tried: Props[]) => {
   );
 };
 
-test('all ten are here, the ones read from other sites included', () => {
-  assert.equal(TYPES.length, 10);
+test('all eleven are here, the ones read from other sites included', () => {
+  assert.equal(TYPES.length, 11);
   for (const type of LIVE_TYPES) assert.ok(TYPES.includes(type), type);
   for (const set of [OWN_VARIATIONS, LONG_SECTIONS, ARABIC_SECTIONS])
     assert.deepEqual(Object.keys(set).sort(), [...TYPES].sort());

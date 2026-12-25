@@ -1769,7 +1769,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     github.com/name offers it first and reads it at once.
     The live sections (#253: `latest-videos`, `latest-posts`,
     `podcast-episodes`, `repo-card`, `repo-list`, `package-stats`,
-    `contribution-graph`) work the same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
+    `contribution-graph`, `live-status`) work the same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
     each one's link setting, words, button and refresh time; `data` is
     `{ of, via?, shown }` with times as times, which `drawnLive` writes in
     the page's language (`withDates` in page-blocks.tsx). A new one goes in

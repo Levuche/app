@@ -8,6 +8,7 @@ import { clearOldAnswers } from '../../src/lib/answers-keep';
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
 import { runLiveRefresh } from '../../src/lib/live-refresh';
+import { twitchKey } from '../../src/lib/twitch';
 import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
@@ -153,6 +154,7 @@ async function liveSections(env: SitesEnv) {
     bucket: env.FILES,
     appUrl: env.APP_URL || 'https://app.levuche.com',
     token: env.GITHUB_TOKEN,
+    twitch: twitchKey({ ...env }),
   }).catch((error: unknown) => ({
     stopped: error instanceof Error ? error.message : 'unknown',
   }));

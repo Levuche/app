@@ -140,4 +140,15 @@ export const liveSections = (
     profile: 'https://github.com/maya-example',
     ...read('maya-example', { weeks: year }),
   },
+  'live-status': {
+    channel: 'https://www.twitch.tv/maya_example',
+    ...read('twitch:maya_example', {
+      live: true,
+      channel: 'Maya_Example',
+      url: 'https://www.twitch.tv/maya_example',
+      title: 'Throwing twenty bowls before lunch',
+    }),
+    // "Live" is believed only for a while, so this check is always a new one.
+    updatedAt: '2099-01-01T00:00:00.000Z',
+  },
 });

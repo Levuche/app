@@ -39,6 +39,10 @@ const { LINK_BLOCKS } = await import('../blocks.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
 
+// Every key set, so every section is offered; a test below takes one away.
+process.env.TWITCH_CLIENT_ID = 'made-up-id';
+process.env.TWITCH_CLIENT_SECRET = 'made-up-secret';
+
 const dir = mkdtempSync(join(tmpdir(), 'levuche-draft-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
@@ -153,6 +157,25 @@ const homeIds = async () => {
   const [home] = await store.pages(site.id);
   return (await store.blocks(home.id)).map((b) => b.id);
 };
+
+test('a section Levuche has no key for isn’t offered to an agent (#253)', async () => {
+  delete process.env.TWITCH_CLIENT_SECRET;
+  try {
+    for (const tool of [listSections, getSectionCatalog]) {
+      const { sections } = await call<{ sections: { type: string }[] }>(
+        tool,
+        {}
+      );
+      assert.equal(sections.length, OFFERED_BLOCKS.length - 1);
+      assert.ok(!sections.some((one) => one.type === 'live-status'));
+    }
+    await assert.rejects(call(getSectionSchema, { type: 'live-status' }), {
+      message: /doesn’t offer that section/,
+    });
+  } finally {
+    process.env.TWITCH_CLIENT_SECRET = 'made-up-secret';
+  }
+});
 
 test('list_sections offers every section the editor saves, by name', async () => {
   const { sections } = await call<{

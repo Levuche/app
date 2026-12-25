@@ -102,6 +102,7 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'repo-list': 'Your GitHub repositories with the most stars',
   'package-stats': 'An npm package’s version and downloads',
   'contribution-graph': 'Your year on GitHub, day by day, with your streaks',
+  'live-status': 'Whether you’re live on Twitch, with a link to watch',
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
@@ -148,7 +149,6 @@ export function packSectionTypes(pack: PaidPack): string[] {
  */
 const LOCKED_LABELS: Record<string, string> = {
   'review-summary': 'Reviews',
-  'live-status': 'Live status',
 };
 
 /**
@@ -320,6 +320,8 @@ export interface MenuOptions {
    * can have yet is never listed (#660).
    */
   packs?: readonly Pack[];
+  /** Sections left out: this Levuche has no key for them yet (withoutKey). */
+  without?: readonly string[];
 }
 
 /**
@@ -330,9 +332,12 @@ export interface MenuOptions {
 export function sectionChoices({
   selling = false,
   packs = [],
+  without = [],
 }: MenuOptions = {}): readonly SectionChoice[] {
   const listed = SECTION_CHOICES.filter(
-    (choice) => !choice.pack || packs.includes(choice.pack)
+    (choice) =>
+      (!choice.pack || packs.includes(choice.pack)) &&
+      !without.includes(choice.type)
   );
   if (!selling) return listed;
   return SECTION_GROUPS.flatMap((group) => [

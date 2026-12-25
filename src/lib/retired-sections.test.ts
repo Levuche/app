@@ -78,6 +78,7 @@ const EVER_SAVED = [
   'repo-list',
   'package-stats',
   'contribution-graph',
+  'live-status',
   'youtube-video',
   'spotify-embed',
   'soundcloud-embed',

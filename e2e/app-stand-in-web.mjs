@@ -1,6 +1,6 @@
 // Loaded before the app in the end-to-end tests (playwright.config.ts):
-// the sites that live sections are read from (#253), YouTube, GitHub, npm, a
-// blog and a podcast, for the made-up names e2e/live-sections-use.spec.ts
+// the sites that live sections are read from (#253), YouTube, GitHub, npm,
+// Twitch, a blog and a podcast, for the made-up names e2e/live-sections-use.spec.ts
 // pastes. Each starts with "e2e-", and how it ends says how its site
 // behaves: "-slow" takes two seconds, "-limited" has answered enough, and
 // "-down" fails. Every other address goes where it went before.
@@ -78,6 +78,18 @@ function answer(url) {
         },
       },
     });
+  // Twitch, which asks for a key first: the channel is always live.
+  if (host === 'id.twitch.tv')
+    return json({ access_token: 'e2e-token', expires_in: 5000000 });
+  if (host === 'api.twitch.tv' && pathname === '/helix/streams')
+    return json({
+      data: searchParams.getAll('user_login').map((login) => ({
+        type: 'live',
+        user_login: login,
+        user_name: login,
+        title: 'Glazing the big plates',
+      })),
+    });
   const inGitHub =
     host === 'api.github.com' &&
     /^\/(repos|users)\/(e2e-[a-z]+)\/([a-z-]+)$/.exec(pathname);
@@ -104,7 +116,8 @@ globalThis.fetch = async function standInWeb(input, init) {
   }
   // Only the sites above, so signing in, D1 and the rest are untouched.
   const asks =
-    url.host === 'api.github.com' && typeof init?.body === 'string'
+    ['api.github.com', 'id.twitch.tv'].includes(url.host) &&
+    typeof init?.body === 'string'
       ? `${url.href} ${init.body}`
       : url.href;
   if (url.protocol !== 'https:' || !/e2e/i.test(asks)) return real(input, init);

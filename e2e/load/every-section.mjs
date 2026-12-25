@@ -21,7 +21,13 @@ export const WORDS = {
 /** Sections that show what was read from another site: made up elsewhere. */
 const READ = [
   ...['github-profile', 'latest-videos', 'latest-posts', 'podcast-episodes'],
-  ...['repo-card', 'repo-list', 'package-stats', 'contribution-graph'],
+  ...[
+    'repo-card',
+    'repo-list',
+    'package-stats',
+    'contribution-graph',
+    'live-status',
+  ],
 ];
 
 /** Each section type with its settings. */
@@ -384,6 +390,7 @@ const every = (t, picture) => {
       profile: 'https://github.com/torvalds',
       title: t('Contributions'),
     },
+    'live-status': { channel: 'https://www.twitch.tv/twitch' },
     'youtube-video': {
       video: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       title: t('A film'),

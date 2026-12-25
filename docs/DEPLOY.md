@@ -322,6 +322,30 @@ npx wrangler secret put GITHUB_TOKEN --env dev
 npx wrangler secret put GITHUB_TOKEN
 ```
 
+Live status sections (#253) ask Twitch's API whether a channel is live, and
+Twitch answers only a registered app. Until both Workers have its key the
+section isn't offered to anyone (`src/lib/section-keys.ts`). On a Twitch
+account that belongs to Levuche, with two-factor sign-in on, register an app
+at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps): any
+name without "Twitch" in it, OAuth redirect URL `https://levuche.com`
+(nobody signs in with it), client type **Confidential**. Set its client ID
+and a new secret on both Workers, the sites Worker first, so no page is ever
+offered a section that wouldn't be kept up to date. It's free. The secret is
+sent only to `id.twitch.tv`.
+
+```sh
+cd sites
+npx wrangler secret put TWITCH_CLIENT_ID --env dev
+npx wrangler secret put TWITCH_CLIENT_SECRET --env dev
+npx wrangler secret put TWITCH_CLIENT_ID
+npx wrangler secret put TWITCH_CLIENT_SECRET
+cd ..
+npx wrangler secret put TWITCH_CLIENT_ID --env dev
+npx wrangler secret put TWITCH_CLIENT_SECRET --env dev
+npx wrangler secret put TWITCH_CLIENT_ID
+npx wrangler secret put TWITCH_CLIENT_SECRET
+```
+
 The team's Slack channel gets a post each time a lead's status changes
 (by hand, by an agent, or by Levuche itself: page linked, claimed, expired),
 with the lead's name, both statuses, who moved it and its reason, linked to
