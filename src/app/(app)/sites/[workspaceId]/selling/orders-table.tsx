@@ -35,7 +35,8 @@ import {
   refundSteps,
   type SaleDetail,
 } from '@/lib/selling/sales';
-import { orderNumber } from '@/lib/selling/orders-view';
+import { ORDER_WORDS } from '@/lib/selling/order-words';
+import { buyerPaid, orderNumber } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { OrderShipping } from './order-shipping';
@@ -188,7 +189,7 @@ export function OrdersTable({
                           )}
                         </TableCell>
                         <TableCell label={WORDS.columns.amount} numeric>
-                          {money(row.total, row.currency)}
+                          {buyerPaid(row, ORDER_WORDS)}
                         </TableCell>
                         <TableCell label={WORDS.columns.yours} numeric>
                           {money(row.sellerAmount, row.currency)}
@@ -442,7 +443,7 @@ function OrderDetail({
           <h3 className={head}>{WORDS.sheet.money}</h3>
           <dl className={sums}>
             <dt>{WORDS.sheet.total}</dt>
-            <dd className={sum}>{money(detail.total, cur)}</dd>
+            <dd className={sum}>{buyerPaid(detail, ORDER_WORDS)}</dd>
             <dt>{WORDS.sheet.fee}</dt>
             <dd className={sum}>{money(detail.appFee, cur)}</dd>
             <dt className="font-semibold">{WORDS.sheet.yours}</dt>

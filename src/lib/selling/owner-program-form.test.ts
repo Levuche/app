@@ -60,7 +60,7 @@ test('a save sends only what Levuche allows, and brings an older program inside'
       holdDays: 30,
       windowDays: 30,
       join: 'open',
-      payoutMethod: 'transfer',
+      payoutMethods: ['paypal'],
     }
   );
   const older: EditableProgram = {

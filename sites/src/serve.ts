@@ -408,6 +408,8 @@ export interface Renderer {
     consent: boolean;
     /** A download that wasn't given, said above the order. */
     fileNote?: FileNote;
+    /** The product's short line (#1038). */
+    summary?: string;
     /** Custom work (#395): how it's going, its answers and delivery. */
     service?: ShownService | null;
     /** A call's zone, its move or cancel page, or why not (#371). */
@@ -910,6 +912,7 @@ async function orderAnswer(
     link: outcome.link,
     consent: outcome.consent,
     fileNote: outcome.fileNote,
+    summary: outcome.summary,
     service: outcome.service,
     zone: outcome.zone,
     change: outcome.change,
@@ -1627,10 +1630,18 @@ export async function serve(
         status: outcome.status,
         headers: buyHeaders('text/plain'),
       });
+    // What the buyer typed, kept in their own browser for the way back.
+    const keeping = (init: Headers) => {
+      for (const cookie of outcome.cookies ?? [])
+        init.append('Set-Cookie', cookie);
+      return init;
+    };
     if (outcome.kind === 'pay')
       return new Response(null, {
         status: 303,
-        headers: buyHeaders('text/plain', { Location: outcome.location }),
+        headers: keeping(
+          buyHeaders('text/plain', { Location: outcome.location })
+        ),
       });
     return answer(
       await render.buy({
@@ -1646,7 +1657,7 @@ export async function serve(
         madeWith: badge,
       }),
       outcome.status,
-      buyHeaders('text/html; charset=utf-8')
+      keeping(buyHeaders('text/html; charset=utf-8'))
     );
   }
 

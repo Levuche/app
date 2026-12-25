@@ -878,6 +878,55 @@ test('opening a Text section to look at it leaves the draft as it was', async ({
   expect(read()).toEqual(before);
 });
 
+test('what may be hard to use is listed, opens its setting and never stops a publish (#734)', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Easy to use');
+  await addText(page, id, 'Follow along');
+  // Two pictures, one with no description, and a style that hides the outline.
+  d1(
+    `UPDATE blocks SET type = 'social-card', props = '${JSON.stringify({
+      platform: 'instagram',
+      handle: 'mia',
+      tile: '2x2',
+      customCss: 'a { outline: none }',
+      pictures: [
+        { src: `${APP}/icon-192.png`, alt: 'A blue mug' },
+        { src: `${APP}/icon-192.png` },
+      ],
+    })}' WHERE type = 'text-block' AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}')`
+  );
+  const list = page.locator('main [data-accessibility-list]').first();
+
+  await page.goto(`/sites/${id}/publish`);
+  await expect(list.locator('summary')).toHaveText(
+    '2 things may be hard for some visitors to read or use'
+  );
+  // Reached and opened from the keyboard.
+  await list.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(list.locator('[data-accessibility-note]')).toHaveCount(2);
+  await expect(list).toContainText('Picture 2 has no description');
+  await expect(list).toContainText('This hides the outline');
+  await expectNoA11yViolations(page);
+
+  // The link opens the setting itself, and the address forgets it.
+  await list.getByRole('link', { name: /^Describe it/ }).click();
+  await expect(page).toHaveURL(/\/edit\?block=[^&]+$/);
+  const box = page
+    .locator('[data-setting="pictures.1.alt"]')
+    .getByRole('textbox');
+  await expect(box).toBeFocused();
+  await box.fill('Steam rising from the mug');
+  await saved(page);
+  // The editor's own list is up to date at once.
+  await expect(list.locator('summary')).toHaveText(
+    '1 thing may be hard for some visitors to read or use'
+  );
+  await expectNoA11yViolations(page);
+});
+
 test('What changed lists each part, and Discard puts back one and keeps the rest', async ({
   page,
   request,

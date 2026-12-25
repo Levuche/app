@@ -184,6 +184,8 @@ export interface LivePrice {
 export interface LiveItem {
   id: string;
   title: string;
+  /** The seller's short line about it (#1038); left out when there is none. */
+  summary?: string;
   typeKey: string;
   /** Who sells it: a page's seller is its workspace (D3). */
   seller: { type: string; id: string };

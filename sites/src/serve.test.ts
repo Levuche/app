@@ -90,9 +90,16 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     renderer.drawn += 1;
     return `buy ${site.handle} ${JSON.stringify(view)}${madeWith === false ? ' nocredit' : ''}`;
   },
-  order({ site, url, order, consent, policies, fileNote, madeWith }) {
+  order({ site, url, order, consent, policies, fileNote, summary, madeWith }) {
     renderer.drawn += 1;
-    return `order ${site?.handle ?? '-'} ${JSON.stringify({ url, order, consent, footer: policies.length, fileNote })}${madeWith === false ? ' nocredit' : ''}`;
+    return `order ${site?.handle ?? '-'} ${JSON.stringify({
+      url,
+      order,
+      consent,
+      footer: policies.length,
+      summary,
+      fileNote,
+    })}${madeWith === false ? ' nocredit' : ''}`;
   },
   policy({
     site,
@@ -3023,6 +3030,7 @@ const buyView = async (response: Response) => {
     price: { amount: number } | null;
     seller: string;
     action: string;
+    values?: Record<string, unknown>;
     invalid?: { email?: boolean };
   };
 };
@@ -3137,7 +3145,8 @@ test('the press starts a checkout at the confirmed price only (#190)', async () 
       quantity: 1,
       amount: 1200,
       successUrl: 'https://buypress.levuche.page/order',
-      cancelUrl: at,
+      // Back with the form as it was left (kept-form.ts).
+      cancelUrl: `${at}?back=1`,
       name: 'Asha',
       email: 'asha@example.com',
       buyerCountry: 'US',
@@ -3502,7 +3511,7 @@ test("a page's affiliate link reaches checkout, and never costs a sale (app#1024
     });
     assert.equal(clicks()[0].auth, 'Bearer org1:secret');
     assert.equal(lastCheckout().referral, 'signed-click');
-    assert.equal(lastCheckout().cancelUrl, `${at}?ref=FAN10`);
+    assert.equal(lastCheckout().cancelUrl, `${at}?ref=FAN10&back=1`);
 
     // A code nobody has, too many clicks, Buildbase down or an answer that
     // makes no sense: the sale goes on, with no referral.
@@ -3525,9 +3534,9 @@ test("a page's affiliate link reaches checkout, and never costs a sale (app#1024
     // the switch is off.
     const before = clicks().length;
     assert.equal((await pressed(`${at}?ref=a%20b%3Cc`, on)).status, 303);
-    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal(lastCheckout().cancelUrl, `${at}?back=1`);
     assert.equal((await pressed(`${at}?ref=FAN10`, buyEnv())).status, 303);
-    assert.equal(lastCheckout().cancelUrl, at);
+    assert.equal(lastCheckout().cancelUrl, `${at}?back=1`);
     assert.equal(clicks().length, before);
   } finally {
     bb.restore();
@@ -4036,6 +4045,25 @@ test('a tip (#361): ?amount= only prefills, the press checks it again, and the m
       { orderId: order, message: 'Thanks for the songs' },
     ]);
 
+    // Back from the payment page, the amount and the message are there.
+    const Cookie = sent.headers
+      .getSetCookie()
+      .map((one) => one.split(';')[0])
+      .join('; ');
+    const back = await buyView(
+      await serve(
+        buyer(String(body.cancelUrl), { headers: { Cookie } }),
+        buyEnv(),
+        renderer
+      )
+    );
+    assert.deepEqual(back.values, {
+      name: 'Fan',
+      email: 'fan@example.com',
+      amount: '5.00',
+      message: '  Thanks for the songs  ',
+    });
+
     // A tip with no message keeps none.
     bb.now.checkout = () => ({
       status: 200,
@@ -4170,6 +4198,10 @@ function standInOrders(workspaceId: string) {
     download: 'https://bb.test/api/v1/downloads/org1?t=five-minutes',
     /** The invoice Buildbase gives, or null for none. MADE UP. */
     invoice: '%PDF-1.4\n%%EOF\n' as string | null,
+    /** The product as it is now, or null when it's gone. MADE UP. */
+    item: { summary: 'Twelve made-up wallpapers.' } as null | {
+      summary?: string;
+    },
     /** Buildbase's refusal of a download, when set. */
     refusal: null as null | { status: number; code: string },
   };
@@ -4189,6 +4221,21 @@ function standInOrders(workspaceId: string) {
         status,
         headers: { 'Content-Type': 'application/json' },
       });
+    // The product itself is read as the buy page reads it, with no token.
+    if (url.pathname === '/api/v1/public/token/exchange')
+      return json(200, { sessionId: 'server-1', expiresIn: 600 });
+    if (url.pathname === `/api/v1/public/items/${ITEM_ID}`)
+      return now.item
+        ? json(200, {
+            _id: ITEM_ID,
+            title: 'Wallpapers',
+            status: 'published',
+            typeKey: 'download',
+            seller: { subject: { type: 'workspace', id: workspaceId } },
+            variants: [],
+            ...now.item,
+          })
+        : json(404, { code: 'NOT_FOUND' });
     if (token !== ORDER_TOKEN) return json(404, { code: 'ORDER_NOT_FOUND' });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}`)
       return now.status === 200
@@ -4237,9 +4284,52 @@ const orderOf = async (response: Response) => {
     } | null;
     consent: boolean;
     footer: number;
+    summary?: string;
     fileNote?: string;
   };
 };
+
+test('the order page says what was bought in the product’s summary, and shows without it (#1038)', async () => {
+  await sellingSite('aboutsam');
+  const bb = standInOrders('ws-aboutsam');
+  const at = `https://aboutsam.levuche.page/order${orderQuery()}`;
+  const read = async () => {
+    forgetBuyReads();
+    const response = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(response.status, 200);
+    return orderOf(response);
+  };
+  const items = () =>
+    bb.calls.filter((one) => one.path.startsWith('/api/v1/public/items/'));
+  try {
+    assert.equal((await read()).summary, 'Twelve made-up wallpapers.');
+    // The order's token never goes with the product's read.
+    assert.deepEqual(
+      items().map((one) => one.token),
+      [null]
+    );
+    // None written, or the product gone: the order shows all the same.
+    bb.now.item = {};
+    assert.equal((await read()).summary, undefined);
+    bb.now.item = null;
+    const gone = await read();
+    assert.equal(gone.summary, undefined);
+    assert.equal(gone.order?.standing, 'paid');
+    // Not asked for a tip, whose page is a thank-you.
+    const before = items().length;
+    const order = bb.now.order;
+    bb.now.order = () => ({
+      ...order(),
+      lines: [{ itemId: ITEM_ID, itemTitle: 'A tip', typeKey: 'tip' }],
+    });
+    bb.now.item = { summary: 'Not shown' };
+    assert.equal((await read()).summary, undefined);
+    assert.equal(items().length, before);
+  } finally {
+    forgetBuyReads();
+    bb.restore();
+  }
+});
 
 test('the order page reads the order by its token, drawn for one buyer (#191)', async () => {
   await sellingSite('ordersam');

@@ -379,6 +379,12 @@ Page views and clicks also go to Analytics Engine
   More, the browser's own dialog, as creator pages run no script. Under a
   name is a fact read from that page: its next event's date, else how many
   things it offers (`src/lib/site-menu.ts`, `src/components/site-menu.tsx`).
+  That is Shelf, every site's to start with. Its creator can pick another in
+  the Design tab, under Layout, once the site has several pages (the
+  design's `menu`, so it's published, discarded and copied with the rest of
+  the look): Big index, one Pages button that opens them all in large
+  letters, or Side, the names in a column beside the page on a computer and
+  wrapped on top of it on a smaller screen.
   Hidden pages aren't in it, open from their address and say `noindex`. A
   page that got a new address keeps its old ones: each publish notes where
   every page went out (`page_addresses`), and an old address answers 301 to
@@ -453,8 +459,9 @@ Page views and clicks also go to Analytics Engine
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies but the
-  two a visitor's own press sets: for [page states](#page-states), and for
-  [signing in as a buyer](#a-buyers-account-381). Nothing loads
+  three a visitor's own press sets: for [page states](#page-states), for
+  [signing in as a buyer](#a-buyers-account-381) and for
+  [the buy form](#the-buy-form-kept-for-the-way-back). Nothing loads
   from another site before the visitor presses it: a YouTube section's
   cover is the creator's own or a copy of YouTube's kept with the site's
   pictures when it was published (#262), never YouTube's from Google. The app's
@@ -550,6 +557,28 @@ and a tick posted anyway is ignored.
 
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
+
+### The buy form, kept for the way back
+
+A buyer who leaves the payment page with its Back link, or meets the busy
+page, finds the form as they left it (`src/lib/selling/kept-form.ts`): the
+name, email, package, answers, a tip's amount and message, and a shipped
+product's options, quantity and country.
+
+- **Where it's kept.** Only in the buyer's own browser, in `buy_form_0` to
+  `buy_form_3`: set by their own press, for that one buy page (its path),
+  for an hour, `HttpOnly`, `SameSite=Lax` and `Secure` on https. Functional,
+  so it needs no consent. Nothing new is kept on our side. It isn't sealed:
+  it opens nothing, and the next press checks it all as if just typed.
+- **When it's read.** Only on `/buy/<section>?back=1`, which is the
+  checkout's `cancelUrl` and the busy page's Try again. A plain visit draws
+  an empty form, as on a shared computer. The address never holds what the
+  buyer typed.
+- **Never in it:** a price, the order, or the tick for the seller's emails,
+  which the buyer gives again.
+- A form too long for four cookies isn't kept, and `cancelUrl` is then the
+  plain address. A call comes back to its free times, and a free claim has
+  no payment page.
 
 ### A buyer's account (#381)
 
@@ -864,7 +893,9 @@ a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
 The page reads the order fresh from Buildbase each time: what was bought,
 from whom, and a Download for each file the order gives now, through a
-five-minute link from Buildbase. A paid order that isn't refunded in full
+five-minute link from Buildbase. Under it is the product's summary, as the
+seller has it now (#1038): the public item, kept a minute as `/buy` keeps
+it, and left out when it can't be read. A paid order that isn't refunded in full
 links its invoice, `<page>/order/invoice`, a PDF Buildbase issues on the
 first download and the page passes on to save. Downloads and the invoice
 come only from the order page or a receipt link, at most 20 a minute per
@@ -1070,9 +1101,10 @@ part is `src/lib/page-states.ts`.
 
 ## Page stats
 
-Creator pages run no scripts and set no cookies but the two a visitor's own
-press asks for (see [Page states](#page-states) and
-[A buyer's account](#a-buyers-account-381)), so their
+Creator pages run no scripts and set no cookies but the three a visitor's own
+press asks for (see [Page states](#page-states),
+[A buyer's account](#a-buyers-account-381) and
+[The buy form](#the-buy-form-kept-for-the-way-back)), so their
 visitors need no cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
 Views and clicks are counted by the sites Worker itself, which sees every
 request, in Workers Analytics Engine (#167). What comes next, visit
@@ -1741,6 +1773,14 @@ with `set_footer`. It isn't drawn inside the editor's page canvas.
   sells only when it's linked to a real product (`sellsProduct`): a
   booking or membership card with a typed price and a link elsewhere takes
   no payment here, so it brings no reminder.
+- **What may be hard to read or use (#734).** `src/lib/accessibility.ts`
+  lists, from ui's `pictureDescriptionIssues`, `sectionContrastIssues` and
+  `customStyleWarnings`: pictures with no description and no words beside
+  them, a section's own colours too faint to read, and custom style that
+  hides the focus outline. `AccessibilityList` shows it folded in the
+  editor, its Publish sheet and the Publish screen, and each line opens its
+  setting (`/edit?block=<id>&setting=<path>`, or `?tab=design&setting=customCss`).
+  It never holds back a publish. `check_design` gives agents the same.
 
 ## Pictures
 
@@ -1765,7 +1805,9 @@ action:
 Pictures are shown at `<app address>/files/<id>`, kept by browsers for a
 year (the address never changes), sent with `Content-Security-Policy:
 sandbox` and `Content-Disposition: inline`, so a file can never run as a
-page. Creator sites show them from there too; on dev that address is behind
+page. A small Worker of its own answers that address near the visitor
+([DEPLOY.md](DEPLOY.md), "Pictures near the visitor"). Creator sites show
+them from there too; on dev that address is behind
 Cloudflare Access, which is fine for the team.
 
 Free catalogue fonts (#1134) don't come from the app at all: they load from

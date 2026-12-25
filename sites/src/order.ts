@@ -55,6 +55,7 @@ import {
   readOrderCall,
 } from '../../src/lib/selling/booking.ts';
 import { isZone } from '../../src/lib/selling/calls.ts';
+import { TIP_TYPE } from '../../src/lib/selling/tips.ts';
 import {
   type CallView,
   readSlot,
@@ -109,6 +110,8 @@ export type OrderAnswer =
       consent: boolean;
       /** A download that wasn't given, and why. */
       fileNote?: FileNote;
+      /** The product's short line (#1038), when it has one. */
+      summary?: string;
       /** Custom work (#395): how it's going. */
       service?: ShownService | null;
       /** A call's zone to show (#371): the link's, else the creator's. */
@@ -253,6 +256,41 @@ async function changeBooking(
     typeof body?.code === 'string' ? body.code : null,
     Array.isArray(body?.problems) ? (body.problems as { code?: string }[]) : []
   );
+}
+
+/**
+ * The summary of what was bought (#1038), as the seller has it now: an
+ * order's line holds the title alone. Kept a minute, as the buy page's read
+ * is. Undefined when there is none, the product is gone, or it can't be
+ * read: the order shows without it. Not asked while the payment confirms
+ * (the page reloads itself), nor for a tip, whose page is a thank-you.
+ */
+async function summaryOfOrder(
+  env: OrderEnv,
+  order: OrderView
+): Promise<string | undefined> {
+  const key = orgOf(env);
+  if (
+    !key ||
+    !order.itemId ||
+    order.standing === 'confirming' ||
+    order.standing === 'not-completed' ||
+    order.typeKey === TIP_TYPE
+  )
+    return undefined;
+  try {
+    const read = await readItem(env, key, {
+      itemId: order.itemId,
+      variantId: order.variantId ?? '',
+    });
+    return read?.buy.summary || undefined;
+  } catch (error) {
+    console.error(
+      'A product’s summary could not be read',
+      withoutQueries(String(error))
+    );
+    return undefined;
+  }
 }
 
 /** Whether the buyer ticked the EU box at /buy for this order. */
@@ -446,9 +484,10 @@ export async function serveOrder({
     return location ? { kind: 'go', location } : none();
   }
 
-  const [consent, service] = await Promise.all([
+  const [consent, service, summary] = await Promise.all([
     consented(env.DB, siteId, order.id),
     shownService(env, siteId, order, later),
+    summaryOfOrder(env, order),
   ]);
   return {
     kind: 'page',
@@ -457,6 +496,7 @@ export async function serveOrder({
     link,
     consent,
     service,
+    ...(summary ? { summary } : {}),
     ...(order.call ? { zone: zoneOf(url, order.call) } : {}),
   };
 }

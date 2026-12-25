@@ -148,6 +148,8 @@ export function pickRefusal(
 export interface PageProduct {
   id: string;
   title: string;
+  /** Its short line, for a section with no words of its own (#1038). */
+  summary?: string;
   typeKey: string;
   variantId: string;
   priceId: string;
@@ -210,6 +212,7 @@ export function pageProduct(
     const product: PageProduct = {
       id: item.id,
       title: item.title,
+      ...(item.summary ? { summary: item.summary } : {}),
       typeKey: item.typeKey,
       variantId: variant.id,
       priceId: price.id,
@@ -264,6 +267,36 @@ export const productSell = (product: PageProduct): ItemSell => ({
   variantId: product.variantId,
   priceId: product.priceId,
 });
+
+/**
+ * An item's summary as Buildbase answers it, for spreading into a LiveItem:
+ * nothing when it has none.
+ */
+export const summaryOf = (
+  item: Readonly<Record<string, unknown>>
+): { summary?: string } => {
+  const summary = typeof item.summary === 'string' ? item.summary.trim() : '';
+  return summary ? { summary } : {};
+};
+
+/**
+ * The words a section takes from the product picked for it: its title and
+ * its summary as the line under it (#1038), each only where the section has
+ * none, so words the creator wrote are never replaced. They are the
+ * section's own from then on: the creator changes them there.
+ */
+export function wordsFromProduct(
+  props: Readonly<Record<string, unknown>>,
+  product: Pick<PageProduct, 'title' | 'summary'>
+): { title?: string; detail?: string } {
+  const empty = (value: unknown) => !String(value ?? '').trim();
+  return {
+    ...(empty(props.title) && product.title ? { title: product.title } : {}),
+    ...(empty(props.detail) && product.summary
+      ? { detail: product.summary }
+      : {}),
+  };
+}
 
 /** The item id a section's `sell` names, or null. */
 export function pickedItem(props: Record<string, unknown>): string | null {

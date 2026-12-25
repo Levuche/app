@@ -5,7 +5,6 @@ import {
   SiteText,
 } from '@levuche/ui';
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccountTermsNote } from '@/components/account-terms-note';
@@ -17,7 +16,7 @@ import { SignInButton } from '@/components/sign-in';
 import { TermsText } from '@/components/terms-text';
 import { getUser } from '@/lib/buildbase';
 import type { SiteSnapshot } from '@/lib/db';
-import { designTheme, readDesign } from '@/lib/design';
+import { colorScheme, designTheme, readDesign } from '@/lib/design';
 import { isGuest, shownEmail } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
 import { wordsForPage } from '@/lib/page-words';
@@ -28,7 +27,8 @@ import { FAN_AFFILIATE_WORDS, PROGRAM_PAGE_WORDS } from '@/lib/selling-copy';
 import { shareText } from '@/lib/sharing';
 import { database } from '@/lib/sites';
 import { joinProgram } from './actions';
-import { CopyLink, HowPaid, OtherEmail } from './fan-controls';
+import { CopyLink, OtherEmail } from './fan-controls';
+import { HowPaid } from './how-paid';
 import { fanLink, fanRow, invited, programNow } from './reads';
 import { fanTermsFor } from './terms';
 
@@ -46,10 +46,6 @@ type Props = {
   params: Promise<{ programId: string }>;
   searchParams: Promise<{ said?: string | string[] }>;
 };
-
-/** Cloudflare's guess at where the visitor is; null when it has none. */
-const countryOf = (header: string | null) =>
-  header && /^[A-Z]{2}$/.test(header) && header !== 'XX' ? header : null;
 
 /** What the last press answered, in words; null for anything else. */
 function problemOf(said: unknown): string | null {
@@ -80,7 +76,6 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
     getUser(),
   ]);
   const person = user && !isGuest(user) ? user : null;
-  const country = countryOf((await headers()).get('cf-ipcountry'));
   if (!live) {
     // Offline or deleted: nobody joins, but a fan's money is still theirs.
     const theirs = person ? await fanRow(programId) : null;
@@ -95,7 +90,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
             offline
             program={null}
             programId={programId}
-            country={country}
+            look="light"
           />
         ) : (
           <SiteText data-join-closed>{WORDS.closed}</SiteText>
@@ -117,6 +112,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
       : false;
   const snapshot = JSON.parse(live.snapshot) as SiteSnapshot;
   const design = readDesign(snapshot.theme);
+  const scheme = colorScheme(design);
   const front = snapshot.pages.find((one) => one.path === '');
   const name = front ? shareText(front, live.handle).title : live.handle;
   const home = `https://${siteAddress(live.handle)}/`;
@@ -163,7 +159,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
                   program={program === 'unread' ? null : program}
                   closed={program === null}
                   programId={programId}
-                  country={country}
+                  look={scheme === 'light dark' ? undefined : scheme}
                 />
               ) : program && program !== 'unread' && terms ? (
                 <>
@@ -331,7 +327,7 @@ function Joined({
   link,
   program,
   programId,
-  country,
+  look,
   closed = false,
   offline = false,
 }: {
@@ -341,7 +337,8 @@ function Joined({
   /** Null once it closed to new people; theirs still counts. */
   program: PublicProgram | null;
   programId: string;
-  country: string | null;
+  /** The page's own light or dark; unset when it follows the visitor. */
+  look?: 'light' | 'dark';
   /** Nobody new can join: a sale through their link may not earn. */
   closed?: boolean;
   /** The page itself isn't live, so no link opens it. */
@@ -382,7 +379,7 @@ function Joined({
         </section>
       )}
       {row.status === 'active' || row.status === 'paused' ? (
-        <HowPaid programId={programId} country={country} />
+        <HowPaid programId={programId} look={look} />
       ) : null}
       {program ? <ProgramCard program={program} /> : null}
     </div>

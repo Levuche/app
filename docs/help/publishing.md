@@ -20,8 +20,14 @@ it (see [Working as a team](team.md)).
 4. If your page shows prices and has no Refund policy or Legal notice, a
    reminder says which is missing and opens your [policies](policies.md).
    You can publish without them.
-5. The first time, [buy your page](#buy-your-page).
-6. Add a note about what changed if you like. It shows in your
+5. If something on your page may be hard for some visitors to read or use, a
+   folded line says how many things. Open it to see each one, with a link to
+   the setting that fixes it: a picture with no description and no words
+   beside it, a section's own colours that are too faint, or custom style
+   that hides the outline people on a keyboard follow. The editor shows the
+   same list. You can publish without changing these.
+6. The first time, [buy your page](#buy-your-page).
+7. Add a note about what changed if you like. It shows in your
    [versions](versions.md).
 
 ![The Publish screen, with Your draft, the note My first page and the Publish button](pictures/publishing-publish.png)
@@ -35,7 +41,7 @@ your first publish there's nothing live, so **Your page** shows your draft
 alone. **Earlier versions** opens the
 [Preview screen](versions.md#look-at-a-version).
 
-6. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
+8. Choose **Publish**. You'll see "Version 1 is live.", or the number of the
    new version, with your link to copy or share.
 
 Each time you publish, the page your visitors see is replaced with your

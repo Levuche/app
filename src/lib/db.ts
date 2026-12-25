@@ -1421,6 +1421,23 @@ export function siteStore(
     },
 
     /**
+     * How many pages the site's live version has, which is what comes back
+     * when it's put online again (#6): 1 while it has none.
+     */
+    async livePageCount(siteId: string): Promise<number> {
+      const row = await db
+        .prepare(
+          `SELECT json_array_length(v.snapshot, '$.pages') AS pages
+           FROM sites s
+           JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
+           WHERE s.id = ?2 AND s.workspace_id = ?1`
+        )
+        .bind(workspaceId, siteId)
+        .first<{ pages: number | null }>();
+      return row?.pages ?? 1;
+    },
+
+    /**
      * Takes a live site offline, or puts an offline one back live with the
      * version it had. Paused (by the Levuche team), unpublished and deleted
      * sites don't change. True when the site changed. Either way clears a

@@ -53,6 +53,7 @@ import {
   sellingSections,
 } from './selling/gates.ts';
 import type { OwnedPacks } from './packs.ts';
+import { summaryOf } from './selling/products.ts';
 import { sellingRecords } from './selling/records.ts';
 import {
   readSaleDetail,
@@ -169,6 +170,7 @@ export function readItem(body: unknown): LiveItem | null {
   return {
     id: body._id,
     title: typeof body.title === 'string' ? body.title : '',
+    ...summaryOf(body),
     typeKey: typeof body.typeKey === 'string' ? body.typeKey : '',
     seller: { type: String(subject.type ?? ''), id: String(subject.id ?? '') },
     // A free item can't have them (#365, decision 7): free-countries.

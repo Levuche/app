@@ -371,7 +371,7 @@ const PREVIEW_STYLE = `
 #lv-preview-badge strong{all:initial!important;color:#fde68a!important;font:700 14px/1.3 system-ui,-apple-system,sans-serif!important;white-space:nowrap!important}
 #lv-preview-badge time{all:initial!important;color:#fff!important;font:400 14px/1.3 system-ui,-apple-system,sans-serif!important;white-space:nowrap!important}
 #lv-preview-room{all:initial!important;display:block!important;height:72px!important}
-@media(max-width:639px){:has(header[data-page-menu])~#lv-preview-badge{bottom:84px!important}}
+@media(max-width:639px){:has(header[data-page-menu=shelf])~#lv-preview-badge{bottom:84px!important}}
 `;
 
 function PreviewNote({
@@ -938,6 +938,7 @@ export const render: Renderer = {
           refundHref={policyHref('refund')}
           privacyHref={policyHref('privacy')}
           action={view.action}
+          retry={view.retry}
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}
@@ -1027,6 +1028,7 @@ export const render: Renderer = {
     link,
     consent,
     fileNote,
+    summary,
     service,
     zone,
     change,
@@ -1060,6 +1062,7 @@ export const render: Renderer = {
           )}
           consent={consent}
           fileNote={fileNote}
+          summary={summary}
           service={service}
           zone={zone}
           change={change}

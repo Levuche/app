@@ -389,6 +389,7 @@ export function OrderView({
   orderPath,
   consent = false,
   fileNote,
+  summary,
   service,
   zone,
   change,
@@ -408,6 +409,8 @@ export function OrderView({
   consent?: boolean;
   /** A download that wasn't given, said above the order (#357). */
   fileNote?: FileNote;
+  /** What was bought, in the seller's short line (#1038). */
+  summary?: string;
   /** Custom work (#395): how it's going, the answers and the delivery. */
   service?: OrderService | null;
   /** A call (#371): the zone to show its time in. */
@@ -476,6 +479,12 @@ export function OrderView({
     const declined = service?.state === 'refunded' && service.order.declinedAt;
     const cur = order.total.currency;
     const parts = order.standing === 'part-paid' ? order.parts : null;
+    // Declined with the rest never paid (#1482): the price says so too.
+    const came =
+      parts ??
+      (declined && order.parts && order.parts.paid < order.total.amount
+        ? order.parts
+        : null);
     const left = parts
       ? formatPrice({ amount: parts.left, currency: cur })
       : '';
@@ -522,9 +531,9 @@ export function OrderView({
             // A free claim (#365) reads "Free", never "$0.00".
             order.total.amount === 0
               ? BUYER_SELLING_WORDS.price.free
-              : parts
+              : came
                 ? SERVICE.paidOf(
-                    formatPrice({ amount: parts.paid, currency: cur }),
+                    formatPrice({ amount: came.paid, currency: cur }),
                     formatPrice(order.total)
                   )
                 : formatPrice(order.total)
@@ -593,6 +602,12 @@ export function OrderView({
             back: BUYER_SELLING_WORDS.backToPage,
           }}
         />
+        {summary ? (
+          // Under the order, as ui's OrderSummary has no place for it.
+          <SiteText className="whitespace-pre-line" data-order-about>
+            {summary}
+          </SiteText>
+        ) : null}
         {parts && !parts.payNow && parts.left ? (
           <SiteText data-order-rest="later">
             {SERVICE.left(left, order.seller)}

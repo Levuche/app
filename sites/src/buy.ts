@@ -5,13 +5,14 @@
 // published with a Put on sale press sells, at the price that press
 // confirmed: anything that differs reads as not on sale, and no checkout
 // starts. The buyer's name and email go to Buildbase and nowhere else:
-// never kept here, never logged. The checkout starts on Buildbase's server
-// route with the org key and the buyer's own address (#350), so its guest
-// limits count each buyer, not this Worker. A tip (#361) may carry the
-// fan's optional private message: kept in tip_messages by order id only
-// once Buildbase started the checkout, never with their name or email. The
-// buyer's tick for the seller's emails (#279) is kept the same way, in
-// buyer_consents.
+// never kept here, never logged. Their own browser keeps the form for an
+// hour, for the way back from the payment page (kept-form.ts). The
+// checkout starts on Buildbase's server route with the org key and the
+// buyer's own address (#350), so its guest limits count each buyer, not
+// this Worker. A tip (#361) may carry the fan's optional private message:
+// kept in tip_messages by order id only once Buildbase started the
+// checkout, never with their name or email. The buyer's tick for the
+// seller's emails (#279) is kept the same way, in buyer_consents.
 //
 // Something shipped (#400) asks for its options, how many and the country
 // first (src/lib/selling/ship-buy.ts), with the seller's own rates read
@@ -108,6 +109,12 @@ import {
   NEWS_WORDING_VERSION,
   saidYesToNews,
 } from '../../src/lib/selling/buyer-news.ts';
+import {
+  BACK_QUERY,
+  backTo,
+  keepForm,
+  keptForm,
+} from '../../src/lib/selling/kept-form.ts';
 import { recordBuyerConsent } from '../../src/lib/selling/records.ts';
 import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
 import {
@@ -228,6 +235,8 @@ export interface BuyView {
   refundText: string;
   /** The form's address, a path on this site. */
   action: string;
+  /** Try again's address when busy: the form as it was, where it's kept. */
+  retry?: string;
   values?: {
     name?: string;
     email?: string;
@@ -275,9 +284,9 @@ export type BuyAnswer =
   /** Refused before anything was read: a status and nothing drawn. */
   | { kind: 'refused'; status: number }
   /** The buy page, drawn for this buyer alone. */
-  | { kind: 'page'; status: number; view: BuyView }
-  /** On to pay. */
-  | { kind: 'pay'; location: string };
+  | { kind: 'page'; status: number; view: BuyView; cookies?: string[] }
+  /** On to pay. `cookies` keep the form for the way back (kept-form.ts). */
+  | { kind: 'pay'; location: string; cookies?: string[] };
 
 /** The sale cards a version was published with, by section id. */
 export async function versionSales(
@@ -567,18 +576,7 @@ export async function readForm(
   }
 }
 
-/** The answer to GET or POST /buy/<section id> on a live site. */
-export async function serveBuy({
-  request,
-  url,
-  env,
-  site,
-  siteId,
-  version,
-  snapshot,
-  policies,
-  blockId,
-}: {
+interface BuyAsk {
   request: Request;
   url: URL;
   env: BuyEnv;
@@ -589,7 +587,52 @@ export async function serveBuy({
   /** The written policies this page version shows (#10). */
   policies: readonly ShownPolicy[];
   blockId: string;
-}): Promise<BuyAnswer> {
+}
+
+/** The answer to GET or POST /buy/<section id> on a live site. */
+export async function serveBuy(ask: BuyAsk): Promise<BuyAnswer> {
+  let sent: ReturnType<typeof readForm> | undefined;
+  /** The posted form, read once however often it's asked for. */
+  const formOnce = (most?: number) => (sent ??= readForm(ask.request, most));
+  const answer = await answerBuy(ask, formOnce);
+  if (answer.kind !== 'page' || answer.view.state !== 'busy') return answer;
+  // Busy: Try again brings back what was typed. What's kept already stays
+  // kept for a visit on the way back; a press keeps what it sent. Not a
+  // call's, whose Try again picks its time first.
+  const again = {
+    ...answer,
+    view: { ...answer.view, retry: backTo(answer.view.action) },
+  };
+  if (ask.request.method !== 'POST')
+    return ask.url.searchParams.get(BACK_QUERY) === '1' ? again : answer;
+  if (answer.view.call) return answer;
+  const form = await formOnce(SERVICE_FORM_BYTES);
+  const cookies = form
+    ? await keepForm(form, keptAt(ask.url, ask.site, ask.blockId))
+    : [];
+  return cookies.length ? { ...again, cookies } : answer;
+}
+
+/** Where a form is kept: the buy page it was typed on, and nowhere else. */
+const keptAt = (url: URL, site: Located, blockId: string) => ({
+  path: buyPath(site.base, blockId),
+  secure: url.protocol === 'https:',
+});
+
+async function answerBuy(
+  {
+    request,
+    url,
+    env,
+    site,
+    siteId,
+    version,
+    snapshot,
+    policies,
+    blockId,
+  }: BuyAsk,
+  formOnce: (most?: number) => ReturnType<typeof readForm>
+): Promise<BuyAnswer> {
   const post = request.method === 'POST';
   if (post && !fromThisSite(request, url))
     return { kind: 'refused', status: 403 };
@@ -859,6 +902,35 @@ export async function serveBuy({
   // A preset's link (`?amount=`, #361) only fills the box in: the press
   // posts what the box holds, and that is checked again below.
   if (!post) {
+    // Back from the payment page, or Try again: the form as it was left,
+    // kept in the buyer's own browser. Nothing in it is checked until the
+    // next press, and what's sold and at what price is read as ever.
+    const left =
+      url.searchParams.get(BACK_QUERY) === '1'
+        ? await keptForm(request.headers.get('Cookie'))
+        : null;
+    if (left) {
+      const typedText = (field: string, most: number) => {
+        const value = left.get(field);
+        return typeof value === 'string' ? value.slice(0, most) : '';
+      };
+      const amount = sale.priceMode === 'pwyw' ? typedText('amount', 20) : '';
+      const message =
+        sale.typeKey === TIP_TYPE ? typedText(TIP_MESSAGE_FIELD, 2000) : '';
+      return page('open', read, 200, {
+        values: {
+          ...buyerOf(left).values,
+          ...(amount ? { amount } : {}),
+          ...(message ? { message } : {}),
+          ...(service
+            ? { service: readServiceForm(left, service).values }
+            : {}),
+        },
+        ...drawShip(
+          shipped ? readShipPick(left, read!.buy.ship!, null) : NOTHING_PICKED
+        ),
+      });
+    }
     const prefill =
       sale.priceMode === 'pwyw'
         ? prefilledAmount(url.searchParams.get('amount'), {
@@ -873,10 +945,7 @@ export async function serveBuy({
   }
 
   // The press: the buyer's name and email, and nothing else from the form.
-  const form = await readForm(
-    request,
-    service ? SERVICE_FORM_BYTES : undefined
-  );
+  const form = await formOnce(service ? SERVICE_FORM_BYTES : undefined);
   if (!form) return { kind: 'refused', status: 400 };
   const claim = isClaim(sale);
   const claimed = `${url.origin}${path}?claimed=1`;
@@ -1079,6 +1148,12 @@ export async function serveBuy({
   // code, or no answer, sells without one. A free claim earns nothing.
   const referral = ref && !claim ? await referralFor(key, ref, ip) : null;
 
+  // Kept before the way back is named, so a form too long to keep comes back
+  // to the plain address. A call comes back to its times, and a free claim
+  // has no payment page to come back from.
+  const cookies =
+    claim || booking ? [] : await keepForm(form, keptAt(url, site, blockId));
+
   let answer: Response;
   try {
     answer = await fetch(
@@ -1103,7 +1178,13 @@ export async function serveBuy({
           ...(claim ? {} : { amount: ordered?.amount ?? bought.amount }),
           // A call's pages keep the zone the buyer sees times in.
           successUrl: `${url.origin}${booking ? booking.href(orderPath) : orderPath}`,
-          cancelUrl: `${url.origin}${booking ? booking.href(action) : action}`,
+          cancelUrl: `${url.origin}${
+            booking
+              ? booking.href(action)
+              : cookies.length
+                ? backTo(action)
+                : action
+          }`,
           name: buyer.values.name,
           email: buyer.values.email,
           // Where a shipped order goes, else where the buyer is.
@@ -1275,7 +1356,7 @@ export async function serveBuy({
       });
     }
   }
-  return { kind: 'pay', location };
+  return { kind: 'pay', location, cookies };
 }
 
 /** What a checked press says to draw again; nothing when it was fine. */

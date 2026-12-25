@@ -326,6 +326,9 @@ async function offlineable(
     });
   // Back online is going live again, which needs the page bought (#19).
   if (!offline && !access.paid) throw needsBuying();
+  // With as many pages as the version that comes back has (#6).
+  if (!offline && mustBuyFor(access, await access.store.livePageCount(site.id)))
+    throw needsPages();
   return { access, offline };
 }
 

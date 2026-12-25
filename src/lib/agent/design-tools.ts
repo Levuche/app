@@ -44,11 +44,13 @@ import {
 } from '@levuche/ui';
 import { styleProblems, styleTooLong } from '../custom-style.ts';
 import type { AgentChange } from '../db.ts';
+import type { SiteMenuStyle } from '../site-menu.ts';
 import {
   DESIGN_ENTRANCES,
   DESIGN_MOTION_CHOICES,
   DESIGN_FONTS,
   DESIGN_HOVERS,
+  DESIGN_MENUS,
   DESIGN_ROWS,
   DESIGN_SCHEMES,
   designBodyFont,
@@ -56,6 +58,7 @@ import {
   designEntrance,
   designMotionChoice,
   designHover,
+  designMenu,
   designRows,
   designFont,
   designLayers,
@@ -115,6 +118,7 @@ import {
   withHighlightColor,
   withHighlightFont,
   withHover,
+  withMenu,
   withRows,
   withLook,
   withLookColors,
@@ -321,6 +325,7 @@ const CHOICES = {
     options: options.map(({ id, label }) => ({ value: id, label })),
   })),
   rows: DESIGN_ROWS.map(({ id, hint }) => ({ rows: id, shows: hint })),
+  menus: DESIGN_MENUS.map(({ id, hint }) => ({ menu: id, shows: hint })),
   custom_css: {
     max_length: MAX_SITE_CSS,
     shows:
@@ -448,6 +453,7 @@ function designAnswer(design: PageDesign) {
       ])
     ),
     rows: designRows(design),
+    menu: designMenu(design),
     custom_css: design.customCss ?? null,
     type_scale: design.typeScale ? designTypeScale(design) : null,
     section_defaults: design.sectionDefaults
@@ -693,7 +699,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       highlight_colour: {
         type: ['string', 'null'],
         description:
-          'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as text does (4.5 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Cards keep their words’ colour; a section can have its own (highlightColor in set_section’s look). null puts them back on the words’ own colour.',
+          'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as a title does (3 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Titles show it as sent, and small words the nearest shade that reads as text does (4.5 to 1). Cards keep their words’ colour; a section can have its own (highlightColor in set_section’s look). null puts them back on the words’ own colour.',
       },
       heading_colour: {
         type: ['string', 'null'],
@@ -833,6 +839,12 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'How the rows of a page with the beside layout are sized: auto (each row fits what is in it) or even (every row the same height, for a page of tiles: with arrange_sections, a section 2 columns wide and 3 rows tall is a square on a computer, 5 columns wide on a phone or tablet). Stays across looks.',
       },
+      menu: {
+        type: 'string',
+        enum: ids(DESIGN_MENUS),
+        description:
+          'The menu between a site’s pages, on every page of a site that has several: shelf (the names in a bar on top, at the bottom on a phone), index (one button that opens every page in large letters) or side (the names beside the page on a computer, on top of it on a phone). A site with only its home page draws none. Stays across looks.',
+      },
       custom_css: {
         type: ['string', 'null'],
         maxLength: MAX_SITE_CSS,
@@ -904,6 +916,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'hover',
       ...MOTION_FIELDS.map(({ field }) => field),
       'rows',
+      'menu',
       'custom_css',
       'type_scale',
       'section_defaults',
@@ -1024,6 +1037,10 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     check(
       !has('rows') || oneOf(ids(DESIGN_ROWS), sent.rows),
       'rows is auto or even.'
+    );
+    check(
+      !has('menu') || oneOf(ids(DESIGN_MENUS), sent.menu),
+      'menu is shelf, index or side.'
     );
     // Custom style (C19): refused, line by line, unless ui draws it as
     // written, so nothing half-kept reaches the page.
@@ -1339,6 +1356,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         );
 
     if (has('rows')) design = withRows(design, sent.rows as GridRows);
+    if (has('menu')) design = withMenu(design, sent.menu as SiteMenuStyle);
 
     if (has('custom_css')) design = withCustomCss(design, sent.custom_css);
 

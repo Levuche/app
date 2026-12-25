@@ -182,6 +182,9 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await expect(page.locator('[data-join-program]')).toContainText(
     '25% of each sale'
   );
+  await expect(page.locator('[data-join-program]')).toContainText(
+    'You’re paid through PayPal.'
+  );
   await expect(
     page.getByRole('button', { name: 'Join with your email' })
   ).toBeVisible();
@@ -223,14 +226,27 @@ test('a creator starts a program, a fan asks to join, and the creator says yes (
   await comeBackAs(fanCookies);
   await page.goto(joinLink);
   await expect(page.locator('[data-join-link]')).toContainText(`ref=${code}`);
-  // Buildbase's part for getting paid is drawn with its own look.
-  const setUp = page
-    .locator('[data-join-payout]')
-    .getByRole('button', { name: 'Set up payouts' });
-  await expect(setUp).toBeVisible();
-  await expect(setUp).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // They're paid through PayPal, once they say where.
+  const paid = page.locator('[data-join-payout]');
+  await expect(paid).toContainText('Your share waits here until you add');
+  // The page is light, so its box is too, even on a device set to dark.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(paid).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.emulateMedia({ colorScheme: null });
   await expectNoA11yViolations(page, '[data-join-program]');
   await shot('join-active');
+  await paid.getByLabel('PayPal email', { exact: true }).fill('fan@e2e.test');
+  await paid.getByLabel('PayPal email again').fill('fan@e2e.tes');
+  await paid.getByRole('button', { name: 'Save' }).click();
+  await expect(paid).toContainText('The two emails don’t match.');
+  await expectNoA11yViolations(page, '[data-join-payout]');
+  await shot('join-paypal');
+  await paid.getByLabel('PayPal email again').fill('fan@e2e.test');
+  await paid.getByRole('button', { name: 'Save' }).click();
+  const goesTo = 'Your share goes to fan@e2e.test on PayPal.';
+  await expect(paid).toContainText(goesTo);
+  await page.reload();
+  await expect(paid).toContainText(goesTo);
 
   // Paused: nobody new can join, and the page's own link to it closes.
   await signInAs(page, creator);

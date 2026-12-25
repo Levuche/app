@@ -12,4 +12,5 @@ export const ORDER_WORDS: OrderWords = {
   standing: (standing) =>
     (STANDING as Record<string, string>)[standing] ?? standing,
   money: (amount, currency) => formatPrice({ amount, currency }),
+  paidOf: CREATOR_SELLING_WORDS.ordersTable.paidOf,
 };

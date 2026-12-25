@@ -244,6 +244,7 @@ test('readSeller and readItem keep only what the checks compare', () => {
     _id: 'i',
     status: 'unlisted',
     title: 'T',
+    summary: 'A made-up line',
     typeKey: 'download',
     seller: { subject: { type: 'workspace', id: 'w' } },
     variants: [
@@ -263,6 +264,8 @@ test('readSeller and readItem keep only what the checks compare', () => {
       },
     ],
   });
+  // For a section with no words of its own (#1038).
+  assert.equal(item?.summary, 'A made-up line');
   assert.deepEqual(item?.variants, [
     {
       id: 'v',

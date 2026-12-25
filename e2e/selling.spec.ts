@@ -133,7 +133,12 @@ test('selling sections show unless staff turned selling off for the page', async
 
   // With one, the owner picks it, and its price comes with it, locked.
   const made = await request.post(`${MOCK}/e2e/item`, {
-    data: { workspaceId: id, title: 'Pilot wallpapers', amount: 1200 },
+    data: {
+      workspaceId: id,
+      title: 'Pilot wallpapers',
+      summary: 'Twelve made-up wallpapers.',
+      amount: 1200,
+    },
   });
   const { id: itemId } = (await made.json()) as { id: string };
   await page.reload();
@@ -165,6 +170,11 @@ test('selling sections show unless staff turned selling off for the page', async
   await openFeatured(page);
   await expect(product).toHaveValue(itemId);
   await expect(page.locator('[data-preview-screen]')).toContainText('$12');
+  // The section had no line of its own, so it took the product's summary
+  // (#1038), saved as its own words.
+  await expect(page.locator('[data-preview-screen]')).toContainText(
+    'Twelve made-up wallpapers.'
+  );
 
   // Put on sale (#189, version B): the card shows the split and the small
   // print, and the press works only once "I confirm the above" is ticked.

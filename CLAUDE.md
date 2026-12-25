@@ -1,6 +1,6 @@
 # Claude Code notes for this repo
 
-This repo is the Levuche creator app (app.levuche.com) and the levuche.page Worker in `sites/`. It is public: never commit secrets, tokens, client or
+This repo is the Levuche creator app (app.levuche.com), the levuche.page Worker in `sites/` and the small Worker for uploaded pictures in `pictures/`. It is public: never commit secrets, tokens, client or
 account ids, emails or anyone's personal data.
 
 ## Start here

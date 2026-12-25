@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   checkoutRefusal,
-  mustBuyFor,
   NO_BADGE_FEATURE,
   PAGES_FEATURE,
   refusalTag,
@@ -94,8 +93,7 @@ async function checkBuy(
     if (paid) return { outcome: 'already-paid' };
     if (!paidKnown) return { outcome: 'unknown' };
   } else if (slug === PAGES_FEATURE) {
-    if (!mustBuyFor({ paid, pagesOwned }, 2))
-      return { outcome: 'already-paid' };
+    if (pagesOwned) return { outcome: 'already-paid' };
     if (!paidKnown) return { outcome: 'unknown' };
   } else if (slug === NO_BADGE_FEATURE) {
     // Fail closed while what the page holds is unknown. Holding a year is

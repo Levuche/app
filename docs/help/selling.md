@@ -119,7 +119,9 @@ A product reaches buyers through a section of your page.
    do, or **Booking** for a call. A Booking section can also link to a
    booking page you have elsewhere; then it sells nothing here.
 2. Open the section and pick your product. If it's still a draft,
-   publish it in **Selling**, under **Products**, first.
+   publish it in **Selling**, under **Products**, first. An empty title
+   or line of text takes the product's title and summary. Change them in
+   the section whenever you like.
 3. Read the card under it. **How the price splits** shows what the buyer
    pays, Levuche's fee, about what Stripe's card fee is and about what
    you get.

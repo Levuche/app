@@ -563,7 +563,9 @@ test('an agent reads the page’s stats, the same numbers as the Stats tab (#463
     Object.assign(all, { 0: 'view', 1: '/', 3: 'phone', 11: channel, 19: '2' });
     return all;
   };
-  const at = `${new Date().toISOString().slice(0, 10)}T08:00:00.000Z`;
+  // This moment: today in every time zone, as the screen's days are in the one
+  // this computer is in (#689).
+  const at = new Date().toISOString();
   const loaded = await request.post('http://localhost:3101/e2e/stats', {
     data: {
       points: ['instagram', 'instagram', 'search'].map((channel) => ({

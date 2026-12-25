@@ -24,6 +24,9 @@ const {
   withAccent,
   withBackground,
   withRows,
+  withMenu,
+  designMenu,
+  DESIGN_MENUS,
   designRows,
   withFont,
   withGlowCorner,
@@ -69,6 +72,7 @@ const {
   designHighlightFont,
   headingColorProblem,
   highlightColorProblem,
+  highlightShades,
   withHeadingColor,
   withHighlightColor,
   withHighlightFont,
@@ -1038,6 +1042,15 @@ test('words set apart take a font and a colour of their own', () => {
   assert.ok(highlightColorProblem(design, '#f6e0d0'));
   assert.equal(withHighlightColor(design, '#f6e0d0'), design);
   assert.equal(withHighlightColor(design, 'url(x)'), design);
+  // One a title can carry (3 to 1) is kept as picked, and small words get a
+  // shade of it that reads as text does (#731).
+  assert.equal(highlightColorProblem(design, '#DC6530'), null);
+  const orange = withHighlightColor(design, '#DC6530');
+  assert.equal(designHighlightColor(orange), '#dc6530');
+  const shades = siteThemeStyle(designTheme(orange)) as Record<string, string>;
+  assert.equal(shades['--site-highlight-color'], '#dc6530');
+  assert.match(shades['--site-highlight-small'] ?? '', /^#[0-9a-f]{6}$/);
+  assert.notEqual(shades['--site-highlight-small'], '#dc6530');
   // Back to the heading font and the words' own colour.
   const back = withHighlightColor(withHighlightFont(design, null), null);
   assert.equal(back.highlightFont, undefined);
@@ -1054,6 +1067,33 @@ test('words set apart take a font and a colour of their own', () => {
   });
   assert.equal(read.highlightFont, undefined);
   assert.equal(read.highlightColor, undefined);
+});
+
+test('the page and a section give one answer for a highlight colour (#731)', () => {
+  const design = readDesign({ colors: { bg: '#F6F0E6', surface: '#FFFFFF' } });
+  // Bright enough for a title, so both take it.
+  assert.equal(highlightColorProblem(design, '#DC6530'), null);
+  assert.equal(highlightColorProblem(design, '#DC6530', {}), null);
+  assert.equal(
+    highlightColorProblem(design, '#DC6530', { tone: 'surface' }),
+    null
+  );
+  const kept = withHighlightColor(design, '#DC6530');
+  assert.equal(designHighlightColor(kept), '#dc6530');
+  // Small words use a deeper shade, which the Design tab names.
+  const [{ version, shade }] = highlightShades(kept);
+  assert.equal(version, 'light');
+  assert.ok(contrastRatio(shade, '#F6F0E6')! >= 4.5);
+  // One that reads as it is needs none, and one too faint is refused by both.
+  assert.deepEqual(highlightShades(withHighlightColor(design, '#9A3E16')), []);
+  assert.deepEqual(highlightShades(design), []);
+  const page = highlightColorProblem(design, '#F2C9A8');
+  assert.equal(page?.needed, 3);
+  assert.deepEqual(highlightColorProblem(design, '#F2C9A8', {}), page);
+  // A section's own card colour is what its words sit on.
+  assert.ok(
+    highlightColorProblem(design, '#DC6530', { colors: { surface: '#C85A28' } })
+  );
 });
 
 test('a colour for words set apart that stops reading isn’t drawn', () => {
@@ -1281,6 +1321,22 @@ test('even rows are kept, stay across looks and reach the page', () => {
   assert.equal(withLook(even, 'night').rows, 'even');
   assert.equal(designTheme(even).rows, 'even');
   assert.equal(withRows(even, 'auto').rows, undefined);
+});
+
+test('the menu between pages is Shelf until another is picked, and stays across looks (#6)', () => {
+  assert.equal(designMenu(readDesign({})), 'shelf');
+  assert.equal(readDesign({ menu: 'burger' }).menu, undefined);
+  for (const menu of ['index', 'side'] as const) {
+    const picked = withMenu(readDesign({ look: 'clean' }), menu);
+    assert.equal(designMenu(readDesign(picked)), menu);
+    assert.equal(withLook(picked, 'night').menu, menu);
+    assert.equal(designTheme(picked).menu, menu);
+    assert.equal('menu' in withMenu(picked, 'shelf'), false);
+  }
+  assert.deepEqual(
+    DESIGN_MENUS.map((one) => one.id),
+    ['shelf', 'index', 'side']
+  );
 });
 
 test('a right-to-left page language makes the live page read right to left (ui#471)', () => {

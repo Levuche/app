@@ -346,7 +346,12 @@ copy in the Cache API for a day, keyed by the address without its query, and
 `IMAGES` binding, kept per width and Accept class, only widths ≤85% of the
 picture's own (`src/lib/picture-sizes.ts`; any other `?w` is the original;
 a copy Images won't make, such as past the free plan's 5,000 a month, sends
-the original with `X-Picture-Copy: original`, never cached for a year). A picture copied from a
+the original with `X-Picture-Copy: original`, never cached for a year).
+On the real hosts the pictures Worker (`pictures/`, a route on
+`<app>/files/*`) answers that address, near the visitor wherever the app
+runs (docs/DEPLOY.md, "Pictures near the visitor"); in local runs and
+previews the app's own route does. Both call `servePicture`
+(`src/lib/serve-picture.ts`), so change that and never one of the two. A picture copied from a
 linked page for a link card (#5), or YouTube's cover for a video section
 with none, copied at publish (#262, `videoCovers`), skips the upload
 address and goes straight to `keepPicture(db, bucket, { siteId, by, bytes })`, the same
