@@ -299,17 +299,18 @@ npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
 ```
 
-GitHub profile, Repository and Repositories sections (#1014, #253) read
-GitHub's public API from the app Worker, and the sites Worker reads the last
-two again for live pages. Without a key, GitHub allows 60 reads an hour per address, and a
+GitHub profile, Repository, Repositories and Contributions sections (#1014,
+#253) read GitHub's public API from the app Worker, and the sites Worker
+reads the last three again for live pages. **Contributions needs the key**:
+GitHub gives a year of contributions only to an app that has one. Without a key, GitHub allows 60 reads an hour per address, and a
 Worker shares its addresses with others, so reads soon come back refused
 ("GitHub is limiting how often profiles are read"). A key raises that to
 5,000 an hour. Make a **fine-grained personal access token** on a GitHub
 account that belongs to Levuche (Settings > Developer settings >
 Fine-grained tokens), with **Public repositories** read-only access and no
 other permission, and set it as the secret `GITHUB_TOKEN` on both Workers.
-It's sent only to `api.github.com`. Unset, profiles are still read
-without one. The Worker's logs say why a read failed
+It's sent only to `api.github.com`. Unset, everything but Contributions is
+still read without one. The Worker's logs say why a read failed
 (`GitHub profile not read: 403, without GITHUB_TOKEN`).
 
 ```sh
@@ -319,6 +320,30 @@ npx wrangler secret put GITHUB_TOKEN
 cd sites
 npx wrangler secret put GITHUB_TOKEN --env dev
 npx wrangler secret put GITHUB_TOKEN
+```
+
+Live status sections (#253) ask Twitch's API whether a channel is live, and
+Twitch answers only a registered app. Until both Workers have its key the
+section isn't offered to anyone (`src/lib/section-keys.ts`). On a Twitch
+account that belongs to Levuche, with two-factor sign-in on, register an app
+at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps): any
+name without "Twitch" in it, OAuth redirect URL `https://levuche.com`
+(nobody signs in with it), client type **Confidential**. Set its client ID
+and a new secret on both Workers, the sites Worker first, so no page is ever
+offered a section that wouldn't be kept up to date. It's free. The secret is
+sent only to `id.twitch.tv`.
+
+```sh
+cd sites
+npx wrangler secret put TWITCH_CLIENT_ID --env dev
+npx wrangler secret put TWITCH_CLIENT_SECRET --env dev
+npx wrangler secret put TWITCH_CLIENT_ID
+npx wrangler secret put TWITCH_CLIENT_SECRET
+cd ..
+npx wrangler secret put TWITCH_CLIENT_ID --env dev
+npx wrangler secret put TWITCH_CLIENT_SECRET --env dev
+npx wrangler secret put TWITCH_CLIENT_ID
+npx wrangler secret put TWITCH_CLIENT_SECRET
 ```
 
 The team's Slack channel gets a post each time a lead's status changes
@@ -538,7 +563,9 @@ Off until the owner turns it on, on dev first. How it works:
 1. In Buildbase's console, have a working sender on a verified domain, and
    give the API key's role **read** on `marketplace_orders` (it already
    creates `emails_api_sends`). Without the read, each run logs
-   `buyer-emails-ended orders-401` and nothing goes.
+   `buyer-emails-ended orders-401` and nothing goes. The server has to know
+   `fromName` and `replyTo` on `POST /api/v1/server/emails/send`: an older
+   one refuses the email with a 400.
 2. Set the plain variable `BUYER_EMAILS` to `on` on both Workers, the app
    and the sites one, in the dashboard. On the app alone creators could
    queue emails nobody sends; on the sites Worker alone buyers are asked and

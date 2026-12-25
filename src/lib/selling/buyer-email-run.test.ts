@@ -94,7 +94,13 @@ const queue = (count = 2, now = NOON, site = siteId) =>
     now
   );
 
-type Sent = { to: string; key: string; text: string };
+type Sent = {
+  to: string;
+  key: string;
+  text: string;
+  fromName?: string;
+  replyTo?: string;
+};
 
 /** A Buildbase with order n bought by buyer<n>@example.com. */
 function buildbase({
@@ -143,6 +149,8 @@ function buildbase({
         to: body.to.email,
         key: headers['idempotency-key'],
         text: body.text,
+        fromName: body.fromName,
+        replyTo: body.replyTo,
       });
     return answer;
   }) as unknown as typeof fetch;
@@ -193,6 +201,11 @@ test('an email waits for its few minutes, then goes once to each buyer', async (
     'buyer2@example.com',
   ]);
   assert.equal(new Set(sent.map((one) => one.key)).size, 2);
+  // Each under the seller's name, with replies to the seller.
+  for (const { fromName, replyTo } of sent) {
+    assert.match(String(fromName), /\S via Levuche$/);
+    assert.equal(replyTo, 'seller@example.com');
+  }
   const row = await listed();
   assert.equal(row.status, 'sent');
   assert.deepEqual([row.people, row.sent, row.waiting], [2, 2, 0]);

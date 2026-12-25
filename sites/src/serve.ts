@@ -25,6 +25,7 @@ import {
   type ShownPolicy,
 } from '../../src/lib/policy-pins.ts';
 import {
+  facePage,
   iconHash,
   readSharingLook,
   SHARE_PICTURE,
@@ -37,7 +38,7 @@ import {
   siteIconPath,
   refCode,
   type ShareCard,
-  shareText,
+  siteName,
 } from '../../src/lib/sharing.ts';
 import { movedPage } from '../../src/lib/page-store.ts';
 import { countClick, shortLinkFor } from '../../src/lib/short-link-store.ts';
@@ -172,6 +173,12 @@ export interface SitesEnv
    * it GitHub answers far fewer reads.
    */
   GITHUB_TOKEN?: string;
+  /**
+   * Twitch's client ID and its secret (docs/DEPLOY.md), the same as the
+   * app's, to tell whether a channel is live (#253).
+   */
+  TWITCH_CLIENT_ID?: string;
+  TWITCH_CLIENT_SECRET?: string;
   /** Secret: a Cloudflare token with Account Analytics Read (#460). */
   CF_ANALYTICS_TOKEN?: string;
   /** The account id, passed at deploy from the CLOUDFLARE_ACCOUNT_ID variable. */
@@ -696,8 +703,7 @@ export async function sitePicture(
   site: Located,
   page?: PageSnapshot
 ) {
-  const home =
-    snapshot.pages.find((one) => one.path === '') ?? page ?? snapshot.pages[0];
+  const home = facePage(snapshot.pages) ?? page ?? snapshot.pages[0];
   if (!home) return null;
   const card = shareCard(
     home,
@@ -1037,8 +1043,7 @@ async function accountAnswer(
         ])
       : [null, []];
   if (isCreators(snapshot, policies, site.path)) return null;
-  const home = snapshot?.pages.find((one) => one.path === '');
-  const name = home ? shareText(home, site.handle).title : site.handle;
+  const name = siteName(snapshot?.pages ?? [], site.handle);
   const outcome = await serveAccount({
     request,
     url,
@@ -2241,7 +2246,8 @@ export async function serve(
     return new Response(null, {
       status: 301,
       headers: headers(env, 'text/plain', {
-        Location: `${site.base}/${drawn.moved}`,
+        // To Home when the page is the site's Home now.
+        Location: drawn.moved ? `${site.base}/${drawn.moved}` : site.base,
         'Cache-Control': 'public, max-age=300',
       }),
     });
@@ -2361,7 +2367,7 @@ async function draw(
       ? ((await movedPage(env.DB, siteId, snapshot.pages, site.path)) ??
         (await movedPolicy(env.DB, siteId, version, site.path)))
       : null;
-    return moved ? { moved } : null;
+    return moved === null ? null : { moved };
   }
 
   const [picture, look] = await Promise.all([

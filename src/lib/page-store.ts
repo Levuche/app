@@ -10,7 +10,7 @@ import type {
 } from '@cloudflare/workers-types';
 import type { Page } from './db.ts';
 import { policyStore } from './policy-store.ts';
-import { copyTitle, freePagePath, MAX_PAGES } from './site-pages.ts';
+import { copyTitle, freePagePath, MAX_PAGES, pathParts } from './site-pages.ts';
 import type { StarterBlock } from './starter.ts';
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -18,8 +18,12 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const OWN = `site_id IN (SELECT id FROM sites
   WHERE workspace_id = ?1 AND status != 'deleted')`;
 
-/** What of a page its settings change: what a save saw, and what it writes. */
-export type PageFields = Pick<Page, 'title' | 'path' | 'hidden'>;
+/**
+ * What of a page its settings change: what a save saw, and what it writes.
+ * Its words for search and sharing (#7) are left as they are when left out.
+ */
+export type PageFields = Pick<Page, 'title' | 'path' | 'hidden'> &
+  Partial<Pick<Page, 'shareTitle' | 'shareDescription'>>;
 
 /** A page as the live version holds it. */
 export interface LivePage {
@@ -181,7 +185,11 @@ export function pageStore(
         from.title,
         new Set(all.map((page) => page.title))
       );
-      const path = freePagePath(title, await this.taken(from.siteId));
+      const path = freePagePath(
+        title,
+        await this.taken(from.siteId),
+        pathParts(from.path).inside
+      );
       const [blocks, layouts] = await db.batch<{
         id: string;
         type: string;
@@ -255,10 +263,11 @@ export function pageStore(
     },
 
     /**
-     * Saves a page's name, address and whether it's hidden, only over what
-     * the screen showed (`seen`): 'changed' when a teammate changed them
+     * Saves a page's name, address, whether it's hidden and its words for
+     * search and sharing, only over what the screen showed (`seen`): 'changed' when a teammate changed them
      * since, 'taken' when the address is another page's, false when the
-     * page is gone. Home keeps its address and is always shown.
+     * page is gone. Home keeps its address and is always shown. The pages
+     * inside it (shop/cakes) go with it to its new address.
      */
     async save(
       pageId: string,
@@ -270,15 +279,20 @@ export function pageStore(
       if (!page || page.removed) return false;
       const path = page.isHome ? '' : fields.path;
       const hidden = page.isHome ? 0 : Number(fields.hidden);
+      const words = fields.shareTitle !== undefined;
       try {
         const answers = await db.batch([
           ...(path && path !== page.path ? [freed(page.siteId, path)] : []),
           db
             .prepare(
               `UPDATE pages SET title = ?3, path = ?4, hidden = ?5,
+               share_title = iif(?9, ?10, share_title),
+               share_description = iif(?9, ?11, share_description),
                updated_at = ${NOW}
                WHERE id = ?2 AND removed = 0 AND ${OWN}
-               AND title = ?6 AND path = ?7 AND hidden = ?8`
+               AND title = ?6 AND path = ?7 AND hidden = ?8
+               AND (?9 = 0 OR (share_title IS ?12
+                 AND share_description IS ?13))`
             )
             .bind(
               workspaceId,
@@ -288,11 +302,31 @@ export function pageStore(
               hidden,
               seen.title,
               seen.path,
-              Number(seen.hidden)
+              Number(seen.hidden),
+              Number(words),
+              fields.shareTitle ?? null,
+              fields.shareDescription ?? null,
+              seen.shareTitle ?? null,
+              seen.shareDescription ?? null
             ),
           ...(note ? [note] : []),
+          ...(page.path && path !== page.path
+            ? [
+                // Only once the page itself has moved.
+                db
+                  .prepare(
+                    `UPDATE pages SET path = ?4 || substr(path, length(?3) + 1),
+                     updated_at = ${NOW}
+                     WHERE site_id = ?2 AND ${OWN}
+                     AND substr(path, 1, length(?3) + 1) = ?3 || '/'
+                     AND EXISTS (SELECT 1 FROM pages p
+                       WHERE p.id = ?5 AND p.path = ?4)`
+                  )
+                  .bind(workspaceId, page.siteId, page.path, path, pageId),
+              ]
+            : []),
         ]);
-        const saved = answers.at(note ? -2 : -1);
+        const saved = answers[path && path !== page.path ? 1 : 0];
         return saved && saved.meta.changes > 0 ? true : 'changed';
       } catch (error) {
         if (taken(error)) return 'taken';
@@ -325,6 +359,80 @@ export function pageStore(
         ...(note ? [note] : []),
       ]);
       return true;
+    },
+
+    /**
+     * Makes a page the site's Home (#22): it opens at the site's own address,
+     * first and in the menu, and the Home until now becomes a page like the
+     * others, right after it. That one gets back the address it's live at,
+     * or a free one from its name. False when the page is gone or somebody
+     * chose another Home meanwhile; true for the page that is Home already.
+     */
+    async makeHome(
+      pageId: string,
+      note?: D1PreparedStatement
+    ): Promise<boolean> {
+      const page = await find(pageId);
+      if (!page || page.removed) return false;
+      if (page.isHome) return true;
+      const pages = await listed(page.siteId);
+      const old = pages.find((one) => one.isHome);
+      if (!old) return false;
+      const [used, live] = await Promise.all([
+        this.taken(page.siteId),
+        this.live(page.siteId),
+      ]);
+      used.delete(page.path);
+      const was = live.find((one) => one.id === old.id)?.path;
+      const path = was && !used.has(was) ? was : freePagePath(old.title, used);
+      try {
+        const answers = await db.batch([
+          freed(page.siteId, path),
+          // Out of the way first: an address, and Home, is one page's only.
+          db
+            .prepare(
+              `UPDATE pages SET is_home = 0, path = '~' || id,
+               updated_at = ${NOW}
+               WHERE id = ?2 AND is_home = 1 AND ${OWN}
+               AND EXISTS (SELECT 1 FROM pages p WHERE p.id = ?3
+                 AND p.site_id = pages.site_id AND p.removed = 0)`
+            )
+            .bind(workspaceId, old.id, pageId),
+          db
+            .prepare(
+              `UPDATE pages SET is_home = 1, path = '', hidden = 0,
+               updated_at = ${NOW}
+               WHERE id = ?2 AND removed = 0 AND ${OWN}
+               AND NOT EXISTS (SELECT 1 FROM pages p
+                 WHERE p.site_id = pages.site_id AND p.is_home = 1)`
+            )
+            .bind(workspaceId, pageId),
+          ...(note ? [note] : []),
+          db
+            .prepare(
+              `UPDATE pages SET path = ?3
+               WHERE id = ?2 AND path = '~' || id AND removed = 0 AND ${OWN}`
+            )
+            .bind(workspaceId, old.id, path),
+          // Only behind the new Home: not when another got there first.
+          ...[pageId, ...pages.map((one) => one.id)]
+            .filter((one, at) => at === 0 || one !== pageId)
+            .map((one, position) =>
+              db
+                .prepare(
+                  `UPDATE pages SET position = ?4
+                   WHERE id = ?3 AND site_id = ?2 AND position != ?4 AND ${OWN}
+                   AND EXISTS (SELECT 1 FROM pages p
+                     WHERE p.id = ?5 AND p.is_home = 1)`
+                )
+                .bind(workspaceId, page.siteId, one, position, pageId)
+            ),
+        ]);
+        return answers[2].meta.changes > 0;
+      } catch (error) {
+        if (taken(error)) return false;
+        throw error;
+      }
     },
 
     /**
@@ -383,7 +491,8 @@ export function pageStore(
 /**
  * Where the page that once had `path` on a site is in `pages`, the version
  * being served, or null: a page that got a new address keeps sending
- * visitors on from its old ones (#22). Any site's: the sites Worker's read.
+ * visitors on from its old ones (#22). '' for one that's Home now. Any
+ * site's: the sites Worker's read.
  */
 export async function movedPage(
   db: D1Database,
@@ -398,7 +507,7 @@ export async function movedPage(
     )
     .bind(siteId, path)
     .first<{ id: string }>();
-  return (row && pages.find((page) => page.id === row.id)?.path) || null;
+  return (row && pages.find((page) => page.id === row.id)?.path) ?? null;
 }
 
 /** A copied section's settings with no product in them. */

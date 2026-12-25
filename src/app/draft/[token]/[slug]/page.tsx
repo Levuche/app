@@ -7,7 +7,7 @@ import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
 import { wordsForPage } from '@/lib/page-words';
 import { newestPolicies } from '@/lib/policy-pins';
-import { shareText } from '@/lib/sharing';
+import { siteName } from '@/lib/sharing';
 import { database } from '@/lib/sites';
 
 type Props = { params: Promise<{ token: string; slug: string }> };
@@ -32,10 +32,7 @@ export default async function DraftPolicy({ params }: Props) {
   const policies = await newestPolicies(db, found.siteId);
   const policy = policies.find((one) => one.slug === slug);
   if (!policy) notFound();
-  const home = found.draft.pages.find((page) => page.path === '');
-  const pageName = home
-    ? shareText(home, found.handle).title
-    : siteAddress(found.handle);
+  const pageName = siteName(found.draft.pages, siteAddress(found.handle));
   const base = `/draft/${token}`;
   const theme = designTheme(readDesign(found.draft.theme));
   const words = await wordsForPage(theme);

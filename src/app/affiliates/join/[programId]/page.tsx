@@ -24,7 +24,7 @@ import type { FanRow, PublicProgram } from '@/lib/selling/affiliate-page';
 import { isProgramId, livePageOfProgram } from '@/lib/selling/owner-affiliates';
 import { ownerAffiliatesOn } from '@/lib/selling/switches';
 import { FAN_AFFILIATE_WORDS, PROGRAM_PAGE_WORDS } from '@/lib/selling-copy';
-import { shareText } from '@/lib/sharing';
+import { siteName } from '@/lib/sharing';
 import { database } from '@/lib/sites';
 import { joinProgram } from './actions';
 import { CopyLink, OtherEmail } from './fan-controls';
@@ -113,8 +113,7 @@ export default async function JoinProgramPage({ params, searchParams }: Props) {
   const snapshot = JSON.parse(live.snapshot) as SiteSnapshot;
   const design = readDesign(snapshot.theme);
   const scheme = colorScheme(design);
-  const front = snapshot.pages.find((one) => one.path === '');
-  const name = front ? shareText(front, live.handle).title : live.handle;
+  const name = siteName(snapshot.pages, live.handle);
   const home = `https://${siteAddress(live.handle)}/`;
   const problem = problemOf((await searchParams).said);
 

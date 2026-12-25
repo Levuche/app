@@ -66,6 +66,12 @@ test('the menu lists every page that isn’t hidden, and marks the open one', ()
       false
     );
   }
+  // Another page as Home: the name stays, from the page with the profile.
+  const swapped = siteMenu([page('', 'Shop'), { ...home, path: 'home-page' }], {
+    ...where,
+    at: '',
+  });
+  assert.equal(swapped?.name, 'Rise & Crumb');
   // With no name on the profile, the address says whose it is.
   const plain = siteMenu([page('', 'Home'), pages[1]], { ...where, at: '' });
   assert.equal(plain?.name, 'rise');

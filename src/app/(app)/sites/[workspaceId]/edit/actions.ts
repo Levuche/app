@@ -29,6 +29,7 @@ import {
   wordsFromProduct,
 } from '@/lib/selling/products';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { withoutKey } from '@/lib/section-keys';
 import { sellingVisible } from '@/lib/selling/switches';
 import {
   loadSaleCard,
@@ -105,7 +106,10 @@ export const addBlock = siteAction(
     // Add a section lists it.
     const selling =
       isSellingBlock(type) && sellingVisible(access.site, process.env);
-    if (!isEditorBlock(type) && !selling)
+    if (
+      (!isEditorBlock(type) && !selling) ||
+      withoutKey(process.env).includes(type)
+    )
       return { error: 'That section isn’t offered yet.' };
     if (at !== undefined && !Number.isInteger(at))
       return { error: 'Pick a place on the page.' };

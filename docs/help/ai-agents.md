@@ -77,6 +77,8 @@ what your page is for, and the agent works through it step by step.
   editor. It works with your role on each page and never more, so it can't
   change anything in a page where you're a viewer (see
   [Working as a team](team.md)).
+- Add, copy, rename, move, hide and remove the pages of a site with
+  [several pages](more-pages.md), and pick the menu between them.
 - Add a picture, sent as a file or from a public web address, kept with
   your page's own pictures.
 - Fill a link card from the page it links to: its title, description and

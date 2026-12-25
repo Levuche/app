@@ -119,6 +119,8 @@ export const OWN_VARIATIONS: Record<string, Props[]> = {
   'repo-card': [],
   'repo-list': each('columns', [1, 2]),
   'package-stats': [],
+  'contribution-graph': [{ title: undefined }],
+  'live-status': [],
 };
 
 /** The colours every section can take. */
@@ -206,6 +208,8 @@ function longer(type: string, props: Props): Props {
     ...(type.startsWith('repo-')
       ? { name: WORD, description: LONG, stars: 1_234_567, forks: 98_765 }
       : {}),
+    // The longest name a Twitch channel can have, in its widest letters.
+    ...(type === 'live-status' ? { channel: 'W'.repeat(25) } : {}),
     ...(type === 'package-stats'
       ? {
           name: SCOPED,

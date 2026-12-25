@@ -9,6 +9,11 @@
  * dev in, with @levuche/ui dev of the same day; first drawn from dev at the
  * start of the work with v0.28.0).
  *
+ * ui 0.32.7 changed what its example pages hold (ui#566: shops, songs and
+ * newsletters, no made-up tick). Their fingerprints, and those of the designs
+ * drawn around the first one, were drawn again from the new examples by ui
+ * 0.32.6, so they still say what 0.32.7 has to match.
+ *
  * To draw the snapshot again from older code, put this file in that copy
  * of the app and run `node scripts/old-pages-snapshot.ts` there. Only add
  * pages here, never change one, or the comparison stops meaning anything.

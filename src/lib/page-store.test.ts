@@ -152,6 +152,162 @@ test('a page’s settings save only over what the screen showed', async () => {
   assert.equal(await list(), 'home store about(hidden)');
 });
 
+test('the pages inside one move with it, and old links go on (#22)', async () => {
+  const { pages, siteId, store, add, list } = await site();
+  const shop = await add('Shop');
+  const cakes = await add('Cakes', 'shop/cakes');
+  await add('Shops', 'shops');
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  const seen = { title: 'Shop', path: 'shop', hidden: true };
+  // A save the store refuses moves nothing.
+  assert.equal(
+    await pages.save(
+      shop,
+      { ...seen, path: 'store' },
+      { ...seen, title: 'Old' }
+    ),
+    'changed'
+  );
+  assert.equal(
+    await list(),
+    'home shop(hidden) shop/cakes(hidden) shops(hidden)'
+  );
+  assert.equal(await pages.save(shop, { ...seen, path: 'store' }, seen), true);
+  assert.equal(
+    await list(),
+    'home store(hidden) store/cakes(hidden) shops(hidden)'
+  );
+  const goes = async (path: string) =>
+    movedPage(db, siteId, (await store.draft(siteId))!.pages, path);
+  assert.equal(await goes('shop'), 'store');
+  assert.equal(await goes('shop/cakes'), 'store/cakes');
+  // A copy goes beside the one it copies.
+  const copy = await pages.copy(cakes);
+  assert.ok(copy && typeof copy === 'object');
+  assert.match(
+    await list(),
+    /store\/cakes\(hidden\) store\/cakes-copy\(hidden\)/
+  );
+  assert.equal((await store.discardDraft(siteId, 'sam')).ok, true);
+  assert.match(
+    await list(),
+    /^home shop\(hidden\) shop\/cakes\(hidden\) shops\(hidden\)/
+  );
+});
+
+test('another page can be Home, and the old one goes after it (#22)', async () => {
+  const { pages, siteId, store, add, list, home } = await site();
+  const shop = await add('Shop');
+  const about = await add('About');
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  const go = async (path: string) =>
+    movedPage(db, siteId, (await store.draft(siteId))!.pages, path);
+  const isHome = async () =>
+    (await store.pages(siteId)).filter((page) => page.isHome);
+
+  assert.equal(await pages.makeHome(about), true);
+  // Home's name is kept as an address, but not one Levuche keeps.
+  const old = (await store.pages(siteId))[1];
+  assert.equal(old.id, home.id);
+  assert.equal(await list(), `home ${old.path} shop(hidden)`);
+  assert.deepEqual(
+    (await isHome()).map((page) => [page.id, page.path, page.hidden]),
+    [[about, '', false]]
+  );
+  // A link to the page's old address goes to the site's own.
+  assert.equal(await go('about'), '');
+  // It's Home already: nothing to do.
+  assert.equal(await pages.makeHome(about), true);
+
+  // One line on Publish, which puts everything back.
+  const found = await store.sinceLive(siteId);
+  assert.deepEqual(
+    found?.changes.map((change) => change.key),
+    ['home']
+  );
+  assert.ok((await store.discardDraft(siteId, 'sam')).ok);
+  assert.equal(await list(), 'home shop(hidden) about(hidden)');
+  assert.deepEqual(
+    (await isHome()).map((page) => page.id),
+    [home.id]
+  );
+
+  // Published, then back: the page gets the address it was live at.
+  await pages.makeHome(shop);
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  assert.equal(await go('shop'), '');
+  assert.equal(await pages.makeHome(home.id), true);
+  assert.equal(await list(), 'home shop about(hidden)');
+  await store.publish(siteId, 'sam', null);
+  // An address Home had for a while goes on to it too.
+  assert.equal(await go(old.path), '');
+  assert.equal(await go('shop'), 'shop');
+});
+
+test('only a page that is there, and one’s own, can be Home', async () => {
+  const { pages, siteId, store, add, list, home } = await site();
+  const shop = await add('Shop');
+  await pages.setRemoved(shop, true);
+  assert.equal(await pages.makeHome(shop), false);
+  assert.equal(await pages.makeHome('nope'), false);
+  const theirs = await site();
+  assert.equal(await theirs.pages.makeHome(shop), false);
+  await pages.setRemoved(shop, false);
+  // Two at once: one Home, whoever wins.
+  const about = await add('About');
+  await Promise.all([pages.makeHome(shop), pages.makeHome(about)]);
+  const all = await store.pages(siteId);
+  assert.equal(all.filter((page) => page.isHome).length, 1);
+  assert.equal(all.filter((page) => page.path === '').length, 1);
+  assert.equal(new Set(all.map((page) => page.path)).size, 3);
+  assert.ok(home && (await list()).startsWith('home '));
+});
+
+test('a page keeps words of its own for search and sharing (#7)', async () => {
+  const { pages, siteId, store, add } = await site();
+  const id = await add('Shop');
+  const words = async () => {
+    const page = (await store.pages(siteId)).find((one) => one.id === id)!;
+    return [page.shareTitle, page.shareDescription];
+  };
+  const seen = { title: 'Shop', path: 'shop', hidden: true };
+  const none = { ...seen, shareTitle: null, shareDescription: null };
+  const own = {
+    ...seen,
+    shareTitle: 'Hats by Sam',
+    shareDescription: 'Knitted to order.',
+  };
+  assert.equal(await pages.save(id, own, none), true);
+  assert.deepEqual(await words(), ['Hats by Sam', 'Knitted to order.']);
+  // Over what the screen showed, or not at all.
+  assert.equal(
+    await pages.save(id, { ...none, shareTitle: 'Late' }, none),
+    'changed'
+  );
+  // A save that says nothing of them, as showing it in the menu, keeps them.
+  assert.equal(await pages.save(id, { ...seen, hidden: false }, seen), true);
+  assert.deepEqual(await words(), ['Hats by Sam', 'Knitted to order.']);
+  const found = await store.sinceLive(siteId);
+  assert.deepEqual(
+    found?.changes.map((change) => change.key),
+    [`page:${id}`]
+  );
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  assert.equal(
+    await pages.save(id, { ...none, hidden: false }, { ...own, hidden: false }),
+    true
+  );
+  assert.deepEqual(await words(), [null, null]);
+  assert.deepEqual(
+    (await store.sinceLive(siteId))?.changes.map((change) => change.key),
+    [`sharing:${id}`]
+  );
+});
+
 test('a page can’t take a policy’s address', async () => {
   const { workspaceId, siteId, pages } = await site();
   await policyStore(db, { workspaceId }).create(siteId, 'privacy', {

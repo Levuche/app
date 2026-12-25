@@ -137,7 +137,7 @@ export function creatorJsonLd({
 }: {
   site: Pick<Located, 'handle' | 'base'>;
   page: PageSnapshot;
-  /** The site's home page (the page itself on the home page). */
+  /** The page that says whose site it is: Home, mostly (facePage). */
   home: PageSnapshot;
   noindex: boolean;
 }): string {
@@ -170,7 +170,7 @@ export function creatorJsonLd({
     graph.push({
       '@type': 'WebSite',
       '@id': `${homeUrl}#website`,
-      name: shareText(home, site.handle).title,
+      name: shareText(page, who.name ?? site.handle).title,
       url: homeUrl,
     });
   graph.push(...places);

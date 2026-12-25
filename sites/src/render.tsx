@@ -55,6 +55,8 @@ import {
   SHARE_PICTURE,
   searchTitle,
   shareText,
+  facePage,
+  siteName,
   tagOutboundLinks,
 } from '../../src/lib/sharing';
 import { ImageResponse } from '../generated/og/index.edge.js';
@@ -627,13 +629,12 @@ export const render: Renderer = {
     preview,
     madeWith,
   }) {
-    const { title, description } = shareText(page, site.handle);
-    const home = snapshot.pages.find((one) => one.path === '') ?? page;
-    const { title: siteName } = shareText(home, site.handle);
+    const pageName = siteName(snapshot.pages, site.handle);
+    const { title, description } = shareText(page, pageName);
     // A page beside Home seldom has a profile, so the site's name comes from
     // Home: "About | Lena Cole", never the address.
     const shared =
-      page.path && !page.shareTitle ? `${page.title} | ${siteName}` : title;
+      page.path && !page.shareTitle ? `${page.title} | ${pageName}` : title;
     // Tagging links to other sites (#7) is the creator's choice, published
     // with the page (on for new pages, #459); links to this site itself are
     // never tagged. Each carries the handle and its section's type.
@@ -657,15 +658,20 @@ export const render: Renderer = {
     );
     return document({
       // The home page's title says what the creator does too (#682).
-      title: page.path ? shared : searchTitle(page, site.handle),
+      title: page.path ? shared : searchTitle(page, pageName),
       shareTitle: shared,
       description,
       url: page.path ? `${site.base}/${page.path}` : `${site.base}/`,
       image: sharePicture,
-      imageAlt: siteName,
+      imageAlt: pageName,
       noindex,
       // Who the page is about (#321), only where search engines may list it.
-      structuredData: creatorJsonLd({ site, page, home, noindex }),
+      structuredData: creatorJsonLd({
+        site,
+        page,
+        home: facePage(snapshot.pages) ?? page,
+        noindex,
+      }),
       inApp,
       design,
       refresh,
@@ -742,17 +748,14 @@ export const render: Renderer = {
     preview,
     madeWith,
   }) {
-    const home = snapshot.pages.find((one) => one.path === '');
-    const { title: siteName } = home
-      ? shareText(home, site.handle)
-      : { title: site.handle };
+    const pageName = siteName(snapshot.pages, site.handle);
     const design = readDesign(snapshot.theme);
     return document({
-      title: `${policy.title} | ${siteName}`,
+      title: `${policy.title} | ${pageName}`,
       description: policy.description || null,
       url: `${site.base}/${policy.slug}`,
       image: sharePicture,
-      imageAlt: siteName,
+      imageAlt: pageName,
       noindex,
       inApp,
       design,
@@ -763,7 +766,7 @@ export const render: Renderer = {
           policy={policy}
           theme={designTheme(design)}
           words={await wordsForPage(design)}
-          pageName={siteName}
+          pageName={pageName}
           home={`${site.base}/`}
           menu={siteMenu(snapshot.pages, {
             base: site.base,
@@ -841,17 +844,14 @@ export const render: Renderer = {
         affiliate,
         program,
       });
-    const home = snapshot.pages.find((one) => one.path === '');
-    const { title: siteName } = home
-      ? shareText(home, site.handle)
-      : { title: site.handle };
+    const pageName = siteName(snapshot.pages, site.handle);
     const design = readDesign(snapshot.theme);
     return document({
-      title: `${PROGRAM_WORDS.link} | ${siteName}`,
+      title: `${PROGRAM_WORDS.link} | ${pageName}`,
       description: PROGRAM_WORDS.lead,
       url: program,
       image: sharePicture,
-      imageAlt: siteName,
+      imageAlt: pageName,
       noindex,
       inApp,
       design,
@@ -859,7 +859,7 @@ export const render: Renderer = {
       children: (
         <ProgramView
           programs={programs}
-          pageName={siteName}
+          pageName={pageName}
           home={`${site.base}/`}
           joinHref={joinHref}
           termsHref={termsHref}
@@ -905,10 +905,7 @@ export const render: Renderer = {
     affiliate,
     madeWith,
   }) {
-    const home = snapshot.pages.find((one) => one.path === '');
-    const { title: siteName } = home
-      ? shareText(home, site.handle)
-      : { title: site.handle };
+    const pageName = siteName(snapshot.pages, site.handle);
     const design = readDesign(snapshot.theme);
     // The page's own Terms, Refund and Privacy policies: a written one at
     // its address on the page, else the link the creator pasted.
@@ -921,7 +918,7 @@ export const render: Renderer = {
     const origin = new URL(site.base).origin;
     const buyAddress = view.action.split('?')[0];
     return document({
-      title: `${view.title} | ${siteName}`,
+      title: `${view.title} | ${pageName}`,
       // Without an affiliate's code: never in the page's own address.
       url: `${origin}${buyAddress}`,
       noindex: true,
@@ -1044,17 +1041,14 @@ export const render: Renderer = {
     pages,
     madeWith,
   }) {
-    const home = snapshot?.pages.find((one) => one.path === '');
-    const siteName = site
-      ? home
-        ? shareText(home, site.handle).title
-        : site.handle
+    const pageName = site
+      ? siteName(snapshot?.pages ?? [], site.handle)
       : 'Levuche';
     const design = snapshot ? readDesign(snapshot.theme) : {};
     const title = order?.title || order?.seller || 'Your order';
     return document({
       // The address without its query: the token stays out of the head.
-      title: `${title} | ${siteName}`,
+      title: `${title} | ${pageName}`,
       url,
       noindex: true,
       inApp,

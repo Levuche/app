@@ -159,7 +159,7 @@ import {
   timesRange,
   utcDay,
 } from '../../src/lib/selling/times.ts';
-import { shareText } from '../../src/lib/sharing.ts';
+import { siteName } from '../../src/lib/sharing.ts';
 import { countryName } from '../../src/lib/stats-words.ts';
 import type { RateLimit } from './forms.ts';
 import { buyersBase, type Located, type SitesConfig } from './locate.ts';
@@ -680,11 +680,10 @@ async function answerBuy(
   const ordersAt = buyersBase(site, env);
   const orderHref =
     ordersAt === site.base ? `${url.origin}${orderPath}` : `${ordersAt}/order`;
-  const home = snapshot.pages.find((one) => one.path === '');
   // The page's name, as its tab and share card have it: the seller's name
   // when Buildbase's item has none, and the product's when the section
   // has no title.
-  const pageName = home ? shareText(home, site.handle).title : site.handle;
+  const pageName = siteName(snapshot.pages, site.handle);
   const view = (
     state: BuyView['state'],
     read: { live: LiveItem; buy: BuyItem } | null,

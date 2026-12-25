@@ -85,6 +85,8 @@ export const GALLERY_PAGES: readonly string[] = [
   'repo-card',
   'repo-list',
   'package-stats',
+  'contribution-graph',
+  'live-status',
 ];
 
 /**
