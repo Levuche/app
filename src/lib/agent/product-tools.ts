@@ -257,12 +257,17 @@ function sellerError(error: unknown): never {
     ],
   };
   const known = code ? words[code] : undefined;
-  if (known) throw new McpToolError(known[0], { code: known[1] });
+  // A 5xx is Buildbase's fault, not the agent's, so it's logged as one
+  // (call-log.ts).
+  const fault =
+    typeof status === 'number' && status >= 500 ? { status } : undefined;
+  if (known) throw new McpToolError(known[0], { code: known[1], ...fault });
   if (status === 401 || status === 403)
     throw new McpToolError(refusal('sell'), { code: 'forbidden' });
   if (status === 501 || status === 503)
     throw new McpToolError(words.UPLOADS_UNAVAILABLE[0], {
       code: 'not_available',
+      ...fault,
     });
   throw new McpToolError(
     'Can’t reach the creator’s products right now. Try again.',

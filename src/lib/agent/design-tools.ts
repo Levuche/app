@@ -1635,6 +1635,7 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
     if (!files)
       throw new McpToolError('Fonts can’t be kept here right now.', {
         code: 'not_available',
+        status: 503,
       });
     const siteId = site.site.id;
     const before = readDesign(await site.store.theme(siteId));
