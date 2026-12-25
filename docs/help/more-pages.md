@@ -30,7 +30,8 @@ To work on another page, choose it in the row above the editor. **Hidden**,
 
 Open the page, then choose the three dots beside the row:
 
-- **Page settings**: its name, its address, and whether it's in the menu.
+- **Page settings**: its name, its address, whether it's in the menu, and the
+  title and description its link shows when it's shared and in search.
 - **Link and QR code**: a link and a code for the page, or for one section of
   it, to copy or download.
 - **Show in the menu** or **Hide from the menu**.
@@ -41,6 +42,10 @@ Open the page, then choose the three dots beside the row:
 
 Home is always first and always in the menu. It opens at your site's own
 address, so it can't be moved, hidden or removed.
+
+Left empty, a page's shared title is its name and your site's, as in "Shop |
+Sam Rivera". Home's title and description, and the picture every page's link
+shows, are in **Settings** under **How your link looks when shared**.
 
 When you change the address of a page that's live, its old address sends
 visitors to the new one from your next publish, so links and QR codes you've

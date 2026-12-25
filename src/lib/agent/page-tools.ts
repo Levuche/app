@@ -14,6 +14,11 @@ import type { AgentChange, Page } from '../db.ts';
 import { siteAddress } from '../handle.ts';
 import { pageStore } from '../page-store.ts';
 import {
+  cleanShareText,
+  MAX_SHARE_DESCRIPTION,
+  MAX_SHARE_TITLE,
+} from '../sharing.ts';
+import {
   freePagePath,
   isPageKind,
   MAX_PAGE_TITLE,
@@ -98,6 +103,13 @@ async function pagesNow(ctx: Ctx, site: Site) {
         }),
     is_home: page.isHome,
     in_menu: !page.hidden && !page.removed,
+    // Home's are in get_design, with the rest of its sharing look.
+    ...(page.isHome
+      ? {}
+      : {
+          share_title: page.shareTitle,
+          share_description: page.shareDescription,
+        }),
     state: pageState({ ...page, live: live.has(page.id) }),
   });
   const kept = pages.filter((page) => !page.removed);
@@ -147,6 +159,17 @@ function nameOf(value: unknown): string {
   const name = pageTitle(value);
   const problem = pageTitleError(name);
   return problem ? refuse(problem, 'invalid_arguments') : name;
+}
+
+/** Words for search and sharing as sent: undefined leaves them, null clears. */
+function shareWords(value: unknown, name: string, most: number) {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'string' || value.trim().length > most)
+    return refuse(
+      `${name} is up to ${most} characters, or null.`,
+      'invalid_arguments'
+    );
+  return cleanShareText(value, most);
 }
 
 function yesOrNo(value: unknown, name: string): boolean | undefined {
@@ -310,7 +333,7 @@ export const updatePage = defineMcpTool<never, AgentContext>({
   name: 'update_page',
   title: 'Name, show or move a page',
   description:
-    'Changes a page of the draft: its name, its address, whether it is in the menu, and its place among the pages. Send only what to change. Home can be renamed, but keeps its address and stays first and in the menu. Once published, an old address sends visitors on to the new one. For the page’s layout use set_page_layout, and for its sections update_section.',
+    'Changes a page of the draft: its name, its address, whether it is in the menu, its place among the pages, and the title and description its link shows when shared and in search. Send only what to change. Home can be renamed, but keeps its address and stays first and in the menu. Once published, an old address sends visitors on to the new one. Home’s title and description are set with set_sharing. For the page’s layout use set_page_layout, and for its sections update_section.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -334,6 +357,17 @@ export const updatePage = defineMcpTool<never, AgentContext>({
         description:
           'Its place among the pages: Home is always 0, so 1 is right after Home.',
       },
+      share_title: {
+        type: ['string', 'null'],
+        maxLength: MAX_SHARE_TITLE,
+        description:
+          'The title its link shows when shared and in search. null goes back to the page’s name and the site’s.',
+      },
+      share_description: {
+        type: ['string', 'null'],
+        maxLength: MAX_SHARE_DESCRIPTION,
+        description: 'The line or two under that title. null shows none.',
+      },
     },
     required: ['site_id'],
     additionalProperties: false,
@@ -348,19 +382,36 @@ export const updatePage = defineMcpTool<never, AgentContext>({
       'new_path',
       'in_menu',
       'position',
+      'share_title',
+      'share_description',
     ]);
     const site = await openDraft(ctx, args.site_id);
     const page = await findPage(site, args.path);
     const store = storeOf(ctx, site);
     const inMenu = yesOrNo(args.in_menu, 'in_menu');
     const { position } = args;
+    const shareTitle = shareWords(
+      args.share_title,
+      'share_title',
+      MAX_SHARE_TITLE
+    );
+    const shareDescription = shareWords(
+      args.share_description,
+      'share_description',
+      MAX_SHARE_DESCRIPTION
+    );
     if (
-      [args.name, args.new_path, inMenu, position].every(
-        (one) => one === undefined
-      )
+      [
+        args.name,
+        args.new_path,
+        inMenu,
+        position,
+        shareTitle,
+        shareDescription,
+      ].every((one) => one === undefined)
     )
       refuse(
-        'Send what to change: name, new_path, in_menu or position.',
+        'Send what to change: name, new_path, in_menu, position, share_title or share_description.',
         'invalid_arguments'
       );
     if (
@@ -381,7 +432,21 @@ export const updatePage = defineMcpTool<never, AgentContext>({
         'position is a whole number from 1, right after Home.',
         'invalid_arguments'
       );
-    const seen = { title: page.title, path: page.path, hidden: page.hidden };
+    if (
+      page.isHome &&
+      (shareTitle !== undefined || shareDescription !== undefined)
+    )
+      refuse(
+        'Home’s title and description are set with set_sharing.',
+        'invalid_arguments'
+      );
+    const seen = {
+      title: page.title,
+      path: page.path,
+      hidden: page.hidden,
+      shareTitle: page.shareTitle,
+      shareDescription: page.shareDescription,
+    };
     const fields = {
       title: args.name === undefined ? page.title : nameOf(args.name),
       path:
@@ -389,6 +454,11 @@ export const updatePage = defineMcpTool<never, AgentContext>({
           ? page.path
           : String(args.new_path).replace(/^\/|\/$/g, ''),
       hidden: inMenu === undefined ? page.hidden : !inMenu,
+      shareTitle: shareTitle === undefined ? page.shareTitle : shareTitle,
+      shareDescription:
+        shareDescription === undefined
+          ? page.shareDescription
+          : shareDescription,
     };
     if (fields.path !== page.path) {
       const problem = pagePathError(
@@ -400,7 +470,9 @@ export const updatePage = defineMcpTool<never, AgentContext>({
     if (
       fields.title !== seen.title ||
       fields.path !== seen.path ||
-      fields.hidden !== seen.hidden
+      fields.hidden !== seen.hidden ||
+      fields.shareTitle !== seen.shareTitle ||
+      fields.shareDescription !== seen.shareDescription
     ) {
       const saved = await store.save(page.id, fields, seen);
       if (saved === 'taken') refuse(PAGE_TAKEN, 'conflict');

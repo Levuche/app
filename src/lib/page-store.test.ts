@@ -152,6 +152,48 @@ test('a page’s settings save only over what the screen showed', async () => {
   assert.equal(await list(), 'home store about(hidden)');
 });
 
+test('a page keeps words of its own for search and sharing (#7)', async () => {
+  const { pages, siteId, store, add } = await site();
+  const id = await add('Shop');
+  const words = async () => {
+    const page = (await store.pages(siteId)).find((one) => one.id === id)!;
+    return [page.shareTitle, page.shareDescription];
+  };
+  const seen = { title: 'Shop', path: 'shop', hidden: true };
+  const none = { ...seen, shareTitle: null, shareDescription: null };
+  const own = {
+    ...seen,
+    shareTitle: 'Hats by Sam',
+    shareDescription: 'Knitted to order.',
+  };
+  assert.equal(await pages.save(id, own, none), true);
+  assert.deepEqual(await words(), ['Hats by Sam', 'Knitted to order.']);
+  // Over what the screen showed, or not at all.
+  assert.equal(
+    await pages.save(id, { ...none, shareTitle: 'Late' }, none),
+    'changed'
+  );
+  // A save that says nothing of them, as showing it in the menu, keeps them.
+  assert.equal(await pages.save(id, { ...seen, hidden: false }, seen), true);
+  assert.deepEqual(await words(), ['Hats by Sam', 'Knitted to order.']);
+  const found = await store.sinceLive(siteId);
+  assert.deepEqual(
+    found?.changes.map((change) => change.key),
+    [`page:${id}`]
+  );
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  assert.equal(
+    await pages.save(id, { ...none, hidden: false }, { ...own, hidden: false }),
+    true
+  );
+  assert.deepEqual(await words(), [null, null]);
+  assert.deepEqual(
+    (await store.sinceLive(siteId))?.changes.map((change) => change.key),
+    [`sharing:${id}`]
+  );
+});
+
 test('a page can’t take a policy’s address', async () => {
   const { workspaceId, siteId, pages } = await site();
   await policyStore(db, { workspaceId }).create(siteId, 'privacy', {

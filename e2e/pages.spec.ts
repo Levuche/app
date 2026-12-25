@@ -247,9 +247,20 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   const settings = page.getByRole('dialog', { name: 'Recipes settings' });
   await settings.getByLabel('Page address').fill('free-recipes');
   await expect(settings).toContainText('go on to the new address');
+  // What its link says when it's shared is its own too.
+  await settings.getByLabel('Title').fill('Ten recipes from Nova');
+  await settings.getByLabel('Description').fill('Free, for a rainy Sunday.');
+  await expectNoA11yViolations(page, 'dialog[open]');
+  await pictures(page, testInfo, 'page-settings');
   await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(settings).toBeHidden();
   await publish(3);
+  const shared = await html('/free-recipes');
+  expect(shared).toContain('<title>Ten recipes from Nova</title>');
+  expect(shared).toContain(
+    '<meta property="og:title" content="Ten recipes from Nova"/>'
+  );
+  expect(shared).toContain('Free, for a rainy Sunday.');
   const old = await request.get(`${SITES}/${handle}/recipes`, {
     maxRedirects: 0,
   });

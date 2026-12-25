@@ -18,8 +18,12 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const OWN = `site_id IN (SELECT id FROM sites
   WHERE workspace_id = ?1 AND status != 'deleted')`;
 
-/** What of a page its settings change: what a save saw, and what it writes. */
-export type PageFields = Pick<Page, 'title' | 'path' | 'hidden'>;
+/**
+ * What of a page its settings change: what a save saw, and what it writes.
+ * Its words for search and sharing (#7) are left as they are when left out.
+ */
+export type PageFields = Pick<Page, 'title' | 'path' | 'hidden'> &
+  Partial<Pick<Page, 'shareTitle' | 'shareDescription'>>;
 
 /** A page as the live version holds it. */
 export interface LivePage {
@@ -255,8 +259,8 @@ export function pageStore(
     },
 
     /**
-     * Saves a page's name, address and whether it's hidden, only over what
-     * the screen showed (`seen`): 'changed' when a teammate changed them
+     * Saves a page's name, address, whether it's hidden and its words for
+     * search and sharing, only over what the screen showed (`seen`): 'changed' when a teammate changed them
      * since, 'taken' when the address is another page's, false when the
      * page is gone. Home keeps its address and is always shown.
      */
@@ -270,15 +274,20 @@ export function pageStore(
       if (!page || page.removed) return false;
       const path = page.isHome ? '' : fields.path;
       const hidden = page.isHome ? 0 : Number(fields.hidden);
+      const words = fields.shareTitle !== undefined;
       try {
         const answers = await db.batch([
           ...(path && path !== page.path ? [freed(page.siteId, path)] : []),
           db
             .prepare(
               `UPDATE pages SET title = ?3, path = ?4, hidden = ?5,
+               share_title = iif(?9, ?10, share_title),
+               share_description = iif(?9, ?11, share_description),
                updated_at = ${NOW}
                WHERE id = ?2 AND removed = 0 AND ${OWN}
-               AND title = ?6 AND path = ?7 AND hidden = ?8`
+               AND title = ?6 AND path = ?7 AND hidden = ?8
+               AND (?9 = 0 OR (share_title IS ?12
+                 AND share_description IS ?13))`
             )
             .bind(
               workspaceId,
@@ -288,7 +297,12 @@ export function pageStore(
               hidden,
               seen.title,
               seen.path,
-              Number(seen.hidden)
+              Number(seen.hidden),
+              Number(words),
+              fields.shareTitle ?? null,
+              fields.shareDescription ?? null,
+              seen.shareTitle ?? null,
+              seen.shareDescription ?? null
             ),
           ...(note ? [note] : []),
         ]);

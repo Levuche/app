@@ -131,7 +131,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   ]);
   const live = new Set(livePages.map((page) => page.id));
   const cards = pages.map(
-    ({ id, title, path, isHome, hidden, removed }): PageCard => ({
+    ({ id, title, path, isHome, hidden, removed, ...words }): PageCard => ({
       id,
       title,
       path,
@@ -139,6 +139,8 @@ export default async function EditPage({ params, searchParams }: Props) {
       hidden,
       removed,
       live: site.status === 'live' && live.has(id),
+      shareTitle: words.shareTitle,
+      shareDescription: words.shareDescription,
     })
   );
   const blocks = withSavedLayouts(saved);
@@ -200,6 +202,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             address={siteAddress(site.handle)}
             pages={cards}
             openId={open.id}
+            siteName={site.name}
             taken={[...(takenPaths ?? [])]}
             canEdit={can(SITE_EDIT)}
             canAdd={canAddPages}

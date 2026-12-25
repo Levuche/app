@@ -25,6 +25,7 @@ import {
   Radio,
   SelectField,
   StatusChip,
+  TextArea,
   TextField,
   useToast,
 } from '@/components/app-ui';
@@ -34,6 +35,7 @@ import { LinkPending } from '@/components/link-pending';
 import type { ChipTone } from '@/lib/app-ui';
 import { buttonClasses } from '@/lib/button';
 import type { PageFields } from '@/lib/page-store';
+import { MAX_SHARE_DESCRIPTION, MAX_SHARE_TITLE } from '@/lib/sharing';
 import {
   freePagePath,
   MAX_PAGE_TITLE,
@@ -66,10 +68,18 @@ const TONES: Record<string, ChipTone> = {
 export const pageHref = (workspaceId: string, page: PageCard) =>
   `/sites/${workspaceId}/edit${page.isHome ? '' : `?page=${page.id}`}`;
 
-const fieldsOf = ({ title, path, hidden }: PageCard): PageFields => ({
+const fieldsOf = ({
   title,
   path,
   hidden,
+  shareTitle,
+  shareDescription,
+}: PageCard): PageFields => ({
+  title,
+  path,
+  hidden,
+  shareTitle,
+  shareDescription,
 });
 
 /**
@@ -83,6 +93,7 @@ export function PageStrip({
   address,
   pages,
   openId,
+  siteName,
   taken,
   canEdit,
   canAdd,
@@ -95,6 +106,8 @@ export function PageStrip({
   pages: readonly PageCard[];
   /** The page the editor shows. */
   openId: string;
+  /** The site's name, after a page's own where its link is shared. */
+  siteName: string;
   /** Addresses that are pages' or policies' already. */
   taken: readonly string[];
   canEdit: boolean;
@@ -424,6 +437,8 @@ export function PageStrip({
             key={`settings-${opened}-${open.id}-${open.path}-${open.hidden}`}
             page={open}
             address={address}
+            siteName={siteName}
+            sharing={`/sites/${workspaceId}/settings?open=sharing#sharing`}
             taken={taken.filter((path) => path !== open.path)}
             busy={busy}
             failed={failed}
@@ -572,10 +587,12 @@ function AddForm({
   );
 }
 
-/** A page's own settings: its name, its address, and the menu. */
+/** A page's own settings: name, address, the menu, and how its link looks. */
 function SettingsForm({
   page,
   address,
+  siteName,
+  sharing,
   taken,
   busy,
   failed,
@@ -583,6 +600,9 @@ function SettingsForm({
 }: {
   page: PageCard;
   address: string;
+  siteName: string;
+  /** Where Home's words are set, with the picture for the whole site. */
+  sharing: string;
   taken: readonly string[];
   busy: boolean;
   failed: string;
@@ -592,6 +612,10 @@ function SettingsForm({
   const [title, setTitle] = useState(page.title);
   const [path, setPath] = useState(page.path);
   const [inMenu, setInMenu] = useState(!page.hidden);
+  const [shareTitle, setShareTitle] = useState(page.shareTitle ?? '');
+  const [shareDescription, setShareDescription] = useState(
+    page.shareDescription ?? ''
+  );
   const errors = {
     title: pageTitleError(pageTitle(title)),
     path: page.isHome || path === page.path ? null : pagePathError(path, used),
@@ -603,7 +627,15 @@ function SettingsForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (errors.title || errors.path) return;
-        onSave({ title: pageTitle(title), path, hidden: !inMenu });
+        onSave({
+          title: pageTitle(title),
+          path,
+          hidden: !inMenu,
+          shareTitle: page.isHome ? page.shareTitle : shareTitle,
+          shareDescription: page.isHome
+            ? page.shareDescription
+            : shareDescription,
+        });
       }}
     >
       <NameFields
@@ -629,6 +661,46 @@ function SettingsForm({
           label="Show in the menu"
           hint="Off, only people with its address can open it, and search engines leave it out."
         />
+      )}
+      {page.isHome ? (
+        <p className="text-app-small text-lv-text-2 m-0">
+          What Home’s link says when it’s shared, and the picture for your whole
+          site, are in{' '}
+          <Link
+            href={sharing}
+            className="text-lv-link font-semibold underline-offset-4 hover:underline"
+          >
+            Settings
+          </Link>
+          .
+        </p>
+      ) : (
+        <fieldset
+          data-page-sharing
+          className="m-0 flex flex-col gap-4 border-0 p-0"
+        >
+          <legend className="text-app-label mb-2 p-0">
+            When its link is shared, and in search
+          </legend>
+          <TextField
+            label="Title"
+            optional
+            hint="Left empty, it’s the page’s name and your site’s."
+            placeholder={`${pageTitle(title) || page.title} | ${siteName}`}
+            value={shareTitle}
+            maxLength={MAX_SHARE_TITLE}
+            onChange={(event) => setShareTitle(event.target.value)}
+          />
+          <TextArea
+            label="Description"
+            optional
+            hint="A line or two under the title. Left empty, none is shown."
+            rows={2}
+            value={shareDescription}
+            maxLength={MAX_SHARE_DESCRIPTION}
+            onChange={(event) => setShareDescription(event.target.value)}
+          />
+        </fieldset>
       )}
       {failed ? <Banner tone="err" title={failed} /> : null}
       <DialogActions>

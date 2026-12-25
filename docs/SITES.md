@@ -1258,7 +1258,9 @@ editors (viewers see it with nothing to change). The rules are in
   #682); the sharing card's title stays the name.
   Up to 70 and 200 characters, one line each. They're part of the home
   page's draft (`pages.share_title`, `pages.share_description`), so they
-  go live with the next publish.
+  go live with the next publish. Every other page has its own, in its page
+  settings in the editor; left empty, its title is "Page | Site name" and it
+  has no description.
 - **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
   sites Worker from the home page's profile (photo or initials, name,
   tagline), the site's address and the theme's colours

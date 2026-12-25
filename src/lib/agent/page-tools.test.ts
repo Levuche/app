@@ -109,6 +109,8 @@ type PageOut = {
   position?: number;
   is_home: boolean;
   in_menu: boolean;
+  share_title?: string | null;
+  share_description?: string | null;
   state: string;
 };
 type Pages = {
@@ -286,6 +288,35 @@ test('an agent renames, shows, moves and copies pages, and Home stays Home', asy
     'My story copy',
     'Shop',
   ]);
+});
+
+test('an agent sets what a page’s link says when it’s shared', async () => {
+  await call(addPage, { name: 'Shop' });
+  const { page } = await call(updatePage, {
+    path: 'shop',
+    share_title: '  Hats by   Sam ',
+    share_description: 'Knitted to order.',
+  });
+  assert.equal(page.share_title, 'Hats by Sam');
+  assert.equal(page.share_description, 'Knitted to order.');
+  // Only what's sent changes; null clears.
+  const cleared = await call(updatePage, {
+    path: 'shop',
+    share_description: null,
+  });
+  assert.equal(cleared.page.share_title, 'Hats by Sam');
+  assert.equal(cleared.page.share_description, null);
+  await fails(
+    updatePage,
+    { path: 'shop', share_title: 'x'.repeat(71) },
+    'invalid_arguments'
+  );
+  await fails(
+    updatePage,
+    { share_title: 'Sam' },
+    'invalid_arguments',
+    /set_sharing/
+  );
 });
 
 test('a removed page comes back with what was on it, and gives its address up', async () => {

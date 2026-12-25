@@ -54,6 +54,9 @@ export interface PageCard {
   removed: boolean;
   /** Visitors can open it now: the live version holds it. */
   live: boolean;
+  /** Its own words for search and sharing (#7), or null for the usual. */
+  shareTitle: string | null;
+  shareDescription: string | null;
 }
 
 /** What a page's state is called, in the order that matters most. */
