@@ -176,6 +176,10 @@ function LinkRow({
   });
   const seen = useSeen(link.updatedAt, state.seen);
   const bare = link.address.replace(/^https:\/\//, '');
+  // Its tracking tags, seen without opening the form (#1502).
+  const tags = LINK_TAGS.filter((tag) => link[tag]).map(
+    (tag) => `${LINK_TAG_LABELS[tag].label.toLowerCase()} ${link[tag]}`
+  );
   return (
     <li
       data-short-link={link.name}
@@ -195,6 +199,14 @@ function LinkRow({
           <span className="text-lv-text-2 text-app-small break-all">
             Goes to {link.target}
           </span>
+          {tags.length ? (
+            <span
+              data-link-tags
+              className="text-lv-text-2 text-app-small [overflow-wrap:anywhere]"
+            >
+              Adds {tags.join(', ')}
+            </span>
+          ) : null}
           <span className="text-app-small" data-clicks>
             {clicksText(link.clicks)}
           </span>
