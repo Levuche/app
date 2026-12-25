@@ -82,15 +82,22 @@ export function linkTarget(href: string, base: string) {
  * creator's policy on the site is `policy.<its path>`; any other link of
  * theirs is `link.<n>`, in order.
  */
-function footerSlot(href: string, base: string, others: () => number) {
+function footerSlot(
+  href: string,
+  base: string,
+  buyers: string,
+  others: () => number
+) {
   try {
     const url = new URL(href, base);
     if (url.searchParams.get('utm_source') === 'levuche_page') {
       const slot = url.searchParams.get('utm_campaign') ?? '';
       if (/^[a-z_]{1,20}$/.test(slot)) return slot;
     }
-    const site = new URL(base);
-    if (url.host === site.host) {
+    const site = [new URL(base), new URL(buyers)].find(
+      (one) => one.host === url.host
+    );
+    if (site) {
       const sitePath = site.pathname.replace(/\/$/, '');
       const path = url.pathname
         .slice(sitePath.length)
@@ -127,12 +134,14 @@ export function addPings(
     version: number;
     /** The site's address, no slash at the end: https://maya.levuche.page */
     base: string;
+    /** Where its buyers' account is, when that's another address (#381). */
+    buyers?: string;
     /** Each section's block type by its id. */
     blockTypes: Record<string, string>;
     pings?: boolean;
   }
 ): { html: string; links: LinkTable } {
-  const { version, base, blockTypes } = options;
+  const { version, base, buyers = base, blockTypes } = options;
   const pings = options.pings ?? true;
   const prefix = `${new URL(base).pathname.replace(/\/$/, '')}/${PING_PATH}/${version}/`;
   const links: LinkTable = {};
@@ -219,7 +228,7 @@ export function addPings(
           key = `${where.block}.${n}`;
           blockType = blockTypes[where.block] ?? '';
         } else {
-          key = `footer.${footerSlot(href, base, () => footerOthers++)}`;
+          key = `footer.${footerSlot(href, base, buyers, () => footerOthers++)}`;
           blockType = 'footer';
         }
         if (isLinkKey(key)) {

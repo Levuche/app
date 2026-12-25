@@ -58,7 +58,9 @@ minutes, and up to a day at some registrars. We keep checking for you for
 the first three days, so you can close the page and come back.
 
 Once all three checks are done, your domain is your page's main address:
-Copy link, your QR codes and search engines use it.
+Copy link, your QR codes and search engines use it. If you sell, your
+buyers' order pages stay on yourname.levuche.page, so their links always
+work.
 
 ![www.yourname.com live with all three checks Done, and the Renewal box, marked 4, with the date the year ends and Keep your domain another year](pictures/domain-live.png)
 

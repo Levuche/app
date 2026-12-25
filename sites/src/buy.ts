@@ -152,7 +152,7 @@ import {
 import { shareText } from '../../src/lib/sharing.ts';
 import { countryName } from '../../src/lib/stats-words.ts';
 import type { RateLimit } from './forms.ts';
-import type { Located } from './locate.ts';
+import { buyersBase, type Located, type SitesConfig } from './locate.ts';
 import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
@@ -584,7 +584,7 @@ export async function readForm(
 interface BuyAsk {
   request: Request;
   url: URL;
-  env: BuyEnv;
+  env: BuyEnv & SitesConfig;
   site: Located;
   siteId: string;
   version: number;
@@ -663,6 +663,10 @@ async function answerBuy(
   // The order page (#191), on the address the buyer is on: the same as the
   // site's base, but for the local and test servers' plain http.
   const orderPath = `${path.slice(0, -`/buy/${blockId}`.length)}/order`;
+  // A page with its own domain has its orders on its levuche.page address.
+  const ordersAt = buyersBase(site, env);
+  const orderHref =
+    ordersAt === site.base ? `${url.origin}${orderPath}` : `${ordersAt}/order`;
   const home = snapshot.pages.find((one) => one.path === '');
   // The page's name, as its tab and share card have it: the seller's name
   // when Buildbase's item has none, and the product's when the section
@@ -1182,7 +1186,7 @@ async function answerBuy(
           // deposit is Buildbase's to take from the whole price.
           ...(claim ? {} : { amount: ordered?.amount ?? bought.amount }),
           // A call's pages keep the zone the buyer sees times in.
-          successUrl: `${url.origin}${booking ? booking.href(orderPath) : orderPath}`,
+          successUrl: booking ? booking.href(orderHref) : orderHref,
           cancelUrl: `${url.origin}${
             booking
               ? booking.href(action)
@@ -1321,9 +1325,7 @@ async function answerBuy(
     // Not a call's (#370): its time, and moving it, are on the order page.
     if (claim && !booking && claimDelivery(env, url) === 'email')
       return { kind: 'pay', location: claimed };
-    const order = new URL(
-      `${url.origin}${booking ? booking.href(orderPath) : orderPath}`
-    );
+    const order = new URL(booking ? booking.href(orderHref) : orderHref);
     order.searchParams.set('order', done.order._id);
     order.searchParams.set('token', done.token);
     await keep();
@@ -1552,11 +1554,12 @@ export async function sellingHealth(env: BuyEnv) {
 
 /**
  * The /buy page's form-action: its own address and the checkout hosts it
- * sends buyers on to (a form's redirect is held to it too).
+ * sends buyers on to (a form's redirect is held to it too), and `orders`,
+ * where the page's order page is when that's another address.
  */
-export function buyFormAction(setting: string | undefined) {
+export function buyFormAction(setting: string | undefined, orders?: string) {
   const hosts = checkoutHosts(setting).map((host) =>
     host === 'localhost' ? 'http://localhost:*' : `https://${host}`
   );
-  return ["'self'", ...hosts].join(' ');
+  return ["'self'", ...(orders ? [orders] : []), ...hosts].join(' ');
 }
