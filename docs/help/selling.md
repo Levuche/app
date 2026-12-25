@@ -152,7 +152,8 @@ it. **Download CSV** saves the orders the search shows.
 
 An order shows what was bought, where the receipt went, and the money:
 what the buyer paid, Levuche's fee, and what you get before Stripe's
-fees.
+fees. After a refund, the fee and what you get are what's left: 0 when
+all of it went back.
 
 To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
