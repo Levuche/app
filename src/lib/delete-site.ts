@@ -9,12 +9,16 @@
  * is deleted the next time one of its admins signs in (listSites), since
  * only their session can.
  *
+ * A site with a product that was ever put on sale is left alone, whole, and
+ * so is its workspace: buyers keep what they paid for. Only a press on Put
+ * on sale makes a product buyable, so no press means nothing was sold.
+ *
  * There's no scheduled job: the app calls this now and then while creators
  * use it, a few sites at a time. The database and the bucket are passed in,
  * so this runs in tests too.
  */
 import type { D1Database } from '@cloudflare/workers-types';
-import { RESTORE_DAYS } from './db.ts';
+import { RESTORE_DAYS, siteStore } from './db.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { serviceFileKey } from './selling/service-progress.ts';
 
@@ -23,7 +27,9 @@ export const PURGE_BATCH = 5;
 
 /**
  * Removes the content of up to PURGE_BATCH sites deleted more than
- * RESTORE_DAYS before `now`, oldest first. Returns how many went.
+ * RESTORE_DAYS before `now`, oldest first. Returns how many went. Sites
+ * that were put on sale are left out in the query, so they never fill the
+ * batch.
  */
 export async function purgeDeletedSites(
   db: D1Database,
@@ -36,7 +42,11 @@ export async function purgeDeletedSites(
   const { results: sites } = await db
     .prepare(
       `SELECT id FROM sites WHERE status = 'deleted' AND purged_at IS NULL
-       AND deleted_at <= ?1 ORDER BY deleted_at LIMIT ?2`
+       AND deleted_at <= ?1
+       AND NOT EXISTS (
+         SELECT 1 FROM sale_confirmations c WHERE c.site_id = sites.id
+       )
+       ORDER BY deleted_at LIMIT ?2`
     )
     .bind(before, PURGE_BATCH)
     .all<{ id: string }>();
@@ -123,4 +133,31 @@ export async function purgeDeletedSites(
     ]);
   }
   return sites.length;
+}
+
+/**
+ * Deletes the Buildbase workspace of a site whose content was removed for
+ * good, with `remove`, the visiting creator's own call. When Buildbase
+ * refuses (they aren't an admin) or doesn't answer, everything stays as it
+ * is and the next admin visit tries again. Returns whether it went.
+ */
+export async function removePurgedWorkspace(
+  db: D1Database,
+  workspaceId: string,
+  remove: (workspaceId: string) => Promise<unknown>
+): Promise<boolean> {
+  if (!(await siteStore(db, { workspaceId }).purged())) return false;
+  try {
+    await remove(workspaceId);
+    return true;
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: 'Could not delete the workspace of a removed site',
+        workspaceId,
+        error: error instanceof Error ? error.message : 'unknown',
+      })
+    );
+    return false;
+  }
 }

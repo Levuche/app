@@ -20,7 +20,7 @@ import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { emailFirst, isGuest } from '@/lib/guest';
 import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
-import { purgeDeletedSites } from '@/lib/delete-site';
+import { purgeDeletedSites, removePurgedWorkspace } from '@/lib/delete-site';
 import { keepGuestPages } from '@/lib/guest-cleanup';
 import {
   type Action,
@@ -170,10 +170,9 @@ export const listSites = cache(async () => {
           canSell: allowed(me, 'sell'),
         };
       }
-      if (await siteStore(db, { workspaceId: workspace._id }).purged())
-        await bbWrites.workspace.delete(workspace._id).catch(() => {
-          // Not an admin, or Buildbase is busy: the next admin visit tries again.
-        });
+      await removePurgedWorkspace(db, workspace._id, (id) =>
+        bbWrites.workspace.delete(id)
+      );
       return undefined;
     })
   );
