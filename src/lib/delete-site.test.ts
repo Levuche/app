@@ -342,7 +342,9 @@ test('Buildbase refusing or not answering keeps everything, with one log line', 
   );
   assert.equal(await purgeDeletedSites({ DB: db }, memoryBucket([]).bucket), 1);
   const before = await rowsOf(site.id);
-  const log = t.mock.method(console, 'error', () => {});
+  const log = t.mock.method(console, 'warn', () => {});
+  // An error sends the team mail (docs/DEPLOY.md), and this can come daily.
+  const mailed = t.mock.method(console, 'error', () => {});
   for (const reason of ['403 Forbidden', 'fetch failed']) {
     log.mock.resetCalls();
     const went = await removePurgedWorkspace(db, 'ws-busy', () =>
@@ -356,6 +358,7 @@ test('Buildbase refusing or not answering keeps everything, with one log line', 
       error: reason,
     });
   }
+  assert.equal(mailed.mock.callCount(), 0);
   // The row is still there to find it by on the next visit.
   assert.equal(await store.purged(), true);
   assert.deepEqual(await rowsOf(site.id), before);
