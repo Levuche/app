@@ -163,6 +163,7 @@ import {
   MAX_SITE_FONTS,
 } from '../fonts.ts';
 import { megabytes, SITE_STORAGE_BYTES } from '../pictures.ts';
+import { ChangedMeanwhile, overLatest } from './over-latest.ts';
 import { pictureBytes } from './picture-tool.ts';
 import {
   ARRANGE_SCREENS,
@@ -506,6 +507,35 @@ async function noteChange(
     clientId: actor.clientId ?? 'unknown',
     userId: actor.userId,
   });
+}
+
+/** The draft's design, and how it's stored, for saveDesignOver. */
+async function designNow(site: Site) {
+  const stored = await site.store.savedTheme(site.site.id);
+  return {
+    design: readDesign(stored === null ? {} : JSON.parse(stored)),
+    stored,
+  };
+}
+
+/**
+ * Saves the design over the one it was made from (`stored`, designNow's),
+ * inside `overLatest`: a save that landed in between, an agent's or the
+ * creator's, sends the change round again instead of being undone (#1504).
+ */
+async function saveDesignOver(
+  site: Site,
+  design: Parameters<Site['store']['setTheme']>[1],
+  stored: string | null
+) {
+  const saved =
+    stored !== null &&
+    (await site.store.setTheme(site.site.id, design, stored));
+  if (saved === 'changed') throw new ChangedMeanwhile();
+  if (!saved)
+    throw new McpToolError('This site can’t be changed now.', {
+      code: 'conflict',
+    });
 }
 
 async function homePage(site: Site) {
@@ -876,7 +906,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
     openWorldHint: false,
   },
   requiredScopes: [SCOPES.edit],
-  async execute(input, ctx) {
+  execute: overLatest(async (input, ctx) => {
     const sent = inputOf(input, [
       'site_id',
       'look',
@@ -922,7 +952,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       'section_defaults',
     ]);
     const site = await openDraft(ctx, sent.site_id);
-    const before = readDesign(await site.store.theme(site.site.id));
+    const { design: before, stored } = await designNow(site);
     const problems: string[] = [];
     const check = (ok: boolean, problem: string) => {
       if (!ok) problems.push(problem);
@@ -1414,10 +1444,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
 
     const saved = readDesign(design);
     if (JSON.stringify(saved) !== JSON.stringify(before)) {
-      if (!(await site.store.setTheme(site.site.id, saved)))
-        throw new McpToolError('This site can’t be changed now.', {
-          code: 'conflict',
-        });
+      await saveDesignOver(site, saved, stored);
       await noteChange(ctx, site, {
         pageId: (await homePage(site)).id,
         action: 'design',
@@ -1452,7 +1479,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       ]),
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };
-  },
+  }),
 });
 
 /** style_warnings beside an answer, only when there are any. */
@@ -1710,30 +1737,29 @@ export const uploadFont = defineMcpTool<never, AgentContext>({
         status: 'checking',
         next: 'Levuche is checking the font. Call upload_font with site_id and this upload_id in a minute to finish.',
       };
-    const design = readDesign(withOwnFont(before, status.face));
-    const added = (design.fonts ?? []).some(
-      (face) => face.src === status.face.src
-    );
-    if (!added)
-      invalid(
-        [
-          'The design has as many font files as it can take. The creator can remove one in the Design tab.',
-        ],
-        'The font'
-      );
-    const already = (before.fonts ?? []).some(
-      (face) => face.src === status.face.src
-    );
-    if (!already) {
-      if (!(await site.store.setTheme(siteId, design)))
-        throw new McpToolError('This site can’t be changed now.', {
-          code: 'conflict',
+    // On the design as it is now: the upload took a while.
+    const { face } = status;
+    const design = await overLatest(async () => {
+      const { design: now, stored } = await designNow(site);
+      const withFont = readDesign(withOwnFont(now, face));
+      const has = (one: typeof now) =>
+        (one.fonts ?? []).some((kept) => kept.src === face.src);
+      if (!has(withFont))
+        invalid(
+          [
+            'The design has as many font files as it can take. The creator can remove one in the Design tab.',
+          ],
+          'The font'
+        );
+      if (!has(now)) {
+        await saveDesignOver(site, withFont, stored);
+        await noteChange(ctx, site, {
+          pageId: (await homePage(site)).id,
+          action: 'design',
         });
-      await noteChange(ctx, site, {
-        pageId: (await homePage(site)).id,
-        action: 'design',
-      });
-    }
+      }
+      return withFont;
+    })();
     return {
       site_id: sent.site_id,
       upload_id: status.id,
@@ -1784,7 +1810,7 @@ export const removeFont = defineMcpTool<never, AgentContext>({
     openWorldHint: false,
   },
   requiredScopes: [SCOPES.edit],
-  async execute(input, ctx) {
+  execute: overLatest(async (input, ctx) => {
     const sent = inputOf(input, ['site_id', 'name', 'weight', 'italic']);
     const problems: string[] = [];
     if (typeof sent.name !== 'string' || !sent.name.trim())
@@ -1803,8 +1829,7 @@ export const removeFont = defineMcpTool<never, AgentContext>({
     if (problems.length) invalid(problems, 'The font');
 
     const site = await openDraft(ctx, sent.site_id);
-    const siteId = site.site.id;
-    const before = readDesign(await site.store.theme(siteId));
+    const { design: before, stored } = await designNow(site);
     const name = (sent.name as string).trim();
     const own = ownFontNames(before);
     const family = own.find((one) => one.toLowerCase() === name.toLowerCase());
@@ -1833,10 +1858,7 @@ export const removeFont = defineMcpTool<never, AgentContext>({
     let design = before;
     for (const face of gone) design = withoutOwnFont(design, face.src);
     design = readDesign(design);
-    if (!(await site.store.setTheme(siteId, design)))
-      throw new McpToolError('This site can’t be changed now.', {
-        code: 'conflict',
-      });
+    await saveDesignOver(site, design, stored);
     await noteChange(ctx, site, {
       pageId: (await homePage(site)).id,
       action: 'design',
@@ -1859,7 +1881,7 @@ export const removeFont = defineMcpTool<never, AgentContext>({
         ? `“${family}” keeps its other files. Saved in the draft; the creator publishes.`
         : `“${family}” is out of the design. A section’s font or a text style that named it now draws in the next font in its list (a device font, or the page’s font): set another with update_section or set_design if it should have one. Saved in the draft; the creator publishes.`,
     };
-  },
+  }),
 });
 
 export const setPageLayout = defineMcpTool<never, AgentContext>({
@@ -2122,7 +2144,7 @@ export const setSharing = defineMcpTool<never, AgentContext>({
     openWorldHint: false,
   },
   requiredScopes: [SCOPES.edit],
-  async execute(input, ctx) {
+  execute: overLatest(async (input, ctx) => {
     const { site_id, title, description, tag_links, picture, bar_color, icon } =
       inputOf(input, [
         'site_id',
@@ -2224,11 +2246,26 @@ export const setSharing = defineMcpTool<never, AgentContext>({
       words.description !== home.shareDescription;
     const newTagging =
       tag_links !== undefined && tag_links !== site.site.tagLinks;
-    const saved =
-      (!newWords || (await site.store.setPageSharing(home.id, words))) &&
-      (!newTagging ||
-        (await site.store.setTagLinks(site.site.id, tag_links as boolean))) &&
-      (!newLook || (await site.store.setSharingLook(site.site.id, look)));
+    // Only over what was read above, so two changes at once both stay.
+    const saves = [
+      () =>
+        !newWords ||
+        site.store.setPageSharing(home.id, words, {
+          title: home.shareTitle,
+          description: home.shareDescription,
+        }),
+      () =>
+        !newTagging ||
+        site.store.setTagLinks(site.site.id, tag_links as boolean),
+      () =>
+        !newLook || site.store.setSharingLook(site.site.id, look, lookBefore),
+    ];
+    let saved = true;
+    for (const save of saves) {
+      const done: boolean | 'changed' = saved && (await save());
+      if (done === 'changed') throw new ChangedMeanwhile();
+      saved = done;
+    }
     if (!saved)
       throw new McpToolError(
         'That didn’t save. Call get_design and try again.',
@@ -2250,7 +2287,7 @@ export const setSharing = defineMcpTool<never, AgentContext>({
       },
       next: 'Saved in the draft. Call publish_site when the page is ready, so the creator can publish it.',
     };
-  },
+  }),
 });
 
 /** The design and page-settings tools; stack.ts serves them. */

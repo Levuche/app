@@ -600,6 +600,13 @@ goes through `updateBlockIf`, which writes only over the version it read
 `conflict` and reads it again, and the editor shows "This section was
 changed somewhere else" instead of putting its older copy back.
 
+The design, and what a shared link shows, are each stored as one value, so
+two changes sent side by side would undo each other. A tool that changes a
+part of one wraps its `execute` in `overLatest` (`over-latest.ts`) and saves
+only over the value it read: when another save came in between, it runs
+again on the newest one, so both stay (#1504). After twelve tries it answers
+`conflict`.
+
 A tool the agent has no permission for stays listed; calling it answers
 403 `insufficient_scope`, and the agent asks the creator for it. Buildbase's
 other built-in tools (workspaces, billing) are off.
