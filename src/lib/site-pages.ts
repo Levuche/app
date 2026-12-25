@@ -134,3 +134,25 @@ export function freePagePath(
     if (!taken.has(path)) return path;
   }
 }
+
+/**
+ * The name of a copy of the page called `title`: "Shop copy", then "Shop
+ * copy 2"… when `names` has that already. A copy of a copy counts on, and a
+ * long name loses whole words so the end always tells copies apart.
+ */
+export function copyTitle(title: string, names: ReadonlySet<string>): string {
+  const base = title.replace(/ copy( \d+)?$/, '');
+  for (let n = 1; ; n++) {
+    const end = n === 1 ? ' copy' : ` copy ${n}`;
+    const room = MAX_PAGE_TITLE - end.length;
+    const cut = base.slice(0, room + 1);
+    const start =
+      base.length <= room
+        ? base
+        : cut.includes(' ')
+          ? cut.slice(0, cut.lastIndexOf(' '))
+          : cut.slice(0, room);
+    const name = `${start}${end}`;
+    if (!names.has(name)) return name;
+  }
+}

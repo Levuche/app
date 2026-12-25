@@ -413,17 +413,159 @@ function sectionSummary(type: (typeof OFFERED_BLOCKS)[number]) {
  */
 export function sectionSettingsSchema(type: string) {
   const panel = blockPanel(type)!;
-  const fields = [...panel.settings, ...panel.look];
-  return limitedProperties(
+  return schemaOf([...panel.settings, ...panel.look]);
+}
+
+const schemaOf = (fields: readonly SettingField[]) =>
+  limitedProperties(
     fields,
     settingsToJsonSchema(fields, { notes: { picture: PICTURE_NOTE } })
+  );
+
+/** More choices than this are named once, or left out of a short answer. */
+const MANY_CHOICES = 12;
+
+/** A group of a section's own that only says how it looks, as buttonStyle. */
+const isStyleGroup = (field: SettingField) =>
+  field.type === 'group' && field.panel === 'style';
+
+/**
+ * What a section holds, without how it looks: the look every section takes
+ * is most of its schema and the same each time, and too much of it for an
+ * agent to read for every section (#1498). A look group inside a list, as a
+ * collection's items have, points to the section's own instead.
+ */
+export function sectionContentSchema(type: string): LimitedSchema {
+  const { settings, look } = blockPanel(type)!;
+  const shared = schemaOf(look).properties ?? {};
+  const pointed = (schema: LimitedSchema): LimitedSchema => ({
+    ...schema,
+    // A long list of names, as the icons are, needs no second one in words.
+    ...(schema.enum && schema.enum.length > MANY_CHOICES && schema.description
+      ? { description: schema.description.replace(/ ?Options: .*$/, '') }
+      : {}),
+    ...(schema.properties
+      ? {
+          properties: Object.fromEntries(
+            Object.entries(schema.properties).map(([name, one]) => [
+              name,
+              one.type === 'object' &&
+              JSON.stringify(one.properties) ===
+                JSON.stringify(shared[name]?.properties)
+                ? {
+                    type: 'object',
+                    description: `Takes what the section’s own ${name} takes: call get_section_schema with look true to read it.`,
+                  }
+                : pointed(one),
+            ])
+          ),
+        }
+      : {}),
+    ...(schema.items ? { items: pointed(schema.items) } : {}),
+  });
+  const schema = pointed(
+    schemaOf(settings.filter((field) => !isStyleGroup(field)))
+  );
+  // Not closed: the look settings go in settings too.
+  delete schema.additionalProperties;
+  return saidOnce(schema);
+}
+
+/** A group this long, in characters of JSON, is spelled out only once. */
+const SAY_ONCE_OVER = 600;
+
+/**
+ * The same schema with each long group spelled out the first time and
+ * pointed to by its name after that: a text style is 2 KB, and a section
+ * has one for each kind of words it draws (#1498).
+ */
+export function saidOnce(schema: LimitedSchema): LimitedSchema {
+  const seen = new Map<string, string>();
+  const walk = (one: LimitedSchema, path: string): LimitedSchema => {
+    if (!one.properties) return each(one, path);
+    const key = JSON.stringify([one.properties, one.required]);
+    const first = seen.get(key);
+    if (first) {
+      const rest = { ...one };
+      delete rest.properties;
+      delete rest.required;
+      delete rest.additionalProperties;
+      return {
+        ...rest,
+        description: [one.description, `The same settings as ${first}.`]
+          .filter(Boolean)
+          .join(' '),
+      };
+    }
+    if (path && key.length > SAY_ONCE_OVER) seen.set(key, path);
+    return each(one, path);
+  };
+  const each = (one: LimitedSchema, path: string): LimitedSchema => ({
+    ...one,
+    ...(one.properties
+      ? {
+          properties: Object.fromEntries(
+            Object.entries(one.properties).map(([name, inner]) => [
+              name,
+              walk(inner, path ? `${path}.${name}` : name),
+            ])
+          ),
+        }
+      : {}),
+    ...(one.items ? { items: walk(one.items, `${path}[]`) } : {}),
+  });
+  return walk(schema, '');
+}
+
+/** The settings sectionContentSchema leaves out, by name. */
+function sectionLook(type: string) {
+  const { settings, look } = blockPanel(type)!;
+  const own = settings.filter(isStyleGroup).map((field) => field.name);
+  const words = look.find((field) => field.name === 'textStyles');
+  return {
+    same_for_every_section: look
+      .map((field) => field.name)
+      .filter((name) => name !== 'textStyles'),
+    this_section: [...own, ...(words ? ['textStyles'] : [])],
+    ...(words?.type === 'group'
+      ? { text_styles_for: words.fields.map((field) => field.name) }
+      : {}),
+    next: 'These go in settings too. Call get_section_schema with look true to read what they take. Those in same_for_every_section are the same for every type, so read them once.',
+  };
+}
+
+/** A setting in a few words, for the list of every section. */
+function inBrief(schema: LimitedSchema): string {
+  if (schema.enum)
+    return schema.enum.length > MANY_CHOICES
+      ? 'choice'
+      : schema.enum.join(' | ');
+  if (schema.type === 'array')
+    return `list of ${schema.items ? inBrief(schema.items) : 'values'}`;
+  if (schema.type === 'object')
+    return `{ ${Object.keys(schema.properties ?? {}).join(', ')} }`;
+  return schema.type === 'string'
+    ? 'text'
+    : schema.type === 'boolean'
+      ? 'true or false'
+      : String(schema.type ?? 'value');
+}
+
+/** A section's own settings by name, each in a few words. */
+function settingsInBrief(type: string) {
+  const { properties = {}, required = [] } = sectionContentSchema(type);
+  return Object.fromEntries(
+    Object.entries(properties).map(([name, schema]) => [
+      name,
+      `${inBrief(schema)}${required.includes(name) ? ', required' : ''}`,
+    ])
   );
 }
 
 /** How a font setting names one of the page's own fonts (ownFontNaming). */
 const OWN_FONT_NOTES = {
-  name: 'Or one of the page’s own uploaded fonts, by its name (get_design’s own_fonts).',
-  ref: 'Or one of the page’s own uploaded fonts, as "u:" and its name (get_design’s own_fonts).',
+  name: 'A free font as "g:" and its id, such as "g:inter" (list_fonts), a device font’s list (get_design’s font_list), or one of the page’s own uploaded fonts, by its name (get_design’s own_fonts).',
+  ref: '"heading" or "text" for the page’s own two, a device or free font as list_fonts gives it, such as "book" or "g:inter", or one of the page’s own uploaded fonts, as "u:" and its name (get_design’s own_fonts).',
 } as const;
 
 /** JSON Schema with a string's most characters, which ui's type leaves out. */
@@ -477,16 +619,16 @@ function limitedSetting(
           ),
     };
   // A font setting also takes one of the page's own uploaded fonts, which
-  // no list of options can name: say how, and don't close the list.
+  // no list of options can name: say how, and don't close the list. The
+  // fonts themselves are list_fonts': some 90, too many for each setting
+  // that takes one (#1498).
   const own = ownFontNaming(field);
   if (own)
     return {
       ...Object.fromEntries(
         Object.entries(schema).filter(([keyword]) => keyword !== 'enum')
       ),
-      description: [schema.description, OWN_FONT_NOTES[own]]
-        .filter(Boolean)
-        .join(' '),
+      description: [field.help, OWN_FONT_NOTES[own]].filter(Boolean).join(' '),
     };
   const limit = textLimit(field);
   if (limit === undefined || schema.type !== 'string') return schema;
@@ -536,7 +678,7 @@ async function sellingSections(
       shows: choice.hint,
       can_add: true,
       note: CREATOR_SELLING_WORDS.agent.canAdd,
-      ...(withSettings ? { settings: sectionSettingsSchema(choice.type) } : {}),
+      ...(withSettings ? { settings: settingsInBrief(choice.type) } : {}),
     })),
   };
 }
@@ -602,11 +744,16 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
   name: 'get_section_schema',
   title: 'Read what a section takes',
   description:
-    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. help_url is the section’s help page on levuche.com, with a sample and how to use it: read it, or give it to the creator, when they ask how the section works. A section with required settings left empty is saved in the draft but stays off the live page.",
+    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. How it looks (colours, fonts, text styles, background, space, shadow) comes only with look true: look_settings names what that adds, most of it the same for every section, so ask for it once. help_url is the section’s help page on levuche.com, with a sample and how to use it: read it, or give it to the creator, when they ask how the section works. A section with required settings left empty is saved in the draft but stays off the live page.",
   inputSchema: {
     type: 'object',
     properties: {
       type: { type: 'string', description: 'A type from list_sections.' },
+      look: {
+        type: 'boolean',
+        description:
+          'true adds every setting for how the section looks. Left out, only what it holds.',
+      },
       site_id: schemaSiteInput,
     },
     required: ['type'],
@@ -615,7 +762,11 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
   async execute(input, ctx) {
-    const args = inputOf(input, ['type', 'site_id']);
+    const args = inputOf(input, ['type', 'look', 'site_id']);
+    if (args.look !== undefined && typeof args.look !== 'boolean')
+      throw new McpToolError('look is true or false.', {
+        code: 'invalid_arguments',
+      });
     const type = addableType(
       isSellingBlock(String(args.type)) && args.site_id !== undefined
         ? await openSite(ctx, args.site_id)
@@ -625,7 +776,12 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
     return {
       type,
       name: blockPanel(type)!.label,
-      settings: sectionSettingsSchema(type),
+      ...(args.look
+        ? { settings: saidOnce(sectionSettingsSchema(type)) }
+        : {
+            settings: sectionContentSchema(type),
+            look_settings: sectionLook(type),
+          }),
       parts: sectionParts(type),
       ...sectionHelp(type),
     };
@@ -636,7 +792,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   name: 'get_section_catalog',
   title: 'Read every section and its settings',
   description:
-    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows, all the settings it takes, as JSON Schema, and the parts it draws. The same as calling list_sections and then get_section_schema for each type. With a site_id, also lists that site’s selling sections, if it has any.',
+    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and the settings it takes, each in a few words. Call get_section_schema for a type before you add it: that has each setting’s limits, how the section can look and the parts it draws. With a site_id, also lists that site’s selling sections, if it has any.',
   inputSchema: {
     type: 'object',
     properties: { site_id: catalogSiteInput },
@@ -649,8 +805,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
     return {
       sections: OFFERED_BLOCKS.map((type) => ({
         ...sectionSummary(type),
-        settings: sectionSettingsSchema(type),
-        parts: sectionParts(type),
+        settings: settingsInBrief(type),
         ...sectionHelp(type),
       })),
       ...(await sellingSections(ctx, site_id, true)),

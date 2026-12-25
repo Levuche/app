@@ -28,7 +28,13 @@
   // Worker has kept them off from the start. env.dev inherits this. To
   // look into one problem, turn them on for a while in the dashboard
   // (Workers & Pages > levuche-app > Settings > Observability).
-  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // Issues is what the error alerts read. Without this line every deploy
+  // turns it off again, whatever the dashboard said (docs/DEPLOY.md).
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "issues": { "enabled": true },
+  },
   // Signing in and out: 20 a minute per address, the same as Buildbase's own
   // sign-in limit (src/lib/rate-limit.ts). Namespace ids are per account, so
   // the app keeps its own counters apart from the website's (471xx, 472xx).
