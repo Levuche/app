@@ -65,6 +65,7 @@ import { previewAt, previewHeaders, type PreviewAt } from './preview.ts';
 import { carriedAdTags, carryAdTags, levucheHosts } from './ad-tags.ts';
 import { withPictureSizes } from './pictures.ts';
 import {
+  clickMissed,
   countryOf,
   isCounted,
   isPerson,
@@ -1776,7 +1777,11 @@ export async function serve(
       // Counted after the visitor is sent on, so they don't wait on the
       // write, and one that fails doesn't stop them. The total in D1 counts
       // every person, as it always has; only the point needs consent (#458).
-      later(countClick(env.DB, link.id).catch(() => undefined));
+      later(
+        countClick(env.DB, link.id).catch((error) =>
+          clickMissed(env.PAGE_STATS, live.siteId, linkName, error)
+        )
+      );
     if (counted)
       record(env.PAGE_STATS, 'click', request, visit, {
         by: 'redirect',

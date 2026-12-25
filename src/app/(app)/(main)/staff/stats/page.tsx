@@ -166,6 +166,14 @@ export default async function StaffStatsPage({ searchParams }: Props) {
         {ACTIVATION.days} days (docs/FUNNEL.md).
       </p>
 
+      <p data-missed-clicks className="m-0">
+        {stats.missedClicks === null
+          ? 'Whether every short link click was counted can’t be read right now.'
+          : stats.missedClicks === 0
+            ? 'Every short link click in the range was counted.'
+            : `${n(stats.missedClicks)} short link ${stats.missedClicks === 1 ? 'click' : 'clicks'} in the range couldn’t be counted, so creators see too few. The sites Worker’s logs name the pages and links.`}
+      </p>
+
       <section aria-labelledby="growth-days" className={card}>
         <h2 id="growth-days" className="text-app-heading m-0 font-semibold">
           By day
