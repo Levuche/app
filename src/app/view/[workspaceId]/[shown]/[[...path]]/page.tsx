@@ -51,13 +51,13 @@ export const metadata: Metadata = {
 export default async function ViewFrame({ params }: Props) {
   const { workspaceId, shown: asked, path = [] } = await params;
   const shown = readShown(asked);
-  if (shown === null || path.length > 1) notFound();
+  if (shown === null || path.length > 2) notFound();
   const { site } = await getSite(workspaceId);
   const db = await database();
   const found = await siteStore(db, { workspaceId }).shown(site.id, shown);
   if (found?.kind !== 'shown') notFound();
   const { snapshot, version } = found;
-  const at = path[0] ? decodeURIComponent(path[0]) : '';
+  const at = path.map(decodeURIComponent).join('/');
   const base = viewFramePath(workspaceId, shown);
   const policies =
     version === null

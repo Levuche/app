@@ -290,6 +290,40 @@ test('an agent renames, shows, moves and copies pages, and Home stays Home', asy
   ]);
 });
 
+test('an agent puts a page inside another, one step deep', async () => {
+  await call(addPage, { name: 'Shop' });
+  const { page } = await call(addPage, { name: 'Cakes', path: 'shop/cakes' });
+  assert.match(page.address ?? '', /\/shop\/cakes$/);
+  await fails(
+    addPage,
+    { name: 'A', path: 'news/a' },
+    'invalid_arguments',
+    /news/
+  );
+  await fails(
+    addPage,
+    { name: 'A', path: 'shop/cakes/a' },
+    'invalid_arguments'
+  );
+  const moved = await call(updatePage, { path: 'shop', new_path: 'store' });
+  assert.deepEqual(
+    moved.pages.map((one) => one.path),
+    ['', 'store', 'store/cakes']
+  );
+  await call(addPage, { name: 'About' });
+  await fails(
+    updatePage,
+    { path: 'store', new_path: 'about/store' },
+    'invalid_arguments',
+    /pages inside it/
+  );
+  assert.equal(
+    (await call(updatePage, { path: 'store/cakes', new_path: 'cakes' })).page
+      .path,
+    'cakes'
+  );
+});
+
 test('an agent makes another page Home', async () => {
   await call(addPage, { name: 'Shop' });
   const { pages } = await call(updatePage, { path: 'shop', make_home: true });

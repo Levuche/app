@@ -232,7 +232,7 @@ export const addPage = defineMcpTool<never, AgentContext>({
       path: {
         type: 'string',
         description:
-          'Its address after the site’s, as "shop": small letters, numbers and dashes. Left out, it is made from the name.',
+          'Its address after the site’s, as "shop": small letters, numbers and dashes. "shop/cakes" puts it inside the page at shop, which has to be there and not inside another itself. Left out, it is made from the name.',
       },
       kind: {
         type: 'string',
@@ -347,7 +347,7 @@ export const updatePage = defineMcpTool<never, AgentContext>({
       new_path: {
         type: 'string',
         description:
-          'Its new address after the site’s: small letters, numbers and dashes.',
+          'Its new address after the site’s: small letters, numbers and dashes, or "shop/cakes" to put it inside the page at shop. The pages inside it move with it.',
       },
       in_menu: inMenuInput,
       position: {
@@ -486,7 +486,8 @@ export const updatePage = defineMcpTool<never, AgentContext>({
     if (fields.path !== page.path) {
       const problem = pagePathError(
         fields.path,
-        await store.taken(site.site.id, page.id)
+        await store.taken(site.site.id, page.id),
+        page.path
       );
       if (problem) refuse(problem, 'invalid_arguments');
     }

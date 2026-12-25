@@ -267,8 +267,22 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   expect(old.status()).toBe(301);
   expect(old.headers().location).toMatch(/\/free-recipes$/);
 
-  // Any page can be the first thing visitors see.
+  // A page can be inside another, and its old address goes on.
   await page.goto(`${APP}/sites/${id}/edit`);
+  await card(page, 'Classes').click();
+  await expect(card(page, 'Classes')).toHaveAttribute('aria-current', 'page');
+  await option(page, 'Classes', 'Page settings');
+  const nesting = page.getByRole('dialog', { name: 'Classes settings' });
+  await nesting.getByLabel('Where it goes').selectOption('shop');
+  await expect(nesting.getByLabel('Page address')).toHaveValue('classes');
+  await expect(nesting).toContainText('…/shop/');
+  await expectNoA11yViolations(page, 'dialog[open]');
+  await pictures(page, testInfo, 'page-inside');
+  await nesting.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(nesting).toBeHidden();
+  await expect(card(page, 'Shop / ?Classes')).toBeVisible();
+
+  // Any page can be the first thing visitors see.
   const cards = page.locator('[data-page-card]');
   const first = (await cards.first().textContent())!;
   await card(page, 'Recipes').click();
@@ -281,6 +295,12 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   await pictures(page, testInfo, 'new-home');
   await publish(4);
   expect(await html('')).toContain('<title>Ten recipes from Nova</title>');
+  expect(await html('/shop/classes')).toContain('Classes');
+  const outer = await request.get(`${SITES}/${handle}/classes`, {
+    maxRedirects: 0,
+  });
+  expect(outer.status()).toBe(301);
+  expect(outer.headers().location).toMatch(/\/shop\/classes$/);
   const gone = await request.get(`${SITES}/${handle}/free-recipes`, {
     maxRedirects: 0,
   });

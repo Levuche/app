@@ -135,7 +135,11 @@ export const savePageSettings = siteAction(
         ? null
         : path === seen.path
           ? null
-          : pagePathError(path, await store.taken(access.site.id, pageId)));
+          : pagePathError(
+              path,
+              await store.taken(access.site.id, pageId),
+              String(seen.path)
+            ));
     if (problem) return { error: problem };
     const saved = await savePart(access, PART.page(pageId), (note) =>
       store.save(

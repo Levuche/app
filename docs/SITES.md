@@ -1647,7 +1647,9 @@ gets back the address it was live at or a free one, and it's one line on the
 Publish screen (`home` in `draft-changes.ts`), so a discard puts both back.
 The site's name still comes from the first page with a profile when Home has
 none (`siteName` in `sharing.ts`).
-All of it is the draft's until Publish, which sends every page out together
+A page can be inside one other (`shop/cakes`, `pagePathError` in
+`site-pages.ts`): only its address says so, the menu lists both, and the inner
+ones follow when the outer one's address changes. All of it is the draft's until Publish, which sends every page out together
 from the publish screen; a removed page can be put back until then. Adding
 and copying need `SITE_PAGES`
 ([DEPLOY.md](DEPLOY.md#several-pages-on-one-site)). On the left, the page's blocks ("sections" on screen) in reading

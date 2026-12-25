@@ -152,6 +152,50 @@ test('a page’s settings save only over what the screen showed', async () => {
   assert.equal(await list(), 'home store about(hidden)');
 });
 
+test('the pages inside one move with it, and old links go on (#22)', async () => {
+  const { pages, siteId, store, add, list } = await site();
+  const shop = await add('Shop');
+  const cakes = await add('Cakes', 'shop/cakes');
+  await add('Shops', 'shops');
+  await store.publish(siteId, 'sam', null);
+  await tick();
+  const seen = { title: 'Shop', path: 'shop', hidden: true };
+  // A save the store refuses moves nothing.
+  assert.equal(
+    await pages.save(
+      shop,
+      { ...seen, path: 'store' },
+      { ...seen, title: 'Old' }
+    ),
+    'changed'
+  );
+  assert.equal(
+    await list(),
+    'home shop(hidden) shop/cakes(hidden) shops(hidden)'
+  );
+  assert.equal(await pages.save(shop, { ...seen, path: 'store' }, seen), true);
+  assert.equal(
+    await list(),
+    'home store(hidden) store/cakes(hidden) shops(hidden)'
+  );
+  const goes = async (path: string) =>
+    movedPage(db, siteId, (await store.draft(siteId))!.pages, path);
+  assert.equal(await goes('shop'), 'store');
+  assert.equal(await goes('shop/cakes'), 'store/cakes');
+  // A copy goes beside the one it copies.
+  const copy = await pages.copy(cakes);
+  assert.ok(copy && typeof copy === 'object');
+  assert.match(
+    await list(),
+    /store\/cakes\(hidden\) store\/cakes-copy\(hidden\)/
+  );
+  assert.equal((await store.discardDraft(siteId, 'sam')).ok, true);
+  assert.match(
+    await list(),
+    /^home shop\(hidden\) shop\/cakes\(hidden\) shops\(hidden\)/
+  );
+});
+
 test('another page can be Home, and the old one goes after it (#22)', async () => {
   const { pages, siteId, store, add, list, home } = await site();
   const shop = await add('Shop');

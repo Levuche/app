@@ -44,6 +44,9 @@ import {
   type PageCard,
   type PageKind,
   pagePathError,
+  pathInside,
+  pathParts,
+  pathsInside,
   pageState,
   pageTitle,
   pageTitleError,
@@ -307,6 +310,10 @@ export function PageStrip({
             {shown.map((page) => {
               const state = pageState(page);
               const here = page.id === open.id;
+              const { inside } = pathParts(page.path);
+              const parent = inside
+                ? shown.find((one) => one.path === inside)
+                : undefined;
               return (
                 <li
                   key={page.id}
@@ -324,6 +331,11 @@ export function PageStrip({
                     }`}
                   >
                     {page.isHome ? <HomeIcon /> : null}
+                    {parent ? (
+                      <span className="text-lv-text-2 max-w-24 truncate font-normal">
+                        {parent.title} /
+                      </span>
+                    ) : null}
                     <span className="max-w-40 truncate" title={page.title}>
                       {page.title}
                     </span>
@@ -402,6 +414,7 @@ export function PageStrip({
             key={`add-${opened}`}
             address={address}
             cost={cost}
+            parents={parentsFor(shown)}
             taken={taken}
             busy={busy}
             failed={failed}
@@ -431,7 +444,7 @@ export function PageStrip({
             busy={busy}
             failed={failed}
             live={open.live}
-            name={open.path || 'home'}
+            name={open.path.replace('/', '-') || 'home'}
             shortLinks={`/sites/${workspaceId}/settings?open=links#links`}
             onPick={findLink}
           />
@@ -453,6 +466,7 @@ export function PageStrip({
             address={address}
             siteName={siteName}
             sharing={`/sites/${workspaceId}/settings?open=sharing#sharing`}
+            parents={parentsFor(shown, open)}
             taken={taken.filter((path) => path !== open.path)}
             busy={busy}
             failed={failed}
@@ -473,22 +487,46 @@ export function PageStrip({
   );
 }
 
+/** A page others can be inside: its address and its name. */
+type Parent = { path: string; title: string };
+
+/**
+ * The pages `page` can go inside, or a new one can: those beside Home that
+ * aren't inside another. None for a page with others inside it, as one
+ * step is as deep as addresses go.
+ */
+function parentsFor(shown: readonly PageCard[], page?: PageCard): Parent[] {
+  const paths = shown.map((one) => one.path);
+  if (page && pathsInside(page.path, paths).length) return [];
+  return shown.filter(
+    (one) => one.path && !one.path.includes('/') && one.id !== page?.id
+  );
+}
+
 /** A page's name and address, as both forms ask for them. */
 function NameFields({
   address,
   title,
-  path,
+  inside,
+  end,
+  parents,
   errors,
   onTitle,
-  onPath,
+  onInside,
+  onEnd,
   home = false,
 }: {
   address: string;
   title: string;
-  path: string;
+  /** The address of the page it's inside, or ''. */
+  inside: string;
+  /** Its own part of the address. */
+  end: string;
+  parents: readonly Parent[];
   errors: { title?: string | null; path?: string | null };
   onTitle: (title: string) => void;
-  onPath: (path: string) => void;
+  onInside: (path: string) => void;
+  onEnd: (path: string) => void;
   /** Home's address is the site's own, so there's none to ask for. */
   home?: boolean;
 }) {
@@ -502,16 +540,41 @@ function NameFields({
         error={errors.title}
         onChange={(event) => onTitle(event.target.value)}
       />
+      {!home && (parents.length || inside) ? (
+        <SelectField
+          label="Where it goes"
+          hint="Inside a page, its address starts with that page’s."
+          value={inside}
+          onChange={(event) => onInside(event.target.value)}
+        >
+          <option value="">On its own</option>
+          {parents.map((one) => (
+            <option key={one.path} value={one.path}>
+              Inside {one.title}
+            </option>
+          ))}
+          {inside && !parents.some((one) => one.path === inside) ? (
+            <option value={inside}>
+              Under /{inside}, where no page is now
+            </option>
+          ) : null}
+        </SelectField>
+      ) : null}
       {home ? null : (
         <TextField
           label="Page address"
-          prefix={`${address}/`}
-          value={path}
+          // Only the page it's inside, cut short, or a phone has no room left.
+          prefix={
+            inside
+              ? `…/${inside.length > 16 ? `${inside.slice(0, 15)}…` : inside}/`
+              : `${address}/`
+          }
+          value={end}
           error={errors.path}
           autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
-          onChange={(event) => onPath(event.target.value.toLowerCase())}
+          onChange={(event) => onEnd(event.target.value.toLowerCase())}
         />
       )}
     </>
@@ -522,12 +585,14 @@ function NameFields({
 function AddForm({
   address,
   cost,
+  parents,
   taken,
   busy,
   failed,
   onAdd,
 }: {
   address: string;
+  parents: readonly Parent[];
   taken: readonly string[];
   busy: boolean;
   failed: string;
@@ -539,7 +604,8 @@ function AddForm({
   // Null until the creator types their own: then it follows the kind, and
   // the address follows the name.
   const [typedTitle, setTitle] = useState<string | null>(null);
-  const [typedPath, setPath] = useState<string | null>(null);
+  const [inside, setInside] = useState('');
+  const [typedEnd, setEnd] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const title =
     typedTitle ??
@@ -547,10 +613,15 @@ function AddForm({
       ? ''
       : (PAGE_KINDS.find((one) => one.id === kind)?.label ?? ''));
   const name = pageTitle(title);
-  const path = typedPath ?? (name ? freePagePath(name, used) : '');
+  const path =
+    typedEnd === null
+      ? name
+        ? freePagePath(name, used, inside)
+        : ''
+      : pathInside(inside, typedEnd);
   const errors = {
     title: tried ? pageTitleError(name) : null,
-    path: tried || typedPath ? pagePathError(path, used) : null,
+    path: tried || typedEnd ? pagePathError(path, used) : null,
   };
   return (
     <form
@@ -580,10 +651,13 @@ function AddForm({
       <NameFields
         address={address}
         title={title}
-        path={path}
+        inside={inside}
+        end={pathParts(path).end}
+        parents={parents}
         errors={errors}
         onTitle={setTitle}
-        onPath={setPath}
+        onInside={setInside}
+        onEnd={setEnd}
       />
       {cost ? (
         <p data-pages-cost className="text-app-small text-lv-text-2 m-0">
@@ -607,6 +681,7 @@ function SettingsForm({
   address,
   siteName,
   sharing,
+  parents,
   taken,
   busy,
   failed,
@@ -617,6 +692,7 @@ function SettingsForm({
   siteName: string;
   /** Where Home's words are set, with the picture for the whole site. */
   sharing: string;
+  parents: readonly Parent[];
   taken: readonly string[];
   busy: boolean;
   failed: string;
@@ -624,7 +700,9 @@ function SettingsForm({
 }) {
   const used = new Set(taken);
   const [title, setTitle] = useState(page.title);
-  const [path, setPath] = useState(page.path);
+  const [inside, setInside] = useState(pathParts(page.path).inside);
+  const [end, setEnd] = useState(pathParts(page.path).end);
+  const path = pathInside(inside, end);
   const [inMenu, setInMenu] = useState(!page.hidden);
   const [shareTitle, setShareTitle] = useState(page.shareTitle ?? '');
   const [shareDescription, setShareDescription] = useState(
@@ -632,7 +710,10 @@ function SettingsForm({
   );
   const errors = {
     title: pageTitleError(pageTitle(title)),
-    path: page.isHome || path === page.path ? null : pagePathError(path, used),
+    path:
+      page.isHome || path === page.path
+        ? null
+        : pagePathError(path, used, page.path),
   };
   return (
     <form
@@ -655,10 +736,13 @@ function SettingsForm({
       <NameFields
         address={address}
         title={title}
-        path={path}
+        inside={inside}
+        end={end}
+        parents={parents}
         errors={errors}
         onTitle={setTitle}
-        onPath={setPath}
+        onInside={setInside}
+        onEnd={setEnd}
         home={page.isHome}
       />
       {!page.isHome && page.live && path !== page.path ? (
@@ -666,6 +750,9 @@ function SettingsForm({
           title={`Links to ${address}/${page.path} go on to the new address`}
         >
           From when you publish, unless another page takes the old one.
+          {pathsInside(page.path, taken).length
+            ? ' The pages inside it move with it.'
+            : ''}
         </Banner>
       ) : null}
       {page.isHome ? null : (

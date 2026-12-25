@@ -10,7 +10,7 @@ import type {
 } from '@cloudflare/workers-types';
 import type { Page } from './db.ts';
 import { policyStore } from './policy-store.ts';
-import { copyTitle, freePagePath, MAX_PAGES } from './site-pages.ts';
+import { copyTitle, freePagePath, MAX_PAGES, pathParts } from './site-pages.ts';
 import type { StarterBlock } from './starter.ts';
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -185,7 +185,11 @@ export function pageStore(
         from.title,
         new Set(all.map((page) => page.title))
       );
-      const path = freePagePath(title, await this.taken(from.siteId));
+      const path = freePagePath(
+        title,
+        await this.taken(from.siteId),
+        pathParts(from.path).inside
+      );
       const [blocks, layouts] = await db.batch<{
         id: string;
         type: string;
@@ -262,7 +266,8 @@ export function pageStore(
      * Saves a page's name, address, whether it's hidden and its words for
      * search and sharing, only over what the screen showed (`seen`): 'changed' when a teammate changed them
      * since, 'taken' when the address is another page's, false when the
-     * page is gone. Home keeps its address and is always shown.
+     * page is gone. Home keeps its address and is always shown. The pages
+     * inside it (shop/cakes) go with it to its new address.
      */
     async save(
       pageId: string,
@@ -305,8 +310,23 @@ export function pageStore(
               seen.shareDescription ?? null
             ),
           ...(note ? [note] : []),
+          ...(page.path && path !== page.path
+            ? [
+                // Only once the page itself has moved.
+                db
+                  .prepare(
+                    `UPDATE pages SET path = ?4 || substr(path, length(?3) + 1),
+                     updated_at = ${NOW}
+                     WHERE site_id = ?2 AND ${OWN}
+                     AND substr(path, 1, length(?3) + 1) = ?3 || '/'
+                     AND EXISTS (SELECT 1 FROM pages p
+                       WHERE p.id = ?5 AND p.path = ?4)`
+                  )
+                  .bind(workspaceId, page.siteId, page.path, path, pageId),
+              ]
+            : []),
         ]);
-        const saved = answers.at(note ? -2 : -1);
+        const saved = answers[path && path !== page.path ? 1 : 0];
         return saved && saved.meta.changes > 0 ? true : 'changed';
       } catch (error) {
         if (taken(error)) return 'taken';

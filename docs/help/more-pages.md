@@ -51,6 +51,12 @@ old Home opens the new Home instead, so make those links again. In Stats, visits
 are counted by address, so your site's own address counts the new Home from
 then on.
 
+A page can go inside another, so a cakes page in your shop opens at
+yoursite/shop/cakes. In **Page settings**, set **Where it goes** to the page it
+belongs in. Pages go one step deep. When you change the outer page's address,
+the pages inside it move with it. When you remove the outer page, they stay at
+the address they have.
+
 Left empty, a page's shared title is its name and your site's, as in "Shop |
 Sam Rivera". Home's title and description, and the picture every page's link
 shows, are in **Settings** under **How your link looks when shared**.
