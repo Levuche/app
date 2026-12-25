@@ -209,6 +209,36 @@ export function withKeptPictures(
   };
 }
 
+/** A section, or the page's background, whose picture a version left out. */
+export interface PictureLeftOut {
+  /** The section to change, or null for the background. */
+  blockId: string | null;
+  /** The section's name in the editor. */
+  label: string;
+  /** The page it's on, when the site has several. */
+  page?: { id: string; title: string };
+}
+
+/** Where `version`, as it went live, left out a picture it couldn't copy. */
+export function picturesLeftOut(version: SiteSnapshot): PictureLeftOut[] {
+  const { blocks = {}, background } = version.leftOut ?? {};
+  const several = version.pages.length > 1;
+  return [
+    ...version.pages.flatMap((page) =>
+      page.blocks
+        .filter((block) => Object.hasOwn(blocks, block.id))
+        .map((block) => ({
+          blockId: block.id,
+          label: blockPanel(block.type)?.label ?? block.type,
+          ...(several ? { page: { id: page.id, title: page.title } } : {}),
+        }))
+    ),
+    ...(background === undefined
+      ? []
+      : [{ blockId: null, label: 'Background' }]),
+  ];
+}
+
 /** Why a picture on another site has no copy. */
 export type PictureProblem =
   | PictureFetchProblem

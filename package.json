@@ -35,7 +35,7 @@
     "skills": "node .claude/shared-skills.mjs"
   },
   "dependencies": {
-    "@buildbase/sdk": "^1.21.0",
+    "@buildbase/sdk": "^1.24.0",
     "@levuche/kit": "github:Levuche/kit#v0.6.1",
     "@levuche/ui": "github:Levuche/ui#v0.32.6",
     "@stripe/connect-js": "^3.5.1",

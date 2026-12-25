@@ -91,6 +91,7 @@ export function statsAnswer(report: StatsReport) {
     links: report.links.slice(0, TOP).map((one) => ({
       label: one.label || null,
       section: sectionName(one.blockType),
+      ...(one.page && report.pages.length > 1 ? { page: one.page } : {}),
       goes_to: targetName(one.targetHost, one.targetPath),
       clicks: one.count,
     })),
