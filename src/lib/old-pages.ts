@@ -66,9 +66,25 @@ function draw(theme: Theme, sections: readonly Section[]): string {
  * page's own is faint (app#731). Its class asks for that colour first and
  * falls back to the old one, so a page without it draws as before. A page
  * that sets one says so in its style, which still counts as a change.
+ *
+ * ui 0.32.6 tells a list to fill its section, which it already did unless
+ * the section's words are centred or at the end, where it shrank to a
+ * sliver, and lets words too long for their card break (ROOM).
  */
+const ROOM: readonly (readonly [now: string, before: string])[] = [
+  ['@container m-0 grid w-full gap-4', '@container m-0 grid gap-4'],
+  ['class="@container w-full"', 'class="@container"'],
+  ['class="m-0 list-none p-0 w-full', 'class="m-0 list-none p-0'],
+  ['data-items-frame="" class="w-full"', 'data-items-frame=""'],
+  ['data-items-frame="" class="w-full ', 'data-items-frame="" class="'],
+  [
+    'flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere] ',
+    'flex min-w-0 flex-col gap-0.5 ',
+  ],
+];
+
 const sameDrawing = (html: string) =>
-  html
+  ROOM.reduce((all, [now, before]) => all.replaceAll(now, before), html)
     .replaceAll(
       'var(--site-highlight-title,var(--site-highlight-color,currentColor))',
       'var(--site-highlight-color,currentColor)'

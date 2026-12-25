@@ -319,7 +319,7 @@
 </div>
 <div data-page-block="s16" class="flex min-w-0 flex-col">
 <div class="rounded-block font-[family-name:var(--site-font)] text-site-text bg-transparent flex flex-col gap-block-gap text-block" data-block="image-grid" data-tone="plain" data-block-size="md" data-radius="theme">
-<ul data-items="grid" style="--items-phone:3;--items-tablet:3;--items-computer:3;--items-min:min(100%, 5rem);--items-col:5rem" class="m-0 list-none p-0 [--items-gap:0.5rem]">
+<ul data-items="grid" style="--items-phone:3;--items-tablet:3;--items-computer:3;--items-min:min(100%, 5rem);--items-col:5rem" class="m-0 list-none p-0 w-full [--items-gap:0.5rem]">
 <li class="m-0 min-w-0">
 <div>
 <span data-edit="images.0.src" data-edit-kind="picture" data-part="picture" role="img" aria-label="One" class="bg-site-surface-2 rounded-block-inner block flex-none aspect-square w-full">
@@ -880,7 +880,7 @@
 </div>
 <div data-page-block="s46" class="flex min-w-0 flex-col">
 <div class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="stats-row" data-tone="surface" data-block-size="md" data-radius="theme">
-<dl class="@container m-0 grid gap-4 grid-cols-2">
+<dl class="@container m-0 grid w-full gap-4 grid-cols-2">
 <div class="flex flex-col-reverse gap-1 text-center">
 <dt data-part="label" data-edit="stats.0.label" data-edit-kind="text" class="text-site-text-2 text-sm">Classes taught</dt>
 <dd class="text-block-title m-0 font-bold">
@@ -942,7 +942,7 @@
 </div>
 <div data-page-block="s50" class="flex min-w-0 flex-col">
 <div class="rounded-block font-[family-name:var(--site-font)] text-site-text bg-transparent flex flex-col gap-block-gap text-block" data-block="reel-grid" data-tone="plain" data-block-size="md" data-radius="theme">
-<ul data-items="grid" style="--items-phone:3;--items-tablet:3;--items-computer:3;--items-min:min(100%, 5rem);--items-col:5rem" class="m-0 list-none p-0 [--items-gap:0.5rem]">
+<ul data-items="grid" style="--items-phone:3;--items-tablet:3;--items-computer:3;--items-min:min(100%, 5rem);--items-col:5rem" class="m-0 list-none p-0 w-full [--items-gap:0.5rem]">
 <li class="m-0 min-w-0">
 <a data-part="card" data-edit="reels.0.href" data-edit-kind="link" aria-label="A bowl" href="https://example.com/reel" target="_blank" rel="noopener noreferrer" data-action="open_reel" class="block" ping="/sample-every-section-column/_c/1/s50.0">
 <span data-edit="reels.0.image" data-edit-kind="picture" data-part="picture" aria-hidden="true" class="bg-site-surface-2 rounded-block-inner block flex-none aspect-[9/14] w-full">
@@ -1001,7 +1001,7 @@
 </div>
 <div data-page-block="s56" class="flex min-w-0 flex-col">
 <div class="rounded-block font-[family-name:var(--site-font)] text-site-text bg-transparent flex flex-col gap-block-gap text-block" data-block="tile-gallery" data-tone="plain" data-block-size="md" data-radius="theme">
-<div class="@container">
+<div class="@container w-full">
 <ul class="m-0 grid list-none grid-cols-2 gap-2 p-0 [--cols:2] @md:grid-cols-3 @md:[--cols:3]" style="grid-auto-rows:calc((100cqi - (var(--cols) - 1) * 0.5rem) / var(--cols))">
 <li class="m-0 min-w-0">
 <figure class="m-0 grid h-full grid-cols-1 gap-2 grid-rows-1">
@@ -1054,11 +1054,11 @@
 <div class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="top-picks" data-tone="surface" data-block-size="md" data-radius="theme">
 <ul data-items="stack" style="--items-phone:1;--items-tablet:2;--items-computer:3;--items-min:min(100%, 15rem);--items-col:15rem" class="m-0 list-none p-0 [--items-gap:0.75rem]">
 <li class="m-0 min-w-0">
-<a data-part="link-row" data-edit="picks.0.href" data-edit-kind="link" href="https://example.com/kiln" target="_blank" rel="noopener noreferrer sponsored" data-action="pick_click" class="bg-site-surface-2 rounded-block-inner flex items-center gap-3 p-2 no-underline transition-opacity hover:opacity-90 motion-reduce:transition-none" ping="/sample-every-section-column/_c/1/s59.0">
-<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+<a data-part="link-row" data-edit="picks.0.href" data-edit-kind="link" href="https://example.com/kiln" target="_blank" rel="noopener noreferrer sponsored" data-action="pick_click" class="bg-site-surface-2 rounded-block-inner flex flex-wrap items-center gap-3 p-2 no-underline transition-opacity hover:opacity-90 motion-reduce:transition-none" ping="/sample-every-section-column/_c/1/s59.0">
+<span class="flex min-w-0 flex-[1_1_7rem] flex-col gap-0.5 [overflow-wrap:anywhere]">
 <span data-part="name" data-edit="picks.0.name" data-edit-kind="text" class="text-site-text font-semibold">The kiln I use</span>
 </span>
-<span class="flex flex-none flex-col items-end gap-1">
+<span class="ms-auto flex max-w-full flex-none flex-col items-end gap-1">
 <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold border-site-border text-site-text border" data-part="tag" data-edit="labels.affiliate" data-edit-kind="text">Affiliate</span>
 </span>
 </a>
@@ -1071,7 +1071,7 @@
 <div class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="event-list" data-tone="surface" data-block-size="md" data-radius="theme">
 <ul class="m-0 flex list-none flex-col gap-3 p-0">
 <li class="border-site-border flex flex-wrap items-start gap-3 border-b pb-3 last:border-0 last:pb-0">
-<div class="flex min-w-0 flex-col gap-0.5 grow basis-48">
+<div class="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere] grow basis-48">
 <time dateTime="2027-02-06T10:00" class="inline-flex items-center gap-1.5 text-sm font-bold">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="flex-none">
 <rect x="3" y="5" width="18" height="16" rx="2">
@@ -1206,7 +1206,7 @@
 <path d="M8 11V8a4 4 0 018 0v3">
 </path>
 </svg>
-<span data-edit="label" data-edit-kind="text">Early access</span>
+<span data-edit="label" data-edit-kind="text" class="min-w-0 [overflow-wrap:anywhere]">Early access</span>
 </summary>
 <div class="flex flex-col gap-3 pt-3">
 <form data-action="lock_unlock" class="flex flex-col gap-3" action="?unlock=s62" method="post">
