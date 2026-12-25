@@ -57,6 +57,7 @@ export function Sheet({
   ref,
   id,
   title,
+  help,
   under,
   foot,
   side,
@@ -69,6 +70,8 @@ export function Sheet({
   ref: Ref<HTMLDialogElement>;
   id: string;
   title: string;
+  /** Beside Close: the GuideLink to this sheet's part of a guide (#1040). */
+  help?: ReactNode;
   under?: ReactNode;
   /** With side: a bar under the scrolling part, as a Done button, so it
    * stays in view and never lies over what scrolls. */
@@ -87,9 +90,12 @@ export function Sheet({
       <h2 id={`${id}-title`} className={cn(dialogTitle, 'pt-0.5')}>
         {title}
       </h2>
-      <form method="dialog" className="-me-2 -mt-1">
-        <IconButton type="submit" label="Close" icon={<CloseIcon />} />
-      </form>
+      <div className="-me-2 -mt-1 flex shrink-0 items-center gap-1">
+        {help}
+        <form method="dialog">
+          <IconButton type="submit" label="Close" icon={<CloseIcon />} />
+        </form>
+      </div>
     </div>
   );
   if (side || detail)

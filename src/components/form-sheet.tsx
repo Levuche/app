@@ -27,12 +27,15 @@ const LISTS = 'saas-os-portal';
 export function FormSheet({
   id,
   title,
+  help,
   open,
   onClose,
   children,
 }: {
   id: string;
   title: string;
+  /** Beside Close: the GuideLink to this sheet's part of a guide (#1040). */
+  help?: ReactNode;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -90,6 +93,7 @@ export function FormSheet({
         ref={dialog}
         id={id}
         title={title}
+        help={help}
         detail
         broad
         onClose={() => {

@@ -26,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/data-table/table';
+import { GuideLink } from '@/components/guide-link';
 import { DialogActions, Sheet } from '@/components/sheet';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
@@ -35,6 +36,7 @@ import {
   refundSteps,
   type SaleDetail,
 } from '@/lib/selling/sales';
+import { ORDER_HELP } from '@/lib/selling/help-places';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
 import { buyerPaid, orderNumber } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
@@ -284,6 +286,7 @@ function OrderSheet({
           ? WORDS.sheet.title(detail.title || WORDS.untitled)
           : WORDS.sheet.title(WORDS.untitled)
       }
+      help={<GuideLink {...ORDER_HELP} />}
       detail
       onClose={() => {
         if (id) onClose();

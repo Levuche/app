@@ -475,7 +475,14 @@ selling's own header) that opens the Selling guide, `docs/help/selling.md`,
 at that screen's part. `GuideLink` takes a `place` (a heading's id in the
 guide) and `openHelp(guide, from, place)` opens the panel there; the list
 of places is `SELLING_HELP` in `src/lib/selling/help-places.ts`, and its
-test fails when a heading in the guide is renamed without it. Tax at
+test fails when a heading in the guide is renamed without it. A product's
+and an order's sheet have Help beside Close (`help` on `Sheet` and
+`FormSheet`; places in `PRODUCT_HELP`, by kind, and `ORDER_HELP`). A
+`GuideLink` inside any open `<dialog>` opens the panel with `showModal()`
+over that dialog (`data-over-sheet`), at every width: the sheet is modal, or
+has made the page around it inert, and only a modal dialog is live there.
+Escape closes the guide alone, and a guide's link to a screen opens a new
+tab, since the sheet may hold unsaved words. Tax at
 checkout opens `selling-tax`. The guide says only what the app's own words
 say (`selling-copy.ts`): no fee or price number, no payout date, and none
 of the words selling copy bans; the same test checks that. A new guide

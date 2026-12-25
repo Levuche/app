@@ -314,6 +314,23 @@ test('the owner works through Start selling, one step at a time', async ({
   const sheet = page.locator('[data-sheet="product-sheet"]');
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('[data-product-files]')).toBeAttached();
+  // Help from inside the product (#1040): the guide opens over its sheet,
+  // where it can be read and used, and Escape closes the guide alone.
+  const productHelp = sheet.locator('[data-guide-link="selling"]');
+  await expect(productHelp).toHaveAttribute('href', '/help/selling#products');
+  await productHelp.click();
+  await expect(helpPanel).toHaveAttribute('data-over-sheet', 'true');
+  await expect(
+    helpPanel.getByRole('heading', { name: 'Products', exact: true })
+  ).toBeInViewport();
+  await expectNoA11yViolations(page, '[data-help-panel]');
+  // A real press: it fails if the sheet covers the guide or holds it dead.
+  await helpPanel.getByRole('button', { name: 'All guides' }).click();
+  await expect(helpPanel.locator('[data-help-guides]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(helpPanel).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await expect(productHelp).toBeFocused();
   // Back closes it.
   await page.goBack();
   await expect(sheet).toBeHidden();

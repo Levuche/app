@@ -277,6 +277,16 @@ test('the product form’s lists open over it, and Escape closes one thing at a 
   await expect(page.getByRole('option')).toHaveCount(0);
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('#bb-item-title')).toHaveValue('Counted shirt');
+  // Help over the form (#1040) leaves what was typed as it was.
+  await sheet.locator('[data-guide-link="selling"]').click();
+  const help = page.locator('[data-help-panel]');
+  await expect(
+    help.getByRole('heading', { name: 'Products you ship', exact: true })
+  ).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('#bb-item-title')).toHaveValue('Counted shirt');
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(page.locator('body > [inert]')).toHaveCount(0);
