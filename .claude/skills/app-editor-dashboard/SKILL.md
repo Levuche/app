@@ -1959,7 +1959,12 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`siteAction('sell')` plus `SITE_EDIT`; the page passes `canSell`, an
   editor reads who picks), the item read again from Buildbase, `sell`
   written with `updateBlockIf`, the product's title filled in only when
-  the section has none. Every creator save keeps the stored `sell` and
+  the section has none, and its summary as the line under it (`detail`)
+  the same way (`wordsFromProduct`, #1038; the agent's `pick_product`
+  too). They are the section's own words from then on: a later change to
+  the product's summary doesn't reach a section that already has a line,
+  and a section picked before this has none until the product is picked
+  again or a line is typed. Every creator save keeps the stored `sell` and
   `sellLabels`, whatever the browser sent (`keepAppOwned` after
   `savedProps`). The section list shows its `saleNote` ("Not on sale
   yet", "· added by your assistant" for ids in `addedByAgents`,

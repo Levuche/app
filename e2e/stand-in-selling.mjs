@@ -684,6 +684,7 @@ export function createSelling({
     const item = {
       _id: id,
       title: given.title ?? 'Test product',
+      ...(given.summary ? { summary: given.summary } : {}),
       slug: `test-product-${id.slice(-6)}`,
       variants: [
         {

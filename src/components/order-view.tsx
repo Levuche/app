@@ -389,6 +389,7 @@ export function OrderView({
   orderPath,
   consent = false,
   fileNote,
+  summary,
   service,
   zone,
   change,
@@ -408,6 +409,8 @@ export function OrderView({
   consent?: boolean;
   /** A download that wasn't given, said above the order (#357). */
   fileNote?: FileNote;
+  /** What was bought, in the seller's short line (#1038). */
+  summary?: string;
   /** Custom work (#395): how it's going, the answers and the delivery. */
   service?: OrderService | null;
   /** A call (#371): the zone to show its time in. */
@@ -599,6 +602,12 @@ export function OrderView({
             back: BUYER_SELLING_WORDS.backToPage,
           }}
         />
+        {summary ? (
+          // Under the order, as ui's OrderSummary has no place for it.
+          <SiteText className="whitespace-pre-line" data-order-about>
+            {summary}
+          </SiteText>
+        ) : null}
         {parts && !parts.payNow && parts.left ? (
           <SiteText data-order-rest="later">
             {SERVICE.left(left, order.seller)}

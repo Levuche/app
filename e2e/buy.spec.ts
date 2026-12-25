@@ -41,7 +41,13 @@ async function onSale(
   });
   expect(seller.ok()).toBe(true);
   const made = await request.post(`${MOCK}/e2e/item`, {
-    data: { workspaceId: id, title: 'Test wallpapers', amount: 1200, pwyw },
+    data: {
+      workspaceId: id,
+      title: 'Test wallpapers',
+      summary: 'Twelve made-up wallpapers.',
+      amount: 1200,
+      pwyw,
+    },
   });
   const { item } = (await made.json()) as {
     item: { _id: string; variants: { id: string; prices: { id: string }[] }[] };
@@ -178,6 +184,10 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   );
   await expect(main).toContainText('Thanks, it’s yours');
   await expect(main).toContainText('Test seller');
+  // What was bought, in the product's own line (#1038).
+  await expect(main.locator('[data-order-about]')).toHaveText(
+    'Twelve made-up wallpapers.'
+  );
   // A way to write to the seller, with the order number as the subject.
   const writeTo = main.getByRole('link', { name: 'Write to Test seller' });
   await expect(writeTo).toHaveAttribute(

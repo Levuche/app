@@ -408,6 +408,8 @@ export interface Renderer {
     consent: boolean;
     /** A download that wasn't given, said above the order. */
     fileNote?: FileNote;
+    /** The product's short line (#1038). */
+    summary?: string;
     /** Custom work (#395): how it's going, its answers and delivery. */
     service?: ShownService | null;
     /** A call's zone, its move or cancel page, or why not (#371). */
@@ -910,6 +912,7 @@ async function orderAnswer(
     link: outcome.link,
     consent: outcome.consent,
     fileNote: outcome.fileNote,
+    summary: outcome.summary,
     service: outcome.service,
     zone: outcome.zone,
     change: outcome.change,

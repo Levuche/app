@@ -26,6 +26,7 @@ import {
   sectionTakes,
   type UnlistedProduct,
   unlistedProduct,
+  wordsFromProduct,
 } from '@/lib/selling/products';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingVisible } from '@/lib/selling/switches';
@@ -477,8 +478,9 @@ export const listProducts = siteAction(
  * sale here: that's Put on sale (#189) and Publish. Owner and admins only
  * (`sell` and `edit`), and never an AI agent (#193), who has no cookie
  * session for a server action. A section with no title yet takes the
- * product's. Gives back the block's new saved time, its `sell` and the
- * title it filled, if any, so the editor's next save isn't refused.
+ * product's, and one with no line under it the product's summary (#1038).
+ * Gives back the block's new saved time, its `sell` and the words it
+ * filled, if any, so the editor's next save isn't refused.
  */
 export const pickProduct = siteAction(
   'sell',
@@ -494,6 +496,7 @@ export const pickProduct = siteAction(
       updatedAt: string;
       sell: Record<string, unknown> | null;
       title?: string;
+      detail?: string;
     }>
   > => {
     if (!access.can(SITE_EDIT))
@@ -509,7 +512,7 @@ export const pickProduct = siteAction(
     const current = await edit.store.block(blockId);
     if (!current || !takesProduct(current.type)) return { error: GONE };
     let sell: Record<string, unknown> | null = null;
-    let title: string | undefined;
+    let words: ReturnType<typeof wordsFromProduct> = {};
     if (itemId !== null) {
       let product: PageProduct | null;
       let refused: PickRefusal | null;
@@ -528,12 +531,11 @@ export const pickProduct = siteAction(
       if (!product)
         return { error: 'That product can’t be sold here. Pick another.' };
       sell = { ...productSell(product) };
-      if (!String(current.props.title ?? '').trim()) title = product.title;
+      words = wordsFromProduct(current.props, product);
     }
-    const props = { ...current.props };
+    const props: Record<string, unknown> = { ...current.props, ...words };
     delete props.sell;
     if (sell) props.sell = sell;
-    if (title) props.title = title;
     const result = await savePart(access, PART.block(blockId), async (note) => {
       const done = await edit.store.updateBlockIf(
         blockId,
@@ -545,7 +547,7 @@ export const pickProduct = siteAction(
     });
     const saved = answer(result, GONE);
     return 'ok' in saved
-      ? { ok: { updatedAt: saved.ok, sell, ...(title ? { title } : {}) } }
+      ? { ok: { updatedAt: saved.ok, sell, ...words } }
       : saved;
   }
 );
