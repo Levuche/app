@@ -258,9 +258,6 @@ test('two design changes an agent sends at the same moment both stay', async ({
   page,
   request,
 }) => {
-  // Known fault (#1504): both say saved, and one is lost. Take this line out
-  // with the fix; the test then says so by itself.
-  test.fail();
   const session = newCreator();
   await signInAs(page, session);
   const { site_id: site } = await agentTool(request, session, 'create_site', {
