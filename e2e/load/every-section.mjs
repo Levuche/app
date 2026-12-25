@@ -21,7 +21,7 @@ export const WORDS = {
 /** Sections that show what was read from another site: made up elsewhere. */
 const READ = [
   ...['github-profile', 'latest-videos', 'latest-posts', 'podcast-episodes'],
-  ...['repo-card', 'repo-list', 'package-stats'],
+  ...['repo-card', 'repo-list', 'package-stats', 'contribution-graph'],
 ];
 
 /** Each section type with its settings. */
@@ -380,6 +380,10 @@ const every = (t, picture) => {
     'repo-card': { repo: 'https://github.com/cloudflare/workers-sdk' },
     'repo-list': { profile: 'https://github.com/cloudflare' },
     'package-stats': { package: 'https://www.npmjs.com/package/react' },
+    'contribution-graph': {
+      profile: 'https://github.com/torvalds',
+      title: t('Contributions'),
+    },
     'youtube-video': {
       video: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       title: t('A film'),

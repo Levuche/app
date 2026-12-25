@@ -1849,8 +1849,8 @@ pictures and uploads still on their way.
 
 ## Live sections
 
-Latest videos, Latest posts, Podcast episodes, Repository, Repositories and
-Package stats (#253) show what another site publishes. The app reads it on
+Latest videos, Latest posts, Podcast episodes, Repository, Repositories,
+Package stats and Contributions (#253) show what another site publishes. The app reads it on
 the server, never a visitor's browser: `src/lib/live-read.ts`, from a
 YouTube channel's feed, a blog's or a podcast's, GitHub's public API and
 npm's. Only YouTube, as Twitch lists a channel's videos only to an app with
@@ -1879,7 +1879,9 @@ a key. Pictures are copied into the site's own (`keepPicture`).
   changed starts again. Pictures no page shows any more go with
   `sweepFiles`, which counts `live_reads` as in use.
 - **Settings.** The secret `GITHUB_TOKEN` on the sites Worker too
-  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried.
+  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried,
+  but for Contributions, which GitHub answers only with a key (GraphQL): a
+  live page then keeps what it was published with.
 - **Log.** `Live sections`, only when there was something to do, with how
   many were noted, updated, the same, missed, limited, gone or failed.
 

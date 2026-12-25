@@ -1744,8 +1744,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `contribution-graph` as the still-paid section, and e2e
-    uses Reviews (`review-summary`).
+    with `hidden`. Gates fixtures and e2e use Reviews (`review-summary`) as the still-paid
+    section.
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
     GitHub profile is the first live-data section the app reads itself
@@ -1767,9 +1767,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     while their login is the link's (`githubProfileShown`), else Publish
     asks for "Read the profile again" (`NOT_READ_YET`). A pasted
     github.com/name offers it first and reads it at once.
-    The six live sections (#253: `latest-videos`, `latest-posts`,
-    `podcast-episodes`, `repo-card`, `repo-list`, `package-stats`) work the
-    same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
+    The live sections (#253: `latest-videos`, `latest-posts`,
+    `podcast-episodes`, `repo-card`, `repo-list`, `package-stats`,
+    `contribution-graph`) work the same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
     each one's link setting, words, button and refresh time; `data` is
     `{ of, via?, shown }` with times as times, which `drawnLive` writes in
     the page's language (`withDates` in page-blocks.tsx). A new one goes in

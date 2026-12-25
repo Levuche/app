@@ -63,6 +63,21 @@ function answer(url) {
         `<enclosure url="https://${host}/1.mp3" type="audio/mpeg"/>`
       )
     );
+  // A year of contributions, asked for by name in the body: one a day.
+  if (host === 'api.github.com' && pathname === '/graphql')
+    return json({
+      data: {
+        user: {
+          contributionsCollection: {
+            contributionCalendar: {
+              weeks: Array(52).fill({
+                contributionDays: Array(7).fill({ contributionCount: 1 }),
+              }),
+            },
+          },
+        },
+      },
+    });
   const inGitHub =
     host === 'api.github.com' &&
     /^\/(repos|users)\/(e2e-[a-z]+)\/([a-z-]+)$/.exec(pathname);
@@ -88,15 +103,17 @@ globalThis.fetch = async function standInWeb(input, init) {
     return real(input, init);
   }
   // Only the sites above, so signing in, D1 and the rest are untouched.
-  if (url.protocol !== 'https:' || !/e2e/i.test(url.href))
-    return real(input, init);
-  if (/-limited\b/.test(url.href))
+  const asks =
+    url.host === 'api.github.com' && typeof init?.body === 'string'
+      ? `${url.href} ${init.body}`
+      : url.href;
+  if (url.protocol !== 'https:' || !/e2e/i.test(asks)) return real(input, init);
+  if (/-limited\b/.test(asks))
     return new Response('{}', {
       status: 403,
       headers: { 'x-ratelimit-remaining': '0' },
     });
-  if (/-down\b/.test(url.href)) return new Response('', { status: 503 });
-  if (/-slow\b/.test(url.href))
-    await new Promise((done) => setTimeout(done, 2000));
+  if (/-down\b/.test(asks)) return new Response('', { status: 503 });
+  if (/-slow\b/.test(asks)) await new Promise((done) => setTimeout(done, 2000));
   return answer(url) ?? real(input, init);
 };

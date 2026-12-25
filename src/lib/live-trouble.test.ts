@@ -43,6 +43,7 @@ const LINKS: Record<LiveType, string> = {
   'repo-card': 'https://github.com/riya/bread-timer',
   'repo-list': 'https://github.com/riya',
   'package-stats': 'https://www.npmjs.com/package/bread-timer',
+  'contribution-graph': 'https://github.com/riya',
 };
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => void;
@@ -101,6 +102,7 @@ async function readFrom(type: LiveType, answer: Handler, onLimit?: () => void) {
       by: 'creator',
       appUrl: APP,
       fetch: web.fetch,
+      token: 'made-up-key',
       onLimit,
     });
     return { read, asked: web.asked };
@@ -163,7 +165,12 @@ test('a site that hangs up partway never costs a page its posts', async () => {
   const { read } = await readFrom('latest-posts', cut(15));
   assert.ok(typeof read === 'object');
   assert.equal((read.shown as unknown[]).length, 12);
-  for (const type of ['repo-card', 'repo-list', 'package-stats'] as const) {
+  for (const type of [
+    'repo-card',
+    'repo-list',
+    'package-stats',
+    'contribution-graph',
+  ] as const) {
     const { read } = await readFrom(type, (_, response) => {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.write('{"name":"bread', () => response.destroy());
@@ -305,6 +312,7 @@ async function pageWith(handle: string, types: LiveType[]) {
       'repo-card': 'repo',
       'repo-list': 'profile',
       'package-stats': 'package',
+      'contribution-graph': 'profile',
     }[type];
     const block = await store.addBlock(home.id, type, {
       [setting]: LINKS[type],
@@ -335,6 +343,7 @@ const SHOWN: Record<LiveType, unknown> = {
     weeklyDownloads: 5,
     history: [4, 5],
   },
+  'contribution-graph': { weeks: [[1, 0, 2]] },
 };
 
 const rows = async (siteId: string) =>
@@ -372,11 +381,17 @@ test('when every service is limiting us, a live page keeps all it showed', async
   try {
     const now = start + 2 * HOUR;
     const run = await runLiveRefresh(
-      { db, bucket: memoryBucket, appUrl: APP, fetch: web.fetch },
+      {
+        db,
+        bucket: memoryBucket,
+        appUrl: APP,
+        fetch: web.fetch,
+        token: 'made-up-key',
+      },
       { now }
     );
     // The blog and the podcast are the creator's own sites: their misses.
-    assert.equal(run.limited, 4);
+    assert.equal(run.limited, 5);
     assert.equal(run.missed, 2);
     assert.equal(run.failed, 0);
     for (const row of await rows(site.id)) {

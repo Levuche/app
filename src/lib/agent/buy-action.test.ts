@@ -86,7 +86,7 @@ const addOns = {
           itemKind: 'feature',
         })),
       },
-      ...['growth', 'media', 'developer'].map((pack) => ({
+      ...['growth', 'media'].map((pack) => ({
         slug: `made-up-${pack}`,
         purchasable: true,
         shape: 'lifetime',
@@ -235,16 +235,16 @@ test('a section pack: its own permission, always asks, with the offer’s price'
   for (const group of mod.requests.SETTABLE_GROUPS)
     await store.setMode('u1', group, 'allow');
   const answer = (await buyPack().execute(
-    { site_id: GROWTH, pack: 'developer', request_key: 'pack-1' } as never,
+    { site_id: OWN, pack: 'growth', request_key: 'pack-1' } as never,
     ctx()
   )) as Record<string, unknown>;
   assert.equal(answer.status, 'waiting_for_creator');
   const { formatPrice } = await import('../billing.ts');
-  assert.match(String(answer.summary), /^Buy the Developer pack for /);
+  assert.match(String(answer.summary), /^Buy the Growth pack for /);
   assert.ok(
     String(answer.summary).includes(`${formatPrice(MADE_UP)} for this page`)
   );
-  assert.ok(String(answer.summary).includes('cleogrows.levuche.page'));
+  assert.ok(String(answer.summary).includes('cleo.levuche.page'));
   for (const group of mod.requests.SETTABLE_GROUPS)
     await store.setMode('u1', group, 'ask');
 });

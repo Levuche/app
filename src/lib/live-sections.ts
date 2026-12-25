@@ -1,8 +1,8 @@
 /*
  * The sections that show something the app reads from another site (#253):
  * a YouTube channel's newest videos, a blog's newest posts, a podcast's
- * newest episodes, a GitHub repository or a profile's best-known ones, and
- * an npm package. The server reads them (live-read.ts) and keeps what it
+ * newest episodes, a GitHub repository or a profile's best-known ones, a
+ * person's year of contributions there, and an npm package. The server reads them (live-read.ts) and keeps what it
  * read on the section, as `data` and `updatedAt` (blocks.ts LIVE_SETTINGS),
  * so a visitor's browser never asks those sites for it.
  *
@@ -18,6 +18,7 @@
  */
 import {
   channelOf,
+  type ContributionData,
   isSafeHref,
   type PackageData,
   type PodcastEpisode,
@@ -56,6 +57,7 @@ export interface LiveShown {
   'repo-card': RepoData;
   'repo-list': RepoData[];
   'package-stats': PackageData;
+  'contribution-graph': ContributionData;
 }
 export type LiveType = keyof LiveShown;
 
@@ -137,6 +139,15 @@ export const LIVE_SECTIONS: Readonly<Record<LiveType, LiveSection>> = {
     site: 'npm',
     button: 'Read from npm',
     fix: 'Choose Read from npm, so the section has something to show.',
+  },
+  'contribution-graph': {
+    setting: 'profile',
+    kind: 'github-user',
+    hours: 12,
+    missing: 'The contributions from GitHub',
+    site: 'GitHub',
+    button: 'Read from GitHub',
+    fix: 'Choose Read from GitHub, so the section has something to show.',
   },
 };
 
@@ -322,6 +333,47 @@ function packageStats(value: unknown): PackageData | null {
   });
 }
 
+/** The most weeks a year touches: 52, and part of one at each end. */
+export const MAX_YEAR_WEEKS = 54;
+
+/**
+ * A year of contributions, from its days alone: the total and the streaks
+ * are counted here, so they always say what the squares show. The days are
+ * a whole run, so only the first and the last week may be short.
+ */
+export function contributionYear(value: unknown): ContributionData | null {
+  if (!Array.isArray(value) || !value.length || value.length > MAX_YEAR_WEEKS)
+    return null;
+  const weeks: number[][] = [];
+  for (const [n, week] of value.entries()) {
+    if (!Array.isArray(week) || !week.length || week.length > 7) return null;
+    if (week.length < 7 && n > 0 && n < value.length - 1) return null;
+    if (!week.every(isCount)) return null;
+    weeks.push([...week]);
+  }
+  const days = weeks.flat();
+  let longestStreak = 0;
+  let run = 0;
+  for (const count of days) {
+    run = count > 0 ? run + 1 : 0;
+    longestStreak = Math.max(longestStreak, run);
+  }
+  // A day that isn't over yet doesn't end a streak.
+  let end = days.length;
+  if (days[end - 1] === 0) end -= 1;
+  let currentStreak = 0;
+  while (end > 0 && days[end - 1]! > 0) {
+    currentStreak += 1;
+    end -= 1;
+  }
+  return {
+    weeks,
+    total: days.reduce((sum, count) => sum + count, 0),
+    currentStreak,
+    longestStreak,
+  };
+}
+
 /** What a section of `type` shows, checked part by part; null when nothing. */
 export function liveShown<T extends LiveType>(
   type: T,
@@ -346,6 +398,8 @@ export function liveShown<T extends LiveType>(
         return list(value, MAX_ITEMS['repo-list'], repo, (r) => r.url);
       case 'package-stats':
         return packageStats(value);
+      case 'contribution-graph':
+        return isRecord(value) ? contributionYear(value.weeks) : null;
     }
   };
   return read() as LiveShown[T] | null;

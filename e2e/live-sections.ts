@@ -28,6 +28,13 @@ const repo = (
   languageColor,
 });
 
+/** A year of days that starts on a Wednesday and ends on a Friday. */
+const year = Array.from({ length: 53 }, (_, week) =>
+  Array.from({ length: week === 0 ? 4 : week === 52 ? 6 : 7 }, (_, day) =>
+    week > 49 ? 1 + ((week + day) % 6) : (week * 5 + day * 3) % 11 < 4 ? 0 : day
+  )
+);
+
 /** Each live section with its link and what was read, `picture` for all. */
 export const liveSections = (
   picture: string = KEPT
@@ -127,5 +134,10 @@ export const liveSections = (
         17100, 18300,
       ],
     }),
+  },
+  'contribution-graph': {
+    title: 'My year on GitHub',
+    profile: 'https://github.com/maya-example',
+    ...read('maya-example', { weeks: year }),
   },
 });

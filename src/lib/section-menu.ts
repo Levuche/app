@@ -101,6 +101,7 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'repo-card': 'One GitHub repository, with its stars and forks',
   'repo-list': 'Your GitHub repositories with the most stars',
   'package-stats': 'An npm package’s version and downloads',
+  'contribution-graph': 'Your year on GitHub, day by day, with your streaks',
 };
 
 /** ui's paid packs (#32). Core comes with every page. */
@@ -117,8 +118,8 @@ export const PAID_PACKS = BLOCK_PACKS.filter(
  * Sections in a paid pack that stay free for now: the players a pasted
  * link adds (#12), offered to every page before packs (levuche-selling
  * rule 15), and the pack sections the panel offers to every page until
- * the owner sets pack prices (14 Dec 2026): every one that needs no key
- * from another service. The packs deploy that closes the
+ * the owner sets pack prices (14 Dec 2026): every one the app can read or
+ * needs nothing read for. The packs deploy that closes the
  * pasted-link leak (#197) keeps the ones already on pages with
  * `pack_grants` and drops this list. Publish's checks
  * (src/lib/selling/gates.ts) and every list of a pack's sections
@@ -148,7 +149,6 @@ export function packSectionTypes(pack: PaidPack): string[] {
 const LOCKED_LABELS: Record<string, string> = {
   'review-summary': 'Reviews',
   'live-status': 'Live status',
-  'contribution-graph': 'Contributions',
 };
 
 /**

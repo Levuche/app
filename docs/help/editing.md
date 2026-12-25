@@ -367,7 +367,7 @@ enough for the Computer one. The board says so when that is the case.
 
 ## Show your newest videos, posts and code
 
-Six sections bring in what you make elsewhere. Paste a link, press the
+Seven sections bring in what you make elsewhere. Paste a link, press the
 section's button, and publish.
 
 - **Latest videos**: a YouTube channel's newest videos. Paste the
@@ -382,6 +382,9 @@ section's button, and publish.
 - **Repositories**: a GitHub profile's own repositories with the most
   stars, up to 6.
 - **Package stats**: an npm package's version, and its downloads each week.
+- **Contributions**: your last year on GitHub as a grid of days, darker for
+  busier ones, with your current and longest streaks. Use your own profile's
+  link; an organisation has no contributions of its own.
 
 The button (**Get the newest videos**, **Read from GitHub** and so on)
 reads the link right away. Until it has been read, the section stays off

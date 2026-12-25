@@ -1,8 +1,8 @@
 /*
  * Reading what a live section shows from its own site (#253), on the
  * server: a YouTube channel's feed, a blog's or a podcast's, GitHub's
- * public API and npm's. None of them needs a key, though GitHub allows many
- * more reads with one (GITHUB_TOKEN). Pictures are copied into the site's
+ * public API and npm's. Only a year of contributions needs a key, GitHub's
+ * (GITHUB_TOKEN), which also allows many more reads of the rest. Pictures are copied into the site's
  * own pictures, so a live page loads none from anywhere else; only an
  * episode's audio plays from its own host, once a visitor presses play.
  *
@@ -57,6 +57,8 @@ export type LiveMiss =
   | 'empty'
   /** The site limits how often it answers. */
   | 'limit'
+  /** It answers only an app with a key, and this Worker has none. */
+  | 'no-key'
   /** No answer, or one that isn't what was asked for. */
   | 'unread';
 
@@ -66,9 +68,11 @@ export function missMessage(type: LiveType, miss: LiveMiss): string {
   if (miss === 'limit')
     return type === 'package-stats'
       ? `npm is limiting how often it answers just now. ${later}`
-      : type === 'repo-card' || type === 'repo-list'
+      : serviceOf(type) === 'github'
         ? 'GitHub is limiting how often it answers just now. Try again later.'
         : `That site is limiting how often it answers just now. ${later}`;
+  if (miss === 'no-key')
+    return 'Levuche can’t read that from GitHub just now. Try again later.';
   switch (type) {
     case 'latest-videos':
       return miss === 'wrong-link'
@@ -118,6 +122,12 @@ export function missMessage(type: LiveType, miss: LiveMiss): string {
         : miss === 'not-found'
           ? 'npm has no package by that name. Check the link.'
           : `npm didn’t answer with that package. ${later}`;
+    case 'contribution-graph':
+      return miss === 'wrong-link'
+        ? 'Use a GitHub profile’s link, such as https://github.com/name.'
+        : miss === 'not-found'
+          ? 'GitHub has no person by that name. An organisation has no contributions of its own, so use a person’s link.'
+          : `GitHub didn’t answer with those contributions. ${later}`;
   }
 }
 
@@ -147,6 +157,7 @@ export const SHARED_SERVICES = {
   'latest-videos': 'youtube',
   'repo-card': 'github',
   'repo-list': 'github',
+  'contribution-graph': 'github',
   'package-stats': 'npm',
 } as const satisfies Partial<Record<LiveType, string>>;
 export type SharedService =
@@ -331,13 +342,20 @@ export function readRepo(json: unknown): RepoData | null {
   });
 }
 
-async function github(path: string, limit: number, how: Reading) {
+async function github(
+  path: string,
+  limit: number,
+  how: Reading,
+  /** Sent as JSON, for GraphQL. */
+  body?: unknown
+) {
   let status: number | undefined;
   const json = await fetchLinkJson(`https://api.github.com${path}`, limit, {
     fetch: how.fetch,
     timeoutMs: READ_MS,
     httpsOnly: true,
     headers: githubHeaders(how.token),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     onRefused: (code, headers) => {
       status = code;
       if (usedUp(code, headers)) how.onLimit?.();
@@ -383,6 +401,55 @@ async function topRepos(login: string, how: Reading) {
     .sort((a, b) => b.repo.stars - a.repo.stars || b.at.localeCompare(a.at))
     .slice(0, MAX_ITEMS['repo-list'])
     .map((one) => one.repo);
+}
+
+/** Asks for a person's year of contributions, day by day, as a profile shows it. */
+const CONTRIBUTIONS = `query($login: String!) {
+  user(login: $login) {
+    contributionsCollection {
+      contributionCalendar { weeks { contributionDays { contributionCount } } }
+    }
+  }
+}`;
+
+/**
+ * A person's year of contributions. GitHub gives it only through GraphQL,
+ * which answers only with a key, says 200 for a name it hasn't got or a
+ * limit reached, and tells which in `errors`.
+ */
+async function contributionsOf(login: string, how: Reading) {
+  if (!how.token?.trim()) {
+    console.warn('GitHub contributions not read: without GITHUB_TOKEN');
+    return 'no-key';
+  }
+  const got = await github('/graphql', MAX_REPO_BYTES, how, {
+    query: CONTRIBUTIONS,
+    variables: { login },
+  });
+  if (typeof got === 'string') return got;
+  const answer = record(got.json);
+  const errors = Array.isArray(answer?.errors) ? answer.errors : [];
+  const said = errors.map((error) => record(error)?.type);
+  if (said.includes('RATE_LIMITED')) {
+    how.onLimit?.();
+    return 'limit';
+  }
+  if (said.includes('NOT_FOUND')) return 'not-found';
+  const user = record(record(answer?.data)?.user);
+  const calendar = record(
+    record(user?.contributionsCollection)?.contributionCalendar
+  );
+  const weeks = Array.isArray(calendar?.weeks) ? calendar.weeks : [];
+  return (
+    liveShown('contribution-graph', {
+      weeks: weeks.map((week) => {
+        const days = record(week)?.contributionDays;
+        return Array.isArray(days)
+          ? days.map((day) => record(day)?.contributionCount)
+          : null;
+      }),
+    }) ?? 'unread'
+  );
 }
 
 const DAY = 86_400_000;
@@ -588,6 +655,10 @@ export async function readLive(
     }
     case 'repo-list': {
       const shown = await topRepos(of, how);
+      return typeof shown === 'string' ? shown : { of, shown };
+    }
+    case 'contribution-graph': {
+      const shown = await contributionsOf(of, how);
       return typeof shown === 'string' ? shown : { of, shown };
     }
     case 'package-stats': {

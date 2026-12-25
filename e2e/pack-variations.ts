@@ -119,6 +119,7 @@ export const OWN_VARIATIONS: Record<string, Props[]> = {
   'repo-card': [],
   'repo-list': each('columns', [1, 2]),
   'package-stats': [],
+  'contribution-graph': [{ title: undefined }],
 };
 
 /** The colours every section can take. */
