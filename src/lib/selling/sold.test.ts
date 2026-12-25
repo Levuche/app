@@ -117,6 +117,25 @@ test('someone bought meanwhile: it stays, from then on', async () => {
   assert.deepEqual(bb.asked, ['ws-bought']);
 });
 
+test('an order between the check and the delete keeps the page', async () => {
+  const { site, read } = await page('meanwhile', { seller: true });
+  const store = siteStore(db, { workspaceId: site.workspaceId });
+  const bb = answering('ended');
+  assert.equal(await deleteStop(db, site, bb.stop, { env: ON }), null);
+  await noteFirstOrder(db, site.id, DAY);
+  assert.equal(await store.deleteSite(site.id, { unlessSold: true }), false);
+  assert.equal((await read()).status, 'unpublished');
+  // One that never sold goes; with the setting off, so does this one.
+  const other = await page('nothing-meanwhile', { seller: true });
+  assert.equal(
+    await siteStore(db, {
+      workspaceId: other.site.workspaceId,
+    }).deleteSite(other.site.id, { unlessSold: true }),
+    true
+  );
+  assert.equal(await store.deleteSite(site.id), true);
+});
+
 test('Buildbase is asked as the owner’s session, and each answer read', async () => {
   const selling = createSelling({ apiToken: `${STAND_IN_ORG}:e2e-not-a-key` });
   const sent: RequestInit[] = [];

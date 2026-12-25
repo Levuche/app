@@ -37,7 +37,12 @@ import { mayHideBadge } from '@/lib/badge';
 import { PART } from '@/lib/draft-saves';
 import { savePart } from '@/lib/saved-part';
 import { aBoolean, seenIn, textFields } from '@/lib/seen';
-import { askStopUnsold, type DeleteStop, deleteStop } from '@/lib/selling/sold';
+import {
+  askStopUnsold,
+  type DeleteStop,
+  deleteStop,
+  soldPagesStay,
+} from '@/lib/selling/sold';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 /** A deleted page's guard: getSite answers for it only when asked to. */
@@ -109,12 +114,20 @@ export const deleteSite = siteAction(
     if (typed !== site.handle)
       return { ok: false, message: 'Type the page’s address to delete it.' };
     const db = await database();
-    const why = await deleteStop(db, site, async (id) =>
+    const store = siteStore(db, { workspaceId });
+    let why = await deleteStop(db, site, async (id) =>
       askStopUnsold(id, {
         serverUrl: buildbase.serverUrl,
         sessionId: await currentSessionId(),
       })
     );
+    // An order that came since the page was read keeps it as well.
+    if (!why) {
+      const unlessSold = soldPagesStay();
+      const gone = await store.deleteSite(site.id, { unlessSold });
+      if (!gone && unlessSold && (await store.current())?.firstOrderAt)
+        why = 'just-sold';
+    }
     if (why === 'busy')
       return { ok: false, why, message: DELETE_WORDS.busy, typed };
     if (why)
@@ -123,7 +136,6 @@ export const deleteSite = siteAction(
         why,
         message: why === 'sold' ? DELETE_WORDS.sold : DELETE_WORDS.justSold,
       };
-    await siteStore(db, { workspaceId }).deleteSite(site.id);
     revalidatePath('/', 'layout');
     redirect(`/sites/${workspaceId}`);
   }

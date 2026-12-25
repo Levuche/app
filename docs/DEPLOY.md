@@ -447,8 +447,9 @@ seller was not paused.
 deleted: Settings and an agent's `delete_site` say why instead, and any other
 page that can sell has its open checkouts ended by Buildbase first. Set it to
 `on` together with Buildbase's setting of that name for the same
-environment, dev first, once `sites.first_order_at` is filled for the pages
-that sold before. Off unless set; then a page is deleted as before.
+environment, dev first, once `sites.seller_ref` and `sites.first_order_at`
+are filled for the pages that sold before. Off unless set; then a page is
+deleted as before.
 
 `OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
 affiliate programs: set it to `on` on both Workers, dev first. On the sites

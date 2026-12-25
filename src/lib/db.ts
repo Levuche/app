@@ -1026,8 +1026,10 @@ export function siteStore(
      * nothing of it can be changed until it's brought back. Its address,
      * pages, versions and pictures stay for RESTORE_DAYS, then go for good.
      * False when the site isn't this workspace's or is already deleted.
+     * With `unlessSold` it asks for the first order in the same statement, so
+     * one that came since the site was read keeps it too.
      */
-    async deleteSite(siteId: string) {
+    async deleteSite(siteId: string, { unlessSold = false } = {}) {
       const [{ meta }] = await db.batch([
         db
           .prepare(
@@ -1035,7 +1037,8 @@ export function siteStore(
              status = 'deleted',
              deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
+             ${unlessSold ? 'AND first_order_at IS NULL' : ''}`
           )
           .bind(workspaceId, siteId),
         db

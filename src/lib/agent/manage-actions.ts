@@ -21,7 +21,12 @@ import {
 } from '../db.ts';
 import { handleProblem, siteAddress } from '../handle.ts';
 import { appeal, MAX_NOTE, pauseNotice } from '../moderation.ts';
-import { type DeleteStop, deleteStop, hasSold } from '../selling/sold.ts';
+import {
+  type DeleteStop,
+  deleteStop,
+  hasSold,
+  soldPagesStay,
+} from '../selling/sold.ts';
 import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { appUrl } from '../site.ts';
 import { starterBlocks } from '../starter.ts';
@@ -430,7 +435,8 @@ export const deleteSite: HeldAction = {
       });
     const why = await deleteStop(env.db, site, actor.stopUnsold);
     if (why) throw keptBecause(why);
-    if (!(await store.deleteSite(site.id)))
+    // An order that came since then keeps it too: another try says why.
+    if (!(await store.deleteSite(site.id, { unlessSold: soldPagesStay() })))
       throw new McpToolError('The page wasn’t deleted. Try again.', {
         code: 'not_now',
       });
