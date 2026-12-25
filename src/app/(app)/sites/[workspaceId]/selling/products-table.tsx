@@ -40,10 +40,12 @@ import { buttonClasses } from '@/lib/button';
 import {
   crossedPrice,
   DOWNLOAD_TYPE,
+  filesSeriesOf,
   formTypeOf,
   FREE_DOWNLOAD_TYPE,
   givesFiles,
   priceModesOf,
+  withFiles,
 } from '@/lib/selling/download-files';
 import { PRODUCT_HELP } from '@/lib/selling/help-places';
 import { SERVICE_TYPE } from '@/lib/selling/services';
@@ -525,24 +527,46 @@ function ProductSheet({
   const { itemTypes, loading: typesLoading } = useItemTypesAsked();
   const { save } = useSaveItem(workspaceId);
 
+  /** The files added beside the form since the sheet read the product. */
+  const addedFiles = useRef<{ id: string; series: string } | null>(null);
+
   /**
-   * Buildbase's form leaves a free download's per-buyer limit empty, and
-   * with none one email claims it again and again (#1279). After each
-   * create or save, a free download whose variants have no limit is saved
-   * once more with one claim per buyer. One made before this gets it on its
-   * next save. A refused save leaves the item as it was; the next tries again.
+   * What Buildbase's form leaves out of an item, put back after each create
+   * or save, in one more save when something is missing:
+   *
+   * - A free download's per-buyer limit: with none, one email claims it
+   *   again and again (#1279), so each variant gets one claim per buyer. One
+   *   made before this gets it on its next save.
+   * - The product's files (#1597): the form saves the whole item as it was
+   *   when it opened, so files added beside it since would be dropped.
+   *
+   * A refused save leaves the item as it was. For the limit, the next save
+   * tries again; for files, it's tried twice and `lostFiles` says so.
    */
-  const oneClaimEach = async (next: ItemView): Promise<ItemView> => {
+  const putBack = async (
+    next: ItemView
+  ): Promise<{ item: ItemView; lostFiles: boolean }> => {
     const variants = withFreeLimit(next as unknown as Record<string, unknown>);
-    if (!variants || !canManage) return next;
-    const saved = await save(
-      {
-        ...itemDraftOf(next),
-        variants: variants as unknown as ItemView['variants'],
-      },
-      next._id
-    ).catch(() => null);
-    return saved ?? next;
+    const series =
+      filesSeriesOf(item) ??
+      (addedFiles.current?.id === next._id ? addedFiles.current.series : null);
+    const dropped = series !== null && filesSeriesOf(next) === null;
+    if (!canManage || (!variants && !dropped))
+      return { item: next, lostFiles: false };
+    const limited = {
+      ...itemDraftOf(next),
+      ...(variants
+        ? { variants: variants as unknown as ItemView['variants'] }
+        : {}),
+    };
+    const whole = dropped
+      ? withFiles(limited, series, next.title ?? '')
+      : limited;
+    for (let tries = dropped ? 2 : 1; tries > 0; tries -= 1) {
+      const saved = await save(whole, next._id).catch(() => null);
+      if (saved) return { item: saved, lostFiles: false };
+    }
+    return { item: next, lostFiles: dropped };
   };
 
   const typeKey = newTip
@@ -587,13 +611,19 @@ function ProductSheet({
   const notOnPageNow = notOnPageWords(kind, item?.status, WORDS.sheet);
 
   const changed = async (given: ItemView | null) => {
-    const next = given ? await oneClaimEach(given) : null;
+    const kept = given ? await putBack(given) : null;
     onChanged();
-    if (!next) {
+    if (!kept) {
       toast.show(WORDS.sheet.deleted);
       onClose();
       return;
     }
+    const next = kept.item;
+    if (kept.lostFiles)
+      toast.show(WORDS.sheet.filesLost, {
+        tone: 'err',
+        detail: WORDS.sheet.filesLostFix,
+      });
     // What changed, not only "Saved" (#1040). On sale with no section
     // showing it yet: the toast says where to pick it, the one step left.
     const change = productChange(isNew ? undefined : item?.status, next.status);
@@ -774,6 +804,9 @@ function ProductSheet({
                         status: item.status,
                       }}
                       canManage={canManage}
+                      onAdded={(series) => {
+                        addedFiles.current = { id: item._id, series };
+                      }}
                     />
                   </section>
                 ) : null}

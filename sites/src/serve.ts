@@ -1341,12 +1341,17 @@ export async function serve(
       'X-Robots-Tag': 'noindex, nofollow',
       'Referrer-Policy': 'no-referrer',
     };
+    // A file is only handed out from the order page itself, so a press there
+    // goes to that page, with the same link.
+    const to = /^order\/(file|invoice|work)$/.test(path)
+      ? `${base}/order${url.search}`
+      : lapsedTarget(base, url);
     if (request.method !== 'POST')
       return new Response(null, {
         status: 302,
         headers: headers(env, 'text/plain', {
           ...never,
-          Location: lapsedTarget(base, url),
+          Location: to,
         }),
       });
     let open = lapsedTarget(base, url);

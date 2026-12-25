@@ -61,11 +61,10 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   // (website), so until then the link opens the Seller terms at the top
   // of the page, as a browser does for an anchor it can't find.
   tip: 'tips',
-  // Shipped products (#349): `#goods`, with the prohibited list, is still
-  // to be written there too, so the link opens the top until then.
+  // Shipped products (#349): `#goods`, with the prohibited list, comes with
+  // Seller terms 1.3, so the link opens the top until then.
   physical: 'goods',
-  // Calls (#369), free ones included: `#bookings` is still to be written
-  // on levuche.com too, so the link opens the top of the page until then.
+  // Calls (#369), free ones included: `#bookings` comes with 1.3 too.
   call: 'bookings',
   // Custom work (#348): its section comes with Seller terms 1.3.
   service: 'services',
@@ -189,8 +188,9 @@ export interface SellerTermsVersion {
  * Mexico, Cuba, Iran and North Korea. In effect the day it was announced,
  * by the owner's call.
  *
- * 1.3 adds the section for custom work (#348). Account holders are told by
- * email 30 days before, with the new words. `announcedAt` is its own day, not
+ * 1.3 adds the sections for custom work (#348), shipped goods (#349) and
+ * calls (#344). Account holders are told by email 30 days before, with the
+ * new words. `announcedAt` is its own day, not
  * the email's: Home's card would otherwise ask a page to agree while
  * levuche.com/seller-terms still shows 1.2. Publish the doc on that day, not
  * before.
@@ -216,7 +216,7 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
     version: '1.3',
     effectiveAt: '2027-01-28T00:00:00.000Z',
     textHash:
-      'e05155c6a549015055df24c636c819bb6e6a40fea717313bc3e189583a57f837',
+      '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
     announcedAt: '2027-01-28T00:00:00.000Z',
     changes: ['seller-terms'],
   },
@@ -247,6 +247,12 @@ export const BUYING_TERMS_VERSIONS: readonly {
     effectiveAt: '2026-12-24T00:00:00.000Z',
     textHash:
       '1eb8608fefb0362b1800d4a38be8e76aefe37e91f3f4dc059f851bc4fd4efb8b',
+  },
+  {
+    version: '1.3',
+    effectiveAt: '2027-01-28T00:00:00.000Z',
+    textHash:
+      'a38660eb67da421a2fb2fb883045743bd9129fc619e9df4c22fc08e85d1548a2',
   },
 ];
 

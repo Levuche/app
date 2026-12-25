@@ -106,6 +106,13 @@ const fileUploads = {
 };
 
 /**
+ * The end-to-end tests' stand-in for the example drawings' pictures
+ * (examplePicturesOrigin in src/lib/site.ts); unset everywhere else, where
+ * they come over https like any picture.
+ */
+const examplePictures = process.env.NEXT_PUBLIC_EXAMPLE_PICTURES_ORIGIN ?? '';
+
+/**
  * The Content-Security-Policy: only the hosts the app needs. Next.js and
  * next-themes put small scripts and styles inline, and Buildbase's screens
  * style themselves inline, so those stay allowed. Creators' pictures and
@@ -119,7 +126,7 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' ${stripe.script} ${cloudflareAnalytics.script} ${newRelic.script} ${crisp.script} ${tagScriptHosts.join(' ')}`,
   `style-src 'self' 'unsafe-inline' ${crisp.script}`,
-  "img-src 'self' data: blob: https:",
+  `img-src 'self' data: blob: https: ${examplePictures}`.trim(),
   // A video background's clip (app#999): uploaded here, or any https one,
   // and the file being picked, read in the browser before it's sent.
   "media-src 'self' blob: https:",

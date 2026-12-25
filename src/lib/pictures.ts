@@ -8,7 +8,7 @@
  * Plain functions on bytes, so they run in the Worker and in tests.
  */
 import { backgroundPictureId } from './background-pictures.ts';
-import { appUrl } from './site.ts';
+import { appUrl, examplePicturesOrigin } from './site.ts';
 
 /** The picture types a creator can upload. */
 export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -36,12 +36,14 @@ export const pictureSide = (field: string) => (field === 'avatar' ? 640 : 2000);
  * Whether a picture's address may be saved on a page: any address on
  * https, a picture uploaded to this app (#24) or one of its ready
  * background pictures (#3); the last two are on the app's own address when
- * it runs on a computer for tests.
+ * it runs on a computer for tests, and an example's pictures are on the
+ * tests' stand-in server (#1507; levuche.com everywhere else).
  */
 export function isPictureAddress(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   if (/^https:\/\/\S+$/i.test(value.trim())) return true;
   if (backgroundPictureId(value)) return true;
+  if (value.startsWith(`${examplePicturesOrigin}/examples/`)) return true;
   return (
     value.startsWith(`${appUrl}/files/`) &&
     /^[0-9a-f-]{36}$/.test(value.slice(appUrl.length + 7))
