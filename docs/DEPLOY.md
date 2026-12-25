@@ -1027,6 +1027,50 @@ In a hurry, deleting only its route (Settings > Domains & Routes) hands the
 pictures back to the app until the next deploy. Rolling back the app in
 Cloudflare doesn't roll this Worker back: it has its own versions.
 
+## What the Worker loads
+
+Cloudflare starts a new copy of the app often: after each deploy, when it is
+busy, and when one has been idle. A copy reads the whole Worker before it
+answers, so the Worker's size is a wait a creator feels now and then, and it
+counts towards the 128 MB of memory a copy has.
+
+**So the build uses webpack** (`next build --webpack` in `package.json`), not
+Turbopack, Next.js's default. Turbopack puts a copy of each shared module
+into every route's server files: 30 MB of modules, of which 13 MB were
+different ones. That is good for browsers and has no setting for the server
+(Next.js 16), and OpenNext packs every route into one Worker. `next dev`
+stays on Turbopack, so a bundler rule in `next.config.ts` goes under both
+`webpack` and `turbopack`. `src/test/worker-size.test.ts` holds the choice.
+
+Measured on 25 Dec 2026 with the same code, in Cloudflare's runtime on one
+machine, the middle of five starts:
+
+|                               | Turbopack |  webpack |
+| ----------------------------- | --------: | -------: |
+| Size of the Worker            |  46.9 MiB | 28.0 MiB |
+| Time to start                 |    0.90 s |   0.55 s |
+| First request after the start |    0.22 s |   0.21 s |
+| Memory after that request     |    375 MB |   259 MB |
+| Browser JS, 7 screens, zipped |    1.1 MB |   1.1 MB |
+| A build from nothing          |      59 s |     96 s |
+
+Cloudflare's own machines give other seconds, so read them as a comparison.
+Minifying the Worker as well (`"minify": true` in `wrangler.jsonc`) made the
+start 0.12 s quicker and the first request 0.26 s slower, so it's off.
+
+The styles come out the same, but for one: Safari before 18 shows no blur
+behind Buildbase's own dialogs, since webpack adds no `-webkit-` prefix to
+that package's CSS.
+
+CI fails a build whose Worker passes 36 MiB (`scripts/worker-size.mjs`). When
+that happens, look first for a large library a server file imports and only
+the browser needs. On the live app, the start time is in the Cloudflare
+dashboard: Workers & Pages > `levuche-app` > Metrics.
+
+**To go back to Turbopack,** take `--webpack` out of the two scripts and out
+of the test, and raise the limit in `scripts/worker-size.mjs`. Worth trying
+again when Next.js can share modules between routes on the server.
+
 ## Where the app runs
 
 By default Cloudflare runs a Worker in the data centre nearest the visitor.

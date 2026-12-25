@@ -196,6 +196,15 @@ const nextConfig: NextConfig = {
   // @levuche/kit and @levuche/ui ship TypeScript source
   // (github.com/Levuche/kit, github.com/Levuche/ui).
   transpilePackages: ['@levuche/kit', '@levuche/ui'],
+  // `next build` uses webpack (package.json): Turbopack puts a copy of each
+  // shared module into every route's server files, and the Worker reads them
+  // all each time it starts (docs/DEPLOY.md, "What the Worker loads").
+  // `next dev` uses Turbopack, so a rule in one goes in the other too.
+  webpack: (config) => {
+    // As '*.md' below.
+    config.module.rules.push({ test: /\.md$/, type: 'asset/source' });
+    return config;
+  },
   turbopack: {
     rules: {
       // The help guides (docs/help/*.md) come into the build as plain text,
