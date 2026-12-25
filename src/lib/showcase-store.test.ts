@@ -25,6 +25,7 @@ import {
   showcaseByToken,
   heldByOther,
   renewHold,
+  showcaseLeftOut,
   showcaseList,
   showcases,
   startClaim,
@@ -148,8 +149,10 @@ test('a showcase opens only at its share link, which doesn’t end', async () =>
   assert.deepEqual(listed.link, { token: second.token, endsAt: FOREVER });
   assert.equal(listed.madeAt, now.toISOString());
   assert.equal(row.by, 'staff1');
-  assert.deepEqual(row.leftOut, ['Form']);
-  assert.deepEqual(listed.leftOut, ['Form']);
+  assert.deepEqual(
+    [...(await showcaseLeftOut(db, [listed.siteId]))],
+    [[site.id, ['Form']]]
+  );
 
   // Turn off links: the page stays a showcase, opening at no link.
   assert.equal(await turnOffShowcaseLinks(db, site.id), 1);
@@ -845,7 +848,7 @@ test('a showcase someone holds at the checkout is never made permanent (app#739)
   );
 });
 
-test('the sections of showcases are found from the showcases, not from every page’s', async () => {
+test('the sections a share link leaves out are read only for the showcases asked for (#1508)', async () => {
   const asked: string[] = [];
   const watched = {
     prepare: (sql: string) => {
@@ -855,13 +858,20 @@ test('the sections of showcases are found from the showcases, not from every pag
     batch: (statements: Parameters<D1Database['batch']>[0]) =>
       db.batch(statements),
   } as D1Database;
-  await showcases(watched);
-  await showcaseList(watched);
+  const all = await showcaseList(watched);
+  // The list itself reads no section of any page.
+  assert.ok(!asked.some((sql) => sql.includes('blocks')));
+  assert.equal((await showcaseLeftOut(watched, [])).size, 0);
+  assert.ok(!asked.some((sql) => sql.includes('b.type')));
+  assert.ok(all.length > 1);
+  const some = await showcaseLeftOut(watched, [all[0].siteId]);
+  assert.ok([...some.keys()].every((id) => id === all[0].siteId));
   const sections = asked.filter((sql) => sql.includes('b.type'));
-  assert.equal(sections.length, 2);
+  assert.equal(sections.length, 1);
   for (const sql of sections) {
     const { results } = await db
       .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .bind(JSON.stringify([all[0].siteId]))
       .all<{ detail: string }>();
     const plan = results.map((row) => row.detail).join('\n');
     assert.match(plan, /SEARCH b USING/);
