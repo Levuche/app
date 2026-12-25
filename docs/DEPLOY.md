@@ -859,7 +859,8 @@ Sending them to New Relic too is a Cloudflare setting, not code: see #204.
 ## Error alerts (Cloudflare Issues)
 
 The Workers `levuche-app`, `levuche-sites` and `levuche-pictures` have
-Workers observability on in their `wrangler.jsonc`, so their errors and 5xx responses are recorded.
+Workers observability on in their `wrangler.jsonc`, so their errors and 5xx
+responses are recorded.
 Alerts are set in the Cloudflare dashboard, once for each Worker (#163):
 
 1. **Workers & Pages** → the Worker → **Observability** → turn on **Issues**.
