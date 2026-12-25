@@ -324,7 +324,11 @@ export function PageStrip({
         >
           {removed.map((page) => (
             <li key={page.id} className="flex items-center gap-1">
-              <span>{page.title} goes when you publish.</span>
+              {/* One visitors never had, as after a discard, is off already. */}
+              <span>
+                {page.title}{' '}
+                {page.live ? 'goes when you publish.' : 'is removed.'}
+              </span>
               {canEdit ? (
                 <Button
                   look="ghost"

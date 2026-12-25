@@ -11,6 +11,7 @@ import {
   SITES,
   signInAs,
 } from './live-page';
+import { seedPages } from './site-pages';
 
 // Showcase pages (#565) against the stand-in Buildbase server and the local
 // D1: the Levuche team makes one, shares it, and a visitor with the link
@@ -393,6 +394,48 @@ async function shareShowcase(page: Page) {
   );
   return { handle, id, url: await field.inputValue() };
 }
+
+test('a showcase with several pages is claimed with all of them, for $29 (#6)', async ({
+  page,
+  browser,
+  request,
+}) => {
+  const { handle, id, url } = await shareShowcase(page);
+  seedPages(id, ['Shop', 'About']);
+  // The sections of a new page that are still to fill in would stop Publish.
+  d1(
+    `DELETE FROM blocks WHERE type IN ('social-icons', 'link-list')
+     AND page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id
+       WHERE s.workspace_id = '${id}')`
+  );
+  const creator = await (await browser.newContext(device())).newPage();
+  await signInAs(creator, newCreator());
+  await creator.goto(url);
+  await creator.locator('[data-showcase-banner] summary').click();
+  await creator.getByRole('button', { name: 'Claim this page' }).click();
+  await creator.getByRole('button', { name: 'Pay and claim' }).click();
+  // One checkout for the page and the rest, never $9 and then $20.
+  await expect(
+    creator.getByRole('heading', { name: 'Pay $29.00' })
+  ).toBeVisible();
+  await creator.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(creator).toHaveURL(/\/sites\/[^/]+\/publish\?done=claimed$/);
+  const theirs = creator.url().split('/sites/')[1].split('/')[0];
+  await creator.goto(`${APP}/sites/${theirs}/edit`);
+  await expect(
+    creator.locator('[data-page-strip]').getByRole('link')
+  ).toHaveText([/^Home/, /^Shop/, /^About/]);
+
+  // Nothing more to pay before its pages go live.
+  await creator.goto(`${APP}/sites/${theirs}/publish`);
+  await expect(creator.locator('[data-buy]')).toHaveCount(0);
+  await creator.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(creator.getByRole('status').first()).toHaveText(
+    'Version 1 is live.'
+  );
+  for (const path of ['', '/shop', '/about'])
+    expect((await request.get(`${SITES}/${handle}${path}`)).status()).toBe(200);
+});
 
 test('a creator claims a showcase by paying, and it moves into their account', async ({
   page,

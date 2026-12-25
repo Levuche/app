@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { expect, type Page, test, type TestInfo } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { d1 } from './database';
 import { expectCleanLayout } from './layout';
@@ -13,6 +13,7 @@ import {
   SITES,
   teamPage,
 } from './live-page';
+import { addPage, card, option, pictures, strip } from './site-pages';
 
 // Several pages on one site (#22): the strip above the editor, publishing
 // them together, and what a viewer sees. Against the stand-in Buildbase
@@ -22,49 +23,6 @@ test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'needs the stand-in Buildbase server'
 );
-
-const strip = (page: Page) => page.locator('[data-page-strip]');
-const card = (page: Page, name: string) =>
-  strip(page).getByRole('link', { name: new RegExp(`^${name}`) });
-
-/** Pictures of the strip on each width the UI review looks at. */
-async function pictures(page: Page, testInfo: TestInfo, name: string) {
-  const was = page.viewportSize();
-  for (const width of [320, 390, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await testInfo.attach(`${name}-${width}`, {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  }
-  if (was) await page.setViewportSize(was);
-}
-
-async function addPage(page: Page, kind: string, name?: string) {
-  await strip(page).getByRole('button', { name: 'Add a page' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a page' });
-  // Its row, as a person presses it: the radio itself is hidden under it.
-  const radio = { name: new RegExp(`^${kind}`) };
-  await dialog
-    .locator('label')
-    .filter({ has: page.getByRole('radio', radio) })
-    .click();
-  await expect(dialog.getByRole('radio', radio)).toBeChecked();
-  if (name) await dialog.getByLabel('Page name').fill(name);
-  await dialog.getByRole('button', { name: 'Add page', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(card(page, name ?? kind)).toHaveAttribute(
-    'aria-current',
-    'page'
-  );
-}
-
-async function option(page: Page, name: string, item: string) {
-  await strip(page)
-    .getByRole('button', { name: `Options for ${name}` })
-    .click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
 
 test('a creator adds pages, publishes them together, and takes one off (#22)', async ({
   page,
@@ -103,7 +61,7 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
   const dialog = page.getByRole('dialog', { name: 'Add a page' });
   // What it costs is said before anything is made.
   await expect(dialog.locator('[data-pages-cost]')).toContainText(
-    'Adding pages is free. Going live with several costs $29, paid once'
+    'Adding pages is free. Going live with several costs $20, paid once'
   );
   await dialog.getByLabel('Page address').fill('shop');
   await expect(dialog).toContainText(
@@ -138,17 +96,17 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
     .getByRole('link', { name: 'Look over and publish' })
     .click();
   await expect(page.locator('[data-what-changed]')).toContainText('Shop');
-  // Bought with one page: several are paid for once, before they go live.
+  // Bought with one page: more are paid for once, before they go live.
   const buy = page.locator('[data-buy]');
   await expect(buy).toContainText('Buy your pages to publish them');
-  await expect(buy).toContainText('$29, paid once');
+  await expect(buy).toContainText('$20, paid once');
   await expect(
     page.getByRole('button', { name: 'Publish', exact: true })
   ).toHaveCount(0);
   await expectNoA11yViolations(page);
   await pictures(page, testInfo, 'buy-pages');
-  await page.getByRole('button', { name: 'Buy for $29' }).click();
-  await expect(page.getByRole('heading', { name: 'Pay $29.00' })).toBeVisible();
+  await page.getByRole('button', { name: 'Buy for $20' }).click();
+  await expect(page.getByRole('heading', { name: 'Pay $20.00' })).toBeVisible();
   await page.getByRole('button', { name: 'Pay', exact: true }).click();
   await expect(page).toHaveURL(/\/publish\?done=paid/);
   await expect(buy).toHaveCount(0);

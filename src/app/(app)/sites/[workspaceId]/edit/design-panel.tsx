@@ -47,7 +47,9 @@ import {
   designHover,
   designMotionChoice,
   designRows,
+  DESIGN_MENUS,
   DESIGN_ROWS,
+  designMenu,
   designLayers,
   designPageBackground,
   designPicture,
@@ -96,6 +98,7 @@ import {
   withHighlightColor,
   withHover,
   withMotionChoice,
+  withMenu,
   withRows,
   withLook,
   withLookColors,
@@ -169,6 +172,7 @@ export function DesignPanel({
   onVersion,
   arranging = false,
   onArrange,
+  severalPages = false,
 }: {
   design: PageDesign;
   frame: PageFrame;
@@ -182,6 +186,8 @@ export function DesignPanel({
   /** Whether the preview shows the Arrange board, and the press that opens or closes it. */
   arranging?: boolean;
   onArrange?: () => void;
+  /** Whether the site has pages beside Home, so a menu joins them (#6). */
+  severalPages?: boolean;
 }) {
   const scheme = designScheme(design);
   const both = scheme === 'auto';
@@ -1025,6 +1031,33 @@ export function DesignPanel({
             ))}
           </div>
         </fieldset>
+
+        {severalPages ? (
+          <fieldset
+            disabled={readOnly}
+            className="m-0 border-0 p-0"
+            data-design-menu
+          >
+            <legend className={legend}>Menu between your pages</legend>
+            <p className={`${hint} mb-3`}>
+              On every page of your site. Preview shows it with your own pages.
+            </p>
+            <div className="flex flex-col gap-2">
+              {DESIGN_MENUS.map((one) => (
+                <Choice
+                  key={one.id}
+                  name="design-menu"
+                  value={one.id}
+                  checked={designMenu(design) === one.id}
+                  onChange={() => onDesign(withMenu(design, one.id))}
+                >
+                  <span className="font-semibold">{one.label}</span>
+                  <span className={hint}>{one.hint}</span>
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
 
         {/* Arranging belongs with the layout it depends on (#551): the frame
           above switches it on, and the rows and width around it decide how

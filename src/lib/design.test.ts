@@ -24,6 +24,9 @@ const {
   withAccent,
   withBackground,
   withRows,
+  withMenu,
+  designMenu,
+  DESIGN_MENUS,
   designRows,
   withFont,
   withGlowCorner,
@@ -1309,6 +1312,22 @@ test('even rows are kept, stay across looks and reach the page', () => {
   assert.equal(withLook(even, 'night').rows, 'even');
   assert.equal(designTheme(even).rows, 'even');
   assert.equal(withRows(even, 'auto').rows, undefined);
+});
+
+test('the menu between pages is Shelf until another is picked, and stays across looks (#6)', () => {
+  assert.equal(designMenu(readDesign({})), 'shelf');
+  assert.equal(readDesign({ menu: 'burger' }).menu, undefined);
+  for (const menu of ['index', 'side'] as const) {
+    const picked = withMenu(readDesign({ look: 'clean' }), menu);
+    assert.equal(designMenu(readDesign(picked)), menu);
+    assert.equal(withLook(picked, 'night').menu, menu);
+    assert.equal(designTheme(picked).menu, menu);
+    assert.equal('menu' in withMenu(picked, 'shelf'), false);
+  }
+  assert.deepEqual(
+    DESIGN_MENUS.map((one) => one.id),
+    ['shelf', 'index', 'side']
+  );
 });
 
 test('a right-to-left page language makes the live page read right to left (ui#471)', () => {

@@ -564,6 +564,17 @@ every publish. In this order, dev then production:
 
 The one-page add-on stays as it is, granting `site` alone.
 
+What a refund leaves (`mustBuyFor` in `src/lib/billing.ts`; every order is
+tested in `e2e/pages-cases.spec.ts`):
+
+- The add-on with both: the site goes offline. Buying one page again doesn't
+  bring back a version with several: they publish Home alone, or buy more.
+- The add-on with `pages` alone: what's live stays. The next publish with
+  several pages, an older version with several, and putting such a version
+  back online ask for it again.
+- The one-page add-on, with `pages` kept: the site goes offline, and one
+  page's price brings all of it back.
+
 ## Help guides on levuche.com
 
 After each deploy, the deploy workflow copies `docs/help/*.md` into

@@ -12,7 +12,7 @@ import {
 import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { SiteMenu, SiteMenuSheet } from '@/components/site-menu';
-import type { SiteMenuContent } from '@/lib/site-menu';
+import type { SiteMenuContent, SiteMenuStyle } from '@/lib/site-menu';
 import {
   besideLayouts,
   isSideBlock,
@@ -59,8 +59,8 @@ export function CreatorPage({
 }: {
   blocks: PageBlock[];
   frame: PageFrame;
-  /** designTheme's answer: ui's theme, and `rows` for the grid. */
-  theme?: SiteTheme & { rows?: 'even' };
+  /** designTheme's answer: ui's theme, `rows` for the grid, and the menu's look. */
+  theme?: SiteTheme & { rows?: 'even'; menu?: SiteMenuStyle };
   /**
    * The words sections write themselves, in the page's language (#1335):
    * wordsForPage on a server, usePageLanguageWords in the browser. Left
@@ -95,6 +95,7 @@ export function CreatorPage({
    */
   title?: string | null;
 }) {
+  const look = theme?.menu ?? 'shelf';
   const toTop = preview ? null : <BackToTop targetId={PAGE_TOP_ID} />;
   // The menu and name go in beside these without a place of their own, so a
   // page with neither keeps the ids React numbers by place, and its HTML.
@@ -116,15 +117,18 @@ export function CreatorPage({
       sectionCss={blocks.map((block) => block.customCss)}
       className={cn(
         'min-h-dvh px-4 py-6 sm:px-6 sm:py-10',
-        // Room for the menu: its bar at the bottom of a phone, and on top
-        // of a bigger screen, where a profile that stays in view starts
-        // under it.
-        menu && 'max-sm:pb-24 sm:[&_[data-grid-block]]:top-26'
+        // Room for the menu. Shelf: its bar at the bottom of a phone, and on
+        // top of a bigger screen, where a profile that stays in view starts
+        // under it. Big index: the same bar on top, at every width. Side:
+        // its column at the start of a computer's screen.
+        menu && look !== 'side' && 'sm:[&_[data-grid-block]]:top-26',
+        menu && look === 'shelf' && 'max-sm:pb-24',
+        menu && look === 'side' && 'relative lg:ps-66'
       )}
     >
       {menu || title ? (
         <>
-          {menu ? <SiteMenu {...menu} /> : null}
+          {menu ? <SiteMenu {...menu} look={look} /> : null}
           {title ? <h1 className="sr-only">{title}</h1> : null}
           {sections}
         </>
@@ -145,7 +149,10 @@ export function CreatorPage({
       {badge ? (
         <div
           data-page-footer=""
-          className={cn('h-14 sm:h-12', menu && 'max-sm:*:bottom-22')}
+          className={cn(
+            'h-14 sm:h-12',
+            menu && look === 'shelf' && 'max-sm:*:bottom-22'
+          )}
         >
           {badge}
         </div>
@@ -153,8 +160,12 @@ export function CreatorPage({
       {overlays}
       {menu ? (
         <>
-          <SiteMenuSheet {...menu} />
-          <div className="contents max-sm:*:bottom-22">{toTop}</div>
+          <SiteMenuSheet {...menu} look={look} />
+          <div
+            className={cn('contents', look === 'shelf' && 'max-sm:*:bottom-22')}
+          >
+            {toTop}
+          </div>
         </>
       ) : (
         toTop

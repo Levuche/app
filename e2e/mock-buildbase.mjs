@@ -248,7 +248,7 @@ const OFFER = {
   price: { currency: 'usd', amount: 900 },
 };
 // A site with several pages (#6): one add-on that grants both features, for
-// a page not bought yet and, here, for one that is.
+// a page not bought yet.
 const PAGES_OFFER = {
   id: 'offer-pages',
   slug: 'levuche-pages',
@@ -261,6 +261,18 @@ const PAGES_OFFER = {
   })),
   maxPerSubject: 1,
   price: { currency: 'usd', amount: 2900 },
+};
+// More pages for a page that's bought already (#6), at the difference. It
+// grants `pages` alone, and Buildbase would sell it to anyone: which of the
+// two a site is offered is the app's to get right.
+const MORE_PAGES_OFFER = {
+  id: 'offer-more-pages',
+  slug: 'levuche-more-pages',
+  name: 'More pages for a Levuche page',
+  shape: 'lifetime',
+  items: [{ itemSlug: 'pages', itemKind: 'feature', quantityPerUnit: 1 }],
+  maxPerSubject: 1,
+  price: { currency: 'usd', amount: 2000 },
 };
 // The paid packs' add-ons (pack-growth and so on), each switching its
 // pack-<name> feature on. The amount is a made-up test amount, not a price.
@@ -303,6 +315,7 @@ const DOMAIN_OFFER = {
 const ALL_OFFERS = [
   OFFER,
   PAGES_OFFER,
+  MORE_PAGES_OFFER,
   ...PACK_OFFERS,
   DOMAIN_OFFER,
   NO_BADGE_OFFER,
@@ -314,10 +327,13 @@ const isPaid = (id, feature = 'site') =>
 /** Workspace id -> the end of each domain year it holds, oldest first. */
 const domainYears = new Map();
 const DAY = 86_400_000;
+/** /e2e/paid's `pages` is the add-on for a new site, with the page in it. */
 function pay(id, feature = 'site') {
-  const { features } = workspaces.get(id).workspace.entitlement;
-  features[feature] = true;
-  if (feature === 'pages') features.site = true;
+  if (feature === 'pages') grant(id, 'site');
+  grant(id, feature);
+}
+function grant(id, feature) {
+  workspaces.get(id).workspace.entitlement.features[feature] = true;
   if (YEARLY.has(feature)) {
     // A second year starts when the first ends.
     const key = `${feature}:${id}`;
@@ -613,7 +629,7 @@ createServer(async (req, res) => {
     done.search = searchParams.toString();
     const cancel = searchParams.get('cancel') ?? '';
     const offer = ALL_OFFERS.find(
-      (one) => featureOf(one) === (searchParams.get('feature') ?? 'site')
+      (one) => one.slug === searchParams.get('offer')
     );
     const amount = `$${((offer?.price.amount ?? 0) / 100).toFixed(2)}`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -626,8 +642,11 @@ createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/checkout/done') {
     const { searchParams } = new URL(req.url, 'http://localhost');
     const workspaceId = searchParams.get('workspace') ?? '';
-    if (workspaces.has(workspaceId))
-      pay(workspaceId, searchParams.get('feature') ?? 'site');
+    const bought = ALL_OFFERS.find(
+      (one) => one.slug === searchParams.get('offer')
+    );
+    if (workspaces.has(workspaceId) && bought)
+      for (const { itemSlug } of bought.items) grant(workspaceId, itemSlug);
     res.writeHead(303, { Location: searchParams.get('success') ?? '/' });
     return res.end();
   }
@@ -803,7 +822,7 @@ createServer(async (req, res) => {
       const page = new URL('/checkout', 'http://localhost:3101');
       page.search = new URLSearchParams({
         workspace: billingId,
-        feature: featureOf(offer),
+        offer: offer.slug,
         success: successUrl,
         cancel: cancelUrl,
       }).toString();

@@ -2072,6 +2072,7 @@ export function PageEditor({
                       onDesign={changeDesign}
                       onFrame={changeFrame}
                       onVersion={setVersion}
+                      severalPages={publishing.severalPages}
                       arranging={arranging}
                       onArrange={() => {
                         // On a phone the preview is its own view: go to it.
