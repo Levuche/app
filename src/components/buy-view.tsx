@@ -72,6 +72,7 @@ export function BuyView({
   refundHref,
   privacyHref,
   action,
+  retry,
   values,
   invalid,
   tip = false,
@@ -104,6 +105,8 @@ export function BuyView({
   privacyHref?: string;
   /** The form's address, a path on this site such as "/buy/b1". */
   action: string;
+  /** Try again's address when busy, if not the form's own. */
+  retry?: string;
   values?: {
     name?: string;
     email?: string;
@@ -326,7 +329,7 @@ export function BuyView({
                     : undefined
               }
               backHref={home}
-              retryHref={action}
+              retryHref={retry ?? action}
               smallPrint={
                 <span className="flex flex-col gap-2">
                   {service ? (

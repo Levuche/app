@@ -288,6 +288,25 @@ test('a buyer picks a package, answers the questions and pays the deposit’s or
   ).toBeVisible();
   expect(answersKept(id)).toEqual(['A cat, asleep', 'https://example.com/cat']);
 
+  // Left without paying, the form is as the buyer left it, at a glance and
+  // to a keyboard, and goes on to pay again.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(`${buyUrl}?back=1`);
+  await expect(page.getByRole('radio', { name: /Large/ })).toBeChecked();
+  await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer');
+  await expect(page.getByLabel('Your email')).toHaveValue('buyer@example.com');
+  await expect(page.getByLabel('What do you need?')).toHaveValue(
+    'A cat, asleep'
+  );
+  await expect(page.getByLabel('A link to your photo (optional)')).toHaveValue(
+    'https://example.com/cat'
+  );
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Pay 45.00 USD' })
+  ).toBeVisible();
+
   // Paid, the order page says how it's going, with the buyer's answers.
   await page.getByRole('button', { name: 'Pay' }).click();
   await expect(page).toHaveURL(

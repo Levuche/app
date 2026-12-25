@@ -459,8 +459,9 @@ Page views and clicks also go to Analytics Engine
   [Sharing and search](#sharing-and-search)).
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies but the
-  two a visitor's own press sets: for [page states](#page-states), and for
-  [signing in as a buyer](#a-buyers-account-381). Nothing loads
+  three a visitor's own press sets: for [page states](#page-states), for
+  [signing in as a buyer](#a-buyers-account-381) and for
+  [the buy form](#the-buy-form-kept-for-the-way-back). Nothing loads
   from another site before the visitor presses it: a YouTube section's
   cover is the creator's own or a copy of YouTube's kept with the site's
   pictures when it was published (#262), never YouTube's from Google. The app's
@@ -556,6 +557,28 @@ and a tick posted anyway is ignored.
 
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
+
+### The buy form, kept for the way back
+
+A buyer who leaves the payment page with its Back link, or meets the busy
+page, finds the form as they left it (`src/lib/selling/kept-form.ts`): the
+name, email, package, answers, a tip's amount and message, and a shipped
+product's options, quantity and country.
+
+- **Where it's kept.** Only in the buyer's own browser, in `buy_form_0` to
+  `buy_form_3`: set by their own press, for that one buy page (its path),
+  for an hour, `HttpOnly`, `SameSite=Lax` and `Secure` on https. Functional,
+  so it needs no consent. Nothing new is kept on our side. It isn't sealed:
+  it opens nothing, and the next press checks it all as if just typed.
+- **When it's read.** Only on `/buy/<section>?back=1`, which is the
+  checkout's `cancelUrl` and the busy page's Try again. A plain visit draws
+  an empty form, as on a shared computer. The address never holds what the
+  buyer typed.
+- **Never in it:** a price, the order, or the tick for the seller's emails,
+  which the buyer gives again.
+- A form too long for four cookies isn't kept, and `cancelUrl` is then the
+  plain address. A call comes back to its free times, and a free claim has
+  no payment page.
 
 ### A buyer's account (#381)
 
@@ -1076,9 +1099,10 @@ part is `src/lib/page-states.ts`.
 
 ## Page stats
 
-Creator pages run no scripts and set no cookies but the two a visitor's own
-press asks for (see [Page states](#page-states) and
-[A buyer's account](#a-buyers-account-381)), so their
+Creator pages run no scripts and set no cookies but the three a visitor's own
+press asks for (see [Page states](#page-states),
+[A buyer's account](#a-buyers-account-381) and
+[The buy form](#the-buy-form-kept-for-the-way-back)), so their
 visitors need no cookie banner: no Sentry, GA4, Clarity, Crisp or other tag goes on them.
 Views and clicks are counted by the sites Worker itself, which sees every
 request, in Workers Analytics Engine (#167). What comes next, visit

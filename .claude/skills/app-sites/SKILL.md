@@ -482,6 +482,15 @@ held by `form-action`.
   code, or a 409 on a claim as `claimed-already`, never a payment page.
   A tip's legal line is "By tipping, …" (`checkout.tipTerms` over ui's
   `buySummary.terms`); a claim's is ui's "By getting it, …".
+- The way back (`src/lib/selling/kept-form.ts`): a press keeps the form in
+  the buyer's own browser (`buy_form_0..3`, an hour, that buy page's path,
+  HttpOnly, Lax) and `cancelUrl` and the busy page's Try again carry
+  `?back=1`, the only address that reads it. Test it through `cancelUrl`,
+  Stripe's own Back link: the browser's Back restores a form by itself and
+  hides the fault. A new field on the form comes back only if the `left`
+  branch of the GET in `buy.ts` draws it. Never put a buyer's details in the
+  address or in D1, and never keep the emails tick. Calls and free claims
+  don't use it.
 - Logs never carry the buyer's name, email or address. Buildbase limits
   guest checkouts per buyer address, so the press starts it on the server
   route (`/api/v1/server/commerce/guest/items/{itemId}/checkout`, the org
