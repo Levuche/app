@@ -666,6 +666,14 @@ test('an order names the seller Buildbase answered, and the page keeps it', asyn
       [...orders, ...answers].map((row) => row.seller_id),
       ['seller-made-up', 'seller-made-up']
     );
+    // So does their yes to the later charge.
+    const { results: yeses } = await env.DB.prepare(
+      'SELECT kind, seller_id FROM buyer_consents WHERE site_id = ?1'
+    )
+      .bind(siteId)
+      .all();
+    assert.equal(yeses.length, 1);
+    assert.equal(yeses[0].seller_id, 'seller-made-up');
     const page = await siteStore(env.DB, {
       workspaceId: 'ws-service-seller',
     }).get(siteId);

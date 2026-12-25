@@ -1363,9 +1363,10 @@ async function answerBuy(
         answers: asked.answers,
       });
       if (asked.card)
-        await recordBuyerConsent(env.DB, {
+        await recordBuyerConsent(env, {
           orderId: typeof done.order?._id === 'string' ? done.order._id : '',
           siteId,
+          sellerId: await sellerId(),
           blockId,
           itemId: sale.itemId,
           kind: CARD_CONSENT,
