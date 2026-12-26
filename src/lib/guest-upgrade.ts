@@ -82,15 +82,6 @@ export function codeDigits(typed: string): string {
 export const EMAIL_NEEDED = 'email-needed';
 
 /**
- * Whether a buy stops for an email (#1111): always for a guest, whatever
- * the browser sent, so the receipt, the sign-in and the page have an
- * address. `guest` is Buildbase's profile for this request (getSite).
- */
-export function buyNeedsEmail(access: { guest: boolean }): boolean {
-  return access.guest === true;
-}
-
-/**
  * Whether confirming an agent's request stops for an email (#1108): a
  * buy (the `billing` group) confirmed by a guest goes to the email step
  * first, as the Buy button does, so no checkout opens without an address.
@@ -100,5 +91,5 @@ export function agentRequestNeedsEmail(
   group: string | null | undefined,
   access: { guest: boolean }
 ): boolean {
-  return (group === 'billing' || group === 'team') && buyNeedsEmail(access);
+  return (group === 'billing' || group === 'team') && access.guest === true;
 }

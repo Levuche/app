@@ -235,6 +235,43 @@ body:has(> [data-form-sheet='open']) > #saas-os-portal {
   position: relative;
   z-index: calc(var(--lv-z-dialog) + 1);
 }
+/* 11. The notification bell's panel (components/notification-bell.tsx). The
+       list goes straight on the panel, in the app's font, with no box in a
+       box. Buildbase keeps a column free for two buttons it shows on hover,
+       which cut every title short: with a mouse they take the time's place
+       instead, and where nothing hovers they always show. */
+[data-notification-panel] .saas-os-ui {
+  font-family: inherit;
+}
+[data-notification-panel] .saas-os-ui [role='group'] > button {
+  border-radius: 0.625rem;
+}
+[data-notification-panel] .saas-os-ui ul {
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: transparent;
+}
+[data-notification-panel] .saas-os-ui li {
+  padding-inline: 0.5rem;
+}
+@media (hover: none) {
+  [data-notification-panel] .saas-os-ui li > div:last-child {
+    opacity: 1;
+  }
+}
+@media (min-width: 640px) and (hover: hover) {
+  [data-notification-panel] .saas-os-ui li > div:last-child {
+    position: absolute;
+    inset-block-start: 0.375rem;
+    inset-inline-end: 0.25rem;
+  }
+  [data-notification-panel] .saas-os-ui li:hover {
+    background: var(--lv-surface-2);
+  }
+  [data-notification-panel] .saas-os-ui li:is(:hover, :focus-within) time {
+    visibility: hidden;
+  }
+}
 
 /*
  * A creator's page in the app (the editor's preview, Brand) keeps the

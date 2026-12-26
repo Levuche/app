@@ -7,6 +7,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { readAnswerQuery, sectionNames } from '@/lib/answers-view';
 import { allFormAnswers, answerSections, answersCsv } from '@/lib/forms';
 import { WHO_CAN } from '@/lib/permissions';
+import { emailFirst } from '@/lib/guest';
 import { database, getSite } from '@/lib/sites';
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +16,18 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ workspaceId: string }> }
 ) {
-  const { site, allows } = await getSite((await params).workspaceId);
+  const access = await getSite((await params).workspaceId);
+  const { site, allows } = access;
   if (!allows('manageAudience'))
     return NextResponse.json(
       { error: 'not_allowed', message: WHO_CAN.manageAudience },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    );
+  // A guest gives an email before anything leaves Levuche (#1276).
+  const email = emailFirst(access, 'manageAudience');
+  if (email)
+    return NextResponse.json(
+      { error: 'email_needed', message: email },
       { status: 403, headers: { 'Cache-Control': 'no-store' } }
     );
   const { filter } = readAnswerQuery(request.nextUrl.searchParams);

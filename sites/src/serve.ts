@@ -56,10 +56,14 @@ import {
   isOurHost,
 } from './locate.ts';
 import {
+  homeRobotsTxt,
   inAppBrowser,
+  MAX_SITEMAPS,
   robotsTxt,
   securityHeaders,
+  sitemapIndexXml,
   sitemapXml,
+  type SitemapPage,
 } from './visitor.ts';
 import { sitePrice, type PriceConfig } from './price.ts';
 import { addPings, pingTarget, type LinkTable } from './pings.ts';
@@ -516,7 +520,6 @@ type SiteState =
       siteId: string;
       status: SiteStatus;
       liveVersion: number | null;
-      publishedAt: string | null;
       /** The creator hid the site from search engines (#7). */
       hideFromSearch: boolean;
       /** The live page shows the "Get your own page" badge (#8). */
@@ -607,8 +610,6 @@ export async function findSite(
          s.draft_changed_at || '_' || s.updated_at AS draftAt,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
-         (SELECT v.published_at FROM versions v
-          WHERE v.site_id = s.id AND v.number = s.live_version) AS publishedAt,
          (SELECT d.hostname FROM site_domains d WHERE d.site_id = s.id
           AND d.hostname_status = 'active' AND d.ssl_status = 'active'
           AND d.paid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) AS domain
@@ -623,7 +624,6 @@ export async function findSite(
       current: string | null;
       status: SiteStatus | null;
       liveVersion: number | null;
-      publishedAt: string | null;
       hideFromSearch: 0 | 1 | null;
       showBadge: 0 | 1 | null;
       badgeRef: string | null;
@@ -653,7 +653,6 @@ export async function findSite(
     siteId: row.siteId,
     status: row.status,
     liveVersion: row.liveVersion,
-    publishedAt: row.publishedAt,
     hideFromSearch: row.hideFromSearch === 1,
     // Shown unless switched off: a row from before the column shows it.
     showBadge: row.showBadge !== 0,
@@ -752,6 +751,89 @@ export async function versionSnapshot(
     .bind(siteId, number)
     .first<{ snapshot: string }>();
   return row ? (JSON.parse(row.snapshot) as SiteSnapshot) : null;
+}
+
+/** How many versions back a page's sitemap date is looked for. */
+const DATED_VERSIONS = 10;
+
+/** What a page says to visitors, without how it's arranged. */
+const pageWording = (page: PageSnapshot) =>
+  JSON.stringify([
+    page.path,
+    page.title,
+    page.shareTitle ?? null,
+    page.shareDescription ?? null,
+    page.blocks.map(({ type, props }) => [type, props]),
+  ]);
+
+/**
+ * The live version's pages, each with when what it says last changed: the
+ * publish of the oldest version, going back from the live one, that still
+ * says the same. A publish that changed one page leaves the others' dates.
+ */
+async function datedPages(
+  db: D1Database,
+  siteId: string,
+  version: number
+): Promise<SitemapPage[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT snapshot, published_at AS at FROM versions
+       WHERE site_id = ?1 AND number <= ?2 ORDER BY number DESC LIMIT ?3`
+    )
+    .bind(siteId, version, DATED_VERSIONS)
+    .all<{ snapshot: string; at: string }>();
+  const versions = results.map(({ snapshot, at }) => ({
+    at,
+    said: new Map(
+      (JSON.parse(snapshot) as SiteSnapshot).pages.map((page) => [
+        page.id,
+        { page, wording: pageWording(page) },
+      ])
+    ),
+  }));
+  return [...(versions[0]?.said.values() ?? [])].map(({ page, wording }) => {
+    const other = versions.findIndex(
+      (one) => one.said.get(page.id)?.wording !== wording
+    );
+    const oldest = versions.at(other === -1 ? -1 : other - 1);
+    return { path: page.path, hidden: page.hidden, changed: oldest?.at };
+  });
+}
+
+/** Fewer filled-in sections than this and a page is still to be made. */
+const LISTED_SECTIONS = 2;
+
+/**
+ * Every site whose sitemap levuche.page's own list names, newest publish
+ * first: live, not hidden from search, with more on it than a name. A
+ * section counts once it holds some words, a link or a picture's address: a
+ * starting page's empty ones aren't drawn. A site
+ * on its own domain isn't there: its pages and sitemap are on that domain,
+ * which a list on levuche.page can't speak for.
+ */
+export async function listedSites(
+  db: Pick<D1Database, 'prepare'>
+): Promise<{ handle: string; changed: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT h.handle, v.published_at AS changed FROM sites s
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
+       WHERE s.status = 'live' AND s.hide_from_search = 0
+       AND s.showcase_for IS NULL
+       AND (SELECT count(*) FROM json_each(v.snapshot, '$.pages') p,
+         json_each(p.value, '$.blocks') b
+         WHERE json_extract(p.value, '$.hidden') = 0
+         AND EXISTS (SELECT 1 FROM json_tree(b.value, '$.props') t
+           WHERE t.type = 'text' AND t.value != '')) >= ${LISTED_SECTIONS}
+       AND NOT EXISTS (SELECT 1 FROM site_domains d WHERE d.site_id = s.id
+         AND d.hostname_status = 'active' AND d.ssl_status = 'active'
+         AND d.paid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+       ORDER BY v.published_at DESC LIMIT ${MAX_SITEMAPS}`
+    )
+    .all<{ handle: string; changed: string }>();
+  return results;
 }
 
 /** The order page and what's under it (#191), below a page's address. */
@@ -1212,8 +1294,8 @@ export async function serve(
       render.icon(iconName),
       200,
       headers(env, ICONS[iconName], {
+        // No noindex: Google must be free to read an icon to show it.
         'Cache-Control': 'public, max-age=86400',
-        'X-Robots-Tag': 'noindex',
       })
     );
 
@@ -1302,11 +1384,41 @@ export async function serve(
   if (home) {
     if (url.pathname === '/robots.txt')
       return answer(
-        robotsTxt(null),
+        noindex ? robotsTxt(null) : homeRobotsTxt(home),
         200,
         headers(env, 'text/plain; charset=utf-8')
       );
     const target = new URL(home);
+    // The list of every page's own sitemap, for search engines. Read from
+    // the database once an hour in each data centre.
+    if (
+      url.pathname === '/sitemap.xml' &&
+      url.host === target.host &&
+      !noindex
+    ) {
+      const key = new Request('https://cache.levuche.invalid/sitemaps');
+      const kept = await cache?.match(key);
+      const xml = kept
+        ? await kept.text()
+        : sitemapIndexXml(
+            (await listedSites(env.DB)).map(({ handle, changed }) => ({
+              base: `https://${handle}.${target.host}`,
+              changed,
+            }))
+          );
+      const type = 'application/xml; charset=utf-8';
+      const keep = { 'Cache-Control': 'public, max-age=3600' };
+      if (cache && !kept)
+        later(
+          cache
+            .put(
+              key,
+              new Response(xml, { headers: { 'Content-Type': type, ...keep } })
+            )
+            .catch(() => undefined)
+        );
+      return answer(xml, 200, headers(env, type, keep));
+    }
     if (url.host !== target.host || url.pathname !== '/')
       return Response.redirect(home, 301);
     return answer(
@@ -1961,7 +2073,8 @@ export async function serve(
         'Cache-Control': 'public, max-age=31536000, immutable',
         // Apps that show a link's picture fetch it from their own sites.
         'Cross-Origin-Resource-Policy': 'cross-origin',
-        'X-Robots-Tag': 'noindex',
+        // Google must be free to read an icon to show it.
+        ...(name.startsWith('icon/') ? {} : { 'X-Robots-Tag': 'noindex' }),
       });
     const key = new Request(
       `https://cache.levuche.invalid/${site.handle}/${name}?build=${env.BUILD_ID ?? 'dev'}`
@@ -2074,7 +2187,6 @@ export async function serve(
         headers: headers(env, 'text/plain', {
           Location: icon.src,
           'Cache-Control': 'public, max-age=300',
-          'X-Robots-Tag': 'noindex',
         }),
       })
     );
@@ -2183,28 +2295,25 @@ export async function serve(
 
   if (site.path === 'sitemap.xml') {
     if (noindex || hidden) return missing('no-page');
-    const [snapshot, policies] = await Promise.all([
-      versionSnapshot(env.DB, live.siteId, version),
+    const [pages, policies] = await Promise.all([
+      datedPages(env.DB, live.siteId, version),
       pinnedPolicies(env.DB, live.siteId, version),
     ]);
     const policyPages = policies.map((one) => ({
       path: one.slug,
       hidden: false,
+      changed: one.publishedAt,
     }));
     return answer(
-      sitemapXml(
-        site.base,
-        [
-          ...(snapshot?.pages ?? []),
-          ...policyPages,
-          ...(program &&
-          !policies.some((one) => one.slug === PROGRAM_PATH) &&
-          !snapshot?.pages.some((one) => one.path === PROGRAM_PATH)
-            ? [{ path: PROGRAM_PATH, hidden: false }]
-            : []),
-        ],
-        live.publishedAt ?? ''
-      ),
+      sitemapXml(site.base, [
+        ...pages,
+        ...policyPages,
+        ...(program &&
+        !policies.some((one) => one.slug === PROGRAM_PATH) &&
+        !pages.some((one) => one.path === PROGRAM_PATH)
+          ? [{ path: PROGRAM_PATH, hidden: false }]
+          : []),
+      ]),
       200,
       headers(env, 'application/xml; charset=utf-8', {
         'Cache-Control': 'public, max-age=300',

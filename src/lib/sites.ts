@@ -386,6 +386,6 @@ export const siteAction = guardWith(getSite, {
   onRefused: refresh,
   // Saves a minute per person (SAVE_LIMITER): a stuck script is refused.
   tooFast: (access) => savesUsedUp(access.userId),
-  // A guest gives an email before they set up selling (#1275).
+  // What a guest gives an email for first (#1275, #1276): GUEST_RULES.
   needsEmail: emailFirst,
 });

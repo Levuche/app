@@ -6,6 +6,7 @@ import { checkoutRefusal, mustBuyFor, refusalTag } from '@/lib/billing';
 import { bbWrites, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
+import { isGuest } from '@/lib/guest';
 import { claimPaid } from '@/lib/claims';
 import {
   heldByOther,
@@ -56,6 +57,8 @@ async function ownWorkspace(handle: string): Promise<string> {
 /** "Pay and claim": the checkout for the page fee on the claimer's workspace. */
 export async function claimShowcase() {
   const user = await requireUser();
+  // A guest gives an email first (#1276): nothing is made or paid without one.
+  if (isGuest(user)) back('email-first');
   const token = (await cookies()).get(CLAIM_COOKIE)?.value ?? '';
   const db = await database();
   const found = await claimableShowcase(db, token);

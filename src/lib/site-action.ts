@@ -37,6 +37,12 @@ export interface Guard<Args extends unknown[], R> {
    * #1275).
    */
   guest?: 'may';
+  /**
+   * What a guest gets instead of `refused` when the action waits for an
+   * email: for an action whose refusal can't say it in words, or that opens
+   * the email step itself (Buy and Publish, #1276).
+   */
+  emailFirst?: (words: string, ...args: Args) => R;
 }
 
 /** What else happens when the guard says no, whatever the action. */
@@ -97,6 +103,7 @@ export function guardWith<S extends Access>(
       refused,
       limited,
       guest,
+      emailFirst,
     }: Guard<Rest<F>, Awaited<ReturnType<F>>>,
     run: F
   ): (...args: Rest<F>) => ReturnType<F> {
@@ -104,7 +111,7 @@ export function guardWith<S extends Access>(
       const access = await load(workspace(...args));
       if (access.may(ACTIONS[action])) {
         const email = guest === 'may' ? null : needsEmail?.(access, action);
-        if (email) return refused(email, ...args);
+        if (email) return (emailFirst ?? refused)(email, ...args);
         // Only an action that answers its refusal in words is limited: one
         // that can only throw (publish, the Seller terms) would show an
         // error page, and those are rare, deliberate presses anyway.

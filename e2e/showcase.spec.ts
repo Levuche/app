@@ -507,6 +507,37 @@ test('a creator claims a showcase by paying, and it moves into their account', a
   );
 });
 
+test('a guest gives an email before they pay and claim (#1276)', async ({
+  page,
+  browser,
+}) => {
+  const { handle, url } = await shareShowcase(page);
+  const guest = await (await browser.newContext(device())).newPage();
+  await signInAs(guest, `e2e-guest-${randomUUID()}`);
+  await guest.goto(url);
+  await guest.locator('[data-showcase-banner] summary').click();
+  await guest.getByRole('button', { name: 'Claim this page' }).click();
+  await expect(guest).toHaveURL(/\/claim$/);
+  await expect(guest.locator(`[data-claim="${handle}"]`)).toBeVisible();
+  const first = guest.locator('[data-claim-email-first]');
+  await expect(first).toContainText(
+    'Add your email first, then pay and claim this page.'
+  );
+  const pay = guest.getByRole('button', { name: 'Pay and claim' });
+  await expect(pay).toHaveCount(0);
+  await expectNoA11yViolations(guest);
+
+  // The code makes them an account, and the same screen lets them pay.
+  await first.getByLabel('Email').fill('claims-it@example.com');
+  await first.getByRole('button', { name: 'Send code' }).click();
+  await first.getByLabel('6-digit code').fill('123456');
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await expect(pay).toBeVisible();
+  await expect(first).toHaveCount(0);
+  await pay.click();
+  await expect(guest).toHaveURL(/localhost:3101\/checkout/);
+});
+
 test('someone with no account who presses Claim comes back to that page after signing up', async ({
   page,
   browser,
