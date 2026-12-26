@@ -115,7 +115,11 @@ creator's own policies are never kept there (P1-67).
   deploy **stops, red,** while the archive can't be reached, while the
   bucket has no lock rule that keeps every text for good, or while a listed
   version has no text anywhere, unless it's one of `LOST_TEXTS`
-  (`scripts/archive-terms.ts`). Nothing is written before the lock rule
+  (`scripts/archive-terms.ts`). On dev a listed version with no text is a
+  warning, not a stop: dev's Buildbase publishes the next version before
+  its release, so an older one is often only in production's Buildbase
+  (Dec 26: Seller terms 1.2). Production still stops for it. Nothing is
+  written before the lock rule
   is there. Wrangler makes a bound bucket that's missing by itself, with no
   rule, which is why the bucket alone isn't enough.
 - **When someone agrees,** the app keeps the text and the fee rule first:

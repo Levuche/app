@@ -139,14 +139,18 @@ await dataScript(
       );
     }
     const stop = blocking(report);
-    if (deploy && stop.length)
-      throw new StepFailed(
-        `no text found for ${stop
-          .map((one) => `${one.slug} ${one.version}`)
-          .join(
-            ', '
-          )}, so it can't be kept before people can agree to it (${HOW})`
+    if (deploy && stop.length) {
+      const said = `no text found for ${stop
+        .map((one) => `${one.slug} ${one.version}`)
+        .join(', ')}, so it can't be kept before people can agree to it`;
+      // Production stops. Dev's Buildbase publishes the next version
+      // before its release, so an older listed text is often only in
+      // production's Buildbase: dev goes on, and says so.
+      if (target === 'production') throw new StepFailed(`${said} (${HOW})`);
+      console.log(
+        `::warning::archive-legal: ${said}. Dev goes on; a production deploy stops for this (${HOW})`
       );
+    }
     return { deploy, bucket: ARCHIVE_BUCKETS[target], ...report };
   },
   { options: ['--deploy'] }
