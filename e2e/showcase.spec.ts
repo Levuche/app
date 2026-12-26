@@ -557,7 +557,7 @@ test('someone with no account who presses Claim comes back to that page after si
   await expect(visitor.locator(`[data-claim="${handle}"]`)).toBeVisible();
 });
 
-test('anyone with the link can remove the page for good', async ({
+test('anyone with the link can remove the page, and bring it back on the same link', async ({
   page,
   browser,
 }) => {
@@ -565,13 +565,22 @@ test('anyone with the link can remove the page for good', async ({
   const visitor = await (await browser.newContext(device())).newPage();
   await visitor.goto(url);
   await removeFrom(visitor);
-  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(
-    'This page is gone'
-  );
-  // Not signed in as the team: no Undo.
+  // Not signed in as the team: no Undo, but the link says whose page it was.
+  await expect(visitor).toHaveURL(url);
   await expect(visitor.locator('[data-showcase-undo]')).toHaveCount(0);
+  const removedScreen = visitor.locator(`[data-removed-showcase="${handle}"]`);
+  await expect(removedScreen).toContainText(
+    `@for_${handle.slice(2)} on Instagram`
+  );
+  await expect(visitor.locator('[data-showcase-frame]')).toHaveCount(0);
+  await expect(visitor).toHaveTitle(/^Page preview/);
   await expectNoA11yViolations(visitor);
-  expect((await visitor.goto(url))?.status()).toBe(404);
+  // Its picture and an unknown link give nothing away.
+  const code = url.split('/').at(-1)!;
+  const other = code.replace(/.$/, (last) => (last === '2' ? '3' : '2'));
+  expect((await visitor.request.get(url.replace(code, other))).status()).toBe(
+    404
+  );
   // The team's table shows it removed, and it can't be shared again.
   await page.goto(`${APP}/staff/showcases?state=removed&q=${handle}`);
   const removed = page.locator(`[data-showcase="${handle}"]`);
@@ -579,6 +588,28 @@ test('anyone with the link can remove the page for good', async ({
   await expect(
     removed.getByRole('button', { name: /^Make a (new )?link$/ })
   ).toHaveCount(0);
+
+  // The team can't use the link to go round a removal it didn't make.
+  await page.goto(url);
+  await expect(
+    page.locator('[data-bring-back-refused="not-team"]')
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bring it back' })).toHaveCount(
+    0
+  );
+
+  // Changed their mind: the same link opens the page again.
+  await visitor.goto(url);
+  await visitor.getByRole('button', { name: 'Bring it back' }).click();
+  await expect(visitor).toHaveURL(url);
+  await expect(visitor.locator('[data-showcase-banner]')).toBeAttached();
+  await expect(visitor.locator('[data-showcase-frame]')).toBeAttached();
+  await page.goto(`${APP}/staff/showcases`);
+  const log = page.locator('[data-takedown-log]');
+  await log.locator('> summary').click();
+  await expect(
+    log.locator('[data-log-action="restore"]').filter({ hasText: handle })
+  ).toContainText('Brought back from its link');
 });
 
 /**
@@ -590,10 +621,10 @@ async function removeFrom(page: Page) {
   await page.locator('[data-showcase-banner] summary').click();
   await page.getByRole('link', { name: 'Remove this page' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Remove this page for good?'
+    'Remove this page?'
   );
   await expect(
-    page.getByText('The creator won’t be shown it again.')
+    page.getByText('this same link can bring it back')
   ).toBeVisible();
   // Keep it: nothing happened, the link still works.
   await page.getByRole('link', { name: 'Keep it' }).click();
@@ -602,7 +633,9 @@ async function removeFrom(page: Page) {
   await page.locator('[data-showcase-banner] summary').click();
   await page.getByRole('link', { name: 'Remove this page' }).click();
   await page.getByRole('button', { name: 'Yes, remove it' }).click();
-  await expect(page).toHaveURL(/\/showcase\/removed$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    /^This page (is gone|was removed)$/
+  );
 }
 
 /** The team's table, on the row of one removed showcase. */
@@ -638,7 +671,9 @@ test('a team member who removes their own link by mistake can undo it for 10 min
   const undo = page.locator('[data-showcase-undo]');
   await expect(undo).toContainText('undo this for 10 minutes');
   await expectNoA11yViolations(page);
-  expect((await page.request.get(url)).status()).toBe(404);
+  expect(await (await page.request.get(url)).text()).toContain(
+    'This page was removed'
+  );
   await undo.getByRole('button', { name: 'Undo' }).click();
   // Back as a showcase, on a new link that works.
   await expect(page).toHaveURL(/\/showcase\/[a-z0-9-]+\/[2-9a-hjkmnp-z]{12}$/);

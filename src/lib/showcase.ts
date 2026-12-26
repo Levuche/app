@@ -323,12 +323,35 @@ export const SHOWCASE_WORDS = {
   },
   removed: {
     title: 'This page is gone',
-    body: 'It was taken down at once, and won’t be made again. Nothing about you is kept beyond the account name it was made for.',
+    body: 'It was taken down at once, and Levuche won’t make another one for this account.',
+  },
+  /**
+   * What the link itself says once its page was removed (26 Dec 2026): whose
+   * page it was, and the way back. Never the page's photo, words or
+   * pictures: whoever removed it expects those to be gone.
+   */
+  removedLink: {
+    title: 'This page was removed',
+    body: 'Levuche made it as a preview, and nobody can see it now.',
+    madeFor: 'Made for',
+    address: 'Its address',
+    removedOn: 'Removed',
+    ask: 'Changed your mind? Bring it back as it was, on this same link.',
+    button: 'Bring it back',
+    after:
+      'It stays a preview: only people with this link will see it, and you can remove it again.',
+    kept: 'Levuche keeps a hidden copy so it can come back.',
+    keptLink: 'How to have it deleted',
+    refused: {
+      'not-team':
+        'You’re signed in as the Levuche team, and the team didn’t remove this page: it may have been the creator. An admin can override that from Showcase pages, with a reason.',
+      'do-not-contact': 'It can’t be brought back from this link.',
+    },
   },
   /** Asked before anything is recorded (owner, 9 Dec 2026). */
   confirmRemove: {
-    title: 'Remove this page for good?',
-    body: 'The creator won’t be shown it again.',
+    title: 'Remove this page?',
+    body: 'It comes down at once, for everyone with this link. If you change your mind, this same link can bring it back.',
     yes: 'Yes, remove it',
     no: 'Keep it',
   },

@@ -5,14 +5,19 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import type { ReactNode } from 'react';
 import { cn } from '@levuche/kit';
 import type { PageLayouts } from '@levuche/ui';
+import { Card } from '@/components/app-ui';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks, pageOverlaySheets } from '@/components/page-blocks';
+import { PageShell } from '@/components/page-shell';
 import { SiteFooter } from '@/components/site-footer';
 import { isSellingBlock } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
+import { formatDay } from '@/lib/app-dates';
 import { readDesign } from '@/lib/design';
+import { siteAddress } from '@/lib/handle';
 import { pageTheme } from '@/lib/page-fonts';
 import { wordsForPage } from '@/lib/page-words';
 import {
@@ -24,10 +29,14 @@ import {
 } from '@/lib/showcase';
 import { showcasePreview } from '@/lib/showcase-card';
 import { showcaseByToken } from '@/lib/showcase-store';
-import { undoable } from '@/lib/showcase-takedowns';
+import {
+  removedShowcaseAtLink,
+  undoable,
+  type RemovedShowcase,
+} from '@/lib/showcase-takedowns';
 import { SHARE_PICTURE } from '@/lib/sharing';
 import { siteMenu, untitled } from '@/lib/site-menu';
-import { site } from '@/lib/site';
+import { privacyUrl, site } from '@/lib/site';
 import { database } from '@/lib/sites';
 import { pagePictureSizes } from '@/lib/sized-pictures';
 import { getUser } from '@/lib/buildbase';
@@ -167,7 +176,7 @@ function withQuery(
   return text ? `${path}?${text}` : path;
 }
 
-/** A plain page for an ended link or a removed showcase. */
+/** A plain page for an ended link, or the question before a removal. */
 function Notice({
   title,
   body,
@@ -188,6 +197,121 @@ function Notice({
   );
 }
 
+/** A removed showcase's screen: Levuche's logo over one centred card. */
+function RemovedScreen({
+  title,
+  body,
+  children,
+  ...props
+}: {
+  title: string;
+  body: string;
+  children?: ReactNode;
+  'data-removed-showcase'?: string;
+}) {
+  return (
+    <PageShell>
+      <Card
+        className="flex flex-col items-center gap-4 p-5 text-center sm:p-8"
+        {...props}
+      >
+        <span
+          aria-hidden
+          className="bg-lv-surface-2 text-lv-text-2 grid size-12 place-items-center rounded-full"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-6 fill-none stroke-current [stroke-width:1.75] [stroke-linecap:round] [stroke-linejoin:round]"
+          >
+            <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z" />
+            <path d="M14 3v5h5M10 12.5l4 4M14 12.5l-4 4" />
+          </svg>
+        </span>
+        <div className="flex flex-col gap-1">
+          <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+            {title}
+          </h1>
+          <p className="text-lv-text-2 m-0">{body}</p>
+        </div>
+        {children}
+      </Card>
+    </PageShell>
+  );
+}
+
+/**
+ * The link a showcase was removed from (26 Dec 2026): whose page it was,
+ * when it went, and Bring it back, which makes this same link open it again
+ * (/api/showcase/bring-back). It never shows the page's photo, words or
+ * pictures. Any other link that doesn't work stays "Page not found".
+ */
+function RemovedAtLink({
+  removed,
+  token,
+  name,
+}: {
+  removed: RemovedShowcase;
+  token: string;
+  name?: string;
+}) {
+  const words = WORDS.removedLink;
+  const facts = [
+    [words.madeFor, showcaseName(removed.account)],
+    [words.address, siteAddress(removed.handle)],
+    [words.removedOn, formatDay(removed.removedAt.slice(0, 10))],
+  ];
+  return (
+    <RemovedScreen
+      title={words.title}
+      body={words.body}
+      data-removed-showcase={removed.handle}
+    >
+      <dl className="border-lv-line divide-lv-line m-0 w-full divide-y border-y text-left">
+        {facts.map(([label, value]) => (
+          <div
+            key={label}
+            className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5"
+          >
+            <dt className="text-lv-text-2">{label}</dt>
+            <dd className="text-lv-text m-0 font-semibold wrap-anywhere">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {removed.bringBack === 'yes' ? (
+        <form
+          action="/api/showcase/bring-back"
+          method="post"
+          data-showcase-bring-back
+          className="flex w-full flex-col items-center gap-3"
+        >
+          <input type="hidden" name="token" value={token} />
+          {name ? <input type="hidden" name="name" value={name} /> : null}
+          <p className="text-lv-text m-0">{words.ask}</p>
+          <button type="submit" className={buttonClasses('primary', '', 'lg')}>
+            {words.button}
+          </button>
+          <p className="text-app-small text-lv-text-2 m-0">{words.after}</p>
+        </form>
+      ) : (
+        <p className="m-0" data-bring-back-refused={removed.bringBack}>
+          {words.refused[removed.bringBack]}
+        </p>
+      )}
+      <p className="text-app-small text-lv-text-2 m-0">
+        {words.kept}{' '}
+        <a
+          href={privacyUrl}
+          className="text-lv-link font-semibold underline underline-offset-4"
+        >
+          {words.keptLink}
+        </a>
+      </p>
+    </RemovedScreen>
+  );
+}
+
 /**
  * "This page is gone", with Undo for the team member who removed it, for
  * UNDO_MINUTES, in the browser they pressed Remove in (owner, 9 Dec 2026).
@@ -202,7 +326,7 @@ async function Removed({ refused }: { refused?: string }) {
       : null;
   const why = refused ? WORDS.undo.refused[refused] : undefined;
   return (
-    <Notice {...WORDS.removed}>
+    <RemovedScreen {...WORDS.removed}>
       {why ? (
         <p role="alert" data-undo-refused className="m-0 font-semibold">
           {why}
@@ -213,7 +337,7 @@ async function Removed({ refused }: { refused?: string }) {
           action="/api/showcase/undo"
           method="post"
           data-showcase-undo
-          className="border-lv-accent bg-lv-accent-soft text-lv-on-accent-soft rounded-app-xl mt-2 flex flex-col items-start gap-3 border p-4"
+          className="flex flex-col items-center gap-3"
         >
           <p className="m-0">{WORDS.undo.ask(UNDO_MINUTES)}</p>
           <button type="submit" className={buttonClasses('primary')}>
@@ -221,7 +345,7 @@ async function Removed({ refused }: { refused?: string }) {
           </button>
         </form>
       ) : null}
-    </Notice>
+    </RemovedScreen>
   );
 }
 
@@ -257,7 +381,18 @@ export async function ShowcaseView({
   const home = found?.draft.pages.find((page) => page.path === '');
   if (token === 'gone' || !found || !home) {
     if (token === 'gone' && !name) return <Notice {...WORDS.gone} />;
-    notFound();
+    // The link it was removed from says so; any other link says nothing.
+    const user = found ? null : await getUser().catch(() => null);
+    const removed = found
+      ? null
+      : await removedShowcaseAtLink(await database(), token, {
+          userId: user?.id ?? null,
+          team: user ? isStaff(user) : false,
+        });
+    if (!removed) notFound();
+    if (name && name !== removed.handle)
+      redirect(showcaseLinkPath(token, removed.handle));
+    return <RemovedAtLink removed={removed} token={token} name={name} />;
   }
   // The link's own address: the page's name and its code. A link whose
   // name isn't the page's now (the creator's address changed, or it was
