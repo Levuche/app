@@ -307,6 +307,28 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(product).toBeVisible();
   await expect(product).toContainText('Not on your page');
   await expectNoA11yViolations(page, '[data-products-table]');
+  // Buildbase's names for the types aren't here (the stand-in lists none),
+  // so the Type column says our own word, never the bare key.
+  await expect(
+    product.getByText('Download', { exact: true }).first()
+  ).toBeVisible();
+  await expect(product.getByText('download', { exact: true })).toHaveCount(0);
+  // While the products are on their way, All has no number: not "All 0".
+  const all = page.locator('[data-filter="all"]');
+  await expect(all).toHaveText(/^All\s*1$/);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const list = new RegExp(`/public/workspaces/${id}/items(\\?|$)`);
+  await page.route(list, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(all).toHaveText('All');
+  answer();
+  await expect(product).toBeVisible();
+  await expect(all).toHaveText(/^All\s*1$/);
+  await page.unroute(list);
   // Help with this screen's words (#1040): the Selling guide opens beside
   // the screen, at its part about Products, and the address stays put.
   const help = page.locator(

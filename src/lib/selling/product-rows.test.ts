@@ -11,6 +11,7 @@ const {
   sectionsByItem,
   soldByItem,
   soldSince,
+  typeName,
 } = await import('./product-rows.ts');
 const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
 
@@ -328,4 +329,14 @@ test('no "No products yet" before Buildbase has answered once (#1280)', () => {
     productsWaiting({ ...read, started: true, error: 'No answer' }),
     false
   );
+});
+
+test('a type is named in words before Buildbase’s names load', () => {
+  const ours = CREATOR_SELLING_WORDS.productsTable.types;
+  assert.equal(typeName('download', [], ours), 'Download');
+  assert.equal(typeName('free-download', [], ours), 'Free download');
+  // Buildbase's own name wins once it's here.
+  const loaded = [{ key: 'download', name: 'Digital file' }];
+  assert.equal(typeName('download', loaded, ours), 'Digital file');
+  assert.equal(typeName('made-up', [], ours), 'made-up');
 });

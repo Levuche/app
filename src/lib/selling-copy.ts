@@ -1070,6 +1070,15 @@ export const CREATOR_SELLING_WORDS = {
       rejected: 'Turned down',
       archived: 'Archived',
     } as Record<string, string>,
+    /** Each type's name until Buildbase's own names have loaded. */
+    types: {
+      download: 'Download',
+      'free-download': 'Free download',
+      tip: 'Tip',
+      call: 'Call',
+      physical: 'Shipped product',
+      service: 'Service',
+    } as Record<string, string>,
     columns: {
       product: 'Product',
       type: 'Type',

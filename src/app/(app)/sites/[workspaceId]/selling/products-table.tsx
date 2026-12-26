@@ -67,6 +67,7 @@ import {
   productsWaiting,
   soldByItem,
   soldSince,
+  typeName,
 } from '@/lib/selling/product-rows';
 import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
@@ -234,14 +235,24 @@ export function ProductsTable({
     words: PRICE,
   });
   const words = {
-    type: (key: string) =>
-      itemTypes.find((one) => one.key === key)?.name ?? key,
+    type: (key: string) => typeName(key, itemTypes, WORDS.types),
     status: (status: string) => WORDS.statuses[status] ?? status,
   };
   const shown = productsShown(rows, query, words);
   const kept = { ...query, state: shown.state };
+  // Before the first answer: loading rows only, no "No products" (#1280)
+  // and no count.
+  const [started, setStarted] = useState(loading);
+  if (loading && !started) setStarted(true);
+  const firstLoad = productsWaiting({
+    loading,
+    started,
+    error,
+    count: rows.length,
+  });
+
   const filters: TableFilter[] = [
-    { key: '', label: WORDS.all, count: shown.counts[''] },
+    { key: '', label: WORDS.all, count: firstLoad ? null : shown.counts[''] },
     ...PRODUCT_STATES.filter(
       (state) => shown.counts[state] > 0 || state === shown.state
     ).map((state) => ({
@@ -331,16 +342,6 @@ export function ProductsTable({
       />
     </div>
   );
-
-  // Before the first answer: loading rows only, no "No products" (#1280).
-  const [started, setStarted] = useState(loading);
-  if (loading && !started) setStarted(true);
-  const firstLoad = productsWaiting({
-    loading,
-    started,
-    error,
-    count: rows.length,
-  });
 
   const footer = (
     <div className="flex flex-col gap-1">
