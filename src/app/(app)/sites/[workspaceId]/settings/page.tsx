@@ -85,6 +85,7 @@ import {
   ShareLookSettings,
   TagLinksSetting,
 } from '../sharing-settings';
+import { SearchConsoleSetting } from '../search-console-setting';
 import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
 import { BioLinks } from '../bio-links';
@@ -196,6 +197,7 @@ const IN_MORE = [
   'private',
   'tags',
   'search',
+  'search-console',
   'visibility',
   'delete',
 ];
@@ -755,6 +757,26 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     hideFromSearch={site.hideFromSearch}
                   />
                 </Part>
+
+                {site.showcaseFor ? null : (
+                  <Part id="search-console" title="Your searches on Google">
+                    <Allowed access={access} action="verifySearch">
+                      <WhenLiveNote when="now" />
+                      <SearchConsoleSetting
+                        workspaceId={workspaceId}
+                        address={
+                          domain && domainState(domain) === 'live'
+                            ? domain.hostname
+                            : address
+                        }
+                        live={live}
+                        code={site.searchConsoleCode}
+                        hidden={site.hideFromSearch}
+                      />
+                    </Allowed>
+                    <GuideLink guide="google" className="-ml-3 self-start" />
+                  </Part>
+                )}
 
                 {live || site.status === 'offline' ? (
                   <Part

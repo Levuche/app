@@ -80,6 +80,7 @@ function document({
   image,
   imageAlt,
   noindex = false,
+  searchConsoleCode = null,
   structuredData = '',
   inApp,
   design = {},
@@ -95,6 +96,8 @@ function document({
   image?: string | null;
   imageAlt?: string;
   noindex?: boolean;
+  /** Google Search Console's code (src/lib/search-console.ts), on Home. */
+  searchConsoleCode?: string | null;
   /** JSON-LD as an escaped script element (creatorJsonLd), or nothing. */
   structuredData?: string;
   inApp: InApp;
@@ -148,6 +151,9 @@ function document({
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}
       {noindex ? <meta name="robots" content="noindex" /> : null}
+      {searchConsoleCode ? (
+        <meta name="google-site-verification" content={searchConsoleCode} />
+      ) : null}
       {refresh ? (
         <meta httpEquiv="refresh" content={`0;url=${refresh}`} />
       ) : null}
@@ -614,6 +620,7 @@ export const render: Renderer = {
     app,
     website,
     noindex,
+    searchConsoleCode,
     sharePicture,
     policies,
     form,
@@ -665,6 +672,7 @@ export const render: Renderer = {
       image: sharePicture,
       imageAlt: pageName,
       noindex,
+      searchConsoleCode,
       // Who the page is about (#321), only where search engines may list it.
       structuredData: creatorJsonLd({
         site,

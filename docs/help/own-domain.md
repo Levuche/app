@@ -64,6 +64,26 @@ work.
 
 ![www.yourname.com live with all three checks Done, and the Renewal box, marked 4, with the date the year ends and Keep your domain another year](pictures/domain-live.png)
 
+## Tell Google about your domain
+
+Google finds your new address by itself, but you can help it along, and see
+what people search to find you:
+
+1. In [Google Search Console](https://search.google.com/search-console),
+   choose **Add property**, then **Domain**, and type yourname.com. This
+   covers www and every other address on your domain.
+2. Google shows a TXT record. Add it where your domain's DNS is managed,
+   beside the ones for Levuche, then choose **Verify**. Leave the record
+   there afterwards.
+3. Open **Sitemaps** and add your page's list,
+   `https://www.yourname.com/sitemap.xml`, with your own domain in it.
+
+In the first weeks, Google moves what it knows about your levuche.page
+address over to your domain, and your place in search results can go up and
+down while it does. A domain of your own doesn't put you higher by itself. It
+gives your page an address in your name that stays yours.
+[Get your page on Google](google.md) covers what helps a page be found.
+
 ## Where to add the records
 
 Your records go where your domain's DNS is managed. These are the usual

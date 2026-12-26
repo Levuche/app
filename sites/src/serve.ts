@@ -272,6 +272,8 @@ export interface Renderer {
     website: string;
     /** Ask search engines not to list the page (#7). */
     noindex: boolean;
+    /** Google Search Console's code, only on a live Home that has one. */
+    searchConsoleCode?: string | null;
     /** The site's sharing picture, as a full address (#7); none on a preview. */
     sharePicture: string | null;
     /** The written policies this page version shows, for the footer (#10). */
@@ -513,6 +515,8 @@ type SiteState =
       publishedAt: string | null;
       /** The creator hid the site from search engines (#7). */
       hideFromSearch: boolean;
+      /** Google Search Console's code, for Home (src/lib/search-console.ts). */
+      searchConsoleCode: string | null;
       /** The live page shows the "Get your own page" badge (#8). */
       showBadge: boolean;
       /**
@@ -591,6 +595,7 @@ export async function findSite(
       `SELECT h.kind, h.site_id AS siteId, h.free_at AS freeAt,
          s.status, s.live_version AS liveVersion,
          s.hide_from_search AS hideFromSearch, s.show_badge AS showBadge,
+         s.search_console_code AS searchConsoleCode,
          s.badge_ref AS badgeRef,
          EXISTS (SELECT 1 FROM owner_programs p
           WHERE p.site_id = s.id AND p.is_open = 1) AS hasProgram,
@@ -619,6 +624,7 @@ export async function findSite(
       liveVersion: number | null;
       publishedAt: string | null;
       hideFromSearch: 0 | 1 | null;
+      searchConsoleCode: string | null;
       showBadge: 0 | 1 | null;
       badgeRef: string | null;
       hasProgram: 0 | 1;
@@ -649,6 +655,7 @@ export async function findSite(
     liveVersion: row.liveVersion,
     publishedAt: row.publishedAt,
     hideFromSearch: row.hideFromSearch === 1,
+    searchConsoleCode: row.searchConsoleCode ?? null,
     // Shown unless switched off: a row from before the column shows it.
     showBadge: row.showBadge !== 0,
     // Only a code's own shape: the page's own row, so never per visitor.
@@ -1656,6 +1663,8 @@ export async function serve(
   const hidden = live.hideFromSearch;
   const badge = live.showBadge;
   const affiliate = live.badgeRef;
+  // Google looks for its code on Home alone, so only Home's copy has it.
+  const searchConsoleCode = site.path ? null : live.searchConsoleCode;
   // The page's own affiliate program (app#1018), linked from its footer.
   const program =
     live.hasProgram && programsShown(env)
@@ -2152,7 +2161,7 @@ export async function serve(
   // the copies drawn before that aren't this page any more.
   const readTag = live.liveReadAt ? `${Date.parse(live.liveReadAt)}` : '';
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}${readTag ? `-l${readTag}` : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${searchConsoleCode ? `-g${searchConsoleCode}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}${readTag ? `-l${readTag}` : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': forVisitor
       ? 'private, no-store'
@@ -2215,7 +2224,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${searchConsoleCode ? `&g=${searchConsoleCode}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const kept = fresh ? undefined : await cache?.match(key);
   if (kept) {
@@ -2234,6 +2243,7 @@ export async function serve(
     hidden,
     badge,
     affiliate,
+    searchConsoleCode,
     program,
     accounts,
     pings: !noPings,
@@ -2324,6 +2334,8 @@ async function draw(
     badge: boolean;
     /** The page owner's affiliate code, for the badge and "Made with Levuche". */
     affiliate?: string | null;
+    /** Google Search Console's code, for Home. */
+    searchConsoleCode?: string | null;
     /** Where the page's own affiliate program is, for the footer. */
     program?: string | null;
     /** Buyers can sign in here (#381): the footer of a page that sells says so. */
@@ -2401,6 +2413,7 @@ async function draw(
         ...common,
         page,
         url: how.url,
+        searchConsoleCode: how.searchConsoleCode ?? null,
         noindex: unlisted || sentForm !== null,
         form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
         states: how.states ?? [],
