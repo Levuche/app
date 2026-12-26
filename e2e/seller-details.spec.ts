@@ -192,9 +192,10 @@ test('Start selling asks who sells before payments, once, and passes it on', asy
   await save.click();
   await expect(status).toHaveText('Saved. Buyers see them once you publish.');
   await save.click();
+  // The words don't change on the second save, so wait for it to arrive.
+  await expect.poll(async () => (await kept(request, id)).saves).toBe(2);
   await expect(status).toHaveText('Saved. Buyers see them once you publish.');
   const twice = await kept(request, id);
-  expect(twice.saves).toBe(2);
   expect(twice.details).toEqual({
     legalName: 'Made Up Studio',
     business: true,
