@@ -78,6 +78,10 @@ test('a page is told of once when it goes live, changes, moves and goes', async 
     heading
   );
   assert.ok(secret && typeof secret === 'object');
+  // New pages are hidden until their creator shows them.
+  await env.DB.prepare('UPDATE pages SET hidden = 0 WHERE path = ?1')
+    .bind('shop')
+    .run();
   await env.DB.prepare('UPDATE pages SET hidden = 1 WHERE id = ?1')
     .bind(secret.id)
     .run();
