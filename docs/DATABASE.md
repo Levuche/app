@@ -439,8 +439,9 @@ one. Two runs on one database wait for each other.
   read the report, then run it again with it.
 - **The log is public**, so it says only done or failed, which step, and the
   name of the report. Counts, ids and lists are in the report, at
-  `scripts/<production|dev>/<time>-<script>.json` in the private bucket
-  that `BACKUP_BUCKET` names. Open it with
+  `scripts/<production|dev>/<time>-<script>.json` in a private bucket: the
+  one `BACKUP_BUCKET` names for production, `levuche-files-dev` for dev. Open
+  it with
   `npx wrangler r2 object get <bucket>/<name> --remote --pipe`.
 - **Options are words and dashes only**, and a script refuses one it
   doesn't have.
@@ -510,6 +511,9 @@ watch this repository's issues.
 The log and the issues are public: they say saved, failed and which step,
 never a count, a size or what Wrangler said (`scripts/quiet-wrangler.mjs`).
 
+The jobs run in the GitHub environment `backup`, with settings of their own
+([DEPLOY.md](DEPLOY.md#workflow-settings)).
+
 When a migration makes a table we can't lose, add it to `NEEDED_TABLES` once
 the migration ran on production: the job runs from dev for both databases.
 One that drops a table on purpose adds its name to `GONE_TABLES` in the same
@@ -517,8 +521,8 @@ pull request.
 
 Owner setup, once: create a private R2 bucket (no public access, no
 custom domain), add a lifecycle rule that deletes objects after the
-number of days to keep, give the `CLOUDFLARE_API_TOKEN` secret D1 read
-and R2 write on that bucket, and set `BACKUP_BUCKET` to its name.
+number of days to keep, save the environment `backup`'s three secrets, and
+set `BACKUP_BUCKET` to its name.
 
 ### Size
 

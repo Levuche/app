@@ -21,14 +21,13 @@
 // scripts/data-script.mjs. A deploy that stops names the versions it lacks,
 // which are public in the code. Nothing is written until the bucket has a
 // lock rule that keeps every text for good (Wrangler makes a bound bucket
-// that's missing, with none). The archive is reached through Wrangler's
-// remote binding to the bucket (no key of its own), so it is written as the
-// app writes it: with its metadata, and only if nothing is there.
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// that's missing, with none). The archive is reached with the environment's
+// R2 key pair (scripts/r2-items.mjs), and written as the app writes it: with
+// its metadata (`savedAt` reads `savedat`, as S3 keeps names in lower
+// case), and only if nothing is there.
 import { dataScript } from './data-script.mjs';
 import { StepFailed } from './quiet-wrangler.mjs';
+import { r2Items } from './r2-items.mjs';
 import {
   ARCHIVE_BUCKETS,
   archiveTexts,
@@ -46,51 +45,8 @@ import {
 const HOW = 'docs/DEPLOY.md, Terms archive';
 
 /**
- * The archive's bucket as a Worker sees it. Tests set TEXT_ARCHIVE_PERSIST
- * to a folder, and get the same binding kept on this machine.
- */
-async function openArchive(target) {
-  const bucket = ARCHIVE_BUCKETS[target];
-  const local = process.env.TEXT_ARCHIVE_PERSIST?.trim();
-  const dir = mkdtempSync(join(tmpdir(), 'levuche-archive-'));
-  const config = join(dir, 'wrangler.json');
-  writeFileSync(
-    config,
-    JSON.stringify({
-      name: 'levuche-terms-archive-script',
-      compatibility_date: '2026-11-01',
-      r2_buckets: [{ binding: 'ARCHIVE', bucket_name: bucket, remote: !local }],
-    })
-  );
-  // Wrangler says nothing while the binding is open: the log is public.
-  // Only here, since the database's answers come through Wrangler's output.
-  const said = process.env.WRANGLER_LOG;
-  // Wrangler's own level when none is set is `log`.
-  const quiet = () => {
-    process.env.WRANGLER_LOG = said ?? 'log';
-  };
-  process.env.WRANGLER_LOG = 'none';
-  try {
-    const { getPlatformProxy } = await import('wrangler');
-    const proxy = await getPlatformProxy({
-      configPath: config,
-      envFiles: [],
-      remoteBindings: !local,
-      persist: local ? { path: local } : false,
-    });
-    return {
-      bucket: proxy.env.ARCHIVE,
-      close: () => proxy.dispose().finally(quiet),
-    };
-  } catch {
-    quiet();
-    throw new StepFailed(`couldn't open the terms archive ${bucket} (${HOW})`);
-  }
-}
-
-/**
  * Nothing is written to a bucket that could lose it: the bucket must have
- * a lock rule that keeps every text for good. Read with the deploy's own
+ * a lock rule that keeps every text for good. Read with the environment's
  * Cloudflare key; a bucket Wrangler made by itself has none, and stops here.
  */
 async function checkLock(target) {
@@ -166,11 +122,10 @@ await dataScript(
     candidates.push(...(await websiteDrafts(fetchFn, refs).catch(() => [])));
 
     if (write) await checkLock(target);
-    const archive = await openArchive(target);
     let report;
     try {
       report = await archiveTexts({
-        bucket: archive.bucket,
+        bucket: r2Items(ARCHIVE_BUCKETS[target]),
         wanted: lists.flat(),
         candidates,
         write,
@@ -182,8 +137,6 @@ await dataScript(
           error instanceof Error ? error.message : 'it broke'
         } (${HOW})`
       );
-    } finally {
-      await archive.close().catch(() => {});
     }
     const stop = blocking(report);
     if (deploy && stop.length)
@@ -198,5 +151,3 @@ await dataScript(
   },
   { options: ['--deploy'] }
 );
-// Wrangler's binding can keep this process waiting after the last word.
-process.exit();
