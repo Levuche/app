@@ -140,7 +140,9 @@ before(async () => {
     // everything for good, unless the account is `no-lock`.
     if (
       url.pathname ===
-      '/cf/accounts/made-up/r2/buckets/levuche-terms-archive-dev/lock'
+        '/cf/accounts/made-up/r2/buckets/levuche-terms-archive-dev/lock' ||
+      url.pathname ===
+        '/cf/accounts/made-up/r2/buckets/levuche-terms-archive/lock'
     )
       return send(
         200,
@@ -194,9 +196,10 @@ after(async () => {
  */
 function run(
   words: string[],
-  extra: Record<string, string> = {}
+  extra: Record<string, string> = {},
+  target: 'dev' | 'production' = 'dev'
 ): Promise<{ status: number | null; out: string }> {
-  const child = spawn('node', ['scripts/archive-legal.mjs', 'dev', ...words], {
+  const child = spawn('node', ['scripts/archive-legal.mjs', target, ...words], {
     timeout: 120_000,
     env: {
       ...process.env,
@@ -354,8 +357,17 @@ test('a creator’s policy is never read or kept', () => {
   for (const one of RECORD_QUERIES) assert.doesNotMatch(one.sql, /policies/);
 });
 
-test('a deploy stops, red, when a version the code lists has no text anywhere, and names it', async () => {
+test('a dev deploy goes on, and warns, when a version the code lists has no text anywhere', async () => {
   const { status, out } = await run(['--write', '--deploy']);
+  assert.equal(status, 0, out);
+  assert.match(
+    out,
+    /::warning::archive-legal: no text found for .*seller-terms 1\.2.*Dev goes on/
+  );
+});
+
+test('a production deploy stops, red, when a version the code lists has no text anywhere, and names it', async () => {
+  const { status, out } = await run(['--write', '--deploy'], {}, 'production');
   assert.equal(status, 1, out);
   // The listed versions are public; the lost ones don't stop a deploy.
   assert.match(
