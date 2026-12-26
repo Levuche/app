@@ -54,7 +54,10 @@ test('the owner sends a receipt again, and the fourth in a day is refused in wor
   }
   await again.click();
   await send.click();
-  await expect(sheet.getByRole('alert')).toContainText('Try again later');
+  // Our words for the day's three once the SDK says the wait, else its own.
+  await expect(sheet.getByRole('alert')).toContainText(
+    /You’ve sent it 3 times today\. Try again tomorrow\.|Try again later/
+  );
   await sheet.getByRole('button', { name: 'Not now' }).click();
   await expect(again).toBeVisible();
 });

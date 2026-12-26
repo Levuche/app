@@ -1051,7 +1051,16 @@ export const OPERATIONS = {
         properties: { sentTo: string },
       },
       404: commerceRefusal('ORDER_NOT_FOUND'),
-      429: commerceRefusal('RECEIPT_LIMITED'),
+      // `retryAfter` is in seconds: a minute at most between two, more once
+      // the day's three are used.
+      429: {
+        ...commerceRefusal('RECEIPT_LIMITED'),
+        required: ['error', 'message', 'code', 'retryAfter'],
+        properties: {
+          ...commerceRefusal('RECEIPT_LIMITED').properties,
+          retryAfter: integer,
+        },
+      },
     },
   },
   // The answer is "not described yet" (org API): the order as the seller's

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   buyerPaid,
+  dayOfReceiptsUsed,
   orderNumber,
   ordersCsv,
   ordersShown,
@@ -236,4 +237,17 @@ test('orders that ship filter by what is left to send, and the CSV leaves the ad
   );
   assert.doesNotMatch(ordersCsv(shirts, words), /Made Up Street/);
   assert.doesNotMatch(orderTexts(shirts[0], words).join(' '), /Made Up/);
+});
+
+test('three receipts in a day read apart from one a moment ago', () => {
+  const limited = (retryAfterSeconds?: number | null) => ({
+    error: 'Try again later.',
+    retryAfterSeconds,
+  });
+  assert.equal(dayOfReceiptsUsed(limited(40_000)), true);
+  for (const wait of [60, 1, null, undefined])
+    assert.equal(dayOfReceiptsUsed(limited(wait)), false, String(wait));
+  // A version of the SDK that doesn't say the wait, or nothing refused.
+  assert.equal(dayOfReceiptsUsed({ error: 'Try again later.' }), false);
+  assert.equal(dayOfReceiptsUsed({ error: null }), false);
 });

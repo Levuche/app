@@ -1488,6 +1488,7 @@ export const CREATOR_SELLING_WORDS = {
       receiptSend: 'Send it',
       receiptNotNow: 'Not now',
       receiptSent: (email: string) => `Sent to ${email}`,
+      receiptLimit: 'You’ve sent it 3 times today. Try again tomorrow.',
       paidOn: 'Paid on',
       money: 'Money',
       total: 'Buyer paid',
