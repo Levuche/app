@@ -782,6 +782,14 @@ createServer(async (req, res) => {
       return { status: 403, body: { message: 'Not allowed' } };
     return undefined;
   };
+  /** As `member`, for a change: Buildbase checks workspace:selling:manage. */
+  const manager = (workspaceId) => {
+    if (!user) return { status: 401, body: { message: 'Session expired' } };
+    const given = role(workspaceId, user);
+    if (!given || !PERMISSIONS[given].includes('workspace:selling:manage'))
+      return { status: 403, body: { message: 'Not allowed' } };
+    return undefined;
+  };
   // A page owner's affiliate programs and their fans (app#1022).
   const shared = await affiliates.route(req.method, path, {
     body: () => readJson(req),
@@ -795,6 +803,7 @@ createServer(async (req, res) => {
     query: new URL(req.url, 'http://localhost').searchParams,
     body: () => readJson(req),
     member,
+    manager,
   });
   if (sold) return send(res, sold.status, sold.body, sold.type);
   if (

@@ -797,6 +797,62 @@ export const workspaceSales: Schema = {
 };
 
 /**
+ * workspaces.sales.refund.create, 200: the order as it now stands and the
+ * refund made. Not described yet (OpenAPI); the SDK 1.25 types say so.
+ */
+export const saleRefunded: Schema = {
+  type: 'object',
+  required: ['order', 'refund'],
+  properties: {
+    order: sale,
+    refund: {
+      type: 'object',
+      required: ['id', 'amount'],
+      properties: { id: id24, amount: integer },
+    },
+  },
+};
+
+/**
+ * workspaces.sales.refund.create, 409 with `seenRefunded` (#1553): somebody
+ * refunded the order meanwhile; `refunded` and `left` are where it stands
+ * now, in minor units (saas-os/os refunds.service, SDK 1.25 docs).
+ */
+export const refundRaced: Schema = {
+  type: 'object',
+  required: ['error', 'message', 'code', 'refunded', 'left'],
+  properties: {
+    error: { type: 'boolean', const: true },
+    message: string,
+    code: { type: 'string', enum: ['ORDER_STATE_CONFLICT'] },
+    refunded: integer,
+    left: integer,
+  },
+};
+
+/**
+ * workspaces.sales.receipt.resend.create (#1553). The 200 is "not
+ * described yet"; the operation's description promises `sentTo`, the
+ * address masked. Past a minute or three a day, 429 RECEIPT_LIMITED with
+ * `retryAfter` in seconds (and a Retry-After header).
+ */
+export const receiptResent: Schema = {
+  type: 'object',
+  required: ['sentTo'],
+  properties: { sentTo: string },
+};
+export const receiptLimited: Schema = {
+  type: 'object',
+  required: ['error', 'message', 'code', 'retryAfter'],
+  properties: {
+    error: { type: 'boolean', const: true },
+    message: string,
+    code: { type: 'string', enum: ['RECEIPT_LIMITED'] },
+    retryAfter: integer,
+  },
+};
+
+/**
  * marketplace.sellers.list, 200 (#771). Not described yet; read in the dev
  * console on 2026-12-10 as a page of sellers, each with its id and
  * subject (the console hands it on under `data`).
@@ -1017,6 +1073,24 @@ export const OPERATIONS = {
   'workspaces.sales.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',
     answers: { 200: workspaceSales, 400: validationRefusal },
+  },
+  'workspaces.sales.refund.create': {
+    path: 'POST /api/v1/public/workspaces/{workspaceId}/sales/{id}/refund',
+    answers: {
+      200: saleRefunded,
+      404: commerceRefusal('ORDER_NOT_FOUND'),
+      409: refundRaced,
+      422: commerceRefusal('REFUND_REFUSED'),
+    },
+  },
+  'workspaces.sales.receipt.resend.create': {
+    path: 'POST /api/v1/public/workspaces/{workspaceId}/sales/{id}/receipt/resend',
+    answers: {
+      200: receiptResent,
+      404: commerceRefusal('ORDER_NOT_FOUND'),
+      409: commerceRefusal('ORDER_STATE_CONFLICT'),
+      429: receiptLimited,
+    },
   },
   // The answer is "not described yet" (org API): the order as the seller's
   // list has it, whose fields the emails to buyers read (#279).

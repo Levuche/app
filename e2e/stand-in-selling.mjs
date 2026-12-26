@@ -44,9 +44,27 @@
 //   checkout for the first part, as Buildbase does; paid, the order is
 //   partially_paid, then paid.
 // - GET /api/v1/public/workspaces/:id/sales/:orderId, and POST its /refund,
-//   /lines/1/fulfil and /parts/1/charge (#395), as the page's seller.
-// - POST /e2e/order { orderId, rest?, refunded?, refuseCharge? } sets how such an order
-//   goes on: rest 'failed' or 'paid', refunded true for all of it. Test only.
+//   /lines/1/fulfil and /parts/1/charge (#395), as the page's seller. A
+//   refund with `seenRefunded` that isn't what the order has refunded now
+//   is 409 ORDER_STATE_CONFLICT with `refunded` and `left`, before anything
+//   goes back (#1553), as Buildbase answers two people refunding at once.
+// - POST /api/v1/public/workspaces/:id/sales/:orderId/receipt/resend
+//   (workspaces.sales.receipt.resend.create, #1553): the receipt sent again,
+//   { sentTo } masked, for a member who may manage selling (403 for any
+//   other role). Once a minute and three times a day for each order: past
+//   that 429 RECEIPT_LIMITED with `retryAfter` (seconds) and a Retry-After
+//   header's worth. 404 ORDER_NOT_FOUND for an order never paid or with no
+//   buyer's email. No email is sent or kept; only the time of each send.
+// - POST /e2e/order { orderId, rest?, refunded?, refuseCharge?, refundedBy?,
+//   receiptSends?, receiptDown? } sets how such an order goes on: rest
+//   'failed' or 'paid', refunded true for all of it, refundedBy an amount
+//   somebody else refunded meanwhile (#1553), receiptSends that many sends
+//   of its receipt an hour ago, receiptDown true for a resend that answers
+//   502. Test only.
+// - POST /e2e/old-platform { workspaceId, on }: that workspace's routes act
+//   as a platform from before the selling release (#1553): no resend route
+//   (a bare 404), and a refund body with `seenRefunded` or `tellBuyer`
+//   refused (400) as an older body check refuses unknown fields.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
 // - POST /api/v1/public/workspaces/:id/selling/stop-unsold: ends the open
@@ -483,6 +501,8 @@ export function createSelling({
   /** Seller and item reads (the app's publish checks), oldest first. */
   const reads = [];
   const off = { all: false, workspaces: new Set() };
+  /** Workspaces whose routes act as a platform before the selling release (#1553). */
+  const oldPlatform = new Set();
   /** What stop-unsold answers a workspace, when a test says so. */
   const stops = new Map();
   const limited = { all: false, workspaces: new Set() };
@@ -1459,13 +1479,14 @@ export function createSelling({
    *   body?: () => Promise<any>,
    *   query?: URLSearchParams,
    *   member?: (workspaceId: string) => { status: number, body: unknown } | undefined,
+   *   manager?: (workspaceId: string) => { status: number, body: unknown } | undefined,
    * }} [options]
    * @returns {Promise<{ status: number, body: any } | undefined>}
    */
   async function route(
     method,
     path,
-    { headers = {}, body, query, member } = {}
+    { headers = {}, body, query, member, manager } = {}
   ) {
     const read = async () => (body ? await body() : {});
     const params = query ?? new URLSearchParams();
@@ -1575,11 +1596,42 @@ export function createSelling({
       else limited.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/old-platform') {
+      const { workspaceId, on } = await read();
+      if (on) oldPlatform.add(workspaceId);
+      else oldPlatform.delete(workspaceId);
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/order') {
-      const { orderId, rest, refunded, refuseCharge } = await read();
+      const {
+        orderId,
+        rest,
+        refunded,
+        refuseCharge,
+        refundedBy,
+        receiptSends,
+        receiptDown,
+      } = await read();
       const kept = orders.get(orderId);
       if (!kept) return { status: 404, body: { success: false } };
       if (refuseCharge !== undefined) kept.refuseCharge = refuseCharge;
+      if (receiptDown !== undefined) kept.receiptDown = receiptDown;
+      if (receiptSends !== undefined)
+        kept.receiptSends = Array.from({ length: receiptSends }, () =>
+          new Date(Date.now() - 3600_000).toISOString()
+        );
+      if (refundedBy) {
+        // Somebody else, in another tab, as a refund in Buildbase's own
+        // screens would: the order's total refunded goes up.
+        kept.order.refunded = Math.min(
+          (kept.order.refunded ?? 0) + refundedBy,
+          kept.order.total
+        );
+        kept.order.paymentStatus =
+          kept.order.refunded >= kept.order.total
+            ? 'refunded'
+            : 'partially_refunded';
+      }
       if (rest === 'paid') payPart(kept.order, 1);
       if (rest === 'failed')
         Object.assign(kept.order.parts[1], {
@@ -2217,6 +2269,62 @@ export function createSelling({
       };
     }
 
+    // A sale's receipt sent again (#1553), as its seller: once a minute
+    // and three times a day for each order, whoever asks.
+    const [, receiptWorkspace, receiptOrder] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/([a-f0-9]{24})\/receipt\/resend$/
+      ) ?? [];
+    if (receiptOrder && method === 'POST') {
+      // A platform from before the selling release has no such route.
+      if (oldPlatform.has(receiptWorkspace))
+        return { status: 404, body: 'Not Found' };
+      const refused = member?.(receiptWorkspace) ?? manager?.(receiptWorkspace);
+      if (refused) return refused;
+      const kept = orders.get(receiptOrder);
+      const email = kept?.order.buyer?.email;
+      if (
+        !kept ||
+        kept.workspaceId !== receiptWorkspace ||
+        kept.order.checkout !== 'complete' ||
+        !email
+      )
+        return refusal(404, 'ORDER_NOT_FOUND', 'Order not found.');
+      log({
+        kind: 'sale-receipt',
+        workspaceId: receiptWorkspace,
+        orderId: receiptOrder,
+      });
+      if (kept.receiptDown)
+        return { status: 502, body: { error: true, message: 'Bad gateway' } };
+      const now = Date.now();
+      const day = 24 * 3600_000;
+      const today = (kept.receiptSends ?? []).filter(
+        (at) => now - Date.parse(at) < day
+      );
+      const last = today.at(-1);
+      const limitedFor = (ms) => ({
+        status: 429,
+        body: {
+          error: true,
+          message:
+            'This receipt was sent a moment ago, or three times today. Please try again later.',
+          code: 'RECEIPT_LIMITED',
+          retryAfter: Math.max(1, Math.ceil(ms / 1000)),
+        },
+      });
+      if (last && now - Date.parse(last) < 60_000)
+        return limitedFor(60_000 - (now - Date.parse(last)));
+      if (today.length >= 3)
+        return limitedFor(day - (now - Date.parse(today[0])));
+      kept.receiptSends = [...today, new Date(now).toISOString()];
+      const [name = '', domain = ''] = email.split('@');
+      return {
+        status: 200,
+        body: { sentTo: `${name.slice(0, 1)}•••@${domain}` },
+      };
+    }
+
     // One sale and the work on it (#395): read, a line fulfilled, the rest
     // of a deposit charged and a payment refunded, as its seller.
     const [, saleWorkspace, saleId, saleAct] =
@@ -2249,6 +2357,29 @@ export function createSelling({
         asked: given,
       });
       if (saleAct === 'refund') {
+        // An older body check refuses fields it doesn't know.
+        if (
+          oldPlatform.has(saleWorkspace) &&
+          (given.seenRefunded !== undefined || given.tellBuyer !== undefined)
+        )
+          return invalid('seenRefunded', '"seenRefunded" is not allowed');
+        // Two people refunding at once (#1553): refused before anything
+        // goes back, with what is refunded and left now.
+        if (
+          given.seenRefunded !== undefined &&
+          given.seenRefunded !== (order.refunded ?? 0)
+        )
+          return {
+            status: 409,
+            body: {
+              error: true,
+              message:
+                'This order was refunded meanwhile. Read it again and retry.',
+              code: 'ORDER_STATE_CONFLICT',
+              refunded: order.refunded ?? 0,
+              left: Math.max(order.total - (order.refunded ?? 0), 0),
+            },
+          };
         if (order.parts && !given.paymentId)
           return refusal(422, 'REFUND_REFUSED', 'Name the payment to refund');
         kept.refunds = (kept.refunds ?? []).concat(
