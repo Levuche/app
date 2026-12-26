@@ -459,7 +459,10 @@ held by `form-action`.
   out. It's asked only while Buildbase's selling answer has
   `needsSellerDetails`: before payments in Start selling (`WhoSells`, handed
   to `SellerHome` as `sellerDetails`), and in Seller details, which tells
-  Buildbase (`sendSellerDetails`). The order page's "Sold by" takes the
+  Buildbase (`sendSellerDetails`). Buildbase keeps them with the invoice
+  details, which have their own form, so ours shows what's there
+  (`sellerDetailsFor`) and sends only what changed (`whatChanged`), never an
+  empty address nobody took away. The order page's "Sold by" takes the
   legal name from the order's own `sellerAtSale`, never from the page.
 - Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
   not taking orders, and Buildbase is never asked.

@@ -22,7 +22,12 @@ import { recordHolder } from '@/lib/selling/holder';
 import { bookingFeedStore } from '@/lib/selling/booking-feed';
 import { refuseAgentHeaders } from '@/lib/selling/person-only';
 import { sellingRecords } from '@/lib/selling/records';
-import { sendSellerDetails } from '@/lib/selling/seller-details';
+import {
+  type KnownDetails,
+  sendSellerDetails,
+  type SellerDetailsSent,
+  whatChanged,
+} from '@/lib/selling/seller-details';
 import { agreeOnStartSelling } from '@/lib/selling/start-agree';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
@@ -106,6 +111,8 @@ export type SellerContactResult = {
   typed?: Record<SellerField, string>;
   /** Once saved, the details as saved, as the form's next `seen` (#437). */
   seen?: SellerDetails;
+  /** Once saved, who sells as Buildbase has it now, the next `known`. */
+  known?: KnownDetails;
 } | null;
 
 const SAVE_AGAIN = 'That didn’t save. Reload and try again.';
@@ -117,10 +124,10 @@ const CONTACT = CREATOR_SELLING_WORDS.sellerContact;
  * (#1554), from Start selling and Selling > Seller details. A form saves the
  * fields it has: payments asks who sells before there's an email. Kept with
  * the policy links (sites.legal) in the draft, so buyers see the contact
- * once the page is published; who sells goes to Buildbase at once, for the
- * orders from now on. The owner and admins can (`sell`), checked with
- * Buildbase on every call, and only over the details the screen showed
- * (#437). A server action, so an AI agent's token never reaches it.
+ * once the page is published; what changed of who sells goes to Buildbase
+ * at once, for the orders from now on. The owner and admins can (`sell`),
+ * checked with Buildbase on every call, and only over the details the screen
+ * showed (#437). A server action, so an AI agent's token never reaches it.
  */
 export const saveSellerContact = siteAction(
   'sell',
@@ -162,7 +169,25 @@ export const saveSellerContact = siteAction(
       return { ok: false, message: CONTACT.fix, errors, typed };
     }
     const store = siteStore(await database(), { workspaceId });
+    // What the form knew Buildbase to have; a form without it, what's saved.
+    const known = readSellerDetails({
+      contact: seenIn(form, anyJson, 'known') ?? seen,
+    });
+    let told = 'not-needed' as SellerDetailsSent;
     const saved = await savePart(access, PART.sellerContact(), async () => {
+      // Buildbase first: refused there, nothing is saved here either, so the
+      // next try sends the same change instead of finding it saved.
+      if (who) {
+        const now = readSellerDetails(await store.legal(access.site.id));
+        if (!sameJson(now, seen)) return 'changed';
+        told = await sendSellerDetails({
+          serverUrl: buildbase.serverUrl,
+          sessionId: await currentSessionId(),
+          workspaceId,
+          changed: whatChanged(who.who, known),
+        });
+        if (told === 'failed') return false;
+      }
       let changed = false;
       const links = await store.changeLegal(access.site.id, (links) => {
         changed = !sameJson(readSellerDetails(links), seen);
@@ -176,19 +201,21 @@ export const saveSellerContact = siteAction(
     });
     if (!saved.ok)
       return { ok: false, message: saved.changed ?? SAVE_AGAIN, typed };
-    const now = readSellerDetails(saved.value);
-    // Saved here either way, so trying again sends the same details.
-    const told = who
-      ? await sendSellerDetails({
-          serverUrl: buildbase.serverUrl,
-          sessionId: await currentSessionId(),
-          workspaceId,
-          who: who.who,
-        })
-      : 'not-needed';
     revalidatePath(`/sites/${workspaceId}`, 'layout');
-    return told === 'failed'
-      ? { ok: false, message: SAVE_AGAIN, typed, seen: now }
-      : { ok: true, message: CONTACT.saved, seen: now };
+    const now = readSellerDetails(saved.value);
+    return {
+      ok: true,
+      message: told === 'sent' ? CONTACT.savedWho : CONTACT.saved,
+      seen: now,
+      ...(who
+        ? {
+            known: {
+              legalName: now.legalName,
+              business: now.business,
+              address: now.address,
+            },
+          }
+        : {}),
+    };
   }
 );

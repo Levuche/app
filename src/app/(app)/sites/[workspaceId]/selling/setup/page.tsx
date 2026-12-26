@@ -30,7 +30,7 @@ import { PressOnce } from '@/components/press-once';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { BuyForm } from '../../buy-form';
 import { agreeOnStart } from '../actions';
-import { productsOnPage, startSellingFor } from '../load';
+import { productsOnPage, sellerDetailsFor, startSellingFor } from '../load';
 import { ProductsTable } from '../products-table';
 import { SellerContactForm } from '../seller-contact';
 import { SellerPayments } from '../seller-screens';
@@ -249,6 +249,12 @@ export default async function StartSellingPage({
   // Seller details.
   const { who } = start;
   const { legalName, business, address } = who.details;
+  const contact = await sellerDetailsFor(
+    workspaceId,
+    who.details,
+    // Only this step's form shows what Buildbase has.
+    start.current === 'contact' ? who : undefined
+  );
   const payments = (
     <>
       <p className="m-0">{STEP.payments.body}</p>
@@ -474,7 +480,7 @@ export default async function StartSellingPage({
               emailFirst(access, 'sell') ? savePageHref(workspaceId) : null
             }
             askedAs={who.asked ? (who.shownAs ?? site.name) : null}
-            details={who.details}
+            {...contact}
           />
         </Step>
 

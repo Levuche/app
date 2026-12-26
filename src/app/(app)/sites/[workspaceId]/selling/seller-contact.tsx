@@ -11,6 +11,7 @@ import {
   MAX_CONTACT_EMAIL,
   type SellerDetails,
 } from '@/lib/seller-contact';
+import type { KnownDetails } from '@/lib/selling/seller-details';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { saveSellerContact } from './actions';
 import { WhoSellsAddress, WhoSellsFields } from './who-sells';
@@ -35,7 +36,9 @@ export function SellerContactForm({
   canManage,
   saveFirst = null,
   askedAs = null,
+  saved,
   details,
+  known,
 }: {
   workspaceId: string;
   canManage: boolean;
@@ -43,11 +46,16 @@ export function SellerContactForm({
   saveFirst?: string | null;
   /** The name buyers see, while who sells is asked; null when it isn't. */
   askedAs?: string | null;
-  /** The seller's details as saved (readSellerDetails). */
+  /** The seller's details as saved here (readSellerDetails). */
+  saved: SellerDetails;
+  /** The details to show: Buildbase's own, where it has them. */
   details: SellerDetails;
+  /** Who sells as Buildbase has it, so a save sends only what changes. */
+  known: KnownDetails | null;
 }) {
   const [result, save, saving] = useActionState(saveSellerContact, null);
-  const seen = useSeen(details, result?.seen);
+  const seen = useSeen(saved, result?.seen);
+  const knownNow = useSeen(known, result?.known);
   const { errors = {}, typed } = result ?? {};
   const editable = canManage && !saveFirst;
   const disabled = !editable || saving;
@@ -59,6 +67,7 @@ export function SellerContactForm({
     >
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <SeenField value={seen} />
+      {knownNow ? <SeenField name="known" value={knownNow} /> : null}
       {!canManage ? (
         <p className={hint} data-seller-contact-read-only>
           {WORDS.readOnly}

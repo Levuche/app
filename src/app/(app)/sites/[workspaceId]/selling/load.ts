@@ -2,6 +2,7 @@ import { after } from 'next/server';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
+import type { SellerDetails } from '@/lib/seller-contact';
 import { sellerTermsVersions } from '@/lib/selling/decisions';
 import {
   sellerTermsDoc,
@@ -12,7 +13,12 @@ import {
   buildbaseStartSelling,
   loadStartSelling,
   type StartSelling,
+  type WhoAsked,
 } from '@/lib/selling/start-selling';
+import {
+  readKnownDetails,
+  withKnownDetails,
+} from '@/lib/selling/seller-details';
 import { keepSellerRef } from '@/lib/selling/switches';
 import { type PageSection, sectionsByItem } from '@/lib/selling/product-rows';
 import { appUrl } from '@/lib/site';
@@ -92,6 +98,30 @@ export async function startSellingFor({
         );
     },
   });
+}
+
+/**
+ * The seller's details for the form that changes them: as saved here, and
+ * while Buildbase asks who sells (#1554), as it has them, since the invoice
+ * details may have been changed there since.
+ */
+export async function sellerDetailsFor(
+  workspaceId: string,
+  saved: SellerDetails,
+  who: Pick<WhoAsked, 'asked' | 'started'> | undefined
+) {
+  if (!who?.asked) return { saved, details: saved, known: null };
+  const { shown, known } = withKnownDetails(
+    saved,
+    who.started
+      ? await readKnownDetails({
+          serverUrl: buildbase.serverUrl,
+          sessionId: await currentSessionId(),
+          workspaceId,
+        })
+      : {}
+  );
+  return { saved, details: shown, known };
 }
 
 /**

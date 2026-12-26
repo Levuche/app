@@ -1188,6 +1188,27 @@ test('who sells is needed to start, changed later, and kept on each order as it 
   assert.equal((await sold())?.legalName, 'Asha Rao');
   await put({ legalName: 'Rao Studio' });
   assert.equal((await sold())?.legalName, 'Rao Studio');
+
+  // They're the seller's invoice details too: one kept, whichever form it's in.
+  const invoicing = 'workspaces.selling.invoicing.list';
+  const issuer = async () => {
+    const answer = await call('GET', `${path}/invoicing`, { headers: session });
+    fits(invoicing, answer, 200);
+    return (answer.body as { invoiceIssuer: { address: string } })
+      .invoiceIssuer;
+  };
+  assert.partialDeepStrictEqual(await issuer(), {
+    legalName: 'Rao Studio',
+    business: false,
+    address: '',
+  });
+  await call('PUT', `${path}/invoicing`, {
+    headers: session,
+    body: { invoiceIssuer: { legalName: 'Rao Arts', address: '1 Road' } },
+  });
+  assert.equal((await sold())?.legalName, 'Rao Arts');
+  await put({ business: true });
+  assert.equal((await issuer()).address, '1 Road');
 });
 
 test('one order by its id, for the org’s key only (#279)', async () => {

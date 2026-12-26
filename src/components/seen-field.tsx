@@ -21,9 +21,16 @@ export function useSeen<T>(initial: T, answered: T | undefined): T {
   return seen;
 }
 
-/** The form's `seen` field: the value useSeen holds, as JSON. */
-export function SeenField({ value }: { value: unknown }) {
-  return (
-    <input type="hidden" name={SEEN_FIELD} value={JSON.stringify(value)} />
-  );
+/**
+ * The form's `seen` field: the value useSeen holds, as JSON; `name` for
+ * another value sent beside it.
+ */
+export function SeenField({
+  value,
+  name = SEEN_FIELD,
+}: {
+  value: unknown;
+  name?: string;
+}) {
+  return <input type="hidden" name={name} value={JSON.stringify(value)} />;
 }

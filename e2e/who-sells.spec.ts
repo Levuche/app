@@ -51,6 +51,10 @@ const kept = (id: string) =>
     )[0].contact
   ) as Asked & { email?: string };
 
+/** Once who sells changed: receipts have it at once, the page on Publish. */
+const SAVED_WHO =
+  'Saved. Receipts and invoices for new orders use them now. Your page shows them once you publish.';
+
 /** The browser's own check for empty fields off, to see the server's. */
 const unchecked = (page: Page, form: string) =>
   page.locator(form).evaluate((el: HTMLFormElement) => {
@@ -185,13 +189,13 @@ test('someone who sells already is only asked, and an order keeps who sold it', 
   await form.getByText('I sell as a person').click();
   await form.getByLabel('Email buyers write to').fill('hello@example.com');
   await save.click();
-  await expect(status).toHaveText('Saved. Buyers see them once you publish.');
+  await expect(status).toHaveText(SAVED_WHO);
   await expect(page.locator('[data-seller-sold-by]')).toHaveText(
     'What buyers see: Sold by Test seller (Asha Rao). Orders already made keep the name they were sold under.'
   );
   // Buildbase hears who sells, and never the email.
   expect(await told(request, id, 'seller-contact')).toEqual([
-    { legalName: 'Asha Rao', business: false, address: '' },
+    { legalName: 'Asha Rao', business: false },
   ]);
 
   // The name can change, and can't be taken away.
@@ -222,6 +226,67 @@ test('someone who sells already is only asked, and an order keeps who sold it', 
   await expect(page.locator('[data-sold-by]')).toHaveText(
     'Sold by Test seller'
   );
+});
+
+test('the invoice details are shown, and a save writes over nothing in them', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const { id, session } = await sellingPage(page, request);
+  // On the invoice details since before anybody asked who sells.
+  const invoicing = `${MOCK}/api/v1/public/workspaces/${id}/selling/invoicing`;
+  const correct = (legalName: string) =>
+    page.request.put(invoicing, {
+      headers: { 'x-session-id': session },
+      data: { invoiceIssuer: { legalName, address: '1 Example Street' } },
+    });
+  const issuer = async () =>
+    (
+      (await (
+        await page.request.get(invoicing, {
+          headers: { 'x-session-id': session },
+        })
+      ).json()) as { invoiceIssuer: Asked }
+    ).invoiceIssuer;
+  await correct('Asha Rao');
+  await ask(request, '/e2e/asks-who', { workspaceId: id });
+
+  await page.goto(`${APP}/sites/${id}/selling/details`);
+  const form = page.locator('form[data-seller-contact]');
+  const name = form.getByLabel('Your legal or business name');
+  const address = form.getByLabel('Address (optional)');
+  const email = form.getByLabel('Email buyers write to');
+  const save = form.getByRole('button', { name: 'Save contact details' });
+  const status = form.locator('[data-seller-contact-status]');
+  await expect(name).toHaveValue('Asha Rao');
+  await expect(address).toHaveValue('1 Example Street');
+  await form.getByText('I sell as a person').click();
+  await email.fill('hello@example.com');
+  await save.click();
+  await expect(status).toHaveText(SAVED_WHO);
+  expect(await told(request, id, 'seller-contact')).toEqual([
+    { business: false },
+  ]);
+
+  // Corrected there while this form is open: changing the email keeps it,
+  // and nothing but the page is said to change.
+  await correct('Rao Studio');
+  await email.fill('shop@example.com');
+  await save.click();
+  await expect(status).toHaveText('Saved. Buyers see them once you publish.');
+  expect((await issuer()).legalName).toBe('Rao Studio');
+  await page.reload();
+  await expect(name).toHaveValue('Rao Studio');
+
+  // Taken away on purpose, it's taken away there too.
+  await address.fill('');
+  await save.click();
+  await expect(status).toHaveText(SAVED_WHO);
+  expect(await issuer()).toMatchObject({
+    legalName: 'Rao Studio',
+    address: '',
+  });
 });
 
 test('a very long legal name wraps on every screen', async ({

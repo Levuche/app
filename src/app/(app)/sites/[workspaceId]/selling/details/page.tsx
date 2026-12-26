@@ -5,6 +5,7 @@ import { readSellerDetails } from '@/lib/seller-contact';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { otherName } from '@/lib/selling/order';
 import { database, getSite } from '@/lib/sites';
+import { sellerDetailsFor } from '../load';
 import { SellingFrame, sellingScreen } from '../screen';
 import { SellerContactForm } from '../seller-contact';
 import { SellerInvoiceDetails } from '../seller-invoicing';
@@ -46,9 +47,14 @@ export default async function SellerDetails({ params }: Props) {
   // not started selling yet." Null `start` (Buildbase didn't answer) still
   // shows the form, which offers Retry.
   const beforePayments = Boolean(start && !start.facts.canSell);
-  const details = readSellerDetails(
-    await siteStore(await database(), { workspaceId }).legal(access.site.id)
+  const form = await sellerDetailsFor(
+    workspaceId,
+    readSellerDetails(
+      await siteStore(await database(), { workspaceId }).legal(access.site.id)
+    ),
+    start?.who
   );
+  const { details } = form;
   // Asked while Buildbase keeps who sold on each order (#1554).
   const askedAs = start?.who.asked
     ? (start.who.shownAs ?? access.site.name)
@@ -68,7 +74,7 @@ export default async function SellerDetails({ params }: Props) {
           canManage={canManage}
           saveFirst={saveFirst}
           askedAs={askedAs}
-          details={details}
+          {...form}
         />
         {askedAs && details.legalName ? (
           <p className={`${lead} [overflow-wrap:anywhere]`} data-seller-sold-by>

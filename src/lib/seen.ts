@@ -9,13 +9,15 @@ export const SEEN_FIELD = 'seen';
 /**
  * The form's `seen` value, when `read` accepts it; undefined when it's
  * missing or isn't what the form sends (an old tab, or a forged form),
- * which each action refuses as "reload and try again".
+ * which each action refuses as "reload and try again". `field` names another
+ * value sent the same way.
  */
 export function seenIn<T>(
   form: FormData,
-  read: (value: unknown) => T | undefined
+  read: (value: unknown) => T | undefined,
+  field = SEEN_FIELD
 ): T | undefined {
-  const sent = form.get(SEEN_FIELD);
+  const sent = form.get(field);
   if (typeof sent !== 'string') return undefined;
   try {
     return read(JSON.parse(sent));

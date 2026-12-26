@@ -57,7 +57,8 @@
 //   Buildbase's own Start selling form needs; POST on the same address starts
 //   selling (422 SELLER_DETAILS_NEEDED without a legal name), PUT
 //   .../selling/contact changes the details, and an order paid from then on
-//   keeps them as `sellerAtSale`.
+//   keeps them as `sellerAtSale`. They're the seller's invoice details too
+//   (.../selling/invoicing), so either form changes both.
 // - POST /api/v1/public/workspaces/:id/selling/stop-unsold: ends the open
 //   checkouts of a workspace that hasn't sold, { sold: false, ended }; one
 //   that sold is 409 SELLER_HAS_ORDERS. Not published yet.
@@ -497,6 +498,18 @@ export function createSelling({
   const invoicing = new Map();
   /** Workspaces whose seller is asked who sells (#1554), and what they said. */
   const asksWho = new Map();
+  /** Who sells, kept where the invoice details are, as Buildbase does. */
+  const keepWho = (workspaceId, who) => {
+    asksWho.set(workspaceId, who);
+    invoicing.set(workspaceId, {
+      taxId: null,
+      numberPrefix: null,
+      ...invoicing.get(workspaceId),
+      legalName: who.legalName ?? '',
+      address: who.address ?? '',
+      ...(who.business === undefined ? {} : { business: who.business }),
+    });
+  };
   /** Workspace id -> its shipping rates (#349), oldest first. */
   const rates = new Map();
   /** Checkout and pause calls, oldest first. */
@@ -1528,7 +1541,9 @@ export function createSelling({
       const { workspaceId } = await read();
       if (!workspaceId)
         return { status: 400, body: { message: 'workspaceId' } };
-      asksWho.set(workspaceId, {});
+      // The invoice details from before are already known.
+      const { legalName, address } = invoicing.get(workspaceId) ?? {};
+      asksWho.set(workspaceId, legalName ? { legalName, address } : {});
       return { status: 200, body: { workspaceId } };
     }
     if (method === 'POST' && path === '/e2e/item') {
@@ -1935,7 +1950,7 @@ export function createSelling({
         asked: given,
       });
       if (!given.legalName) return whoNeeded();
-      asksWho.set(sellingWorkspace, given);
+      keepWho(sellingWorkspace, given);
       sellers.set(sellingWorkspace, 'onboarding');
       return {
         status: 200,
@@ -1963,7 +1978,7 @@ export function createSelling({
         );
       const now = { ...was, ...given };
       if (!now.legalName) return whoNeeded();
-      asksWho.set(whoWorkspace, now);
+      keepWho(whoWorkspace, now);
       log({ kind: 'seller-contact', workspaceId: whoWorkspace, asked: given });
       return {
         status: 200,
@@ -2028,13 +2043,24 @@ export function createSelling({
         const { invoiceIssuer } = (await read()) ?? {};
         if (!invoiceIssuer?.legalName || !invoiceIssuer?.address)
           return invalid('invoiceIssuer', 'legalName and address are needed');
-        invoicing.set(invoicingWorkspace, invoiceIssuer);
+        invoicing.set(invoicingWorkspace, {
+          ...invoicing.get(invoicingWorkspace),
+          ...invoiceIssuer,
+        });
+        const { legalName, address } = invoiceIssuer;
+        const who = asksWho.get(invoicingWorkspace);
+        if (who)
+          asksWho.set(invoicingWorkspace, { ...who, legalName, address });
         log({ kind: 'save-invoicing', workspaceId: invoicingWorkspace });
       }
       const invoiceIssuer = invoicing.get(invoicingWorkspace) ?? null;
       return {
         status: 200,
-        body: { invoiceIssuer, issuedBy: 'seller', ready: !!invoiceIssuer },
+        body: {
+          invoiceIssuer,
+          issuedBy: 'seller',
+          ready: Boolean(invoiceIssuer?.legalName && invoiceIssuer.address),
+        },
       };
     }
 

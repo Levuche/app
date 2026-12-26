@@ -995,6 +995,27 @@ export const OPERATIONS = {
       422: commerceRefusal('SELLER_DETAILS_NEEDED', 'CONTACT_EMAIL_LATER'),
     },
   },
+  // Who sells is kept with these, so the form that changes it reads them.
+  'workspaces.selling.invoicing.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/selling/invoicing',
+    answers: {
+      200: {
+        type: 'object',
+        required: ['invoiceIssuer'],
+        properties: {
+          invoiceIssuer: {
+            type: ['object', 'null'],
+            required: ['legalName', 'address'],
+            properties: {
+              legalName: string,
+              address: string,
+              business: { type: ['boolean', 'null'] },
+            },
+          },
+        },
+      },
+    },
+  },
   // Asked before a page is deleted (sold.ts). Not published yet. 404 while its
   // setting is off.
   'workspaces.selling.stopUnsold.create': {

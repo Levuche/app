@@ -1005,6 +1005,9 @@ export const CREATOR_SELLING_WORDS = {
     save: 'Save contact details',
     saving: 'Saving…',
     saved: 'Saved. Buyers see them once you publish.',
+    /** When who sells changed: Buildbase uses it at once, unlike the page. */
+    savedWho:
+      'Saved. Receipts and invoices for new orders use them now. Your page shows them once you publish.',
     fix: 'Nothing changed. Fix what’s marked.',
     /*
      * Who sells, by law (#1554), asked while orders keep it: before payments
