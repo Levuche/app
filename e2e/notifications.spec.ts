@@ -161,6 +161,7 @@ test('the bell sits right beside Publish and the panel fits', async ({
   for (const [width, shown] of [
     [360, false],
     [390, true],
+    [768, true],
     [1024, true],
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
@@ -174,6 +175,10 @@ test('the bell sits right beside Publish and the panel fits', async ({
       (await publish.boundingBox())!,
     ];
     expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+    expect(
+      right.x + right.width,
+      `Publish on the screen at ${width} px`
+    ).toBeLessThanOrEqual(width);
   }
 });
 

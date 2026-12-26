@@ -181,10 +181,14 @@ export function ShellFrame({
             {title}
           </p>
           {/* Saved, Saving… or Couldn't save, once a screen fills it: a
-              fixed width, so Publish never moves (app#845). */}
+              fixed width, so Publish never moves (app#845). The editor says
+              it beside its own Publish, and needs the room at 768 px. */}
           <span
             data-save-slot
-            className="hidden min-w-[10ch] md:inline-flex md:justify-end"
+            className={cn(
+              'hidden min-w-[10ch] md:inline-flex md:justify-end',
+              inEditor && 'empty:hidden'
+            )}
           />
           {/* The bell is always beside Publish: the shell's below, or, in
               the editor, the one the editor puts in the slots after this. */}
