@@ -293,6 +293,7 @@ test('its stop link ends the page’s emails, and a stop ends reminders', async 
   const code = /stop-emails\/([a-f0-9]{32})/.exec(sent[0].text)?.[1] ?? '';
   assert.deepEqual(await stopLinkSite(db, code), {
     seller: 'Test seller',
+    signupId: null,
     stopped: 0,
   });
   assert.equal(await stopEmails(db, code, later(40 * DAY_MS)), true);
