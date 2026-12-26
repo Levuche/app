@@ -3596,7 +3596,7 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
   }
 });
 
-test('buyers in a blocked country or nowhere known can’t buy from any page', async () => {
+test('a download isn’t sold in a blocked country or to nowhere known', async () => {
   const { blockId } = await sellingSite('buywhere');
   const bb = standInBuildbase();
   await killSwitch(true);
@@ -3606,7 +3606,7 @@ test('buyers in a blocked country or nowhere known can’t buy from any page', a
     for (const country of [
       ...['GB', 'DE', 'FR', 'IE', 'NL'],
       ...['IN', 'BR', 'MX'],
-      ...['CU', 'IR', 'KP'],
+      ...['CU', 'IR', 'KP', 'SY', 'RU', 'BY'],
       ...['XX', 'T1', ''],
     ]) {
       const view = await buyView(
@@ -4251,6 +4251,32 @@ test('the box for the seller’s emails (#279): off unless switched on, unticked
     assert.equal((await kept()).length, 1);
     assert.ok(logged.some((line) => line.includes('was not kept (TypeError)')));
     assert.ok(logged.every((line) => !line.includes('asha')));
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('a tip is taken from everywhere but the closed places, by region too', async () => {
+  const { blockId } = await tipSite('tipanywhere');
+  const bb = standInBuildbase();
+  bb.now.tip = true;
+  await killSwitch(true);
+  try {
+    const at = `https://tipanywhere.levuche.page/buy/${blockId}`;
+    const from = async (country: string, regionCode?: string) => {
+      const request = new Request(at);
+      Object.defineProperty(request, 'cf', { value: { country, regionCode } });
+      return (await buyView(await serve(request, buyEnv(), renderer))).state;
+    };
+    for (const country of ['US', 'DE', 'GB', 'IN', 'BR', 'MX', 'UA'])
+      assert.equal(await from(country), 'open', country);
+    for (const country of ['CU', 'IR', 'KP', 'SY', 'RU', 'BY', 'XX'])
+      assert.equal(await from(country), 'not-sold-here', country);
+    // Crimea, Sevastopol, Donetsk and Luhansk; Kyiv is open.
+    for (const region of ['43', '40', '14', '09'])
+      assert.equal(await from('UA', region), 'not-sold-here', region);
+    assert.equal(await from('UA', '30'), 'open');
   } finally {
     bb.restore();
     await killSwitch(false);

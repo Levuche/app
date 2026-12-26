@@ -633,7 +633,7 @@ test('a claim from another site, or with Buildbase failing, claims nothing', asy
   }
 });
 
-test('a free download is still given in India, Brazil and Mexico, never in the EU, the UK or a sanctioned country (#1454)', async () => {
+test('a free download is given everywhere but the closed places', async () => {
   const { blockId } = await freeSite('claimabroad');
   const bb = standInBuildbase();
   try {
@@ -642,11 +642,15 @@ test('a free download is still given in India, Brazil and Mexico, never in the E
       ['IN', 'open'],
       ['BR', 'open'],
       ['MX', 'open'],
-      ['DE', 'not-sold-here'],
-      ['GB', 'not-sold-here'],
+      ['DE', 'open'],
+      ['GB', 'open'],
       ['CU', 'not-sold-here'],
       ['IR', 'not-sold-here'],
       ['KP', 'not-sold-here'],
+      ['SY', 'not-sold-here'],
+      ['RU', 'not-sold-here'],
+      ['BY', 'not-sold-here'],
+      ['XX', 'not-sold-here'],
     ]) {
       const view = await viewOf(
         await serve(visit(at, {}, country), claimEnv(), renderer)
@@ -655,10 +659,10 @@ test('a free download is still given in India, Brazil and Mexico, never in the E
     }
     // The press checks the country again.
     const fields = { name: 'Ana', email: 'ana@example.com' };
-    const given = await claim(at, fields, claimEnv(), '203.0.113.9', 'IN');
+    const given = await claim(at, fields, claimEnv(), '203.0.113.9', 'DE');
     assert.equal(given.status, 303);
     assert.equal(bb.checkouts().length, 1);
-    const kept = await claim(at, fields, claimEnv(), '203.0.113.9', 'DE');
+    const kept = await claim(at, fields, claimEnv(), '203.0.113.9', 'CU');
     assert.equal((await viewOf(kept)).state, 'not-sold-here');
     assert.equal(bb.checkouts().length, 1);
   } finally {

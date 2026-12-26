@@ -237,24 +237,32 @@ function standIn(terms = TERMS) {
   };
 }
 
-const visit = (address: string, init: RequestInit = {}) => {
+const visit = (address: string, init: RequestInit = {}, country = 'US') => {
   const request = new Request(address, init);
-  Object.defineProperty(request, 'cf', { value: { country: 'US' } });
+  Object.defineProperty(request, 'cf', { value: { country } });
   return serve(request, env, renderer);
 };
-const press = async (address: string, fields: Record<string, string>) =>
-  visit(address, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Origin: new URL(address).origin,
-      'CF-Connecting-IP': '203.0.113.9',
+const press = async (
+  address: string,
+  fields: Record<string, string>,
+  country?: string
+) =>
+  visit(
+    address,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: new URL(address).origin,
+        'CF-Connecting-IP': '203.0.113.9',
+      },
+      body: new URLSearchParams({
+        [NONCE_FIELD]: await newNonce('org1:secret'),
+        ...fields,
+      }).toString(),
     },
-    body: new URLSearchParams({
-      [NONCE_FIELD]: await newNonce('org1:secret'),
-      ...fields,
-    }).toString(),
-  });
+    country
+  );
 const BUYER = { name: 'Asha', email: 'asha@example.com' };
 const consents = async (siteId: string) =>
   (
@@ -440,6 +448,71 @@ test('a service paid whole keeps no card and asks for no yes', async () => {
     const { euConsent: _yes, ...fields } = FORM;
     assert.equal((await press(at, fields)).status, 303);
     assert.deepEqual(await consents(site.id), []);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a buyer in the UK asks for the work to start now, and the EU can’t order yet', async () => {
+  // Paid whole, so the box holds nothing about a card.
+  const whole = {
+    ...TERMS,
+    tiers: TERMS.tiers.map((tier) => ({ ...tier, depositBps: null })),
+  };
+  const { site, blockId } = await serviceSite('service-uk', whole);
+  const bb = standIn(whole);
+  try {
+    const at = `https://service-uk.levuche.page/buy/${blockId}`;
+    for (const [country, state, start] of [
+      ['GB', 'open', true],
+      ['IM', 'open', true],
+      ['US', 'open', undefined],
+      ['DE', 'not-sold-here', undefined],
+      ['IN', 'not-sold-here', undefined],
+    ] as const) {
+      const view = await drawn(await visit(at, {}, country));
+      assert.equal(view.state, state, country);
+      if (state === 'open')
+        assert.equal(
+          (view.service as { start?: true }).start,
+          start,
+          `${country} is asked`
+        );
+    }
+    // Without the yes, the form comes back and nothing starts.
+    const { euConsent: _yes, ...unticked } = FORM;
+    const refused = await press(at, unticked, 'GB');
+    assert.equal(refused.status, 422);
+    assert.deepEqual(
+      ((await drawn(refused)).invalid as Record<string, unknown>).service,
+      { card: true }
+    );
+    assert.equal(bb.checkouts().length, 0);
+    // With it, the order starts and the yes is kept with its words' version.
+    assert.equal((await press(at, FORM, 'GB')).status, 303);
+    assert.deepEqual(await consents(site.id), [
+      {
+        order_id: bb.now.orderId,
+        item_id: ITEM_ID,
+        kind: 'start-now',
+        wording_version: '1',
+      },
+    ]);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('one tick in the UK covers a deposit’s card and starting now, kept apart', async () => {
+  const { site, blockId } = await serviceSite('service-uk-deposit');
+  const bb = standIn();
+  try {
+    const at = `https://service-uk-deposit.levuche.page/buy/${blockId}`;
+    assert.equal((await press(at, FORM, 'GB')).status, 303);
+    assert.deepEqual((await consents(site.id)).map((one) => one.kind).sort(), [
+      'card-on-file',
+      'start-now',
+    ]);
   } finally {
     bb.restore();
   }

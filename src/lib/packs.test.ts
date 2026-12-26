@@ -189,6 +189,10 @@ test('coming back from a pack’s checkout', () => {
   );
   assert.match(String(packOutcome('pack-not-paid', 'media', not)), /nothing/);
   assert.match(String(packOutcome('pack-not-allowed', 'media', not)), /admins/);
+  assert.match(
+    String(packOutcome('pack-not-sold-here', 'media', not)),
+    /country or region/
+  );
   assert.match(String(packOutcome('pack-unknown', 'media', not)), /checked/);
   assert.match(
     String(packOutcome('pack-not-bought', 'media', not, 'STRIPE_X')),

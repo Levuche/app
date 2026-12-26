@@ -114,6 +114,10 @@ test('the buy comes back to Settings > Footer, saying what happened', () => {
     badgeOutcome('badge-not-bought', false, '<b>x</b>')!,
     /<b>/
   );
+  assert.match(
+    badgeOutcome('badge-not-sold-here', false)!,
+    /doesn’t sell in your country or region/
+  );
   assert.equal(badgeOutcome('pack-paid', true), null);
   assert.equal(badgeOutcome(undefined, true), null);
 });

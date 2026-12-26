@@ -2131,6 +2131,13 @@ export const BUYER_SELLING_WORDS = {
         `${sometimes ? 'If my package takes a deposit, I agree' : 'I agree'} that my card is kept and charged ${
           later ? `the last ${later}` : 'the rest of the price'
         }, once, when ${creator} says my order is ready.`,
+      /**
+       * In the same box, for a buyer in the UK, who has 14 days to cancel.
+       * Not on a board. Changing it raises START_WORDING_VERSION
+       * (selling/service-buy.ts).
+       */
+      start: (creator: string) =>
+        `I ask ${creator} to start my order now. I can still cancel within 14 days of ordering, and then I pay only for the work already done. Once all the work is done, I can’t cancel.`,
       /** Where the answers go, by whether the service asks any. */
       answers: (creator: string, days: number) =>
         `Levuche keeps your answers for ${creator} and deletes them ${days} days after your order is delivered or refunded. Don’t include passwords, card or bank details, ID numbers or health details.`,

@@ -319,10 +319,21 @@ export function BuyView({
                     }
                   : {}),
               }}
-              // ui's required box, for the card (CARD_FIELD).
+              // ui's one required box (CARD_FIELD): the card, starting now
+              // for a buyer who could cancel, or both.
               euConsent={
-                service?.card
-                  ? BUYER_SELLING_WORDS.service.buy.card(seller, service.card)
+                service?.card || service?.start
+                  ? [
+                      service.card &&
+                        BUYER_SELLING_WORDS.service.buy.card(
+                          seller,
+                          service.card
+                        ),
+                      service.start &&
+                        BUYER_SELLING_WORDS.service.buy.start(seller),
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
                   : undefined
               }
               choices={service?.choices}

@@ -572,18 +572,47 @@ buyer address starts nothing. Our own `BUY_LIMITER` (10 a minute per page
 and address) runs first; Buildbase's 429 `GUEST_CHECKOUT_LIMITED` shows the
 buyer the busy state with Try again.
 
-No page sells to a buyer in the EU or the UK (the Isle of Man and Monaco
-included, as they share the UK's and France's VAT), or to one whose country
-Cloudflare can't tell: the buy page says it isn't sold there and starts no
-checkout. Nothing paid is sold in India, Brazil or Mexico either (#1454),
-where tax can be owed from the first sale; a free download or a free call
-still works there. Nothing is sold or given in Cuba, Iran or North Korea,
-which US sanctions cover. The list is `BLOCKED_BUYER_COUNTRIES` in
-`src/lib/selling/buyer-countries.ts`; add a country code there to keep out
-another country. The buy page and the order page show the seller's name
+The buy page and the order page show the seller's name
 and the contact details the creator set in Settings > Selling: the email
 buyers write to, with a Write to link, and an address if they gave one. A
 selling page can't publish without that email.
+
+### Where buyers can be
+
+It depends on what is sold (`src/lib/selling/buyer-countries.ts`, the
+owner's calls of 2026-12-10, #1454 and 2026-12-26):
+
+| What                         | Not sold in                                                               |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| Anything, free or paid       | Cuba, Iran, North Korea, Syria, Russia, Belarus, Crimea, Donetsk, Luhansk |
+| Free downloads, free calls   | Nowhere else                                                              |
+| Tips                         | Nowhere else                                                              |
+| Custom work (`service`)      | The EU, Monaco, India, Brazil, Mexico                                     |
+| Downloads, paid calls, goods | The EU, Monaco, the UK, the Isle of Man, India, Brazil, Mexico            |
+
+A buyer whose country Cloudflare can't tell gets nothing. The three regions
+of Ukraine are told apart by Cloudflare's `regionCode`. In a closed place
+the buy page says it isn't sold there and starts no checkout.
+
+**Two lists, opened in order.** Buildbase's item types (`download`, `tip`,
+`service`) each hold the billing countries they sell to, and refund a paid
+order from outside them. To open a country: release the code, publish the
+terms that say so, then add the country to the type in the console. Until
+the type has it, a paid buyer there still reads "Not sold where you are".
+To close one, the type goes first. A shipped type (`physical`) that lists a
+closed country takes no orders at all.
+
+**Custom work in the UK.** The law there gives a buyer 14 days to cancel. So
+the form's one required box asks them to have the work start now
+(`service.buy.start`), and says that they then pay for work already done and
+can't cancel once it's all done. Their yes is a `start-now` row in
+`buyer_consents`. A deposit's card sentence stands in the same box, and each
+yes keeps its own row. The EU needs a withdrawal button too, so custom work
+isn't sold there yet.
+
+**Levuche's own sales** (the page fee, packs, a domain, hiding the badge) are
+closed in the places of the first row only: `closedHere()` in
+`src/lib/closed-here.ts` is asked before every checkout.
 
 ### Emails from the seller (#279)
 
@@ -684,8 +713,9 @@ kept before the buyer goes on to pay. When it can't be kept, they meet the
 busy page instead, as when their answers can't be. The email that says a
 request arrived tells them about the later charge again.
 
-The box is ui's required one, which posts `euConsent`. A box for buyers in
-the EU would need a name of its own in ui first.
+The box is ui's one required box, which posts `euConsent`. A buyer in the UK
+is asked for the work to start in the same box ("Where buyers can be"). A
+second box would need a name of its own in ui first.
 
 **Answers.** A service with questions says that Levuche keeps the answers
 for the seller, for how long (`ANSWERS_KEPT_DAYS`), and what not to put in
@@ -949,8 +979,8 @@ Featured product and Product in a list sell one, at fixed prices only.
   and makes and moves parcels by hand. Buildbase emails the buyer. Mark
   shipped makes the parcel and moves it to on its way, two calls: when only
   the first works, the parcel stays with Mark on its way beside it.
-- **What the owner sets up:** the `physical` type's countries leave out the
-  EU and the UK (while Levuche's pages don't sell there, a type that lists
+- **What the owner sets up:** the `physical` type's countries leave out every
+  place that goods aren't sold in ("Where buyers can be": a type that lists
   one takes no orders), and the org key's API role reads
   `marketplace_items`, for the rates.
 
