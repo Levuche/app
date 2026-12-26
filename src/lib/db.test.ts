@@ -947,6 +947,15 @@ test('sharing and search: title, description and tags go out with a publish; hid
   assert.ok(await store.setHiddenFromSearch(site.id, true));
   const hidden = (await store.get(site.id))!;
   assert.equal(hidden.hideFromSearch, true);
+  // Nor is Google Search Console's code; the database keeps only a code.
+  assert.equal(hidden.searchConsoleCode, null);
+  const code = 'made-up_code-0123456789';
+  assert.ok(await store.setSearchConsoleCode(site.id, code));
+  assert.equal((await store.get(site.id))!.searchConsoleCode, code);
+  assert.equal(hasDraftChanges((await store.get(site.id))!), false);
+  await assert.rejects(
+    store.setSearchConsoleCode(site.id, `${code}"><script>`)
+  );
   assert.equal(hasDraftChanges(hidden), false);
 
   // Another workspace can't change any of it.
@@ -957,6 +966,7 @@ test('sharing and search: title, description and tags go out with a publish; hid
   );
   assert.equal(await other.setTagLinks(site.id, true), false);
   assert.equal(await other.setHiddenFromSearch(site.id, false), false);
+  assert.equal(await other.setSearchConsoleCode(site.id, null), false);
   const after = (await store.get(site.id))!;
   assert.equal(after.tagLinks, false);
   assert.equal(after.hideFromSearch, true);

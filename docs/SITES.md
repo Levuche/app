@@ -1391,6 +1391,13 @@ editors (viewers see it with nothing to change). The rules are in
   word (`shareText`).
 - **Icons** carry no `noindex`: Google shows a site's icon only when it may
   read it.
+- **Google Search Console** (#1620). A creator on any address can prove the
+  page is theirs with Google's HTML tag, and see there what people search to
+  find it: Settings > More > Your searches on Google, for the owner and
+  admins. Only the code in the tag is kept (`sites.search_console_code`,
+  `src/lib/search-console.ts`), and Home's head carries it in a tag of our
+  own, on levuche.page and on an own domain alike. It applies at once, with
+  no publish. A showcase can't have one, and it goes when a page is purged.
 - **Who the page is about** (#321), for search engines and AI answers.
   Each live page that may be listed carries JSON-LD in its head
   (`sites/src/structured-data.ts`). Home, and a page with its own profile
