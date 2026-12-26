@@ -321,3 +321,26 @@ test('a shipped order: lines, method and parcels, with the city and country alon
   // Nothing ships: no parcel part at all.
   assert.equal(readOrderView(order())?.shipped, null);
 });
+
+test('an order names who sold it that day, by law too when that is another name', () => {
+  const soldBy = (sellerAtSale?: unknown) =>
+    readOrderView(order({ sellerAtSale }))?.legalName;
+  const kept = {
+    displayName: 'Made-up seller',
+    legalName: 'Asha Rao Studio',
+    address: '1 Road',
+    country: 'CA',
+    region: null,
+  };
+  assert.equal(soldBy(kept), 'Asha Rao Studio');
+  // The same name twice says nothing more.
+  assert.equal(soldBy({ ...kept, legalName: ' made-up  SELLER' }), null);
+  // An order from before, or a sale with no legal name kept: the shown name.
+  for (const none of [undefined, null, {}, { ...kept, legalName: null }])
+    assert.equal(soldBy(none), null);
+  // The address stays out: anyone with the receipt's link opens this page.
+  assert.doesNotMatch(
+    JSON.stringify(readOrderView(order({ sellerAtSale: kept }))),
+    /1 Road/
+  );
+});

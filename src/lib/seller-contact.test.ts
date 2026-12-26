@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   checkSellerContact,
+  checkWhoSells,
   MAX_CONTACT_ADDRESS,
+  MAX_LEGAL_NAME,
   readSellerContact,
+  readSellerDetails,
   withSellerContact,
+  withWhoSells,
   writeToHref,
 } from './seller-contact.ts';
 
@@ -100,4 +104,86 @@ test('an email in the address field is refused, and never shown (#1038)', () => 
     checkSellerContact({ email: 'me@example.com', address: '1 Road\nTown' }),
     { contact: { email: 'me@example.com', address: '1 Road\nTown' } }
   );
+});
+
+test('who sells is kept before there is an email, and never reaches the buy page', () => {
+  const legal = withWhoSells(
+    { terms: 'https://a.example/t' },
+    { legalName: 'Asha Rao', business: false, address: '1 Road' }
+  );
+  assert.deepEqual(readSellerDetails(legal), {
+    legalName: 'Asha Rao',
+    business: false,
+    email: '',
+    address: '1 Road',
+  });
+  // No email yet: buyers have nobody to write to, so there's no contact.
+  assert.equal(readSellerContact(legal), null);
+  // With one, what the buy page and the order page's contact show has no
+  // legal name in it.
+  const both = withSellerContact(legal, {
+    email: 'me@example.com',
+    address: '1 Road',
+  });
+  assert.deepEqual(readSellerContact(both), {
+    email: 'me@example.com',
+    address: '1 Road',
+  });
+  assert.equal(readSellerDetails(both).legalName, 'Asha Rao');
+  assert.equal(both.terms, 'https://a.example/t');
+});
+
+test('nothing saved reads as nothing, and a kind never said stays unsaid', () => {
+  const nothing = { legalName: '', business: null, email: '', address: '' };
+  assert.deepEqual(readSellerDetails(null), nothing);
+  assert.deepEqual(readSellerDetails({ contact: 'x' }), nothing);
+  assert.deepEqual(
+    readSellerDetails({ contact: { legalName: 7, business: 'yes' } }),
+    nothing
+  );
+});
+
+test('changing who sells keeps the email, and an address left empty goes', () => {
+  const links = {
+    contact: { email: 'me@example.com', address: '1 Road', legalName: 'Old' },
+  };
+  assert.deepEqual(withWhoSells(links, { legalName: 'New', business: true }), {
+    contact: { email: 'me@example.com', legalName: 'New', business: true },
+  });
+  // And the other way: the contact alone, saved, keeps who sells.
+  assert.deepEqual(
+    withSellerContact(
+      { contact: { ...links.contact, business: true } },
+      { email: 'you@example.com' }
+    ),
+    { contact: { email: 'you@example.com', legalName: 'Old', business: true } }
+  );
+});
+
+test('the legal name and the kind are needed, the address only has to fit', () => {
+  const checked = (over: object) =>
+    checkWhoSells({
+      legalName: 'Asha Rao',
+      kind: 'person',
+      address: '',
+      ...over,
+    });
+  assert.deepEqual(checked({}).who, { legalName: 'Asha Rao', business: false });
+  assert.deepEqual(
+    checked({
+      legalName: '  Asha   Rao Studio ',
+      kind: 'business',
+      address: '1 Road',
+    }).who,
+    { legalName: 'Asha Rao Studio', business: true, address: '1 Road' }
+  );
+  for (const legalName of ['', '  ', 'A', null])
+    assert.deepEqual(checked({ legalName }).errors, {
+      legalName: 'Add your legal or business name.',
+    });
+  assert.ok(
+    checked({ legalName: 'a'.repeat(MAX_LEGAL_NAME + 1) }).errors?.legalName
+  );
+  assert.ok(checked({ kind: 'company' }).errors?.kind);
+  assert.ok(checked({ address: 'me@example.com' }).errors?.address);
 });

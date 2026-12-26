@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { requireUser } from '@/lib/buildbase';
+import { currentSessionId, requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
 import { PART } from '@/lib/draft-saves';
 import { sameJson } from '@/lib/same-json';
@@ -11,14 +12,17 @@ import { savePart } from '@/lib/saved-part';
 import { anyJson, seenIn } from '@/lib/seen';
 import {
   checkSellerContact,
-  readSellerContact,
-  type SellerContact,
+  checkWhoSells,
+  readSellerDetails,
+  type SellerDetails,
   withSellerContact,
+  withWhoSells,
 } from '@/lib/seller-contact';
 import { recordHolder } from '@/lib/selling/holder';
 import { bookingFeedStore } from '@/lib/selling/booking-feed';
 import { refuseAgentHeaders } from '@/lib/selling/person-only';
 import { sellingRecords } from '@/lib/selling/records';
+import { sendSellerDetails } from '@/lib/selling/seller-details';
 import { agreeOnStartSelling } from '@/lib/selling/start-agree';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
@@ -90,24 +94,33 @@ export const setBookingFeed = siteAction(
   }
 );
 
+/** The fields of the seller's forms; a form has the ones it asks. */
+type SellerField = 'legalName' | 'kind' | 'email' | 'address';
+
 export type SellerContactResult = {
   ok: boolean;
   message: string;
   /** What to fix, by field. */
-  errors?: Partial<Record<'email' | 'address', string>>;
-  /** Once saved, the contact as saved, as the form's next `seen` (#437). */
-  seen?: SellerContact | null;
+  errors?: Partial<Record<SellerField, string>>;
+  /** Not saved: what was typed, so the form keeps it. */
+  typed?: Record<SellerField, string>;
+  /** Once saved, the details as saved, as the form's next `seen` (#437). */
+  seen?: SellerDetails;
 } | null;
 
 const SAVE_AGAIN = 'That didn’t save. Reload and try again.';
+const CONTACT = CREATOR_SELLING_WORDS.sellerContact;
 
 /**
  * Saves how buyers reach the seller (the email they write to and the
- * address they see), from Settings > Selling. Kept with the policy links
- * (sites.legal) in the draft, so buyers see it once the page is published.
- * The owner and admins can (`sell`), checked with Buildbase on every call,
- * and only over the contact the screen showed (#437). A server action, so
- * an AI agent's token never reaches it.
+ * address they see) and, while Buildbase asks for it, who sells by law
+ * (#1554), from Start selling and Selling > Seller details. A form saves the
+ * fields it has: payments asks who sells before there's an email. Kept with
+ * the policy links (sites.legal) in the draft, so buyers see the contact
+ * once the page is published; who sells goes to Buildbase at once, for the
+ * orders from now on. The owner and admins can (`sell`), checked with
+ * Buildbase on every call, and only over the details the screen showed
+ * (#437). A server action, so an AI agent's token never reaches it.
  */
 export const saveSellerContact = siteAction(
   'sell',
@@ -124,33 +137,58 @@ export const saveSellerContact = siteAction(
     form: FormData
   ): Promise<SellerContactResult> => {
     const workspaceId = access.site.workspaceId;
+    const given = (name: SellerField) => String(form.get(name) ?? '');
+    const typed = {
+      legalName: given('legalName'),
+      kind: given('kind'),
+      email: given('email'),
+      address: given('address'),
+    };
     const seen = seenIn(form, anyJson);
-    if (seen === undefined) return { ok: false, message: SAVE_AGAIN };
-    const checked = checkSellerContact({
-      email: form.get('email'),
-      address: form.get('address'),
-    });
-    if (checked.errors)
-      return {
-        ok: false,
-        message: CREATOR_SELLING_WORDS.sellerContact.fix,
-        errors: checked.errors,
-      };
+    if (seen === undefined) return { ok: false, message: SAVE_AGAIN, typed };
+    const asksWho = form.has('legalName');
+    const asksEmail = form.has('email') || !asksWho;
+    const who = asksWho ? checkWhoSells(typed) : null;
+    const contact = asksEmail ? checkSellerContact(typed) : null;
+    if (who?.errors || contact?.errors) {
+      const errors = { ...who?.errors, ...contact?.errors };
+      // Taken away, not just never given: say why it has to stay.
+      if (
+        errors.legalName &&
+        !typed.legalName.trim() &&
+        readSellerDetails({ contact: seen }).legalName
+      )
+        errors.legalName = CONTACT.nameNeeded;
+      return { ok: false, message: CONTACT.fix, errors, typed };
+    }
     const store = siteStore(await database(), { workspaceId });
     const saved = await savePart(access, PART.sellerContact(), async () => {
       let changed = false;
       const links = await store.changeLegal(access.site.id, (links) => {
-        changed = !sameJson(readSellerContact(links), seen);
-        return changed ? null : withSellerContact(links, checked.contact);
+        changed = !sameJson(readSellerDetails(links), seen);
+        if (changed) return null;
+        const next = contact
+          ? withSellerContact(links, contact.contact)
+          : links;
+        return who ? withWhoSells(next, who.who) : next;
       });
       return changed ? 'changed' : links;
     });
-    if (!saved.ok) return { ok: false, message: saved.changed ?? SAVE_AGAIN };
+    if (!saved.ok)
+      return { ok: false, message: saved.changed ?? SAVE_AGAIN, typed };
+    const now = readSellerDetails(saved.value);
+    // Saved here either way, so trying again sends the same details.
+    const told = who
+      ? await sendSellerDetails({
+          serverUrl: buildbase.serverUrl,
+          sessionId: await currentSessionId(),
+          workspaceId,
+          who: who.who,
+        })
+      : 'not-needed';
     revalidatePath(`/sites/${workspaceId}`, 'layout');
-    return {
-      ok: true,
-      message: CREATOR_SELLING_WORDS.sellerContact.saved,
-      seen: readSellerContact(saved.value),
-    };
+    return told === 'failed'
+      ? { ok: false, message: SAVE_AGAIN, typed, seen: now }
+      : { ok: true, message: CONTACT.saved, seen: now };
   }
 );

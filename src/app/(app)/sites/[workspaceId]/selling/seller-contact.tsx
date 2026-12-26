@@ -1,18 +1,19 @@
 'use client';
 
-import { useActionState, useId } from 'react';
+import { useActionState } from 'react';
 import { SeenField, useSeen } from '@/components/seen-field';
 import { ButtonLink } from '@/components/app-ui/button';
-import { control } from '@/components/settings/parts';
+import { TextArea, TextField } from '@/components/app-ui/field';
 import { buttonClasses } from '@/lib/button';
 import { GUEST_WORDS } from '@/lib/guest';
 import {
   MAX_CONTACT_ADDRESS,
   MAX_CONTACT_EMAIL,
-  type SellerContact,
+  type SellerDetails,
 } from '@/lib/seller-contact';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { saveSellerContact } from './actions';
+import { WhoSellsAddress, WhoSellsFields } from './who-sells';
 
 const WORDS = CREATOR_SELLING_WORDS.sellerContact;
 const hint = 'text-lv-text-2 text-app-small m-0';
@@ -25,24 +26,29 @@ const hint = 'text-lv-text-2 text-app-small m-0';
  * action would refuse anyway. A guest sees the fields turned off and Save
  * my page (`saveFirst`), as the action refuses them until they give an email
  * (#1275).
+ *
+ * While Buildbase asks who sells (`askedAs`, #1554), the form has the legal
+ * name and a person or a business too, and says who reads each field.
  */
 export function SellerContactForm({
   workspaceId,
   canManage,
   saveFirst = null,
-  contact,
+  askedAs = null,
+  details,
 }: {
   workspaceId: string;
   canManage: boolean;
   /** Where a guest gives their email first (savePageHref), or null. */
   saveFirst?: string | null;
-  /** The contact as saved (readSellerContact), or null. */
-  contact: SellerContact | null;
+  /** The name buyers see, while who sells is asked; null when it isn't. */
+  askedAs?: string | null;
+  /** The seller's details as saved (readSellerDetails). */
+  details: SellerDetails;
 }) {
-  const id = useId();
   const [result, save, saving] = useActionState(saveSellerContact, null);
-  const seen = useSeen(contact, result?.seen);
-  const errors = result?.errors ?? {};
+  const seen = useSeen(details, result?.seen);
+  const { errors = {}, typed } = result ?? {};
   const editable = canManage && !saveFirst;
   const disabled = !editable || saving;
   return (
@@ -68,60 +74,45 @@ export function SellerContactForm({
           </ButtonLink>
         </div>
       ) : null}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-email`} className="font-semibold">
-          {WORDS.email}
-        </label>
-        <input
-          id={`${id}-email`}
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          defaultValue={contact?.email ?? ''}
-          maxLength={MAX_CONTACT_EMAIL}
+      {askedAs !== null ? (
+        <WhoSellsFields
+          details={details}
+          result={result}
           disabled={disabled}
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? `${id}-email-error` : undefined}
-          className={control}
+          seller={askedAs}
         />
-        {errors.email ? (
-          <p
-            id={`${id}-email-error`}
-            className="text-lv-danger text-app-small m-0"
-          >
-            {errors.email}
-          </p>
-        ) : null}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-address`} className="font-semibold">
-          {WORDS.address}
-        </label>
-        <textarea
-          id={`${id}-address`}
+      ) : null}
+      <TextField
+        label={WORDS.email}
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        defaultValue={typed?.email ?? details.email}
+        maxLength={MAX_CONTACT_EMAIL}
+        disabled={disabled}
+        hint={askedAs !== null ? WORDS.emailHint : undefined}
+        error={errors.email}
+      />
+      {askedAs !== null ? (
+        <WhoSellsAddress
+          details={details}
+          result={result}
+          disabled={disabled}
+        />
+      ) : (
+        <TextArea
+          label={WORDS.address}
           name="address"
           rows={3}
           autoComplete="street-address"
-          defaultValue={contact?.address ?? ''}
+          defaultValue={typed?.address ?? details.address}
           maxLength={MAX_CONTACT_ADDRESS}
           disabled={disabled}
-          aria-invalid={errors.address ? true : undefined}
-          aria-describedby={`${id}-address-hint${errors.address ? ` ${id}-address-error` : ''}`}
-          className={`${control} py-2`}
+          hint={WORDS.addressHint}
+          error={errors.address}
         />
-        <p id={`${id}-address-hint`} className={hint}>
-          {WORDS.addressHint}
-        </p>
-        {errors.address ? (
-          <p
-            id={`${id}-address-error`}
-            className="text-lv-danger text-app-small m-0"
-          >
-            {errors.address}
-          </p>
-        ) : null}
-      </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 empty:hidden">
         {editable ? (
           <button

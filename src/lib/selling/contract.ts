@@ -605,6 +605,16 @@ export const workspaceSelling: Schema = {
   },
 };
 
+/** A start of selling without a legal name; `fields` says what's missing. */
+export const sellerDetailsNeeded: Schema = {
+  ...commerceRefusal('SELLER_DETAILS_NEEDED'),
+  required: ['error', 'message', 'code', 'fields'],
+  properties: {
+    ...commerceRefusal('SELLER_DETAILS_NEEDED').properties,
+    fields: { type: 'array', items: string },
+  },
+};
+
 /** One shipping rate (#349): ShippingRateView in @buildbase/sdk. */
 export const shippingRate: Schema = {
   type: 'object',
@@ -962,6 +972,28 @@ export const OPERATIONS = {
   'workspaces.selling.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/selling',
     answers: { 200: workspaceSelling },
+  },
+  // Starting to sell, and who sells changed later, while Buildbase asks for
+  // it (`selling.needsSellerDetails`). No email here yet: its answer is 422.
+  'workspaces.selling.create': {
+    path: 'POST /api/v1/public/workspaces/{workspaceId}/selling',
+    answers: { 422: sellerDetailsNeeded },
+  },
+  'workspaces.selling.contact.update': {
+    path: 'PUT /api/v1/public/workspaces/{workspaceId}/selling/contact',
+    answers: {
+      200: {
+        type: 'object',
+        required: ['legalName', 'business', 'address'],
+        properties: {
+          legalName: string,
+          business: { type: ['boolean', 'null'] },
+          address: stringOrNull,
+        },
+      },
+      404: commerceRefusal('SELLING_UNAVAILABLE', 'SELLER_NOT_FOUND'),
+      422: commerceRefusal('SELLER_DETAILS_NEEDED', 'CONTACT_EMAIL_LATER'),
+    },
   },
   // Asked before a page is deleted (sold.ts). Not published yet. 404 while its
   // setting is off.

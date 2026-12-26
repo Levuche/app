@@ -29,7 +29,8 @@ export async function ask(
 
 /** A live page of a new creator, signed in, with one download on sale. */
 export async function sellingPage(page: Page, request: APIRequestContext) {
-  await signInAs(page, newCreator());
+  const session = newCreator();
+  await signInAs(page, session);
   const { id, handle } = await livePage(page, request, 'One sale');
   d1(
     `UPDATE sites SET selling_allowed = 1 WHERE workspace_id = '${id}';
@@ -43,7 +44,7 @@ export async function sellingPage(page: Page, request: APIRequestContext) {
   })) as {
     item: { _id: string; variants: { id: string; prices: { id: string }[] }[] };
   };
-  return { id, handle, item };
+  return { id, handle, session, item };
 }
 
 /** Buys the page's download as a guest and pays; the order and its token. */

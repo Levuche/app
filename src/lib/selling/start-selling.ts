@@ -7,7 +7,9 @@
  *    (pageTermsCurrent over its consents rows) and its account holder is
  *    still on the team.
  * 3. Set up payments with Stripe: the page's seller can sell (Buildbase's
- *    seller abilities), in Buildbase's embedded seller screen.
+ *    seller abilities), in Buildbase's embedded seller screen. While
+ *    Buildbase asks who sells (`needsSellerDetails`), our own form asks for
+ *    the legal name first, since a start without one is refused.
  * 4. Add your contact email: how buyers reach the seller, as saved in the
  *    draft (seller-contact.ts). Publish refuses a page that sells without
  *    it, so it's asked for here first (#1516).
@@ -28,7 +30,11 @@ import {
   sellingPolicyDrafts,
 } from '../selling.ts';
 import type { WrittenPolicy } from '../legal.ts';
-import { readSellerContact } from '../seller-contact.ts';
+import {
+  readSellerContact,
+  readSellerDetails,
+  type SellerDetails,
+} from '../seller-contact.ts';
 import { pageTermsCurrent } from './current.ts';
 import type { SellerTermsVersion } from './decisions.ts';
 import {
@@ -98,10 +104,22 @@ export function startSellingSteps(facts: StartFacts): StartSteps {
   };
 }
 
+/** What Buildbase says about who sells (#1554). */
+export interface WhoAsked {
+  /** It keeps the seller's legal name on orders, so it needs one. */
+  asked: boolean;
+  /** There's a seller already: they're asked, and never held up. */
+  started: boolean;
+  /** The name buyers see, as Buildbase has it. */
+  shownAs: string | null;
+}
+
 /** Where Start selling's outside facts come from. */
 export interface StartSellingSources {
   seller(workspaceId: string): Promise<SellerState | null>;
   feeRule(workspaceId: string): Promise<BuildbaseFeeRule | null>;
+  /** Whether Buildbase asks who sells, and the seller it has. */
+  who(workspaceId: string): Promise<WhoAsked>;
   /** How many of the workspace's products a buyer can reach. */
   products(workspaceId: string): Promise<number>;
   termsVersions():
@@ -119,8 +137,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * Buildbase's seller, fee rule and products, as the signed-in creator's
  * session (`workspaces.selling.list`, `workspaces.items.list`, both
- * needing `workspace:selling:view`). One selling read serves both the
- * seller and the fee rule.
+ * needing `workspace:selling:view`). One selling read serves the seller,
+ * who sells and the fee rule.
  */
 export function buildbaseStartSelling({
   serverUrl,
@@ -130,7 +148,7 @@ export function buildbaseStartSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<StartSellingSources, 'seller' | 'feeRule' | 'products'> {
+}): Pick<StartSellingSources, 'seller' | 'who' | 'feeRule' | 'products'> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = async (path: string) => {
     if (!sessionId) throw new Error(`No session for ${path}`);
@@ -155,6 +173,20 @@ export function buildbaseStartSelling({
   };
   return {
     seller: async (workspaceId) => readSeller(await sellingOf(workspaceId)),
+    async who(workspaceId) {
+      const body = await sellingOf(workspaceId);
+      if (!isRecord(body) || !isRecord(body.selling))
+        throw new Error('Not a selling answer');
+      const seller = isRecord(body.seller) ? body.seller : null;
+      return {
+        asked: body.selling.needsSellerDetails === true,
+        started: seller !== null,
+        shownAs:
+          typeof seller?.displayName === 'string' && seller.displayName.trim()
+            ? seller.displayName.trim()
+            : null,
+      };
+    },
     async feeRule(workspaceId) {
       const body = await sellingOf(workspaceId);
       if (!isRecord(body) || !isRecord(body.selling))
@@ -186,6 +218,8 @@ export interface StartSelling extends StartSteps {
   /** The page may sell at all (deploy setting and the selling pilot). */
   open: boolean;
   facts: StartFacts;
+  /** Who sells, as saved here, and whether Buildbase asks for it (#1554). */
+  who: WhoAsked & { details: SellerDetails };
   /** The Seller terms to show, read only while that step is to do. */
   terms: ShownTerms | null;
   /**
@@ -242,10 +276,13 @@ export async function loadStartSelling(
   const { db, workspaceId, site, sources } = load;
   const open = sellingVisible(site, load.env);
   try {
-    const [consents, versions, seller] = await Promise.all([
+    const [consents, versions, seller, who] = await Promise.all([
       sellingRecords(db, workspaceId).consents(site.id),
       sources.termsVersions(),
       open ? sources.seller(workspaceId) : null,
+      open
+        ? sources.who(workspaceId)
+        : { asked: false, started: false, shownAs: null },
     ]);
     if (seller?.id) load.onSeller?.(seller.id);
     const accepted = consents.filter((one) => one.kind === 'seller-terms');
@@ -298,7 +335,8 @@ export async function loadStartSelling(
       await Promise.resolve(load.onTermsChanged?.(terms)).catch(
         (error: unknown) => logRead('the staff alert', error)
       );
-    return { ...steps, open, facts, terms, fee };
+    const details = readSellerDetails(load.legal);
+    return { ...steps, open, facts, who: { ...who, details }, terms, fee };
   } catch (error) {
     console.error(
       JSON.stringify({

@@ -445,11 +445,20 @@ export const CREATOR_SELLING_WORDS = {
         title: 'Set up payments with Stripe',
         done: 'Payments set up',
         body: 'Stripe checks who you are and where to send your money. It takes about 5 to 10 minutes; you can leave and come back.',
+        /** First, who sells (#1554): needed before the seller is made. */
+        who: 'Who sells?',
+        whoButton: 'Continue',
+        whoChange: 'Change',
       },
       contact: {
         title: 'Add your contact email',
         done: 'Contact email added',
         body: 'Buyers write to it about an order or a refund. They see it at checkout and on their order page.',
+        /** While the legal name is asked too, filled in from payments. */
+        who: {
+          title: 'Say who sells, and how buyers reach you',
+          body: 'You’re the seller, so your buyers have to know who you are.',
+        },
       },
       policies: {
         title: 'Add your Terms, Refund and Privacy policies',
@@ -997,6 +1006,32 @@ export const CREATOR_SELLING_WORDS = {
     saving: 'Saving…',
     saved: 'Saved. Buyers see them once you publish.',
     fix: 'Nothing changed. Fix what’s marked.',
+    /*
+     * Who sells, by law (#1554), asked while orders keep it: before payments
+     * on Start selling, and here for someone who sells already. Each hint
+     * says who reads it.
+     */
+    legalName: 'Your legal or business name',
+    legalNameHint: (seller: string, name: string | null) =>
+      `The name on your ID or business papers. Buyers see it on their receipt, invoice and order: Sold by ${seller} (${name ?? 'your legal or business name'}).`,
+    /** The two choices' own name, for a screen reader. */
+    kind: 'You sell as',
+    kinds: {
+      person: 'I sell as a person',
+      business: 'I sell as a business',
+    },
+    emailHint:
+      'Buyers see it at checkout and on their order. Use one you read.',
+    addressLabel: 'Address',
+    whoAddressHint:
+      'Your business or postal address. Buyers see it at checkout, and on their order, receipt and invoice. You need it before you can sell something you ship. If this is your home, buyers will see it. A mailbox address works too.',
+    /** Under the form, for someone who sells already. */
+    keepsName: 'Orders already made keep the name they were sold under.',
+    /** What buyers see: the shown name, then the legal one. */
+    soldBy: (seller: string, name: string | null) =>
+      `What buyers see: Sold by ${seller}${name ? ` (${name})` : ''}.`,
+    /** Removing the name of a page that sells. */
+    nameNeeded: 'Buyers have to know who sold it.',
   },
 
   /**
@@ -2301,6 +2336,9 @@ export const BUYER_SELLING_WORDS = {
   /** The order page, themed as the creator. */
   order: {
     number: (order: string) => `Order ${order}`,
+    /** The shown name, then the legal one the order kept (#1554). */
+    soldBy: (creator: string, legalName: string) =>
+      `Sold by ${creator} (${legalName})`,
     confirming: {
       title: 'Confirming your payment',
       body: 'This takes a few seconds. The page refreshes by itself.',

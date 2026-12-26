@@ -91,6 +91,37 @@ test('the steps come in order, buying the page first', () => {
   assert.equal(startSellingSteps(ALL).current, null);
 });
 
+test('who sells is asked once Buildbase asks for it, and of whom', async () => {
+  const answer = (seller: unknown, selling: object) =>
+    buildbaseStartSelling({
+      serverUrl: 'https://bb.example',
+      sessionId: 'session-1',
+      fetchFn: (async () =>
+        Response.json({ seller, selling })) as unknown as typeof fetch,
+    }).who('w1');
+  assert.deepEqual(await answer(null, { needsSellerDetails: true }), {
+    asked: true,
+    started: false,
+    shownAs: null,
+  });
+  assert.deepEqual(
+    await answer(
+      { status: 'active', displayName: 'Desi Origins' },
+      { needsSellerDetails: true }
+    ),
+    { asked: true, started: true, shownAs: 'Desi Origins' }
+  );
+  // Only a plain yes counts.
+  assert.equal((await answer(null, { needsSellerDetails: 1 })).asked, false);
+  await assert.rejects(
+    buildbaseStartSelling({
+      serverUrl: 'https://bb.example',
+      sessionId: 'session-1',
+      fetchFn: (async () => Response.json([])) as unknown as typeof fetch,
+    }).who('w1')
+  );
+});
+
 test("Buildbase's seller, fee and products are read as the creator, once each", async () => {
   const asked: string[] = [];
   const fetchFn = (async (url: string, init: RequestInit) => {
@@ -129,6 +160,12 @@ test("Buildbase's seller, fee and products are read as the creator, once each", 
     'https://bb.example/api/v1/public/workspaces/w1/selling',
     'https://bb.example/api/v1/public/workspaces/w1/items?limit=1',
   ]);
+  // Nobody asks who sells: nothing is asked for before payments either.
+  assert.deepEqual(await read.who('w1'), {
+    asked: false,
+    started: true,
+    shownAs: null,
+  });
   const refused = buildbaseStartSelling({
     serverUrl: 'https://bb.example',
     sessionId: 'session-1',
@@ -150,6 +187,12 @@ const READY: StartSelling = {
   ...startSellingSteps({ ...NOTHING, paid: true }),
   open: true,
   facts: { ...NOTHING, paid: true },
+  who: {
+    asked: false,
+    started: false,
+    shownAs: null,
+    details: { legalName: '', business: null, email: '', address: '' },
+  },
   terms: { state: 'ready', version: 't-1', textHash: HASH, body: 'Terms.' },
   fee: FEE,
 };
@@ -317,6 +360,7 @@ const doc = (body: string) =>
 function sources(over: Partial<StartSellingSources> = {}): StartSellingSources {
   return {
     seller: async () => null,
+    who: async () => ({ asked: false, started: false, shownAs: null }),
     feeRule: async () => ({ percentBps: 400 }),
     products: async () => 0,
     termsVersions: () => VERSIONS,
@@ -430,6 +474,27 @@ test('Start selling reads the page, fails closed and tells staff of changed text
       (await load({ sources: ready, legal: { contact } }))?.current,
       'contact'
     );
+  // Who sells is handed on as saved, before there's an email. Asked of
+  // someone who sells already it holds nothing up: the same steps are done.
+  const whoAsked = { asked: true, started: true, shownAs: 'Desi Origins' };
+  const named = await load({
+    sources: { ...ready, who: async () => whoAsked },
+    legal: { contact: { legalName: 'Asha Rao', business: false } },
+  });
+  assert.deepEqual(named?.who, {
+    ...whoAsked,
+    details: {
+      legalName: 'Asha Rao',
+      business: false,
+      email: '',
+      address: '',
+    },
+  });
+  const unnamed = await load({
+    sources: { ...ready, who: async () => whoAsked },
+    legal: { contact: { email: 'me@example.com' } },
+  });
+  assert.equal(unnamed?.current, 'policies');
   const reachable = await load({
     sources: ready,
     legal: { contact: { email: 'hello@example.com' } },
