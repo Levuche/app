@@ -401,6 +401,7 @@ test('from Wi-Fi to mobile between two presses: one order, once Buildbase can te
       'buyerIpCountry',
       'cancelUrl',
       'humanChecked',
+      'mailFrom',
       'metadata',
       'referral',
     ]);
