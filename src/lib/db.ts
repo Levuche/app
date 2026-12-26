@@ -59,6 +59,11 @@ export interface Site {
   /** The live site asks search engines not to list it (#7). Applies at once. */
   hideFromSearch: boolean;
   /**
+   * Google Search Console's code for the page (src/lib/search-console.ts),
+   * on its live Home. Applies at once, like hideFromSearch.
+   */
+  searchConsoleCode: string | null;
+  /**
    * The live page shows the floating "Get your own page" badge (#8). On
    * unless the page holds the no-badge add-on and the creator switched it
    * off. Applies at once, like hideFromSearch.
@@ -186,7 +191,7 @@ type PageRow = Omit<Page, 'isHome' | 'hidden' | 'removed'> &
 const SITE_COLUMNS = `s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.draft_changed_at AS draftChangedAt, s.created_at AS createdAt,
   s.tag_links AS tagLinks, s.hide_from_search AS hideFromSearch,
-  s.show_badge AS showBadge,
+  s.show_badge AS showBadge, s.search_console_code AS searchConsoleCode,
   s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
   s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
   s.first_order_at AS firstOrderAt,
@@ -2743,6 +2748,23 @@ export function siteStore(
         .bind(workspaceId, siteId)
         .first<{ n: number }>();
       return row?.n ?? 0;
+    },
+
+    /**
+     * Puts Google Search Console's code on the live page's Home, or takes it
+     * off with null. A showcase can't carry one: it isn't its maker's page.
+     * False when the site isn't this workspace's.
+     */
+    async setSearchConsoleCode(siteId: string, code: string | null) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE sites SET search_console_code = ?3,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?2 AND workspace_id = ?1 AND showcase_for IS NULL`
+        )
+        .bind(workspaceId, siteId, code)
+        .run();
+      return meta.changes > 0;
     },
 
     async setHiddenFromSearch(siteId: string, hidden: boolean) {

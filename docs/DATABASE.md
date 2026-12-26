@@ -94,6 +94,8 @@ keeps its form answers when its owner chose a time (#663, applies at once),
 `sites.first_order_at`, `close_reason` and `seller_country_asked` (selling,
 below), `0100_order_origins.sql` for `order_origins`, where each order came
 from (below; 0095 to 0099 are left for work already open),
+`0101_search_console_code.sql` for `sites.search_console_code`, Google
+Search Console's code on a live Home (#1620, applies at once),
 `0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
 agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and

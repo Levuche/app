@@ -31,6 +31,8 @@ export const GUEST_WORDS = {
   publish: 'Add your email first, then publish your page.',
   /** Refused to a guest who connects a domain of their own (#1276). */
   ownDomain: 'Add your email first, then connect your own domain.',
+  /** Refused to a guest who sets up Google Search Console (#1620). */
+  verifySearch: 'Add your email first, then see your searches on Google.',
   /** Refused to a guest who exports or emails a page's subscribers (#1276). */
   audience: 'Add your email first, then export what people sent you.',
   /** In place of Pay and claim on /claim (#1276). */
@@ -52,6 +54,7 @@ export const GUEST_RULES: Readonly<Record<Action, string | null>> = {
   rename: null,
   manage: null,
   ownDomain: GUEST_WORDS.ownDomain,
+  verifySearch: GUEST_WORDS.verifySearch,
   delete: null,
   seeBought: null,
   buy: GUEST_WORDS.payment,
