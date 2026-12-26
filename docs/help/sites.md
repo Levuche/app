@@ -42,11 +42,12 @@ blank one. Pick how under **Start with**:
 - **Its look only**: the example's colours, fonts and background, with the
   usual first sections, empty for you to fill in.
 
-1. On **Make a page**, scroll to **Or start from an example**. Pick a kind
-   of page, like music or food, then choose an example. The button under
-   the list, like **Show 6 more**, shows the rest.
+1. On **Make a page**, scroll to **Or start from an example**. Type what
+   you make under **Find an example**, or pick a **Kind of page**, like
+   music or food, then choose an example. The button under the list, like
+   **Show 6 more**, shows the rest.
 
-![The examples on Make a page, with Food and cooking picked and the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
+![The examples on Make a page, with the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
 
 2. A card at the top says **Starting from** and the example's name, with
    its colours and its sections. **See the example** opens it on

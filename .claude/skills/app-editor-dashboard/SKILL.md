@@ -112,8 +112,9 @@ then signs in by cookie lands there again; the screen's button calls
 `auth.signIn(target)`, which replaces it.
 
 Picking one (#172): with no `?example=`, `/new` shows `ExamplePicker`
-under the form (a blank start stays first and needs no tap): category pills
-(`aria-pressed`), six examples at a time, each a link to `?example=`
+under the form (a blank start stays first and needs no tap): a search over
+every example and a menu of kinds with their counts (`findExamples` in
+`src/lib/example-search.ts`, app#1648), six examples at a time, each a link to `?example=`
 keeping `?handle=`. The overview's `ExampleIdeas` card (editors, not while
 paused) shows three examples, the same for a site every time; each opens a
 `Sheet` with "Use this example", which asks **How do you want to use it?**
@@ -586,6 +587,11 @@ and work without a script.
 - Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
   (links with counts, the chosen one `aria-current`, `data-filter`),
   `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
+- Choices that grow (a page's forms, categories) are never a row of chips
+  (owner, 26 Dec 2026, app#1648): `FilterList` lists them one to a line
+  with counts, the first eight and Show all, with a find box past eight.
+  Where there's no column for it, a menu (`SelectField`) beside a search.
+  `TableFilters`' chips are for a short fixed set, like a status.
 - State lives in the address: `?q=&state=&page=`. Read it on the server
   with `readTableQuery(searchParams)` from `src/lib/table.ts`, then
   `matchesSearch(q, texts)`, filter by `state`, and `pageOf(rows, page,
@@ -740,7 +746,7 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   then on `lg` a 18 rem filter column beside the list (stacked on a
   phone). Search, section links and the pager are the shared table's
   (`src/components/data-table`, see "Tables, search, filters and pages"):
-  `TableSearch` (`q`), `TableFilters` for the sections (`state` = block
+  `TableSearch` (`q`), `FilterList` for the sections (`state` = block
   id, "All sections" first, `data-filter`), `TablePagination` above and
   below the cards, fed the page D1 already cut (`shown` built from
   `findFormAnswers`' total). Only the days are the tab's own: a GET form
