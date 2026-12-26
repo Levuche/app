@@ -1322,3 +1322,100 @@ test('a sale’s parcels are made and moved by its seller, and its line follows 
     404
   );
 });
+
+test('who sells (#1554): asked only once turned on, checked, kept and stamped on the order paid', async () => {
+  const { workspaceId, id } = await shop({ title: 'Made-up pack' });
+  const save = (body: unknown, manager?: () => Answer | undefined) =>
+    selling.route(
+      'PUT',
+      `/api/v1/public/workspaces/${workspaceId}/selling/contact`,
+      {
+        headers: session,
+        query: new URLSearchParams(),
+        body: async () => body,
+        member: () => undefined,
+        manager,
+      }
+    ) as Promise<Answer>;
+  const read = async () =>
+    (await call('GET', `/api/v1/public/workspaces/${workspaceId}/selling`))
+      .body as { selling: { needsSellerDetails?: boolean } };
+  const details = {
+    legalName: 'Made Up Person',
+    business: false,
+    address: '1 Made Up Road',
+  };
+  // Off, as Buildbase's setting is today: not asked, and nothing to save.
+  assert.equal((await read()).selling.needsSellerDetails, undefined);
+  fits('workspaces.selling.contact.update', await save(details), 404);
+  // A paid order then carries nothing new.
+  const before = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(before.order._id, true);
+  const guest = (order: string, token: string) =>
+    call('GET', `/api/v1/guest/${STAND_IN_ORG}/orders/${order}`, {
+      headers: { 'x-order-token': token },
+    });
+  const earlier = (await guest(before.order._id, before.token)).body as {
+    order: { sellerAtSale?: unknown };
+  };
+  assert.equal(earlier.order.sellerAtSale, undefined);
+
+  await call('POST', '/e2e/seller-details', {
+    body: { workspaceId, on: true },
+  });
+  assert.equal((await read()).selling.needsSellerDetails, true);
+  // A role without workspace:selling:manage is refused.
+  const refused = await save(details, () => ({
+    status: 403,
+    body: { message: 'Not allowed' },
+  }));
+  assert.equal(refused.status, 403);
+  // Bad input: the SDK's limits.
+  const short = await save({ ...details, legalName: 'A' });
+  fits('workspaces.selling.contact.update', short, 422);
+  assert.deepEqual((short.body as { fields: string[] }).fields, ['legalName']);
+  const long = await save({ ...details, address: 'a'.repeat(301) });
+  fits('workspaces.selling.contact.update', long, 422);
+  assert.deepEqual((long.body as { fields: string[] }).fields, ['address']);
+  // Down: 502, nothing kept.
+  await call('POST', '/e2e/seller-details', {
+    body: { workspaceId, down: true },
+  });
+  assert.equal((await save(details)).status, 502);
+  await call('POST', '/e2e/seller-details', {
+    body: { workspaceId, down: false },
+  });
+  // Saved, and saved again the same: the same details.
+  const saved = await save(details);
+  fits('workspaces.selling.contact.update', saved, 200);
+  assert.deepEqual(saved.body, details);
+  assert.deepEqual((await save(details)).body, details);
+  const back = (
+    await call('GET', '/e2e/seller-details', {
+      query: `workspaceId=${workspaceId}`,
+    })
+  ).body as { asked: boolean; details: unknown; saves: number };
+  assert.deepEqual(back, { asked: true, details, saves: 2 });
+  // What's left out stays as it was.
+  assert.deepEqual((await save({ legalName: 'Made Up Studio' })).body, {
+    ...details,
+    legalName: 'Made Up Studio',
+  });
+  // The order paid now names who sold it that day; a later change
+  // doesn't touch it.
+  const after = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(after.order._id, true);
+  await save({ legalName: 'Made Up Later' });
+  const paid = (await guest(after.order._id, after.token)).body as {
+    order: { sellerAtSale?: { legalName: string; address: string } };
+  };
+  assert.equal(paid.order.sellerAtSale?.legalName, 'Made Up Studio');
+  assert.equal(paid.order.sellerAtSale?.address, '1 Made Up Road');
+  // The log names the workspace, never the details.
+  const calls = JSON.stringify(
+    (await call('GET', '/e2e/calls', { query: `workspaceId=${workspaceId}` }))
+      .body
+  );
+  assert.equal(calls.includes('Made Up'), false);
+  assert.match(calls, /save-seller-details/);
+});

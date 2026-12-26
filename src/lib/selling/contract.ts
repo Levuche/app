@@ -977,6 +977,35 @@ export const OPERATIONS = {
       502: commerceRefusal('STRIPE_ERROR'),
     },
   },
+  // Who sells by law (#1554), SellingApi.saveSellerDetails in
+  // @buildbase/sdk 1.25.0, answering SellerDetailsView. 404 while the app
+  // doesn't ask sellers for it (and before there's a seller); 422 with
+  // the fields still asked for.
+  'workspaces.selling.contact.update': {
+    path: 'PUT /api/v1/public/workspaces/{workspaceId}/selling/contact',
+    answers: {
+      200: {
+        type: 'object',
+        required: ['legalName', 'business', 'address'],
+        properties: {
+          legalName: string,
+          business: { type: ['boolean', 'null'] },
+          address: { type: ['string', 'null'] },
+        },
+      },
+      404: commerceRefusal('SELLING_UNAVAILABLE'),
+      422: {
+        type: 'object',
+        required: ['error', 'message', 'code', 'fields'],
+        properties: {
+          error: { type: 'boolean', const: true },
+          message: string,
+          code: { type: 'string', enum: ['SELLER_DETAILS_NEEDED'] },
+          fields: { type: 'array', items: string },
+        },
+      },
+    },
+  },
   'workspaces.items.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/items',
     answers: { 200: workspaceItems },

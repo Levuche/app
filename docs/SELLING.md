@@ -107,6 +107,46 @@ taking orders" within that minute. If a longer cache is ever added (KV, or
 the Cache API), this event is where it should be cleared, by the page the
 seller matches.
 
+## Who sells (#1554)
+
+A receipt names the person or business behind a page. Buildbase asks
+sellers who they are by law while its setting is on
+(`selling.needsSellerDetails` on the `GET .../selling` answer, in
+`@buildbase/sdk` 1.25.0); while it's off, or from an older Buildbase,
+nothing here changes.
+
+- **Where it's kept.** The legal or business name and person or business
+  are kept with the contact in `sites.legal.contact` (`legalName`,
+  `business`; `src/lib/seller-contact.ts`), beside the email and the
+  address buyers see. The address is the same field: asked once, used for
+  both. Limits are the SDK's `SELLER_DETAILS_LIMITS` (2 to 200 for the
+  name, 300 for the address), kept equal by a unit test.
+- **Start selling.** While Buildbase asks, the contact step ("Say who
+  sells") comes before payments and needs the name
+  (`startStepOrder`, `startStepWords`). The payments step passes it as
+  `<SellerHome sellerDetails>` (`sellerDetailsOf`), so Buildbase's own start
+  form doesn't ask it again; without a name its own form asks.
+- **A seller who already sells** sees "Say who sells" in Overview's list
+  of what's left and on Start selling. Nothing they sell stops meanwhile,
+  and no publish gate waits on it.
+- **Seller details** changes them (owner and admins, `sell`). With a name,
+  the save also calls `PUT .../selling/contact` as the creator
+  (`saveSellerDetails`, `src/lib/selling/seller-details.ts`): 404 means no
+  seller yet or not asked (it goes with the start instead), 422
+  `SELLER_DETAILS_NEEDED` marks the fields it names, and a failure keeps
+  the draft and says to save again. An empty address isn't sent, as the
+  SDK's own form doesn't send it, so clearing it here leaves Buildbase's.
+- **The order page** reads `sellerAtSale` (`readSoldBy` in
+  `src/lib/selling/order.ts`: the shown name, legal name and address
+  only) and shows "Sold by" with the legal name beside the shown one
+  (`soldByLine`, said as the SDK's `soldByName`) and the address of that
+  day. An earlier order shows the summary's "Sold by" with the shown name
+  alone.
+- **Privacy.** The name and address are personal data shown to buyers on
+  their receipt and order page; the form says so. Nothing logs them: the
+  save logs only Buildbase's status, and the stand-in logs only the
+  workspace.
+
 ## Setup (owner)
 
 The owner adds the events to the existing webhook endpoint in the
