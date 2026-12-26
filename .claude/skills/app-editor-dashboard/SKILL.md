@@ -3000,6 +3000,11 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `refund` resolves; the sheet uses `conflict` only when the re-read fails.
   A platform before the selling release refuses the field (400) and the
   SDK asks again without it, so nothing else is needed for today's server.
+  `useRefundSale().refund` resolves null without asking anything until the
+  SDK has the signed-in user (`sellerKeyOf` needs the user id, even for a
+  workspace): the confirm button waits for `useSaaSAuth().user?.id`. Found
+  by `receipt-and-refund.spec.ts` on CI (26 Dec 2026), where a press in
+  the page's first moment sent nothing.
 - Send the receipt again (#1553): `order-receipt.tsx` under the buyer in
   the order sheet, on `SalesApi.resendReceipt` (not `useResendReceipt`,
   whose `errorCode` can't tell today's live server, a bare 404 with no

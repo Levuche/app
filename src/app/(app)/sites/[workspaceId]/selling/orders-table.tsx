@@ -4,6 +4,7 @@ import {
   type SaleView,
   sellerMayRefund,
   useRefundSale,
+  useSaaSAuth,
   useSalesApi,
 } from '@buildbase/sdk/react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -339,6 +340,9 @@ function OrderDetail({
   const { refund, refunding, error, conflict, reset } =
     useRefundSale(workspaceId);
   const sales = useSalesApi();
+  // The hook refunds nothing, and says nothing, until the SDK knows who is
+  // signed in: a press in the page's first moment would ask for nothing.
+  const ready = Boolean(useSaaSAuth().user?.id);
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [failed, setFailed] = useState(false);
@@ -594,7 +598,7 @@ function OrderDetail({
                 </button>
                 <button
                   type="button"
-                  disabled={refunding || sending}
+                  disabled={refunding || sending || !ready}
                   onClick={() => void send()}
                   className={buttonClasses('danger-fill')}
                   data-order-refund-send
