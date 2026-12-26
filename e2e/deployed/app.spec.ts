@@ -15,6 +15,21 @@ test('@deployed the health check answers', async ({ request }) => {
   expect(await response.json()).toEqual({ status: 'ok' });
 });
 
+// Enable under Notifications (Buildbase's settings window) registers this
+// script. A browser refuses one that is missing, redirects or isn't
+// JavaScript, and then nobody can turn push notifications on.
+test('@deployed the push notification script is served', async ({
+  request,
+}) => {
+  const script = await request.get('/push-sw.js', { maxRedirects: 0 });
+  expect(script.status()).toBe(200);
+  expect(script.headers()['content-type']).toContain('text/javascript');
+  expect(script.headers()['cache-control']).toContain('no-cache');
+  const code = await script.text();
+  expect(code).toContain("addEventListener('push'");
+  expect(code).toContain("addEventListener('notificationclick'");
+});
+
 // Creators' pictures live at the app's address but are answered near the
 // visitor by the pictures Worker (pictures/), which names itself in
 // X-Served-By. Without the name the app took them itself, from beside its

@@ -3532,6 +3532,16 @@ so a raw read (agents' `get_section`) can still show `columns`.
 `choiceControl`'s row of buttons may hold up to six numbers, for the
 counts per screen.
 
+### Push notifications need `/push-sw.js`
+
+Enable under Notifications (Buildbase's settings window) registers
+`/push-sw.js` on the app's own origin; the SDK ships the script but doesn't
+serve it. `src/app/push-sw.js/route.ts` answers it from the SDK's
+`PUSH_SERVICE_WORKER_SCRIPT`: never paste a copy into `public/`, and never
+redirect that address (browsers refuse it). Tests: `e2e/app.spec.ts` (a
+browser registers it) and `e2e/deployed/app.spec.ts` (after each deploy).
+Which events push is set in the Buildbase console, not here.
+
 ### Stripe's estimate and the fee example have defaults in code
 
 Read Stripe's estimate with `stripeEstimateFor(env.STRIPE_FEE_ESTIMATE)`
