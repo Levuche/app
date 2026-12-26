@@ -31,16 +31,15 @@ import { DialogActions, Sheet } from '@/components/sheet';
 import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { givesFiles } from '@/lib/selling/download-files';
-import {
-  readSaleDetail,
-  refundSteps,
-  type SaleDetail,
-} from '@/lib/selling/sales';
+import { mayResendReceipt } from '@/lib/selling/order-receipt';
+import { type RefundRace, refundWhatIsLeft } from '@/lib/selling/refund-race';
+import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
 import { ORDER_HELP } from '@/lib/selling/help-places';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
 import { buyerPaid, orderNumber } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { ResendReceipt } from './order-receipt';
 import { OrderShipping } from './order-shipping';
 
 const WORDS = CREATOR_SELLING_WORDS.ordersTable;
@@ -75,8 +74,9 @@ function addressFor(id: string | null): string {
  *
  * Buyers' names and emails are only for the owner and admins (`seeSales`,
  * checked by the screen); Buildbase checks `workspace:selling:view` on the
- * read and `workspace:selling:manage` on a refund. `canRefund` (`sell`)
- * only hides what they couldn't do anyway. `messages` are fans' messages
+ * read and `workspace:selling:manage` on a refund and on Send the receipt
+ * again (#1553). `canRefund` (`sell`) only hides what they couldn't do
+ * anyway. `messages` are fans' messages
  * with tips (#361), by order id, for paid orders only; the sheet shows one
  * only while its order is still paid.
  */
@@ -336,18 +336,24 @@ function OrderDetail({
   onChanged: (sale: SaleView) => void;
 }) {
   const toast = useToast();
-  const { refund, refunding, error } = useRefundSale(workspaceId);
+  const { refund, refunding, error, conflict, reset } =
+    useRefundSale(workspaceId);
   const sales = useSalesApi();
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [failed, setFailed] = useState(false);
+  // Somebody else refunded while the sheet was open (#1553).
+  const [raced, setRaced] = useState<RefundRace | null>(null);
   // The whole press, which may be several refunds in a row.
   const [sending, setSending] = useState(false);
   const cur = detail.currency;
   const left = money(detail.refundable, cur);
+  // The hook's own word on a race, should the order not read again.
+  const race = raced ?? conflict ?? null;
 
   const send = async () => {
     setFailed(false);
+    setRaced(null);
     setSending(true);
     try {
       await sendAll();
@@ -356,30 +362,26 @@ function OrderDetail({
     }
   };
   const sendAll = async () => {
-    const why = reason.trim() ? { reason: reason.trim().slice(0, 500) } : {};
-    // An order paid in parts (#395) goes back one payment at a time:
-    // Buildbase refuses a refund there that names no payment. The list
-    // leaves payments out, so the order is read on its own first, as it
-    // stands now.
-    let steps = refundSteps(detail);
-    if (detail.inParts) {
-      const now = await sales
-        .get(workspaceId, detail.id)
-        .then(readSaleDetail)
-        .catch(() => null);
-      steps = now ? refundSteps(now) : [];
+    // Every refund says what this sheet showed as refunded, so of two
+    // people refunding at once only one sends money back. An order paid
+    // in parts (#395) goes back one payment at a time, read on its own
+    // first, since the list leaves payments out (refund-race.ts).
+    const run = await refundWhatIsLeft<SaleView>({
+      shown: detail,
+      reason: reason.trim().slice(0, 500) || undefined,
+      refund: (ask) => refund(detail.id, ask),
+      read: () => sales.get(workspaceId, detail.id).catch(() => null),
+    });
+    // Some of it may have gone back before a payment was refused, or
+    // somebody else refunded it: the sheet then shows the order as it
+    // stands now, and what is still left to refund.
+    if (run.last) onRefunded(run.last);
+    if (run.raced) {
+      setRaced(run.raced);
+      setAsking(false);
+      return;
     }
-    let next: SaleView | null = null;
-    for (const step of steps) {
-      const answer = await refund(detail.id, { ...step, ...why });
-      if (!answer) break;
-      next = answer;
-    }
-    // Some of it may have gone back before a payment was refused: the
-    // sheet then shows what did, and what is still left to refund.
-    if (next) onRefunded(next);
-    const remains = next ? readSaleDetail(next)?.refundable : detail.refundable;
-    if (!next || remains) {
+    if (!run.done) {
       setFailed(true);
       return;
     }
@@ -514,10 +516,23 @@ function OrderDetail({
               <LocalTime iso={detail.at} />
             </dd>
           </dl>
+          {mayResendReceipt(detail, canRefund) ? (
+            <ResendReceipt workspaceId={workspaceId} orderId={detail.id} />
+          ) : null}
         </section>
 
         <section className={section} data-order-refund>
           <h3 className={head}>{WORDS.sheet.refund}</h3>
+          {race ? (
+            <p role="alert" className="m-0" data-order-refund-raced>
+              {race.left > 0
+                ? WORDS.sheet.raced(
+                    money(race.refunded, cur),
+                    money(race.left, cur)
+                  )
+                : WORDS.sheet.racedAll(money(race.refunded, cur))}
+            </p>
+          ) : null}
           {detail.refundable <= 0 ? (
             <p className={hint}>{WORDS.sheet.nothingLeft}</p>
           ) : !sellerMayRefund({ shape: detail.shape } as Pick<
@@ -530,7 +545,12 @@ function OrderDetail({
           ) : !asking ? (
             <button
               type="button"
-              onClick={() => setAsking(true)}
+              onClick={() => {
+                setRaced(null);
+                setFailed(false);
+                reset();
+                setAsking(true);
+              }}
               className={buttonClasses('outline', 'self-start')}
               data-order-refund-start
             >
@@ -555,7 +575,7 @@ function OrderDetail({
                   className="border-lv-line bg-lv-surface rounded-app-md border px-3 py-2"
                 />
               </label>
-              {failed ? (
+              {failed && !race ? (
                 <p role="alert" className="m-0">
                   {WORDS.sheet.cantRefund}{' '}
                   {/* Always a next step (#1040): the reason when there is

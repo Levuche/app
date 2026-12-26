@@ -2988,6 +2988,31 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   delivered order with both parts paid couldn't be refunded from Orders.
   e2e: `services.spec.ts` presses it; the stand-in answers a refund as
   Buildbase does, `{ order, refund }`.
+- Two people refunding one order (#1553): every refund sends
+  `seenRefunded`, what the sheet showed as refunded (each step of an order
+  in parts sends what the step before left). `refundWhatIsLeft`
+  (`src/lib/selling/refund-race.ts`) runs the press on the hook's `refund`
+  and `useSalesApi().get`: after any refusal it reads the order again, and
+  a total that moved is a race (`raced`): nothing more is asked, the sheet
+  shows the order as read and says who was faster (`sheet.raced`,
+  `data-order-refund-raced`). Read the race from that re-read, not from
+  `useRefundSale().conflict` alone: the hook's state isn't there yet when
+  `refund` resolves; the sheet uses `conflict` only when the re-read fails.
+  A platform before the selling release refuses the field (400) and the
+  SDK asks again without it, so nothing else is needed for today's server.
+- Send the receipt again (#1553): `order-receipt.tsx` under the buyer in
+  the order sheet, on `SalesApi.resendReceipt` (not `useResendReceipt`,
+  whose `errorCode` can't tell today's live server, a bare 404 with no
+  code, from Buildbase being down). `receiptRefusal` and
+  `receiptRefusalWords` (`src/lib/selling/order-receipt.ts`) say each
+  refusal: `RECEIPT_LIMITED` with `retryAfterSeconds` up to 60 is the
+  minute's, over 60 the day's three; `ORDER_NOT_FOUND`, a 409 (no order
+  page), 403, a bare 404 (no route yet: the button goes) and anything else
+  (try again). Shown by `mayResendReceipt`: `sell`, an order still paid,
+  with an email. From the browser as the person, so Buildbase checks
+  `workspace:selling:manage`. e2e: `receipt-and-refund.spec.ts`; the
+  stand-in has the route, its limits, the 409 race and
+  `/e2e/old-platform`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`

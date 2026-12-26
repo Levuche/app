@@ -102,7 +102,7 @@ you aren't sure.
   refunded, or they've used up their downloads. If neither is true, ask them
   to open the link in their receipt again.
 - **A buyer lost the email.** Find their order by email under **Orders**, and
-  check that the address is spelled right. If it isn't, send them the file
-  yourself.
+  check that the address is spelled right. If it is, choose **Send the
+  receipt again**. If it isn't, send them the file yourself.
 - **Someone can't buy.** Buyers in some countries can't buy yet. See
   [Taxes when you sell](selling-tax.md) for which ones.
