@@ -373,6 +373,12 @@ test.describe('layout', () => {
       ],
       { within: 'main' }
     );
+    // What the link itself says now, with Bring it back.
+    await page.goto(`${APP}/showcase/${token}`);
+    await expect(
+      page.getByRole('button', { name: 'Bring it back' })
+    ).toBeVisible();
+    await checkAll(page, testInfo, [`${APP}/showcase/${token}`]);
     // The question itself, on another link.
     const next = await sharedShowcase(page);
     await checkAll(page, testInfo, [`${APP}/showcase/${next.token}?remove=1`]);

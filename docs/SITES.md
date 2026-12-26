@@ -1627,15 +1627,35 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   Ended, Paused, Removed) and 20 per page. It's built on the
   app's shared table (`src/components/data-table`).
 - **Removing (#569).** **Remove this page** is a link to
-  `/showcase/<token>?remove=1`, which asks "Remove this page for good? The
-  creator won't be shown it again." (owner, 9 Dec 2026); only **Yes, remove
+  `/showcase/<token>?remove=1`, which asks "Remove this page?" (owner, 9 Dec 2026)
+  and says the same link can bring it back; only **Yes, remove
   it** posts to `/api/showcase/remove` with `confirm=yes`, and a post
   without it is sent back to the question. Anyone with a working link may
   remove it, since the person it was made for must be able to say no. The
   page comes down at once (`showcase_removed_at`), its links end, and that
   account can't be made a showcase again while the takedown stands. The
-  visitor sees `/showcase/removed`; an ended link that's used to claim
-  sees `/showcase/gone`.
+  visitor lands back on the link, which says the page was removed (below); a
+  team member lands on `/showcase/removed`, with Undo; an ended link that's
+  used to claim sees `/showcase/gone`.
+- **The link it was removed from (26 Dec 2026, migration
+  `0103_showcase_removed_link`).** It used to answer "Page not found". It
+  now says "This page was removed", the account it was made for, its
+  levuche.page address and the day it was removed, never the page's photo,
+  words or pictures, with **Bring it back** (`[data-removed-showcase]`,
+  `RemovedAtLink` in `src/app/showcase/showcase-view.tsx`). That posts to
+  `/api/showcase/bring-back` (`bringBackFromLink`): the page is a showcase
+  again, not permanent, on that same link, with no end. Anyone holding the
+  link may, at any time and with no other proof, as for removing it; the
+  page is still only a preview and can be removed again there. Refused for a
+  signed-in team member when the team didn't remove it (that's Override),
+  and for a lead marked Do not contact; the screen says so in place of the
+  button. The takedown keeps the link code's SHA-256
+  (`showcase_takedowns.link_hash`), never the code. Any other link (never
+  made, turned off, replaced, or whose page is claimed, paused, deleted or
+  back) is still "Page not found", and so is one whose page was removed
+  before 0103. The page's draft is kept while it's removed, with no end, so
+  the screen says so and links to the privacy policy for having it deleted;
+  that is done by hand.
 - **Who removed it, Undo and restore (owner, 9 Dec 2026, migration
   `0038_showcase_takedowns`).** Each removal is a `showcase_takedowns` row:
   whether a signed-in team member (`isStaff`) pressed it, their user id if

@@ -22,6 +22,8 @@ import {
   showcaseList,
 } from './showcase-store.ts';
 import {
+  bringBackFromLink,
+  removedShowcaseAtLink,
   restoreShowcase,
   takedownLog,
   undoable,
@@ -363,4 +365,162 @@ test('a paused page isn’t brought back, and a permanent one can’t be removed
     null
   );
   assert.equal(await takedownOf(kept.site.id), null);
+});
+
+test('the link a page was removed from says whose it was, and brings it back on that same link', async () => {
+  const one = await showcase('back.creator');
+  assert.equal(await removedShowcaseAtLink(db, one.link.token, visitor), null);
+  await removeShowcase(db, one.link.token, visitor, minutes(1));
+  assert.equal(await showcaseByToken(db, one.link.token, minutes(2)), null);
+  assert.deepEqual(await removedShowcaseAtLink(db, one.link.token, visitor), {
+    handle: 'back-creator',
+    account: one.account,
+    removedAt: minutes(1).toISOString(),
+    bringBack: 'yes',
+  });
+
+  // Months later, by someone signed out: the same link opens the same page.
+  assert.equal(
+    await bringBackFromLink(db, one.link.token, visitor, days(90)),
+    'back'
+  );
+  const back = await showcaseByToken(db, one.link.token, days(91));
+  assert.equal(back?.siteId, one.site.id);
+  assert.equal(back?.permanent, false);
+  assert.equal(await removedShowcaseAtLink(db, one.link.token, visitor), null);
+  // The team's copy of the link is that one too.
+  const row = (await showcaseList(db, days(91))).find(
+    ({ siteId }) => siteId === one.site.id
+  );
+  assert.equal(row?.link?.token, one.link.token);
+  assert.equal(row?.removedAt, null);
+  const last = (await logFor(one.site.id)).at(-1);
+  assert.equal(last?.action, 'restore');
+  assert.equal(last?.byTeam, false);
+  assert.equal(last?.userId, null);
+  assert.equal(last?.reason, 'Brought back from its share link');
+
+  // Pressed twice: the second changes nothing.
+  assert.equal(
+    await bringBackFromLink(db, one.link.token, visitor, days(91)),
+    'gone'
+  );
+  // It can be removed again there, and brought back again.
+  assert.ok(await removeShowcase(db, one.link.token, visitor, days(92)));
+  assert.equal(
+    await bringBackFromLink(db, one.link.token, signedInCreator, days(93)),
+    'back'
+  );
+  assert.equal((await logFor(one.site.id)).at(-1)?.userId, 'creator9');
+});
+
+test('two presses of Bring it back at once bring it back once', async () => {
+  const one = await showcase('back.twice');
+  await removeShowcase(db, one.link.token, visitor, minutes(1));
+  const both = await Promise.all([
+    bringBackFromLink(db, one.link.token, visitor, minutes(2)),
+    bringBackFromLink(db, one.link.token, visitor, minutes(3)),
+  ]);
+  assert.deepEqual([...both].sort(), ['back', 'gone']);
+  assert.equal(
+    (await logFor(one.site.id)).filter(({ action }) => action === 'restore')
+      .length,
+    1
+  );
+});
+
+test('the team can’t use the link to bring back a removal it didn’t make', async () => {
+  const theirs = await showcase('back.theirs');
+  await removeShowcase(db, theirs.link.token, visitor, minutes(1));
+  assert.equal(
+    (await removedShowcaseAtLink(db, theirs.link.token, team))?.bringBack,
+    'not-team'
+  );
+  assert.equal(
+    await bringBackFromLink(db, theirs.link.token, team, minutes(2)),
+    'not-team'
+  );
+  assert.equal(await showcaseByToken(db, theirs.link.token, minutes(3)), null);
+
+  // One the team removed, as a creator asked in a message: the creator's
+  // link brings it back, and so does a team member's press.
+  for (const [handle, by] of [
+    ['back.asked', visitor],
+    ['back.slip', team],
+  ] as const) {
+    const ours = await showcase(handle);
+    await removeShowcase(db, ours.link.token, team, minutes(1));
+    assert.equal(
+      await bringBackFromLink(db, ours.link.token, by, minutes(2)),
+      'back'
+    );
+    assert.equal((await logFor(ours.site.id)).at(-1)?.byTeam, by.team);
+  }
+});
+
+test('nobody brings back the page of a lead marked Do not contact', async () => {
+  const one = await showcase('back.dnc');
+  await removeShowcase(db, one.link.token, visitor, minutes(1));
+  await db
+    .prepare(
+      `INSERT INTO leads (id, display_name, status, status_reason, site_id,
+       created_by, created_via) VALUES ('lead-back-dnc', 'Back',
+       'do_not_contact', 'Asked us not to write', ?1, 'staff1', 'person')`
+    )
+    .bind(one.site.id)
+    .run();
+  assert.equal(
+    (await removedShowcaseAtLink(db, one.link.token, visitor))?.bringBack,
+    'do-not-contact'
+  );
+  assert.equal(
+    await bringBackFromLink(db, one.link.token, visitor, minutes(2)),
+    'do-not-contact'
+  );
+});
+
+test('a link that isn’t the one it was removed from says nothing', async () => {
+  // Never made, or not a link at all.
+  for (const token of ['k7p2qx9m4tab', 'a'.repeat(64), 'removed', ''])
+    assert.equal(await removedShowcaseAtLink(db, token, visitor), null);
+
+  // Replaced by a newer one before the removal.
+  const one = await showcase('quiet.replaced');
+  const newer = await shareShowcase(db, one.site.id, 'staff1', minutes(1));
+  assert.ok(newer);
+  await removeShowcase(db, newer.token, visitor, minutes(2));
+  assert.equal(await removedShowcaseAtLink(db, one.link.token, visitor), null);
+  assert.equal(
+    await bringBackFromLink(db, one.link.token, visitor, minutes(3)),
+    'gone'
+  );
+
+  // Restored by the team on a new link: the old one stays quiet.
+  const two = await showcase('quiet.restored');
+  await removeShowcase(db, two.link.token, team, minutes(1));
+  await restoreShowcase(db, {
+    siteId: two.site.id,
+    by: 'staff1',
+    reason: 'By mistake',
+    now: minutes(2),
+  });
+  assert.equal(await removedShowcaseAtLink(db, two.link.token, visitor), null);
+
+  // Paused or deleted since.
+  for (const status of ['paused', 'deleted']) {
+    const gone = await showcase(`quiet.${status}`);
+    await removeShowcase(db, gone.link.token, visitor, minutes(1));
+    await db
+      .prepare('UPDATE sites SET status = ?2 WHERE id = ?1')
+      .bind(gone.site.id, status)
+      .run();
+    assert.equal(
+      await removedShowcaseAtLink(db, gone.link.token, visitor),
+      null
+    );
+    assert.equal(
+      await bringBackFromLink(db, gone.link.token, visitor, minutes(2)),
+      'gone'
+    );
+  }
 });

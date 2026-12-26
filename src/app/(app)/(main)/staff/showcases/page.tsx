@@ -615,7 +615,9 @@ function TakedownLog({
                   <LocalTime iso={row.at} />
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
-                  {ACTION_NAMES[row.action]}
+                  {row.action === 'restore' && !row.byTeam
+                    ? 'Brought back from its link'
+                    : ACTION_NAMES[row.action]}
                 </TableCell>
                 <TableCell className="break-all">
                   {row.handle ? siteAddress(row.handle) : row.siteId}
