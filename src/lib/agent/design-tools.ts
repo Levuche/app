@@ -356,7 +356,7 @@ const CHOICES = {
     {
       layout: 'beside',
       shows:
-        'On a tablet or computer the profile stays in a column on the left, beside the other sections. One column on a phone.',
+        'On a tablet or computer the profile stays in a column on the left, beside the other sections. One centred column when there are only one or two links beside it and no saved arrangement. One column on a phone.',
     },
     {
       layout: 'column',

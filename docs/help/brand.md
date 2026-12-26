@@ -291,6 +291,12 @@ A page can hold 10,000 characters of custom style, a section 2,000.
 Choose **Profile beside the rest** or **One column**. On phones,
 everything is one column unless you arrange it.
 
+With **Profile beside the rest**, a page that has only your profile and one
+or two links, such as **Social icons** and a button, shows as one column in
+the middle on every screen. Add a third link or any other section, and your
+profile moves beside the rest. If you arranged the page yourself, it stays
+the way you left it.
+
 In **Design**, everything about where things sit is
 together in the **Layout** group, in this order: the layout, **Rows of the
 page**, **Arrange sections**, then **Size and spacing**. **Arrange
