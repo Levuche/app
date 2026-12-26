@@ -637,6 +637,12 @@ in the page's look, from its live version).
   refunded and disputed orders only, with each buyer's name and email.
   The stand-in (`e2e/stand-in-selling.mjs`) answers it from its orders, with
   `appFee` and `sellerAmount` from the made-up fee rule.
+  In an order's sheet, a refund goes through `refundInTurn` (`sales.ts`) and
+  always says what the sheet showed as refunded (`seenRefunded`), so
+  Buildbase refuses it when someone refunded the order meanwhile and the
+  sheet reads the order again; keep what a retry asks identical, or it
+  goes out under a new key. **Send the receipt again** is `useResendReceipt`.
+  `e2e/order-sheet.spec.ts` walks both.
 - `/order/file?order=&token=&grant=&file=` asks Buildbase for a five-minute
   link (storefront.orders.downloads.create) for a file the order offers now
   and 303s to it, only when it is on Buildbase's own origin under

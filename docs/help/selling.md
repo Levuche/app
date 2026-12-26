@@ -163,6 +163,10 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+If a buyer lost their receipt, open the order and choose **Send the
+receipt again**. It goes to the email they bought with, up to three times
+a day.
+
 ### If a buyer disputes a payment
 
 A buyer can ask their bank to take a payment back. That's a dispute. The
