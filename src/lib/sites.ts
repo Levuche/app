@@ -9,7 +9,6 @@ import {
   type IWorkspace,
   WorkspaceApi,
 } from '@buildbase/sdk';
-import type { D1Database } from '@cloudflare/workers-types';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -20,7 +19,8 @@ import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { emailFirst, isGuest } from '@/lib/guest';
 import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
-import { purgeDeletedSites } from '@/lib/delete-site';
+import type { SellingEnv } from '@/lib/selling/db';
+import { purgeDeletedSites, removePurgedWorkspace } from '@/lib/delete-site';
 import { keepGuestPages } from '@/lib/guest-cleanup';
 import {
   type Action,
@@ -47,10 +47,15 @@ export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '@/lib/permissions';
 export type CreatorSite = Site &
   Pick<IWorkspace, 'name' | 'image'> & { workspaceId: string };
 
+/** What `sellingDb` asks for the selling tables; `database()` for the rest. */
+export async function databases() {
+  const { env } = await getCloudflareContext({ async: true });
+  return env as unknown as SellingEnv;
+}
+
 /** The app's D1 database (the DB binding in wrangler.jsonc). */
 export async function database() {
-  const { env } = await getCloudflareContext({ async: true });
-  return (env as unknown as { DB: D1Database }).DB;
+  return (await databases()).DB;
 }
 
 /**
@@ -170,10 +175,9 @@ export const listSites = cache(async () => {
           canSell: allowed(me, 'sell'),
         };
       }
-      if (await siteStore(db, { workspaceId: workspace._id }).purged())
-        await bbWrites.workspace.delete(workspace._id).catch(() => {
-          // Not an admin, or Buildbase is busy: the next admin visit tries again.
-        });
+      await removePurgedWorkspace(db, workspace._id, (id) =>
+        bbWrites.workspace.delete(id)
+      );
       return undefined;
     })
   );
@@ -188,9 +192,9 @@ export const listSites = cache(async () => {
  */
 export async function purgeOldSites() {
   try {
-    const db = await database();
-    await purgeDeletedSites(db, await fileBucket());
-    await agentRequests(db).purge();
+    const env = await databases();
+    await purgeDeletedSites(env, await fileBucket());
+    await agentRequests(env.DB).purge();
   } catch (error) {
     console.error(
       JSON.stringify({

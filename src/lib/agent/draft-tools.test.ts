@@ -39,6 +39,10 @@ const { LINK_BLOCKS } = await import('../blocks.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
 
+// Every key set, so every section is offered; a test below takes one away.
+process.env.TWITCH_CLIENT_ID = 'made-up-id';
+process.env.TWITCH_CLIENT_SECRET = 'made-up-secret';
+
 const dir = mkdtempSync(join(tmpdir(), 'levuche-draft-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 let db: D1Database;
@@ -153,6 +157,25 @@ const homeIds = async () => {
   const [home] = await store.pages(site.id);
   return (await store.blocks(home.id)).map((b) => b.id);
 };
+
+test('a section Levuche has no key for isn’t offered to an agent (#253)', async () => {
+  delete process.env.TWITCH_CLIENT_SECRET;
+  try {
+    for (const tool of [listSections, getSectionCatalog]) {
+      const { sections } = await call<{ sections: { type: string }[] }>(
+        tool,
+        {}
+      );
+      assert.equal(sections.length, OFFERED_BLOCKS.length - 1);
+      assert.ok(!sections.some((one) => one.type === 'live-status'));
+    }
+    await assert.rejects(call(getSectionSchema, { type: 'live-status' }), {
+      message: /doesn’t offer that section/,
+    });
+  } finally {
+    process.env.TWITCH_CLIENT_SECRET = 'made-up-secret';
+  }
+});
 
 test('list_sections offers every section the editor saves, by name', async () => {
   const { sections } = await call<{
@@ -1380,6 +1403,34 @@ test('publish_site hands publishing to the creator and changes nothing', async (
   assert.deepEqual(publishSite.requiredScopes, ['sites:edit']);
   await fails(publishSite, { site_id: VIEWING }, 'forbidden');
   await fails(publishSite, { site_id: OTHERS }, 'not_found');
+});
+
+test('publish_site says which page a fix is on when the site has several (#1500)', async () => {
+  const { publishSite } = await import('./publish-tool.ts');
+  const { pageStore } = await import('../page-store.ts');
+  const site = await siteStore(db, { workspaceId: MINE }).current();
+  assert.ok(site);
+  type Fixes = { needs_fixing: { label: string; page?: string }[] };
+  const one = await call<Fixes>(publishSite, { site_id: MINE });
+  assert.ok(one.needs_fixing.every((fix) => fix.page === undefined));
+
+  const pages = pageStore(db, { workspaceId: MINE });
+  const shop = await pages.add(site.id, { title: 'Shop', path: 'shop-1500' }, [
+    { type: 'link-list', props: { links: [] } },
+  ]);
+  assert.ok(shop && typeof shop === 'object');
+  try {
+    const several = await call<Fixes>(publishSite, { site_id: MINE });
+    assert.deepEqual(
+      several.needs_fixing
+        .filter((fix) => fix.page === 'Shop')
+        .map((fix) => fix.label),
+      ['Links']
+    );
+    assert.ok(several.needs_fixing.every((fix) => fix.page));
+  } finally {
+    assert.ok(await pages.setRemoved(shop.id, true));
+  }
 });
 
 /** Runs `body` with this deploy built for selling and MINE in the pilot. */

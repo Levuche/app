@@ -71,6 +71,26 @@ test('the app can be added to a phone’s home screen (#695)', async ({
   }
 });
 
+test('a browser takes the push notification script, for the whole app', async ({
+  page,
+}) => {
+  // A preview is behind team sign-in, which a browser's own request for the
+  // script can't pass; e2e/deployed/app.spec.ts reads the script there.
+  test.skip(Boolean(process.env.E2E_BASE_URL), 'Needs the local app.');
+  await page.goto('/');
+  // As Buildbase's Enable button does, short of asking for permission.
+  const worker = await page.evaluate(async () => {
+    const { scope } = await navigator.serviceWorker.register('/push-sw.js');
+    const ready = await navigator.serviceWorker.ready;
+    return { scope, script: ready.active?.scriptURL };
+  });
+  const { origin } = new URL(page.url());
+  expect(worker).toEqual({
+    scope: `${origin}/`,
+    script: `${origin}/push-sw.js`,
+  });
+});
+
 test('an unknown page shows the 404 page', async ({ page }) => {
   const response = await page.goto('/no-such-page');
   expect(response?.status()).toBe(404);

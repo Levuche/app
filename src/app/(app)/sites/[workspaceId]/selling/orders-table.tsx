@@ -447,18 +447,19 @@ function OrderDetail({
           <dl className={sums}>
             <dt>{WORDS.sheet.total}</dt>
             <dd className={sum}>{buyerPaid(detail, ORDER_WORDS)}</dd>
-            <dt>{WORDS.sheet.fee}</dt>
-            <dd className={sum}>{money(detail.appFee, cur)}</dd>
-            <dt className="font-semibold">{WORDS.sheet.yours}</dt>
-            <dd className={`${sum} font-semibold`}>
-              {money(detail.sellerAmount, cur)}
-            </dd>
+            {/* Before the fee and the seller's part, which are what's left. */}
             {detail.refunded ? (
               <>
                 <dt>{WORDS.sheet.refunded}</dt>
                 <dd className={sum}>{money(detail.refunded, cur)}</dd>
               </>
             ) : null}
+            <dt>{WORDS.sheet.fee}</dt>
+            <dd className={sum}>{money(detail.appFee, cur)}</dd>
+            <dt className="font-semibold">{WORDS.sheet.yours}</dt>
+            <dd className={`${sum} font-semibold`}>
+              {money(detail.sellerAmount, cur)}
+            </dd>
           </dl>
           {detail.refunds.length ? (
             <>

@@ -128,15 +128,21 @@ function DownloadRow({
   );
 }
 
-/** The product's files, or the way to give it some. */
+/**
+ * The product's files, or the way to give it some. `onAdded` hears the
+ * series the moment Buildbase has it, for a form open beside this one that
+ * read the product before and saves it whole (#1597).
+ */
 export function DownloadFilesOf({
   workspaceId,
   product,
   canManage,
+  onAdded,
 }: {
   workspaceId: string;
   product: DownloadProduct;
   canManage: boolean;
+  onAdded?: (series: string) => void;
 }) {
   const { item, loading, error, refetch } = useSellerItem(
     workspaceId,
@@ -173,8 +179,10 @@ export function DownloadFilesOf({
       withFiles(itemDraftOf(item), named, item.title ?? product.title),
       item._id
     );
-    if (saved) await refetch();
-    else setFailed(true);
+    if (saved) {
+      onAdded?.(filesSeriesOf(saved) ?? named);
+      await refetch();
+    } else setFailed(true);
   };
   return (
     <div data-download-no-files className="flex flex-col gap-2">

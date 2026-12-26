@@ -52,6 +52,7 @@ import {
   formWebhookChanged,
   WEBHOOK_NOT_ALLOWED,
 } from '../forms.ts';
+import { withoutKey } from '../section-keys.ts';
 import { SELLING_CHOICES } from '../section-menu.ts';
 import { ownFontNames, readDesign } from '../design.ts';
 import { ownFontProblems, withOwnFontsNamed } from '../own-font-refs.ts';
@@ -108,8 +109,18 @@ type Site = Awaited<ReturnType<typeof openSite>>;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The sections offered here: those Levuche has the keys for. */
+const offeredNow = () => {
+  const without = withoutKey(process.env);
+  return OFFERED_BLOCKS.filter((type) => !without.includes(type));
+};
+
 function sectionType(type: unknown) {
-  if (typeof type !== 'string' || !isEditorBlock(type))
+  if (
+    typeof type !== 'string' ||
+    !isEditorBlock(type) ||
+    withoutKey(process.env).includes(type)
+  )
     throw new McpToolError(
       'Levuche doesn’t offer that section. Call list_sections for the ones it does.',
       { code: 'invalid_arguments' }
@@ -724,7 +735,7 @@ export const listSections = defineMcpTool<never, AgentContext>({
   async execute(input, ctx) {
     const { site_id } = inputOf(input, ['site_id']);
     return {
-      sections: OFFERED_BLOCKS.map(sectionSummary),
+      sections: offeredNow().map(sectionSummary),
       ...(await sellingSections(ctx, site_id)),
     };
   },
@@ -803,7 +814,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   async execute(input, ctx) {
     const { site_id } = inputOf(input, ['site_id']);
     return {
-      sections: OFFERED_BLOCKS.map((type) => ({
+      sections: offeredNow().map((type) => ({
         ...sectionSummary(type),
         settings: settingsInBrief(type),
         ...sectionHelp(type),

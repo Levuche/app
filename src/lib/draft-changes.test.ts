@@ -495,3 +495,100 @@ test('any mix of changes: discarding some leaves exactly the rest', () => {
     assert.equal(order(withoutChanges(draft, live(), all)), 'a b c');
   }
 });
+
+/** Four pages, with a section on each. */
+const many = (): SiteSnapshot => {
+  const from = live();
+  return {
+    ...from,
+    pages: [
+      from.pages[0],
+      ...['shop', 'about', 'news'].map((id) => ({
+        ...from.pages[0],
+        id,
+        path: id,
+        title: id,
+        hidden: id === 'about',
+        blocks: [{ id: `${id}-1`, type: 'text', props: { text: id } }],
+      })),
+    ],
+  };
+};
+
+/** `draft` with `id` as Home, as pageStore.makeHome leaves it. */
+const withHome = (draft: SiteSnapshot, id: string): SiteSnapshot => {
+  const next = draft.pages.find((page) => page.id === id)!;
+  const rest = draft.pages.filter((page) => page.id !== id);
+  return {
+    ...draft,
+    pages: [
+      { ...next, path: '', hidden: false },
+      ...rest.map((page) =>
+        page.path === '' ? { ...page, path: 'page-home' } : page
+      ),
+    ],
+  };
+};
+
+const addresses = (snapshot: SiteSnapshot) =>
+  snapshot.pages.map((page) => `${page.id}=/${page.path}`).join(' ');
+
+test('another Home is one change, and goes back as one (#22)', () => {
+  const draft = withHome(many(), 'about');
+  const changes = draftChanges(draft, many());
+  assert.deepEqual(kinds(draft, many()), ['home home']);
+  assert.equal(changesInWords(changes), 'which page is Home');
+  assert.deepEqual(
+    changedParts(changes).map((part) => part.what),
+    ['pages', 'page:about', 'page:home']
+  );
+  assert.deepEqual(withoutChanges(draft, many(), ['home']), many());
+  // What else changed stays: a name, and a page added.
+  draft.pages[0].title = 'Me';
+  draft.pages.push({ ...many().pages[1], id: 'new', path: 'new' });
+  assert.deepEqual(kinds(draft, many()), [
+    'page page:about',
+    'page-added page:new',
+    'home home',
+  ]);
+  const back = withoutChanges(draft, many(), ['home']);
+  assert.equal(
+    addresses(back),
+    'home=/ shop=/shop about=/about news=/news new=/new'
+  );
+  assert.deepEqual(kinds(back, many()), [
+    'page page:about',
+    'page-added page:new',
+  ]);
+  // Only the name goes back: about stays Home.
+  assert.deepEqual(
+    kinds(withoutChanges(draft, many(), ['page:about']), many()),
+    ['page-added page:new', 'home home']
+  );
+});
+
+test('a site is never left without a Home, or with two (#22)', () => {
+  // A new page is Home, and the old Home is taken off.
+  const from = many();
+  const start = many();
+  start.pages.push({ ...start.pages[1], id: 'new', path: 'new', title: 'New' });
+  const draft = withHome(start, 'new');
+  draft.pages = draft.pages.filter((page) => page.id !== 'home');
+  const keys = keysOf(draft, from);
+  assert.deepEqual([...keys].sort(), ['home', 'page:home', 'page:new']);
+  for (let mix = 0; mix < 2 ** keys.length; mix++) {
+    const picked = keys.filter((_, at) => mix & (2 ** at));
+    const back = withoutChanges(draft, from, picked);
+    const homes = back.pages.filter((page) => page.path === '');
+    assert.equal(homes.length, 1, picked.join());
+    assert.equal(back.pages[0], homes[0], picked.join());
+    const all = back.pages.map((page) => page.path);
+    assert.equal(new Set(all).size, all.length, picked.join());
+    for (const path of all.slice(1)) assert.match(path, /^[a-z0-9-]+$/);
+  }
+  assert.deepEqual(withoutChanges(draft, from, keys), from);
+  assert.equal(
+    addresses(withoutChanges(draft, from, ['home'])),
+    'home=/ new=/new shop=/shop about=/about news=/news'
+  );
+});

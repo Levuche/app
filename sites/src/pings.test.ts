@@ -83,6 +83,20 @@ test('the column and beside frames give the same keys for the same blocks', () =
   assert.deepEqual(a.links, b.links);
 });
 
+test('the buyers’ account keeps its key when it stands at another address', () => {
+  const own = 'https://www.maya.example';
+  const at = (base: string) =>
+    addPings(
+      `<div data-page-footer=""><footer><a href="${BASE}/account">Your purchases</a><a href="https://shop.example/returns">Returns</a></footer></div>`,
+      { version: 3, base, buyers: BASE, blockTypes: types }
+    ).links;
+  assert.deepEqual(Object.keys(at(BASE)), [
+    'footer.policy.account',
+    'footer.link.0',
+  ]);
+  assert.deepEqual(at(own), at(BASE));
+});
+
 test('with pings off the page is left alone, and the table is the same', () => {
   const on = addPings(column, { version: 3, base: BASE, blockTypes: types });
   const off = addPings(column, {

@@ -27,7 +27,8 @@ import { serviceOrderStore } from '@/lib/selling/service-orders';
 import { REQUEST_GROUPS } from '@/lib/selling/service-progress';
 import { requestTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
-import { database, getSite } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases, getSite } from '@/lib/sites';
 import { readTableQuery } from '@/lib/table';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
 
@@ -60,7 +61,7 @@ export default async function SellingRequests({ params, searchParams }: Props) {
   const query = readTableQuery(await searchParams);
   const kept = new Map(
     (
-      await serviceOrderStore(await database()).list(
+      await serviceOrderStore(sellingDb(await databases())).list(
         access.site.id,
         ORDERS_READ_MAX
       )

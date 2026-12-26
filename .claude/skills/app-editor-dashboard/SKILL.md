@@ -363,6 +363,20 @@ text-small font-bold`; live `bg-lv-success-soft text-lv-success`, draft
   light and dark, and drop a rule Buildbase has fixed. The stand-in
   Buildbase answers few of those tabs ("Not in the test server"), so
   look on the dev app signed in, where the data is real.
+- **"Powered by BuildBase" is Buildbase's, not ours** (SDK 1.24.0, 25 Dec
+  2026): a small link at the foot of the Account dialog's menu (the menu
+  page on a phone) and under the plans in the plan picker. Buildbase shows
+  it unless **Hide BuildBase badge** is on in its console (Users >
+  Branding > Advanced) and the plan grants white-label; one switch covers
+  it and the sign-in page's badge, and it is off for Levuche in both
+  environments. No prop, `ui` key, message or rule in `globals.css` hides
+  it: the SDK puts it back, or pins a copy over the dialog's corner, so
+  don't try. It takes the `.saas-os-ui` theme's `--muted`, `--border`
+  and `--foreground`. Its link names the host, the open screen and the
+  organization (with the environment's key after it, off production) in
+  UTM fields. It is drawn in a closed shadow root, where
+  locators can't look: `e2e/sdk-theme.spec.ts` reads the plain link the
+  SDK keeps under it, its size, and the browser's accessibility tree.
 
 ## The Team places (staff only, in the app shell)
 
@@ -1744,8 +1758,8 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     gallery, Video tile and Audio player draw their Copy and play buttons
     `hidden` until a script runs, with the browser's own player in their
     place, so `noScriptProblems` (src/test/no-script.ts) skips an element
-    with `hidden`. Gates fixtures use `contribution-graph` as the still-paid section, and e2e
-    uses Reviews (`review-summary`).
+    with `hidden`. Gates fixtures and e2e use Reviews (`review-summary`) as the still-paid
+    section.
     Media kit with nothing set draws nothing, so the no-script test lets
     it draw nothing for its least settings (`EMPTY_DRAWS_NOTHING`).
     GitHub profile is the first live-data section the app reads itself
@@ -1767,9 +1781,9 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     while their login is the link's (`githubProfileShown`), else Publish
     asks for "Read the profile again" (`NOT_READ_YET`). A pasted
     github.com/name offers it first and reads it at once.
-    The six live sections (#253: `latest-videos`, `latest-posts`,
-    `podcast-episodes`, `repo-card`, `repo-list`, `package-stats`) work the
-    same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
+    The live sections (#253: `latest-videos`, `latest-posts`,
+    `podcast-episodes`, `repo-card`, `repo-list`, `package-stats`,
+    `contribution-graph`, `live-status`) work the same way through the same route. `LIVE_SECTIONS` (live-sections.ts) has
     each one's link setting, words, button and refresh time; `data` is
     `{ of, via?, shown }` with times as times, which `drawnLive` writes in
     the page's language (`withDates` in page-blocks.tsx). A new one goes in
@@ -2946,6 +2960,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `keepPageInStep` keeps `owner_programs`, which the page's footer link and
   `/affiliates` go by; when it fails the screen says so and offers Try
   again. Fans are the shared table (`fans-table.tsx`), those waiting first,
+  with whether they added PayPal, never the address (`payPalAdded` reads
+  both shapes of Buildbase's answer),
   and their count shows in Selling's menu (`SubMenuItem.count`). A waiting
   fan also emails the owner and admins (`fan-waiting.ts`). "Approve" is a
   banned word here: say yes. e2e: `affiliates.spec.ts` with
@@ -3051,8 +3067,11 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   (desktop and phone), with the stand-in's `/api/docs/path` serving
   `MADE_UP_SELLER_TERMS`.
 - Start selling records the account holder and the Seller terms (#187).
-  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026) and 1.2 (24 Dec
-  2026, #1454's countries); the newest in effect must be the one published
+  `SELLER_TERMS_VERSIONS` lists 1.1 (effective 11 Dec 2026), 1.2 (24 Dec
+  2026, #1454's countries) and 1.3 (28 Jan 2027, the Services,
+  Goods and Bookings sections of #348, #349 and #344;
+  `announcedAt` is the same day, because Home's card links to levuche.com,
+  which shows the old text until then); the newest in effect must be the one published
   at `legal/seller-terms`, so release the row first and publish the doc
   right after, or nobody can agree in between; with the list empty, every selling
   page showed terms-stale in production. A new version is a row with the
@@ -3512,6 +3531,16 @@ ui's `withItemLayout(type, props)` runs in three places in `blocks.ts`:
 so a raw read (agents' `get_section`) can still show `columns`.
 `choiceControl`'s row of buttons may hold up to six numbers, for the
 counts per screen.
+
+### Push notifications need `/push-sw.js`
+
+Enable under Notifications (Buildbase's settings window) registers
+`/push-sw.js` on the app's own origin; the SDK ships the script but doesn't
+serve it. `src/app/push-sw.js/route.ts` answers it from the SDK's
+`PUSH_SERVICE_WORKER_SCRIPT`: never paste a copy into `public/`, and never
+redirect that address (browsers refuse it). Tests: `e2e/app.spec.ts` (a
+browser registers it) and `e2e/deployed/app.spec.ts` (after each deploy).
+Which events push is set in the Buildbase console, not here.
 
 ### Stripe's estimate and the fee example have defaults in code
 

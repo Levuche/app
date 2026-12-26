@@ -6,6 +6,7 @@
 import { pageLinkOf } from '../../src/lib/domain-reminders.ts';
 import type { FileBucket } from '../../src/lib/files.ts';
 import { allowedCheckout, checkoutHosts } from '../../src/lib/selling/buy.ts';
+import { sellingDb } from '../../src/lib/selling/db.ts';
 import type { OrderLink, OrderView } from '../../src/lib/selling/order.ts';
 import {
   type KeptAnswer,
@@ -75,7 +76,7 @@ export async function shownService(
   now = new Date()
 ): Promise<ShownService | null> {
   if (order.typeKey !== SERVICE_TYPE) return null;
-  const store = serviceOrderStore(env.DB);
+  const store = serviceOrderStore(sellingDb(env));
   try {
     let kept = await store.read(siteId, order.id);
     if (!kept) return null;
@@ -83,13 +84,13 @@ export async function shownService(
       const fresh = await store.paid(kept, new Date(order.paidAt ?? now));
       kept = (await store.read(siteId, order.id)) ?? kept;
       if (fresh)
-        later(tellCreator(env.DB, serviceMailOf(env), siteId, kept, 'new'));
+        later(tellCreator(env, serviceMailOf(env), siteId, kept, 'new'));
     }
     // A deposit gets no receipt from Buildbase until all of it is paid, so
     // its buyer gets this page's address from Levuche, once.
     if (order.standing === 'part-paid')
       later(
-        tellBuyer(env.DB, serviceMailOf(env), siteId, kept, order, {
+        tellBuyer(env, serviceMailOf(env), siteId, kept, order, {
           kind: 'requested',
         })
       );
@@ -119,7 +120,7 @@ export async function deliveredFile(
   order: OrderView
 ): Promise<{ file: DeliveredFile; body: ReadableStream; size: number } | null> {
   if (order.typeKey !== SERVICE_TYPE || !isHeld(order.standing)) return null;
-  const kept = await serviceOrderStore(env.DB).read(siteId, order.id);
+  const kept = await serviceOrderStore(sellingDb(env)).read(siteId, order.id);
   if (!kept?.deliveredAt || !kept.file || !env.FILES) return null;
   const found = await env.FILES.get(serviceFileKey(kept.file.id));
   return found && { file: kept.file, body: found.body, size: found.size };

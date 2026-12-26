@@ -280,7 +280,7 @@
 <div data-grid-block="s13" class="[grid-column:var(--grid-p-col)] [grid-row:var(--grid-p-row)] @3xl:[grid-column:var(--grid-t-col)] @3xl:[grid-row:var(--grid-t-row)] @5xl:[grid-column:var(--grid-d-col)] @5xl:[grid-row:var(--grid-d-row)] mb-4 flex min-w-0 flex-col *:grow" style="--grid-p-col:1 / span 10;--grid-p-row:21 / span 2;--grid-t-col:5 / span 6;--grid-t-row:18 / span 2;--grid-d-col:8 / span 3;--grid-d-row:11 / span 2">
 <article class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block relative border-2 border-transparent" data-block="membership-card" data-tone="surface" data-block-size="md" data-radius="theme">
 <div class="flex items-center justify-between gap-2">
-<h2 data-part="title" data-edit="title" data-edit-kind="text" class="text-block-title m-0 font-bold">Club</h2>
+<h2 data-part="title" data-edit="title" data-edit-kind="text" class="text-block-title m-0 min-w-0 font-bold">Club</h2>
 </div>
 <p class="m-0">
 <span data-part="price" class="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
@@ -295,7 +295,7 @@
 <path d="M5 12l5 5 9-10">
 </path>
 </svg>
-<span data-part="text" data-edit="perks.0" data-edit-kind="text">A monthly workshop</span>
+<span data-part="text" data-edit="perks.0" data-edit-kind="text" class="min-w-0">A monthly workshop</span>
 </li>
 </ul>
 <a data-part="button" data-edit="href" data-edit-kind="link" href="https://example.com/join" target="_blank" rel="noopener noreferrer" data-action="join" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm w-full" ping="/sample-every-section/_c/1/s13.0">
@@ -490,9 +490,9 @@
 <h2 data-part="title" data-edit="title" data-edit-kind="text" class="m-0 font-bold">My letter</h2>
 </div>
 <form class="flex flex-col gap-2" action="?form=s26#s-s26" method="post">
-<span class="flex gap-2 flex-row">
-<input data-part="input" class="bg-site-field text-site-on-field border-site-field-border rounded-site-button min-h-control-md w-full min-w-0 border-2 px-3.5 font-[inherit] text-base pointer-fine:text-sm focus-visible:border-site-button focus-visible:outline-none flex-1" type="email" required="" aria-label="Email" autoComplete="email" placeholder="you@email.com" name="email"/>
-<button type="submit" data-part="button" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm flex-none">
+<span class="flex gap-2 flex-row flex-wrap">
+<input data-part="input" class="bg-site-field text-site-on-field border-site-field-border rounded-site-button min-h-control-md w-full min-w-0 border-2 px-3.5 font-[inherit] text-base pointer-fine:text-sm focus-visible:border-site-button focus-visible:outline-none flex-[1_1_5rem]" type="email" required="" aria-label="Email" autoComplete="email" placeholder="you@email.com" name="email"/>
+<button type="submit" data-part="button" class="rounded-site-button inline-flex cursor-pointer items-center justify-center gap-2 font-bold no-underline transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress motion-reduce:transition-none border-site-button text-site-link border-2 bg-transparent min-h-control-md px-5 text-sm max-w-full flex-none [overflow-wrap:anywhere]">
 <span data-edit="buttonLabel" data-edit-kind="text">Subscribe</span>
 </button>
 </span>
@@ -544,16 +544,23 @@
 <div class="rounded-block font-[family-name:var(--site-font)] text-site-text bg-transparent flex flex-col gap-block-gap text-block" data-block="youtube-video" data-tone="plain" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture" class="lv-tile-fill">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden aspect-video lv-tile-grow group/player" data-player="in-place">
-<summary data-action="play" data-part="media" aria-label="Play: Studio tour" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play" data-part="media" aria-label="Play: Studio tour, YouTube" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 text-start">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Studio tour</span> <span class="text-site-text-2 text-sm leading-tight">YouTube</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw?autoplay=1&amp;rel=0" type="text/html" title="Studio tour" aria-label="Studio tour" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://www.youtube.com/watch?v=jNQXAC9IVRw" target="_blank" rel="noopener noreferrer" data-action="play" aria-label="Play: Studio tour" class="absolute inset-0 block" ping="/sample-every-section/_c/1/s30.0">
+<a href="https://www.youtube.com/watch?v=jNQXAC9IVRw" target="_blank" rel="noopener noreferrer" data-action="play" aria-label="Play: Studio tour, YouTube" class="absolute inset-0 block" ping="/sample-every-section/_c/1/s30.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -570,16 +577,23 @@
 <div data-service="spotify" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="spotify-embed" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden h-88 group/player" data-player="in-place">
-<summary data-action="play_spotify" data-part="media" aria-label="Play: Album" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_spotify" data-part="media" aria-label="Play: Album, Spotify" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 text-start">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Album</span> <span class="text-site-text-2 text-sm leading-tight">Spotify</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy" type="text/html" title="Album" aria-label="Album" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy" target="_blank" rel="noopener noreferrer" data-action="play_spotify" aria-label="Play: Album" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s31.0">
+<a href="https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy" target="_blank" rel="noopener noreferrer" data-action="play_spotify" aria-label="Play: Album, Spotify" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s31.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -596,16 +610,23 @@
 <div data-service="soundcloud" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="soundcloud-embed" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden h-44 group/player" data-player="in-place">
-<summary data-action="play_soundcloud" data-part="media" aria-label="Play: Mix" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_soundcloud" data-part="media" aria-label="Play: Mix, SoundCloud" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 text-start">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Mix</span> <span class="text-site-text-2 text-sm leading-tight">SoundCloud</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fforss%2Fflickermood&amp;visual=false" type="text/html" title="Mix" aria-label="Mix" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://soundcloud.com/forss/flickermood" target="_blank" rel="noopener noreferrer" data-action="play_soundcloud" aria-label="Play: Mix" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s32.0">
+<a href="https://soundcloud.com/forss/flickermood" target="_blank" rel="noopener noreferrer" data-action="play_soundcloud" aria-label="Play: Mix, SoundCloud" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s32.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -622,16 +643,23 @@
 <div data-service="applemusic" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="apple-music-embed" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden h-88 group/player" data-player="in-place">
-<summary data-action="play_applemusic" data-part="media" aria-label="Play: Album" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_applemusic" data-part="media" aria-label="Play: Album, Apple Music" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 text-start">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Album</span> <span class="text-site-text-2 text-sm leading-tight">Apple Music</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://embed.music.apple.com/us/album/1989/1708308989" type="text/html" title="Album" aria-label="Album" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://music.apple.com/us/album/1989/1708308989" target="_blank" rel="noopener noreferrer" data-action="play_applemusic" aria-label="Play: Album" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s33.0">
+<a href="https://music.apple.com/us/album/1989/1708308989" target="_blank" rel="noopener noreferrer" data-action="play_applemusic" aria-label="Play: Album, Apple Music" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s33.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -648,16 +676,23 @@
 <div data-service="deezer" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="deezer-embed" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden h-88 group/player" data-player="in-place">
-<summary data-action="play_deezer" data-part="media" aria-label="Play: Album" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_deezer" data-part="media" aria-label="Play: Album, Deezer" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 text-start">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Album</span> <span class="text-site-text-2 text-sm leading-tight">Deezer</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://widget.deezer.com/widget/auto/album/302127" type="text/html" title="Album" aria-label="Album" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://www.deezer.com/en/album/302127" target="_blank" rel="noopener noreferrer" data-action="play_deezer" aria-label="Play: Album" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s34.0">
+<a href="https://www.deezer.com/en/album/302127" target="_blank" rel="noopener noreferrer" data-action="play_deezer" aria-label="Play: Album, Deezer" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s34.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -674,16 +709,23 @@
 <div data-service="amazonmusic" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="amazon-music-embed" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden h-88 group/player" data-player="in-place">
-<summary data-action="play_amazonmusic" data-part="media" aria-label="Play: Album" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_amazonmusic" data-part="media" aria-label="Play: Album, Amazon Music" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 text-start">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Album</span> <span class="text-site-text-2 text-sm leading-tight">Amazon Music</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://music.amazon.com/embed/B0ABCDEFGH/" type="text/html" title="Album" aria-label="Album" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://music.amazon.com/albums/B0ABCDEFGH" target="_blank" rel="noopener noreferrer" data-action="play_amazonmusic" aria-label="Play: Album" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s35.0">
+<a href="https://music.amazon.com/albums/B0ABCDEFGH" target="_blank" rel="noopener noreferrer" data-action="play_amazonmusic" aria-label="Play: Album, Amazon Music" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s35.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -700,16 +742,23 @@
 <div data-service="tiktok" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="tiktok-video" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden mx-auto aspect-[9/16] max-w-90 group/player" data-player="in-place">
-<summary data-action="play_tiktok" data-part="media" aria-label="Play: Clip" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_tiktok" data-part="media" aria-label="Play: Clip, TikTok" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 flex-col text-center">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Clip</span> <span class="text-site-text-2 text-sm leading-tight">TikTok</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://www.tiktok.com/player/v1/6718335390845095173" type="text/html" title="Clip" aria-label="Clip" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://www.tiktok.com/@scout2015/video/6718335390845095173" target="_blank" rel="noopener noreferrer" data-action="play_tiktok" aria-label="Play: Clip" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s36.0">
+<a href="https://www.tiktok.com/@scout2015/video/6718335390845095173" target="_blank" rel="noopener noreferrer" data-action="play_tiktok" aria-label="Play: Clip, TikTok" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s36.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -726,16 +775,23 @@
 <div data-service="instagram" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="instagram-post" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden mx-auto aspect-[9/16] max-w-90 group/player" data-player="in-place">
-<summary data-action="play_instagram" data-part="media" aria-label="Play: Post" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_instagram" data-part="media" aria-label="Play: Post, Instagram" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 flex-col text-center">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Post</span> <span class="text-site-text-2 text-sm leading-tight">Instagram</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://www.instagram.com/p/C1a2b3c4d5e/embed" type="text/html" title="Post" aria-label="Post" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://www.instagram.com/p/C1a2b3c4d5e/" target="_blank" rel="noopener noreferrer" data-action="play_instagram" aria-label="Play: Post" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s37.0">
+<a href="https://www.instagram.com/p/C1a2b3c4d5e/" target="_blank" rel="noopener noreferrer" data-action="play_instagram" aria-label="Play: Post, Instagram" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s37.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
@@ -752,16 +808,23 @@
 <div data-service="vimeo" class="rounded-block font-[family-name:var(--site-font)] bg-site-surface text-site-text p-block flex flex-col gap-block-gap text-block" data-block="link-embed" data-tone="surface" data-block-size="md" data-radius="theme">
 <div data-part="media" data-edit="poster" data-edit-kind="picture">
 <details class="bg-site-surface-2 rounded-block-inner relative block w-full overflow-hidden aspect-video group/player" data-player="in-place">
-<summary data-action="play_vimeo" data-part="media" aria-label="Play: Film" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
-<span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+<summary data-action="play_vimeo" data-part="media" aria-label="Play: Film, Vimeo" class="absolute inset-0 cursor-pointer group-open/player:hidden list-none [&amp;::-webkit-details-marker]:hidden">
+<span aria-hidden="true" data-blank-cover="" class="@container absolute inset-0">
+<span class="flex size-full items-center justify-center gap-3 p-3 text-start">
+<span class="bg-site-button text-site-on-button flex size-16 flex-none items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">
 </path>
 </svg>
 </span>
+<span class="flex max-w-full min-w-0 flex-col gap-0.5 @max-[11rem]:hidden">
+<span data-part="title" data-edit="title" data-edit-kind="text" class="text-site-text line-clamp-3 text-base leading-tight font-bold [overflow-wrap:anywhere]">Film</span> <span class="text-site-text-2 text-sm leading-tight">Vimeo</span>
+</span>
+</span>
+</span>
 </summary>
 <object data="https://player.vimeo.com/video/76979871?dnt=1" type="text/html" title="Film" aria-label="Film" class="absolute inset-0 hidden size-full border-0 group-open/player:block">
-<a href="https://vimeo.com/76979871" target="_blank" rel="noopener noreferrer" data-action="play_vimeo" aria-label="Play: Film" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s38.0">
+<a href="https://vimeo.com/76979871" target="_blank" rel="noopener noreferrer" data-action="play_vimeo" aria-label="Play: Film, Vimeo" class="absolute inset-0 block" data-edit="url" data-edit-kind="link" ping="/sample-every-section/_c/1/s38.0">
 <span aria-hidden="true" class="bg-site-button text-site-on-button absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z">

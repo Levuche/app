@@ -67,6 +67,7 @@ import {
 } from '@levuche/ui';
 import { fitsStyle } from './custom-style.ts';
 import { isFontAddress } from './fonts.ts';
+import { isLanguageTag } from './language-tag.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sameJson } from './same-json.ts';
 import type { SiteMenuStyle } from './site-menu.ts';
@@ -991,11 +992,7 @@ export function designCatalogueFonts(design: PageDesign): string[] {
 }
 
 /** The design at another text size; normal is every page's own. */
-/** A language tag a page can be in, as "hi" or "pt-BR" (#252). */
-export const isLanguageTag = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  value.length <= 35 &&
-  /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value);
+export { isLanguageTag };
 
 /**
  * The languages the Design tab offers for a page's words (ui#471): those

@@ -110,9 +110,13 @@ delivery time of 1 to 60 days. Save it, then under **Deposit and
 questions**:
 
 - **Take a deposit** asks buyers for part of the price now. You choose the
-  share, and ask for the rest when the work is ready.
+  share, and ask for the rest when the work is ready. Before they pay,
+  buyers tick a box to agree that their card is kept and charged the rest,
+  once.
 - **Add a question** asks the buyer something before they pay, up to 5
-  questions: a short or long answer, one of your choices, or a link.
+  questions: a short or long answer, one of your choices, or a link. Ask
+  only what you need. Don't ask for passwords, card or bank details, ID
+  numbers or health details.
 
 Changing a package, the deposit, the delivery time or a question asks you
 to confirm the section again.
@@ -152,7 +156,8 @@ it. **Download CSV** saves the orders the search shows.
 
 An order shows what was bought, where the receipt went, and the money:
 what the buyer paid, Levuche's fee, and what you get before Stripe's
-fees.
+fees. After a refund, the fee and what you get are what's left: 0 when
+all of it went back.
 
 To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
@@ -188,7 +193,8 @@ their name and email, and when it's due.
   The buyer gets an email with a link to their order page. You can replace
   the file once.
 - **The rest to pay** charges what's left of a deposit to the card the
-  buyer used. If the card is refused, the buyer gets an email and can pay
+  buyer used. They agreed to that only once the work is ready, so charge it
+  then. If the card is refused, the buyer gets an email and can pay
   on their order page.
 - **Turn down and refund** gives the buyer all their money back and emails
   them, with your note. It can't be undone.

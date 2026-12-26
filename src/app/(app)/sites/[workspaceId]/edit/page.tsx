@@ -27,6 +27,7 @@ import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { sellingVisible } from '@/lib/selling/switches';
+import { withoutKey } from '@/lib/section-keys';
 import {
   database,
   getSite,
@@ -35,7 +36,6 @@ import {
   SITE_PUBLISH,
   sitePolicies,
 } from '@/lib/sites';
-import { SELLING_MANAGE } from '@/lib/permissions';
 import { stylePresetStore } from '@/lib/style-preset-store';
 import { FreshEditor } from './fresh-editor';
 import { LogoField } from './logo-field';
@@ -75,8 +75,17 @@ export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { page: wanted, block, tab, made, start, setting } = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, can, paid, pagesOwned, memberNames, packs, ownerName, guest } =
-    access;
+  const {
+    site,
+    can,
+    allows,
+    paid,
+    pagesOwned,
+    memberNames,
+    packs,
+    ownerName,
+    guest,
+  } = access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const pages = await store.pages(site.id);
@@ -131,7 +140,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   ]);
   const live = new Set(livePages.map((page) => page.id));
   const cards = pages.map(
-    ({ id, title, path, isHome, hidden, removed }): PageCard => ({
+    ({ id, title, path, isHome, hidden, removed, ...words }): PageCard => ({
       id,
       title,
       path,
@@ -139,6 +148,8 @@ export default async function EditPage({ params, searchParams }: Props) {
       hidden,
       removed,
       live: site.status === 'live' && live.has(id),
+      shareTitle: words.shareTitle,
+      shareDescription: words.shareDescription,
     })
   );
   const blocks = withSavedLayouts(saved);
@@ -200,6 +211,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             address={siteAddress(site.handle)}
             pages={cards}
             openId={open.id}
+            siteName={site.name}
             taken={[...(takenPaths ?? [])]}
             canEdit={can(SITE_EDIT)}
             canAdd={canAddPages}
@@ -234,8 +246,9 @@ export default async function EditPage({ params, searchParams }: Props) {
             canPublish={can(SITE_PUBLISH)}
             ownerName={ownerName}
             selling={sellingVisible(site, process.env)}
-            canSell={can(SELLING_MANAGE)}
+            canSell={allows('sell')}
             packs={packsShown(packs, offers)}
+            withoutSections={withoutKey(process.env)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}
             heading={open.isHome ? 'Edit your page' : `Edit ${open.title}`}

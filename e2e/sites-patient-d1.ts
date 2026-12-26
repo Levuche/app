@@ -1,10 +1,12 @@
 import type { StatsDataset } from '../sites/src/stats.ts';
 import worker from '../sites/src/worker.ts';
+import { groupedD1 } from '../src/test/selling-groups.ts';
 import { patientD1 } from './patient-d1.mjs';
 
 // The sites Worker as the end-to-end tests run it (playwright.config.ts):
 // sites/src/worker.ts itself, with a D1 that waits its turn
-// (e2e/patient-d1.mjs) and a page stats dataset that keeps what it is
+// (e2e/patient-d1.mjs) and keeps selling and page tables apart
+// (src/test/selling-groups.ts), and a page stats dataset that keeps what it is
 // given, since wrangler dev's own Analytics Engine forgets it. The load
 // test reads the totals at /_load/counts (e2e/load/visits.mjs).
 type Env = Parameters<typeof worker.fetch>[1];
@@ -33,7 +35,7 @@ const dataset: StatsDataset = {
 
 const patient = (env: Env): Env => ({
   ...env,
-  DB: patientD1(env.DB),
+  DB: patientD1(groupedD1(env.DB)),
   PAGE_STATS: dataset,
 });
 

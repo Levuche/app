@@ -6,7 +6,14 @@ import {
 } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { d1 } from './database';
-import { APP, MOCK, newCreator, newHandle, signInAs } from './live-page';
+import {
+  APP,
+  MOCK,
+  newCreator,
+  newHandle,
+  setRole,
+  signInAs,
+} from './live-page';
 
 // Start selling (#187) against the stand-in Buildbase server and a local
 // D1: the page's owner works through the checklist, each step ticked as
@@ -373,6 +380,29 @@ test('the owner works through Start selling, one step at a time', async ({
   await expect(sheet).toBeVisible();
   await page.goBack();
   await expect(sheet).toBeHidden();
+
+  // An admin on Bank account and Documents reads who to ask, with nothing
+  // of Stripe's in the way.
+  const admin = newCreator();
+  await setRole(request, id, admin, 'admin');
+  await signInAs(page, admin);
+  for (const [tab, words] of [
+    [
+      'bank',
+      'Only the page’s owner can see and change the bank account. Ask Sam Rivera.',
+    ],
+    [
+      'documents',
+      'Only the page’s owner can see the payments account’s documents. Ask Sam Rivera.',
+    ],
+  ]) {
+    await page.goto(`${APP}/sites/${id}/selling/${tab}`);
+    await expect(page.locator(`[data-selling-owner-only="${tab}"]`)).toHaveText(
+      words
+    );
+    await expect(page.locator('[data-seller-stripe]')).toHaveCount(0);
+  }
+  await expectNoA11yViolations(page, '[data-selling-area]');
 });
 
 test('a page not bought yet starts with buying it', async ({

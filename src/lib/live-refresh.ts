@@ -14,6 +14,10 @@
  * YouTube, GitHub or npm limits how often it answers, the rest of the run
  * leaves it alone, and its sections are tried again an hour later.
  *
+ * Whether a channel is live is asked on every run, for all the channels due
+ * in one question, and apart from the rest, so neither holds up the other.
+ * A page never goes on saying "live" once nobody can tell.
+ *
  * Plain functions with the database, the bucket and `fetch` passed in, so
  * they run in the Worker and in tests.
  */
@@ -35,9 +39,17 @@ import {
   liveData,
   type LiveData,
   liveLink,
+  type LiveShown,
   liveSource,
   type LiveType,
+  offline,
 } from './live-sections.ts';
+import {
+  streamsOf,
+  type TwitchKey,
+  type TwitchMiss,
+  type TwitchStream,
+} from './twitch.ts';
 
 /**
  * Sections read in one run, the longest waiting first: a hundred an hour.
@@ -45,6 +57,8 @@ import {
  * Worker run's limit of 1,000.
  */
 export const RUN_LIMIT = 25;
+/** Channels checked in one run for whether they're live: two questions. */
+export const STATUS_LIMIT = 200;
 /** Sections read at once. */
 const AT_ONCE = 4;
 /**
@@ -54,11 +68,18 @@ const AT_ONCE = 4;
 const LOOK_BACK_HOURS = 24;
 /** The longest wait after reads that got nothing, in hours. */
 const MAX_WAIT_HOURS = 48;
+/** The same for whether a channel is live, so a stream isn't missed. */
+const MAX_STATUS_WAIT_HOURS = 1;
+/** Checks that got nothing before a page stops saying "live". */
+const STATUS_MISSES = 2;
 /**
  * How long a section waits when YouTube, GitHub or npm says it has answered
  * us enough for now: GitHub's limit starts again every hour.
  */
 export const LIMIT_WAIT_HOURS = 1;
+
+/** How long Twitch may take to say who is live. */
+const STATUS_MS = 8000;
 
 const HOUR = 3_600_000;
 const iso = (time: number) => new Date(time).toISOString();
@@ -82,6 +103,10 @@ interface Context {
   appUrl: string;
   /** GitHub's key (GITHUB_TOKEN), when the Worker has one. */
   token?: string;
+  /** Twitch's, when the Worker has one. */
+  twitch?: TwitchKey;
+  /** Who is live, as Twitch said for every channel due in this run. */
+  streams?: Map<string, TwitchStream> | TwitchMiss;
   fetch?: typeof fetch;
   /** The shared services that said so in this run: asked no more in it. */
   limited?: Set<SharedService>;
@@ -90,7 +115,8 @@ interface Context {
 /**
  * Notes the live sections of pages published, or put back live, lately.
  * One already noted stays as it is. Each is due an hour after it's noted:
- * the draft may have been read long before it was published.
+ * the draft may have been read long before it was published. Whether a
+ * channel is live is due at once.
  */
 export async function noteLiveSections(
   db: D1Database,
@@ -100,7 +126,9 @@ export async function noteLiveSections(
     .prepare(
       `INSERT INTO live_reads (site_id, block_id, type, next_at)
        SELECT s.id, json_extract(b.value, '$.id'),
-         json_extract(b.value, '$.type'), ?2
+         json_extract(b.value, '$.type'),
+         CASE json_extract(b.value, '$.type')
+           WHEN 'live-status' THEN ?4 ELSE ?2 END
        FROM sites s
        JOIN versions v ON v.site_id = s.id AND v.number = s.live_version,
          json_each(v.snapshot, '$.pages') p,
@@ -109,7 +137,7 @@ export async function noteLiveSections(
          AND json_extract(b.value, '$.type') IN (SELECT value FROM json_each(?3))
        ON CONFLICT (site_id, block_id) DO NOTHING`
     )
-    .bind(iso(now - LOOK_BACK_HOURS * HOUR), iso(now + HOUR), TYPES)
+    .bind(iso(now - LOOK_BACK_HOURS * HOUR), iso(now + HOUR), TYPES, iso(now))
     .run();
   return meta.changes;
 }
@@ -128,18 +156,20 @@ interface DueRead {
 }
 
 /**
- * The sections due now, at most `limit`, the longest waiting first. A page
- * that isn't live (offline, paused) waits, and is caught up once it is.
+ * The sections due now, at most `limit`, the longest waiting first: the
+ * ones that say whether a channel is live (`status`), or all the others. A
+ * page that isn't live (offline, paused) waits, and is caught up once it is.
  */
 export async function dueReads(
   db: D1Database,
-  { now = Date.now(), limit = RUN_LIMIT } = {}
+  { now = Date.now(), limit = RUN_LIMIT, status = false } = {}
 ): Promise<DueRead[]> {
   const { results } = await db
     .prepare(
       `WITH due AS MATERIALIZED (
          SELECT r.* FROM live_reads r JOIN sites s ON s.id = r.site_id
          WHERE r.next_at <= ?1 AND s.status = 'live'
+           AND (r.type = 'live-status') = ?3
          ORDER BY r.next_at LIMIT ?2)
        SELECT due.site_id AS siteId, due.block_id AS blockId, due.source,
          due.data, due.read_at AS readAt, due.misses,
@@ -153,7 +183,7 @@ export async function dueReads(
             AND json_extract(b.value, '$.id') = due.block_id) AS block
        FROM due`
     )
-    .bind(iso(now), limit)
+    .bind(iso(now), limit, status ? 1 : 0)
     .all<Omit<DueRead, 'type' | 'props'> & { block: string | null }>();
   return results.map(({ block, ...row }) => {
     const live = parsed(block);
@@ -171,7 +201,7 @@ export type ReadOutcome = 'updated' | 'same' | 'missed' | 'limited' | 'gone';
 export const waitHours = (type: LiveType, misses: number) =>
   Math.min(
     LIVE_SECTIONS[type].hours * 2 ** Math.min(misses, 8),
-    MAX_WAIT_HOURS
+    type === 'live-status' ? MAX_STATUS_WAIT_HOURS : MAX_WAIT_HOURS
   );
 
 /** Reads one due section and keeps what it shows now. */
@@ -221,6 +251,8 @@ export async function refreshRead(
     by: REFRESH_USER,
     appUrl: context.appUrl,
     token: context.token,
+    twitch: context.twitch,
+    streams: context.streams,
     fetch: context.fetch,
     previous: before,
     now,
@@ -232,9 +264,21 @@ export async function refreshRead(
     return waitForLimit();
   }
   const misses = missed ? due.misses + 1 : 0;
-  const data = missed ? before : read;
+  // "Live" isn't left standing when nobody can say so any more.
+  const stopped =
+    missed && type === 'live-status' && misses >= STATUS_MISSES && before
+      ? {
+          of: before.of,
+          shown: offline(before.shown as LiveShown['live-status']),
+        }
+      : null;
+  const data = missed ? (stopped ?? before) : read;
   const shown = (one: LiveData | null) => JSON.stringify(one?.shown ?? null);
-  const changed = !missed && shown(read) !== shown(before);
+  // A version says whether its channel was live when it went out, which the
+  // first check since always takes the place of.
+  const changed =
+    (!missed && type === 'live-status' && !newer) ||
+    ((!missed || stopped !== null) && shown(data) !== shown(before));
   await db
     .prepare(
       `UPDATE live_reads SET type = ?3, source = ?4, data = ?5,
@@ -249,7 +293,7 @@ export async function refreshRead(
       source,
       data ? JSON.stringify(data) : null,
       // A miss keeps the time of what it still has.
-      missed ? (newer ? due.readAt : null) : iso(now),
+      missed && !changed ? (newer ? due.readAt : null) : iso(now),
       iso(now + waitHours(type, misses) * HOUR),
       misses,
       changed ? 1 : 0,
@@ -285,8 +329,26 @@ export async function runLiveRefresh(
   };
   const changed = new Set<string>();
   const inRun: Context = { ...context, limited: new Set() };
+  const channels = await dueReads(context.db, {
+    now,
+    limit: STATUS_LIMIT,
+    status: true,
+  });
+  const logins = channels.flatMap(({ type, props }) => {
+    const source =
+      type === 'live-status' && props
+        ? liveSource(type, liveLink(type, props))
+        : null;
+    return source ? [source.slice('twitch:'.length)] : [];
+  });
+  if (logins.length && context.twitch)
+    inRun.streams = await streamsOf(logins, {
+      key: context.twitch,
+      fetch: context.fetch,
+      timeoutMs: STATUS_MS,
+    });
   await inTurns(
-    await dueReads(context.db, { now, limit }),
+    [...channels, ...(await dueReads(context.db, { now, limit }))],
     AT_ONCE,
     async (due) => {
       try {

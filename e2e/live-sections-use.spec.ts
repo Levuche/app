@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 import { APP, livePage, newCreator, signInAs, SITES } from './live-page';
 
-// A creator uses the six sections read from other sites (#253), start to
+// A creator uses the sections read from other sites (#253), start to
 // finish: adds each from Add a section, types its link, reads it with its
 // button, publishes, and a visitor sees it on the live page. Then what
 // they're told when the site is slow, limits how often it answers, is down
@@ -55,6 +55,20 @@ const SECTIONS = [
     link: 'https://www.npmjs.com/package/e2e-kiln',
     button: 'Read from npm',
     shows: '2.4.1',
+  },
+  {
+    type: 'contribution-graph',
+    setting: 'profile',
+    link: 'https://github.com/e2e-riya',
+    button: 'Read from GitHub',
+    shows: '364 contributions',
+  },
+  {
+    type: 'live-status',
+    setting: 'channel',
+    link: 'https://www.twitch.tv/e2e_riya',
+    button: 'Check Twitch now',
+    shows: 'Glazing the big plates',
   },
 ] as const;
 type Section = (typeof SECTIONS)[number];

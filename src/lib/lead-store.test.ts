@@ -127,6 +127,32 @@ test('A3, A4, A9: an account already saved is caught however it is typed', async
   assert.equal(all.total, 0, 'nothing was saved');
 });
 
+test('an @handle is looked up in the index, and only a name reads through the list (#1508)', async () => {
+  const asked: string[] = [];
+  const watched = {
+    prepare: (sql: string) => {
+      asked.push(sql);
+      return db.prepare(sql);
+    },
+  } as unknown as D1Database;
+  const [found] = await findLeads(watched, ['@Test_One']);
+  assert.equal(found.displayName, 'Test Creator One');
+  assert.equal(found.matched, 'instagram:test_one');
+  assert.ok(!asked.some((sql) => sql.includes('LIKE')));
+  const plan = await db
+    .prepare(`EXPLAIN QUERY PLAN ${asked[0]}`)
+    .bind(...Array.from({ length: 18 }, () => 'x'))
+    .all<{ detail: string }>();
+  assert.doesNotMatch(plan.results.map((row) => row.detail).join('\n'), /SCAN/);
+  // Part of a handle, or a name, still finds it.
+  for (const text of ['@test_on', 'creator one'])
+    assert.ok(
+      (await findLeads(watched, [text])).some((one) => one.id === found.id),
+      text
+    );
+  assert.ok(asked.some((sql) => sql.includes('LIKE')));
+});
+
 test('A6: two saves of the same new handle at once leave one lead', async () => {
   const input = {
     displayName: 'Race Creator',

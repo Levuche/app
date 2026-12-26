@@ -16,6 +16,8 @@ import {
 } from '../../src/lib/selling/services.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { addSellerColumn } from '../../src/test/seller-column.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-services-'));
@@ -57,7 +59,7 @@ before(async () => {
     persist: { path: join(dir, 'v3') },
   });
   env = {
-    DB: proxy.env.DB,
+    DB: groupedD1(proxy.env.DB),
     BUILD_ID: 'test',
     SELLING: 'on',
     BUILDBASE_API_TOKEN: 'org1:secret',
@@ -157,7 +159,7 @@ test('the live page draws a service as its press confirmed it', async () => {
 });
 
 /** Buildbase as the buy page asks it: what it answers, and every call. */
-function standIn() {
+function standIn(terms = TERMS) {
   const calls: { path: string; body: Record<string, unknown> | null }[] = [];
   const now = {
     days: TERMS.days,
@@ -190,7 +192,7 @@ function standIn() {
           displayName: 'Sam',
         },
         data: { delivery_days: now.days },
-        variants: TERMS.tiers.map((tier) => ({
+        variants: terms.tiers.map((tier) => ({
           id: tier.variantId,
           label: tier.name,
           prices: [
@@ -199,7 +201,9 @@ function standIn() {
               currency: 'usd',
               mode: 'fixed',
               amount: tier.amount,
-              deposit: { percentBps: tier.depositBps },
+              ...(tier.depositBps
+                ? { deposit: { percentBps: tier.depositBps } }
+                : {}),
             },
           ],
           stock: { mode: 'counted', available: now.stock[tier.variantId] },
@@ -248,6 +252,15 @@ const press = (address: string, fields: Record<string, string>) =>
     body: new URLSearchParams(fields).toString(),
   });
 const BUYER = { name: 'Asha', email: 'asha@example.com' };
+const consents = async (siteId: string) =>
+  (
+    await env.DB.prepare(
+      `SELECT order_id, item_id, kind, wording_version FROM buyer_consents
+       WHERE site_id = ?1`
+    )
+      .bind(siteId)
+      .all<Record<string, unknown>>()
+  ).results;
 const kept = async (siteId: string) => ({
   orders: (
     await env.DB.prepare('SELECT * FROM service_orders WHERE site_id = ?1')
@@ -332,6 +345,7 @@ test('a press buys the picked package and keeps the answers by order', async () 
       ...BUYER,
       variant: 'large',
       'q.brief': 'A cat, asleep',
+      euConsent: 'yes',
       // Never read from the form.
       amount: '1',
       priceId: 'cheap',
@@ -359,12 +373,70 @@ test('a press buys the picked package and keeps the answers by order', async () 
       answers.map((one) => [one.question, one.answer]),
       [['What do you need?', 'A cat, asleep']]
     );
+    // Their yes to the card being charged the rest, with its words' version.
+    assert.deepEqual(await consents(site.id), [
+      {
+        order_id: bb.now.orderId,
+        item_id: ITEM_ID,
+        kind: 'card-on-file',
+        wording_version: '1',
+      },
+    ]);
     // Neither the buyer's name nor email is kept, and nothing is logged.
     assert.doesNotMatch(JSON.stringify({ orders, answers }), /asha/i);
     assert.doesNotMatch(lines.join('\n'), /asha|asleep|made-up-order-token/i);
   } finally {
     console.log = log;
     console.error = error;
+    bb.restore();
+  }
+});
+
+test('a deposit starts nothing until the buyer agrees to the later charge', async () => {
+  const { site, blockId } = await serviceSite('service-card');
+  const bb = standIn();
+  try {
+    const at = `https://service-card.levuche.page/buy/${blockId}`;
+    const { card } = (await drawn(await visit(at))).service as {
+      card: unknown;
+    };
+    assert.deepEqual(card, { later: null, sometimes: false });
+    const { euConsent: _yes, ...unticked } = FORM;
+    const answer = await press(at, unticked);
+    assert.equal(answer.status, 422);
+    const view = await drawn(answer);
+    assert.deepEqual((view.invalid as Record<string, unknown>).service, {
+      card: true,
+    });
+    // What they typed is still there to go on with.
+    assert.deepEqual((view.values as Record<string, unknown>).service, {
+      variant: 'large',
+      answers: { brief: FORM['q.brief'] },
+    });
+    assert.equal(bb.checkouts().length, 0);
+    assert.deepEqual(await consents(site.id), []);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a service paid whole keeps no card and asks for no yes', async () => {
+  const { site, blockId } = await serviceSite('service-whole', {
+    ...TERMS,
+    tiers: TERMS.tiers.map((tier) => ({ ...tier, depositBps: null })),
+  });
+  const bb = standIn({
+    ...TERMS,
+    tiers: TERMS.tiers.map((tier) => ({ ...tier, depositBps: null })),
+  });
+  try {
+    const at = `https://service-whole.levuche.page/buy/${blockId}`;
+    const service = (await drawn(await visit(at))).service as object;
+    assert.equal('card' in service, false);
+    const { euConsent: _yes, ...fields } = FORM;
+    assert.equal((await press(at, fields)).status, 303);
+    assert.deepEqual(await consents(site.id), []);
+  } finally {
     bb.restore();
   }
 });
@@ -376,7 +448,7 @@ test('a refused checkout keeps no answers', async () => {
   try {
     const answer = await press(
       `https://service-refused.levuche.page/buy/${blockId}`,
-      { ...BUYER, variant: 'small', 'q.brief': 'A cat' }
+      { ...BUYER, variant: 'small', 'q.brief': 'A cat', euConsent: 'yes' }
     );
     assert.equal((await drawn(answer)).state, 'sold-out');
     assert.deepEqual(await kept(site.id), { orders: [], answers: [] });
@@ -393,7 +465,7 @@ test('answers that can’t be kept stop the buyer before they pay', async () => 
   try {
     const answer = await press(
       `https://service-lost.levuche.page/buy/${blockId}`,
-      { ...BUYER, variant: 'small', 'q.brief': 'A cat' }
+      { ...BUYER, variant: 'small', 'q.brief': 'A cat', euConsent: 'yes' }
     );
     assert.equal(answer.status, 503);
     assert.equal((await drawn(answer)).state, 'busy');
@@ -409,7 +481,12 @@ test('a package with no spots left can’t be bought, and all of them gone is so
   bb.now.stock = { small: 0, large: 2 };
   try {
     const at = `https://service-spots.levuche.page/buy/${blockId}`;
-    const fields = { ...BUYER, variant: 'small', 'q.brief': 'A cat' };
+    const fields = {
+      ...BUYER,
+      variant: 'small',
+      'q.brief': 'A cat',
+      euConsent: 'yes',
+    };
     const answer = await press(at, fields);
     assert.equal(answer.status, 409);
     const view = await drawn(answer);
@@ -437,6 +514,7 @@ const FORM = {
   ...BUYER,
   variant: 'large',
   'q.brief': 'A cat, asleep\nOn a blue chair',
+  euConsent: 'yes',
 };
 
 test('going back from the payment page keeps what the buyer typed', async () => {
@@ -551,6 +629,55 @@ test('a page only visited keeps nothing in the browser', async () => {
       `https://service-visit.levuche.page/buy/${blockId}`
     );
     assert.deepEqual(answer.headers.getSetCookie(), []);
+  } finally {
+    bb.restore();
+  }
+});
+
+// Last in this file: from here on the rows have a place for their seller.
+test('an order names the seller Buildbase answered, and the page keeps it', async () => {
+  const {
+    site: { id: siteId },
+    blockId,
+  } = await serviceSite('service-seller');
+  await addSellerColumn(env.DB);
+  const bb = standIn();
+  const working = globalThis.fetch;
+  let seller: unknown = { id: 'seller-made-up' };
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const answer = await working(input, init);
+    if (!String(input).endsWith('/checkout')) return answer;
+    const body = (await answer.json()) as { order: object };
+    return Response.json({ ...body, order: { ...body.order, seller } });
+  }) as typeof fetch;
+  try {
+    const at = `https://service-seller.levuche.page/buy/${blockId}`;
+    // Nobody knows who sells: the buyer isn't sent on to pay.
+    seller = null;
+    bb.now.orderId = '64b0000000000000000000e1';
+    assert.equal((await drawn(await press(at, FORM))).state, 'busy');
+    assert.deepEqual(await kept(siteId), { orders: [], answers: [] });
+
+    seller = { id: 'seller-made-up' };
+    bb.now.orderId = '64b0000000000000000000e2';
+    assert.equal((await press(at, FORM)).status, 303);
+    const { orders, answers } = await kept(siteId);
+    assert.deepEqual(
+      [...orders, ...answers].map((row) => row.seller_id),
+      ['seller-made-up', 'seller-made-up']
+    );
+    // So does their yes to the later charge.
+    const { results: yeses } = await env.DB.prepare(
+      'SELECT kind, seller_id FROM buyer_consents WHERE site_id = ?1'
+    )
+      .bind(siteId)
+      .all();
+    assert.equal(yeses.length, 1);
+    assert.equal(yeses[0].seller_id, 'seller-made-up');
+    const page = await siteStore(env.DB, {
+      workspaceId: 'ws-service-seller',
+    }).get(siteId);
+    assert.equal(page?.sellerRef, 'seller-made-up');
   } finally {
     bb.restore();
   }

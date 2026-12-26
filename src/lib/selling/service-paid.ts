@@ -6,25 +6,25 @@
  * page the buyer lands on, the Requests screen and the daily job start
  * those. Never throws. Relative imports only.
  */
-import type { D1Database } from '@cloudflare/workers-types';
+import { sellingDb, type SellingEnv } from './db.ts';
 import { type MailSettings, tellCreator } from './service-mails.ts';
 import { serviceOrderStore } from './service-orders.ts';
 
 export async function servicePaid(
-  db: D1Database,
+  env: SellingEnv,
   mail: MailSettings,
   orderId: string,
   at: Date
 ): Promise<void> {
   try {
-    const store = serviceOrderStore(db);
+    const store = serviceOrderStore(sellingDb(env));
     const found = await store.find(orderId);
     if (!found) return;
     // A deposit's order.paid is its last part: its time started long ago.
     if (await store.paid(found.order, at))
       found.order = (await store.read(found.siteId, orderId)) ?? found.order;
     if (!found.order.deliveredAt && !found.order.refundedAt)
-      await tellCreator(db, mail, found.siteId, found.order, 'new');
+      await tellCreator(env, mail, found.siteId, found.order, 'new');
   } catch (error) {
     console.error(
       'service-paid-failed',

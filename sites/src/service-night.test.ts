@@ -13,6 +13,7 @@ import { siteStore } from '../../src/lib/db.ts';
 import { serviceOrderStore } from '../../src/lib/selling/service-orders.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { runServiceNight } from './service-night.ts';
 import type { ServiceEnv } from './service-order.ts';
 
@@ -39,7 +40,7 @@ before(async () => {
     persist: { path: join(dir, 'v3') },
   });
   env = {
-    DB: proxy.env.DB,
+    DB: groupedD1(proxy.env.DB),
     BUILDBASE_API_TOKEN: 'org1:secret',
     BUILDBASE_SERVER_URL: 'https://bb.test',
     CHECKOUT_HOSTS: 'checkout.stripe.com',
@@ -102,6 +103,7 @@ async function make(
   const id = (made += 1).toString(16).padStart(24, '0');
   await store().start({
     siteId,
+    sellerId: null,
     orderId: id,
     blockId: 'b1',
     title,

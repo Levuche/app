@@ -49,6 +49,9 @@
 //   goes on: rest 'failed' or 'paid', refunded true for all of it. Test only.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
+// - POST /api/v1/public/workspaces/:id/selling/stop-unsold: ends the open
+//   checkouts of a workspace that hasn't sold, { sold: false, ended }; one
+//   that sold is 409 SELLER_HAS_ORDERS. Not published yet.
 // - GET /api/v1/public/workspaces/:id/items (workspaces.items.list): the
 //   workspace's own items, newest first, by `status` (#188's picker).
 // - POST /api/v1/public/workspaces/:id/items (workspaces.items.create, #369):
@@ -58,6 +61,9 @@
 //   one of the workspace's own items as its seller reads it, its benefits in
 //   full (a file's seriesId, a link's url, a message's text), for the
 //   publish checks' product-empty (#357). Another workspace's is 404.
+// - PUT on the same address (workspaces.items.update): the item's content,
+//   whole, as Buildbase saves it: a benefit left out is gone (#1597).
+// - POST its /publish: a draft goes out, published from now (#1597).
 // - GET /api/v1/public/workspaces/:id/releases (workspaces.releases.list):
 //   the releases of the workspace's file series, by `seriesId` and
 //   `status`. A file item has one release, published unless its content is
@@ -131,6 +137,7 @@
 //   stock? }], questions? }: one variant for each package (deposit in basis
 //   points), its own `delivery_days` and questions, as Buildbase's item
 //   carries them, with content manual. Sent again, it replaces them.
+//   draft true makes it a draft, never published (#1597).
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
 //   Answers { id, item }.
@@ -144,6 +151,8 @@
 //   on a call's time (#370), as a buyer paying meanwhile does.
 // - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
 //   starts that many minutes from now, so its rules' windows close (#371).
+// - POST /e2e/stop-unsold { workspaceId, answer }: what the route below
+//   answers it from then on: off (404), busy (502) or sold (409).
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -170,8 +179,8 @@
 // with no checkout page. When the variant has a per-buyer limit
 // (`stock.perBuyerLimit`), a claim by an email that already holds that many
 // is refused, 422 CHECKOUT_REFUSED with the problem code
-// CLAIMED_AGAIN_PROBLEM [dev check #366: Buildbase's docs don't name it
-// yet]; only a hash of the email is kept for it. With no limit the same
+// CLAIMED_AGAIN_PROBLEM (`buyer_limit_reached`, as Buildbase answers it
+// since its per-buyer limit counts guests' earlier orders, #1279); only a hash of the email is kept for it. With no limit the same
 // email claims again and again, as Buildbase let it on dev (#1279).
 //
 // Every id, name and amount here is made up for the tests.
@@ -190,7 +199,7 @@ import {
  * The problem code of a second free claim by one email, as the app reads
  * it (CLAIMED_AGAIN_PROBLEMS in src/lib/selling/buy.ts). [dev check #366]
  */
-export const CLAIMED_AGAIN_PROBLEM = 'per_buyer_limit';
+export const CLAIMED_AGAIN_PROBLEM = 'buyer_limit_reached';
 
 /** The made-up organization id in e2e/e2e.env. */
 export const STAND_IN_ORG = '000000000000000000000e2e';
@@ -270,6 +279,31 @@ export const SHIPPED_ITEM_TYPE = {
     checkoutMode: 'buy',
     shipping: { countries: MADE_UP_SHIPS_TO },
     afterRefund: 'keep',
+  },
+};
+
+/** The item type of a download (#779), as the owner sets it up in Buildbase. */
+export const DOWNLOAD_ITEM_TYPE = {
+  key: 'download',
+  name: 'Download',
+  description: '',
+  version: 1,
+  definition: {
+    key: 'download',
+    name: 'Download',
+    sellers: ['user', 'workspace'],
+    pricing: { modes: ['fixed', 'pwyw'], currencies: ['usd'] },
+    maxVariants: 1,
+    stock: { modes: ['none'], perBuyerLimit: false },
+    benefits: ['file', 'link', 'message'],
+    fields: [],
+    variantFields: [],
+    questions: [],
+    sellerQuestions: false,
+    questionsPer: 'order',
+    review: 'none',
+    checkoutMode: 'buy',
+    afterRefund: 'revoke',
   },
 };
 
@@ -449,6 +483,8 @@ export function createSelling({
   /** Seller and item reads (the app's publish checks), oldest first. */
   const reads = [];
   const off = { all: false, workspaces: new Set() };
+  /** What stop-unsold answers a workspace, when a test says so. */
+  const stops = new Map();
   const limited = { all: false, workspaces: new Set() };
   /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
   const limitedAddresses = new Set();
@@ -596,6 +632,43 @@ export function createSelling({
     // Work the seller does after the sale (#348).
     if (content === 'manual') return [{ id: 'work', kind: 'manual' }];
     return [];
+  }
+
+  /** An item as its seller reads it: without the buyer-only `restricted`. */
+  function ownItemView(entry) {
+    const item = { ...entry.item };
+    delete item.restricted;
+    return {
+      ...item,
+      status: entry.state === 'removed' ? 'archived' : item.status,
+      benefits: entry.saved ?? sellerBenefits(item._id, entry.content),
+      problems: [],
+      createdAt: item.publishedAt ?? item.updatedAt,
+    };
+  }
+
+  /**
+   * Saves an item's content whole, as Buildbase does: a benefit the save
+   * leaves out is gone (#1597). What Buildbase alone sets stays as it was.
+   */
+  function saveItem(entry, given) {
+    const { item } = entry;
+    entry.saved = given.benefits ?? [];
+    entry.item = {
+      ...given,
+      _id: item._id,
+      typeKey: item.typeKey,
+      typeVersion: item.typeVersion,
+      seller: item.seller,
+      status: item.status,
+      publishedAt: item.publishedAt,
+      restricted: item.restricted,
+      // Buyers see each benefit's kind and title only.
+      benefits: entry.saved.map(({ id, kind, title }) =>
+        title ? { id, kind, title } : { id, kind }
+      ),
+      updatedAt: iso(),
+    };
   }
 
   /** The release a file item's series holds (ReleaseView). */
@@ -776,10 +849,15 @@ export function createSelling({
     if (given.service && given.content === undefined) given.content = 'manual';
     if (given.content !== undefined) {
       entry.content = given.content;
+      delete entry.saved;
       // Buyers see each benefit's kind and title only.
       item.benefits = sellerBenefits(item._id, given.content).map(
         ({ id, kind, title }) => (title ? { id, kind, title } : { id, kind })
       );
+    }
+    if (given.draft) {
+      item.status = 'draft';
+      item.publishedAt = null;
     }
     if (given.stock !== undefined) variant.stock.available = given.stock;
     if (given.perBuyerLimit === null) delete variant.stock.perBuyerLimit;
@@ -1226,7 +1304,20 @@ export function createSelling({
       MADE_UP_FEE_RULES[feeRules.get(kept.workspaceId) ?? 'now'] ??
       MADE_UP_FEE_RULES.now;
     const appFee = Math.round((kept.order.total * percentBps) / 10000);
-    return { ...kept.order, appFee, sellerAmount: kept.order.total - appFee };
+    // Each refund gives its part of the fee back, as Buildbase does.
+    const { refunded, total } = kept.order;
+    const refunds = refunded
+      ? [
+          {
+            id: hex24(`refund:${kept.order._id}`),
+            amount: refunded,
+            appFeeReturned: Math.floor((appFee * refunded) / total),
+            status: 'succeeded',
+            createdAt: iso(),
+          },
+        ]
+      : [];
+    return { ...kept.order, appFee, sellerAmount: total - appFee, refunds };
   }
 
   /** Adds a parcel to an order, or moves its newest one (#400, #401). */
@@ -1458,6 +1549,13 @@ export function createSelling({
       if (!workspaceId) off.all = Boolean(on);
       else if (on) off.workspaces.add(workspaceId);
       else off.workspaces.delete(workspaceId);
+      return { status: 200, body: { success: true } };
+    }
+    if (method === 'POST' && path === '/e2e/stop-unsold') {
+      const { workspaceId, answer } = await read();
+      if (!workspaceId || !['off', 'busy', 'sold'].includes(answer))
+        return { status: 400, body: { message: 'workspaceId and answer' } };
+      stops.set(workspaceId, answer);
       return { status: 200, body: { success: true } };
     }
     if (method === 'POST' && path === '/e2e/fee-rule') {
@@ -1775,6 +1873,45 @@ export function createSelling({
       };
     }
 
+    // Asked before a page is deleted: its open checkouts end, unless it sold.
+    const [, stopWorkspace] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/selling\/stop-unsold$/
+      ) ?? [];
+    if (stopWorkspace && method === 'POST') {
+      const refused = member?.(stopWorkspace);
+      if (refused) return refused;
+      log({ kind: 'stop-unsold', workspaceId: stopWorkspace });
+      const own = [...orders.values()].filter(
+        (kept) => kept.workspaceId === stopWorkspace
+      );
+      const sold = own.some((kept) => kept.order.paymentStatus !== 'unpaid');
+      const answer = stops.get(stopWorkspace) ?? (sold ? 'sold' : 'ended');
+      if (answer === 'off')
+        return { status: 404, body: { success: false, message: 'Not found' } };
+      if (answer === 'busy')
+        return {
+          status: 502,
+          body: {
+            error: true,
+            message: 'Stripe didn’t answer',
+            code: 'STRIPE_ERROR',
+          },
+        };
+      if (answer === 'sold')
+        return {
+          status: 409,
+          body: {
+            error: true,
+            message: 'This workspace has orders',
+            code: 'SELLER_HAS_ORDERS',
+          },
+        };
+      const open = own.filter((kept) => kept.order.checkout === 'open');
+      for (const { order } of open) order.checkout = 'expired';
+      return { status: 200, body: { sold: false, ended: open.length } };
+    }
+
     // #799: the seller's invoice details, which <SellerInvoicing> reads
     // and saves on Selling > Seller details. Saved as given; Buildbase's own
     // checks of the details are its business, not this stand-in's.
@@ -1840,7 +1977,7 @@ export function createSelling({
     const [, ownWorkspace, ownItem] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)$/) ??
       [];
-    if (ownWorkspace && method === 'GET') {
+    if (ownWorkspace && (method === 'GET' || method === 'PUT')) {
       reads.push({ at: iso(), kind: 'contents', workspaceId: ownWorkspace });
       const refused = member?.(ownWorkspace);
       if (refused) return refused;
@@ -1848,19 +1985,23 @@ export function createSelling({
       const entry = items.get(ownItem);
       if (!entry || entry.workspaceId !== ownWorkspace)
         return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
-      // A seller reads its own item without the buyer-only `restricted`.
-      const item = { ...entry.item };
-      delete item.restricted;
-      return {
-        status: 200,
-        body: {
-          ...item,
-          status: entry.state === 'removed' ? 'archived' : item.status,
-          benefits: sellerBenefits(item._id, entry.content),
-          problems: [],
-          createdAt: item.publishedAt ?? item.updatedAt,
-        },
-      };
+      if (method === 'PUT') saveItem(entry, await read());
+      return { status: 200, body: ownItemView(entry) };
+    }
+
+    const [, publishWorkspace, publishItem] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)\/publish$/
+      ) ?? [];
+    if (publishWorkspace && method === 'POST') {
+      const refused = member?.(publishWorkspace);
+      if (refused) return refused;
+      const entry = items.get(publishItem);
+      if (!entry || entry.workspaceId !== publishWorkspace)
+        return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
+      entry.item.status = 'published';
+      entry.item.publishedAt = iso();
+      return { status: 200, body: ownItemView(entry) };
     }
 
     const [, releasesWorkspace] =
@@ -2098,7 +2239,7 @@ export function createSelling({
           refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
         })
       );
-      const view = () => ({ ...order, payments });
+      const view = () => ({ ...saleOf(kept), payments });
       if (!saleAct) return { status: 200, body: view() };
       const given = (await read()) ?? {};
       log({

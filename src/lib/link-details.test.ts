@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   canFetchLink,
+  fetchLinkJson,
   fetchLinkPage,
   fetchLinkPicture,
   fillLinkCard,
@@ -187,6 +188,31 @@ test('a redirect to this machine, or a page that isn’t one, is refused', async
     null
   );
   assert.equal(await fetchLinkPage('http://localhost/', { fetch: run }), null);
+});
+
+test('what is sent with a request is never sent on to another address', async () => {
+  const asked: { url: string; method?: string; body?: unknown }[] = [];
+  const run = (async (url: string, init?: RequestInit) => {
+    asked.push({ url, method: init?.method, body: init?.body });
+    return url.endsWith('/moved')
+      ? new Response(null, {
+          status: 307,
+          headers: { location: 'https://api.example.com/graphql' },
+        })
+      : Response.json({ data: 1 });
+  }) as typeof fetch;
+  const body = '{"query":"{ me }"}';
+  const ask = (path: string) =>
+    fetchLinkJson(`https://api.example.com/${path}`, undefined, {
+      fetch: run,
+      body,
+    });
+  assert.deepEqual(await ask('graphql'), { data: 1 });
+  assert.equal(await ask('moved'), null);
+  assert.deepEqual(asked, [
+    { url: 'https://api.example.com/graphql', method: 'POST', body },
+    { url: 'https://api.example.com/moved', method: 'POST', body },
+  ]);
 });
 
 test('a picture is taken only when it is one and small enough', async () => {

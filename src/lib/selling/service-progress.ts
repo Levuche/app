@@ -44,6 +44,12 @@ export type ServiceState =
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * How long after delivery or a refund the answers are kept (S4). The buy
+ * page tells buyers, so a change here changes what they read.
+ */
+export const ANSWERS_KEPT_DAYS = 180;
+
 /** The Requests screen's Due soon: due within 48 hours (#395). */
 export const DUE_SOON_MS = 2 * DAY_MS;
 /** The job runs once a day, so it looks a day further to say it in time. */

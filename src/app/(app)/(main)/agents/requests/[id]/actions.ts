@@ -10,10 +10,12 @@ import { HELD_ACTIONS } from '@/lib/agent/held-actions';
 import { agentRequests, isRequestId } from '@/lib/agent/requests';
 import { agentRevocations } from '@/lib/agent/revocations';
 import { mayDecline } from '@/lib/agent/routing';
-import { bb, requireUser } from '@/lib/buildbase';
+import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
+import { buildbase } from '@/lib/buildbase-config';
 import { isGuest, savePageHref } from '@/lib/guest';
 import { agentRequestNeedsEmail } from '@/lib/guest-upgrade';
 import { database, fileBucket } from '@/lib/sites';
+import { askStopUnsold } from '@/lib/selling/sold';
 import { seatOn } from '@/lib/waiting-requests';
 
 function back(id: string, outcome?: string): never {
@@ -54,7 +56,12 @@ export async function confirmAgentRequest(form: FormData) {
       users: bb.users,
       invitations: bb.invitations,
     },
-    bb.addOns
+    bb.addOns,
+    async (workspaceId) =>
+      askStopUnsold(workspaceId, {
+        serverUrl: buildbase.serverUrl,
+        sessionId: await currentSessionId(),
+      })
   );
   const env = { db, files: await fileBucket().catch(() => undefined) };
 

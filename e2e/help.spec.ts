@@ -15,6 +15,7 @@ const GUIDES = [
   'Moving from another link-in-bio tool',
   'Trying Levuche as a guest',
   'Your pages',
+  'Several pages on one site',
   'Working as a team',
   'Editing your page',
   'Your brand',

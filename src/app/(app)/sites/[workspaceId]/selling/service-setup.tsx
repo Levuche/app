@@ -149,6 +149,7 @@ export function ServiceSetup({
         </div>
         <div className="flex flex-col gap-3">
           <h4 className="text-app-body m-0 font-semibold">{WORDS.questions}</h4>
+          <p className={hint}>{WORDS.dontAsk}</p>
           {draft.questions.length ? null : <p className={hint}>{WORDS.none}</p>}
           {draft.questions.map((question, at) => {
             const field = `${id}-q${at}`;

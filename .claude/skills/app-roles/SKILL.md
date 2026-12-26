@@ -85,6 +85,9 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   change name what they saw, go through `savePart(access, PART.x(), write)`
   and are refused naming who saved first (app-data, app-editor-dashboard
   skills). `getSite()` gives `userId` and `who(userId)` for that.
+- Orders, buyers and money (`seeSales`, `sell`) are for the owner and
+  admins: one rule in `holds` (`permissions.ts`), which `can`, `may` and
+  `allows` all ask, so nothing checks it by hand (#438).
 - Agent tools never give an agent more than its person's permissions.
 - Money, buyers, emails and subscribers are hidden from roles without the
   view permission, with no hint of the numbers. Money gates use the named

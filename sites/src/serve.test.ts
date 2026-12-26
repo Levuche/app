@@ -36,6 +36,7 @@ import {
   sitemapXml,
 } from './visitor.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-sites-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -46,7 +47,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  env = { DB: proxy.env.DB, BUILD_ID: 'test' };
+  env = { DB: groupedD1(proxy.env.DB), BUILD_ID: 'test' };
 });
 
 after(async () => {
@@ -1740,6 +1741,64 @@ test('a short link writes a click point, beside its count', async () => {
     },
   ]);
   assert.equal((await links.list(site.id))[0]?.clicks, 1);
+});
+
+test('a short link click that can’t be saved is logged and counted for the team, and the visitor still goes on (#1506)', async () => {
+  const { site } = await liveSite('ws-go-missed', 'busy-day');
+  const links = shortLinkStore(env.DB, { workspaceId: 'ws-go-missed' });
+  assert.ok(
+    await links.create(
+      site.id,
+      {
+        name: 'spring',
+        target: 'https://shop.example.com/sale',
+        source: '',
+        medium: '',
+        campaign: '',
+      },
+      'user-1'
+    )
+  );
+  const stats = statsDataset();
+  const busy = new Proxy(env.DB, {
+    get(target, key) {
+      if (key === 'prepare')
+        return (sql: string) => {
+          if (sql.startsWith('UPDATE short_links SET clicks'))
+            throw new Error('D1_ERROR: D1 DB is overloaded');
+          return target.prepare(sql);
+        };
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const logged: string[] = [];
+  const error = console.error;
+  console.error = (...parts: unknown[]) => void logged.push(parts.join(' '));
+  try {
+    const response = await served(
+      visitor(
+        'https://busy-day.levuche.page/go/spring?ref=secret-tag',
+        { headers: { 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile' } },
+        'US'
+      ),
+      { ...env, DB: busy, PAGE_STATS: stats },
+      renderer
+    );
+    assert.equal(response.status, 302);
+  } finally {
+    console.error = error;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(
+    logged[0],
+    new RegExp(`site ${site.id}, link spring .*overloaded`)
+  );
+  assert.doesNotMatch(logged[0], /secret-tag|iPhone|US\b/);
+  assert.deepEqual(
+    stats.points.filter((one) => one.indexes?.[0] !== site.id),
+    [{ indexes: ['missed-click'], blobs: ['missed-click'], doubles: [0, 0] }]
+  );
 });
 
 test('stats keep only a rough device and the referrer’s host', () => {
@@ -4696,6 +4755,52 @@ test('levuche.page/order sends the buyer on to the page that sold it (#191)', as
   } finally {
     bb.restore();
   }
+});
+
+test('a page inside another is served at its address, on both hosts (#22)', async () => {
+  const workspaceId = 'ws-inside';
+  const store = siteStore(env.DB, { workspaceId });
+  const pages = pageStore(env.DB, { workspaceId });
+  const site = await store.create('inside-page', starterBlocks('inside-page'));
+  assert.ok(site);
+  for (const path of ['shop', 'shop/cakes'])
+    await pages.add(site.id, { title: path, path }, [
+      { type: 'section-heading', props: { title: path } },
+    ]);
+  await store.publish(site.id, 'sam', null);
+  const inner = await get('https://inside-page.levuche.page/shop/cakes');
+  assert.equal(inner.status, 200);
+  assert.match(await inner.text(), /page inside-page\/shop\/cakes blocks=1/);
+  for (const path of ['shop/pies', 'cakes', 'shop/cakes/red'])
+    assert.equal(
+      (await get(`https://inside-page.levuche.page/${path}`)).status,
+      404,
+      path
+    );
+});
+
+test('a page that becomes Home is at the site’s address, and its old one goes there (#22)', async () => {
+  const workspaceId = 'ws-new-home';
+  const store = siteStore(env.DB, { workspaceId });
+  const pages = pageStore(env.DB, { workspaceId });
+  const site = await store.create('new-home', starterBlocks('new-home'));
+  assert.ok(site);
+  const added = await pages.add(site.id, { title: 'Shop', path: 'shop' }, [
+    { type: 'section-heading', props: { title: 'Shop' } },
+  ]);
+  assert.ok(added && typeof added === 'object');
+  await store.publish(site.id, 'sam', null);
+  assert.equal((await get('https://new-home.levuche.page/shop')).status, 200);
+  await pages.makeHome(added.id);
+  const old = (await store.pages(site.id))[1].path;
+  await store.publish(site.id, 'sam', null);
+  const home = await get('https://new-home.levuche.page/');
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /page new-home\/ blocks=1/);
+  const moved = await get('https://new-home.levuche.page/shop');
+  assert.equal(moved.status, 301);
+  assert.equal(moved.headers.get('Location'), 'https://new-home.levuche.page');
+  assert.equal((await get(`https://new-home.levuche.page/${old}`)).status, 200);
 });
 
 test('a permanent showcase shows its draft at its address as an example, never indexed', async () => {

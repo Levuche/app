@@ -8,6 +8,7 @@ import {
 import { expectNoA11yViolations } from './a11y';
 import { d1 } from './database';
 import { SITES } from './live-page';
+import { seedPages } from './site-pages';
 
 // Publishing (#21) against the stand-in Buildbase server and a local D1
 // database: skipped on a deployed preview.
@@ -1250,7 +1251,7 @@ test('a section still holding an example link is listed, and publishing still wo
   await expect(
     leftovers.getByRole('heading', { name: 'Still from an example' })
   ).toBeVisible();
-  await expect(leftovers.locator('[data-example-leftover]')).toHaveCount(1);
+  await expect(leftovers.locator('[data-row=example-leftover]')).toHaveCount(1);
   await expect(leftovers).toContainText(
     'It still links to a made-up example address.'
   );
@@ -1283,6 +1284,12 @@ test('a picture from another site that can’t be copied is left out of the live
   await expect(page.getByRole('status').first()).toHaveText(
     'Version 1 is live. A picture from another site couldn’t be copied, so the live page leaves it out: upload it instead.'
   );
+  // The section it was in is one press away (#1500).
+  const missing = page.locator('[data-pictures-left-out]');
+  await expect(missing.getByRole('listitem')).toHaveCount(1);
+  await expect(
+    missing.getByRole('link', { name: 'Change profile' })
+  ).toHaveAttribute('href', new RegExp(`/sites/${id}/edit\\?block=`));
   // The draft keeps the address, so it's no change to discard.
   await expect(
     page.getByRole('button', { name: 'Discard changes' })
@@ -1296,4 +1303,55 @@ test('a picture from another site that can’t be copied is left out of the live
     `SELECT b.props FROM blocks b JOIN pages p ON p.id = b.page_id JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}' AND b.type = 'creator-header'`
   );
   expect(draft.props).toContain(outside);
+});
+
+test('on a site with several pages, Publish says which page a section is on and folds a long list (#1500)', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Many pages');
+  await removeEmptyBlocks(page, id);
+  await request.post(`${MOCK}/e2e/paid`, {
+    data: { workspaceId: id, feature: 'pages' },
+  });
+  // Eight more pages, each with a section that still points at example.com,
+  // and one of them with a picture that can't be copied.
+  const titles = ['Shop', 'About', 'Classes', 'Music', 'Press', 'Tour', 'Help'];
+  seedPages(id, [...titles, 'Photos']);
+  const ofSite = `page_id IN (SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id WHERE s.workspace_id = '${id}'`;
+  d1(
+    `UPDATE blocks SET props = json_set(props, '$.detail', 'See https://example.com/more') WHERE type = 'section-heading' AND ${ofSite})`
+  );
+  d1(
+    `UPDATE blocks SET type = 'site-image', props = '{"src":"https://pictures.levuche-e2e-nowhere.net/me.jpg","alt":"Me"}' WHERE ${ofSite} AND p.title = 'Photos')`
+  );
+
+  await page.goto(`/sites/${id}/publish`);
+  const leftovers = page.locator('[data-example-leftovers]');
+  const rows = leftovers.locator('[data-row=example-leftover]');
+  await expect(rows).toHaveCount(titles.length);
+  await expect(rows.filter({ visible: true })).toHaveCount(5);
+  await expect(leftovers.getByText('Shop', { exact: true })).toBeVisible();
+  await expect(
+    leftovers.getByRole('link', { name: 'Change heading on About' })
+  ).toBeVisible();
+  await leftovers.getByText('Show 2 more').click();
+  await expect(rows.filter({ visible: true })).toHaveCount(titles.length);
+  await expectNoA11yViolations(page);
+
+  await publish(page, id);
+  await expect(page.getByRole('status').first()).toContainText(
+    'the live page leaves it out'
+  );
+  const missing = page.locator('[data-pictures-left-out]');
+  await expect(missing.getByText('Photos', { exact: true })).toBeVisible();
+  const change = missing.getByRole('link', { name: /^Change .+ on Photos$/ });
+  await expect(change).toBeVisible();
+  await expectNoA11yViolations(page);
+  await change.click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/edit\\?block=`));
+  await expect(
+    page.locator('[data-page-strip] [aria-current=page]')
+  ).toContainText('Photos');
 });

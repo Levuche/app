@@ -64,7 +64,16 @@ export function onOurWebsite(href: string): string {
 export const galleryUrl = `${websiteUrl}/components`;
 
 /**
- * The site whose example pages (#171, #172) the app links to and takes
- * pictures from: this environment's website, as galleryUrl.
+ * The site whose example pages (#171, #172) the app links to: this
+ * environment's website, as galleryUrl.
  */
 export const examplesOrigin = websiteUrl;
+
+/**
+ * Where an example drawing takes its pictures from: levuche.com in every
+ * environment, because dev.levuche.com is behind team sign-in and answers a
+ * picture with a redirect (#1507). The end-to-end tests serve them
+ * themselves instead (NEXT_PUBLIC_EXAMPLE_PICTURES_ORIGIN in e2e/e2e.env).
+ */
+export const examplePicturesOrigin =
+  process.env.NEXT_PUBLIC_EXAMPLE_PICTURES_ORIGIN || PRODUCTION_WEBSITE_URL;

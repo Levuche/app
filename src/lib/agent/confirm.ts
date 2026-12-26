@@ -13,8 +13,16 @@ export const dashboardActor = (
   user: Pick<IUserProfile, 'id'>,
   workspace: WorkspaceActions,
   team?: Actor['team'],
-  addOns?: Actor['addOns']
-): Actor => ({ userId: user.id, via: 'dashboard', workspace, team, addOns });
+  addOns?: Actor['addOns'],
+  stopUnsold?: Actor['stopUnsold']
+): Actor => ({
+  userId: user.id,
+  via: 'dashboard',
+  workspace,
+  team,
+  addOns,
+  stopUnsold,
+});
 
 /** What a request comes to now, or why it can't happen now. */
 export type Fresh =

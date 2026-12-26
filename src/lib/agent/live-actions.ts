@@ -15,7 +15,11 @@ import { CREATOR_SELLING_WORDS } from '../selling-copy.ts';
 import { needsSellingCheck } from '../selling/gates.ts';
 import { sellingRecords } from '../selling/records.ts';
 import { appUrl } from '../site.ts';
-import { keepOutsidePictures, withKeptPictures } from '../kept-pictures.ts';
+import {
+  keepOutsidePictures,
+  picturesLeftOut,
+  withKeptPictures,
+} from '../kept-pictures.ts';
 import { videoCovers } from '../video-covers.ts';
 import type { Actor } from '../ops/access.ts';
 import {
@@ -106,7 +110,10 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
   if (fixes.length)
     throw new McpToolError(
       `The draft needs a fix before it can go live: ${fixes
-        .map((fix) => `${fix.label}: ${fix.problems.join(' ')}`)
+        .map(
+          (fix) =>
+            `${fix.label}${fix.page && fix.blockId ? ` on ${fix.page.title}` : ''}: ${fix.problems.join(' ')}`
+        )
         .join(' ')}`,
       {
         code: 'needs_fix',
@@ -114,6 +121,7 @@ async function publishable(actor: Actor, env: ActionEnv, siteId: unknown) {
           fixes: fixes.map((fix) => ({
             section_id: fix.blockId,
             label: fix.label,
+            ...(fix.page ? { page: fix.page.title } : {}),
             problems: fix.problems,
           })),
         },
@@ -213,6 +221,13 @@ export const publishDraft: HeldAction = {
       ...(pictures?.missed
         ? {
             pictures_left_out: pictures.missed,
+            left_out_of: picturesLeftOut(
+              withKeptPictures(draft, pictures.kept)
+            ).map((left) => ({
+              section_id: left.blockId,
+              label: left.label,
+              ...(left.page ? { page: left.page.title } : {}),
+            })),
             note: 'Pictures from other sites are copied into the page when it’s published. These couldn’t be copied, so the live page leaves them out: upload them instead.',
           }
         : {}),

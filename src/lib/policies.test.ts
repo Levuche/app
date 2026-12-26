@@ -21,6 +21,7 @@ import {
   STARTING_TEXT,
   SUGGESTED_KINDS,
 } from './policies.ts';
+import { pagePathError } from './site-pages.ts';
 
 test('a title makes an address of small letters, numbers and dashes', () => {
   assert.equal(slugFrom('Shipping & Returns!'), 'shipping-returns');
@@ -58,6 +59,29 @@ test('an address has to be free and well formed', () => {
   assert.match(slugError('shop', new Set(['shop'])) ?? '', /Another/);
   for (const slug of RESERVED_POLICY_SLUGS)
     assert.notEqual(slugError(slug), null);
+});
+
+test("the addresses of Levuche's buyer and seller pages are kept back", () => {
+  const kept = `accounts cancel claim closed downloads earnings files inbox invoice
+    invoices logout messages orders payment payments payouts purchases
+    receipt receipts request requests sign-in sign-out signin signout
+    stop-emails`;
+  for (const slug of kept.split(/\s+/)) {
+    assert.match(slugError(slug) ?? '', /kept for Levuche/, slug);
+    assert.match(pagePathError(slug) ?? '', /kept for Levuche/, slug);
+  }
+  // A creator may well want one of these.
+  for (const slug of ['courses', 'tickets', 'membership', 'support', 'shop'])
+    assert.equal(slugError(slug), null, slug);
+});
+
+test('a policy keeps the address it has, kept for Levuche since or not', () => {
+  const form = { title: 'Messages', slug: 'messages', body: 'Write to us.' };
+  const own = new Set(['messages']);
+  assert.equal(checkPolicyFields(form, new Set(), own).errors, undefined);
+  assert.match(checkPolicyFields(form).errors?.slug ?? '', /kept for Levuche/);
+  // Its own is still refused when another policy or page has it.
+  assert.match(slugError('messages', own, own) ?? '', /Another/);
 });
 
 test('every suggested policy has a free address and starting text', () => {

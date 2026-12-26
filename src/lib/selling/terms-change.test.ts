@@ -12,7 +12,7 @@ import type { TermsChangeCard, TermsChangeInput } from './terms-change.ts';
 
 const { termsChangeCard } = await import('./terms-change.ts');
 const { agreeToTerms } = await import('./agree.ts');
-const { pageTermsCurrent, cardCurrent, versionInEffect } =
+const { pageTermsCurrent, cardCurrent, nextTermsToAgree, versionInEffect } =
   await import('./current.ts');
 const { sellingGates } = await import('./gates.ts');
 const { feeRuleHash, feeRuleText, readFeeRule, readStripeEstimate } =
@@ -369,6 +369,14 @@ test('the published list puts each Seller terms version in effect from its day',
       textHash:
         '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
     },
+    {
+      last: '2027-01-27T23:59:59.000Z',
+      first: '2027-01-28T00:00:00.000Z',
+      before: '1.2',
+      version: '1.3',
+      textHash:
+        '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
+    },
   ];
   for (const day of days) {
     const inEffect = (at: string) =>
@@ -391,4 +399,20 @@ test('a page that agreed to Seller terms 1.1 is asked for 1.2 from its day', () 
     pageTermsCurrent([first, second], SELLER_TERMS_VERSIONS, now).current,
     true
   );
+});
+
+test('a page that agreed to 1.2 is asked for 1.3 on its day, and not before', () => {
+  const [, second, third] = SELLER_TERMS_VERSIONS;
+  const before = new Date('2027-01-27T23:59:59.000Z');
+  const day = new Date(third.effectiveAt);
+  // Until then levuche.com shows 1.2, so nobody may agree to 1.3 unread.
+  assert.equal(nextTermsToAgree([second], SELLER_TERMS_VERSIONS, before), null);
+  assert.equal(
+    pageTermsCurrent([second], SELLER_TERMS_VERSIONS, before).current,
+    true
+  );
+  assert.deepEqual(nextTermsToAgree([second], SELLER_TERMS_VERSIONS, day), {
+    version: third,
+    inEffect: true,
+  });
 });

@@ -315,7 +315,7 @@ export const ONLY: Record<
   'pack-missing': () =>
     draftOf(sellingBlock(), {
       id: 'r1',
-      type: 'contribution-graph',
+      type: 'review-summary',
       props: {},
     }),
 };

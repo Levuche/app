@@ -170,11 +170,11 @@ test('every section in a paid pack is listed locked, unless a link adds it', () 
     );
   assert.ok(!SECTION_CHOICES.some((c) => c.pack && canAdd(c)));
   // Locked sections sit after the free ones in their group.
-  const code = findSections('', 'developer', { packs: PAID_PACKS });
-  const firstLocked = code.findIndex((c) => c.pack);
+  const feeds = findSections('', 'feeds', { packs: PAID_PACKS });
+  const firstLocked = feeds.findIndex((c) => c.pack);
   assert.ok(firstLocked > 1);
-  assert.ok(code.slice(firstLocked).every((c) => c.pack === 'developer'));
-  assert.ok(code.slice(0, firstLocked).every(canAdd));
+  assert.ok(feeds.slice(firstLocked).every((c) => c.pack));
+  assert.ok(feeds.slice(0, firstLocked).every(canAdd));
 });
 
 test('a new section from the panel starts empty', () => {
@@ -216,10 +216,11 @@ test('search finds sections by name, what they are for and group', () => {
   );
   assert.deepEqual(types('fans', 'links'), []);
   // A pack's name finds its sections.
-  assert.ok(types('developer pack').includes('contribution-graph'));
+  assert.ok(types('growth pack').includes('review-summary'));
   // Free ones are found by their own names, not the pack's.
   assert.ok(!types('developer pack').includes('github-profile'));
   assert.ok(!types('developer pack').includes('repo-card'));
+  assert.ok(!types('developer pack').includes('contribution-graph'));
   assert.ok(!types('growth pack').includes('locked-link'));
   assert.deepEqual(types('swipe'), ['image-carousel']);
 });

@@ -157,8 +157,12 @@ async function checked(
   fields: PolicyFields,
   policyId?: string
 ) {
-  const taken = await policies(ctx, siteId).takenSlugs(site.site.id, policyId);
-  const result = checkPolicyFields({ ...fields }, taken);
+  const store = policies(ctx, siteId);
+  const [taken, own] = await Promise.all([
+    store.takenSlugs(site.site.id, policyId),
+    policyId ? store.ownSlugs(site.site.id, policyId) : undefined,
+  ]);
+  const result = checkPolicyFields({ ...fields }, taken, own);
   if (result.errors)
     invalid(
       `Nothing saved. ${Object.entries(result.errors)

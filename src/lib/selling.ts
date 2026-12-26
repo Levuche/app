@@ -78,6 +78,8 @@ export interface SellerState {
   canSell: boolean;
   /** Stripe has payouts off while the seller can still sell: a warning. */
   payoutsPaused: boolean;
+  /** Buildbase's id of the seller, for `keepSellerRef`. */
+  id?: string;
 }
 
 /** Where the context's outside facts come from: Buildbase, and two seams. */
@@ -147,8 +149,10 @@ export function readSeller(body: unknown): SellerState | null {
     typeof abilities?.canSell === 'boolean'
       ? abilities.canSell
       : seller.status === 'active';
+  const id = seller._id ?? seller.id;
   return {
     canSell,
+    ...(typeof id === 'string' && id ? { id } : {}),
     // Only a warning while it can sell: before, seller-not-ready says it.
     payoutsPaused:
       canSell &&

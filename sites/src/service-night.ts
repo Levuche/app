@@ -8,6 +8,7 @@
 // is told anything, so a request refunded elsewhere gets no reminder. A few
 // orders a night for each email: the rest wait for the next. Never throws,
 // and logs counts only.
+import { sellingDb } from '../../src/lib/selling/db.ts';
 import { tellBuyer, tellCreator } from '../../src/lib/selling/service-mails.ts';
 import {
   type NightOrder,
@@ -46,7 +47,7 @@ export async function runServiceNight(
     answers: 0,
     tokens: 0,
   };
-  const store = serviceOrderStore(env.DB);
+  const store = serviceOrderStore(sellingDb(env));
   const mail = serviceMailOf(env);
   try {
     // First, so a night without Buildbase still deletes what it should.
@@ -70,7 +71,7 @@ export async function runServiceNight(
         const paid = await store.read(one.siteId, one.order.orderId);
         // A deposit gets no receipt yet: its buyer needs the page's address.
         if (paid && read.standing === 'part-paid') {
-          const told = await tellBuyer(env.DB, mail, one.siteId, paid, read, {
+          const told = await tellBuyer(env, mail, one.siteId, paid, read, {
             kind: 'requested',
           });
           if (told === 'sent') night.sent += 1;
@@ -98,10 +99,10 @@ export async function runServiceNight(
         }
         const result =
           kind === 'ready' || kind === 'declined'
-            ? await tellBuyer(env.DB, mail, one.siteId, one.order, seen.read, {
+            ? await tellBuyer(env, mail, one.siteId, one.order, seen.read, {
                 kind,
               })
-            : await tellCreator(env.DB, mail, one.siteId, one.order, kind);
+            : await tellCreator(env, mail, one.siteId, one.order, kind);
         if (result === 'sent') night.sent += 1;
       }
     return night;

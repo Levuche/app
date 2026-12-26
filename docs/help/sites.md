@@ -1,7 +1,8 @@
 # Your pages
 
 Each page has its own name, its own address on levuche.page and its own
-teammates. You can have up to 5 pages.
+teammates. You can have up to 5 pages. Want more pages at one address, with a
+menu between them? See [Several pages on one site](more-pages.md).
 
 ## Make your first page
 
@@ -109,7 +110,10 @@ step is **Review and publish**, ahead of any steps left in the list.
 ## Make another page
 
 Choose **Your pages** in the side menu, then **Make another page** at the
-top right. Your name at the foot of the side menu has the same button.
+top right. Your name at the foot of the side menu has the same button. It's a
+separate page, with its own address, team and payment. To add a page to the
+site you have, such as a shop, see
+[Several pages on one site](more-pages.md).
 
 ![Your pages, with Corner Bakery and Weekend Market as cards, each with Edit, and Make another page at the top right](pictures/sites-your-pages.png)
 

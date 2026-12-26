@@ -83,6 +83,10 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
   const link = page.locator('[data-short-link="spring-sale"]');
   await expect(link).toContainText(`${handle}.levuche.page/go/spring-sale`);
   await expect(link).toContainText('Goes to https://shop.example/sale');
+  // Its tags are on the card, not only in its form (#1502).
+  await expect(link.locator('[data-link-tags]')).toHaveText(
+    'Adds source instagram'
+  );
   await expect(link.locator('[data-clicks]')).toHaveText('0 clicks');
   const qr = link.getByRole('link', { name: 'Download QR code' });
   await expect(qr).toHaveAttribute('download', 'spring-sale-qr-code.svg');
@@ -111,6 +115,9 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
     'Saved. The link goes there now.'
   );
   await expect(link).toContainText('Goes to https://shop.example/summer');
+  await expect(link.locator('[data-link-tags]')).toHaveText(
+    'Adds source instagram, campaign summer'
+  );
 
   await change.getByRole('button', { name: 'Remove this link' }).click();
   await expect(link).toHaveCount(0);

@@ -143,6 +143,8 @@ export const EDITOR_BLOCKS = [
   'repo-card',
   'repo-list',
   'package-stats',
+  'contribution-graph',
+  'live-status',
 ] as const;
 
 /**
@@ -745,6 +747,8 @@ const LABELS: Record<EditorBlockType, string> = {
   'repo-card': 'Repository',
   'repo-list': 'Repositories',
   'package-stats': 'Package stats',
+  'contribution-graph': 'Contributions',
+  'live-status': 'Live status',
 };
 
 /**

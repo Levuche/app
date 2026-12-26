@@ -8,6 +8,8 @@ import {
   MAX_PAGE_TITLE,
   PAGE_KINDS,
   pagePathError,
+  pathParts,
+  pathsInside,
   pageStart,
   pageState,
   pageTitle,
@@ -44,6 +46,36 @@ test('a name becomes a free address, always one a page can take', () => {
       taken.add(path);
     }
   }
+});
+
+test('a page can be inside one other page', () => {
+  const taken = new Set(['shop', 'about', 'shop/hats']);
+  assert.equal(pagePathError('shop/cakes', taken), null);
+  // Only the first part is kept for Levuche or a language.
+  assert.equal(pagePathError('shop/order', taken), null);
+  assert.equal(pagePathError('shop/hi', taken), null);
+  assert.match(pagePathError('shop/hats', taken) ?? '', /Another/);
+  assert.match(pagePathError('news/cakes', taken) ?? '', /no page at news/);
+  assert.match(pagePathError('shop/hats/red', taken) ?? '', /one other page/);
+  for (const path of ['shop/', '/shop', 'shop//a', 'shop/A', 'shop/-a', '/'])
+    assert.ok(pagePathError(path, taken), path);
+  // Not inside itself, and not while others are inside it.
+  assert.ok(pagePathError('shop/new', new Set(['about']), 'shop'));
+  const others = new Set(['about', 'shop/hats']);
+  assert.match(
+    pagePathError('about/shop', others, 'shop') ?? '',
+    /pages inside it/
+  );
+  assert.equal(pagePathError('store', others, 'shop'), null);
+
+  assert.deepEqual(pathParts('shop/cakes'), { inside: 'shop', end: 'cakes' });
+  assert.deepEqual(pathParts('shop'), { inside: '', end: 'shop' });
+  assert.deepEqual(pathsInside('shop', ['shop', 'shop/a', 'shops/b']), [
+    'shop/a',
+  ]);
+  assert.deepEqual(pathsInside('', ['shop']), []);
+  assert.equal(freePagePath('Hats', taken, 'shop'), 'shop/hats-2');
+  assert.equal(freePagePath('Hats', taken), 'hats');
 });
 
 test('a name is one tidy line that fits a menu', () => {

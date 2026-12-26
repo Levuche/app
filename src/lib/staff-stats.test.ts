@@ -192,6 +192,34 @@ test('the staff view: totals with today, activation, growing pages, folded lists
   assert.deepEqual(stats.destinations, [{ value: 'shop.example', count: 7 }]);
   assert.deepEqual(stats.blockTypes, [{ value: 'link-list', count: 7 }]);
   assert.deepEqual(stats.levucheLinks, [{ value: 'made_with', count: 1 }]);
+  assert.equal(stats.missedClicks, 0);
+});
+
+test('short link clicks that couldn’t be saved are counted for the team, and in no page’s numbers (#1506)', async () => {
+  const before = await readStaffStats(reader(), db, 7, NOW);
+  const missed = (day: string) => ({
+    timestamp: `${day}T07:00:00.000Z`,
+    index1: 'missed-click',
+    dataset: 'levuche_page_stats',
+    blobs: ['missed-click'],
+  });
+  const added = [missed(ago(0)), missed(ago(3)), missed(ago(20))];
+  points.push(...added);
+  try {
+    const after = await readStaffStats(reader(), db, 7, NOW);
+    assert.deepEqual(after, { ...before, missedClicks: 2 });
+  } finally {
+    points.splice(points.length - added.length, added.length);
+  }
+  // Analytics Engine down: said, not shown as none.
+  const error = console.error;
+  console.error = () => undefined;
+  try {
+    const down = await readStaffStats(reader(500), db, 7, NOW);
+    assert.equal(down.missedClicks, null);
+  } finally {
+    console.error = error;
+  }
 });
 
 test('the staff view waits for the database twice, and Analytics Engine beside it', async () => {
@@ -227,7 +255,7 @@ test('the staff view waits for the database twice, and Analytics Engine beside i
   // Eight in one trip, then the growing pages' channels.
   assert.deepEqual(batches, [8]);
   assert.equal(prepared, 9);
-  assert.deepEqual(besideD1, [true]);
+  assert.deepEqual(besideD1, [true, true]);
 });
 
 test('activation: 10 views and a click within 7 days of the first publish', async () => {

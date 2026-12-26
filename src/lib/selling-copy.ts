@@ -775,6 +775,7 @@ export const CREATOR_SELLING_WORDS = {
           program: 'Program',
           status: 'Status',
           joined: 'Joined',
+          payPal: 'PayPal',
           earned: 'Earned',
           actions: 'Actions',
         },
@@ -784,6 +785,7 @@ export const CREATOR_SELLING_WORDS = {
           paused: 'Paused',
           banned: 'Removed',
         },
+        payPal: { added: 'PayPal added', none: 'No PayPal address yet' },
         noName: 'No name given',
         code: (code: string) => `Code ${code}`,
         nothing: 'Nothing yet',
@@ -848,6 +850,8 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** Bank account and Documents are the owner's (connectPayouts). */
     ownerOnly: {
+      /** After either line, when the owner's name is known. */
+      ask: (owner: string) => `Ask ${owner}.`,
       bank: 'Only the page’s owner can see and change the bank account.',
       documents:
         'Only the page’s owner can see the payments account’s documents.',
@@ -897,7 +901,7 @@ export const CREATOR_SELLING_WORDS = {
     subject: 'Subject',
     body: 'Message',
     bodyHint:
-      'Plain text. Web addresses become links. We add your contact details and a link to stop these emails.',
+      'Plain text. Web addresses become links. We add your contact details and a link to stop these emails. Replies go to your contact email.',
     test: 'Send me a test',
     testing: 'Sending…',
     tested: (email: string) => `Test sent to ${email}.`,
@@ -967,6 +971,16 @@ export const CREATOR_SELLING_WORDS = {
     showBody: 'Read the message',
   },
 
+  /** Deleting a page that sold, or may have: Settings, More. */
+  deletePage: {
+    sold: 'People got something from this page, so it can’t be deleted.',
+    soldNext:
+      'Want to stop? Take your products off your pages, or write to us at',
+    justSold: 'Someone just bought from it, so it can’t be deleted.',
+    justSoldNext: 'Write to us at',
+    busy: 'We can’t check that right now.',
+    tryAgain: 'Try again',
+  },
   /**
    * How buyers reach the seller (Settings > Selling): shown at checkout
    * and on the order page. Not on a board yet.
@@ -1162,6 +1176,10 @@ export const CREATOR_SELLING_WORDS = {
       filesLead:
         'Upload the files, then publish them in a release. The list holds every file uploaded for your page. Buyers of this product get only the files in its releases, on their order page.',
       filesAfterSave: 'Save the product first, then add its files here.',
+      /** The product was saved, but its files couldn't be kept (#1597). */
+      filesLost: 'Saved, but its files came off',
+      filesLostFix:
+        'Press Add files to this download to put them back. What you uploaded is still there.',
       aside: 'Where it shows and its files',
       /** A shipped product's side of the sheet (#349). */
       shipping: 'Shipping',
@@ -1217,6 +1235,9 @@ export const CREATOR_SELLING_WORDS = {
         percentProblem: (least: number, most: number) =>
           `Type a whole number from ${least} to ${most}.`,
         questions: 'Questions for the buyer',
+        /** What may not be asked, as the Seller terms say. */
+        dontAsk:
+          'Ask only what you need to do the work. Don’t ask for passwords, card or bank details, ID numbers or health details.',
         none: 'No questions yet. Buyers give only their name and email.',
         add: 'Add a question',
         full: (most: number) =>
@@ -1350,7 +1371,7 @@ export const CREATOR_SELLING_WORDS = {
     charge: {
       title: 'The rest to pay',
       lead: (left: Money) =>
-        `${left} is left to pay. It’s charged to the card the buyer used.`,
+        `${left} is left to pay. It’s charged to the card the buyer used. They agreed to that only once the work is ready, so charge it then.`,
       failedLead: (left: Money) =>
         `The buyer’s card was refused for the last ${left}. They can pay it on their order page, or you can try the card again.`,
       button: (left: Money) => `Charge ${left}`,
@@ -2052,6 +2073,21 @@ export const BUYER_SELLING_WORDS = {
       /** Under the email box's hint. */
       declined: (creator: string) =>
         `${creator} may turn your request down. If so, you get a full refund.`,
+      /**
+       * The box to tick before a card is kept for the rest of a deposit
+       * (#348). Not on a board. Changing it raises CARD_WORDING_VERSION
+       * (selling/service-buy.ts).
+       */
+      card: (
+        creator: string,
+        { later, sometimes }: { later: Money | null; sometimes: boolean }
+      ) =>
+        `${sometimes ? 'If my package takes a deposit, I agree' : 'I agree'} that my card is kept and charged ${
+          later ? `the last ${later}` : 'the rest of the price'
+        }, once, when ${creator} says my order is ready.`,
+      /** Where the answers go, by whether the service asks any. */
+      answers: (creator: string, days: number) =>
+        `Levuche keeps your answers for ${creator} and deletes them ${days} days after your order is delivered or refunded. Don’t include passwords, card or bank details, ID numbers or health details.`,
     },
     /**
      * The order page (#395). {seller} is filled in by ui. A request has no
@@ -2091,7 +2127,7 @@ export const BUYER_SELLING_WORDS = {
       requested: {
         subject: (creator: string) => `${creator} has your request`,
         body: (title: string, creator: string, day: string) =>
-          `${creator} has your request: ${title}. It’s due by ${day}. We’ll email you when it’s ready.`,
+          `${creator} has your request: ${title}. It’s due by ${day}. We’ll email you when it’s ready. The rest of the price is then charged to the card you used, once, as you agreed.`,
         open: 'Follow it on your order page:',
       },
       declined: {
@@ -2215,6 +2251,9 @@ export const BUYER_SELLING_WORDS = {
       line: `${creator} sells this through Levuche, which hosts the page.`,
       link: 'Buying from a creator',
     }),
+    /** What the card is for, and who sees it. Not on a board. */
+    card: (creator: string) =>
+      `You pay ${creator} through Stripe, which keeps your card details. ${creator} and Levuche never see your full card number. Your card is used only for this order.`,
     /**
      * The unticked box for the seller's emails (#279). Not on a board.
      * Changing it raises NEWS_WORDING_VERSION (selling/buyer-news.ts).
@@ -2234,7 +2273,10 @@ export const BUYER_SELLING_WORDS = {
     why: (seller: string) =>
       `You get this because you bought from ${seller} and said yes to their news.`,
     stop: 'Stop these emails',
-    write: (seller: string, email: string) => `Write to ${seller}: ${email}`,
+    write: (seller: string, email: string) =>
+      `Reply to this email to write to ${seller}, or use ${email}`,
+    /** The sender's name in the inbox. */
+    from: (seller: string) => `${seller} via Levuche`,
     sentWith: 'Sent with Levuche.',
     report: 'Report this email',
     page: {

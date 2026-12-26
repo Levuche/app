@@ -361,6 +361,9 @@ links have) are a later option.
   for a missed day while AE still has it. Kept 25 months (D4), deleted
   with the site when `purgeOldSites` purges it.
 
+- **Adding up** (#1503): D1 sums the range itself and answers with the day
+  totals and the top 100 values of each list, the rest as `(other)`, so a
+  busy site's year (over 100,000 rows) never comes into the Worker.
 - **Which reads which:** last 7/30/90 days → AE (fresh to the minute);
   12 months and the staff view → D1 rollups plus today from AE.
 - **Times** (#689): the last 7, 30 and 90 days are days in the creator's own
@@ -386,7 +389,9 @@ summary on Home.
   Referring sites, then Campaigns (source / medium / campaign).
 - **What they press:** links ranked by clicks: label, section, where it
   goes, clicks, share. Short links in the same list, marked, with their
-  own sources (this makes "clicks by source" true).
+  own sources (this makes "clicks by source" true). On a site with several
+  pages each link says its page (#1502); the footer's links, on every page,
+  are one row. Ten rows show, the rest open under "Show all".
 - **Pages:** views per page (home, /shop, policies).
 - **Where and on what:** countries, devices.
 - **Your own visits:** shown apart, not in the totals.
@@ -419,6 +424,12 @@ summary on Home.
   from pages (counted by ping, so without GA consent), next to GA4's
   `utm_source=levuche_page` sessions on levuche.com.
 - Read from D1 rollups; nothing names a person.
+
+- **Clicks that couldn't be saved** (#1506): a short link sends the visitor
+  on first and adds one to its total in D1 after. When that fails, the sites
+  Worker logs the site and link, and writes a point `missed-click` under
+  that same index, with nothing else in it. Growth shows how many in the
+  range. It's no site's id, so no page's stats and no nightly total has it.
 
 ## 10. Privacy, consent and the law (checked 6 Dec 2026)
 

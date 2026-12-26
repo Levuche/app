@@ -17,6 +17,7 @@ import {
   readStats,
   rollupRows,
   runRollup,
+  TOP_READ,
   topWithOther,
   writeRollup,
 } from './page-stats-rollup.ts';
@@ -328,9 +329,98 @@ test('12 months are read from D1, with the year before for the change', async ()
       targetHost: 'shop.example',
       targetPath: '/hat',
       label: 'Hat',
+      // Kept before pages were (#1502).
+      page: '',
       count: 3,
     },
   ]);
+});
+
+test('a full year of a busy site is added up in the database (#1503)', async () => {
+  const site = await newSite('rollup-busy');
+  // 51 values a day in each of the nine lists and three totals, for two
+  // years: over 300,000 rows, made by the database itself.
+  await db.batch(
+    [0, 1].map((year) =>
+      db
+        .prepare(
+          `INSERT INTO page_stats_daily (site_id, day, kind, dim, value, count)
+           WITH RECURSIVE d(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM d WHERE n < 365),
+             v(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM v WHERE n < 50),
+             dims(dim, kind) AS (VALUES ('channel', 'view'), ('referrer', 'view'),
+               ('utm_source', 'view'), ('campaign', 'view'), ('country', 'view'),
+               ('device', 'view'), ('path', 'view'), ('link', 'link'), ('short_link', 'click'))
+           SELECT ?1, date('2026-12-06', '-' || (d.n + ?2) || ' days'), dims.kind, dims.dim,
+             CASE WHEN v.n = 50 THEN '(other)'
+               -- 60 names, so a year has more than one day keeps.
+               ELSE dims.dim || ((v.n + d.n) % 60) END, 1
+           FROM d, v, dims
+           UNION ALL
+           SELECT ?1, date('2026-12-06', '-' || (d.n + ?2) || ' days'), k.column1, 'total', '', 51
+           FROM d, (VALUES ('view'), ('link'), ('click')) k`
+        )
+        .bind(site, year * 365)
+    )
+  );
+  let answered = 0;
+  const counting = new Proxy(db, {
+    get(target, key) {
+      const value = Reflect.get(target, key);
+      if (key === 'batch')
+        return async (statements: Parameters<D1Database['batch']>[0]) => {
+          const results = await target.batch(statements);
+          for (const one of results) answered += one.results.length;
+          return results;
+        };
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const answer = await readStats(
+    { dataset: 'levuche_page_stats' },
+    counting,
+    site,
+    365,
+    new Date('2026-12-06T10:00:00Z')
+  );
+  assert.ok(answer.ok);
+  const r = answer.report;
+  const whole = { views: 365 * 51, links: 365 * 51, clicks: 365 * 51 };
+  assert.deepEqual(r.totals, whole);
+  assert.deepEqual(r.previous, whole);
+  assert.equal(r.referrers.length, 61);
+  // No count is lost: each list still adds up to the whole.
+  for (const list of [r.referrers, r.countries, r.pages, r.links])
+    assert.equal(
+      list.reduce((sum, one) => sum + one.count, 0),
+      365 * 51
+    );
+  assert.equal(r.referrers.find((one) => one.value === OTHER)?.count, 365);
+  assert.ok(answered < 2000, `${answered} rows answered`);
+});
+
+test('past the most values read back, the rest are summed as (other)', async () => {
+  const site = await newSite('rollup-tail');
+  await writeRollup(
+    db,
+    Array.from({ length: TOP_READ + 20 }, (_, at) => ({
+      siteId: site,
+      day: at % 2 ? '2026-12-04' : '2026-12-05',
+      kind: 'view',
+      dim: 'referrer',
+      value: `site${at}.example`,
+      count: TOP_READ + 20 - at,
+    }))
+  );
+  const r = await readRollups(
+    db,
+    site,
+    '2026-12-01',
+    '2026-12-06',
+    '2026-11-01'
+  );
+  assert.equal(r.referrers.length, TOP_READ + 1);
+  // The smallest 20 count 1 to 20.
+  assert.equal(r.referrers.find((one) => one.value === OTHER)?.count, 210);
 });
 
 test('when Analytics Engine can’t be read, the same days come from D1, marked', async () => {

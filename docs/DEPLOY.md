@@ -299,17 +299,18 @@ npx wrangler secret put SHOWCASE_PUBLISHERS --env dev
 npx wrangler secret put SHOWCASE_PUBLISHERS
 ```
 
-GitHub profile, Repository and Repositories sections (#1014, #253) read
-GitHub's public API from the app Worker, and the sites Worker reads the last
-two again for live pages. Without a key, GitHub allows 60 reads an hour per address, and a
+GitHub profile, Repository, Repositories and Contributions sections (#1014,
+#253) read GitHub's public API from the app Worker, and the sites Worker
+reads the last three again for live pages. **Contributions needs the key**:
+GitHub gives a year of contributions only to an app that has one. Without a key, GitHub allows 60 reads an hour per address, and a
 Worker shares its addresses with others, so reads soon come back refused
 ("GitHub is limiting how often profiles are read"). A key raises that to
 5,000 an hour. Make a **fine-grained personal access token** on a GitHub
 account that belongs to Levuche (Settings > Developer settings >
 Fine-grained tokens), with **Public repositories** read-only access and no
 other permission, and set it as the secret `GITHUB_TOKEN` on both Workers.
-It's sent only to `api.github.com`. Unset, profiles are still read
-without one. The Worker's logs say why a read failed
+It's sent only to `api.github.com`. Unset, everything but Contributions is
+still read without one. The Worker's logs say why a read failed
 (`GitHub profile not read: 403, without GITHUB_TOKEN`).
 
 ```sh
@@ -319,6 +320,30 @@ npx wrangler secret put GITHUB_TOKEN
 cd sites
 npx wrangler secret put GITHUB_TOKEN --env dev
 npx wrangler secret put GITHUB_TOKEN
+```
+
+Live status sections (#253) ask Twitch's API whether a channel is live, and
+Twitch answers only a registered app. Until both Workers have its key the
+section isn't offered to anyone (`src/lib/section-keys.ts`). On a Twitch
+account that belongs to Levuche, with two-factor sign-in on, register an app
+at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps): any
+name without "Twitch" in it, OAuth redirect URL `https://levuche.com`
+(nobody signs in with it), client type **Confidential**. Set its client ID
+and a new secret on both Workers, the sites Worker first, so no page is ever
+offered a section that wouldn't be kept up to date. It's free. The secret is
+sent only to `id.twitch.tv`.
+
+```sh
+cd sites
+npx wrangler secret put TWITCH_CLIENT_ID --env dev
+npx wrangler secret put TWITCH_CLIENT_SECRET --env dev
+npx wrangler secret put TWITCH_CLIENT_ID
+npx wrangler secret put TWITCH_CLIENT_SECRET
+cd ..
+npx wrangler secret put TWITCH_CLIENT_ID --env dev
+npx wrangler secret put TWITCH_CLIENT_SECRET --env dev
+npx wrangler secret put TWITCH_CLIENT_ID
+npx wrangler secret put TWITCH_CLIENT_SECRET
 ```
 
 The team's Slack channel gets a post each time a lead's status changes
@@ -443,6 +468,14 @@ the staff pause to pause a page's seller in Buildbase too, the API role of
 without them the pause still works on levuche.page and `/staff` says the
 seller was not paused.
 
+`WIND_DOWN` (a plain variable on the app) keeps a page that sold from being
+deleted: Settings and an agent's `delete_site` say why instead, and any other
+page that can sell has its open checkouts ended by Buildbase first. Set it to
+`on` together with Buildbase's setting of that name for the same
+environment, dev first, once `sites.seller_ref` and `sites.first_order_at`
+are filled for the pages that sold before. Off unless set; then a page is
+deleted as before.
+
 `OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
 affiliate programs: set it to `on` on both Workers, dev first. On the sites
 Worker, a `?ref=` code on a creator's page then rides to the buy page and
@@ -530,7 +563,9 @@ Off until the owner turns it on, on dev first. How it works:
 1. In Buildbase's console, have a working sender on a verified domain, and
    give the API key's role **read** on `marketplace_orders` (it already
    creates `emails_api_sends`). Without the read, each run logs
-   `buyer-emails-ended orders-401` and nothing goes.
+   `buyer-emails-ended orders-401` and nothing goes. The server has to know
+   `fromName` and `replyTo` on `POST /api/v1/server/emails/send`: an older
+   one refuses the email with a 400.
 2. Set the plain variable `BUYER_EMAILS` to `on` on both Workers, the app
    and the sites one, in the dashboard. On the app alone creators could
    queue emails nobody sends; on the sites Worker alone buyers are asked and
@@ -878,6 +913,28 @@ responses are recorded. Two parts make an alert (#163):
 
 The dev Workers have Issues on too, from the same files, but no alert, so
 testing on dev doesn't send mail.
+
+**Try the alerts** with **Send a test alert** on `/staff` (Levuche's team
+only, `src/lib/test-alert.ts`), after a release that touched them and now
+and then. It writes one error that begins with `TestAlert:`, always the
+same one, on the app's Worker. On production one email comes within some
+minutes. Press it again two hours later: a second one has to come, although
+the first issue is still open, because a real failure can come back too. On
+dev there is no mail: look for `TestAlert:` in the Worker's logs.
+
+When no email comes:
+
+1. Look under **Observability** > **Issues** of `levuche-app` for
+   `TestAlert:`. Nothing there, or Issues reads off: the newest deploy went
+   out without the setting, so check the file and deploy again.
+2. The issue is there: open the alert "levuche-app errors", see that it's
+   on, that its address is right and that the email isn't in spam.
+3. The first email came and the second didn't: the alert only counts new
+   issues. Under Issues > **Automations** the issue also needs a trigger for
+   coming back after an hour of quiet.
+
+The button tries the app's alert only. For the sites and pictures Workers,
+check that Issues reads on and that their alerts are on.
 
 Log with `console.error` only what someone should look into, since each one
 can send mail. An AI agent told no (a wrong size, a page that isn't theirs)

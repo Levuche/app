@@ -12,11 +12,13 @@ import {
   TEST_CODE,
 } from '@/lib/selling/buyer-emails';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
+import { sellerForRow } from '@/lib/selling/seller-rows';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { appUrl } from '@/lib/site';
 import { fromForm, refusedAsMessage } from '@/lib/site-action';
-import { database, type SiteAccess, siteAction } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases, type SiteAccess, siteAction } from '@/lib/sites';
 import { emailConfig, sendTransactionalEmail } from '@/lib/transactional-email';
 import { emailContact, mayEmail, newsAudience } from './load';
 
@@ -65,11 +67,10 @@ export const sendBuyerEmail = siteAction(
       revalidatePath(sellingTabPath(access.site.workspaceId, 'emails'));
       return no(WORDS.refused.changed);
     }
-    const queued = await buyerEmailStore(
-      await database(),
-      access.site.id
-    ).queue({
+    const env = await databases();
+    const queued = await buyerEmailStore(sellingDb(env), access.site.id).queue({
       sentBy: access.userId,
+      sellerId: await sellerForRow(env, access.site.id),
       seller: audience.seller,
       email: checked.email,
       itemId,
@@ -132,7 +133,7 @@ export const stopBuyerEmail = siteAction(
     // Stopping works with every switch off: it only ever sends less.
     if (!access.allows('seeSales')) return no(WORDS.refused.notNow);
     const stopped = await buyerEmailStore(
-      await database(),
+      sellingDb(await databases()),
       access.site.id
     ).stop(String(form.get('email') ?? ''));
     revalidatePath(sellingTabPath(access.site.workspaceId, 'emails'));

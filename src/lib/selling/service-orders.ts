@@ -8,8 +8,10 @@
  * and never by an AI agent. Nothing here logs an answer or an order token.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import { sellerPart } from './db.ts';
 import type { AskedAnswer } from './service-buy.ts';
 import {
+  ANSWERS_KEPT_DAYS,
   type DeliveredFile,
   DUE_MAIL_MS,
   dueAt,
@@ -22,6 +24,8 @@ const ORDER_ID = /^[a-f0-9]{24}$/;
 /** What the buy page keeps for an order it started. */
 export interface NewServiceOrder {
   siteId: string;
+  /** Whose order it is (sellerOf). */
+  sellerId: string | null;
   orderId: string;
   blockId: string;
   title: string;
@@ -46,8 +50,6 @@ export interface NightOrder {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** How long after delivery or a refund the answers are kept (S4). */
-export const ANSWERS_KEPT_DAYS = 180;
 /**
  * How long after delivery the buyer's order token is kept for emails; after
  * a refund, only as long as its email is tried.
@@ -99,7 +101,7 @@ function orderOf(row: Row): ServiceOrder {
   };
 }
 
-export function serviceOrderStore(db: D1Database) {
+export function serviceOrderStore(selling: D1Database) {
   return {
     /**
      * Keeps an order and its answers together, or neither. Throws when they
@@ -110,13 +112,16 @@ export function serviceOrderStore(db: D1Database) {
       if (!ORDER_ID.test(order.orderId) || !order.orderToken)
         throw new Error('A service order has no id or token');
       const at = now.toISOString();
-      await db.batch([
-        db
+      const seller = await sellerPart(selling, order.sellerId, 9);
+      const answers = await sellerPart(selling, order.sellerId, 8);
+      await selling.batch([
+        selling
           .prepare(
-            `INSERT OR IGNORE INTO service_orders
+            `INSERT INTO service_orders
              (order_id, site_id, block_id, title, package, delivery_days,
-              order_token, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+              order_token, created_at${seller.column})
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8${seller.value})
+             ON CONFLICT (order_id) DO NOTHING`
           )
           .bind(
             order.orderId,
@@ -126,15 +131,17 @@ export function serviceOrderStore(db: D1Database) {
             order.package,
             order.deliveryDays,
             order.orderToken,
-            at
+            at,
+            ...seller.bind
           ),
         ...order.answers.map((one, position) =>
-          db
+          selling
             .prepare(
-              `INSERT OR IGNORE INTO order_answers
+              `INSERT INTO order_answers
                (order_id, site_id, position, question_key, question, answer,
-                created_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+                created_at${answers.column})
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7${answers.value})
+               ON CONFLICT (order_id, question_key) DO NOTHING`
             )
             .bind(
               order.orderId,
@@ -143,7 +150,8 @@ export function serviceOrderStore(db: D1Database) {
               one.key,
               one.question,
               one.answer,
-              at
+              at,
+              ...answers.bind
             )
         ),
       ]);
@@ -152,7 +160,7 @@ export function serviceOrderStore(db: D1Database) {
     /** One order of this page; null when it isn't one kept here. */
     async read(siteId: string, orderId: string): Promise<ServiceOrder | null> {
       if (!ORDER_ID.test(orderId)) return null;
-      const row = await db
+      const row = await selling
         .prepare(
           `SELECT ${ORDER} FROM service_orders
            WHERE site_id = ?1 AND order_id = ?2`
@@ -167,7 +175,7 @@ export function serviceOrderStore(db: D1Database) {
      * when it's due from then. True the first time only.
      */
     async paid(order: ServiceOrder, paidAt: Date): Promise<boolean> {
-      const { meta } = await db
+      const { meta } = await selling
         .prepare(
           `UPDATE service_orders SET paid_at = ?2, due_at = ?3
            WHERE order_id = ?1 AND paid_at IS NULL`
@@ -183,7 +191,7 @@ export function serviceOrderStore(db: D1Database) {
 
     /** Notes that all of it was refunded. True the first time only. */
     async refunded(orderId: string, now = new Date()): Promise<boolean> {
-      const { meta } = await db
+      const { meta } = await selling
         .prepare(
           `UPDATE service_orders SET refunded_at = ?2
            WHERE order_id = ?1 AND refunded_at IS NULL`
@@ -196,7 +204,7 @@ export function serviceOrderStore(db: D1Database) {
     /** An order kept for any page, with that page: for the webhook. */
     async find(orderId: string) {
       if (!ORDER_ID.test(orderId)) return null;
-      const row = await db
+      const row = await selling
         .prepare(
           `SELECT site_id AS siteId, ${ORDER} FROM service_orders
            WHERE order_id = ?1`
@@ -210,7 +218,7 @@ export function serviceOrderStore(db: D1Database) {
 
     /** Every paid order kept for this page, newest first. */
     async list(siteId: string, max = 1000): Promise<ServiceOrder[]> {
-      const { results } = await db
+      const { results } = await selling
         .prepare(
           `SELECT ${ORDER} FROM service_orders WHERE site_id = ?1
            ORDER BY created_at DESC LIMIT ?2`
@@ -222,7 +230,7 @@ export function serviceOrderStore(db: D1Database) {
 
     /** The creator started it, with a note to the buyer. Once. */
     async started(orderId: string, note: string | null, now = new Date()) {
-      const { meta } = await db
+      const { meta } = await selling
         .prepare(
           `UPDATE service_orders SET started_at = ?2, start_note = ?3
            WHERE order_id = ?1 AND started_at IS NULL
@@ -243,7 +251,7 @@ export function serviceOrderStore(db: D1Database) {
       },
       now = new Date()
     ) {
-      const { meta } = await db
+      const { meta } = await selling
         .prepare(
           `UPDATE service_orders SET delivered_at = ?2, delivery_note = ?3,
              delivery_link = ?4, file_id = ?5, file_name = ?6, file_type = ?7,
@@ -267,7 +275,7 @@ export function serviceOrderStore(db: D1Database) {
 
     /** Another file in place of the delivered one, the one time it may be. */
     async replacedFile(orderId: string, file: DeliveredFile, now = new Date()) {
-      const { meta } = await db
+      const { meta } = await selling
         .prepare(
           `UPDATE service_orders SET file_id = ?2, file_name = ?3,
              file_type = ?4, file_bytes = ?5, file_replaced_at = ?6
@@ -289,7 +297,7 @@ export function serviceOrderStore(db: D1Database) {
 
     /** The creator couldn't take it, and all of it was refunded. */
     async declined(orderId: string, note: string | null, now = new Date()) {
-      await db
+      await selling
         .prepare(
           `UPDATE service_orders SET declined_at = ?2, decline_note = ?3,
              refunded_at = coalesce(refunded_at, ?2)
@@ -302,7 +310,7 @@ export function serviceOrderStore(db: D1Database) {
 
     /** The buyer's order token, for a link in an email to them only. */
     async token(orderId: string): Promise<string | null> {
-      const row = await db
+      const row = await selling
         .prepare(
           'SELECT order_token AS token FROM service_orders WHERE order_id = ?1'
         )
@@ -312,7 +320,7 @@ export function serviceOrderStore(db: D1Database) {
     },
 
     async mailed(orderId: string, kind: ServiceMail): Promise<boolean> {
-      const row = await db
+      const row = await selling
         .prepare(
           `SELECT 1 AS yes FROM service_mails
            WHERE order_id = ?1 AND kind = ?2`
@@ -323,7 +331,7 @@ export function serviceOrderStore(db: D1Database) {
     },
 
     async noteMail(orderId: string, kind: ServiceMail, now = new Date()) {
-      await db
+      await selling
         .prepare(
           `INSERT OR IGNORE INTO service_mails (order_id, kind, sent_at)
            VALUES (?1, ?2, ?3)`
@@ -379,7 +387,7 @@ export function serviceOrderStore(db: D1Database) {
         ],
       } as const;
       const [where, first, second] = looks[look];
-      const { results } = await db
+      const { results } = await selling
         .prepare(
           `SELECT site_id AS siteId, order_token AS token, ${ORDER}
            FROM service_orders WHERE ${where}
@@ -398,7 +406,7 @@ export function serviceOrderStore(db: D1Database) {
 
     /** Forgets a checkout nobody paid, with its answers. */
     async forget(orderId: string) {
-      await db
+      await selling
         .prepare(
           'DELETE FROM service_orders WHERE order_id = ?1 AND paid_at IS NULL'
         )
@@ -414,15 +422,15 @@ export function serviceOrderStore(db: D1Database) {
     async clean(now = new Date()) {
       const before = (days: number) =>
         new Date(now.getTime() - days * DAY_MS).toISOString();
-      const [answers, tokens] = await db.batch([
-        db
+      const [answers, tokens] = await selling.batch([
+        selling
           .prepare(
             `DELETE FROM order_answers WHERE order_id IN (
                SELECT order_id FROM service_orders
                WHERE coalesce(refunded_at, delivered_at) < ?1)`
           )
           .bind(before(ANSWERS_KEPT_DAYS)),
-        db
+        selling
           .prepare(
             `UPDATE service_orders SET order_token = NULL
              WHERE order_token IS NOT NULL
@@ -436,7 +444,7 @@ export function serviceOrderStore(db: D1Database) {
     /** An order's answers on this page, in the order they were asked. */
     async answers(siteId: string, orderId: string): Promise<KeptAnswer[]> {
       if (!ORDER_ID.test(orderId)) return [];
-      const { results } = await db
+      const { results } = await selling
         .prepare(
           `SELECT question, answer FROM order_answers
            WHERE site_id = ?1 AND order_id = ?2 ORDER BY position`
