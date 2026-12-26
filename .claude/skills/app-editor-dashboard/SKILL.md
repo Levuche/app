@@ -1005,6 +1005,19 @@ condition inside it.
   every role sees their own. Same line on Publish's `data-live-link` card
   after the first publish (`done=published-1`) and under Settings > Links
   for your bios. No modal.
+- Page check (#1650, `page-check.tsx`, rules in `src/lib/page-check.ts`),
+  after the stats: a folded `<details data-page-check="open"|"done">` with
+  "N of M ready" (`[data-page-check-count]`) and the next open line, for
+  editors, once the page has something of its own or has been live; never on
+  a paused page or a showcase. Each `li[data-check=<id>][data-done]` that's
+  open says what's missing and has one outline link to the place to fix it,
+  so it never competes with the next step's primary button. It reads the
+  draft itself inside a `<Suspense>` (`PageCheckWaiting`). A new line goes in
+  `pageCheck`, with a test, and only for something the creator can fix; it
+  warns, never blocks (`publishProblems` does that), shows nothing to
+  visitors, and promises nothing about Google. A check that agents get too
+  is shared, not written twice (`hasOwnProfiles`, `draftAccessibility`,
+  `draftPrivacyReminder`). e2e: `page-check.spec.ts`.
 - Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]`; the
   right `<aside aria-label="Preview">` (xl only) holds `PagePreview`, which
   draws the page at 390 px into a 300×520 box inside `<PreviewMode>`,
