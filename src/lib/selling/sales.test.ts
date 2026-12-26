@@ -4,6 +4,7 @@ import {
   readSale,
   readSaleDetail,
   readSalesPage,
+  refundInTurn,
   refundSteps,
   salesPageOf,
 } from './sales.ts';
@@ -457,5 +458,45 @@ test('where an order that ships stands follows its lines, and only a paid one wa
   assert.equal(
     readSaleDetail(shirt({ shippingAddressHeld: true }))?.ship?.held,
     true
+  );
+});
+
+test('a refund says what the screen showed as refunded, and moves on with each answer', async () => {
+  const asked: unknown[] = [];
+  const answers = [{ refunded: 700 }, { refunded: 1200 }];
+  const done = await refundInTurn(
+    [{ paymentId: id(1) }, { paymentId: id(2) }],
+    200,
+    async (input) => {
+      asked.push(input);
+      return answers.shift() ?? null;
+    },
+    '  Wrong size  '
+  );
+  assert.deepEqual(asked, [
+    { paymentId: id(1), seenRefunded: 200, reason: 'Wrong size' },
+    { paymentId: id(2), seenRefunded: 700, reason: 'Wrong size' },
+  ]);
+  assert.deepEqual(done, { refunded: 1200 });
+});
+
+test('a refund that is refused stops there, and asks for nothing more', async () => {
+  const asked: unknown[] = [];
+  const refuse = async (input: unknown) => {
+    asked.push(input);
+    return null;
+  };
+  // Someone else refunded it first: nothing went, so nothing is answered.
+  assert.equal(await refundInTurn([{}], 0, refuse), null);
+  assert.deepEqual(asked, [{ seenRefunded: 0 }]);
+  // The first payment went back, the second was refused.
+  let first = true;
+  assert.deepEqual(
+    await refundInTurn([{}, {}, {}], 0, async () => {
+      if (!first) return null;
+      first = false;
+      return { refunded: 500 };
+    }),
+    { refunded: 500 }
   );
 });

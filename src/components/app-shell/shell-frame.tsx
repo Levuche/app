@@ -23,6 +23,7 @@ import {
   SidebarIcon,
 } from '@/components/app-icons';
 import { useHelpPanel } from '@/components/help-panel';
+import { NotificationBell } from '@/components/notification-bell';
 import { LevucheIcon, logoClasses } from '@/components/levuche-logo';
 import { LinkPending } from '@/components/link-pending';
 import { ScreenArea } from '@/components/screen-area';
@@ -106,14 +107,15 @@ const railGroup = 'rail:border-lv-line rail:mt-2 rail:border-t rail:pt-2';
  * - 1024 px and up: a 232 px side menu (the logo, the page switcher, the
  *   page's places, the team's for staff, then Your pages, AI agents,
  *   Affiliate program, Help and the account at the foot), and a 52 px top
- *   bar with the screen's name and Publish, always last.
+ *   bar with the screen's name, the notification bell and Publish, always
+ *   last.
  *   A button beside the logo folds it to the 56 px rail of icons for more room
  *   (#904), remembered on this device.
  * - 768 to 1023 px: the side menu folds to a 56 px rail of icons, and opens
  *   over the screen.
- * - Under 768 px: the top bar holds the page switcher and a small Publish,
- *   and a tab bar at the foot holds Home, Page, Stats, Answers and More,
- *   which opens the rest as a sheet.
+ * - Under 768 px: the top bar holds the page switcher, the bell and a
+ *   small Publish, and a tab bar at the foot holds Home, Page, Stats,
+ *   Answers and More, which opens the rest as a sheet.
  *
  * The screens draw their own content below the top bar. The shell's words
  * are dev's, and it draws in Inter (`font-app`) without changing the body's
@@ -138,10 +140,10 @@ export function ShellFrame({
     : screenTitle(pathname);
   // The editor and the publish screen have their own Publish until the
   // editor moves into the shell (app#845).
+  const inEditor =
+    !!page && isHere(pathname, { href: `/sites/${page.workspaceId}/edit` });
   const publish =
-    page?.publish &&
-    !isHere(pathname, { href: `/sites/${page.workspaceId}/edit` }) &&
-    !isHere(pathname, page.publish)
+    page?.publish && !inEditor && !isHere(pathname, page.publish)
       ? page.publish
       : null;
   // Sales joins the menu on its own address, as the old tab did, so a
@@ -172,11 +174,6 @@ export function ShellFrame({
           className="font-app bg-lv-surface border-lv-line md:h-app-topbar flex h-12 shrink-0 items-center gap-2 border-b px-4 md:px-6"
         >
           <SiteSwitcher page={page} variant="bar" />
-          {/* A screen's main action on a phone, Publish in the editor (#910). */}
-          <div
-            data-topbar-phone
-            className="flex shrink-0 items-center gap-2 empty:hidden md:hidden"
-          />
           <p
             data-screen-title
             className="font-app-display text-app-title m-0 min-w-0 flex-1 truncate max-md:hidden"
@@ -184,10 +181,27 @@ export function ShellFrame({
             {title}
           </p>
           {/* Saved, Saving… or Couldn't save, once a screen fills it: a
-              fixed width, so Publish never moves (app#845). */}
+              fixed width, so Publish never moves (app#845). The editor says
+              it beside its own Publish, and needs the room at 768 px. */}
           <span
             data-save-slot
-            className="hidden min-w-[10ch] md:inline-flex md:justify-end"
+            className={cn(
+              'hidden min-w-[10ch] md:inline-flex md:justify-end',
+              inEditor && 'empty:hidden'
+            )}
+          />
+          {/* The bell is always beside Publish: the shell's below, or, in
+              the editor, the one the editor puts in the slots after this. */}
+          {publish ? null : (
+            <NotificationBell
+              // The editor's own buttons need the room on a narrow phone.
+              className={inEditor ? 'max-[24rem]:hidden' : undefined}
+            />
+          )}
+          {/* A screen's main action on a phone, Publish in the editor (#910). */}
+          <div
+            data-topbar-phone
+            className="flex shrink-0 items-center gap-2 empty:hidden md:hidden"
           />
           {/* The screen's own actions, Help mostly (#907). */}
           <div
@@ -195,6 +209,7 @@ export function ShellFrame({
             className="hidden items-center gap-1 empty:hidden md:flex"
           />
           {page ? page.roleChip : null}
+          {publish ? <NotificationBell /> : null}
           {publish ? (
             <Link
               href={publish.href}

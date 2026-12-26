@@ -752,13 +752,16 @@ kind, slug, version. Rules:
   `BUYING_TERMS_VERSIONS`, `FAN_TERMS_VERSIONS`, `BOX_TEXTS`): the deploy's
   first step (`scripts/archive-legal.mjs <target> --write --deploy`) keeps it
   from Buildbase or levuche.com's drafts, and stops red when it can't (unless
-  it's in `LOST_TEXTS`, `scripts/archive-terms.ts`).
+  it's in `LOST_TEXTS`, `scripts/archive-terms.ts`). Only production stops
+  for a listed version with no text; dev warns and goes on, because dev's
+  Buildbase is often a version ahead of the code.
 - **Never a creator's policy** (P1-67): only `ARCHIVED_DOCS`, the buyer
   consent kinds and `fee-rule` are taken, and `order_origins.policies` is
   never read for it.
-- The script reaches the bucket through Wrangler's remote binding
-  (`getPlatformProxy`, no key of its own); tests set `TEXT_ARCHIVE_PERSIST`
-  to get the same binding on disk (`src/test/archive-legal.test.ts`). Don't
+- The script reaches the bucket with the environment's R2 key pair
+  (`scripts/r2-items.mjs`, the only way a script or workflow uses a bucket);
+  tests answer from `src/test/r2-stand-in.mjs`, started with `standInR2`
+  (`src/test/r2.ts`). Don't
   set `WRANGLER_LOG=none` around `wrangler d1 execute --json`: it silences
   the JSON too.
 - A test that spawns the script while serving stand-ins from the same

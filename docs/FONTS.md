@@ -81,8 +81,8 @@ files; build a family again when its kept axes change.
 
 3. Commit `families.json` and `src/lib/font-catalogue.json` from a full run.
    `npm test` checks the catalogue (`src/lib/font-catalogue.test.ts`).
-4. After the merge, run the **Fonts** workflow from the Actions tab with
-   _Upload_ ticked. It builds again, fails if the committed catalogue doesn't
+4. After the release to `main`, run the **Fonts** workflow from the Actions
+   tab, on `main`, with _Upload_ ticked. It builds again, fails if the committed catalogue doesn't
    match, and puts the files in the `levuche-fonts` R2 bucket.
 
 Never edit `font-catalogue.json` by hand: its file names must match files
@@ -90,13 +90,18 @@ the build made.
 
 ## Cloudflare
 
-The workflow uses the repo's `CLOUDFLARE_API_TOKEN` secret and
-`CLOUDFLARE_ACCOUNT_ID` variable, the same as the deploy, so the token needs
-R2 write access. The `levuche-fonts` bucket has to exist before the first
-upload. Each upload also sets the bucket's CORS rule from
-`scripts/fonts/r2-cors.json` (any site may read, nothing may write), because
-browsers only use a font from another site when it allows them. Serving the
-bucket at `fonts.levuche.page` is #1137.
+The upload runs from `main`, with the environment `production`'s R2 key pair
+([DEPLOY.md](DEPLOY.md#workflow-settings)) and `scripts/r2-items.mjs`. The
+`levuche-fonts` bucket has to exist before the first upload, with the CORS
+rule in `scripts/fonts/r2-cors.json` (any site may read, nothing may write),
+because browsers only use a font from another site when it allows them. The
+rule is set, once, by the owner:
+
+```sh
+npx wrangler r2 bucket cors set levuche-fonts --file scripts/fonts/r2-cors.json
+```
+
+Serving the bucket at `fonts.levuche.page` is #1137.
 
 Fonts creators upload are kept in the same bucket under `u/` (app#1148,
 `docs/DEPLOY.md`, "Uploaded fonts on fonts.levuche.page"). The workflow

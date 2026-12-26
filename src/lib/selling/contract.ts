@@ -1018,6 +1018,42 @@ export const OPERATIONS = {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',
     answers: { 200: workspaceSales, 400: validationRefusal },
   },
+  // A refund says what its screen showed as refunded (`seenRefunded`): when
+  // someone refunded meanwhile, 409 with what is refunded and left now.
+  'workspaces.sales.refund.create': {
+    path: 'POST /api/v1/public/workspaces/{workspaceId}/sales/{id}/refund',
+    answers: {
+      200: {
+        type: 'object',
+        required: ['order', 'refund'],
+        properties: { order: sale, refund: { type: 'object' } },
+      },
+      409: {
+        ...commerceRefusal('ORDER_STATE_CONFLICT'),
+        required: ['error', 'message', 'code', 'refunded', 'left'],
+        properties: {
+          ...commerceRefusal('ORDER_STATE_CONFLICT').properties,
+          refunded: integer,
+          left: integer,
+        },
+      },
+      422: commerceRefusal('REFUND_REFUSED'),
+    },
+  },
+  // To the address the order was bought with and no other, masked in the
+  // answer: once a minute and three times a day for each order.
+  'workspaces.sales.receipt.resend.create': {
+    path: 'POST /api/v1/public/workspaces/{workspaceId}/sales/{id}/receipt/resend',
+    answers: {
+      200: {
+        type: 'object',
+        required: ['sentTo'],
+        properties: { sentTo: string },
+      },
+      404: commerceRefusal('ORDER_NOT_FOUND'),
+      429: commerceRefusal('RECEIPT_LIMITED'),
+    },
+  },
   // The answer is "not described yet" (org API): the order as the seller's
   // list has it, whose fields the emails to buyers read (#279).
   'server.commerce.orders.get': {

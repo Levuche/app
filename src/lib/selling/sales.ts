@@ -192,6 +192,40 @@ export function refundSteps(
     .map((one) => ({ paymentId: one.id }));
 }
 
+/** What one refund asks for: the payment, what the screen showed, and why. */
+export interface RefundAsked {
+  paymentId?: string;
+  /** The order's refunded total as the person pressing saw it. */
+  seenRefunded: number;
+  reason?: string;
+}
+
+/**
+ * Makes the refunds of one press, one after the other, until one is refused.
+ * Each says what was refunded as far as the screen knew, so Buildbase refuses
+ * it when a teammate, or another tab, refunded the order meanwhile. Answers
+ * the order as the last refund left it; null when none went.
+ */
+export async function refundInTurn<T extends { refunded: number }>(
+  steps: readonly { paymentId?: string }[],
+  seenRefunded: number,
+  refund: (asked: RefundAsked) => Promise<T | null>,
+  reason = ''
+): Promise<T | null> {
+  const why = reason.trim().slice(0, 500);
+  let last: T | null = null;
+  for (const step of steps) {
+    const answer = await refund({
+      ...step,
+      seenRefunded: last?.refunded ?? seenRefunded,
+      ...(why ? { reason: why } : {}),
+    });
+    if (!answer) break;
+    last = answer;
+  }
+  return last;
+}
+
 /** An order as its sheet shows it (#1036): the row, then the money. */
 export interface SaleDetail extends SaleRow {
   /** The seller's name as the buyer saw it; null when not given. */

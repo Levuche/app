@@ -32,6 +32,23 @@ and privacy policy.
 
 ![The menu under your name at the foot of the side menu, open, with Account, Security and devices, Make another page, Service status and Sign out](pictures/account-menu.png)
 
+## Your notifications
+
+Choose the bell at the top right, beside **Publish**, to see everything
+Levuche has sent you, by email or as a push notification, for all your
+pages. The number on it is how many you haven't read. In the editor on a
+small phone the bell gives its room to the editor's buttons; it's on every
+other screen.
+
+- Choose one to mark it read and open what it's about, if it has a link.
+- **Unread** shows only the ones you haven't read, and **Mark all as read**
+  clears the number.
+- **Archive** takes one off the list.
+
+To get them on this device too, open **Account** from the menu under your
+name, then **Notifications**, and choose **Enable**. Sign-in codes come by
+email only and never show here.
+
 ## Sign out
 
 Choose your name at the foot of the side menu, then **Sign out**. This signs you out of
