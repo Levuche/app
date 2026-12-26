@@ -31,6 +31,10 @@ Every live page has these, with nothing to set up:
 5. **Use words, not only pictures.** Google reads the text on your page. If
    your price list is a picture, type the prices as well.
 
+**Page check** on your page's **Home** shows which of these are still open,
+with a button for each. See
+[Check what your page still needs](sites.md#check-what-your-page-still-needs).
+
 ## See what people search
 
 Google Search Console is Google's own free tool. It shows what people typed
