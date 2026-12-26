@@ -551,6 +551,7 @@ test('going back from the payment page keeps what the buyer typed', async () => 
     assert.equal(view.state, 'open');
     assert.deepEqual(view.values, {
       ...BUYER,
+      news: true,
       service: {
         variant: 'large',
         answers: { brief: FORM['q.brief'] },

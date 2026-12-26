@@ -507,7 +507,9 @@ held by `form-action`.
   refusal. A test that posts to `/buy` sends `[NONCE_FIELD]: await
 newNonce(token)`; without it the form is only drawn again. A read that says
   something is gone never ends a press by itself (`gone`): the last one may
-  be held by that same press, so Buildbase is still asked.
+  be held by that same press, so Buildbase is still asked. An answer marked
+  `Idempotent-Replayed` whose order is paid by now starts one more
+  (`paidSince`), never when that order can't be read.
 - The way back (`src/lib/selling/kept-form.ts`): a press keeps the form in
   the buyer's own browser (`buy_form_0..3`, an hour, that buy page's path,
   HttpOnly, Lax) and `cancelUrl` and the busy page's Try again carry
@@ -515,7 +517,9 @@ newNonce(token)`; without it the form is only drawn again. A read that says
   Stripe's own Back link: the browser's Back restores a form by itself and
   hides the fault. A new field on the form comes back only if the `left`
   branch of the GET in `buy.ts` draws it. Never put a buyer's details in the
-  address or in D1, and never keep the emails tick. Calls and free claims
+  address or in D1. The emails tick comes back as they left it
+  (`values.news`, drawn by `buy-view.tsx`: ui's own box always starts empty),
+  or the same press would be a new checkout. Calls and free claims
   have no payment page to come back from; they use it for Try again only.
 - Logs never carry the buyer's name, email or address. Buildbase limits
   guest checkouts per buyer address, so the press starts it on the server

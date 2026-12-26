@@ -350,7 +350,9 @@ test('a press starts the picked size, that many, to that country, at its confirm
     assert.equal(call.asked.buyerCountry, 'CA');
     assert.equal(call.asked.buyerIpCountry, 'US');
 
-    // Back from the payment page, the picks are as they were left.
+    // Back from the payment page, the picks are as they were left, the last
+    // two of them held by this very order.
+    forgetBuyReads();
     const Cookie = response.headers
       .getSetCookie()
       .map((one) => one.split(';')[0])
@@ -366,6 +368,7 @@ test('a press starts the picked size, that many, to that country, at its confirm
     assert.equal(back.ship?.axes[0].selected, 'l');
     assert.equal(back.ship?.country, 'CA');
     assert.equal(back.ship?.quantity?.value, 2);
+    assert.equal(back.ship?.axes[0].values[1].soldOut, undefined);
     assert.equal(bb.checkouts().length, 1);
   } finally {
     bb.restore();
@@ -383,16 +386,24 @@ test('a press missing a pick, or with one the page never offered, starts nothing
       [{ country: 'AU' }, { country: true }],
       [{ country: 'DE' }, { country: true }],
     ] as const) {
+      const asked = bb.checkouts().length;
       const response = await press(bb.at, { ...good, ...fields });
       assert.equal(response.status, 422, JSON.stringify(fields));
       const view = await drawn(response);
       assert.deepEqual(view.ship?.invalid, wrong);
       assert.deepEqual(view.values, BUYER);
+      // Only too many is asked about: they may be this press's own.
+      assert.equal(
+        bb.checkouts().length - asked,
+        'quantity' in fields ? 1 : 0,
+        JSON.stringify(fields)
+      );
     }
     // Name and email are checked in the same go as the picks.
     const both = await drawn(await press(bb.at, { country: 'US' }));
     assert.deepEqual(both.invalid, { name: true, email: true });
     assert.deepEqual(both.ship?.invalid, { options: { size: true } });
+    assert.equal(bb.checkouts().length, 1);
     assert.equal(bb.started().length, 0);
   } finally {
     bb.restore();

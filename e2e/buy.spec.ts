@@ -553,8 +553,27 @@ test('one form pressed again and again makes one order (#190)', async ({
   await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer');
   await expect(page.getByLabel('Your email')).toHaveValue('buyer@example.com');
   await expectNoA11yViolations(page);
+  // Left without paying, the form is as they left it, the box for the
+  // seller's emails too, and leads to the same page to pay on.
+  const news = page.getByRole('checkbox', { name: /^Email me news from / });
+  await expect(news).not.toBeChecked();
+  await news.check();
   await page.getByRole('button', { name: 'Continue to payment' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Pay 12.00 USD' })
-  ).toBeVisible();
+  const pay = page.getByRole('heading', { name: 'Pay 12.00 USD' });
+  await expect(pay).toBeVisible();
+  const paying = page.url();
+  await page.goto(`${buyUrl}?back=1`);
+  await expect(news).toHaveCount(1);
+  await expect(news).toBeChecked();
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(pay).toBeVisible();
+  expect(page.url()).toBe(paying);
+  // Once that is paid, the same form buys once more.
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page.locator('main')).toContainText('Thanks, it’s yours');
+  await page.goto(`${buyUrl}?back=1`);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(pay).toBeVisible();
+  expect(page.url()).not.toBe(paying);
 });

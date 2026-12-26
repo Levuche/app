@@ -19,6 +19,7 @@ import type {
   ServiceValues,
 } from '@/lib/selling/service-buy';
 import { NONCE_FIELD } from '@/lib/selling/buy-nonce';
+import { NEWS_FIELD } from '@/lib/selling/buyer-news';
 import { ANSWERS_KEPT_DAYS } from '@/lib/selling/service-progress';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
@@ -117,6 +118,8 @@ export function BuyView({
     email?: string;
     message?: string;
     service?: ServiceValues;
+    /** They ticked the box for the seller's emails. */
+    news?: true;
   };
   invalid?: {
     name?: boolean;
@@ -331,7 +334,7 @@ export function BuyView({
                     : undefined
               }
               newsConsent={
-                news && !claim
+                news && !claim && !values?.news
                   ? BUYER_SELLING_WORDS.checkout.news(seller)
                   : undefined
               }
@@ -349,7 +352,24 @@ export function BuyView({
               retryHref={retry ?? action}
               smallPrint={
                 <span className="flex flex-col gap-2">
-                  {/* The small print is inside ui's form. */}
+                  {/* ui's box always starts empty. One the buyer ticked
+                      comes back as they left it, drawn here like ui's:
+                      the small print is inside its form, right under. */}
+                  {news && !claim && values?.news ? (
+                    <label
+                      className="text-site-text mb-2 flex items-start gap-2.5 text-sm leading-normal"
+                      data-news-consent=""
+                    >
+                      <input
+                        type="checkbox"
+                        name={NEWS_FIELD}
+                        value="yes"
+                        defaultChecked
+                        className="accent-site-button m-0 size-5.5 flex-none"
+                      />
+                      <span>{BUYER_SELLING_WORDS.checkout.news(seller)}</span>
+                    </label>
+                  ) : null}
                   {nonce ? (
                     <input
                       type="hidden"
