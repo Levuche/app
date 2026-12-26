@@ -114,7 +114,9 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   the page private despite its row gives `guest: 'may'`, and an API route
   asks `emailFirst(access, action)` itself. `guest-rules.test.ts` fails on
   a new server action or changing route until its answer for a guest is
-  written there. In the browser BuyForm and /claim show the email and code
+  written there. On dev's own push it only warns (`src/test/undecided.ts`),
+  as two pull requests can each pass and miss a row together; the next pull
+  request, the release's too, fails until the row is there. In the browser BuyForm and /claim show the email and code
   step (`useGuestUpgrade`) first; anything else that waits (inviting,
   agents, the affiliate program) shows `GuestFirst` in place of the
   control; Buildbase's own screens are hidden from a guest by
