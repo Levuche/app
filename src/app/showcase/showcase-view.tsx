@@ -13,6 +13,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { isSellingBlock } from '@/lib/blocks';
 import { buttonClasses } from '@/lib/button';
 import { readDesign } from '@/lib/design';
+import { ownPath, withOwnLinks } from '@/lib/own-links';
 import { pageTheme } from '@/lib/page-fonts';
 import { wordsForPage } from '@/lib/page-words';
 import {
@@ -317,10 +318,18 @@ export async function ShowcaseView({
     const pictures = await pagePictureSizes(await database(), blocks);
     const theme = pageTheme(readDesign(found.draft.theme), blocks);
     const words = await wordsForPage(theme);
+    // A link to one of the site's own pages opens it in this frame, as the
+    // menu does. Any other path has no address here, so it stays as typed.
+    const linked = withOwnLinks(blocks, (link) => {
+      const path = ownPath(link, []);
+      return path !== null && pages.some((page) => page.path === path)
+        ? pageHref(here, path)
+        : link;
+    });
     return (
       <CreatorPage
-        blocks={pageBlocks(blocks, undefined, { forVisitors: true, pictures })}
-        overlays={pageOverlaySheets(blocks, { forVisitors: true, pictures })}
+        blocks={pageBlocks(linked, undefined, { forVisitors: true, pictures })}
+        overlays={pageOverlaySheets(linked, { forVisitors: true, pictures })}
         frame={shown.frame}
         // Where each section sits on each screen, as on the live page.
         layouts={shown.layouts as PageLayouts}

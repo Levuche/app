@@ -45,6 +45,7 @@ import {
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
 import { legalLinks } from '../../src/lib/legal';
+import { ownHref, withOwnBase } from '../../src/lib/own-links';
 import { formPrivacyLink, privacyPolicyLink } from '../../src/lib/policy-pins';
 import { readSellerContact } from '../../src/lib/seller-contact';
 import { isSafeHref } from '@levuche/ui';
@@ -646,13 +647,10 @@ export const render: Renderer = {
     // Tagging links to other sites (#7) is the creator's choice, published
     // with the page (on for new pages, #459); links to this site itself are
     // never tagged. Each carries the handle and its section's type.
+    const own = withOwnBase(page.blocks, site.base);
     const blocks = snapshot.settings?.tagLinks
-      ? tagOutboundLinks(
-          page.blocks,
-          [new URL(site.base).hostname],
-          site.handle
-        )
-      : page.blocks;
+      ? tagOutboundLinks(own, [new URL(site.base).hostname], site.handle)
+      : own;
     const design = readDesign(snapshot.theme);
     // The creator's Privacy policy, under each form and sign-up (#10), or
     // Levuche's when they have none (#662).
@@ -685,7 +683,7 @@ export const render: Renderer = {
       site: searchName(snapshot.pages, site.handle),
       inApp,
       design,
-      refresh,
+      refresh: refresh && ownHref(refresh, site.base),
       look,
       children: withPreview(
         preview,

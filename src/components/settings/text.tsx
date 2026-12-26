@@ -17,6 +17,7 @@ import {
   fullLink,
   linkLogin,
 } from '@/lib/full-link';
+import { PagePicker, useOwnPages } from './own-pages';
 import {
   FieldRow,
   LengthCount,
@@ -46,6 +47,9 @@ const INPUT_MODES = { email: 'email', phone: 'tel' } as const;
  * the box's limit (#261). So does a link or number the section can't use
  * (a channel in a video section, a number a message can't go to:
  * FieldRule, #249).
+ *
+ * A link visitors follow can be picked from the site's own pages, and one
+ * to a page the site hasn't got says so (#22, own-pages.tsx).
  */
 export function TextControl({
   field,
@@ -71,6 +75,11 @@ export function TextControl({
   const wrong =
     left && !brokenLink && !brokenContact ? rule(path, typed) : null;
   const broken = brokenLink || brokenContact || Boolean(wrong);
+  const own = useOwnPages(isLink ? field.name : '', typed);
+  // Said at once for a link that's there, and once the box is left for one
+  // being typed.
+  const [typing, setTyping] = useState(false);
+  const gone = !typing && !broken ? own.gone : null;
   const ids = partIds(id);
   const counted = showsCount(typed.length, limit);
   return (
@@ -80,6 +89,25 @@ export function TextControl({
       labelFor={id}
       after={
         <>
+          <PagePicker
+            pages={own.pages}
+            path={own.path}
+            disabled={disabled}
+            onPick={(href) => {
+              setLeft(false);
+              setTyping(false);
+              onChange(href);
+            }}
+          />
+          {gone ? (
+            <p
+              id={ids.error}
+              data-page-gone
+              className="text-lv-danger text-app-small m-0 font-semibold"
+            >
+              {gone}
+            </p>
+          ) : null}
           {broken ? (
             <p
               id={ids.error}
@@ -111,17 +139,19 @@ export function TextControl({
         value={typed}
         disabled={disabled}
         aria-describedby={describedByAll(
-          broken ? ids.error : describedBy(id, field),
+          broken || gone ? ids.error : describedBy(id, field),
           counted && ids.count
         )}
         aria-invalid={broken || undefined}
         maxLength={limit}
         onChange={(e) => {
           setLeft(false);
+          setTyping(true);
           onChange(e.target.value);
         }}
         onBlur={(e) => {
           setLeft(true);
+          setTyping(false);
           if (!isLink) return;
           // "example.com/cakes" becomes https://example.com/cakes, an
           // email address mailto: and a phone number tel: (#286), without
