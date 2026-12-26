@@ -38,6 +38,7 @@ const EXPECTED: Record<Action, string[]> = {
   publish: ['owner', 'admin', 'editor'],
   rename: ['owner', 'admin'],
   manage: ['owner', 'admin'],
+  ownDomain: ['owner', 'admin'],
   verifySearch: ['owner', 'admin'],
   delete: ['owner'],
   seeBought: ['owner', 'admin', 'editor', 'viewer'],

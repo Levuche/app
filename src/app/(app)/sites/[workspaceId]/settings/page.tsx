@@ -760,20 +760,27 @@ export default async function SettingsPage({ params, searchParams }: Props) {
 
                 {site.showcaseFor ? null : (
                   <Part id="search-console" title="Your searches on Google">
-                    <Allowed access={access} action="verifySearch">
-                      <WhenLiveNote when="now" />
-                      <SearchConsoleSetting
-                        workspaceId={workspaceId}
-                        address={
-                          domain && domainState(domain) === 'live'
-                            ? domain.hostname
-                            : address
-                        }
-                        live={live}
-                        code={site.searchConsoleCode}
-                        hidden={site.hideFromSearch}
+                    {guest ? (
+                      <GuestFirst
+                        words={GUEST_WORDS.verifySearch}
+                        href={savePageHref(workspaceId)}
                       />
-                    </Allowed>
+                    ) : (
+                      <Allowed access={access} action="verifySearch">
+                        <WhenLiveNote when="now" />
+                        <SearchConsoleSetting
+                          workspaceId={workspaceId}
+                          address={
+                            domain && domainState(domain) === 'live'
+                              ? domain.hostname
+                              : address
+                          }
+                          live={live}
+                          code={site.searchConsoleCode}
+                          hidden={site.hideFromSearch}
+                        />
+                      </Allowed>
+                    )}
                     <GuideLink guide="google" className="-ml-3 self-start" />
                   </Part>
                 )}

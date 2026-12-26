@@ -11,7 +11,8 @@ const control =
   'min-h-app-control border-lv-line-strong bg-lv-surface text-lv-text hover:border-lv-link w-full rounded-app-md border px-3 text-base transition-colors focus-visible:border-lv-primary motion-reduce:transition-none sm:text-app-body';
 
 /**
- * Google Search Console's code, in Settings > More > Search engines: the
+ * Google Search Console's code, in Settings > More > Your
+ * searches on Google: the
  * steps to get it, a box to paste it in, and, once it's on the page, a way
  * to take it off. For the owner and admins (`verifySearch`; the server
  * checks again). It changes the live page at once.

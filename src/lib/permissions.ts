@@ -70,8 +70,10 @@ export const ACTIONS = {
   publish: SITE_PUBLISH,
   /** The page's name and picture. */
   rename: SETTINGS_EDIT,
-  /** Address, own domain, take down and put back, read-only API keys. */
+  /** Address, take down and put back, read-only API keys. */
   manage: SITE_MANAGE,
+  /** Connect, check and remove the page's own domain. */
+  ownDomain: SITE_MANAGE,
   /** Prove the page is theirs to Google Search Console. */
   verifySearch: SITE_MANAGE,
   /** Delete the page and bring it back. */
@@ -288,6 +290,7 @@ export const WHO_CAN: Record<Action, string> = {
   rename: 'Only the owner and admins can change the page’s name and picture.',
   manage:
     'Only the owner and admins can change the address or take the page down.',
+  ownDomain: 'Only the owner and admins can change this page’s own domain.',
   verifySearch: 'Only the owner and admins can set up Google Search Console.',
   delete: 'Only the owner can delete this page or bring it back.',
   seeBought: 'Only people on this page’s team can see this.',

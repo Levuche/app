@@ -326,8 +326,22 @@ position (`sites/src/broken-picture.test.ts`).
   kept, the root layout's `BuildbaseProvider` runs `captureReferral` there,
   and `newPageAddress` carries `ref` on to Make a page; self-referrals are
   Buildbase's to refuse.
+- Search name: Google showed creators' pages as "levuche.page" with a globe
+  (Dec 2026). Every page now sends `og:site_name`, and Home a `WebSite` with
+  the short name and the address as `alternateName`, both from `searchName`
+  (never `siteName`, whose title can be a whole line). The icons lost their
+  `noindex`, which can keep Google from showing one (inferred, not proved).
+- Sitemaps: `datedPages` gives each page the date its own words changed
+  (never the publish date for all); `levuche.page/sitemap.xml` is
+  `listedSites`, every site's sitemap, own domains left out, since a list
+  can't speak for another domain. It reads every live snapshot to count
+  sections, once an hour a data centre: past some thousands of sites, keep
+  that count in a column. Google takes the list only once the owner adds
+  `levuche.page` to Search Console as a Domain property and sends it.
 - JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
-  (`structured-data.ts`) in the head: `ProfilePage` with the creator as
+  (`structured-data.ts`) in the head: Home and a page with a profile are a
+  `ProfilePage`, any other a `WebPage` with a `BreadcrumbList`
+  (`isProfilePage`, which sets `og:type` too), with the creator as
   `Person` (`profile()` of the page, else of the home page, else
   the handle) and `sameAs` from `socialAccounts`, plus `WebSite` on the home
   page. It reuses the page's `noindex` (a page kept to its link or a site
