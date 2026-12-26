@@ -457,6 +457,7 @@ test('a buyer in the UK asks for the work to start now, and the EU can’t order
   };
   const { site, blockId } = await serviceSite('service-uk', whole);
   const bb = standIn(whole);
+  bb.now.orderId = '64b0000000000000000000e3';
   try {
     const at = `https://service-uk.levuche.page/buy/${blockId}`;
     for (const [country, state, start] of [
@@ -502,6 +503,8 @@ test('a buyer in the UK asks for the work to start now, and the EU can’t order
 test('one tick in the UK covers a deposit’s card and starting now, kept apart', async () => {
   const { site, blockId } = await serviceSite('service-uk-deposit');
   const bb = standIn();
+  // An order keeps each yes once, so it can't share the other tests' order.
+  bb.now.orderId = '64b0000000000000000000e4';
   try {
     const at = `https://service-uk-deposit.levuche.page/buy/${blockId}`;
     assert.equal((await press(at, FORM, 'GB')).status, 303);
