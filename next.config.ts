@@ -26,6 +26,11 @@ const buildbaseApi = new URL(
   process.env.NEXT_PUBLIC_BUILDBASE_SERVER_URL?.trim() ||
     'https://api.console.buildbase.app'
 ).origin;
+/**
+ * The same host for Buildbase's live connection, which tells the bell that a
+ * notification came: an https entry doesn't cover wss in a browser's reading.
+ */
+const buildbaseLive = buildbaseApi.replace(/^http/, 'ws');
 
 /**
  * Stripe's card fields, which Buildbase's billing screens put on the page
@@ -132,7 +137,7 @@ const contentSecurityPolicy = [
   "media-src 'self' blob: https:",
   // Free catalogue fonts (#1137) for the editor's previews and font picker.
   `font-src 'self' data: ${crisp.script} ${CATALOGUE_FONT_ORIGIN}`,
-  `connect-src 'self' ${buildbaseApi} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
+  `connect-src 'self' ${buildbaseApi} ${buildbaseLive} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
   `frame-src 'self' ${EDITOR_PLAYER_ORIGINS.join(' ')} ${stripe.frame}`,
   "object-src 'none'",
   "base-uri 'self'",
