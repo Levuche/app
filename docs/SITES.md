@@ -471,6 +471,16 @@ Page views and clicks also go to Analytics Engine
   included; pages kept to their link are left out of the sitemap and sent with `noindex`. A site
   hidden from search sends `noindex` on every page and has no sitemap (see
   [Sharing and search](#sharing-and-search)).
+- **Telling search engines** (#1620). Every 15 minutes the Worker tells the
+  search engines that take IndexNow (Bing, Yandex and others) of each site
+  that went live, was published again, moved to another address or its own
+  domain, was hidden from search or went away (`sites/src/search-engines.ts`).
+  It compares each site with what was last told (`sites.search_told`), so
+  nothing that changes a page has to remember to say so. Only public
+  addresses go: never a page kept to its link. The notice's key is public,
+  at `/<key>.txt` on every address. On only where `INDEXNOW` is `on`
+  (`sites/wrangler.jsonc`), which is production. Google doesn't take these
+  notices; it reads the sitemaps.
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies but the
   three a visitor's own press sets: for [page states](#page-states), for

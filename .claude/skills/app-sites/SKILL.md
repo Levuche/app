@@ -278,6 +278,14 @@ position (`sites/src/broken-picture.test.ts`).
   (`withoutMarks`, B2), so the description, the picture and the page's
   structured data never show asterisks; it mirrors ui's `plainWords`,
   since sharing.ts can't import @levuche/ui.
+- IndexNow (#1620, `search-engines.ts`): the 15-minute cron finds sites whose
+  address, version or visibility isn't in `sites.search_told` and tells
+  `api.indexnow.org`, one request a host, 20 sites a run. No hook in publish
+  or rollback: a new way to change a page needs none. 429, 5xx and no answer
+  stop the run and it is asked again; other refusals count as told, so one
+  bad host can't block the rest. The key must answer on every host, also one
+  with no site, since the host that is gone is told of too. Google takes no
+  such notice, and its Indexing API is for jobs and live video only.
 - `hideFromSearch` comes from `findSite` (the `sites` row, not the
   version): page gets `<meta name="robots" content="noindex">` and
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with

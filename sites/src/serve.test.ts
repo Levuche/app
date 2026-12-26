@@ -23,6 +23,7 @@ import {
   keepOwnerPrograms,
   type OwnerProgram,
 } from '../../src/lib/selling/owner-affiliates.ts';
+import { INDEXNOW_KEY } from './search-engines.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
 import { deviceClass, referrerHost, type StatsDataset } from './stats.ts';
 import {
@@ -496,6 +497,12 @@ test('every host has Levuche’s icons at its root, whatever its site’s state'
     );
     assert.equal(onDev.status, 200);
     assert.equal(onDev.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  }
+  // The key search engines check a notice with, on every address too.
+  for (const host of ['icon-look.levuche.page', 'not-taken-yet.levuche.page']) {
+    const key = await get(`https://${host}/${INDEXNOW_KEY}.txt`);
+    assert.equal(key.status, 200, host);
+    assert.equal(await key.text(), INDEXNOW_KEY);
   }
   // Only at the root: a page's own address under a site is still its own.
   assert.equal(
