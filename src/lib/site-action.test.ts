@@ -255,6 +255,26 @@ test('a guest is told to give an email first, and nothing is saved (#1275)', asy
   assert.equal(ran, 2);
 });
 
+test('Buy and Publish send a guest to the email step, and nothing runs (#1276)', async () => {
+  const press = (guest: boolean, may = true) =>
+    guardWith(async () => ({ guest, may: () => may }), {
+      needsEmail: emailFirst,
+    })(
+      'publish',
+      {
+        workspace: fromFirst,
+        refused: (error) => error,
+        emailFirst: (words, workspaceId: string) => `${workspaceId}: ${words}`,
+      },
+      async (access, workspaceId: string): Promise<string> =>
+        `published ${access.guest} ${workspaceId}`
+    )('a');
+  assert.equal(await press(true), `a: ${GUEST_WORDS.publish}`);
+  assert.equal(await press(false), 'published false a');
+  // Someone whose role can't publish is never asked for an email.
+  assert.equal(await press(true, false), WHO_CAN.publish);
+});
+
 test('an action that only reads can let a guest through (#1275)', async () => {
   const read = guardWith(
     async (workspaceId: string) => ({

@@ -80,7 +80,8 @@ export interface TableFilter {
   /** The ?state= value, or '' for all. */
   key: string;
   label: string;
-  count: number;
+  /** Null until it's known, which draws no number rather than a 0. */
+  count: number | null;
 }
 
 /** Filter links with their counts; the chosen one is marked current. */
@@ -112,9 +113,11 @@ export function TableFilters({
                 className="font-app text-app-small border-lv-line bg-lv-surface text-lv-text-2 aria-[current=true]:bg-lv-brand-soft aria-[current=true]:text-lv-on-brand-soft focus-visible:outline-lv-focus [@media(hover:hover)]:hover:border-lv-line-strong inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 font-medium no-underline transition-colors duration-(--lv-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=true]:border-transparent motion-reduce:transition-none pointer-coarse:min-h-11"
               >
                 {filter.label}
-                <b className="text-lv-text-3 font-semibold tabular-nums">
-                  {filter.count}
-                </b>
+                {filter.count === null ? null : (
+                  <b className="text-lv-text-3 font-semibold tabular-nums">
+                    {filter.count}
+                  </b>
+                )}
               </Link>
             </li>
           );

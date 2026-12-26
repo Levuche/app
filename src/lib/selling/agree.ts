@@ -7,7 +7,14 @@
  * The creator agrees to what the sheet showed them: the version, its text
  * hash and the fee rule behind the "after" amounts. If any of those moved
  * since the sheet was drawn, nothing is recorded and they look again.
+ *
+ * The fee rule behind the amounts is kept in the terms archive first
+ * (src/lib/text-archive.ts, #1550). The version's text needs no keeping
+ * here: the sheet offers only versions the code lists, and the deploy that
+ * lists one keeps its text before it goes out, or stops
+ * (scripts/archive-legal.mjs).
  */
+import { feeRuleEntry, type KeepTexts } from '../text-archive.ts';
 import type { CreatorAgreement } from './decisions.ts';
 import { personOnly, type RecordActor } from './records.ts';
 import type { TermsChangeCard } from './terms-change.ts';
@@ -41,6 +48,7 @@ export async function agreeToTerms({
   given,
   country,
   record,
+  keep,
 }: {
   actor: RecordActor;
   /** The Home card worked out again on the server, or null. */
@@ -48,6 +56,8 @@ export async function agreeToTerms({
   given: AgreeGiven;
   country: string | null;
   record: RecordAgreement;
+  /** Keeps the fee rule in the terms archive (keepTexts). */
+  keep: KeepTexts;
 }): Promise<AgreeOutcome> {
   personOnly(actor);
   const now = await card();
@@ -59,6 +69,11 @@ export async function agreeToTerms({
     (now.fee?.hash ?? '') !== given.feeRuleHash
   )
     return 'terms-changed';
+  if (
+    now.fee &&
+    !(await keep([feeRuleEntry({ hash: now.fee.hash, text: now.fee.rule })]))
+  )
+    return 'terms-failed';
   const id = await record({
     kind: 'seller-terms',
     version: now.version,

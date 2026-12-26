@@ -159,6 +159,12 @@ export function priceValue(price: { amount: number; currency: string }) {
   return price.amount / 10 ** minorDigits(price.currency);
 }
 
+/** The outcome of a buy from a place where Levuche sells nothing. */
+export const NOT_SOLD_HERE = 'not-sold-here';
+/** What the creator reads then (closed-here.ts). */
+export const NOT_SOLD_HERE_WORDS =
+  'Levuche doesn’t sell in your country or region, so nothing was charged.';
+
 /** Why an add-on can't be bought now, in words for the creator. */
 export function whyNotForSale(
   offer: Pick<IAddOnOffer, 'reason'> | null,

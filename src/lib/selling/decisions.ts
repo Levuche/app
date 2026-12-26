@@ -106,13 +106,16 @@ export const FREE_CLAIM_DELIVERY: FreeClaimDelivery = 'email';
 /**
  * What a buyer agrees to on /buy (buyer_consents.kind), by its wording
  * version: the EU digital-content waiver, emails from the seller (#279,
- * buyer-news.ts), and their card kept for the rest of a deposit (#348,
- * service-buy.ts).
+ * buyer-news.ts), their card kept for the rest of a deposit (#348,
+ * service-buy.ts), and custom work starting before their 14 days to cancel
+ * are over (service-buy.ts).
  */
 export const BUYER_CONSENTS = [
   'digital-content-waiver',
   'seller-news',
+  'checkout-reminder',
   'card-on-file',
+  'start-now',
 ] as const;
 
 export type BuyerConsentKind = (typeof BUYER_CONSENTS)[number];
@@ -189,11 +192,16 @@ export interface SellerTermsVersion {
  * by the owner's call.
  *
  * 1.3 adds the sections for custom work (#348), shipped goods (#349) and
- * calls (#344). Account holders are told by email 30 days before, with the
- * new words. `announcedAt` is its own day, not
- * the email's: Home's card would otherwise ask a page to agree while
- * levuche.com/seller-terms still shows 1.2. Publish the doc on that day, not
- * before.
+ * calls (#344). Its day has come before the release that brings it, by the
+ * owner's call, so it's in effect as soon as this row is live. Publish the
+ * doc right after that release, not before: until the doc says 1.3, nobody
+ * can agree.
+ *
+ * 1.4 says where buyers can be by what is sold (tips and free products
+ * almost everywhere, custom work in the UK), closes Syria, Russia, Belarus
+ * and three regions of Ukraine, and gives a UK buyer 14 days to cancel
+ * custom work. The owner's call of 2026-12-26. Its doc follows the release
+ * that brings this row, as for 1.3.
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -214,10 +222,18 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   },
   {
     version: '1.3',
-    effectiveAt: '2027-01-28T00:00:00.000Z',
+    effectiveAt: '2026-12-26T00:00:00.000Z',
     textHash:
       '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
-    announcedAt: '2027-01-28T00:00:00.000Z',
+    announcedAt: '2026-12-26T00:00:00.000Z',
+    changes: ['seller-terms'],
+  },
+  {
+    version: '1.4',
+    effectiveAt: '2026-12-27T00:00:00.000Z',
+    textHash:
+      '22c38d689e7bf509b2261b76f250243a83c96e4903a077af3003bd399003c87e',
+    announcedAt: '2026-12-26T00:00:00.000Z',
     changes: ['seller-terms'],
   },
 ];
@@ -250,9 +266,15 @@ export const BUYING_TERMS_VERSIONS: readonly {
   },
   {
     version: '1.3',
-    effectiveAt: '2027-01-28T00:00:00.000Z',
+    effectiveAt: '2026-12-26T00:00:00.000Z',
     textHash:
       'a38660eb67da421a2fb2fb883045743bd9129fc619e9df4c22fc08e85d1548a2',
+  },
+  {
+    version: '1.4',
+    effectiveAt: '2026-12-27T00:00:00.000Z',
+    textHash:
+      '2a0bad8582d0ee21a7b8a8fb4ca74331fa080306edb02e50c00c8df6ca2bbbfd',
   },
 ];
 

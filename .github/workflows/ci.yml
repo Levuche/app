@@ -168,6 +168,19 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # Hard words in new or changed text (Levuche/design, skill
+      # levuche-words): it says what to write instead, and passes once the
+      # word is changed. A release into main was checked on its way to dev.
+      # The pull request's checkout is a merge, whose first parent is the
+      # branch it goes into.
+      - name: Everyday words
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        run: |
+          base=$(git cat-file -p HEAD | sed -n 's/^parent //p' | head -1)
+          git fetch --quiet --no-tags --depth=1 origin "$base"
+          npm run skills
+          npm run words -- --base "$base"
+
   unit:
     name: Unit and database tests
     needs: tested

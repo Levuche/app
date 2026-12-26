@@ -60,7 +60,7 @@ async function photoShows(preview: Locator) {
 
 test('a creator sets the title, description and link tags, and hides the page from search', async ({
   page,
-}) => {
+}, testInfo) => {
   await signInAs(page, newCreator());
   const id = await makeSite(page, 'Share me');
   await page.goto(`/sites/${id}/settings`);
@@ -162,6 +162,42 @@ test('a creator sets the title, description and link tags, and hides the page fr
     search.getByRole('button', { name: 'Hide from search' })
   ).toBeVisible();
   await expectNoA11yViolations(page);
+
+  // Google Search Console's code: the whole tag goes in, only its code is
+  // kept, and it can be taken off again.
+  const google = more(page).locator('[data-more="search-console"]');
+  await expect(google.getByText('Publish your page first')).toBeVisible();
+  const box = google.getByLabel('Google’s HTML tag');
+  await box.fill('google0123456789abcdef.html');
+  await google.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(google.locator('[data-search-console-status]')).toContainText(
+    'That isn’t Google’s HTML tag.'
+  );
+  await expectNoA11yViolations(page);
+  await testInfo.attach('search-console-steps', {
+    body: await google.screenshot(),
+    contentType: 'image/png',
+  });
+  await box.fill(
+    '<meta name="google-site-verification" content="made-up_code-0123456789" />'
+  );
+  await google.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(google.locator('[data-search-console-status]')).toHaveText(
+    'Saved. Go back to Search Console and choose Verify.'
+  );
+  await expect(google.locator('[data-search-console-state]')).toContainText(
+    'Google’s code is on your page.'
+  );
+  await expectNoA11yViolations(page);
+  await testInfo.attach('search-console-saved', {
+    body: await google.screenshot(),
+    contentType: 'image/png',
+  });
+  await google.getByRole('button', { name: 'Take the code off' }).click();
+  await expect(google.locator('[data-search-console-status]')).toHaveText(
+    'The code is off your page.'
+  );
+  await expect(box).toBeVisible();
 });
 
 test('a viewer sees the sharing settings but cannot change them', async ({

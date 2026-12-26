@@ -10,6 +10,9 @@
 // from the saved section, Buildbase, the fee rule and the terms version in
 // effect, and a press that doesn't match it is refused with 409: nothing
 // is written for a price, fee or terms version the creator wasn't shown.
+// The fee rule it states is kept in the terms archive before anything is
+// written (#1550, src/lib/text-archive.ts); a press is refused with 503
+// while it can't be.
 //
 // A press at a price the section doesn't name yet moves the section to it
 // first (#1444): Buildbase retires a sold price when it changes, the card
@@ -35,7 +38,8 @@ import { sellingRecords } from '@/lib/selling/records';
 import { pressHolds, readShown, sellFollowing } from '@/lib/selling/sale-card';
 import { loadSaleCard } from '@/lib/selling/sale-card-load';
 import { sellingVisible } from '@/lib/selling/switches';
-import { database, getSite } from '@/lib/sites';
+import { database, getSite, keepBeforeAgreeing } from '@/lib/sites';
+import { feeRuleEntry } from '@/lib/text-archive';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,6 +108,14 @@ export async function POST(
       message: WORDS.changed,
       card: loaded.ok,
     });
+
+  // The fee rule the card states is kept in the terms archive first
+  // (#1550): when it can't be, nothing changes and nothing is recorded.
+  const kept = await keepBeforeAgreeing([
+    feeRuleEntry({ hash: loaded.ok.shown.feeRuleHash, text: loaded.feeRule }),
+  ]);
+  if (!kept)
+    return answer(503, { error: 'cant-check', message: WORDS.cantCheck });
 
   // The section names the price the card sells before the press is kept
   // (#1444): if the press then fails, the card is stale and asks again.

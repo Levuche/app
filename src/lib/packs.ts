@@ -11,6 +11,8 @@ import {
   addOnOffer,
   formatPrice,
   NO_BADGE_FEATURE,
+  NOT_SOLD_HERE,
+  NOT_SOLD_HERE_WORDS,
   PAGES_FEATURE,
   priceWords,
   SITE_FEATURE,
@@ -179,6 +181,7 @@ export function packOutcome(
   if (done === 'pack-owned') return `This page already has the ${name}.`;
   if (done === 'pack-not-for-sale')
     return `The ${name} isn’t on sale right now, so nothing was bought.`;
+  if (done === `pack-${NOT_SOLD_HERE}`) return NOT_SOLD_HERE_WORDS;
   if (done === 'pack-not-bought') return packCheckoutRefused(why);
   return null;
 }

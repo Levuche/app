@@ -21,6 +21,9 @@ name: Deploy to Cloudflare
 # had just passed. An older commit deployed last would undo the newer one. A
 # run by hand always deploys what it was asked to.
 #
+# Before anything else goes out, every text a person can agree to is kept
+# in the terms archive (#1550), and the deploy stops while it can't be.
+#
 # Repository secret: CLOUDFLARE_API_TOKEN. Repository variable:
 # CLOUDFLARE_ACCOUNT_ID (docs/DEPLOY.md). Runtime secrets live on each
 # Worker, set with `wrangler secret put`, and are never needed here.
@@ -229,6 +232,25 @@ jobs:
 
       - run: npm ci
 
+      # Every text a person can agree to is kept in the terms archive before
+      # anything goes out (#1550, scripts/archive-legal.mjs): each version the
+      # code lists, each box's words and what Buildbase publishes now. It
+      # stops the deploy, red, while the archive can't be reached or a listed
+      # version has no text anywhere (docs/DEPLOY.md, "Terms archive"). A branch put on the dev app from before the archive has no such
+      # script.
+      - name: Keep the texts people agree to (dev)
+        env:
+          REPORT_BUCKET: ${{ vars.BACKUP_BUCKET }}
+          # A key that only reads, where it's saved; until then the
+          # environment's own (docs/DATABASE.md, Scripts on a database).
+          BUILDBASE_SCRIPTS_TOKEN: ${{ secrets.BUILDBASE_SCRIPTS_TOKEN || secrets.BUILDBASE_API_TOKEN }}
+        run: |
+          if [ ! -f scripts/archive-legal.mjs ]; then
+            echo "::notice::This branch is from before the terms archive, so nothing was kept."
+            exit 0
+          fi
+          node scripts/archive-legal.mjs dev --write --deploy
+
       - name: Apply database migrations (dev)
         run: npx wrangler d1 migrations apply DB --remote --env dev
 
@@ -409,6 +431,20 @@ jobs:
           fi
 
       - run: npm ci
+
+      # Every text a person can agree to is kept in the terms archive before
+      # anything goes out (#1550, scripts/archive-legal.mjs): each version the
+      # code lists, each box's words and what Buildbase publishes now. It
+      # stops the deploy, red, while the archive can't be reached or a listed
+      # version has no text anywhere (docs/DEPLOY.md, "Terms archive").
+      - name: Keep the texts people agree to (production)
+        env:
+          REPORT_BUCKET: ${{ vars.BACKUP_BUCKET }}
+          # A key that only reads, where it's saved; until then the
+          # environment's own (docs/DATABASE.md, Scripts on a database).
+          BUILDBASE_SCRIPTS_TOKEN: ${{ secrets.BUILDBASE_SCRIPTS_TOKEN || secrets.BUILDBASE_API_TOKEN }}
+        run: |
+          node scripts/archive-legal.mjs production --write --deploy
 
       - name: Apply database migrations (production)
         run: npx wrangler d1 migrations apply DB --remote

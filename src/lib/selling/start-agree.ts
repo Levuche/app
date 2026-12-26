@@ -12,8 +12,13 @@
  * agreed (seller-terms-text.ts), and staff were told when the page loaded.
  * Only a person in the dashboard agrees: an AI agent is refused with 403
  * before anything is read (personOnly), and no agent tool calls this.
+ *
+ * The terms' text and the fee rule are kept in the terms archive first
+ * (src/lib/text-archive.ts, #1550): when they can't be, nothing is agreed.
  */
+import { feeRuleEntry, type KeepTexts } from '../text-archive.ts';
 import type { RecordAgreement } from './agree.ts';
+import { CREATOR_AGREEMENTS } from './decisions.ts';
 import { personOnly, type RecordActor } from './records.ts';
 import type { StartSelling } from './start-selling.ts';
 
@@ -35,6 +40,7 @@ export async function agreeOnStartSelling({
   country,
   record,
   holder,
+  keep,
 }: {
   actor: RecordActor;
   given: StartAgreeGiven;
@@ -44,6 +50,8 @@ export async function agreeOnStartSelling({
   record: RecordAgreement;
   /** Records the person as the page's holder (holder.ts recordHolder). */
   holder: () => Promise<unknown>;
+  /** Keeps the texts agreed to in the terms archive (keepTexts). */
+  keep: KeepTexts;
 }): Promise<StartAgreeOutcome> {
   personOnly(actor);
   if (!given.ticked) return 'unticked';
@@ -61,6 +69,17 @@ export async function agreeOnStartSelling({
     now.fee.hash !== given.feeRuleHash
   )
     return 'changed';
+  const kept = await keep([
+    {
+      kind: 'legal',
+      slug: CREATOR_AGREEMENTS['seller-terms'].docSlug,
+      version: terms.version,
+      text: terms.body,
+      hash: terms.textHash,
+    },
+    feeRuleEntry(now.fee),
+  ]);
+  if (!kept) return 'failed';
   const id = await record({
     kind: 'seller-terms',
     version: terms.version,

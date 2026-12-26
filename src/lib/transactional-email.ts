@@ -48,6 +48,11 @@ export interface TextEmail {
    */
   fromName?: string;
   replyTo?: string;
+  /**
+   * Where the mailbox's own unsubscribe button posts (`List-Unsubscribe`),
+   * for news to a list Levuche keeps. Buildbase's own lists don't change.
+   */
+  unsubscribeUrl?: string;
 }
 
 /**
@@ -111,6 +116,9 @@ export async function askToSend(
                 ...(email.signIn ? { category: 'auth' } : {}),
                 ...(email.fromName ? { fromName: email.fromName } : {}),
                 ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+                ...(email.unsubscribeUrl
+                  ? { unsubscribeUrl: email.unsubscribeUrl }
+                  : {}),
               }
         ),
         signal: AbortSignal.timeout(10_000),

@@ -4,8 +4,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 
-const { blockProblems, missingParts, newBlockProps, readyProps } =
-  await import('./blocks.ts');
+const {
+  blockProblems,
+  missingInWords,
+  missingParts,
+  newBlockProps,
+  readyProps,
+} = await import('./blocks.ts');
 
 const words = (type: string, props: unknown) =>
   missingParts(type, props).join(' and ').toLowerCase();
@@ -75,5 +80,16 @@ test('an App badges store left on Auto is read from its link (#518)', () => {
   assert.ok(
     blockProblems('app-badges', { apps: [{ href: 'https://example.com/a' }] })
       .length > 0
+  );
+});
+
+test('the line in the editor keeps the names in what’s missing', () => {
+  assert.equal(
+    missingInWords(['The contributions from GitHub']),
+    'the contributions from GitHub'
+  );
+  assert.equal(
+    missingInWords(['Who said it to Quote 1', 'Links']),
+    'who said it to quote 1 and links'
   );
 });

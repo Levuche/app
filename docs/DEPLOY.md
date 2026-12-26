@@ -64,8 +64,98 @@ own Git builds (Workers Builds), or every push would deploy twice.
    A deploy fails until its bucket exists. The API token also needs
    Workers R2 Storage: Edit if the deploy should make buckets itself.
 
+5. **The terms archive** (#1550): two more buckets, made once by the
+   owner. See [Terms archive](#terms-archive).
+
 The first deploy of each branch creates its Worker and its custom domain on
 the `levuche.com` zone. A new domain's certificate can take a few minutes.
+
+## Terms archive
+
+Every text a person can agree to is kept for good, by its sha256, before
+anyone can agree to it (#1550): each version of levuche.com's legal pages
+(the Seller terms, "Buying from a creator", the fans' terms, the Terms, the
+fee page, the Creator rules and the rest of `legal/` in Buildbase), the
+words of each box a buyer ticks, and each fee rule a creator was shown. A
+hash a record keeps (`consents`, `buyer_consents`, `fan_agreements`,
+`sale_confirmations`, `order_origins`) then opens as it was that day. A
+creator's own policies are never kept there (P1-67).
+
+- **Where:** the R2 bucket bound as `TERMS_ARCHIVE` in `wrangler.jsonc`:
+  `levuche-terms-archive` for production, `levuche-terms-archive-dev` for
+  dev. An object is the exact text that was hashed, at `texts/<sha256>`,
+  with its kind, slug and version as metadata
+  (`src/lib/text-archive.ts`).
+- **Write-once:** nothing in the code deletes there
+  (`src/lib/text-archive.test.ts` fails if anything does), a write puts
+  only where nothing is (`If-None-Match: *`), and the bucket's lock rule
+  refuses any overwrite or delete, whoever asks.
+- **Every deploy** runs `scripts/archive-legal.mjs <dev|production> --write
+--deploy` before the database and the Workers. It keeps each version the
+  code lists (`SELLER_TERMS_VERSIONS`, `BUYING_TERMS_VERSIONS`,
+  `FAN_TERMS_VERSIONS`), each box's words (`BOX_TEXTS`) and what Buildbase
+  publishes now. A version's text comes from Buildbase or, before it's
+  published, from levuche.com's drafts (`content/legal-drafts` in
+  Levuche/website), and only when its own hash is the one listed. The
+  deploy **stops, red,** while the archive can't be reached, while the
+  bucket has no lock rule that keeps every text for good, or while a listed
+  version has no text anywhere, unless it's one of `LOST_TEXTS`
+  (`scripts/archive-terms.ts`). On dev a listed version with no text is a
+  warning, not a stop: dev's Buildbase publishes the next version before
+  its release, so an older one is often only in production's Buildbase
+  (Dec 26: Seller terms 1.2). Production still stops for it. Nothing is
+  written before the lock rule
+  is there. Wrangler makes a bound bucket that's missing by itself, with no
+  rule, which is why the bucket alone isn't enough.
+- **When someone agrees,** the app keeps the text and the fee rule first:
+  Start selling's Agree, the Home card's Agree, a fan joining a program and
+  a sale card's Put on sale. Without the archive, nothing is recorded.
+- **Once, by hand:** Actions > **Run a data script** > `archive-legal`
+  keeps every version levuche.com has listed and every hash the records
+  keep. Its report's `missing` is the owner's list: hashes whose text was
+  found nowhere, with the tables that keep them (never a row).
+
+### Owner's steps, before this is merged into dev
+
+A deploy stops while its bucket is missing or has no lock rule, so make
+both first, from a machine signed in to the levuche.com account
+(`npx wrangler login`). `levuche-terms-archive-dev` may already exist: the
+first pull request with the binding uploaded a preview of the dev Worker,
+and Wrangler made the missing bucket then, empty and with no lock rule. Skip
+its `create` line if so, but never its lock rule.
+
+```sh
+npx wrangler r2 bucket create levuche-terms-archive-dev
+npx wrangler r2 bucket create levuche-terms-archive
+npx wrangler r2 bucket lock add levuche-terms-archive-dev keep-forever "" --retention-indefinite
+npx wrangler r2 bucket lock add levuche-terms-archive keep-forever "" --retention-indefinite
+```
+
+Or in the dashboard: R2 > Create bucket (no public access, no custom
+domain, no lifecycle rule), then the bucket's Settings > Bucket lock rules
+
+> Add rule: name `keep-forever`, no prefix, retention **Indefinite**. A lock
+> can't be undone for what it already holds, which is the point.
+
+The deploy reaches the bucket with the repository's `CLOUDFLARE_API_TOKEN`,
+through Wrangler's remote binding, and reads its lock rules from
+Cloudflare's API, so the token needs R2 read and write on these buckets, as
+it has for the backups, and Workers Scripts: Edit, which every deploy
+already uses. No new key.
+
+Then, once the buckets exist:
+
+1. Actions > Run a data script > `archive-legal`, `dev`, from this branch
+   or `dev`, with no options: a dry run. Read its report
+   (`npx wrangler r2 object get <BACKUP_BUCKET>/scripts/dev/<name> --remote --pipe`).
+2. The same with `--write`. Run it again: everything is `kept`.
+3. After the release into `main`: the same on `production`, from `main`.
+4. Read `missing` in production's report. Each entry is a text someone
+   agreed to, or a version levuche.com listed, that was found nowhere:
+   Buildbase keeps no earlier version of a doc. The Seller terms 1.1 and
+   "Buying from a creator" 1.1 are known to be among them (`LOST_TEXTS`). If
+   you have the exact Markdown of one, it can still be kept: the script
+   takes a text only when its own hash is the one recorded.
 
 ## Keep the dev app private
 
@@ -574,9 +664,23 @@ Off until the owner turns it on, on dev first. How it works:
    Keep it under Buildbase's own daily limit for the plan, which receipts
    and sign-in emails may need too.
 
-The dev app is behind Cloudflare Access, so a stop link from a dev email
-opens only for the team: on dev, email only the team's own addresses. In
-production `/stop-emails/*` must stay open to everyone.
+4. Then the seller's name on order emails: set the plain variable
+   `MAIL_FROM_SELLER` to `on` on the sites Worker. **Leave it unset until that
+   environment's Buildbase takes `mailFrom` on
+   `POST /api/v1/server/commerce/guest/items/{id}/checkout` and
+   `unsubscribeUrl` on `POST /api/v1/server/emails/send`:** an older one
+   refuses the checkout with a 400, and nobody could buy.
+
+The same switch asks newsletter sign-ups to confirm and offers buyers one
+reminder of an unpaid checkout. For the reminder the API key's role also needs
+**update** on `marketplace_orders`, which Buildbase asks of
+`GET /api/v1/server/commerce/buyers/orders`: without it each run with one due
+logs `checkout-reminders-ended buyer-orders-401` (or `403`) and no reminder
+goes, while news still does.
+
+The dev app is behind Cloudflare Access, so a stop or confirm link from a dev
+email opens only for the team: on dev, email only the team's own addresses. In
+production `/stop-emails/*` and `/confirm-news/*` must stay open to everyone.
 
 ## Several pages on one site
 
@@ -1005,6 +1109,62 @@ footer. Add a new check to the status page too, unless it only overlaps
 one already there. Some kinds of check, such as certificate expiry, cost
 extra: Better Stack marks them "Billable". Pick another live creator page
 for the third check if that one goes offline.
+
+### The status page's own address (#1537)
+
+status.levuche.com goes through levuche.com's own DNS, so if that DNS
+fails the status page can't be reached either, just when people need it.
+The links should open the status page at its own Better Stack address
+instead, which doesn't use our DNS. That address is written once per repo:
+`STATUS_URL` in this repo's `src/lib/site.ts` and `statusUrl` in the
+website's `src/lib/site.ts`. Both still hold status.levuche.com, with a
+TODO, until the owner gives the own address: in Better Stack, the status
+page's settings show it (its own subdomain, beside the custom domain).
+The nightly DNS check prints the CNAME target of status.levuche.com, but
+that may be Better Stack's shared host for custom domains rather than the
+page's own address, so check it opens our status page before using it.
+Keep status.levuche.com as the custom domain too: it still works while our
+DNS does.
+
+## The nightly DNS and domain check
+
+The dev run of `nightly.yml` (job "Check DNS and domain names", #1537) runs
+`node scripts/dns-check.mjs`. It needs no token and changes nothing:
+
+- **DNS.** For each row of `DNS_RECORDS` in `src/lib/dns-check.ts` it asks a
+  public DNS-over-HTTPS resolver (Google's, then Cloudflare's if that one
+  doesn't answer) and compares the answers with the row. A proxied name
+  (`'cloudflare'`) must answer only addresses in Cloudflare's published
+  ranges (read each night from Cloudflare's public `/ips` API), since a
+  proxied record's own value, such as `100::`, is never shown. Name
+  servers must end with `.ns.cloudflare.com`. A row with a list must answer
+  exactly those values. `'present'` only needs an answer; `'unconfirmed'`
+  is printed and never fails. A TXT row reads only the lines starting with
+  its `prefix` (`v=spf1`, `v=DMARC1`), so a verification token on the same
+  name is never read or printed. The wildcard is checked through a made-up
+  handle, `nightly-dns-check.levuche.page`.
+- **Domain names.** For levuche.com and levuche.page it finds the registry
+  in IANA's RDAP list and reads the end date. 30 days or fewer left fails
+  the run; 60 or fewer opens an issue "A domain name ends soon" (once, not
+  every night) and the run stays green. If the registrar renews names on
+  its own about a month ahead, the warning can show for a few weeks each
+  year: check the renewal is on and the card works.
+
+A failure opens or adds to the issue "Nightly DNS check failed" (label
+`nightly check`). To read it, open the run: the step's log and summary
+list every record as it was seen, then the errors. "is missing" means the
+name or record is gone; "changed" or "points outside Cloudflare" means
+someone edited or unproxied it, or the zone moved; "the resolver could not
+get an answer (SERVFAIL)" usually means a broken zone or DNSSEC;
+"no resolver answered" or "couldn't read" means the check itself couldn't
+look, so run it again before you look further.
+
+**Changing the list.** Edit `DNS_RECORDS` in the same pull request as the
+DNS change (adding, removing or unproxying a record), and keep to what
+anyone can read in DNS: never a verification token or an account id.
+**What is pinned:** the first run (Dec 26, 2026) answered every row. `status.levuche.com` and the mail rows (MX and SPF of levuche.com, DMARC of both domains) are `'present'`: they fail when the record is gone, not when its value changes, so the list names no mail provider or report address. levuche.page has no SPF record and sends no mail, so it has no SPF row. The first run also found that `www.levuche.com` has no record at all, so the redirect rule to levuche.com never runs; that row fails until the owner adds a proxied record for `www`. Run it now with
+**Actions > Nightly checks > Run workflow** on `dev`; it also runs the
+browser checks. Locally: `node scripts/dns-check.mjs`.
 
 ## Caching build files and pictures
 

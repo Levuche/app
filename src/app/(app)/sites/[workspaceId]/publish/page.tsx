@@ -46,6 +46,8 @@ import { MAX_PAGES } from '@/lib/site-pages';
 import { parseShowcaseKey, showcaseName } from '@/lib/showcase';
 import { keptFiles } from '@/lib/files';
 import { picturesLeftOut } from '@/lib/kept-pictures';
+import { brokenPageLinks } from '@/lib/own-links';
+import { ownSite } from '@/lib/own-site';
 import { myAffiliate } from '@/lib/my-affiliate';
 import { policiesChanged } from '@/lib/policy-store';
 import {
@@ -208,6 +210,21 @@ export default async function PublishPage({ params, searchParams }: Props) {
   // Made-up links and sample pictures an example left (#583): a warning
   // for everyone on the team, never a fix that stops publishing.
   const leftovers = draft ? exampleLeftovers(draft) : [];
+  // Links to a page the site hasn't got (#22), the same way.
+  const broken = draft
+    ? brokenPageLinks(
+        draft,
+        await ownSite(db, {
+          workspaceId,
+          site,
+          pages: await store.pages(site.id),
+        })
+      ).map((row) =>
+        row.blockId
+          ? row
+          : { ...row, to: `/sites/${workspaceId}/settings?open=footer` }
+      )
+    : [];
   // Publishing needs SITE_PUBLISH (the owner, admins and editors).
   const editable = can(SITE_PUBLISH);
   const canPublish = ['unpublished', 'live', 'offline'].includes(site.status);
@@ -584,6 +601,32 @@ export default async function PublishPage({ params, searchParams }: Props) {
               ) : (
                 <>
                   <PayoutsPaused check={check} workspaceId={workspaceId} />
+                  {broken.length ? (
+                    <section
+                      aria-labelledby="broken-page-links"
+                      data-broken-page-links
+                      className="flex flex-col gap-2"
+                    >
+                      <h3
+                        id="broken-page-links"
+                        className="text-app-body m-0 font-semibold"
+                      >
+                        Links to a page that isn’t there
+                      </h3>
+                      <p className="m-0">
+                        Someone who presses one of these gets “page not found”.
+                        You can publish anyway, but change the link or add the
+                        page first if you can.
+                      </p>
+                      <SectionRows
+                        rows={broken}
+                        chip="Broken link"
+                        kind="broken-page-link"
+                        workspaceId={workspaceId}
+                        editable={editable}
+                      />
+                    </section>
+                  ) : null}
                   {leftovers.length ? (
                     <section
                       aria-labelledby="example-leftovers"

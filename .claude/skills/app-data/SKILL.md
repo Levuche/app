@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0100, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0104, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, the terms archive (R2 TERMS_ARCHIVE), reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, recording a text someone agrees to, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -87,6 +87,10 @@ payment details.
 | `0093_answers_keep_days`      | #663. `sites.answers_keep_days` (CHECKed to 30, 90, 180, 365, 730; NULL, the default, keeps answers until someone deletes them), with a partial index for the nightly job, which deletes older `form_answers` (`clearOldAnswers`, `src/lib/answers-keep.ts`). Not part of the draft: it applies at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `0094_selling_groundwork`     | `sites.first_order_at` (set once by `noteFirstOrder`, `src/lib/selling/first-order.ts`, on `order.paid` and a free claim's answer; a deleted site comes back offline with `close_reason` 'owner_deleted'), `close_reason`, `seller_country_asked` and `_at` (no writer yet); `site_sellers` (seller id PK, site, `from_at`, `to_at` NULL while it sells there; one open row a site, a trigger aborts DELETE); unique `seller_ref`; `sale_confirmations` by item.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `0100_order_origins`          | `order_origins`, one insert-only row an order (a selling table, no foreign key): page, section, version, press, language, seller, policies and buying terms by hash. Written by the buy page alone, `recordOrderOrigin` (`src/lib/selling/order-origins.ts`): whole or not at all, and a failure never stops the sale. 0095 to 0099 are left for work already open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `0101_search_console_code`    | #1620. `sites.search_console_code` (NULL, or 20 to 100 of A-Z a-z 0-9 _ -, by CHECK): Google Search Console's code, on the live Home at once (`setSearchConsoleCode`, refused on a showcase; `searchConsoleCode()` in `src/lib/search-console.ts` reads it out of the pasted tag). `purgeDeletedSites` clears it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `0102_search_engines_told`    | #1620. `sites.search_told` (`host#version`, `host#off` once gone, NULL never): what search engines were last told, written only by the sites Worker's 15-minute run (`sites/src/search-engines.ts`). Set it to NULL to have a site told again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `0103_showcase_removed_link`  | `showcase_takedowns.link_hash`: SHA-256 of the share link a showcase was removed from (NULL before it), so that link can say so and bring the page back (`removedShowcaseAtLink`, `bringBackFromLink` in `showcase-takedowns.ts`). Not unique: a link can be removed, brought back and removed again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `0104_news_and_reminders`     | #279. `news_signups` (site, `answer_id` → `form_answers` ON DELETE CASCADE, `email_key`, seller name, words version, `asked_at`, `confirmed_at`; the id is the confirm link's code): only a confirmed one gets a creator's news, its address read from the answer. `buyer_emails.audience`, `buyer_email_recipients.person` (`order` or `signup`). `checkout_reminders` (a selling table: order, stop code, site, hash, status, tries): the one reminder a buyer ticked for (`buyer_consents` kind `checkout-reminder`).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -719,7 +723,54 @@ Copies, fills and counts run only from the workflow "Run a data script",
 never from a computer: a dry run unless `--write` is given, counts only in
 the private report. Build one on `dataScript` (`scripts/data-script.mjs`) and
 add its name to the workflow's list (docs/DATABASE.md, Scripts on a
-database).
+database). `archive-legal` is one: it writes only to the terms archive,
+never to the database, and the deploy runs it too with `--deploy`.
+
+## Terms archive (R2 `TERMS_ARCHIVE`, #1550)
+
+Every text a person can agree to is kept for good by its sha256 before
+anyone can agree to it: levuche.com's legal pages (`ARCHIVED_DOCS`), the
+words of each buyer's box (`BOX_TEXTS` in `selling/consent-texts.ts`) and
+each fee rule (`feeRuleText`). `src/lib/text-archive.ts` is the one door:
+`saveText` (looks, then puts with `If-None-Match: *`; never overwrites),
+`openText`/`hasText` (check the text is its hash), `keepTexts` (false on any
+failure). The object is the exact hashed text at `texts/<sha256>`, metadata
+kind, slug, version. Rules:
+
+- **Nothing deletes there.** `ArchiveBucket` has no delete, the bucket has an
+  indefinite lock rule, and `text-archive.test.ts` fails on any line that
+  names the archive and a delete. Never add a lifecycle rule to it.
+- **Wrangler makes a missing bound bucket by itself** (`versions upload` and
+  `deploy` both provision it, empty, with no lock rule): a PR's preview made
+  `levuche-terms-archive-dev` that way. So the script reads the bucket's lock
+  rules (`lockKeepsForever`) before any write, and the deploy stops red
+  without an indefinite rule covering `texts/`. Adding any R2 binding to
+  `wrangler.jsonc` creates its bucket on the next preview.
+- **Keep before you record.** Every agreement takes a `keep` (the app passes
+  `keepBeforeAgreeing` from `src/lib/sites.ts`) and records nothing when it
+  answers false: Start selling (terms body and fee rule), the Home card (fee
+  rule; the version's text is kept by the deploy), a fan's join (terms
+  body), Put on sale (fee rule, before the section's `sell` moves). A new
+  thing to agree to does the same.
+- **A new version or box** is a row in the code (`SELLER_TERMS_VERSIONS`,
+  `BUYING_TERMS_VERSIONS`, `FAN_TERMS_VERSIONS`, `BOX_TEXTS`): the deploy's
+  first step (`scripts/archive-legal.mjs <target> --write --deploy`) keeps it
+  from Buildbase or levuche.com's drafts, and stops red when it can't (unless
+  it's in `LOST_TEXTS`, `scripts/archive-terms.ts`). Only production stops
+  for a listed version with no text; dev warns and goes on, because dev's
+  Buildbase is often a version ahead of the code.
+- **Never a creator's policy** (P1-67): only `ARCHIVED_DOCS`, the buyer
+  consent kinds and `fee-rule` are taken, and `order_origins.policies` is
+  never read for it.
+- The script reaches the bucket through Wrangler's remote binding
+  (`getPlatformProxy`, no key of its own); tests set `TEXT_ARCHIVE_PERSIST`
+  to get the same binding on disk (`src/test/archive-legal.test.ts`). Don't
+  set `WRANGLER_LOG=none` around `wrangler d1 execute --json`: it silences
+  the JSON too.
+- A test that spawns the script while serving stand-ins from the same
+  process must use `spawn`, not `spawnSync` (the server can't answer), and
+  answer with `connection: close` (Node closes idle sockets after 5 s, and
+  the next fetch fails).
 
 ## Restoring
 

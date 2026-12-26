@@ -10,6 +10,7 @@ import type { SellingSources } from '../selling.ts';
 import { versionInEffect } from './current.ts';
 import {
   feeRuleHash,
+  feeRuleText,
   type FeeSplit,
   feeSplitForNow,
   stripeEstimateFor,
@@ -80,8 +81,12 @@ export type SaleCardMissing =
   | 'no-shipping'
   | 'no-weight';
 
+/**
+ * The card, with the fee rule it states as `feeRuleText` writes it: kept in
+ * the terms archive before a press is recorded (#1550).
+ */
 export type SaleCardLoaded =
-  { ok: SaleCardView } | { missing: SaleCardMissing };
+  { ok: SaleCardView; feeRule: string } | { missing: SaleCardMissing };
 
 export async function loadSaleCard(
   load: SaleCardLoad
@@ -219,5 +224,6 @@ export async function loadSaleCard(
         termsVersion: terms.version,
       },
     },
+    feeRule: feeRuleText(rule),
   };
 }

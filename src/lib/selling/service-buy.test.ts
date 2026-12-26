@@ -183,6 +183,34 @@ test('a card is kept only for a deposit, and only once the buyer agreed', () => 
   }
 });
 
+test('where a buyer can cancel, the box asks for the work to start, whatever is paid', () => {
+  assert.equal(
+    'start' in serviceSummary(TERMS, 'usd', {}, WORDS, undefined, false),
+    false
+  );
+  assert.equal(
+    serviceSummary(TERMS, 'usd', {}, WORDS, undefined, true).start,
+    true
+  );
+  // GOOD picks a package paid whole: the yes is still needed.
+  const no = readServiceForm(form(GOOD), TERMS, true);
+  assert.ok('invalid' in no);
+  assert.deepEqual(no.invalid, { card: true });
+  const yes = readServiceForm(
+    form({ ...GOOD, [CARD_FIELD]: 'yes' }),
+    TERMS,
+    true
+  );
+  assert.ok('tier' in yes);
+  assert.equal(yes.card, false);
+  // Its words say how long, what is owed, and when it's too late.
+  assert.match(WORDS.start('Sam'), /^I ask Sam to start my order now\./);
+  assert.match(
+    WORDS.start('Sam'),
+    /14 days.*pay only for the work already done/
+  );
+});
+
 test('no AI agent tool reads buyers’ answers', () => {
   const agent = join(import.meta.dirname, '..', 'agent');
   for (const file of readdirSync(agent).filter((one) => one.endsWith('.ts'))) {

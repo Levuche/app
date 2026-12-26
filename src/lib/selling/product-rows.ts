@@ -47,6 +47,17 @@ export function productKind(typeKey: string | undefined): ProductKind {
 }
 
 /**
+ * A type's name in the table: Buildbase's own, or ours while those are still
+ * on their way, which can be many seconds after the products. Never the bare
+ * key ("free-download"), unless it's a type nobody here knows.
+ */
+export const typeName = (
+  key: string,
+  itemTypes: readonly { key: string; name: string }[],
+  ours: Readonly<Record<string, string>>
+): string => itemTypes.find((one) => one.key === key)?.name ?? ours[key] ?? key;
+
+/**
  * Where a product no section shows goes next, in its sheet (#1280). A
  * draft's line says to publish it first: a section's list offers only
  * products that are on sale, so "add a section and pick it there" alone

@@ -94,6 +94,12 @@ keeps its form answers when its owner chose a time (#663, applies at once),
 `sites.first_order_at`, `close_reason` and `seller_country_asked` (selling,
 below), `0100_order_origins.sql` for `order_origins`, where each order came
 from (below; 0095 to 0099 are left for work already open),
+`0101_search_console_code.sql` for `sites.search_console_code`, Google
+Search Console's code on a live Home (#1620, applies at once),
+`0103_showcase_removed_link.sql` for `showcase_takedowns.link_hash`, the
+share link a showcase was removed from ([SITES.md](SITES.md#showcase-pages)),
+`0102_search_engines_told.sql` for `sites.search_told`, what search engines
+were last told of a site (#1620),
 `0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
 agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
@@ -123,7 +129,9 @@ and `0066_shipped_products.sql` for `sale_confirmations.choices`, every
 price a shipped product's Put on sale press showed (`variant:price:amount`,
 sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 `0065_buyer_emails.sql` holds the emails creators write to buyers (#279,
-[SELLING.md](SELLING.md#emails-to-buyers-279)).
+[SELLING.md](SELLING.md#emails-to-buyers-279)), and
+`0104_news_and_reminders.sql` the people who signed up for them and
+the reminders of unpaid checkouts.
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:
@@ -167,12 +175,13 @@ addresses a page holds and its reports:
 | `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080); insert-only                                      |
 | `site_sellers`           | Buildbase seller: the site it sells or sold on, from when and until when (0094); never deleted                                                                                                                                                                                                                                           |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
-| `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279; `card-on-file`, a yes to the card being charged the rest of a deposit, #348): order, section, wording version; once per order; no buyer details                                                                                  |
+| `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279; `card-on-file`, a yes to the card being charged the rest of a deposit, #348; `start-now`, a UK buyer's to work starting at once): order, section, wording version; once per order; no buyer details                              |
 | `order_origins`          | order started on /buy: the page, section and version it came from, its Put on sale press, the page's language, the seller, and the policies and "Buying from a creator" shown, by version and text hash (0100); no buyer details; insert-only                                                                                            |
 | `tip_messages`           | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
-| `buyer_emails`           | email a creator wrote to buyers (#279): subject, message, seller's name, product or all, where it stands, when it may start                                                                                                                                                                                                              |
-| `buyer_email_recipients` | copy of one: the order whose buyer said yes and when, where it stands, tries, and a one-way hash of page and address once sent; its id is the stop link's code; no address or name                                                                                                                                                       |
+| `buyer_emails`           | email a creator wrote to buyers (#279): subject, message, seller's name, who it was for (`audience`), where it stands, when it may start                                                                                                                                                                                                 |
+| `buyer_email_recipients` | copy of one: the order, or the sign-up (`person`), that said yes and when, where it stands, tries, and a one-way hash of page and address once sent; its id is the stop link's code; no address or name                                                                                                                                  |
 | `buyer_email_stops`      | buyer who asked a page to stop, by that hash, and when                                                                                                                                                                                                                                                                                   |
+| `checkout_reminders`     | unpaid checkout whose buyer asked for one reminder (#279): the order, when they asked, where it stands, tries, and the same hash once sent; its id is the stop link's code; no address                                                                                                                                                   |
 | `ops_flags`              | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                                                                                                                                                    |
 | `selling_switches`       | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                                                                                                                                                             |
 | `video_covers`           | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                                                                                                                                                                  |
@@ -184,6 +193,7 @@ addresses a page holds and its reports:
 | `buyer_access`           | signing in as a buyer on a page (0091, #381): keyed hashes of links used, cookies signed out of and links sent this hour, and when each stops mattering; no email                                                                                                                                                                        |
 | `live_reads`             | live section on a live page: what its link names, what was read from it since the publish, when that last changed, when it is read next and misses in a row (0092, #253)                                                                                                                                                                 |
 | `form_answers`           | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                                                                                                                                                    |
+| `news_signups`           | newsletter sign-up asked to confirm by email (#279): its answer, a one-way hash of page and address, when it was asked and confirmed; its id is the confirm link's code; goes with the answer                                                                                                                                            |
 | `billing_events`         | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                                                                                                                                                             |
 | `selling_events`         | Buildbase selling event by its id: name, time, site, order, payout or seller id, one word of state, whether a page matched; never the buyer; replays change nothing; insert-only (#351)                                                                                                                                                  |
 
@@ -328,7 +338,7 @@ Form entries get their own table in a later migration.
 The tables that grow with orders (`SELLING_TABLES` in
 `src/lib/selling/db.ts`: `order_origins`, `buyer_consents`, `selling_events`,
 `tip_messages`, `service_orders`, `order_answers`, `service_mails` and the `buyer_email*`
-ones today) may get a database of their own when this one grows large. So
+ones and `checkout_reminders` today) may get a database of their own when this one grows large. So
 that the move is small, the two groups are kept apart from now on:
 
 - All code reaches the selling tables through `sellingDb(env)`, and calls
@@ -445,9 +455,10 @@ one. Two runs on one database wait for each other.
 - **Options are words and dashes only**, and a script refuses one it
   doesn't have.
 
-| Script       | What it does                                                                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `row-counts` | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables |
+| Script          | What it does                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `row-counts`    | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables                                                                                                                                                                                                           |
+| `archive-legal` | Keeps every text a person can agree to in the terms archive (docs/DEPLOY.md, Terms archive): every version levuche.com has listed and every hash `consents`, `buyer_consents`, `fan_agreements`, `sale_confirmations` and `order_origins` keep. Writes only to the archive, never to the database. Its report's `missing` is the owner's list. Every deploy runs it too, with `--deploy` |
 
 **A new script** goes on the list in its own pull request:
 

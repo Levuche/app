@@ -676,7 +676,9 @@ button per screen.
   Levuche group. **Service status** opens the public
   status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
   a new tab; the Help page links to it too. Its checks are in
-  docs/DEPLOY.md "Uptime and the status page".
+  docs/DEPLOY.md "Uptime and the status page". Link it only through
+  `STATUS_URL`: it is to become the page's own Better Stack address, which
+  doesn't go through our DNS (#1537, a TODO until the owner gives it).
 - In e2e, use `e2e/shell.ts`: `pagePlace(page, 'Brand')` finds a place in
   the side menu or under More, `expectHere(page, 'Settings')` checks the
   current one, `accountButton(page)` the account. Scope a screen's own
@@ -3541,6 +3543,23 @@ serve it. `src/app/push-sw.js/route.ts` answers it from the SDK's
 redirect that address (browsers refuse it). Tests: `e2e/app.spec.ts` (a
 browser registers it) and `e2e/deployed/app.spec.ts` (after each deploy).
 Which events push is set in the Buildbase console, not here.
+
+### The notification bell
+
+`src/components/notification-bell.tsx`, in the shell's top bar on every
+signed-in screen, always right before Publish (before the slots in the
+editor, which brings its own Publish; hidden there under 384 px, where the
+editor's buttons need the room). The button is ours, the list is
+Buildbase's `NotificationInbox` with no `workspaceId`, so it holds every
+notification for every page the person is on. Don't use the SDK's
+`NotificationBell`: its `title` isn't a `Tip`. What Buildbase sends is in
+the list whether or not email or push delivered it; sign-in codes never
+are. `notificationTarget` (`src/lib/notification-link.ts`) says what a press
+opens: Buildbase's own `/settings/billing` isn't a screen here, so it goes to
+Settings > Payment. The live connection needs Buildbase's `wss:` host in
+`connect-src` (`next.config.ts`); without it the list still refreshes each
+minute. Its look is fix 11 in `globals.css`. Tests: `e2e/notifications.spec.ts`, with `POST /e2e/notifications` on
+the stand-in Buildbase.
 
 ### Stripe's estimate and the fee example have defaults in code
 

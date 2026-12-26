@@ -23,6 +23,11 @@ import type { SellingEnv } from '@/lib/selling/db';
 import { purgeDeletedSites, removePurgedWorkspace } from '@/lib/delete-site';
 import { keepGuestPages } from '@/lib/guest-cleanup';
 import {
+  type ArchiveEntry,
+  type ArchiveBucket,
+  keepTexts,
+} from '@/lib/text-archive';
+import {
   type Action,
   allowed,
   holds,
@@ -84,6 +89,27 @@ export async function fileBucket(): Promise<FileBucket> {
     PUBLIC_FONTS?: FileBucket;
   };
   return PUBLIC_FONTS ? withPublicFonts(FILES, PUBLIC_FONTS) : FILES;
+}
+
+/**
+ * The terms archive (the TERMS_ARCHIVE binding, #1550), or null where the
+ * Worker has none: then nothing can be agreed (keepTexts fails closed).
+ */
+export async function termsArchive(): Promise<ArchiveBucket | null> {
+  const { env } = await getCloudflareContext({ async: true });
+  return (
+    (env as unknown as { TERMS_ARCHIVE?: ArchiveBucket }).TERMS_ARCHIVE ?? null
+  );
+}
+
+/**
+ * Keeps the texts of an agreement in the terms archive before it's
+ * recorded: false when they can't be, and nothing is recorded.
+ */
+export async function keepBeforeAgreeing(
+  entries: readonly ArchiveEntry[]
+): Promise<boolean> {
+  return keepTexts(await termsArchive().catch(() => null), entries);
 }
 
 /**
@@ -360,6 +386,6 @@ export const siteAction = guardWith(getSite, {
   onRefused: refresh,
   // Saves a minute per person (SAVE_LIMITER): a stuck script is refused.
   tooFast: (access) => savesUsedUp(access.userId),
-  // A guest gives an email before they set up selling (#1275).
+  // What a guest gives an email for first (#1275, #1276): GUEST_RULES.
   needsEmail: emailFirst,
 });

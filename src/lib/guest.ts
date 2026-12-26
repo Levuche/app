@@ -27,17 +27,49 @@ export const GUEST_WORDS = {
   agents: 'Save your page first, then connect an agent.',
   /** Refused to a guest who changes anything about selling (#1275). */
   selling: 'Add your email first, then set up selling.',
+  /** Refused to a guest who puts a version of their page online (#1276). */
+  publish: 'Add your email first, then publish your page.',
+  /** Refused to a guest who connects a domain of their own (#1276). */
+  ownDomain: 'Add your email first, then connect your own domain.',
+  /** Refused to a guest who sets up Google Search Console (#1620). */
+  verifySearch: 'Add your email first, then see your searches on Google.',
+  /** Refused to a guest who exports or emails a page's subscribers (#1276). */
+  audience: 'Add your email first, then export what people sent you.',
+  /** In place of Pay and claim on /claim (#1276). */
+  claim: 'Add your email first, then pay and claim this page.',
 } as const;
 
 /**
- * What a guest may not do on their page until they give an email, by
- * permissions.ts's action, with what they're told (#1275): everything that
- * sets up selling or puts something on sale. Buying has its own email step
- * (buyNeedsEmail in guest-upgrade.ts), so it isn't here.
+ * What each of permissions.ts's actions asks of a guest (#1275, #1276):
+ * null for what they may do on their own page, or what they're told until
+ * they give an email. The rule: a guest makes and previews a page, and
+ * anything that spends money, reaches another person, connects an outside
+ * service or goes public waits. Every action has a row, so a new one can't
+ * be added without deciding (`Record`, and guest-rules.test.ts).
  */
-const EMAIL_FIRST: Readonly<Partial<Record<Action, string>>> = {
-  sell: GUEST_WORDS.selling,
+export const GUEST_RULES: Readonly<Record<Action, string | null>> = {
+  view: null,
+  edit: null,
+  publish: GUEST_WORDS.publish,
+  rename: null,
+  manage: null,
+  ownDomain: GUEST_WORDS.ownDomain,
+  verifySearch: GUEST_WORDS.verifySearch,
+  delete: null,
+  seeBought: null,
+  buy: GUEST_WORDS.payment,
+  receipts: GUEST_WORDS.payment,
   connectPayouts: GUEST_WORDS.selling,
+  sell: GUEST_WORDS.selling,
+  seeSales: null,
+  seeAudience: null,
+  manageAudience: GUEST_WORDS.audience,
+  seeTeam: null,
+  seeInvitations: null,
+  invite: GUEST_WORDS.team,
+  changeRole: GUEST_WORDS.team,
+  removeMember: GUEST_WORDS.team,
+  leave: null,
 };
 
 /**
@@ -50,7 +82,7 @@ export function emailFirst(
   access: { guest: boolean },
   action: Action
 ): string | null {
-  return access.guest === true ? (EMAIL_FIRST[action] ?? null) : null;
+  return access.guest === true ? GUEST_RULES[action] : null;
 }
 
 interface Person {

@@ -15,6 +15,7 @@ import {
   shareHash,
   sharePictureHash,
   sharePicturePath,
+  searchName,
   searchTitle,
   shareText,
   siteIconHash,
@@ -52,6 +53,45 @@ test('the title and description come from the profile unless the creator sets th
     title: 'sam',
     description: null,
   });
+});
+
+test('a page with no tagline is described by its first words', () => {
+  const heading = {
+    type: 'section-heading',
+    props: { title: 'Shop', detail: 'Prints and *cards*' },
+  };
+  const words = (blocks: { type: string; props: Record<string, unknown> }[]) =>
+    shareText({ blocks }, 'sam').description;
+  assert.equal(words([heading]), 'Prints and cards');
+  assert.equal(
+    words([
+      heading,
+      { type: 'text-block', props: { text: '**Hand printed**\nin Pune.' } },
+    ]),
+    'Hand printed in Pune.'
+  );
+  // Cut at a word; the creator's own tagline still comes first.
+  const long = { type: 'text-block', props: { text: 'prints '.repeat(40) } };
+  assert.match(words([long]) ?? '', /^(prints )+prints…$/);
+  assert.ok((words([long]) ?? '').length <= 161);
+  assert.equal(
+    words([...header({ name: 'Sam', tagline: 'Printer' }).blocks, long]),
+    'Printer'
+  );
+});
+
+test('the name for search results is the short one', () => {
+  const home = { path: '', ...header({ name: 'Sam Rivers' }) };
+  const title = 'Sam Rivers: hand-printed cards, prints and workshops';
+  assert.equal(
+    searchName([{ ...home, shareTitle: title }], 'sam'),
+    'Sam Rivers'
+  );
+  assert.equal(
+    searchName([{ path: '', blocks: [], shareTitle: 'Hats' }], 'sam'),
+    'Hats'
+  );
+  assert.equal(searchName([], 'sam'), 'sam');
 });
 
 test('a site keeps its name when a page with no profile is Home (#22)', () => {

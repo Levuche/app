@@ -138,6 +138,8 @@ test('sends the security policy, report-only off app.levuche.com', async ({
   expect(policy).toContain('https://bam.nr-data.net');
   expect(policy).toContain('https://client.crisp.chat');
   expect(policy).toContain('wss://*.crisp.chat');
+  // Buildbase's API, and its live connection for the notification bell.
+  expect(policy).toMatch(/connect-src 'self' http(s?:\/\/\S+) ws\1 /);
   expect(headers['reporting-endpoints']).toBe('csp="/api/csp-report"');
 });
 

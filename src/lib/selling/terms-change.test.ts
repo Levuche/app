@@ -229,10 +229,16 @@ test('terms-stale: clear before the date with V1 agreed, held after it until Agr
 const person: RecordActor = { userId: 'u1', via: 'dashboard' };
 const agent: RecordActor = { userId: 'u1', via: 'agent' };
 
-function agreeWith(card: TermsChangeCard | null, actor = person) {
+function agreeWith(
+  card: TermsChangeCard | null,
+  actor = person,
+  archive = true
+) {
   const recorded: unknown[] = [];
+  const kept: unknown[] = [];
   return {
     recorded,
+    kept,
     run: (given: { version: string; textHash: string; feeRuleHash: string }) =>
       agreeToTerms({
         actor,
@@ -242,6 +248,10 @@ function agreeWith(card: TermsChangeCard | null, actor = person) {
         record: async (one) => {
           recorded.push(one);
           return 'consent-1';
+        },
+        keep: async (entries) => {
+          kept.push(...entries);
+          return archive;
         },
       }),
   };
@@ -268,6 +278,30 @@ test('Agree records one consent for the page, with the version, text and fee sho
       fee: { hash: NEW_HASH, rule: feeRuleText(NEW_RULE) },
     },
   ]);
+});
+
+test('Agree keeps the fee rule in the archive first, and records nothing when it can’t (#1550)', async () => {
+  const card = termsChangeCard(input());
+  assert.ok(card);
+  const given = {
+    version: V2.version,
+    textHash: V2.textHash,
+    feeRuleHash: NEW_HASH,
+  };
+  const { kept, run } = agreeWith(card);
+  assert.equal(await run(given), 'terms-agreed');
+  assert.deepEqual(kept, [
+    {
+      kind: 'fee-rule',
+      slug: 'fee-rule',
+      version: NEW_HASH,
+      text: feeRuleText(NEW_RULE),
+      hash: NEW_HASH,
+    },
+  ]);
+  const refused = agreeWith(card, person, false);
+  assert.equal(await refused.run(given), 'terms-failed');
+  assert.deepEqual(refused.recorded, []);
 });
 
 test('Agree records nothing when what was shown has moved, or the fee isn’t known', async () => {
@@ -321,6 +355,9 @@ test('an agent can’t agree, even with the right version: 403 before anything i
       record: async () => {
         throw new Error('never recorded');
       },
+      keep: async () => {
+        throw new Error('never kept');
+      },
     }),
     (error: unknown) =>
       error instanceof AgentRefused &&
@@ -370,12 +407,20 @@ test('the published list puts each Seller terms version in effect from its day',
         '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
     },
     {
-      last: '2027-01-27T23:59:59.000Z',
-      first: '2027-01-28T00:00:00.000Z',
+      last: '2026-12-25T23:59:59.000Z',
+      first: '2026-12-26T00:00:00.000Z',
       before: '1.2',
       version: '1.3',
       textHash:
         '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
+    },
+    {
+      last: '2026-12-26T23:59:59.000Z',
+      first: '2026-12-27T00:00:00.000Z',
+      before: '1.3',
+      version: '1.4',
+      textHash:
+        '22c38d689e7bf509b2261b76f250243a83c96e4903a077af3003bd399003c87e',
     },
   ];
   for (const day of days) {
@@ -403,7 +448,7 @@ test('a page that agreed to Seller terms 1.1 is asked for 1.2 from its day', () 
 
 test('a page that agreed to 1.2 is asked for 1.3 on its day, and not before', () => {
   const [, second, third] = SELLER_TERMS_VERSIONS;
-  const before = new Date('2027-01-27T23:59:59.000Z');
+  const before = new Date('2026-12-25T23:59:59.000Z');
   const day = new Date(third.effectiveAt);
   // Until then levuche.com shows 1.2, so nobody may agree to 1.3 unread.
   assert.equal(nextTermsToAgree([second], SELLER_TERMS_VERSIONS, before), null);

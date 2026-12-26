@@ -496,7 +496,9 @@ export interface Removed {
  * for costs nothing, so no proof is asked. The takedown records who
  * pressed it (owner, 9 Dec 2026): a signed-in team member's removal can be
  * undone by them for UNDO_MINUTES, or restored by the team later; anyone
- * else's stays (showcase-takedowns.ts). Null for a link that doesn't open
+ * else's stays (showcase-takedowns.ts). It also keeps the hash of the link
+ * it came from, so that link can say the page was removed and bring it
+ * back (bringBackFromLink). Null for a link that doesn't open
  * a showcase now, and for a permanent one: its link is public, so only
  * the team takes it down.
  */
@@ -517,8 +519,8 @@ export async function removeShowcase(
     db
       .prepare(
         `INSERT INTO showcase_takedowns (id, site_id, account, removed_at,
-         by_team, user_id, ends_before, undo_hash, undo_until)
-         SELECT ?1, id, showcase_for, ?3, ?4, ?5, showcase_ends_at, ?6, ?7
+         by_team, user_id, ends_before, undo_hash, undo_until, link_hash)
+         SELECT ?1, id, showcase_for, ?3, ?4, ?5, showcase_ends_at, ?6, ?7, ?8
          FROM sites WHERE id = ?2 AND showcase_for IS NOT NULL
          AND showcase_permanent = 0 AND showcase_removed_at IS NULL
          AND status NOT IN ('paused', 'deleted')`
@@ -530,7 +532,8 @@ export async function removeShowcase(
         team ? 1 : 0,
         by.userId,
         undoToken ? await hashShareToken(undoToken) : null,
-        undoUntil
+        undoUntil,
+        await hashShareToken(token)
       ),
     db
       .prepare(
