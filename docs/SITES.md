@@ -802,6 +802,9 @@ The Worker needs, per deploy:
 - Optional `ORDER_METADATA`: `on` sends where an order came from along with
   its checkout ([below](#where-an-order-came-from)), only once Buildbase
   there takes it.
+- Optional `MAIL_FROM_SELLER`: `on` shows the seller on an order's emails and
+  on their news, with replies to them ([SELLING.md](SELLING.md#emails-to-buyers-279)),
+  only once Buildbase there takes it.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.

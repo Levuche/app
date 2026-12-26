@@ -121,6 +121,11 @@ import {
   keepForm,
   keptForm,
 } from '../../src/lib/selling/kept-form.ts';
+import {
+  type MailFromSellerEnv,
+  mailFromSellerOn,
+  orderMailFrom,
+} from '../../src/lib/selling/mail-from.ts';
 import { cardText, newsText } from '../../src/lib/selling/consent-texts.ts';
 import {
   type OrderMetadataEnv,
@@ -166,7 +171,7 @@ import { buyersBase, type Located, type SitesConfig } from './locate.ts';
 import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
-export interface BuyEnv extends OrderMetadataEnv {
+export interface BuyEnv extends OrderMetadataEnv, MailFromSellerEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
@@ -1185,6 +1190,11 @@ async function answerBuy(
     pressId: sale.pressId,
     policies,
   });
+  // The receipt and every later email show the seller, and a reply reaches
+  // them (#279).
+  const mailFrom = mailFromSellerOn(env)
+    ? orderMailFrom(read!.buy.sellerName || pageName, snapshot.legal)
+    : null;
   let answer: Response;
   try {
     answer = await fetch(
@@ -1231,6 +1241,7 @@ async function answerBuy(
                 ),
               }
             : {}),
+          ...(mailFrom ? { mailFrom } : {}),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }

@@ -14,6 +14,7 @@
  * the email goes, and a stop is kept under a hash of the page and address.
  */
 import type { SellerContact } from '../seller-contact.ts';
+import { senderName } from './mail-from.ts';
 import { BUYER_SELLING_WORDS } from '../selling-copy.ts';
 import type { TextEmail } from '../transactional-email.ts';
 import type { SaleDetail } from './sales.ts';
@@ -169,6 +170,25 @@ export const audienceOf = (
 
 /** A copy's stop link opens this path in the app. */
 export const stopPath = (code: string) => `/stop-emails/${code}`;
+/** Where the mailbox's own unsubscribe button posts, for the same copy. */
+export const oneClickPath = (code: string) => `${stopPath(code)}/now`;
+
+/**
+ * Answers that post: only the one a mailbox sends (RFC 8058,
+ * `List-Unsubscribe=One-Click`) stops anything, so nothing that merely
+ * follows addresses can.
+ */
+export async function oneClickStop(
+  request: Request,
+  stop: () => Promise<boolean>
+): Promise<Response> {
+  const answer = (status: number) =>
+    new Response(null, { status, headers: { 'cache-control': 'no-store' } });
+  const form = await request.formData().catch(() => null);
+  if (form?.get('List-Unsubscribe') !== 'One-Click') return answer(400);
+  return answer((await stop()) ? 200 : 404);
+}
+
 /** The stop link of a creator's test: it says so and stops nothing. */
 export const TEST_CODE = 'test';
 export const isStopCode = (value: string) => /^[a-f0-9]{32}$/.test(value);
@@ -259,7 +279,7 @@ export function buyerEmailMessage(given: {
     subject: noTags(given.email.subject),
     text,
     html,
-    fromName: words.from(given.seller.slice(0, 100)),
+    fromName: senderName(given.seller),
     replyTo: given.contact.email,
   };
 }

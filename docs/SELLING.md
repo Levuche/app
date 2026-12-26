@@ -165,9 +165,22 @@ details) and a report link. It goes from Levuche's own sending address, with
 "{seller} via Levuche" as the sender's name (`fromName`) and the seller's
 contact email as the reply address (`replyTo`), so a buyer's reply goes
 straight to the seller and never to Levuche. That email is the one in Seller
-details, which we check is an address, not that it's theirs. Buildbase's API
-has no way yet to set a List-Unsubscribe header. Double braces are refused,
-since Buildbase reads them as merge tags.
+details, which we check is an address, not that it's theirs. Double
+braces are refused, since Buildbase reads them as merge tags.
+
+**The mailbox's own unsubscribe button.** With `MAIL_FROM_SELLER` on, each copy
+carries `/stop-emails/<code>/now` as `unsubscribeUrl`, which Buildbase sends as
+`List-Unsubscribe`. Gmail and Yahoo post to it when the buyer presses their
+button (RFC 8058), and that alone stops the page's emails, with no question. A
+test to the creator carries none.
+
+**Emails about an order.** Buildbase writes the receipt, shipping, refund and
+booking emails. With `MAIL_FROM_SELLER` on, the buy page gives it "{seller} via
+Levuche" and the published page's contact email with each checkout
+(`mailFrom`, `src/lib/selling/mail-from.ts`), and the order keeps them, so a
+reply to any of those reaches the seller. Orders from before keep Levuche's
+name and reply address, and a contact email changed later counts from the next
+order.
 
 **Stopping.** `/stop-emails/<code>` in the app asks once, then keeps the stop
 in `buyer_email_stops`, for that page alone. Opening the link changes
