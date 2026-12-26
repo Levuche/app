@@ -3556,7 +3556,7 @@ are. `notificationTarget` (`src/lib/notification-link.ts`) says what a press
 opens: Buildbase's own `/settings/billing` isn't a screen here, so it goes to
 Settings > Payment. The live connection needs Buildbase's `wss:` host in
 `connect-src` (`next.config.ts`); without it the list still refreshes each
-minute. Tests: `e2e/notifications.spec.ts`, with `POST /e2e/notifications` on
+minute. Its look is fix 11 in `globals.css`. Tests: `e2e/notifications.spec.ts`, with `POST /e2e/notifications` on
 the stand-in Buildbase.
 
 ### Stripe's estimate and the fee example have defaults in code

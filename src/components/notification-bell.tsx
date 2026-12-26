@@ -63,19 +63,23 @@ export function NotificationBell({ className }: { className?: string }) {
           data-notification-bell
           className={buttonClasses(
             'quiet',
-            cn('relative aspect-square px-0', className)
+            cn('me-1 aspect-square px-0', className)
           )}
         >
-          <BellIcon />
-          {unread > 0 ? (
-            <span
-              aria-hidden
-              data-unread
-              className="bg-lv-accent text-lv-on-accent text-app-small absolute -end-1 -top-1 min-w-5 rounded-full px-1 text-center leading-5 font-semibold tabular-nums"
-            >
-              {bellCount(unread)}
-            </span>
-          ) : null}
+          {/* The number hangs on the bell, not on the button's corner, so it
+              stays by it where touch makes the button bigger. */}
+          <span className="relative inline-flex">
+            <BellIcon />
+            {unread > 0 ? (
+              <span
+                aria-hidden
+                data-unread
+                className="bg-lv-accent text-lv-on-accent text-app-small absolute start-2.5 -top-2 min-w-4 rounded-full px-1 text-center leading-4 font-semibold tabular-nums"
+              >
+                {bellCount(unread)}
+              </span>
+            ) : null}
+          </span>
         </button>
       </Tip>
       <div
@@ -97,7 +101,7 @@ export function NotificationBell({ className }: { className?: string }) {
           if (newState === 'closed' && document.activeElement === document.body)
             button.current?.focus();
         }}
-        className="bg-lv-surface border-lv-line rounded-app-lg shadow-app-md text-lv-text fixed inset-auto z-(--lv-z-dropdown) m-0 max-h-[min(36rem,calc(100dvh-5rem))] overflow-y-auto border p-3"
+        className="font-app bg-lv-surface border-lv-line rounded-app-lg shadow-app-md text-lv-text fixed inset-auto z-(--lv-z-dropdown) m-0 max-h-[min(36rem,calc(100dvh-5rem))] overflow-y-auto border p-3"
       >
         {open ? (
           <NotificationInbox

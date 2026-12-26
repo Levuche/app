@@ -63,7 +63,7 @@ test('the panel lists every notification, however it was sent', async ({
 
   await page.goto(`${APP}/new`);
   await expect(bell(page)).toHaveAccessibleName('Notifications, 23 unread');
-  await expect(bell(page).locator('[data-unread]')).toHaveText('23');
+  await expect(bell(page).locator('[data-unread]')).toHaveText('9+');
   await bell(page).click();
   await expect(panel(page)).toBeVisible();
   for (const { title } of kinds)
@@ -118,6 +118,7 @@ test('a notification opens what it is about', async ({ page, request }) => {
 test('the bell sits right beside Publish and the panel fits', async ({
   page,
   request,
+  isMobile,
 }) => {
   test.setTimeout(180_000);
   const session = newCreator();
@@ -148,6 +149,21 @@ test('the bell sits right beside Publish and the panel fits', async ({
     await bell(page).click();
     await expect(panel(page).getByRole('listitem')).toHaveCount(2);
     const box = (await panel(page).boundingBox())!;
+    // The words use the row's whole width with a mouse: Buildbase's hover
+    // buttons take the time's place rather than a column of their own.
+    if (width >= 1024 && !isMobile) {
+      const row = panel(page).getByRole('listitem').first();
+      const words = (await row.getByRole('button').first().boundingBox())!;
+      const line = (await row.boundingBox())!;
+      expect(line.x + line.width - (words.x + words.width)).toBeLessThanOrEqual(
+        12
+      );
+      await row.hover();
+      await expect(
+        row.getByRole('button', { name: 'Archive', exact: true })
+      ).toBeVisible();
+      await expect(row.locator('time')).toBeHidden();
+    }
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(box.y).toBeGreaterThanOrEqual(left.y + left.height);

@@ -47,8 +47,8 @@ test('no link, a script or a disguised site opens nothing', () => {
     assert.equal(target(link), null, String(link));
 });
 
-test('the bell’s number stops at 99+', () => {
+test('the bell’s number stops at 9+', () => {
   assert.equal(bellCount(1), '1');
-  assert.equal(bellCount(99), '99');
-  assert.equal(bellCount(100), '99+');
+  assert.equal(bellCount(9), '9');
+  assert.equal(bellCount(10), '9+');
 });

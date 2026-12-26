@@ -36,6 +36,5 @@ export function notificationTarget(item: {
   return /^https?:\/\//i.test(link) ? { href: link, inApp: false } : null;
 }
 
-/** The number on the bell: "7", or "99+" past two figures. */
-export const bellCount = (unread: number) =>
-  unread > 99 ? '99+' : String(unread);
+/** The number on the bell: "7", or "9+", which keeps clear of Publish. */
+export const bellCount = (unread: number) => (unread > 9 ? '9+' : `${unread}`);
