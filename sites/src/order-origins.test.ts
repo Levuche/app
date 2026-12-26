@@ -24,6 +24,7 @@ import {
   PACKAGE_FIELD,
 } from '../../src/lib/selling/service-buy.ts';
 import { serviceText } from '../../src/lib/selling/services.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { groupedD1 } from '../../src/test/selling-groups.ts';
@@ -58,7 +59,7 @@ before(async () => {
   await env.DB.prepare(
     `UPDATE ops_flags SET value = 1 WHERE name = 'selling'`
   ).run();
-  selling = createSelling({ apiToken: API_TOKEN });
+  selling = createSelling({ apiToken: API_TOKEN, newer: true });
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const body = JSON.parse(String(init?.body ?? '{}'));
@@ -66,8 +67,6 @@ before(async () => {
     if (checkout) {
       checkouts.push({ ...body });
       if (again) return Response.json(again);
-      // The stand-in takes what Buildbase takes today: no metadata yet.
-      delete body.metadata;
     }
     const answer = await selling.route(init?.method ?? 'GET', url.pathname, {
       headers: Object.fromEntries(new Headers(init?.headers)),
@@ -258,7 +257,7 @@ const visit = (url: string, init: RequestInit, workerEnv: SitesEnv) => {
   return serve(request, workerEnv, renderer);
 };
 
-const press = (
+const press = async (
   at: string,
   fields: Record<string, string> = {},
   workerEnv = env
@@ -273,6 +272,7 @@ const press = (
         'CF-Connecting-IP': '203.0.113.9',
       },
       body: new URLSearchParams({
+        [NONCE_FIELD]: await newNonce(API_TOKEN),
         name: 'Ana',
         email: 'ana@example.com',
         ...fields,

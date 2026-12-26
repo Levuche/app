@@ -9,7 +9,8 @@
  *
  * It isn't sealed: it opens nothing, and what it says is checked as typed,
  * never trusted. A price, an order or a yes (to emails, or to their card
- * being kept) is never in it.
+ * being kept) is never in it. The form's own mark is (buy-nonce.ts), so the
+ * same words pressed again lead to the same checkout.
  */
 import { HONEYPOT_FIELD } from './buy.ts';
 import { NEWS_FIELD } from './buyer-news.ts';

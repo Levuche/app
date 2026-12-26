@@ -16,6 +16,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../../src/lib/db.ts';
 import { HONEYPOT_FIELD } from '../../src/lib/selling/buy.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { FREE_CLAIM_DELIVERY } from '../../src/lib/selling/decisions.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { forgetBuyReads } from './buy.ts';
@@ -204,7 +205,7 @@ function visit(url: string, init: RequestInit = {}, country = 'US') {
   return request;
 }
 
-const claim = (
+const claim = async (
   at: string,
   fields: Record<string, string>,
   claimsEnv: SitesEnv,
@@ -221,7 +222,10 @@ const claim = (
           Origin: new URL(at).origin,
           'CF-Connecting-IP': ip,
         },
-        body: new URLSearchParams(fields).toString(),
+        body: new URLSearchParams({
+          [NONCE_FIELD]: await newNonce('org1:secret'),
+          ...fields,
+        }).toString(),
       },
       country
     ),

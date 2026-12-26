@@ -16,6 +16,7 @@ import { createSelling, STAND_IN_ORG } from '../../e2e/stand-in-selling.mjs';
 import { siteStore } from '../../src/lib/db.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
 import { newCallTimes } from '../../src/lib/selling/calls.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { groupedD1 } from '../../src/test/selling-groups.ts';
@@ -247,7 +248,7 @@ async function ask(
   return response;
 }
 
-const press = (
+const press = async (
   address: string,
   fields: Record<string, string> = {},
   headers: Record<string, string> = {},
@@ -262,7 +263,10 @@ const press = (
         Origin: new URL(address).origin,
         ...headers,
       },
-      body: new URLSearchParams(fields).toString(),
+      body: new URLSearchParams({
+        [NONCE_FIELD]: await newNonce(API_TOKEN),
+        ...fields,
+      }).toString(),
     },
     settings
   );

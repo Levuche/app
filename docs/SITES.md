@@ -591,6 +591,33 @@ version of the news box's words when it was ticked. **Leave it unset until
 that environment's Buildbase takes `metadata` on a guest checkout:** one
 that doesn't refuses the checkout, and nobody could buy.
 
+### One press, one order (#190)
+
+Each drawn form holds a hidden `nonce`: when it was drawn and 16 random
+bytes, signed with a key made from the Worker's own `BUILDBASE_API_TOKEN`,
+so there's no secret to set (`src/lib/selling/buy-nonce.ts`). `/buy` is
+never cached, so no two buyers share one. The press turns the nonce, every
+field as it was sent and what the checkout asks for into the
+`Idempotency-Key` of Buildbase's guest checkout:
+
+| Case                                                                             | What happens                                                                                                                |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Pressed twice, or again after a time-out                                         | The same page to pay on, one order. While the first press is being worked on, the Worker asks again each second, five times |
+| Anything typed, ticked or picked changed                                         | A new checkout with the new words                                                                                           |
+| The form is older than 25 minutes                                                | A new checkout, since the old page may have ended; still one, however often it's pressed                                    |
+| No nonce, or one that isn't ours (a form from before a deploy, a replaced token) | The form once more as it was typed, with no error                                                                           |
+| Back from the payment page, or Try again                                         | The kept form keeps its nonce, so the same words lead to the same checkout                                                  |
+| The last one, or a call's time, held by the first press                          | Buildbase is asked even when the read says it's gone: it answers the buyer's own hold, or refuses                           |
+
+The body goes into the key too, because Buildbase refuses a key it has seen
+with another body. With `ORDER_METADATA` on, the checkout also names what may
+differ between two presses without the buyer doing anything (`mayDiffer`:
+their network, the page's version, an affiliate's click), and the key leaves
+that out. **Until then** a press from another network, or through an
+affiliate's link, is a checkout of its own, as before; on the same network
+it's one. Levuche's own rows (origin, message, answers, yeses) are kept once
+by order. Tests: `sites/src/one-press.test.ts`.
+
 ### What buyers are told about their card and their answers (#348)
 
 Every buy page that takes money says who is paid, that Stripe keeps the
@@ -634,10 +661,11 @@ product's options, quantity and country.
   an empty form, as on a shared computer. The address never holds what the
   buyer typed.
 - **Never in it:** a price, the order, or a tick (the seller's emails, the
-  card kept for a deposit), which the buyer gives again.
+  card kept for a deposit), which the buyer gives again. The form's nonce
+  is ([one press, one order](#one-press-one-order-190)).
 - A form too long for four cookies isn't kept, and `cancelUrl` is then the
   plain address. A call comes back to its free times, and a free claim has
-  no payment page.
+  no payment page. Try again keeps both, a call's time included.
 
 ### A buyer's account (#381)
 
@@ -735,8 +763,8 @@ Receipt, which links the page's `/order`. Before Buildbase is asked:
   goes to "Check your email" and nothing is sent.
 - `BUY_LIMITER` as for a buy, then `CLAIM_LIMITER` (2 a minute per page and
   email): its key is the page and a sha256 of the email, never the email,
-  and the limiter keeps it only for its window. Hit, the page says the
-  email already claimed it.
+  and the limiter keeps it only for its window. Hit, it reads as a repeat
+  claim (below).
 - Only then is the item read again, fresh (no cache), and checked as for a
   buy. A free item limited to some countries is never claimed (Buildbase
   refuses such a claim, #343 decision 7; the publish gate
@@ -751,9 +779,13 @@ by"), as the claim form does, from the cached item read; the page's name
 only when the item can't be read (#1280). Buildbase's refusal of a second
 claim by one email (the variant's `perBuyerLimit`, which every new free
 download gets, [SELLING.md](SELLING.md#free-downloads-one-claim-per-buyer-1279))
-reads as the same "already claimed" state (`CLAIMED_AGAIN_PROBLEMS`, a
-limit-style code or a 409 on a claim, [dev check #366]). A free claim
-takes no Levuche fee. Tests:
+reads as the same repeat claim (`CLAIMED_AGAIN_PROBLEMS`, a
+limit-style code or a 409 on a claim, [dev check #366]). A repeat claim
+looks exactly like the first, and Buildbase sends the receipt again
+(`sendReceiptAgain` in `sites/src/buy.ts`). Where Buildbase can't do that
+yet, or the org key's role may not, no email would come, so the page says
+it was claimed already; it switches by itself. A free claim takes no
+Levuche fee. Tests:
 `sites/src/claim.test.ts`; e2e `e2e/free-claims.spec.ts`
 (`TEST_CLAIM_DELIVERY`, read only on localhost, switches the delivery
 there).
@@ -778,8 +810,9 @@ The Worker needs, per deploy:
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
   is the most copies sent in a UTC day over every page; 0 pauses sending.
 - Optional `ORDER_METADATA`: `on` sends where an order came from along with
-  its checkout ([below](#where-an-order-came-from)), only once Buildbase
-  there takes it.
+  its checkout ([below](#where-an-order-came-from)), and keeps a press from
+  another network [one order](#one-press-one-order-190), only once Buildbase
+  there takes both.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.

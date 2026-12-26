@@ -942,6 +942,7 @@ export const render: Renderer = {
           privacyHref={policyHref('privacy')}
           action={view.action}
           retry={view.retry}
+          nonce={view.nonce}
           values={view.values}
           invalid={view.invalid}
           tip={view.tip}

@@ -204,8 +204,11 @@ again: on dev, one guest email made two complete free orders.
   changed on its own: the creator (or an owner on their behalf) opens the
   product in Selling > Products and presses Save, and the limit is added.
   An agent's `save_product` change does the same.
-- **The claim page** answers a repeat claim with "You’ve already claimed
-  this. Check your email for the link…" and never a payment page.
+- **The claim page** answers a repeat claim like the first one, "Check
+  your email", and has Buildbase send the receipt again. Where Buildbase
+  can't yet, it says "You’ve already claimed this. Check your email for the
+  link…" ([SITES.md](SITES.md)). Never a payment page. The same form sent
+  twice is one claim ([one press, one order](SITES.md#one-press-one-order-190)).
   `checkoutRefusal(status, code, problems, claim)` reads, on a claim,
   any of `CLAIMED_AGAIN_PROBLEMS`, a limit-style code or problem
   (`LIMIT_LIKE`: per buyer, buyer limit, limit reached, already claimed)
