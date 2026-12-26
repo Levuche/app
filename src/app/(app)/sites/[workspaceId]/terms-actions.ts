@@ -10,7 +10,12 @@ import { loadTermsChange, sellingSources } from '@/lib/selling';
 import { agreeToTerms } from '@/lib/selling/agree';
 import { sellingRecords } from '@/lib/selling/records';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
-import { database, type SiteAccess, siteAction } from '@/lib/sites';
+import {
+  database,
+  keepBeforeAgreeing,
+  type SiteAccess,
+  siteAction,
+} from '@/lib/sites';
 
 /**
  * Agree on the Home card's sheet (#198): the page's owner agrees to a new
@@ -56,6 +61,7 @@ async function agree(site: SiteAccess['site'], userId: string, form: FormData) {
     country: country && /^[A-Z]{2}$/.test(country) ? country : null,
     record: (given) =>
       sellingRecords(db, workspaceId).recordConsent(actor, site.id, given),
+    keep: keepBeforeAgreeing,
   });
   revalidatePath(`/sites/${workspaceId}`, 'layout');
   redirect(`/sites/${workspaceId}?done=${outcome}`);

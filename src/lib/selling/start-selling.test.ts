@@ -164,9 +164,11 @@ const GIVEN = {
 async function agree(
   given = GIVEN,
   now: StartSelling | null = READY,
-  actor: { userId: string; via: string } = PERSON
+  actor: { userId: string; via: string } = PERSON,
+  archive = true
 ) {
   const rows: unknown[] = [];
+  const kept: unknown[] = [];
   let holders = 0;
   const outcome = await agreeOnStartSelling({
     actor: actor as typeof PERSON,
@@ -180,8 +182,12 @@ async function agree(
     holder: async () => {
       holders += 1;
     },
+    keep: async (entries) => {
+      kept.push(...entries);
+      return archive;
+    },
   });
-  return { outcome, rows, holders };
+  return { outcome, rows, holders, kept };
 }
 
 test('agreeing writes one row with the text shown, and the holder', async () => {
@@ -197,6 +203,31 @@ test('agreeing writes one row with the text shown, and the holder', async () => 
     },
   ]);
   assert.equal(holders, 1);
+});
+
+test('the terms shown and the fee rule are kept in the archive first (#1550)', async () => {
+  const { kept } = await agree();
+  assert.deepEqual(kept, [
+    {
+      kind: 'legal',
+      slug: 'seller-terms',
+      version: 't-1',
+      text: 'Terms.',
+      hash: HASH,
+    },
+    {
+      kind: 'fee-rule',
+      slug: 'fee-rule',
+      version: FEE.hash,
+      text: FEE.text,
+      hash: FEE.hash,
+    },
+  ]);
+  // The archive can't keep them: nothing is agreed, nobody becomes holder.
+  const refused = await agree(GIVEN, READY, PERSON, false);
+  assert.equal(refused.outcome, 'failed');
+  assert.deepEqual(refused.rows, []);
+  assert.equal(refused.holders, 0);
 });
 
 test('nothing is recorded unless everything shown still holds', async () => {

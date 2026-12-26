@@ -3,19 +3,62 @@
  * their yes (buyer_consents.text_hash). The seller's name and an amount are
  * left as `{seller}` and `{later}`: the hash is then of Levuche's own
  * sentence, the same for every page, and names nobody.
+ *
+ * BOX_TEXTS lists every wording a buyer can be shown, so the deploy keeps
+ * each one in the terms archive before the code that shows it goes out
+ * (src/lib/text-archive.ts, scripts/archive-terms.ts). A new box, or new
+ * words with their raised version, comes with its row here.
  */
 import { BUYER_SELLING_WORDS } from '../selling-copy.ts';
-import { laterCharge } from './service-buy.ts';
+import { NEWS_CONSENT, NEWS_WORDING_VERSION } from './buyer-news.ts';
+import type { BuyerConsentKind } from './decisions.ts';
+import {
+  CARD_CONSENT,
+  CARD_WORDING_VERSION,
+  type LaterCharge,
+  laterCharge,
+} from './service-buy.ts';
 import type { ServiceTerms } from './services.ts';
 
 const SELLER = '{seller}';
+const LATER = '{later}';
 
 /** The box for the seller's emails. */
 export const newsText = () => BUYER_SELLING_WORDS.checkout.news(SELLER);
 
+/** The card box's words for one way the later charge is said. */
+const cardWords = (charge: LaterCharge) =>
+  BUYER_SELLING_WORDS.service.buy.card(SELLER, charge);
+
 /** The box for the later charge, as this service's buy page words it. */
 export function cardText(terms: ServiceTerms): string {
-  const charge = laterCharge(terms, () => '{later}');
+  const charge = laterCharge(terms, () => LATER);
   if (!charge) throw new Error('This service charges nothing later');
-  return BUYER_SELLING_WORDS.service.buy.card(SELLER, charge);
+  return cardWords(charge);
 }
+
+/** One wording of a box, as the archive keeps it. */
+export interface BoxText {
+  kind: BuyerConsentKind;
+  version: string;
+  text: string;
+}
+
+/**
+ * Every wording a buyer can tick. The card box has three: one package with
+ * a deposit names the amount left (`{later}`); several packages say "the
+ * rest of the price", with "If my package takes a deposit" when only some
+ * take one (laterCharge).
+ */
+export const BOX_TEXTS: readonly BoxText[] = [
+  { kind: NEWS_CONSENT, version: NEWS_WORDING_VERSION, text: newsText() },
+  ...[
+    { later: LATER, sometimes: false },
+    { later: null, sometimes: false },
+    { later: null, sometimes: true },
+  ].map((charge) => ({
+    kind: CARD_CONSENT,
+    version: CARD_WORDING_VERSION,
+    text: cardWords(charge),
+  })),
+];

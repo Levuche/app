@@ -12,6 +12,7 @@
  * SQL, so node's test runner loads them.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import type { KeepTexts } from '../text-archive.ts';
 import type { Acceptance, AgreementVersion } from './current.ts';
 import { type SellerTermsVersion, termsVersionProblems } from './decisions.ts';
 import { isProgramId } from './owner-affiliates.ts';
@@ -114,7 +115,8 @@ export function fanAgreements(db: D1Database) {
 
     /**
      * Records Agree when the terms, read again now, are still what the page
-     * showed. Throws AgentRefused (403) for an agent.
+     * showed, once their text is in the terms archive (#1550). Throws
+     * AgentRefused (403) for an agent.
      */
     async agree({
       actor,
@@ -122,6 +124,7 @@ export function fanAgreements(db: D1Database) {
       given,
       shown,
       country,
+      keep,
     }: {
       actor: RecordActor;
       programId: string;
@@ -129,6 +132,8 @@ export function fanAgreements(db: D1Database) {
       /** The fans' terms, read again on the server. */
       shown: () => Promise<ShownTerms>;
       country: string | null;
+      /** Keeps the text agreed to in the terms archive (keepTexts). */
+      keep: KeepTexts;
     }): Promise<FanAgreeOutcome> {
       personOnly(actor);
       if (!isProgramId(programId)) return 'failed';
@@ -140,6 +145,16 @@ export function fanAgreements(db: D1Database) {
         terms.textHash !== given.textHash
       )
         return 'changed';
+      const kept = await keep([
+        {
+          kind: 'legal',
+          slug: FAN_TERMS_SLUG,
+          version: terms.version,
+          text: terms.body,
+          hash: terms.textHash,
+        },
+      ]);
+      if (!kept) return 'failed';
       const { meta } = await db
         .prepare(
           `INSERT INTO fan_agreements
