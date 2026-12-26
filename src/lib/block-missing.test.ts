@@ -89,7 +89,7 @@ test('the line in the editor keeps the names in what’s missing', () => {
     'the contributions from GitHub'
   );
   assert.equal(
-    missingInWords(['Who said it to quote 1', 'Links']),
+    missingInWords(['Who said it to Quote 1', 'Links']),
     'who said it to quote 1 and links'
   );
 });
