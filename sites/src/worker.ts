@@ -3,7 +3,8 @@
 // sites"). It reads the app's database, and writes only a short link's
 // click count, the answers a form section takes (C7), the nightly
 // page stats totals, the link-card refresh's drafts (#5), what live
-// sections show (#253) and how far the emails to buyers got (#279).
+// sections show (#253), how far the emails to buyers got (#279) and what
+// search engines were last told of a site (#1620).
 import { clearOldAnswers } from '../../src/lib/answers-keep';
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
@@ -20,6 +21,7 @@ import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { fillSellerIds } from './fill-seller-ids';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
+import { tellSearchEngines } from './search-engines';
 import { runServiceNight } from './service-night';
 import { finish } from './visitor';
 
@@ -173,6 +175,18 @@ async function liveSections(env: SitesEnv) {
     console.log(JSON.stringify({ message: 'Live sections', ...run }));
 }
 
+/**
+ * Tells search engines which pages changed (search-engines.ts), with the
+ * same timer, apart from the live sections so neither stops the other.
+ */
+async function searchEngines(env: SitesEnv) {
+  const run = await tellSearchEngines(env).catch((error: unknown) => ({
+    failed: error instanceof Error ? error.message : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Search engines told', ...run }));
+}
+
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
 
 /** The org API key and server for emails, or null when they're off. */
@@ -226,6 +240,7 @@ const worker = {
     env: SitesEnv,
     context: { waitUntil(promise: Promise<unknown>): void }
   ) {
+    if (controller.cron === LIVE_CRON) context.waitUntil(searchEngines(env));
     context.waitUntil(
       controller.cron === BUYER_EMAIL_CRON
         ? buyerEmails(env)
