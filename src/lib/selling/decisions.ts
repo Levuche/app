@@ -189,11 +189,10 @@ export interface SellerTermsVersion {
  * by the owner's call.
  *
  * 1.3 adds the sections for custom work (#348), shipped goods (#349) and
- * calls (#344). Account holders are told by email 30 days before, with the
- * new words. `announcedAt` is its own day, not
- * the email's: Home's card would otherwise ask a page to agree while
- * levuche.com/seller-terms still shows 1.2. Publish the doc on that day, not
- * before.
+ * calls (#344). It starts soon after the release that brings it, by the
+ * owner's call. `announcedAt` is the same day: Home's card would otherwise
+ * ask a page to agree while levuche.com/seller-terms still shows 1.2.
+ * Publish the doc on that day, not before.
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -214,10 +213,10 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   },
   {
     version: '1.3',
-    effectiveAt: '2027-01-28T00:00:00.000Z',
+    effectiveAt: '2027-01-04T00:00:00.000Z',
     textHash:
       '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
-    announcedAt: '2027-01-28T00:00:00.000Z',
+    announcedAt: '2027-01-04T00:00:00.000Z',
     changes: ['seller-terms'],
   },
 ];
@@ -250,7 +249,7 @@ export const BUYING_TERMS_VERSIONS: readonly {
   },
   {
     version: '1.3',
-    effectiveAt: '2027-01-28T00:00:00.000Z',
+    effectiveAt: '2027-01-04T00:00:00.000Z',
     textHash:
       'a38660eb67da421a2fb2fb883045743bd9129fc619e9df4c22fc08e85d1548a2',
   },
