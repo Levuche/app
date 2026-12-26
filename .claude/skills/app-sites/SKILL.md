@@ -1109,6 +1109,14 @@ coloured sections. Never Levuche's navy on a creator page: it was about
   there; it runs in PR CI against the local build too (`target.ts` picks
   the hosts). The live test page comes from the repo variables
   `E2E_LIVE_PAGE_DEV` and `E2E_LIVE_PAGE_PRODUCTION` (docs/DEPLOY.md).
+- The same nightly run reads our DNS over DNS-over-HTTPS and the end dates
+  of levuche.com and levuche.page over RDAP (#1537,
+  `scripts/dns-check.mjs`, the list `DNS_RECORDS` in
+  `src/lib/dns-check.ts`). levuche.page's apex, its wildcard (through the
+  made-up handle `nightly-dns-check.levuche.page`) and `domains` must answer
+  Cloudflare addresses, so must stay proxied. Change the list in the same
+  pull request as a DNS change; never put a verification token in it
+  (docs/DEPLOY.md, "The nightly DNS and domain check").
   Locally the Worker's root sends the intro to `https://localhost/` (no
   port) and its icons load over http, which its CSP refuses: the specs
   check the redirect and ignore those icon refusals when not deployed.
