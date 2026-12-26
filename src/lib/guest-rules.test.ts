@@ -34,6 +34,8 @@ const ENTRIES: Record<string, How> = {
   '(app)/(main)/new/actions.ts quickCopy': 'may',
   '(app)/sites/[workspaceId]/leave-actions.ts leavePage': 'may',
   'affiliates/join/[programId]/actions.ts joinProgram': 'email',
+  // The code from their own email, not an account.
+  'confirm-news/[code]/actions.ts confirmNow': 'public',
   'report/[handle]/actions.ts sendReport': 'public',
   'stop-emails/[code]/actions.ts stopNow': 'public',
 };
@@ -139,6 +141,8 @@ const ROUTES: Record<string, How> = {
   'api/webhooks/buildbase/route.ts': 'public',
   // An agent's sign-in, which a guest never gets (api/agent/token).
   'mcp/[[...card]]/route.ts': 'email',
+  // A mailbox's unsubscribe button: the code from that email is all it takes.
+  'stop-emails/[code]/now/route.ts': 'public',
 };
 
 test('every route that takes a change is decided for a guest', () => {
