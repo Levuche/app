@@ -68,8 +68,9 @@ import {
   type FreeClaimDelivery,
 } from '../../src/lib/selling/decisions.ts';
 import {
+  asksToStart,
   buyerAllowed,
-  buyerCountryOf,
+  buyerPlaceOf,
 } from '../../src/lib/selling/buyer-countries.ts';
 import {
   buyAmount,
@@ -85,6 +86,8 @@ import {
   serviceSummary,
   type ServiceSummary,
   type ServiceValues,
+  START_CONSENT,
+  START_WORDING_VERSION,
 } from '../../src/lib/selling/service-buy.ts';
 import { serviceOrderStore } from '../../src/lib/selling/service-orders.ts';
 import { productPriceWords } from '../../src/lib/selling/service-words.ts';
@@ -134,6 +137,7 @@ import {
   cardText,
   newsText,
   reminderText,
+  startText,
 } from '../../src/lib/selling/consent-texts.ts';
 import {
   type OrderMetadataEnv,
@@ -681,6 +685,16 @@ async function answerBuy(
   const sale = sales.get(blockId) ?? null;
   // Custom work (#395): everything its press confirmed.
   const service = serviceOf(sale);
+  // Where the buyer is, from their connection.
+  const place = buyerPlaceOf(
+    url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
+      ? { country: env.TEST_BUYER_COUNTRY }
+      : (request as { cf?: unknown }).cf
+  );
+  const buyerCountry = place.country;
+  // Custom work for a buyer with 14 days to cancel: they ask for it to
+  // start now, in the form's box.
+  const start = service !== null && asksToStart(buyerCountry);
   const shows = sectionShows(section.props);
   const path = buyPath(site.base, blockId);
   // The affiliate whose link brought this buyer (app#1024): it stays on the
@@ -751,7 +765,8 @@ async function answerBuy(
               built.price.currency,
               read.buy.stock,
               BUYER_SELLING_WORDS.service.buy,
-              built.values?.service?.variant
+              built.values?.service?.variant,
+              start
             ),
           }
         : {}),
@@ -822,17 +837,11 @@ async function answerBuy(
   )
     return page('not-taking-orders', read);
   if (read!.buy.soldOut) return page('sold-out', read);
-  // Where the buyer is: Levuche's own list first (no EU or UK buyers,
-  // nothing paid in India, Brazil or Mexico, nothing at all in Cuba, Iran
-  // or North Korea, and none whose country isn't known), then the item's
-  // own.
-  const buyerCountry = buyerCountryOf(
-    url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
-      ? env.TEST_BUYER_COUNTRY
-      : (request as { cf?: { country?: unknown } }).cf?.country
-  );
+  // Levuche's own list first, by what's sold (buyer-countries.ts), then the
+  // item's own.
   if (
-    !buyerAllowed(buyerCountry, { free: isClaim(sale) }) ||
+    buyerCountry === null ||
+    !buyerAllowed(place, { free: isClaim(sale), typeKey: sale.typeKey }) ||
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
@@ -966,7 +975,7 @@ async function answerBuy(
           ...(amount ? { amount } : {}),
           ...(message ? { message } : {}),
           ...(service
-            ? { service: readServiceForm(left, service).values }
+            ? { service: readServiceForm(left, service, start).values }
             : {}),
         },
         ...drawShip(
@@ -1039,7 +1048,7 @@ async function answerBuy(
       : {};
   // Custom work (#395): the package and the answers, checked against what
   // the press confirmed. What a package costs is never read from the form.
-  const asked = service ? readServiceForm(form, service) : null;
+  const asked = service ? readServiceForm(form, service, start) : null;
   const askedBack = asked ? { service: asked.values } : {};
   if (
     buyer.invalid.name ||
@@ -1442,7 +1451,8 @@ async function answerBuy(
   // to keep them, an order whose answers were lost is one the creator
   // couldn't do. The checkout then ends unpaid, by itself.
   // Their yes to the card being charged again is kept the same way: with no
-  // record of it, the rest couldn't rightly be charged.
+  // record of it, the rest couldn't rightly be charged. So is their asking
+  // for the work to start before their 14 days to cancel are over.
   if (asked) {
     try {
       await serviceOrderStore(sellingDb(env)).start({
@@ -1467,10 +1477,21 @@ async function answerBuy(
           wordingVersion: CARD_WORDING_VERSION,
           text: cardText(service!),
         });
+      if (start)
+        await recordBuyerConsent(env, {
+          orderId: typeof done.order?._id === 'string' ? done.order._id : '',
+          siteId,
+          sellerId: await sellerId(),
+          blockId,
+          itemId: sale.itemId,
+          kind: START_CONSENT,
+          wordingVersion: START_WORDING_VERSION,
+          text: startText(),
+        });
     } catch (error) {
       // The error's kind only: its text could carry what was bound.
       console.error(
-        `A service order's answers or card consent were not kept (${error instanceof Error ? error.name : 'unknown'})`
+        `A service order's answers or consents were not kept (${error instanceof Error ? error.name : 'unknown'})`
       );
       return page('busy', read, 503, {
         values: { ...buyer.values, ...askedBack },

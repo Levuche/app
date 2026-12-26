@@ -3,7 +3,11 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
 import { PressOnce } from '@/components/press-once';
-import { whyNoCheckout } from '@/lib/billing';
+import {
+  NOT_SOLD_HERE,
+  NOT_SOLD_HERE_WORDS,
+  whyNoCheckout,
+} from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -33,6 +37,7 @@ const DONE: Record<string, string> = {
   held: `Someone else is paying for this page right now. If they don’t finish, it opens up again within ${CLAIM_HOLD_MINUTES} minutes.`,
   'not-for-sale':
     'The page can’t be bought right now. Try again in a little while.',
+  [NOT_SOLD_HERE]: NOT_SOLD_HERE_WORDS,
 };
 
 const card =

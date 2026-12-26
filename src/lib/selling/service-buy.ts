@@ -26,8 +26,9 @@ export const answerField = (key: string) => `q.${key}`;
 /**
  * The box a buyer ticks before their card is kept and charged the rest of a
  * deposit. Card rules want their yes first, with when and how much, and a
- * record of it. It is ui's required box, which posts this name; nothing
- * else uses that box, since buyers in the EU can't buy (buyer-countries.ts).
+ * record of it. It is ui's one required box, which posts this name. In the
+ * UK the same box asks for the work to start too (startText): a page has one
+ * box, with one or both sentences, and each yes is kept as its own row.
  */
 export const CARD_FIELD = 'euConsent';
 /** The yes, as buyer_consents keeps it (BUYER_CONSENTS). */
@@ -37,6 +38,16 @@ export const CARD_CONSENT = 'card-on-file' as const;
  * Raise it when they change, so each yes names the words it was given to.
  */
 export const CARD_WORDING_VERSION = '1';
+
+/**
+ * The yes to custom work starting before the buyer's 14 days to cancel are
+ * over, as buyer_consents keeps it. Asked where the law gives those days
+ * (asksToStart in buyer-countries.ts): without it, a buyer who cancels after
+ * the work is done could have all their money back.
+ */
+export const START_CONSENT = 'start-now' as const;
+/** The version of its words (BUYER_SELLING_WORDS.service.buy.start). */
+export const START_WORDING_VERSION = '1';
 
 /** What the box says will be charged later. */
 export interface LaterCharge {
@@ -77,6 +88,8 @@ export interface ServiceSummary {
   deposit?: { now: string; later: string };
   /** The buyer's card is charged again later: the box asks first. */
   card?: LaterCharge;
+  /** The buyer can cancel for 14 days: the box asks to start before then. */
+  start?: true;
   deliveryLine: string;
   questions: ServiceQuestion[];
   /** Spots left of the one package; the choices say their own. */
@@ -105,7 +118,8 @@ export function serviceSummary(
   currency: string,
   stock: Readonly<Record<string, number | null>>,
   words: ServiceBuyWords,
-  picked?: string
+  picked?: string,
+  start = false
 ): ServiceSummary {
   const money = (amount: number) => formatPrice({ amount, currency });
   const few = (tier: ServiceTier) => {
@@ -117,6 +131,7 @@ export function serviceSummary(
   const card = laterCharge(terms, money);
   const common = {
     ...(card ? { card } : {}),
+    ...(start ? { start: true as const } : {}),
     deliveryLine: words.delivery(terms.days),
     questions: terms.questions,
   };
@@ -200,10 +215,12 @@ export interface AskedAnswer {
  * What a buyer sent for a service: the package they picked and their
  * answers, or what's wrong with each, with what they typed to draw the
  * form again. A price, deposit or question in the form is never read.
+ * `start`: the buyer is asked for the work to start now (asksToStart).
  */
 export function readServiceForm(
   form: FormData,
-  terms: ServiceTerms
+  terms: ServiceTerms,
+  start = false
 ):
   | {
       tier: ServiceTier;
@@ -232,7 +249,7 @@ export function readServiceForm(
   }
   // Asked only of the package picked: one paid whole keeps no card.
   const card = Boolean(tier && payNow(tier).later > 0);
-  const noYes = card && form.get(CARD_FIELD) !== 'yes';
+  const noYes = (card || start) && form.get(CARD_FIELD) !== 'yes';
   if (!tier || noYes || Object.keys(wrong).length)
     return {
       invalid: {
@@ -251,7 +268,7 @@ export interface ServiceValues {
 }
 export interface ServiceInvalid {
   variant?: boolean;
-  /** The box about their card wasn't ticked. */
+  /** The box about their card, or about starting now, wasn't ticked. */
   card?: boolean;
   answers?: Record<string, boolean>;
 }

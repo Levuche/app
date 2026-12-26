@@ -12,6 +12,7 @@ import { agentRevocations } from '@/lib/agent/revocations';
 import { mayDecline } from '@/lib/agent/routing';
 import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
+import { closedHere } from '@/lib/closed-here';
 import { isGuest, savePageHref } from '@/lib/guest';
 import { agentRequestNeedsEmail } from '@/lib/guest-upgrade';
 import { database, fileBucket } from '@/lib/sites';
@@ -63,7 +64,11 @@ export async function confirmAgentRequest(form: FormData) {
         sessionId: await currentSessionId(),
       })
   );
-  const env = { db, files: await fileBucket().catch(() => undefined) };
+  const env = {
+    db,
+    files: await fileBucket().catch(() => undefined),
+    closed: await closedHere(),
+  };
 
   const result = await confirmRequest(
     {

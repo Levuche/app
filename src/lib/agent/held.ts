@@ -35,6 +35,8 @@ import { type AgentContext, agentActor, inputOf } from './tools.ts';
 export interface ActionEnv {
   db: D1Database;
   files?: FileBucket;
+  /** The creator confirms from a place Levuche doesn't sell in (closed-here.ts). */
+  closed?: boolean;
 }
 
 /** An action, checked and ready to run or to ask about. */

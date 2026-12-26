@@ -425,7 +425,8 @@ held by `form-action`.
   is ui's required one (`CARD_FIELD`, posted as `euConsent`), asked of the
   picked package on the server too, and its yes is a `card-on-file` row in
   `buyer_consents`. Never start a checkout that saves a card without it,
-  and raise `CARD_WORDING_VERSION` when its words change.
+  and raise `CARD_WORDING_VERSION` when its words change. The same box
+  carries a UK buyer's yes to start now (`start-now`).
 - Every order started on `/buy` gets an `order_origins` row in `keep()`
   (`docs/SITES.md` "Where an order came from"). A new way out of the press
   that has an order calls `keep()` first, and nothing in it but a service's
@@ -443,14 +444,16 @@ held by `form-action`.
   `src/lib/legal.ts`), or both GET and POST answer `not-taking-orders`
   and no checkout starts. The publish gate `policies-missing` asks for
   them first; this is the backstop. Then sold out, then the
-  buyer's country: `buyerCountryOf(request.cf.country)` (unknown, `XX` or
-  `T1` reads as null), refused as not sold here when it's null or in
-  `BLOCKED_BUYER_COUNTRIES` (`src/lib/selling/buyer-countries.ts`: the EU's
-  27 and the UK, for every page and item, and India, Brazil and Mexico for
-  anything paid (#1454), where a free claim or call still works, and Cuba,
-  Iran and North Korea for everything (US sanctions); add a code
-  there to keep out another country, and take it off the `download`, `tip`
-  and `service` item types in Buildbase, dev and production), then the
+  buyer's place: `buyerPlaceOf(request.cf)` (the country, null when it's
+  unknown, `XX` or `T1`, and whether it's a closed region of Ukraine),
+  refused as not sold here unless `buyerAllowed(place, { free, typeKey })`
+  (`src/lib/selling/buyer-countries.ts`; the table is in `docs/SITES.md`
+  "Where buyers can be"). It closes by what is sold: a new item type gets
+  the whole list until `CLOSED_TO_KIND` says less. Opening a country goes
+  code, then the terms, then the item type in Buildbase; closing one goes
+  the other way round. Where `asksToStart(country)` (the UK), a service's
+  box also asks for the work to start now and keeps a `start-now` row;
+  raise `START_WORDING_VERSION` when its words change), then the
   item's own buyer countries. The checkout
   always sends `buyerCountry`. Tests give the country with `cf.country`
   (serve.test's `buyer()`); e2e sets `TEST_BUYER_COUNTRY`, read only on

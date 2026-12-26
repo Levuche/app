@@ -82,6 +82,7 @@ test('an origin names the page that holds the section, and the terms of that day
   assert.equal(on('2026-12-20').terms?.version, '1.1');
   assert.equal(on('2026-12-25').terms?.version, '1.2');
   assert.equal(on('2026-12-26').terms?.version, '1.3');
+  assert.equal(on('2026-12-27').terms?.version, '1.4');
   assert.equal(on('2026-01-01').terms, null);
   // Before the first version nothing is claimed.
   assert.equal('lv_terms' in originMetadata(on('2026-01-01'), null), false);

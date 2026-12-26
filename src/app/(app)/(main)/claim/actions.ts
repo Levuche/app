@@ -2,12 +2,18 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { checkoutRefusal, mustBuyFor, refusalTag } from '@/lib/billing';
+import {
+  checkoutRefusal,
+  mustBuyFor,
+  NOT_SOLD_HERE,
+  refusalTag,
+} from '@/lib/billing';
 import { bbWrites, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { isGuest } from '@/lib/guest';
 import { claimPaid } from '@/lib/claims';
+import { closedHere } from '@/lib/closed-here';
 import {
   heldByOther,
   openClaim,
@@ -82,6 +88,8 @@ export async function claimShowcase() {
 
   // Bought already (a claim paid before, then left): finish it.
   if (await claimPaid(claim)) redirect(done);
+  // Levuche sells nothing in the closed places (buyer-countries.ts).
+  if (await closedHere()) back(NOT_SOLD_HERE);
   // A showcase with several pages is bought with them (#6), in one checkout.
   const feature = mustBuyFor(
     { paid: false, pagesOwned: false },

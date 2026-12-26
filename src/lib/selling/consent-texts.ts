@@ -22,6 +22,8 @@ import {
   CARD_WORDING_VERSION,
   type LaterCharge,
   laterCharge,
+  START_CONSENT,
+  START_WORDING_VERSION,
 } from './service-buy.ts';
 import type { ServiceTerms } from './services.ts';
 
@@ -45,6 +47,9 @@ export function cardText(terms: ServiceTerms): string {
   return cardWords(charge);
 }
 
+/** The box's words for custom work that starts now. */
+export const startText = () => BUYER_SELLING_WORDS.service.buy.start(SELLER);
+
 /** One wording of a box, as the archive keeps it. */
 export interface BoxText {
   kind: BuyerConsentKind;
@@ -65,6 +70,7 @@ export const BOX_TEXTS: readonly BoxText[] = [
     version: REMINDER_WORDING_VERSION,
     text: reminderText(),
   },
+  { kind: START_CONSENT, version: START_WORDING_VERSION, text: startText() },
   ...[
     { later: LATER, sometimes: false },
     { later: null, sometimes: false },
