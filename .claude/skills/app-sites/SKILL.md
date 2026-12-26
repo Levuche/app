@@ -488,8 +488,11 @@ held by `form-action`.
   names the seller as the claim form does, from the cached item read
   (`readItem(…, false)`), not the page's name (#1280). A repeat claim is
   refused by Buildbase only under the variant's `perBuyerLimit` (#1279,
-  docs/SELLING.md): `checkoutRefusal(…, claim)` reads it, a limit-style
-  code, or a 409 on a claim as `claimed-already`, never a payment page.
+  docs/SELLING.md): Buildbase answers 422 `CHECKOUT_REFUSED` with
+  `buyer_limit_reached`, counting guests' earlier orders too (it didn't
+  before its fix: a guest's repeat claim went through on dev on Dec 21).
+  `checkoutRefusal(…, claim)` reads it, a limit-style code, or a 409 on a
+  claim as `claimed-already`, never a payment page.
   A tip's legal line is "By tipping, …" (`checkout.tipTerms` over ui's
   `buySummary.terms`); a claim's is ui's "By getting it, …".
 - The way back (`src/lib/selling/kept-form.ts`): a press keeps the form in

@@ -265,11 +265,13 @@ export type BuyNote = 'not-sold-here' | 'own-product' | 'claimed-already';
 
 /**
  * The problem codes of Buildbase's refusal when the same email claims a
- * free item again (the variant's per-buyer limit). [dev check #366]: the
- * docs don't name it yet; when the owner's check finds the code, it goes
- * here and nowhere else.
+ * free item again (the variant's per-buyer limit, #1279): 422
+ * CHECKOUT_REFUSED with `buyer_limit_reached`, which Buildbase counts
+ * against the buyer's earlier orders, guests included. The two older
+ * guesses stay until the dev check in #366 sees the real refusal.
  */
 export const CLAIMED_AGAIN_PROBLEMS: readonly string[] = [
+  'buyer_limit_reached',
   'per_buyer_limit',
   'per_buyer_limit_reached',
 ];

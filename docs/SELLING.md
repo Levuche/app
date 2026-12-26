@@ -209,9 +209,12 @@ again: on dev, one guest email made two complete free orders.
   `checkoutRefusal(status, code, problems, claim)` reads, on a claim,
   any of `CLAIMED_AGAIN_PROBLEMS`, a limit-style code or problem
   (`LIMIT_LIKE`: per buyer, buyer limit, limit reached, already claimed)
-  or a 409 no other code explains as `claimed-already`. Buildbase's exact
-  code isn't documented: it is to be recorded from the dev check in #366,
-  then added to `CLAIMED_AGAIN_PROBLEMS`.
+  or a 409 no other code explains as `claimed-already`. Buildbase answers
+  a claim past the limit with 422 `CHECKOUT_REFUSED` and the problem code
+  `buyer_limit_reached`, counting the buyer's earlier orders, guests
+  included (first in `CLAIMED_AGAIN_PROBLEMS`). Before that Buildbase fix,
+  a guest's repeat claim went through even with the limit set (dev test,
+  Dec 21). The dev check in #366 confirms the refusal once the fix is live.
 - The stand-in (`e2e/stand-in-selling.mjs`) refuses a claim only past the
   variant's `perBuyerLimit`, as Buildbase does; a new free download made
   there has 1, and `perBuyerLimit: null` on `/e2e/item` takes it off.

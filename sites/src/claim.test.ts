@@ -457,7 +457,7 @@ test('a second claim Buildbase refuses says it was claimed already', async () =>
     status: 422,
     body: {
       code: 'CHECKOUT_REFUSED',
-      problems: [{ path: 'variantId', code: 'per_buyer_limit' }],
+      problems: [{ path: 'variantId', code: 'buyer_limit_reached' }],
     },
   });
   try {
