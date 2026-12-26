@@ -1,7 +1,7 @@
 // The workflow "Run a data script" and the scripts on its list
 // (docs/DATABASE.md, Scripts on a database). They run here for real, on a
-// local D1 with every migration, with a folder in place of the private
-// bucket. Run with `npm test`.
+// local D1 with every migration, with a stand-in for the private bucket
+// (r2-stand-in.mjs). Run with `npm test`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { migratedD1 } from './d1.ts';
+import { standInR2 } from './r2.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-data-script-'));
 const bin = join(dir, 'bin');
@@ -25,12 +26,11 @@ const wrangler = resolve('node_modules/.bin/wrangler');
 const workflow = readFileSync('.github/workflows/data-script.yml', 'utf8');
 
 /**
- * Wrangler, held to this machine: the real one on the local D1, a folder
- * for the bucket. What a script asked for is kept, to see what it wrote.
+ * Wrangler, held to this machine: the real one on the local D1. What a
+ * script asked for is kept, to see what it wrote.
  */
 const NPX = `#!/usr/bin/env node
 const fs = require('node:fs');
-const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(3);
 fs.appendFileSync(process.env.ASKED, JSON.stringify(args) + '\\n');
@@ -38,18 +38,12 @@ if (process.env.FAIL && args.join(' ').includes(process.env.FAIL)) {
   console.error('4711 rows in a table [code: 7500]');
   process.exit(1);
 }
-if (args[0] === 'r2') {
-  const object = path.join(process.env.BUCKETS, args[3]);
-  fs.mkdirSync(path.dirname(object), { recursive: true });
-  fs.copyFileSync(args.find((a) => a.startsWith('--file=')).slice(7), object);
-} else {
-  const at = args.indexOf('--remote');
-  if (at < 0) process.exit(3);
-  args.splice(at, 1, '--local', '--persist-to', process.env.DATABASE);
-  if (args[2] === 'levuche-app-dev') args[2] = 'levuche-app';
-  const ran = spawnSync(process.env.WRANGLER, args, { stdio: 'inherit' });
-  process.exit(ran.status ?? 1);
-}
+const at = args.indexOf('--remote');
+if (at < 0) process.exit(3);
+args.splice(at, 1, '--local', '--persist-to', process.env.DATABASE);
+if (args[2] === 'levuche-app-dev') args[2] = 'levuche-app';
+const ran = spawnSync(process.env.WRANGLER, args, { stdio: 'inherit' });
+process.exit(ran.status ?? 1);
 `;
 
 const sql = (text: string, persistTo = database) => {
@@ -69,7 +63,11 @@ const sql = (text: string, persistTo = database) => {
   assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 };
 
-before(() => {
+let r2: Awaited<ReturnType<typeof standInR2>>;
+
+before(async () => {
+  mkdirSync(join(buckets, 'private'), { recursive: true });
+  r2 = await standInR2(dir);
   mkdirSync(bin);
   writeFileSync(join(bin, 'npx'), NPX, { mode: 0o755 });
   migratedD1(database);
@@ -77,7 +75,10 @@ before(() => {
     "INSERT INTO selling_events (event_id, event, event_at, outcome, received_at) VALUES ('evt_1', 'order.paid', '2026-12-25T00:00:00Z', 'no-site', '2026-12-25T00:00:00Z')"
   );
 });
-after(() => rmSync(dir, { recursive: true, force: true }));
+after(() => {
+  r2.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 /** Runs the workflow's own step, as GitHub would. */
 function press(inputs: {
@@ -101,7 +102,7 @@ function press(inputs: {
         NODE_NO_WARNINGS: '1',
         PATH: `${bin}${delimiter}${process.env.PATH}`,
         ASKED: asked,
-        BUCKETS: buckets,
+        ...r2.env('buckets'),
         DATABASE: database,
         WRANGLER: wrangler,
         REPORT_BUCKET: 'private',
@@ -227,6 +228,12 @@ test('a run without a report is red, and a failed one repeats no words', () => {
   const none = press({ env: { REPORT_BUCKET: '' } });
   assert.equal(none.status, 1);
   assert.deepEqual(none.asked, []);
+  const refused = press({ env: { R2_ITEMS_KEY_ID: 'another' } });
+  assert.equal(refused.status, 1);
+  assert.equal(
+    refused.log,
+    "::error::row-counts: couldn't save the report: R2 said 403 AccessDenied\n"
+  );
   const failed = press({ env: { FAIL: 'COUNT(*)' } });
   assert.equal(failed.status, 1);
   assert.equal(

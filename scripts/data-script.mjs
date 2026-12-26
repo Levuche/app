@@ -2,12 +2,8 @@
 // (.github/workflows/data-script.yml, docs/DATABASE.md, Scripts on a
 // database): which database, a dry run unless told otherwise, a log that
 // says only done or failed, and the report in the private bucket.
-import {
-  putPrivate,
-  quietly,
-  StepFailed,
-  wrangler,
-} from './quiet-wrangler.mjs';
+import { quietly, StepFailed, wrangler } from './quiet-wrangler.mjs';
+import { putPrivate } from './r2-items.mjs';
 
 const DATABASES = { production: 'levuche-app', dev: 'levuche-app-dev' };
 
@@ -56,7 +52,7 @@ export const dataScript = (name, work, { options = [] } = {}) =>
     const at = new Date().toISOString();
     const key = `scripts/${started.target}/${at.replace(/[:.]/g, '-')}-${name}.json`;
     const { target, write } = started;
-    putPrivate(
+    await putPrivate(
       'save the report',
       bucket,
       key,

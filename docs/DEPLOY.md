@@ -40,18 +40,14 @@ own Git builds (Workers Builds), or every push would deploy twice.
 
 ## Before the first merge into dev
 
-1. **Cloudflare API token.** The website's token works if it covers the
-   Levuche account and the `levuche.com` zone (Workers Scripts: Edit,
-   D1: Edit, Account Settings: Read, and on the zone Workers Routes: Edit,
-   DNS: Edit, Zone: Read). Or create one with the same scopes. D1: Edit lets
-   the deploy apply database migrations ([DATABASE.md](DATABASE.md)).
-2. **GitHub settings,** in `Levuche/app` > **Settings** > **Secrets and
-   variables** > **Actions**:
-   - repository secret `CLOUDFLARE_API_TOKEN`: the token;
-   - repository variable `CLOUDFLARE_ACCOUNT_ID`: the account id (not secret).
-3. **Environments:** create `development` (deploys only from `dev`) and
-   `production` (deploys only from `main`; add yourself as a required
-   reviewer if production should wait for your click).
+1. **Environments,** in `Levuche/app` > **Settings** > **Environments**:
+   create `development` (deploys only from `dev`), `production` (deploys only
+   from `main`; add yourself as a required reviewer if production should wait
+   for your click), `preview` and `backup` (only from `dev`).
+2. **Their secrets,** each environment's own:
+   [Workflow settings](#workflow-settings).
+3. **Repository variable** `CLOUDFLARE_ACCOUNT_ID` (**Settings** > **Secrets
+   and variables** > **Actions**): the account id (not secret).
 
 4. **R2 for pictures** (#24). Turn on R2 in the account (Cloudflare
    dashboard > R2), then make the two buckets the Workers use:
@@ -61,14 +57,33 @@ own Git builds (Workers Builds), or every push would deploy twice.
    npx wrangler r2 bucket create levuche-files
    ```
 
-   A deploy fails until its bucket exists. The API token also needs
-   Workers R2 Storage: Edit if the deploy should make buckets itself.
+   A deploy fails until its bucket exists.
 
 5. **The terms archive** (#1550): two more buckets, made once by the
    owner. See [Terms archive](#terms-archive).
 
 The first deploy of each branch creates its Worker and its custom domain on
 the `levuche.com` zone. A new domain's certificate can take a few minutes.
+
+## Workflow settings
+
+Each workflow uses settings made for one job in one environment. They are
+secrets of the GitHub environment its job names, never of the repository:
+
+| Environment   | Secrets                                                         | Used by                                                                                     |
+| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `development` | `CLOUDFLARE_API_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET`    | deploy.yml on `dev`, data-script.yml for dev, font-checker.yml for dev                      |
+| `production`  | the same three names, with their own values                     | deploy.yml on `main`, data-script.yml and font-checker.yml for production, fonts.yml upload |
+| `preview`     | `CLOUDFLARE_API_TOKEN`                                          | preview.yml                                                                                 |
+| `backup`      | `CLOUDFLARE_BACKUP_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET` | backup.yml, both jobs                                                                       |
+
+The scripts read and write private buckets with the `R2_ITEMS_*` pair, over
+R2's S3 API (`scripts/r2-items.mjs`). Buckets, their lock, lifecycle and CORS
+rules, and new Workers are made once by the owner, from their own terminal
+or the dashboard, never by a workflow. nightly.yml needs none of these: it
+only reads public answers. `src/test/r2-items.test.ts` checks that every job
+that uses them names its environment. What each one is made for is with the
+team.
 
 ## Terms archive
 
@@ -133,17 +148,16 @@ domain, no lifecycle rule), then the bucket's Settings > Bucket lock rules
 > Add rule: name `keep-forever`, no prefix, retention **Indefinite**. A lock
 > can't be undone for what it already holds, which is the point.
 
-The deploy reaches the bucket with the repository's `CLOUDFLARE_API_TOKEN`,
-through Wrangler's remote binding, and reads its lock rules from
-Cloudflare's API, so the token needs R2 read and write on these buckets, as
-it has for the backups, and Workers Scripts: Edit, which every deploy
-already uses. No new key.
+The deploy reaches the bucket with its environment's R2 key pair, and reads
+its lock rules from Cloudflare's API with its `CLOUDFLARE_API_TOKEN`
+([Workflow settings](#workflow-settings)).
 
 Then, once the buckets exist:
 
 1. Actions > Run a data script > `archive-legal`, `dev`, from this branch
    or `dev`, with no options: a dry run. Read its report
-   (`npx wrangler r2 object get <BACKUP_BUCKET>/scripts/dev/<name> --remote --pipe`).
+   (`npx wrangler r2 object get levuche-files-dev/<name> --remote --pipe`, with
+   the name the log gives).
 2. The same with `--write`. Run it again: everything is `kept`.
 3. After the release into `main`: the same on `production`, from `main`.
 4. Read `missing` in production's report. Each entry is a text someone
@@ -174,8 +188,8 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Worker, and a proxied record for the bare domain, `@` AAAA `100::`, so
    `levuche.page` itself reaches it and shows the Levuche intro (without
    it the bare domain doesn't load at all). Universal SSL covers both.
-2. The API token also needs, on the `levuche.page` zone, Workers Routes:
-   Edit and Zone: Read.
+2. Production's API token also covers the `levuche.page` zone
+   ([Workflow settings](#workflow-settings)).
 3. For profile photos in sharing pictures (#7), turn on Images >
    Transformations for the `levuche.page` zone (and the `levuche.com` zone
    for `sites-dev`), allowing the app's address as a source. Uploaded
