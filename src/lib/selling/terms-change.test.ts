@@ -406,22 +406,6 @@ test('the published list puts each Seller terms version in effect from its day',
       textHash:
         '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
     },
-    {
-      last: '2026-12-25T23:59:59.000Z',
-      first: '2026-12-26T00:00:00.000Z',
-      before: '1.2',
-      version: '1.3',
-      textHash:
-        '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
-    },
-    {
-      last: '2026-12-26T23:59:59.000Z',
-      first: '2026-12-27T00:00:00.000Z',
-      before: '1.3',
-      version: '1.4',
-      textHash:
-        '22c38d689e7bf509b2261b76f250243a83c96e4903a077af3003bd399003c87e',
-    },
   ];
   for (const day of days) {
     const inEffect = (at: string) =>
@@ -430,6 +414,12 @@ test('the published list puts each Seller terms version in effect from its day',
     assert.equal(inEffect(day.first)?.version, day.version);
     assert.equal(inEffect(day.first)?.textHash, day.textHash);
   }
+  // 1.2 is what levuche.com shows until a day is set for the next one.
+  assert.equal(
+    versionInEffect(SELLER_TERMS_VERSIONS, new Date('2027-06-01T00:00:00.000Z'))
+      ?.version,
+    '1.2'
+  );
 });
 
 test('a page that agreed to Seller terms 1.1 is asked for 1.2 from its day', () => {
@@ -446,18 +436,22 @@ test('a page that agreed to Seller terms 1.1 is asked for 1.2 from its day', () 
   );
 });
 
-test('a page that agreed to 1.2 is asked for 1.3 on its day, and not before', () => {
-  const [, second, third] = SELLER_TERMS_VERSIONS;
-  const before = new Date('2026-12-25T23:59:59.000Z');
-  const day = new Date(third.effectiveAt);
+test('a page that agreed to 1.2 is asked for the next version on its day, and not before', () => {
+  const [, second] = SELLER_TERMS_VERSIONS;
+  const third = {
+    ...second,
+    version: '1.3',
+    effectiveAt: '2027-02-01T00:00:00.000Z',
+    announcedAt: '2027-02-01T00:00:00.000Z',
+    textHash: 'c'.repeat(64),
+  };
+  const versions = [...SELLER_TERMS_VERSIONS, third];
+  const before = new Date('2027-01-31T23:59:59.000Z');
   // Until then levuche.com shows 1.2, so nobody may agree to 1.3 unread.
-  assert.equal(nextTermsToAgree([second], SELLER_TERMS_VERSIONS, before), null);
-  assert.equal(
-    pageTermsCurrent([second], SELLER_TERMS_VERSIONS, before).current,
-    true
+  assert.equal(nextTermsToAgree([second], versions, before), null);
+  assert.equal(pageTermsCurrent([second], versions, before).current, true);
+  assert.deepEqual(
+    nextTermsToAgree([second], versions, new Date(third.effectiveAt)),
+    { version: third, inEffect: true }
   );
-  assert.deepEqual(nextTermsToAgree([second], SELLER_TERMS_VERSIONS, day), {
-    version: third,
-    inEffect: true,
-  });
 });

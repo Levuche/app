@@ -191,17 +191,14 @@ export interface SellerTermsVersion {
  * Mexico, Cuba, Iran and North Korea. In effect the day it was announced,
  * by the owner's call.
  *
- * 1.3 adds the sections for custom work (#348), shipped goods (#349) and
- * calls (#344). Its day has come before the release that brings it, by the
- * owner's call, so it's in effect as soon as this row is live. Publish the
- * doc right after that release, not before: until the doc says 1.3, nobody
- * can agree.
- *
- * 1.4 says where buyers can be by what is sold (tips and free products
- * almost everywhere, custom work in the UK), closes Syria, Russia, Belarus
- * and three regions of Ukraine, and gives a UK buyer 14 days to cancel
- * custom work. The owner's call of 2026-12-26. Its doc follows the release
- * that brings this row, as for 1.3.
+ * 1.3 (custom work #348, shipped goods #349, calls #344) and 1.4 (where
+ * buyers can be by what is sold, and 14 days for a UK buyer to cancel
+ * custom work) aren't listed yet: their day isn't set, and 1.2 promises
+ * account holders an email 30 days before a change. Their hashes stay in
+ * levuche.com's list. When the day is set, add the row with that day here
+ * and in BUYING_TERMS_VERSIONS, and publish the docs on it. A deploy keeps
+ * the text of every version listed, so its draft must be findable then
+ * (docs/DEPLOY.md, "Terms archive").
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -218,22 +215,6 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
     textHash:
       '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
     announcedAt: '2026-12-24T00:00:00.000Z',
-    changes: ['seller-terms'],
-  },
-  {
-    version: '1.3',
-    effectiveAt: '2026-12-26T00:00:00.000Z',
-    textHash:
-      '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
-    announcedAt: '2026-12-26T00:00:00.000Z',
-    changes: ['seller-terms'],
-  },
-  {
-    version: '1.4',
-    effectiveAt: '2026-12-27T00:00:00.000Z',
-    textHash:
-      '22c38d689e7bf509b2261b76f250243a83c96e4903a077af3003bd399003c87e',
-    announcedAt: '2026-12-26T00:00:00.000Z',
     changes: ['seller-terms'],
   },
 ];
@@ -263,18 +244,6 @@ export const BUYING_TERMS_VERSIONS: readonly {
     effectiveAt: '2026-12-24T00:00:00.000Z',
     textHash:
       '1eb8608fefb0362b1800d4a38be8e76aefe37e91f3f4dc059f851bc4fd4efb8b',
-  },
-  {
-    version: '1.3',
-    effectiveAt: '2026-12-26T00:00:00.000Z',
-    textHash:
-      'a38660eb67da421a2fb2fb883045743bd9129fc619e9df4c22fc08e85d1548a2',
-  },
-  {
-    version: '1.4',
-    effectiveAt: '2026-12-27T00:00:00.000Z',
-    textHash:
-      '2a0bad8582d0ee21a7b8a8fb4ca74331fa080306edb02e50c00c8df6ca2bbbfd',
   },
 ];
 
