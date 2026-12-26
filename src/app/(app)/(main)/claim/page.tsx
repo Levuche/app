@@ -9,12 +9,14 @@ import { requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
 import { finishPaidClaims } from '@/lib/claims';
+import { GUEST_WORDS, isGuest, newestOwnPage } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
 import { CLAIM_HOLD_MINUTES, showcaseName } from '@/lib/showcase';
 import { claimableShowcase, heldByOther } from '@/lib/showcase-store';
 import { pagesPriceFrom, sitePrice, sitePriceFrom } from '@/lib/site-price';
-import { database } from '@/lib/sites';
+import { database, listSites } from '@/lib/sites';
 import { claimShowcase } from './actions';
+import { ClaimEmail } from './claim-email';
 
 export const metadata: Metadata = { title: 'Claim your page' };
 
@@ -25,6 +27,7 @@ const DONE: Record<string, string> = {
     'You didn’t finish paying, so nothing was charged. The page is still waiting for you.',
   ended:
     'That preview link doesn’t work any more, so there’s nothing to claim from it. Ask whoever sent it for a new one.',
+  'email-first': GUEST_WORDS.claim,
   'too-many': 'You’ve made as many pages as your account allows.',
   busy: 'Your last page is still being made. Try again in a moment.',
   held: `Someone else is paying for this page right now. If they don’t finish, it opens up again within ${CLAIM_HOLD_MINUTES} minutes.`,
@@ -42,7 +45,7 @@ const card =
  * paid for finishes here (or on Your pages) and opens their page.
  * Signed out, the sign-in screen names the page (unauthorized.tsx), and
  * once they're in, Your pages sends them back here however they arrive.
- * Not now forgets the claim.
+ * A guest gives an email first (#1276). Not now forgets the claim.
  */
 export default async function ClaimPage({ searchParams }: Props) {
   const user = await requireUser();
@@ -67,6 +70,8 @@ export default async function ClaimPage({ searchParams }: Props) {
         found.draft.pages.length > 1 ? pagesPriceFrom : sitePriceFrom
       )
     : null;
+  const guest = found !== null && !heldUntil && isGuest(user);
+  const guestPage = guest ? newestOwnPage(await listSites()) : null;
   const message =
     done === 'not-bought' ? whyNoCheckout(why) : done ? DONE[done] : null;
 
@@ -112,8 +117,9 @@ export default async function ClaimPage({ searchParams }: Props) {
               back then and press Pay and claim.
             </p>
           ) : null}
+          {guest ? <ClaimEmail workspaceId={guestPage} /> : null}
           <div className="flex flex-wrap items-center gap-3">
-            {heldUntil ? null : (
+            {heldUntil || guest ? null : (
               <form action={claimShowcase}>
                 <PressOnce
                   busy="Opening checkout…"
