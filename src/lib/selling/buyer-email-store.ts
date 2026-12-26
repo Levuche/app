@@ -211,7 +211,7 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
   };
 }
 
-/** Every email with a stop link: news, and the reminders (0102). */
+/** Every email with a stop link: news, and the reminders (0104). */
 const SENT_WITH_CODE = `(SELECT r.id, r.site_id, r.email_key, r.yes_at,
      e.seller_name FROM buyer_email_recipients r
      JOIN buyer_emails e ON e.id = r.email_id WHERE r.id = ?1

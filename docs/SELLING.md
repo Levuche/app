@@ -146,7 +146,7 @@ from before the box never get one. The screen shows counts, never names.
 
 **Sign-ups.** Anyone can type any address into a newsletter section, so a
 sign-up counts only once that address confirmed it
-(`src/lib/selling/news-signups.ts`, `news_signups`, migration 0102). Where the
+(`src/lib/selling/news-signups.ts`, `news_signups`, migration 0104). Where the
 creator can write to people at all (`BUYER_EMAILS` on, selling open, a postal
 address on the live page), the sites Worker emails each new sign-up a link to
 `/confirm-news/<code>` in the app, and the section's thanks say to look for it.
@@ -219,7 +219,7 @@ order was paid, the buyer paid this seller for anything since or ever had this
 product, the page isn't live or no longer sells it there, they stopped the
 page's emails since, or the page reminded that address in the last 30 days. A
 payment page still open is looked at again; after three more days it's
-dropped. `checkout_reminders` (0102) has a hash of the address, never the
+dropped. `checkout_reminders` (0104) has a hash of the address, never the
 address. The email has the same stop link, and counts toward
 `BUYER_EMAILS_PER_DAY`. Buildbase's own `checkout.abandoned` stays off: its
 link makes the old checkout again and skips our buy page.
