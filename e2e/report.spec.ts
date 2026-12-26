@@ -227,6 +227,31 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
   await expect(page.locator('[data-status]')).toHaveText('Live');
 });
 
+test('the team sends a test alert', async ({ page }) => {
+  // Nobody else sees the button or its answer.
+  await signInAs(page, newCreator());
+  expect((await page.goto('/staff?done=alert-sent'))?.status()).toBe(404);
+
+  await signInAs(page, STAFF);
+  await page.goto('/staff');
+  await expect(
+    page.getByText(
+      'It writes one made-up error, so an alert email should come.'
+    )
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Send a test alert' }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Test alert sent. The email can take a few minutes.'
+  );
+  await expect(page).toHaveURL(/\/staff\?done=alert-sent$/);
+  await expectNoA11yViolations(page);
+
+  await page.goto('/staff?done=alert-failed');
+  await expect(page.getByRole('status').first()).toHaveText(
+    'That didn’t send. Try again.'
+  );
+});
+
 test('the team gets one email per reported site a day, and staff see the count', async ({
   page,
   request,

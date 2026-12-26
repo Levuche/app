@@ -468,6 +468,14 @@ the staff pause to pause a page's seller in Buildbase too, the API role of
 without them the pause still works on levuche.page and `/staff` says the
 seller was not paused.
 
+`WIND_DOWN` (a plain variable on the app) keeps a page that sold from being
+deleted: Settings and an agent's `delete_site` say why instead, and any other
+page that can sell has its open checkouts ended by Buildbase first. Set it to
+`on` together with Buildbase's setting of that name for the same
+environment, dev first, once `sites.seller_ref` and `sites.first_order_at`
+are filled for the pages that sold before. Off unless set; then a page is
+deleted as before.
+
 `OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
 affiliate programs: set it to `on` on both Workers, dev first. On the sites
 Worker, a `?ref=` code on a creator's page then rides to the buy page and
@@ -905,6 +913,28 @@ responses are recorded. Two parts make an alert (#163):
 
 The dev Workers have Issues on too, from the same files, but no alert, so
 testing on dev doesn't send mail.
+
+**Try the alerts** with **Send a test alert** on `/staff` (Levuche's team
+only, `src/lib/test-alert.ts`), after a release that touched them and now
+and then. It writes one error that begins with `TestAlert:`, always the
+same one, on the app's Worker. On production one email comes within some
+minutes. Press it again two hours later: a second one has to come, although
+the first issue is still open, because a real failure can come back too. On
+dev there is no mail: look for `TestAlert:` in the Worker's logs.
+
+When no email comes:
+
+1. Look under **Observability** > **Issues** of `levuche-app` for
+   `TestAlert:`. Nothing there, or Issues reads off: the newest deploy went
+   out without the setting, so check the file and deploy again.
+2. The issue is there: open the alert "levuche-app errors", see that it's
+   on, that its address is right and that the email isn't in spam.
+3. The first email came and the second didn't: the alert only counts new
+   issues. Under Issues > **Automations** the issue also needs a trigger for
+   coming back after an hour of quiet.
+
+The button tries the app's alert only. For the sites and pictures Workers,
+check that Issues reads on and that their alerts are on.
 
 Log with `console.error` only what someone should look into, since each one
 can send mail. An AI agent told no (a wrong size, a page that isn't theirs)

@@ -107,6 +107,20 @@ export function handleBase(handle: string, config: SitesConfig) {
   return `https://${handle}.${config.SITES_DOMAIN || DEFAULT_DOMAIN}`;
 }
 
+/**
+ * Where a page's orders, its buyers' sign-in and "Your purchases" stand: its
+ * levuche.page address (or the dev host's), also when the page has a domain
+ * of its own. Any other page's own address is that one already.
+ */
+export const buyersBase = (site: Located, config: SitesConfig) =>
+  isOurHost(new URL(site.base), config)
+    ? site.base
+    : handleBase(site.handle, config);
+
+/** A path that stands there: the order page, sign-in and what's under them. */
+export const isBuyersPath = (path: string) =>
+  /^(order|access|account)(\/|$)/.test(path);
+
 /** Whether the host belongs to Levuche's own sites domain or dev host. */
 export function isOurHost(url: URL, config: SitesConfig) {
   const host = url.hostname.toLowerCase();

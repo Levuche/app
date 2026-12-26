@@ -1141,6 +1141,26 @@ test('one order by its id, for the org’s key only (#279)', async () => {
   );
 });
 
+test('open checkouts end before a page is deleted, unless it sold', async () => {
+  const { workspaceId, id } = await shop({ title: 'A pack', amount: 1200 });
+  const path = `/api/v1/public/workspaces/${workspaceId}/selling/stop-unsold`;
+  const operation = 'workspaces.selling.stopUnsold.create';
+  await checkout(id);
+  const ended = await call('POST', path, { headers: session });
+  fits(operation, ended, 200);
+  assert.deepEqual(ended.body, { sold: false, ended: 1 });
+  // Safe to ask again.
+  const again = await call('POST', path, { headers: session });
+  assert.deepEqual(again.body, { sold: false, ended: 0 });
+  const { order } = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(order._id, true);
+  fits(operation, await call('POST', path, { headers: session }), 409);
+  await call('POST', '/e2e/stop-unsold', {
+    body: { workspaceId, answer: 'busy' },
+  });
+  fits(operation, await call('POST', path, { headers: session }), 502);
+});
+
 test('recorded dev answers fit the contract and the stand-in matches them', () => {
   const dir = join(fileURLToPath(new URL('.', import.meta.url)), 'fixtures');
   const files = existsSync(dir)

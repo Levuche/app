@@ -27,6 +27,7 @@ import {
   TOO_OLD_MS,
   TRIES_MAX,
 } from './buyer-emails.ts';
+import { sellingDb, type SellingEnv } from './db.ts';
 import { readSale } from './sales.ts';
 import { readKillSwitch } from './switches.ts';
 
@@ -137,12 +138,12 @@ export function outcomeOf(answer: {
 }
 
 export async function runBuyerEmails(
-  db: D1Database,
+  env: SellingEnv,
   settings: BuyerEmailRun
 ): Promise<BuyerEmailResult> {
   const result: BuyerEmailResult = { sent: 0, skipped: 0, failed: 0 };
   try {
-    return await run(db, settings, result);
+    return await run(env, settings, result);
   } catch (error) {
     console.error(
       'buyer-emails-failed',
@@ -153,7 +154,7 @@ export async function runBuyerEmails(
 }
 
 async function run(
-  db: D1Database,
+  env: SellingEnv,
   {
     on,
     config,
@@ -165,29 +166,19 @@ async function run(
   result: BuyerEmailResult
 ): Promise<BuyerEmailResult> {
   if (!on) return { ...result, ended: 'off' };
+  const selling = sellingDb(env);
   const at = now.toISOString();
-  await endOld(db, now);
+  await endOld(selling, now);
   if (!config) return { ...result, ended: 'no-key' };
-  if (!(await readKillSwitch(db))) return { ...result, ended: 'kill-switch' };
+  if (!(await readKillSwitch(env.DB)))
+    return { ...result, ended: 'kill-switch' };
 
-  const { results: due } = await db
-    .prepare(
-      `SELECT e.id, e.site_id AS siteId, s.workspace_id AS workspaceId,
-       h.handle, s.legal, e.seller_name AS seller, e.subject, e.body
-       FROM buyer_emails e JOIN sites s ON s.id = e.site_id
-       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
-       WHERE e.status IN ('queued', 'sending') AND e.send_after <= ?1
-       AND s.status = 'live' AND s.selling_allowed = 1
-       AND json_extract(s.legal, '$.contact.address') IS NOT NULL
-       ORDER BY e.send_after LIMIT 20`
-    )
-    .bind(at)
-    .all<Due>();
+  const due = await dueEmails(env, at);
   if (!due.length) return result;
 
   const today =
     (
-      await db
+      await selling
         .prepare(
           `SELECT COUNT(*) AS n FROM buyer_email_recipients
            WHERE status = 'sent' AND at >= ?1`
@@ -204,7 +195,7 @@ async function run(
     if (!contact?.address) continue;
     const { address } = contact;
     // In no order, so one copy that always ends a run can't hold up the rest.
-    const { results: copies } = await db
+    const { results: copies } = await selling
       .prepare(
         `SELECT id, order_id AS orderId, yes_at AS yesAt, tries, at
          FROM buyer_email_recipients
@@ -215,14 +206,14 @@ async function run(
       .all<Copy>();
     for (const copy of copies) {
       room -= 1;
-      if (!(await claim(db, email.id, copy, at))) continue;
+      if (!(await claim(selling, email.id, copy, at))) continue;
       const outcome = await sendCopy(copy, {
         ...email,
         contact: { email: contact.email, address },
       });
       if (outcome.as === 'end') {
         // Nothing was sent, so the copy keeps its tries.
-        await db
+        await selling
           .prepare(
             `UPDATE buyer_email_recipients SET tries = ?2, at = ?3
              WHERE id = ?1 AND status = 'waiting'`
@@ -240,12 +231,12 @@ async function run(
             : null;
       if (!status) continue;
       result[status] += 1;
-      await db
+      await selling
         .prepare('UPDATE buyer_email_recipients SET status = ?2 WHERE id = ?1')
         .bind(copy.id, status)
         .run();
     }
-    await db
+    await selling
       .prepare(
         `UPDATE buyer_emails SET status = 'sent', finished_at = ?2
          WHERE id = ?1 AND status = 'sending' AND NOT EXISTS (
@@ -272,7 +263,7 @@ async function run(
     const buyer = await buyerOf(mail, copy.orderId, email.workspaceId, fetchFn);
     if (!('email' in buyer)) return buyer;
     const key = await emailKeyOf(email.siteId, buyer.email);
-    const stopped = await db
+    const stopped = await selling
       .prepare(
         `SELECT 1 AS yes FROM buyer_email_stops
          WHERE site_id = ?1 AND email_key = ?2 AND stopped_at >= ?3`
@@ -281,7 +272,7 @@ async function run(
       .first();
     if (stopped) return { as: 'skipped' };
     // Before the send: the stop link must work the moment it arrives.
-    await db
+    await selling
       .prepare('UPDATE buyer_email_recipients SET email_key = ?2 WHERE id = ?1')
       .bind(copy.id, key)
       .run();
@@ -305,12 +296,54 @@ async function run(
 }
 
 /**
+ * The oldest 20 emails that are due, of pages that may send now. The pages
+ * are asked apart from the emails (docs/DATABASE.md, "Two groups of
+ * tables"), and before the 20 are taken, so emails of a page that may not
+ * send never stand before another page's.
+ */
+async function dueEmails(env: SellingEnv, at: string): Promise<Due[]> {
+  const selling = sellingDb(env);
+  const DUE = `status IN ('queued', 'sending') AND send_after <= ?1`;
+  const { results: waiting } = await selling
+    .prepare(`SELECT DISTINCT site_id AS siteId FROM buyer_emails WHERE ${DUE}`)
+    .bind(at)
+    .all<{ siteId: string }>();
+  if (!waiting.length) return [];
+  const { results: pages } = await env.DB.prepare(
+    `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle, s.legal
+     FROM sites s JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+     WHERE s.id IN (SELECT value FROM json_each(?1))
+     AND s.status = 'live' AND s.selling_allowed = 1
+     AND json_extract(s.legal, '$.contact.address') IS NOT NULL`
+  )
+    .bind(JSON.stringify(waiting.map((one) => one.siteId)))
+    .all<Pick<Due, 'siteId' | 'workspaceId' | 'handle' | 'legal'>>();
+  if (!pages.length) return [];
+  const { results: emails } = await selling
+    .prepare(
+      `SELECT id, site_id AS siteId, seller_name AS seller, subject, body
+       FROM buyer_emails WHERE ${DUE}
+       AND site_id IN (SELECT value FROM json_each(?2))
+       ORDER BY send_after LIMIT 20`
+    )
+    .bind(at, JSON.stringify(pages.map((one) => one.siteId)))
+    .all<Pick<Due, 'id' | 'siteId' | 'seller' | 'subject' | 'body'>>();
+  const pageOf = new Map(pages.map((page) => [page.siteId, page]));
+  return emails.map((email) => ({ ...pageOf.get(email.siteId)!, ...email }));
+}
+
+/**
  * Takes a copy for this run: false when another run has it, or its email
  * was stopped a moment ago. The email counts as sending from its first.
  */
-async function claim(db: D1Database, emailId: string, copy: Copy, at: string) {
-  const [taken] = await db.batch([
-    db
+async function claim(
+  selling: D1Database,
+  emailId: string,
+  copy: Copy,
+  at: string
+) {
+  const [taken] = await selling.batch([
+    selling
       .prepare(
         `UPDATE buyer_email_recipients SET tries = tries + 1, at = ?3
          WHERE id = ?1 AND status = 'waiting' AND tries = ?2 AND EXISTS (
@@ -318,7 +351,7 @@ async function claim(db: D1Database, emailId: string, copy: Copy, at: string) {
            AND status IN ('queued', 'sending'))`
       )
       .bind(copy.id, copy.tries, at, emailId),
-    db
+    selling
       .prepare(
         `UPDATE buyer_emails SET status = 'sending'
          WHERE id = ?1 AND status = 'queued'`
@@ -329,17 +362,17 @@ async function claim(db: D1Database, emailId: string, copy: Copy, at: string) {
 }
 
 /** Ends emails too old to be news any more, whatever held them up. */
-async function endOld(db: D1Database, now: Date) {
+async function endOld(selling: D1Database, now: Date) {
   const before = new Date(now.getTime() - TOO_OLD_MS).toISOString();
-  await db.batch([
-    db
+  await selling.batch([
+    selling
       .prepare(
         `UPDATE buyer_email_recipients SET status = 'skipped'
          WHERE status = 'waiting' AND email_id IN (SELECT id FROM buyer_emails
            WHERE status IN ('queued', 'sending') AND created_at < ?1)`
       )
       .bind(before),
-    db
+    selling
       .prepare(
         `UPDATE buyer_emails SET status = 'stopped', finished_at = ?2
          WHERE status IN ('queued', 'sending') AND created_at < ?1`

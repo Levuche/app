@@ -40,6 +40,7 @@ import {
   type GuestPages,
 } from './guest-cleanup.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
+import type { SellingEnv } from './selling/db.ts';
 import {
   FAN_JOINED,
   type FanWaiting,
@@ -127,7 +128,7 @@ export interface WebhookInput {
   headers: Headers;
   /** The endpoint's signing secret (BUILDBASE_WEBHOOK_SECRET). */
   secret: string | undefined;
-  db: D1Database;
+  env: SellingEnv;
   /**
    * Buildbase's public add-on catalog, read only when an event names an
    * add-on by its slug alone. Null when it couldn't be read: the event is
@@ -542,7 +543,7 @@ export async function handleBuildbaseWebhook(
   // A sale, refund, dispute, delivery, payout or seller change (#351): its
   // own log and replay check, after the same signature and body checks.
   if (isSellingEvent(event.name)) {
-    const taken = await takeSellingEvent(input.db, parsed);
+    const taken = await takeSellingEvent(input.env, parsed);
     const paid = event.name === 'order.paid' ? readSellingEvent(parsed) : null;
     if (paid?.orderId && taken.status === 200 && input.onOrderPaid)
       try {
@@ -564,15 +565,16 @@ export async function handleBuildbaseWebhook(
     return answer(200, { received: true });
   }
 
-  const seen = await input.db
+  const { DB: db } = input.env;
+  const seen = await db
     .prepare('SELECT 1 AS seen FROM billing_events WHERE event_id = ?1')
     .bind(event.id)
     .first();
   if (seen) return answer(200, { received: true, duplicate: true });
 
-  const decision = await decide(event, input.db, input.catalog);
+  const decision = await decide(event, db, input.catalog);
   if (!decision) return answer(503, { error: 'catalog-unavailable' });
-  const fresh = await record(input.db, event, decision);
+  const fresh = await record(db, event, decision);
   // Ids and slugs only: the event's actor, workspace name and amounts stay
   // out of the logs.
   console.log(

@@ -14,6 +14,7 @@ import { serviceOrderStore } from '../../src/lib/selling/service-orders.ts';
 import { serviceFileKey } from '../../src/lib/selling/service-progress.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-service-order-'));
@@ -62,7 +63,7 @@ before(async () => {
     persist: { path: join(dir, 'v3') },
   });
   env = {
-    DB: proxy.env.DB,
+    DB: groupedD1(proxy.env.DB),
     BUILD_ID: 'test',
     SELLING: 'on',
     BUILDBASE_API_TOKEN: 'org1:secret',
@@ -129,6 +130,7 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM service_orders').run();
   await serviceOrderStore(env.DB).start({
     siteId,
+    sellerId: null,
     orderId: ORDER,
     blockId: 'b1',
     title: 'A made-up portrait',

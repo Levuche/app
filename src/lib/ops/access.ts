@@ -11,6 +11,7 @@ import { holds, meets, type Need, ownerMembership } from '../permissions.ts';
 import { ownedPacks } from '../owned-packs.ts';
 import type { OwnedPacks } from '../packs.ts';
 import { type Site, sitesByWorkspace, siteStore } from '../db.ts';
+import type { StopUnsold } from '../selling/sold.ts';
 
 /** Changing, publishing and managing a page: the one list is permissions.ts. */
 export { SITE_EDIT, SITE_MANAGE, SITE_PUBLISH } from '../permissions.ts';
@@ -42,6 +43,8 @@ export interface Actor {
   team?: Pick<ScopedActions, 'users' | 'invitations'>;
   /** Buildbase's add-on calls, to buy a page, where they're needed. */
   addOns?: ScopedActions['addOns'];
+  /** Ends a page's open checkouts before it is deleted (selling/sold.ts). */
+  stopUnsold?: (workspaceId: string) => Promise<StopUnsold>;
 }
 
 export type ActorSite = Site &

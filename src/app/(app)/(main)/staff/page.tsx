@@ -42,7 +42,14 @@ import {
 import { STAFF_SELLING_WORDS as SELLING } from '@/lib/selling-copy';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
-import { allowSelling, close, pause, setSelling, unpause } from './actions';
+import {
+  allowSelling,
+  close,
+  pause,
+  setSelling,
+  testAlert,
+  unpause,
+} from './actions';
 
 export const metadata: Metadata = { title: 'Reports and pauses' };
 
@@ -64,6 +71,8 @@ const DONE: Record<string, string> = {
   closed: 'Those reports are closed. The site stays up.',
   'no-reason': 'Choose a reason to pause the site.',
   ...SELLING.done,
+  'alert-sent': 'Test alert sent. The email can take a few minutes.',
+  'alert-failed': 'That didn’t send. Try again.',
   'not-changed':
     'Nothing changed: someone may have got there first. Reload to see.',
 };
@@ -546,6 +555,24 @@ export default async function StaffPage({ searchParams }: Props) {
             {pager('bpage', billingShown, 'billing events')}
           </>
         )}
+      </section>
+
+      <section aria-labelledby="test-alert" className="flex flex-col gap-4">
+        <h2 id="test-alert" className="text-app-heading m-0 font-semibold">
+          Test alert
+        </h2>
+        <form action={testAlert} className={card}>
+          <p className="m-0">
+            It writes one made-up error, so an alert email should come. The
+            email can take a few minutes.
+          </p>
+          <PressOnce
+            busy="Sending…"
+            className={buttonClasses('outline', 'self-start')}
+          >
+            Send a test alert
+          </PressOnce>
+        </form>
       </section>
 
       <section aria-labelledby="log" className="flex flex-col gap-4">

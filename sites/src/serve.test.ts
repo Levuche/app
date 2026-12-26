@@ -36,6 +36,7 @@ import {
   sitemapXml,
 } from './visitor.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-sites-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -46,7 +47,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  env = { DB: proxy.env.DB, BUILD_ID: 'test' };
+  env = { DB: groupedD1(proxy.env.DB), BUILD_ID: 'test' };
 });
 
 after(async () => {

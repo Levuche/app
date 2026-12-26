@@ -55,6 +55,7 @@ import {
   readOrderCall,
 } from '../../src/lib/selling/booking.ts';
 import { isZone } from '../../src/lib/selling/calls.ts';
+import { sellingDb } from '../../src/lib/selling/db.ts';
 import { TIP_TYPE } from '../../src/lib/selling/tips.ts';
 import {
   type CallView,
@@ -294,8 +295,8 @@ async function summaryOfOrder(
 }
 
 /** Whether the buyer ticked the EU box at /buy for this order. */
-async function consented(db: D1Database, siteId: string, orderId: string) {
-  const row = await db
+async function consented(selling: D1Database, siteId: string, orderId: string) {
+  const row = await selling
     .prepare(
       `SELECT 1 AS yes FROM buyer_consents
        WHERE site_id = ?1 AND order_id = ?2
@@ -455,7 +456,7 @@ export async function serveOrder({
       status: 404,
       order,
       link,
-      consent: await consented(env.DB, siteId, order.id),
+      consent: await consented(sellingDb(env), siteId, order.id),
       fileNote: 'no-invoice',
       service: await shownService(env, siteId, order, later),
     };
@@ -478,14 +479,14 @@ export async function serveOrder({
         status: location === 'used-up' ? 403 : 410,
         order,
         link,
-        consent: await consented(env.DB, siteId, order.id),
+        consent: await consented(sellingDb(env), siteId, order.id),
         fileNote: location,
       };
     return location ? { kind: 'go', location } : none();
   }
 
   const [consent, service, summary] = await Promise.all([
-    consented(env.DB, siteId, order.id),
+    consented(sellingDb(env), siteId, order.id),
     shownService(env, siteId, order, later),
     summaryOfOrder(env, order),
   ]);
@@ -505,7 +506,7 @@ export async function serveOrder({
 const PAY_FORM_BYTES = 2048;
 
 /** The order and token a Pay the rest press posts; null when it has none. */
-async function postedLink(request: Request): Promise<OrderLink | null> {
+export async function postedLink(request: Request): Promise<OrderLink | null> {
   const length = Number(request.headers.get('Content-Length') ?? 0);
   const type = request.headers.get('Content-Type') ?? '';
   if (

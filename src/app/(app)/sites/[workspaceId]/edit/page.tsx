@@ -36,7 +36,6 @@ import {
   SITE_PUBLISH,
   sitePolicies,
 } from '@/lib/sites';
-import { SELLING_MANAGE } from '@/lib/permissions';
 import { stylePresetStore } from '@/lib/style-preset-store';
 import { FreshEditor } from './fresh-editor';
 import { LogoField } from './logo-field';
@@ -76,8 +75,17 @@ export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { page: wanted, block, tab, made, start, setting } = await searchParams;
   const access = await getSite(workspaceId);
-  const { site, can, paid, pagesOwned, memberNames, packs, ownerName, guest } =
-    access;
+  const {
+    site,
+    can,
+    allows,
+    paid,
+    pagesOwned,
+    memberNames,
+    packs,
+    ownerName,
+    guest,
+  } = access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const pages = await store.pages(site.id);
@@ -238,7 +246,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             canPublish={can(SITE_PUBLISH)}
             ownerName={ownerName}
             selling={sellingVisible(site, process.env)}
-            canSell={can(SELLING_MANAGE)}
+            canSell={allows('sell')}
             packs={packsShown(packs, offers)}
             withoutSections={withoutKey(process.env)}
             addedByAgents={[...addedByAgents(agentChanges)]}

@@ -22,6 +22,7 @@ import { forgetBuyReads } from './buy.ts';
 import type { RateLimit } from './forms.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-claims-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -32,7 +33,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  env = { DB: proxy.env.DB, BUILD_ID: 'test' };
+  env = { DB: groupedD1(proxy.env.DB), BUILD_ID: 'test' };
   await killSwitch(true);
 });
 
@@ -313,6 +314,12 @@ test('a claim answers "Check your email", never the token, and sends no amount',
     const location = response.headers.get('Location') ?? '';
     assert.equal(location, `${at}?claimed=1`);
     assert.doesNotMatch(location, /tok-made-up|o1/);
+    // A free order is the site's first order too, though it goes by email.
+    const noted = await env.DB.prepare(
+      `SELECT first_order_at AS at FROM sites
+       WHERE id = (SELECT site_id FROM handles WHERE handle = 'claimmail')`
+    ).first<{ at: string | null }>();
+    assert.ok(noted?.at);
     const [started] = bb.checkouts();
     assert.ok(started);
     const sent = started.body as Record<string, unknown>;

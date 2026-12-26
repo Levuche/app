@@ -56,8 +56,18 @@ workspace. An order or payout is matched by its seller's subject
 (`type: 'workspace'`), then by the seller id in `sites.seller_ref`, then by
 an item a Put on sale press named (`sale_confirmations.item_id`).
 `seller.status_changed` carries only `sellerId`, so it matches only through
-`seller_ref`, which today is kept only when the team pauses a page in the
-pilot (`src/lib/selling/pause-seller.ts`).
+the sellers kept in `site_sellers`, former ones included: Start selling
+keeps a page's seller once Buildbase has one, and so does the team's pause.
+
+`order.paid` also notes the page's first order (`sites.first_order_at`),
+before the event's own row, so a failed write is sent again.
+
+A page with a first order can't be deleted where `WIND_DOWN` is on
+([DEPLOY.md](DEPLOY.md)): `src/lib/selling/sold.ts` answers for Settings, its
+server action and an agent's `delete_site` alike. `hasSold` reads the day.
+`deleteStop` is asked right before a delete: a page with a seller first has
+its open checkouts ended by Buildbase, no answer means nothing is deleted,
+and an order that came meanwhile is noted, so the page stays.
 
 ## Home notices
 
@@ -71,7 +81,7 @@ the words in `selling-copy.ts` (`CREATOR_SELLING_WORDS.homeNotices`):
 - **Stripe couldn't pay you out**: while the latest failed payout has no
   later paid one; it links to Selling > Payouts.
 
-`sellingNotices(db, workspaceId, siteId)` reads both, scoped to the
+`sellingNotices(env, workspaceId, siteId)` reads both, scoped to the
 workspace, so another workspace's id reads nothing.
 
 ## Sales counts

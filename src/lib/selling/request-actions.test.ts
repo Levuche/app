@@ -11,6 +11,7 @@ import '../../test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { migratedD1 } from '../../test/d1.ts';
+import { groupedD1 } from '../../test/selling-groups.ts';
 import { siteStore } from '../db.ts';
 import type { FileBucket } from '../files.ts';
 import { starterBlocks } from '../starter.ts';
@@ -124,7 +125,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  db = proxy.env.DB;
+  db = groupedD1(proxy.env.DB);
   const make = async (workspaceId: string, handle: string) => {
     const site = await siteStore(db, { workspaceId }).create(
       handle,
@@ -174,6 +175,7 @@ beforeEach(async () => {
   ]);
   await store().start({
     siteId,
+    sellerId: null,
     orderId: ORDER,
     blockId: 'b1',
     title: 'A made-up portrait',
@@ -213,7 +215,7 @@ async function act(
     allowed,
     siteId: site,
     orderId: ORDER,
-    db,
+    env: { DB: db },
     bucket: async () => bucket,
     work: {
       serverUrl: 'https://bb.test',
@@ -292,7 +294,7 @@ test('Start marks the line, keeps the note, and tells the creator what’s new',
 
   // A second press changes nothing, and nobody is told twice.
   assert.equal((await act({ action: 'start' })).status, 409);
-  await servicePaid(db, mail, ORDER, NOW);
+  await servicePaid({ DB: db }, mail, ORDER, NOW);
   assert.equal(emails.length, 2);
   assert.equal((await row()).paidAt, PAID_AT);
 });

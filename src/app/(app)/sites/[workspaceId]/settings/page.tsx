@@ -29,7 +29,7 @@ import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { WhenLiveNote } from '@/components/when-live';
 import { buttonClasses } from '@/lib/button';
-import { HOLD_DAYS, siteStore } from '@/lib/db';
+import { HOLD_DAYS, RESTORE_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
 import { GUEST_WORDS, savePageHref } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
@@ -38,6 +38,7 @@ import { domainState } from '@/lib/domains';
 import { domainOffer, domainsAreOpen } from '@/lib/site-domain';
 import { paidWords, priceWords } from '@/lib/billing';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
+import { hasSold } from '@/lib/selling/sold';
 import { sellingVisible } from '@/lib/selling/switches';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { badgeOutcome, badgeShown } from '@/lib/badge';
@@ -67,7 +68,7 @@ import { BIO_PLACES, bioAddress } from '@/lib/bio-links';
 import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
-import { DeleteSite } from '../delete-site';
+import { DeleteSite, SoldPage } from '../delete-site';
 import { BadgeSetting } from '../badge-setting';
 import { FooterSettings } from '../footer-settings';
 import { LeavePage } from '../leave-page';
@@ -795,11 +796,16 @@ export default async function SettingsPage({ params, searchParams }: Props) {
 
                 <Part id="delete" title="Delete this page">
                   <Allowed access={access} action="delete">
-                    <DeleteSite
-                      workspaceId={workspaceId}
-                      handle={site.handle}
-                      paid={paid}
-                    />
+                    {hasSold(site) ? (
+                      <SoldPage />
+                    ) : (
+                      <DeleteSite
+                        workspaceId={workspaceId}
+                        handle={site.handle}
+                        paid={paid}
+                        restoreDays={RESTORE_DAYS}
+                      />
+                    )}
                   </Allowed>
                 </Part>
               </SettingRow>

@@ -23,6 +23,7 @@ import {
 } from '@/lib/selling/switches';
 import { database } from '@/lib/sites';
 import { requireStaff } from '@/lib/staff-session';
+import { sendTestAlert } from '@/lib/test-alert';
 
 // The Levuche team's actions on a site (#33). Each one checks the signed-in
 // user is staff again, whatever the page showed, and is logged.
@@ -113,4 +114,10 @@ export async function allowSelling(form: FormData) {
   const allowed = form.get('allowed') === '1';
   const changed = await setSellingAllowed(db, id, allowed, user.id);
   done(changed ? (allowed ? 'allowed' : 'disallowed') : 'no-page');
+}
+
+/** Makes one harmless error, to see that the error alerts still arrive. */
+export async function testAlert() {
+  await requireStaff();
+  done(sendTestAlert() ? 'alert-sent' : 'alert-failed');
 }

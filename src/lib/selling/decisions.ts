@@ -222,6 +222,40 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   },
 ];
 
+/**
+ * The versions of levuche.com's "Buying from a creator"
+ * (`legal/buying-from-a-creator`), as its list has them (website
+ * content/legal-versions.json): the buy page links to it, and each order
+ * keeps the version in effect that day (order-origins.ts). Add a version
+ * here before its doc is published, with its own day and hash: an order's
+ * row never changes, so one sold under a version missing here names the
+ * wrong one for good.
+ */
+export const BUYING_TERMS_VERSIONS: readonly {
+  version: string;
+  effectiveAt: string;
+  textHash: string;
+}[] = [
+  {
+    version: '1.1',
+    effectiveAt: '2026-12-11T00:00:00.000Z',
+    textHash:
+      'b0bce64e4f8a5c797960d0fa456cb59ce48e5eddf016a23059ba81cd3ddfec3c',
+  },
+  {
+    version: '1.2',
+    effectiveAt: '2026-12-24T00:00:00.000Z',
+    textHash:
+      '1eb8608fefb0362b1800d4a38be8e76aefe37e91f3f4dc059f851bc4fd4efb8b',
+  },
+  {
+    version: '1.3',
+    effectiveAt: '2027-01-28T00:00:00.000Z',
+    textHash:
+      'a38660eb67da421a2fb2fb883045743bd9129fc619e9df4c22fc08e85d1548a2',
+  },
+];
+
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 const HASH = /^[0-9a-f]{64}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;

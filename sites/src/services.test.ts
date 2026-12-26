@@ -16,6 +16,8 @@ import {
 } from '../../src/lib/selling/services.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
+import { addSellerColumn } from '../../src/test/seller-column.ts';
+import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-services-'));
@@ -57,7 +59,7 @@ before(async () => {
     persist: { path: join(dir, 'v3') },
   });
   env = {
-    DB: proxy.env.DB,
+    DB: groupedD1(proxy.env.DB),
     BUILD_ID: 'test',
     SELLING: 'on',
     BUILDBASE_API_TOKEN: 'org1:secret',
@@ -627,6 +629,55 @@ test('a page only visited keeps nothing in the browser', async () => {
       `https://service-visit.levuche.page/buy/${blockId}`
     );
     assert.deepEqual(answer.headers.getSetCookie(), []);
+  } finally {
+    bb.restore();
+  }
+});
+
+// Last in this file: from here on the rows have a place for their seller.
+test('an order names the seller Buildbase answered, and the page keeps it', async () => {
+  const {
+    site: { id: siteId },
+    blockId,
+  } = await serviceSite('service-seller');
+  await addSellerColumn(env.DB);
+  const bb = standIn();
+  const working = globalThis.fetch;
+  let seller: unknown = { id: 'seller-made-up' };
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const answer = await working(input, init);
+    if (!String(input).endsWith('/checkout')) return answer;
+    const body = (await answer.json()) as { order: object };
+    return Response.json({ ...body, order: { ...body.order, seller } });
+  }) as typeof fetch;
+  try {
+    const at = `https://service-seller.levuche.page/buy/${blockId}`;
+    // Nobody knows who sells: the buyer isn't sent on to pay.
+    seller = null;
+    bb.now.orderId = '64b0000000000000000000e1';
+    assert.equal((await drawn(await press(at, FORM))).state, 'busy');
+    assert.deepEqual(await kept(siteId), { orders: [], answers: [] });
+
+    seller = { id: 'seller-made-up' };
+    bb.now.orderId = '64b0000000000000000000e2';
+    assert.equal((await press(at, FORM)).status, 303);
+    const { orders, answers } = await kept(siteId);
+    assert.deepEqual(
+      [...orders, ...answers].map((row) => row.seller_id),
+      ['seller-made-up', 'seller-made-up']
+    );
+    // So does their yes to the later charge.
+    const { results: yeses } = await env.DB.prepare(
+      'SELECT kind, seller_id FROM buyer_consents WHERE site_id = ?1'
+    )
+      .bind(siteId)
+      .all();
+    assert.equal(yeses.length, 1);
+    assert.equal(yeses[0].seller_id, 'seller-made-up');
+    const page = await siteStore(env.DB, {
+      workspaceId: 'ws-service-seller',
+    }).get(siteId);
+    assert.equal(page?.sellerRef, 'seller-made-up');
   } finally {
     bb.restore();
   }

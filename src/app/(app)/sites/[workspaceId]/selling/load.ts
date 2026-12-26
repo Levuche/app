@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { siteStore } from '@/lib/db';
@@ -12,6 +13,7 @@ import {
   loadStartSelling,
   type StartSelling,
 } from '@/lib/selling/start-selling';
+import { keepSellerRef } from '@/lib/selling/switches';
 import { type PageSection, sectionsByItem } from '@/lib/selling/product-rows';
 import { appUrl } from '@/lib/site';
 import { database, type SiteAccess, sitePolicies } from '@/lib/sites';
@@ -75,6 +77,20 @@ export async function startSellingFor({
       }),
     },
     onTermsChanged: tellStaff,
+    // Who sells here is kept once, after the answer: the page never waits.
+    onSeller: (sellerId) => {
+      if (!site.sellerRef)
+        after(() =>
+          keepSellerRef(db, site.id, sellerId).catch((error: unknown) =>
+            console.error(
+              JSON.stringify({
+                message: 'Could not keep the seller of a page',
+                error: error instanceof Error ? error.message : 'unknown',
+              })
+            )
+          )
+        );
+    },
   });
 }
 

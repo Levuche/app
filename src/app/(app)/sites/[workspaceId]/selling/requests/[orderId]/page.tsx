@@ -13,7 +13,8 @@ import { isHeld } from '@/lib/selling/service-progress';
 import { readWork } from '@/lib/selling/service-work';
 import { requestTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
-import { database, getSite } from '@/lib/sites';
+import { sellingDb } from '@/lib/selling/db';
+import { databases, getSite } from '@/lib/sites';
 import { SellingFrame, sellingScreen } from '../../screen';
 import { RequestWork } from './request-work';
 
@@ -39,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SellingRequest({ params }: Props) {
   const { workspaceId, orderId } = await params;
   const { access } = await sellingScreen(workspaceId, { needsSale: false });
-  const store = serviceOrderStore(await database());
+  const store = serviceOrderStore(sellingDb(await databases()));
   const order = await store.read(access.site.id, orderId);
   const read = order
     ? await readWork(

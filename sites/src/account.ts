@@ -206,6 +206,7 @@ export async function serveAccount({
   env,
   siteId,
   base,
+  pages,
   path,
   name,
   app,
@@ -215,7 +216,10 @@ export async function serveAccount({
   url: URL;
   env: AccountEnv;
   siteId: string;
+  /** Where the page's buyers sign in: its levuche.page address. */
   base: string;
+  /** Where its pages are: its own domain when it has one, else `base`. */
+  pages: string;
   /** The path below the page's address. */
   path: string;
   /** The page's name, for the email. */
@@ -303,7 +307,7 @@ export async function serveAccount({
         shares:
           shares?.map((one) => ({
             ...one,
-            link: fanLinkTo(`${base}/`, one.code),
+            link: fanLinkTo(`${pages}/`, one.code),
             paidHref: `${app}${joinProgramPath(one.programId)}`,
           })) ?? null,
         accountPath,

@@ -3,8 +3,44 @@
 // table by table, and whether it looks like a whole database. Plain TS with
 // no imports, so the script and `npm test` both read it.
 
-/** The tables a backup must hold, or it isn't a whole database. */
-export const REQUIRED_TABLES = ['sites', 'pages', 'blocks'] as const;
+/**
+ * The tables a backup must hold, or it isn't a whole database: the pages,
+ * and what people agreed to and bought.
+ */
+export const NEEDED_TABLES = [
+  'sites',
+  'pages',
+  'blocks',
+  'versions',
+  'consents',
+  'sale_confirmations',
+  'buyer_consents',
+  'service_orders',
+  'selling_events',
+] as const;
+
+/**
+ * Made by a migration still to come. The nightly job runs from dev for both
+ * databases and production gets each migration later, so
+ * scripts/backup-database.mjs asks for these by target: none yet.
+ */
+export const NEEDED_AFTER_0097 = [
+  'order_origins',
+  'seller_email_stops',
+] as const;
+
+/** Tables a migration dropped on purpose: never compared with last night. */
+export const GONE_TABLES: readonly string[] = [];
+
+/** The sizes at which somebody should look (docs/DATABASE.md, Size). */
+const SIZE_LINES = [
+  { bytes: 3e9, name: '3 GB' },
+  { bytes: 2e9, name: '2 GB' },
+];
+
+/** The highest line a database has passed, or null. */
+export const sizeLinePassed = (bytes: number): string | null =>
+  SIZE_LINES.find((line) => bytes >= line.bytes)?.name ?? null;
 
 export interface BackupSummary {
   bytes: number;
@@ -40,16 +76,27 @@ export function summarizeExport(sql: string): BackupSummary {
  */
 export function backupProblems(
   now: BackupSummary,
-  previous?: BackupSummary | null
+  previous: BackupSummary | null,
+  {
+    needs,
+    notEmpty,
+    gone = GONE_TABLES,
+  }: {
+    needs: readonly string[];
+    notEmpty: readonly string[];
+    gone?: readonly string[];
+  }
 ): string[] {
   const problems: string[] = [];
   if (!now.bytes) problems.push('The export is empty.');
-  for (const table of REQUIRED_TABLES)
+  for (const table of needs)
     if (!now.tables.includes(table))
       problems.push(`The export has no ${table} table.`);
-  if (!now.rows.sites) problems.push('The export has no sites in it.');
+  for (const table of notEmpty)
+    if (!now.rows[table]) problems.push(`The ${table} table is empty.`);
   if (previous)
     for (const [table, before] of Object.entries(previous.rows)) {
+      if (gone.includes(table)) continue;
       const after = now.rows[table] ?? 0;
       if (before >= 10 && after < before / 2)
         problems.push(

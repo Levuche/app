@@ -2960,6 +2960,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   `keepPageInStep` keeps `owner_programs`, which the page's footer link and
   `/affiliates` go by; when it fails the screen says so and offers Try
   again. Fans are the shared table (`fans-table.tsx`), those waiting first,
+  with whether they added PayPal, never the address (`payPalAdded` reads
+  both shapes of Buildbase's answer),
   and their count shows in Selling's menu (`SubMenuItem.count`). A waiting
   fan also emails the owner and admins (`fan-waiting.ts`). "Approve" is a
   banned word here: say yes. e2e: `affiliates.spec.ts` with

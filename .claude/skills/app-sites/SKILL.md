@@ -399,6 +399,10 @@ held by `form-action`.
   picked package on the server too, and its yes is a `card-on-file` row in
   `buyer_consents`. Never start a checkout that saves a card without it,
   and raise `CARD_WORDING_VERSION` when its words change.
+- Every order started on `/buy` gets an `order_origins` row in `keep()`
+  (`docs/SITES.md` "Where an order came from"). A new way out of the press
+  that has an order calls `keep()` first, and nothing in it but a service's
+  answers and card yes may stop the buyer.
 - Every open reads: `sellingOpen` (`SELLING=on`, `ops_flags.selling`,
   `sites.selling_allowed`), then Buildbase's item (`items.get` with a
   session from `token.exchange` of the org key, kept until a minute before
@@ -462,10 +466,10 @@ held by `form-action`.
   all off at once. ui#190 shipped in ui `v0.19.0`, the tag the app
   installs. render.tsx must not import from `selling/`, since
   selling-copy.test.ts reads its source for selling words),
-  `successUrl` `<base>/order` (#191) and `cancelUrl` back to `/buy`.
+  `successUrl` `/order` at `buyersBase` (#191) and `cancelUrl` back to `/buy`.
   `checkoutRefusal` maps its codes to the buyer's state (never naming
   Stripe or a reason); a free claim with no url goes to
-  `<base>/order?order=&token=`; a url whose host isn't in `CHECKOUT_HOSTS`
+  `/order?order=&token=` at `buyersBase`; a url whose host isn't in `CHECKOUT_HOSTS`
   (`allowedCheckout`, https, or http on localhost) is never followed.
 - A Free download's claim (#365, docs/SITES.md "Free claims"): the same
   `/buy/<id>` when the pinned press is free (`isClaim`; a free press is
@@ -580,6 +584,8 @@ held by `form-action`.
   Buildbase allows a guest only once the part is `failed`
   (`order.parts.payNow`). The order page is `no-referrer`, so its form says
   `Origin: null`: `Sec-Fetch-Site` and the token guard it.
+- `fillSellerIds` (`fill-seller-ids.ts`, in `nightly`) gives rows of a sale
+  the seller they lack, never throws (docs/DATABASE.md, Two groups).
 - `runServiceNight` (`service-night.ts`, in `nightly`): emails not sent yet,
   payments nothing noticed, unpaid checkouts and old answers. It reads each
   order again with its token before telling anyone. docs/SELLING.md.
@@ -589,6 +595,14 @@ held by `form-action`.
   keys take no `-`, so `readService` turns it into `_`.
 
 ## The order page (#191)
+
+A buyer's pages (`/order…`, `/access…`, `/account…`) always stand at
+`buyersBase(site, env)` (`locate.ts`), the page's levuche.page address, also
+when the page has its own domain (docs/SITES.md "Own domains"). Build every
+link, checkout return and email to them from it, never from `site.base` or
+the address asked; a new path for buyers joins `isBuyersPath`. `pages` in
+`render.order` and `render.account` is where the creator's own pages are.
+Tests: `sites/src/buyer-addresses.test.ts`.
 
 `<base>/order?order=&token=` is where Buildbase sends a buyer after paying
 (it adds both to `successUrl`) and where its receipt links. `serveOrder`
@@ -1324,7 +1338,10 @@ things watch for that:
 - `locate` lowercases the path, so `/go/Spring` reaches `spring`. Short
   link names are lowercase for that reason, and `go` is in
   `RESERVED_POLICY_SLUGS`. Policy addresses have no slash, so they never
-  meet a `go/<name>` path.
+  meet a `go/<name>` path. A name added there later stops new pages and
+  policies only: a page's own address isn't checked again, and a policy
+  keeps every address it has had (`ownSlugs`, passed to
+  `checkPolicyFields`).
 - The sites Worker can't ask Buildbase about payment; it trusts `live`,
   which only a paid publish sets. A refund or dispute reaches it as
   `offline`, set by the app's billing webhook (#282, docs/SITES.md

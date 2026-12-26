@@ -12,7 +12,7 @@ import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
 import { purgeDeletedSites } from '../delete-site.ts';
 import { modeOf, type SaleCard } from './current.ts';
-import { AgentRefused, recordBuyerConsent } from './records.ts';
+import { AgentRefused, buyerConsents, recordBuyerConsent } from './records.ts';
 import {
   readKillSwitch,
   sellingOpen,
@@ -25,6 +25,7 @@ import {
 import { madeUpService } from '../../test/selling-gates.ts';
 import { serviceText } from './services.ts';
 import { migratedD1 } from '../../test/d1.ts';
+import { groupedD1 } from '../../test/selling-groups.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-selling-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -52,7 +53,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  db = proxy.env.DB;
+  db = groupedD1(proxy.env.DB);
   const mine = await siteStore(db, { workspaceId: MINE }).create('seller');
   const others = await siteStore(db, { workspaceId: OTHERS }).create('other');
   assert.ok(mine && others);
@@ -298,7 +299,6 @@ test('siteStore offers no way to change or remove a record', () => {
   const methods = Object.keys(siteStore(db, { workspaceId: MINE }).selling);
   assert.deepEqual(methods.sort(), [
     'acceptance',
-    'buyerConsents',
     'consents',
     'latestConfirmation',
     'pinnedSales',
@@ -309,14 +309,19 @@ test('siteStore offers no way to change or remove a record', () => {
 });
 
 test('the database refuses any UPDATE or DELETE of a record', async () => {
-  await recordBuyerConsent(db, {
-    orderId: '64b0000000000000000000aa',
-    siteId,
-    blockId: 'block-1',
-    itemId: card.itemId,
-    kind: 'digital-content-waiver',
-    wordingVersion: '1',
-  });
+  await recordBuyerConsent(
+    { DB: db },
+    {
+      orderId: '64b0000000000000000000aa',
+      siteId,
+      sellerId: null,
+      blockId: 'block-1',
+      itemId: card.itemId,
+      kind: 'digital-content-waiver',
+      wordingVersion: '1',
+      text: 'Yes, please.',
+    }
+  );
   for (const table of ['consents', 'sale_confirmations', 'buyer_consents']) {
     await assert.rejects(
       db.prepare(`UPDATE ${table} SET site_id = site_id`).run(),
@@ -343,7 +348,7 @@ test('another workspace can neither write nor read this page’s records', async
   );
   assert.deepEqual(await others.selling.consents(siteId), []);
   assert.deepEqual(await others.selling.saleConfirmations(siteId), []);
-  assert.deepEqual(await others.selling.buyerConsents(siteId), []);
+  assert.deepEqual(await buyerConsents({ DB: db }, OTHERS, siteId), []);
   assert.equal(
     await others.selling.recordSaleConfirmation(person, siteId, {
       blockId: 'block-1',
@@ -360,16 +365,16 @@ test('a buyer consent keeps no buyer details, once per order', async () => {
   const given = {
     orderId: '64b0000000000000000000bb',
     siteId,
+    sellerId: null,
     blockId: 'block-1',
     itemId: card.itemId,
     kind: 'digital-content-waiver' as const,
     wordingVersion: '1',
+    text: 'Yes, please.',
   };
-  assert.equal(await recordBuyerConsent(db, given), true);
-  assert.equal(await recordBuyerConsent(db, given), false);
-  const rows = await siteStore(db, { workspaceId: MINE }).selling.buyerConsents(
-    siteId
-  );
+  assert.equal(await recordBuyerConsent({ DB: db }, given), true);
+  assert.equal(await recordBuyerConsent({ DB: db }, given), false);
+  const rows = await buyerConsents({ DB: db }, MINE, siteId);
   assert.ok(rows.some((row) => row.orderId === given.orderId));
   const columns = (
     await db
@@ -431,7 +436,7 @@ test('purging a deleted page keeps its records', async () => {
   assert.ok(await store.deleteSite(siteId));
   const later = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000);
   const bucket = { delete: async () => {} };
-  await purgeDeletedSites(db, bucket as never, later);
+  await purgeDeletedSites({ DB: db }, bucket as never, later);
   const left = await db
     .prepare('SELECT count(*) AS n FROM consents WHERE site_id = ?1')
     .bind(siteId)

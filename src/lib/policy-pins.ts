@@ -24,6 +24,11 @@ export interface ShownPolicy {
   publishedAt: string | null;
 }
 
+/** One a published version pins, with that policy version's own id. */
+export interface PinnedPolicy extends ShownPolicy {
+  versionId: string;
+}
+
 const SHOWN = `p.id AS policyId, coalesce(p.topic, p.kind) AS kind, pv.title, pv.description, pv.slug,
   pv.body, pv.number, pv.published_at AS publishedAt`;
 
@@ -32,10 +37,10 @@ export async function pinnedPolicies(
   db: D1Database,
   siteId: string,
   version: number
-): Promise<ShownPolicy[]> {
+): Promise<PinnedPolicy[]> {
   const { results } = await db
     .prepare(
-      `SELECT ${SHOWN}
+      `SELECT ${SHOWN}, pv.id AS versionId
        FROM version_policies vp
        JOIN policies p ON p.id = vp.policy_id
        JOIN policy_versions pv ON pv.id = vp.policy_version_id
@@ -43,7 +48,7 @@ export async function pinnedPolicies(
        ORDER BY p.position, p.created_at`
     )
     .bind(siteId, version)
-    .all<ShownPolicy>();
+    .all<PinnedPolicy>();
   return results;
 }
 

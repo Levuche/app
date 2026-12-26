@@ -50,7 +50,9 @@ import {
   type Located,
   type SitesConfig,
   atOwnDomain,
+  buyersBase,
   handleBase,
+  isBuyersPath,
   isOurHost,
 } from './locate.ts';
 import {
@@ -221,6 +223,8 @@ export type Missing =
   | 'no-page'
   /** A preview link that ended (sites/src/preview.ts). */
   | 'preview-ended'
+  /** A buyer's press at an address their order doesn't stand on: open it. */
+  | 'press-again'
   /** Something broke while answering. */
   | 'error';
 
@@ -398,6 +402,8 @@ export interface Renderer {
     /** The page's name, as its buyers know it. */
     name: string;
     view: AccessView | AccountView;
+    /** Where the page's own pages are: its own domain when it has one. */
+    pages: string;
     /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
     madeWith?: boolean;
   }): string | Promise<string>;
@@ -426,6 +432,8 @@ export interface Renderer {
     callNote?: CallNote;
     /** Where this buyer's account is on the page (#381), if it has one. */
     accountHref?: string;
+    /** Where the page's own pages are, as for `account`; null with no site. */
+    pages: string | null;
     /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
     madeWith?: boolean;
   }): string | Promise<string>;
@@ -543,6 +551,35 @@ const shownAtDomain = (url: URL, own: OwnDomain | null): Located | null =>
   own?.handle && domainReady(own) && domainPaid(own)
     ? atOwnDomain(url, own.handle)
     : null;
+
+/** Where a page's own pages are: its own domain when it has one. */
+const pagesBase = (
+  state: Extract<SiteState, { kind: 'site' }>,
+  site: Located
+) => (state.domain ? `https://${state.domain}` : site.base);
+
+/** Whether the creator has a page or policy of their own at this path. */
+const isCreators = (
+  snapshot: SiteSnapshot | null,
+  policies: ShownPolicy[],
+  path: string
+) =>
+  (snapshot?.pages.some((one) => one.path === path) ?? false) ||
+  policies.some((one) => one.slug === path);
+
+/** The same for the live page: it wins over the buyer's account (#381). */
+async function hasOwnPage(
+  env: SitesEnv,
+  state: Extract<SiteState, { kind: 'site' }>,
+  path: string
+): Promise<boolean> {
+  if (state.liveVersion === null) return false;
+  const [snapshot, policies] = await Promise.all([
+    versionSnapshot(env.DB, state.siteId, state.liveVersion),
+    pinnedPolicies(env.DB, state.siteId, state.liveVersion),
+  ]);
+  return isCreators(snapshot, policies, path);
+}
 
 /** A handle's site and its state, in one read. */
 export async function findSite(
@@ -711,6 +748,17 @@ export async function versionSnapshot(
   return row ? (JSON.parse(row.snapshot) as SiteSnapshot) : null;
 }
 
+/** The order page and what's under it (#191), below a page's address. */
+const ORDER_PATHS: ReadonlySet<string> = new Set([
+  'order',
+  'order/file',
+  'order/invoice',
+  'order/work',
+  'order/pay',
+  'order/move',
+  'order/cancel',
+]);
+
 const MISSING_STATUS: Record<Missing, number> = {
   free: 404,
   none: 404,
@@ -720,6 +768,7 @@ const MISSING_STATUS: Record<Missing, number> = {
   removed: 410,
   'no-page': 404,
   'preview-ended': 410,
+  'press-again': 403,
   error: 500,
 };
 
@@ -785,11 +834,16 @@ export async function failed(
   const head = request.method === 'HEAD';
   try {
     const url = new URL(request.url);
+    const site = nowhere(url);
     const html = await render.missing({
       why: 'error',
-      site: nowhere(url),
+      site,
       inApp: inAppBrowser(request.headers.get('User-Agent')),
-      url: url.href,
+      // Buyers' pages don't stand at a creator's own domain: its home does.
+      url:
+        isOurHost(url, env) || !isBuyersPath(atOwnDomain(url, '').path)
+          ? url.href
+          : `${site.base}/`,
       app: appUrl(env),
       website: websiteUrl(env),
       price: null,
@@ -822,6 +876,7 @@ async function orderAnswer(
     app,
     website,
     site,
+    pages,
     siteId,
     liveVersion,
     showBadge,
@@ -834,6 +889,8 @@ async function orderAnswer(
     app: string;
     website: string;
     site: Located | null;
+    /** Where its own pages are; null with no site. */
+    pages: string | null;
     siteId: string | null;
     liveVersion: number | null;
     /** The page shows its badge, and so "Made with Levuche" (#659). */
@@ -926,6 +983,7 @@ async function orderAnswer(
     callNote: outcome.callNote,
     accountHref:
       site && buyerAccountsOn(env) ? `${site.base}/${ACCOUNT_PATH}` : undefined,
+    pages,
     madeWith: showBadge,
   });
   const shown = init(
@@ -975,6 +1033,7 @@ async function accountAnswer(
   }
 ): Promise<Response | null> {
   const { siteId, liveVersion } = state;
+  const pages = pagesBase(state, site);
   // The page's look, from its live version: a paused page has one too.
   const [snapshot, policies] =
     liveVersion !== null
@@ -983,11 +1042,7 @@ async function accountAnswer(
           pinnedPolicies(env.DB, siteId, liveVersion),
         ])
       : [null, []];
-  if (
-    snapshot?.pages.some((one) => one.path === site.path) ||
-    policies.some((one) => one.slug === site.path)
-  )
-    return null;
+  if (isCreators(snapshot, policies, site.path)) return null;
   const name = siteName(snapshot?.pages ?? [], site.handle);
   const outcome = await serveAccount({
     request,
@@ -995,6 +1050,7 @@ async function accountAnswer(
     env,
     siteId,
     base: site.base,
+    pages,
     path: site.path,
     name,
     app,
@@ -1040,6 +1096,7 @@ async function accountAnswer(
     look: snapshot ? await pageLook(snapshot, site) : undefined,
     name,
     view: outcome.view,
+    pages,
     madeWith: state.showBadge,
   });
   return new Response(head ? null : html, {
@@ -1213,6 +1270,7 @@ export async function serve(
       app,
       website,
       site: null,
+      pages: null,
       siteId: null,
       liveVersion: null,
       showBadge: true,
@@ -1277,6 +1335,53 @@ export async function serve(
     );
   };
 
+  // A buyer's order, sign-in or purchases asked for at a creator's own
+  // domain: on to the same path at the page's levuche.page address, where
+  // they stand. A browser holds a form's redirect to the page's own address,
+  // so a press gets a page with a link there instead.
+  const toBuyersAddress = async (handle: string, path: string) => {
+    const base = handleBase(handle, env);
+    const never = {
+      ...NO_CACHE,
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Referrer-Policy': 'no-referrer',
+    };
+    // A file is only handed out from the order page itself, so a press there
+    // goes to that page, with the same link.
+    const to = /^order\/(file|invoice|work)$/.test(path)
+      ? `${base}/order${url.search}`
+      : lapsedTarget(base, url);
+    if (request.method !== 'POST')
+      return new Response(null, {
+        status: 302,
+        headers: headers(env, 'text/plain', {
+          ...never,
+          Location: to,
+        }),
+      });
+    let open = lapsedTarget(base, url);
+    if (path === 'order/pay') {
+      // The one press whose link is in the form, not the address.
+      const { postedLink } = await import('./order.ts');
+      const link = await postedLink(request);
+      open = `${base}/order${link ? `?${new URLSearchParams({ order: link.orderId, token: link.token })}` : ''}`;
+    }
+    return answer(
+      await render.missing({
+        why: 'press-again',
+        // Without the query or a link's own path: they stay out of the head.
+        site: { handle, base, path: path.split('/')[0] },
+        inApp,
+        url: open,
+        app,
+        website,
+        price: null,
+      }),
+      MISSING_STATUS['press-again'],
+      headers(env, 'text/html; charset=utf-8', never)
+    );
+  };
+
   let site = locate(url, env);
   // An own domain, ready and paid, shows the page with the domain as its
   // address; set up but unpaid (the year ended or was refunded), it sends
@@ -1288,6 +1393,8 @@ export async function serve(
   if (lost) return lastCopy(atOwnDomain(url, ''), lost.error);
   if (own?.handle) {
     site = shownAtDomain(url, own);
+    const { path } = atOwnDomain(url, own.handle);
+    if (!site && isBuyersPath(path)) return toBuyersAddress(own.handle, path);
     if (!site)
       return new Response(null, {
         status: 302,
@@ -1350,10 +1457,27 @@ export async function serve(
         'Cache-Control': 'public, max-age=3600',
       }),
     });
+  // Orders, sign-in and "Your purchases" stand on the levuche.page address,
+  // also when the page has its own domain. A creator's own page at one of
+  // those addresses stands with their other pages.
+  const forBuyers =
+    state.kind === 'site' &&
+    (ownDomain || state.domain !== null) &&
+    isBuyersPath(site.path) &&
+    (ORDER_PATHS.has(site.path) || !(await hasOwnPage(env, state, site.path)));
+  if (forBuyers && ownDomain) return toBuyersAddress(site.handle, site.path);
   // A page with its own domain ready and paid: its levuche.page address
   // sends visitors there, same path and query. Kept an hour, as the year
-  // can end, and then this address shows the page again.
-  if (state.kind === 'site' && state.domain && !ownDomain && !post) {
+  // can end, and then this address shows the page again. Not for buyers'
+  // pages, nor the site icon they show.
+  if (
+    state.kind === 'site' &&
+    state.domain &&
+    !ownDomain &&
+    !post &&
+    !forBuyers &&
+    siteIconHash(site.path) === null
+  ) {
     const target = new URL(
       `https://${state.domain}/${site.path
         .split('/')
@@ -1409,15 +1533,7 @@ export async function serve(
 
   // The order page (#191), on any page that sold something, whatever
   // state the page is in now: a buyer keeps what they paid for.
-  if (
-    site.path === 'order' ||
-    site.path === 'order/file' ||
-    site.path === 'order/invoice' ||
-    site.path === 'order/work' ||
-    site.path === 'order/pay' ||
-    site.path === 'order/move' ||
-    site.path === 'order/cancel'
-  ) {
+  if (ORDER_PATHS.has(site.path)) {
     if (state.kind !== 'site' || state.status === 'deleted')
       return missing(state.kind === 'site' ? 'removed' : state.kind);
     const { serveOrder } = await import('./order.ts');
@@ -1447,6 +1563,7 @@ export async function serve(
       app,
       website,
       site,
+      pages: pagesBase(state, site),
       siteId: state.siteId,
       liveVersion: state.liveVersion,
       showBadge: state.showBadge,
@@ -1625,7 +1742,11 @@ export async function serve(
         'Content-Security-Policy',
         (init.get('Content-Security-Policy') ?? '').replace(
           "form-action 'self'",
-          `form-action ${buyFormAction(env.CHECKOUT_HOSTS)}`
+          `form-action ${buyFormAction(
+            env.CHECKOUT_HOSTS,
+            // A free claim goes straight on to its order page.
+            ownDomain ? new URL(buyersBase(site, env)).origin : undefined
+          )}`
         )
       );
       return init;
@@ -1756,7 +1877,7 @@ export async function serve(
           program,
           account:
             accounts && (pinnedSales.size > 0 || program)
-              ? `${site.base}/${ACCOUNT_PATH}`
+              ? `${buyersBase(site, env)}/${ACCOUNT_PATH}`
               : null,
         }),
         app,
@@ -1996,7 +2117,7 @@ export async function serve(
         madeWith: badge,
         affiliate,
         program,
-        account: accounts ? `${site.base}/${ACCOUNT_PATH}` : null,
+        account: accounts ? `${buyersBase(site, env)}/${ACCOUNT_PATH}` : null,
         programs,
         joinHref: (id) => `${app}${joinProgramPath(id)}`,
         termsHref:
@@ -2271,7 +2392,7 @@ async function draw(
     program: how.program ?? null,
     account:
       how.accounts && (pinnedSales.size > 0 || how.program)
-        ? `${site.base}/${ACCOUNT_PATH}`
+        ? `${buyersBase(site, env)}/${ACCOUNT_PATH}`
         : null,
   };
   const sentForm = how.sentForm ?? null;
@@ -2294,6 +2415,7 @@ async function draw(
   const { html, links } = addPings(sized, {
     version,
     base: site.base,
+    buyers: buyersBase(site, env),
     blockTypes,
     pings: how.pings,
   });

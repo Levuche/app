@@ -44,8 +44,9 @@ has no page cap of its own.
 
 A handle is 3 to 30 lowercase letters and numbers with single hyphens
 between them. Levuche's own words, words a visitor could take for an
-official page, and well-known brands are kept back (`RESERVED_HANDLES` in
-`src/lib/handle.ts`); the team can keep more back as `reserved` rows in the
+official page, the names of its buying and selling pages, and well-known
+brands are kept back (`RESERVED_HANDLES` in `src/lib/handle.ts`); whoever
+has one already keeps it. The team can keep more back as `reserved` rows in the
 `handles` table. A handle is unique across every site, and stays held for a
 while after its site is deleted (a `held` row), so old links never land on
 someone else.
@@ -94,6 +95,19 @@ to now by a refund's `addon.revoked`).
    here". The host's row is read once per visit. While the database is out
    of reach, the domain's last copy in that data centre answers, as at a
    handle address.
+4. **A buyer's pages stand on levuche.page.** The order page, sign-in and
+   "Your purchases" (`/order…`, `/access…`, `/account…`) are at the page's
+   handle address, in the page's look, also when it has its own domain:
+   checkouts and free claims come back there, emails link there, and "Your
+   purchases" in the footer leads there. The same paths at the domain,
+   ready, lapsed or not yet ready, answer 302 with the same path and query
+   (`no-store`), so older links open. A press there does nothing: it gets a
+   403 page with **Open it**, since a browser stops a form that ends at
+   another address. `buyersBase` and `isBuyersPath`
+   (`sites/src/locate.ts`) say which address and which paths; any new path
+   for buyers goes there too. A creator's own page or policy at `access` or
+   `account` wins and stays with their other pages. The way back, the
+   footer's policies and a fan's link name the domain.
 
 Dev and production share the one levuche.page zone, its custom hostnames
 and its one `*/*` route, which belongs to the production Worker. So
@@ -558,6 +572,25 @@ and a tick posted anyway is ignored.
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
 
+### Where an order came from
+
+Once Buildbase made the order, the buy page keeps one row about it in
+`order_origins`: the site, page, section and published version, the Put on
+sale press, the page's language, who sells there, and the texts the buyer
+was shown, as version and hash: the page's written policies and
+levuche.com's "Buying from a creator" (`BUYING_TERMS_VERSIONS` in
+`src/lib/selling/decisions.ts`; add each new version there before it's
+published). Every kind has one: a download, a parcel, a call, a deposit, a
+tip, and a free claim answered by email. A press sent twice makes one row,
+and a row that can't be kept never stops the sale. It holds nothing about
+the buyer.
+
+With `ORDER_METADATA` set to `on` (a plain variable, the sites Worker only)
+the checkout carries the same facts as the order's `metadata`, with the
+version of the news box's words when it was ticked. **Leave it unset until
+that environment's Buildbase takes `metadata` on a guest checkout:** one
+that doesn't refuses the checkout, and nobody could buy.
+
 ### What buyers are told about their card and their answers (#348)
 
 Every buy page that takes money says who is paid, that Stripe keeps the
@@ -627,7 +660,7 @@ affiliate program, their link and what they earned. The server part is
   works once. Opening it only shows Continue, so a mail scanner doesn't use
   it up; the press does.
 - **The cookie** is sealed the same way and lasts 30 days on that one page:
-  `__Host-levuche_buyer` on a subdomain or an own domain, and kept to
+  `__Host-levuche_buyer` on a page's levuche.page address, and kept to
   `/<handle>` on the dev host. It isn't a Buildbase or Levuche session, and
   a creator's session is never read. Signing out ends it, copies included.
 - **What's kept.** `buyer_access` (0091) has only keyed hashes: links used,
@@ -744,6 +777,9 @@ The Worker needs, per deploy:
   ([below](#emails-from-the-seller-279)) and sends what creators write to
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
   is the most copies sent in a UTC day over every page; 0 pauses sending.
+- Optional `ORDER_METADATA`: `on` sends where an order came from along with
+  its checkout ([below](#where-an-order-came-from)), only once Buildbase
+  there takes it.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.
@@ -917,7 +953,8 @@ tool.
 
 ## The order page
 
-After paying, Buildbase sends the buyer to `<page>/order` with the order and
+After paying, Buildbase sends the buyer to `/order` on the page's
+levuche.page address (see "Own domains") with the order and
 a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
 The page reads the order fresh from Buildbase each time: what was bought,
