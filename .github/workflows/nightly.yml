@@ -11,6 +11,13 @@ name: Nightly checks
 # production environment only allows main. So a run from dev checks dev and
 # then starts this workflow again on main, and a run from main checks
 # production. Running it from main by hand checks production only.
+#
+# The dev run also reads our DNS records and the end dates of levuche.com
+# and levuche.page (#1537, scripts/dns-check.mjs, the list in
+# src/lib/dns-check.ts): public answers only, no token. A record missing or
+# changed, or a name ending within 30 days, fails it; within 60 days it
+# opens an issue but stays green. How to read it: docs/DEPLOY.md, "The
+# nightly DNS and domain check".
 
 on:
   schedule:
@@ -77,6 +84,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  dns:
+    name: Check DNS and domain names
+    # Once a night: DNS is the same for dev and production.
+    if: ${{ github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      warning: ${{ steps.dns.outputs.warning }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No npm ci: the script only needs Node.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Compare DNS with the list and read the end dates
+        id: dns
+        run: node scripts/dns-check.mjs
+
   production:
     name: Start the production check on main
     # Only main may use the production environment. GitHub lets the
@@ -96,8 +125,12 @@ jobs:
 
   report:
     name: Open an issue when a check fails
-    needs: [check, production]
-    if: ${{ failure() }}
+    needs: [check, dns, production]
+    # Not failure(): a job that hit its time limit reads "cancelled". Not
+    # always(): a run cancelled by a newer one opens nothing.
+    if: >-
+      ${{ !cancelled() && (contains(needs.*.result, 'failure')
+      || contains(needs.*.result, 'cancelled') || needs.dns.outputs.warning) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -107,17 +140,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CHECK: ${{ needs.check.result }}
+          DNS: ${{ needs.dns.result }}
+          PRODUCTION: ${{ needs.production.result }}
+          WARNING: ${{ needs.dns.outputs.warning }}
         run: |
           label='nightly check'
           gh api "repos/$GITHUB_REPOSITORY/labels" -f name="$label" -f color=d93f0b \
             -f description='A nightly browser check failed' > /dev/null 2>&1 || true
-          number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f labels="$label" \
-            --jq '.[0].number // empty')
-          body=$(printf 'The nightly browser checks failed on %s. The run and its report: %s\n\nThe checks are in e2e/deployed/ and only read: sign-in, the 401 and 404 pages, the sites Worker'"'"'s selling settings, its intro and free-address pages, and the team'"'"'s test page with its buy page.' \
-            "$(date -u +%Y-%m-%d)" "$RUN")
-          if [ -n "$number" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" > /dev/null
-          else
-            gh api "repos/$GITHUB_REPOSITORY/issues" -f title='Nightly browser checks failed' \
-              -f body="$body" -f "labels[]=$label" > /dev/null
+          # One open issue per title: a new failure adds a comment to it, a
+          # warning (a third argument) only opens it.
+          tell() {
+            export title="$1"
+            number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f labels="$label" -f per_page=100 \
+              --jq '[.[] | select(.title == $ENV.title)][0].number // empty')
+            if [ -n "$number" ]; then
+              [ -n "${3:-}" ] || gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$2" > /dev/null
+            else
+              gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" \
+                -f body="$2" -f "labels[]=$label" > /dev/null
+            fi
+          }
+          today=$(date -u +%Y-%m-%d)
+          case "$CHECK $PRODUCTION" in *failure* | *cancelled*)
+            tell 'Nightly browser checks failed' "$(printf 'The nightly browser checks failed on %s. The run and its report: %s\n\nThe checks are in e2e/deployed/ and only read: sign-in, the 401 and 404 pages, the sites Worker'"'"'s selling settings, its intro and free-address pages, and the team'"'"'s test page with its buy page.' \
+              "$today" "$RUN")" ;;
+          esac
+          case "$DNS" in failure | cancelled)
+            tell 'Nightly DNS check failed' "$(printf 'The nightly DNS and domain check failed on %s: a record is missing or changed, a domain name ends within 30 days, or it could not read them. The errors are in the run: %s\n\nThe list is in src/lib/dns-check.ts. How to read a failure: docs/DEPLOY.md, "The nightly DNS and domain check".' \
+              "$today" "$RUN")" ;;
+          esac
+          if [ -n "$WARNING" ]; then
+            tell 'A domain name ends soon' "$(printf '%s Renewals: docs/DEPLOY.md, "The nightly DNS and domain check". %s' "$WARNING" "$RUN")" once
           fi

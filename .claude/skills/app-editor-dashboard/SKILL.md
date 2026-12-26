@@ -676,7 +676,9 @@ button per screen.
   Levuche group. **Service status** opens the public
   status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
   a new tab; the Help page links to it too. Its checks are in
-  docs/DEPLOY.md "Uptime and the status page".
+  docs/DEPLOY.md "Uptime and the status page". Link it only through
+  `STATUS_URL`: it is to become the page's own Better Stack address, which
+  doesn't go through our DNS (#1537, a TODO until the owner gives it).
 - In e2e, use `e2e/shell.ts`: `pagePlace(page, 'Brand')` finds a place in
   the side menu or under More, `expectHere(page, 'Settings')` checks the
   current one, `accountButton(page)` the account. Scope a screen's own

@@ -1006,6 +1006,66 @@ one already there. Some kinds of check, such as certificate expiry, cost
 extra: Better Stack marks them "Billable". Pick another live creator page
 for the third check if that one goes offline.
 
+### The status page's own address (#1537)
+
+status.levuche.com goes through levuche.com's own DNS, so if that DNS
+fails the status page can't be reached either, just when people need it.
+The links should open the status page at its own Better Stack address
+instead, which doesn't use our DNS. That address is written once per repo:
+`STATUS_URL` in this repo's `src/lib/site.ts` and `statusUrl` in the
+website's `src/lib/site.ts`. Both still hold status.levuche.com, with a
+TODO, until the owner gives the own address: in Better Stack, the status
+page's settings show it (its own subdomain, beside the custom domain).
+The nightly DNS check prints the CNAME target of status.levuche.com, but
+that may be Better Stack's shared host for custom domains rather than the
+page's own address, so check it opens our status page before using it.
+Keep status.levuche.com as the custom domain too: it still works while our
+DNS does.
+
+## The nightly DNS and domain check
+
+The dev run of `nightly.yml` (job "Check DNS and domain names", #1537) runs
+`node scripts/dns-check.mjs`. It needs no token and changes nothing:
+
+- **DNS.** For each row of `DNS_RECORDS` in `src/lib/dns-check.ts` it asks a
+  public DNS-over-HTTPS resolver (Google's, then Cloudflare's if that one
+  doesn't answer) and compares the answers with the row. A proxied name
+  (`'cloudflare'`) must answer only addresses in Cloudflare's published
+  ranges (read each night from Cloudflare's public `/ips` API), since a
+  proxied record's own value, such as `100::`, is never shown. Name
+  servers must end with `.ns.cloudflare.com`. A row with a list must answer
+  exactly those values. `'present'` only needs an answer; `'unconfirmed'`
+  is printed and never fails. A TXT row reads only the lines starting with
+  its `prefix` (`v=spf1`, `v=DMARC1`), so a verification token on the same
+  name is never read or printed. The wildcard is checked through a made-up
+  handle, `nightly-dns-check.levuche.page`.
+- **Domain names.** For levuche.com and levuche.page it finds the registry
+  in IANA's RDAP list and reads the end date. 30 days or fewer left fails
+  the run; 60 or fewer opens an issue "A domain name ends soon" (once, not
+  every night) and the run stays green. If the registrar renews names on
+  its own about a month ahead, the warning can show for a few weeks each
+  year: check the renewal is on and the card works.
+
+A failure opens or adds to the issue "Nightly DNS check failed" (label
+`nightly check`). To read it, open the run: the step's log and summary
+list every record as it was seen, then the errors. "is missing" means the
+name or record is gone; "changed" or "points outside Cloudflare" means
+someone edited or unproxied it, or the zone moved; "the resolver could not
+get an answer (SERVFAIL)" usually means a broken zone or DNSSEC;
+"no resolver answered" or "couldn't read" means the check itself couldn't
+look, so run it again before you look further.
+
+**Changing the list.** Edit `DNS_RECORDS` in the same pull request as the
+DNS change (adding, removing or unproxying a record), and keep to what
+anyone can read in DNS: never a verification token or an account id.
+**First values to pin:** `status.levuche.com` is `'present'` and the mail
+rows (MX, SPF and DMARC of both domains) are `'unconfirmed'`, because they
+couldn't be read when the check was written. After the first run, copy what
+the log shows into those rows as lists (or delete a mail row the domain
+doesn't have), so a change to them fails too. Run it now with
+**Actions > Nightly checks > Run workflow** on `dev`; it also runs the
+browser checks. Locally: `node scripts/dns-check.mjs`.
+
 ## Caching build files and pictures
 
 `public/_headers` tells Cloudflare's static assets to send
