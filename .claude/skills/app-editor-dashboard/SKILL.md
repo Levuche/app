@@ -2611,6 +2611,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   against the page's blocks, then `siteStore.saveLayout`). The board's
   tiles show names and sizes, not the sections themselves; Done shows the
   real page.
+- A page in the `beside` frame with only a profile and one or two `link`
+  blocks (social icons are one) is one centred column on a tablet and a
+  computer, until a third link, any other kind or a saved arrangement
+  (ui#303, from ui 0.32.8). The profile isn't sticky there. A test that needs
+  two columns gives the page a bigger section.
 - The paste listener is on `document` and ignores pastes into inputs,
   textareas, selects and contenteditable (the page's own words). The "Or
   paste a link" field in the Add card does the same for touch screens,
