@@ -36,14 +36,12 @@ export const privacyUrl = `${websiteUrl}/privacy`;
  * place its address is written (the account menu and the Help page read
  * it).
  *
- * It must be the page's own address at Better Stack, which doesn't go
- * through our DNS, so it can still be read when levuche.com's DNS fails
- * (#1537). TODO(#1537): status.levuche.com is a CNAME in our own DNS; put
- * the status page's own Better Stack address here once the owner gives it
- * (docs/DEPLOY.md, "Uptime and the status page"), and the same in the
- * website's `statusUrl`.
+ * It is the page's own address at Better Stack, which doesn't go through our
+ * DNS, so it can still be read when levuche.com's DNS fails (#1537,
+ * docs/DEPLOY.md, "Uptime and the status page"). The website's `statusUrl`
+ * holds the same.
  */
-export const STATUS_URL = 'https://status.levuche.com';
+export const STATUS_URL = 'https://levuche.betteruptime.com';
 
 export const site = {
   name: 'Levuche',

@@ -372,9 +372,7 @@ test('a good night has no problems, and the log shows every row', async () => {
   assert.equal(calls.filter((url) => url === CLOUDFLARE_IPS_URL).length, 1);
   const lines = reportLines(report);
   assert.ok(
-    lines.includes(
-      'status.levuche.com CNAME: pages.status.test [not pinned yet]'
-    )
+    lines.includes('status.levuche.com A: 104.21.5.6 [not pinned yet]')
   );
   assert.ok(lines.includes(`${WILDCARD_PROBE} A: 104.21.5.6`));
   assert.ok(lines.includes('levuche.com MX: 10 mx.mail.test [not pinned yet]'));
@@ -515,7 +513,7 @@ test('the script passes a good night and fails a bad one', () => {
   assert.equal(good.run.status, 0, good.run.stdout + good.run.stderr);
   assert.match(
     good.run.stdout,
-    /status\.levuche\.com CNAME: pages\.status\.test \[not pinned yet\]/
+    /status\.levuche\.com A: 104\.21\.5\.6 \[not pinned yet\]/
   );
   assert.match(
     good.run.stdout,

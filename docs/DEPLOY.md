@@ -1103,9 +1103,8 @@ and to the private Slack channel `levuche-status-page`:
 - **App pages:** `https://app.levuche.com/help`, a public page the app
   renders. Alerts only; it is not on the status page.
 
-All but App pages show on the public status page, https://status.levuche.com,
-a CNAME in levuche.com's DNS to Better Stack's status page host, DNS only
-(not proxied, so Better Stack can issue its certificate). The app links to
+All but App pages show on the public status page,
+https://levuche.betteruptime.com, its own address at Better Stack. The app links to
 it from the account menu ("Service status") and the Help page
 (`STATUS_URL` in `src/lib/site.ts`); levuche.com links to it from its
 footer. Add a new check to the status page too, unless it only overlaps
@@ -1115,19 +1114,18 @@ for the third check if that one goes offline.
 
 ### The status page's own address (#1537)
 
-status.levuche.com goes through levuche.com's own DNS, so if that DNS
-fails the status page can't be reached either, just when people need it.
-The links should open the status page at its own Better Stack address
-instead, which doesn't use our DNS. That address is written once per repo:
-`STATUS_URL` in this repo's `src/lib/site.ts` and `statusUrl` in the
-website's `src/lib/site.ts`. Both still hold status.levuche.com, with a
-TODO, until the owner gives the own address: in Better Stack, the status
-page's settings show it (its own subdomain, beside the custom domain).
-The nightly DNS check prints the CNAME target of status.levuche.com, but
-that may be Better Stack's shared host for custom domains rather than the
-page's own address, so check it opens our status page before using it.
-Keep status.levuche.com as the custom domain too: it still works while our
-DNS does.
+The links open the status page at its own Better Stack address, which
+doesn't use our DNS, so it can be read when levuche.com's DNS fails. That
+address is written once per repo: `STATUS_URL` in this repo's
+`src/lib/site.ts` and `statusUrl` in the website's `src/lib/site.ts`.
+
+**No custom domain in Better Stack.** While the status page has one, its own
+address sends every visitor on to that name, and the page is back on our DNS.
+So the custom domain comes off (the status page's settings), and
+status.levuche.com, which people may have saved, stays as a redirect of ours:
+a proxied `AAAA` record with the value `100::`, and a Redirect Rule in
+Cloudflare for that hostname, 302, to the own address. The nightly DNS check
+only asks that the name answers.
 
 ## The nightly DNS and domain check
 
