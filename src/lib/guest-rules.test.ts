@@ -34,6 +34,8 @@ const ENTRIES: Record<string, How> = {
   '(app)/(main)/new/actions.ts quickCopy': 'may',
   '(app)/sites/[workspaceId]/leave-actions.ts leavePage': 'may',
   'affiliates/join/[programId]/actions.ts joinProgram': 'email',
+  // The code from their own email, not an account.
+  'confirm-news/[code]/actions.ts confirmNow': 'public',
   'report/[handle]/actions.ts sendReport': 'public',
   'stop-emails/[code]/actions.ts stopNow': 'public',
 };

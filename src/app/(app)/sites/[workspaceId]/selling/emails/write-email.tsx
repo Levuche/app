@@ -21,10 +21,13 @@ import {
 
 const WORDS = CREATOR_SELLING_WORDS.buyerEmails;
 
-/** Who an email can go to: everyone (`itemId` empty), or one product's. */
+/**
+ * Who an email can go to: everyone (`itemId` empty), those who signed up
+ * (SIGNUPS), or one product's buyers.
+ */
 export interface Audience {
   itemId: string;
-  title: string | null;
+  label: string;
   people: number;
 }
 
@@ -101,9 +104,7 @@ export function WriteEmail({
       >
         {audiences.map((one) => (
           <option key={one.itemId} value={one.itemId}>
-            {one.title === null
-              ? WORDS.everyone(one.people)
-              : WORDS.product(one.title, one.people)}
+            {one.label}
           </option>
         ))}
       </SelectField>

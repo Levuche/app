@@ -10,7 +10,12 @@
  * words with their raised version, comes with its row here.
  */
 import { BUYER_SELLING_WORDS } from '../selling-copy.ts';
-import { NEWS_CONSENT, NEWS_WORDING_VERSION } from './buyer-news.ts';
+import {
+  NEWS_CONSENT,
+  NEWS_WORDING_VERSION,
+  REMINDER_CONSENT,
+  REMINDER_WORDING_VERSION,
+} from './buyer-news.ts';
 import type { BuyerConsentKind } from './decisions.ts';
 import {
   CARD_CONSENT,
@@ -25,6 +30,9 @@ const LATER = '{later}';
 
 /** The box for the seller's emails. */
 export const newsText = () => BUYER_SELLING_WORDS.checkout.news(SELLER);
+
+/** The box for one reminder of an unpaid checkout. */
+export const reminderText = () => BUYER_SELLING_WORDS.checkout.remind(SELLER);
 
 /** The card box's words for one way the later charge is said. */
 const cardWords = (charge: LaterCharge) =>
@@ -52,6 +60,11 @@ export interface BoxText {
  */
 export const BOX_TEXTS: readonly BoxText[] = [
   { kind: NEWS_CONSENT, version: NEWS_WORDING_VERSION, text: newsText() },
+  {
+    kind: REMINDER_CONSENT,
+    version: REMINDER_WORDING_VERSION,
+    text: reminderText(),
+  },
   ...[
     { later: LATER, sometimes: false },
     { later: null, sometimes: false },

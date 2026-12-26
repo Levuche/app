@@ -8,7 +8,8 @@
  * Nothing goes unless BUYER_EMAILS and SELLING are on, the team's kill
  * switch is on, and the page is live, may sell and has a contact email and
  * a postal address. For each copy the order is read again from Buildbase,
- * so a refunded buyer or one who has stopped since gets nothing. Never
+ * so a refunded buyer or one who has stopped since gets nothing; a sign-up's
+ * address is read from its answer, so a deleted one gets nothing either. Never
  * throws; logs counts and Buildbase's status, never an address or a word
  * of the email.
  */
@@ -29,6 +30,7 @@ import {
   TRIES_MAX,
 } from './buyer-emails.ts';
 import { sellingDb, type SellingEnv } from './db.ts';
+import { signupAddress } from './news-signups.ts';
 import { readSale } from './sales.ts';
 import { readKillSwitch } from './switches.ts';
 
@@ -67,6 +69,8 @@ interface Due {
 
 interface Copy {
   id: string;
+  /** What orderId is: Buildbase's order, or a sign-up (news-signups.ts). */
+  person: 'order' | 'signup';
   orderId: string;
   yesAt: string;
   tries: number;
@@ -76,18 +80,18 @@ interface Copy {
 const ORDER_TIMEOUT_MS = 10_000;
 
 /** What became of one copy. `end` stops the run: nothing else would go. */
-type Outcome =
+export type Outcome =
   | { as: 'sent' | 'skipped' | 'failed' }
   | { as: 'retry' }
   | { as: 'end'; why: string };
 
-/** The buyer's address, if the order still stands and is this page's. */
-async function buyerOf(
+/** One order as Buildbase has it now, if it's this page's. */
+export async function readOrder(
   config: EmailConfig,
   orderId: string,
   workspaceId: string,
   fetchFn: typeof fetch
-): Promise<{ email: string } | Outcome> {
+): Promise<{ order: Record<string, unknown> } | Outcome> {
   let response: Response;
   try {
     response = await fetchFn(
@@ -112,14 +116,40 @@ async function buyerOf(
     (Order & { order?: Order }) | null;
   const order = body?.order ?? body;
   const subject = order?.seller?.subject;
-  if (subject?.type !== 'workspace' || subject.id !== workspaceId)
+  if (!order || subject?.type !== 'workspace' || subject.id !== workspaceId)
     return { as: 'skipped' };
-  const sale = readSale(order);
+  return { order: { ...order } };
+}
+
+/** The buyer's address, if the order still stands and is this page's. */
+async function buyerOf(
+  config: EmailConfig,
+  orderId: string,
+  workspaceId: string,
+  fetchFn: typeof fetch
+): Promise<{ email: string } | Outcome> {
+  const read = await readOrder(config, orderId, workspaceId, fetchFn);
+  if ('as' in read) return read;
+  const sale = readSale(read.order);
   if (sale?.standing !== 'paid' && sale?.standing !== 'partly-refunded')
     return { as: 'skipped' };
   return sale.buyer.email
     ? { email: sale.buyer.email }
     : { as: 'skipped' as const };
+}
+
+/** Emails sent to people about pages so far in this UTC day. */
+export async function sentToday(selling: D1Database, at: string) {
+  const row = await selling
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM buyer_email_recipients
+         WHERE status = 'sent' AND at >= ?1)
+       + (SELECT COUNT(*) FROM checkout_reminders
+         WHERE status = 'sent' AND at >= ?1) AS n`
+    )
+    .bind(`${at.slice(0, 10)}T00:00:00.000Z`)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
 }
 
 /** What Buildbase's answer to a send means for the copy. */
@@ -180,28 +210,19 @@ async function run(
   const due = await dueEmails(env, at);
   if (!due.length) return result;
 
-  const today =
-    (
-      await selling
-        .prepare(
-          `SELECT COUNT(*) AS n FROM buyer_email_recipients
-           WHERE status = 'sent' AND at >= ?1`
-        )
-        .bind(`${at.slice(0, 10)}T00:00:00.000Z`)
-        .first<{ n: number }>()
-    )?.n ?? 0;
+  const today = await sentToday(selling, at);
   let room = Math.min(RUN_MAX, perDay - today);
   if (room <= 0) return { ...result, ended: 'day-limit' };
 
   for (const email of due) {
     if (room <= 0) break;
-    const contact = readSellerContact(parsed(email.legal));
+    const contact = readSellerContact(parsedLegal(email.legal));
     if (!contact?.address) continue;
     const { address } = contact;
     // In no order, so one copy that always ends a run can't hold up the rest.
     const { results: copies } = await selling
       .prepare(
-        `SELECT id, order_id AS orderId, yes_at AS yesAt, tries, at
+        `SELECT id, person, order_id AS orderId, yes_at AS yesAt, tries, at
          FROM buyer_email_recipients
          WHERE email_id = ?1 AND status = 'waiting'
          ORDER BY tries, random() LIMIT ?2`
@@ -264,7 +285,10 @@ async function run(
     )
       return { as: 'failed' };
     const mail = config as EmailConfig;
-    const buyer = await buyerOf(mail, copy.orderId, email.workspaceId, fetchFn);
+    const signup = copy.person === 'signup';
+    const buyer = signup
+      ? await signupOf(env.DB, email.siteId, copy.orderId)
+      : await buyerOf(mail, copy.orderId, email.workspaceId, fetchFn);
     if (!('email' in buyer)) return buyer;
     const key = await emailKeyOf(email.siteId, buyer.email);
     const stopped = await selling
@@ -287,6 +311,7 @@ async function run(
       appUrl,
       handle: email.handle,
       code: copy.id,
+      signup,
     });
     return outcomeOf(
       await askToSend(
@@ -305,6 +330,16 @@ async function run(
       )
     );
   }
+}
+
+/** A sign-up's address, unless its answer is gone. */
+async function signupOf(
+  db: D1Database,
+  siteId: string,
+  id: string
+): Promise<{ email: string } | Outcome> {
+  const email = await signupAddress(db, siteId, id);
+  return email ? { email } : { as: 'skipped' };
 }
 
 /**
@@ -393,7 +428,7 @@ async function endOld(selling: D1Database, now: Date) {
   ]);
 }
 
-function parsed(json: string): unknown {
+export function parsedLegal(json: string): unknown {
   try {
     return JSON.parse(json);
   } catch {

@@ -6,8 +6,9 @@
  * buyer-email-store.ts.
  *
  * Only a buyer who ticked the buy page's box (a `seller-news` row in
- * buyer_consents, buyer-news.ts) and hasn't asked to stop since is ever
- * sent one. Buildbase's own suppression is for the whole app, so stopping
+ * buyer_consents, buyer-news.ts), or someone who signed up on the page and
+ * confirmed it by email (news-signups.ts), who hasn't asked to stop since,
+ * is ever sent one. Buildbase's own suppression is for the whole app, so stopping
  * one page's emails is kept here, per page.
  *
  * A buyer's address is never kept or logged: it's read from the order when
@@ -116,10 +117,15 @@ export interface NewsYes {
 
 /** Someone an email may go to: their order, never their address. */
 export interface NewsPerson {
+  /** Their order, or for a sign-up its own id (news-signups.ts). */
   orderId: string;
   yesAt: string;
   /** Every product they bought and kept. */
   itemIds: string[];
+  /** The address as the page keeps it (emailKeyOf), to count nobody twice. */
+  key?: string;
+  /** Signed up on the page, rather than when buying. */
+  signup?: true;
 }
 
 /**
@@ -152,11 +158,61 @@ export async function buyersToEmail(
   const kept: NewsPerson[] = [];
   for (const [email, person] of people) {
     if (!person.yesAt) continue;
-    const stoppedAt = stops.get(await emailKeyOf(siteId, email));
-    if (stoppedAt && stoppedAt >= person.yesAt) continue;
-    kept.push({ ...person, itemIds: [...new Set(person.itemIds)] });
+    const key = await emailKeyOf(siteId, email);
+    if (stoppedSince(stops, key, person.yesAt)) continue;
+    kept.push({ ...person, itemIds: [...new Set(person.itemIds)], key });
   }
   return kept.sort((a, b) => b.yesAt.localeCompare(a.yesAt));
+}
+
+/** Whether this address asked to stop at or after its yes. */
+const stoppedSince = (
+  stops: ReadonlyMap<string, string>,
+  key: string,
+  yesAt: string
+) => (stops.get(key) ?? '') >= yesAt;
+
+/**
+ * The confirmed sign-ups an email may go to: the latest of each address,
+ * unless it asked to stop since.
+ */
+export function signupsToEmail(
+  signups: readonly { id: string; key: string; at: string }[],
+  stops: ReadonlyMap<string, string>
+): NewsPerson[] {
+  const latest = new Map<string, NewsPerson>();
+  for (const { id, key, at } of signups)
+    if (at > (latest.get(key)?.yesAt ?? '') && !stoppedSince(stops, key, at))
+      latest.set(key, {
+        orderId: id,
+        yesAt: at,
+        itemIds: [],
+        key,
+        signup: true,
+      });
+  return [...latest.values()].sort((a, b) => b.yesAt.localeCompare(a.yesAt));
+}
+
+/** The choice of only those who signed up; else a product's id, or all. */
+export const SIGNUPS = 'signups';
+
+/**
+ * Who a choice in "Who gets it" means: everyone, once each (as a buyer when
+ * they're both), those who signed up, or one product's buyers.
+ */
+export function chosenPeople(
+  { buyers, signups }: { buyers: NewsPerson[]; signups: NewsPerson[] },
+  choice: string
+): NewsPerson[] {
+  if (choice === SIGNUPS) return audienceOf(signups, null);
+  if (choice) return audienceOf(buyers, choice);
+  const bought = new Set(buyers.map((person) => person.key));
+  return audienceOf(
+    [...buyers, ...signups.filter(({ key }) => !bought.has(key))].sort((a, b) =>
+      b.yesAt.localeCompare(a.yesAt)
+    ),
+    null
+  );
 }
 
 /** Those an email goes to: every product's buyers, or one's; at most PEOPLE_MAX. */
@@ -231,35 +287,45 @@ const paragraphs = (text: string) =>
 const noTags = (text: string) =>
   text.replace(/\{(?=\{)/g, '{ ').replace(/\}(?=\})/g, '} ');
 
-/**
- * The email as a buyer gets it: the creator's words, then why it came, the
- * link that stops them, who sent it with their address, and how to report
- * it. It comes from Levuche's own sending address under the seller's name,
- * and a reply goes straight to the seller's contact email.
- */
-export function buyerEmailMessage(given: {
-  email: BuyerEmailDraft;
+/** What every email to a person about a page has, whoever wrote it. */
+interface Letter {
+  subject: string;
+  body: string;
+  /** Why it came. */
+  why: string;
+  /** The code of its stop link; none when there's nothing to stop. */
+  code?: string;
   seller: string;
   contact: Required<SellerContact>;
   /** The app, for the stop and report links. */
   appUrl: string;
   handle: string;
-  code: string;
-}): Required<
+}
+
+type LetterEmail = Required<
   Pick<TextEmail, 'subject' | 'text' | 'html' | 'fromName' | 'replyTo'>
-> {
+>;
+
+/**
+ * An email as it arrives: its words, then why it came, the link that stops
+ * them, who sent it with their address, and how to report it. It comes from
+ * Levuche's own sending address under the seller's name, and a reply goes
+ * straight to the seller's contact email.
+ */
+export function sellerLetter(given: Letter): LetterEmail {
   const words = BUYER_SELLING_WORDS.newsEmail;
   const app = given.appUrl.replace(/\/+$/, '');
   const seller = noTags(given.seller);
   const address = noTags(given.contact.address);
-  const stop = `${app}${stopPath(given.code)}`;
+  const stop = given.code ? `${app}${stopPath(given.code)}` : null;
   const report = `${app}/report/${encodeURIComponent(given.handle)}`;
   const write = words.write(seller, given.contact.email);
-  const body = noTags(given.email.body);
+  const body = noTags(given.body);
+  const why = noTags(given.why);
   const text = [
     body,
     '-- ',
-    `${words.why(seller)}\n${words.stop}: ${stop}`,
+    stop ? `${why}\n${words.stop}: ${stop}` : why,
     `${seller}\n${address}\n${write}`,
     `${words.sentWith} ${words.report}: ${report}`,
   ].join('\n\n');
@@ -269,17 +335,71 @@ export function buyerEmailMessage(given: {
   const html = `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.5;color:#10182c;max-width:600px">${paragraphs(
     body
   )}<div style="border-top:1px solid #d5dae5;margin-top:24px;padding-top:16px;font-size:13px;color:#475069">${small(
-    `${escaped(words.why(seller))} ${link(stop, words.stop)}`
+    `${escaped(why)}${stop ? ` ${link(stop, words.stop)}` : ''}`
   )}${small(
     `${escaped(seller)}<br>${address.split('\n').map(escaped).join('<br>')}<br>${escaped(write)}`
   )}${small(
     `${escaped(words.sentWith)} ${link(report, words.report)}`
   )}</div></div>`;
   return {
-    subject: noTags(given.email.subject),
+    subject: noTags(given.subject),
     text,
     html,
     fromName: senderName(given.seller),
     replyTo: given.contact.email,
   };
+}
+
+type From = Pick<Letter, 'seller' | 'contact' | 'appUrl' | 'handle'>;
+
+/** The email a creator wrote, as one person gets it. */
+export const buyerEmailMessage = (
+  given: From & {
+    email: BuyerEmailDraft;
+    code: string;
+    /** They signed up on the page, rather than when buying. */
+    signup?: boolean;
+  }
+): LetterEmail =>
+  sellerLetter({
+    ...given,
+    ...given.email,
+    why: BUYER_SELLING_WORDS.newsEmail[given.signup ? 'whySignup' : 'why'](
+      given.seller
+    ),
+  });
+
+/** The one reminder of an unpaid checkout, with the way back to buy it. */
+export function reminderMessage(
+  given: From & { title: string; buyHref: string; code: string }
+): LetterEmail {
+  const words = BUYER_SELLING_WORDS.reminderEmail;
+  const title =
+    given.title.replace(/\s+/g, ' ').trim().slice(0, 80) || words.product;
+  return sellerLetter({
+    ...given,
+    subject: words.subject(title),
+    body: [
+      words.intro(title, given.seller),
+      `${words.finish}\n${given.buyHref}`,
+      words.once,
+    ].join('\n\n'),
+    why: words.why(given.seller),
+  });
+}
+
+/** The email that asks a newsletter sign-up to confirm. */
+export function confirmMessage(
+  given: From & { confirmHref: string }
+): LetterEmail {
+  const words = BUYER_SELLING_WORDS.confirmNews;
+  return sellerLetter({
+    ...given,
+    subject: words.subject(given.seller.replace(/\s+/g, ' ').slice(0, 80)),
+    body: [
+      `${words.intro(given.seller)}\n${given.confirmHref}`,
+      words.otherwise,
+    ].join('\n\n'),
+    why: words.why(given.seller),
+  });
 }

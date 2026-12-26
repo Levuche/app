@@ -83,6 +83,7 @@ import {
   type StatsDataset,
 } from './stats.ts';
 import type { FormEnv } from './forms.ts';
+import { asksToConfirm } from '../../src/lib/selling/news-signups.ts';
 import type {
   FileNote,
   OrderLink,
@@ -2542,7 +2543,14 @@ async function draw(
         url: how.url,
         searchConsoleCode: how.searchConsoleCode ?? null,
         noindex: unlisted || sentForm !== null,
-        form: sentForm ? { blockId: sentForm, status: 'sent' } : null,
+        form: sentForm
+          ? {
+              blockId: sentForm,
+              status: 'sent',
+              // Whether a newsletter sign-up was asked to confirm (#279).
+              confirm: await asksToConfirm({ ...env }, siteId, snapshot.legal),
+            }
+          : null,
         states: how.states ?? [],
         sales,
       })

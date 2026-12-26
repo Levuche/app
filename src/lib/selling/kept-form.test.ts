@@ -50,6 +50,7 @@ test('a yes and the bots’ field are never kept', async () => {
     formOf({
       name: 'Asha',
       newsConsent: 'yes',
+      remindMe: 'yes',
       euConsent: 'yes',
       refresh: '1',
       email: '',

@@ -89,6 +89,7 @@ const queue = (count = 2, now = NOON, site = siteId) =>
       seller: 'Test seller',
       email: { subject: 'News', body: 'Hello' },
       itemId: null,
+      audience: 'everyone',
       people: people(count),
     },
     now
