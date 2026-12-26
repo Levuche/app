@@ -363,7 +363,9 @@ export const buyerEmailMessage = (
 ): LetterEmail =>
   sellerLetter({
     ...given,
-    ...given.email,
+    // Not all of it: the saved email has a seller's name of its own.
+    subject: given.email.subject,
+    body: given.email.body,
     why: BUYER_SELLING_WORDS.newsEmail[given.signup ? 'whySignup' : 'why'](
       given.seller
     ),
