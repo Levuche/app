@@ -125,6 +125,7 @@ const ROUTES: Record<string, How> = {
   'api/csp-report/route.ts': 'public',
   'api/font-uploads/[token]/route.ts': 'may',
   // A showcase's share link, not an account.
+  'api/showcase/bring-back/route.ts': 'public',
   'api/showcase/claim/route.ts': 'public',
   'api/showcase/not-now/route.ts': 'public',
   'api/showcase/remove/route.ts': 'public',
@@ -155,6 +156,8 @@ test('every route that takes a change is decided for a guest', () => {
         read(path)
       )
   );
+  for (const path of changing)
+    assert.ok(path in ROUTES, `${path}: say in ROUTES what a guest may do`);
   assert.deepEqual(changing, Object.keys(ROUTES).sort());
   for (const [path, how] of Object.entries(ROUTES))
     if (how === 'email' && !path.startsWith('mcp/'))
