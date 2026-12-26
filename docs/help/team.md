@@ -78,7 +78,8 @@ subscription is moved to someone else or cancelled.
 
 ## What only the owner can do
 
-- **Delete the page**, and bring it back within 30 days.
+- **Delete the page**, and bring it back within 30 days. A page that people
+  bought or got something from [can't be deleted](sites.md#delete-your-page).
 - **Connect the account that gets paid** and accept the Seller terms. The
   owner is the seller: money from sales goes to their account.
 - **Stay**: the owner can't leave their own page. To stop working on it,
