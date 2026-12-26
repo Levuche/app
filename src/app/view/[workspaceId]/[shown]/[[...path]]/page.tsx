@@ -10,6 +10,7 @@ import { siteStore } from '@/lib/db';
 import { designTheme, readDesign } from '@/lib/design';
 import { siteAddress } from '@/lib/handle';
 import { legalLinks } from '@/lib/legal';
+import { withOwnBase } from '@/lib/own-links';
 import { pageTheme } from '@/lib/page-fonts';
 import { wordsForPage } from '@/lib/page-words';
 import { readShown, viewFramePath } from '@/lib/page-view';
@@ -113,6 +114,8 @@ export default async function ViewFrame({ params }: Props) {
       : {};
   // Each uploaded picture's size and smaller copies, as live (#1202).
   const pictures = await pagePictureSizes(db, page.blocks);
+  // A link to one of the site's own pages opens it in this frame.
+  const blocks = withOwnBase(page.blocks, base);
   const privacy = formPrivacyLink(
     privacyPolicyLink(policies, legalLinks(snapshot.legal, isSafeHref), base),
     levuche.websiteUrl
@@ -130,8 +133,8 @@ export default async function ViewFrame({ params }: Props) {
     <>
       <ScrollTogether />
       <CreatorPage
-        blocks={pageBlocks(page.blocks, undefined, drawing)}
-        overlays={pageOverlaySheets(page.blocks, drawing)}
+        blocks={pageBlocks(blocks, undefined, drawing)}
+        overlays={pageOverlaySheets(blocks, drawing)}
         frame={page.frame}
         // The creator's own arrangement on each screen, as live.
         layouts={page.layouts as PageLayouts}

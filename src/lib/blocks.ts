@@ -1587,7 +1587,7 @@ function actionCardProblem(
  * The settings ui draws as formatted text (RichText), where a creator or
  * an agent can write a link: [words](https://…) or an address in full.
  */
-const RICH_TEXT: Readonly<Record<string, readonly string[]>> = {
+export const RICH_TEXT: Readonly<Record<string, readonly string[]>> = {
   'text-block': ['text'],
   'creator-policy': ['text'],
 };

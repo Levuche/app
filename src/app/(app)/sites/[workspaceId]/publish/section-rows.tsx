@@ -13,6 +13,8 @@ interface SectionRow {
   label: string;
   /** The page it's on, when the site has several. */
   page?: { id: string; title: string };
+  /** Where Change goes, for a row that isn't a section of a page. */
+  to?: string;
   /** What's there, in plain words. */
   what?: string[];
 }
@@ -72,7 +74,10 @@ export function SectionRows({
               {editable ? (
                 <Link
                   className={buttonClasses('outline', 'h-8 px-3')}
-                  href={`/sites/${workspaceId}/edit?${row.blockId ? `block=${row.blockId}` : 'tab=design'}`}
+                  href={
+                    row.to ??
+                    `/sites/${workspaceId}/edit?${row.blockId ? `block=${row.blockId}` : 'tab=design'}`
+                  }
                 >
                   Change {row.label.toLowerCase()}
                   {row.page ? (
