@@ -280,6 +280,12 @@ free for anyone to take.
 Deleting a page doesn't refund it. If you bring it back within 30 days, you
 don't have to buy it again.
 
+A page that people got something from, sold or free, can't be deleted: they
+keep their order pages and files. Where **Delete page** was, Settings says
+so. Want to stop? Take your products off your pages (see
+[Stop selling](selling.md#stop-selling)), or write to us at
+[levuche.com/contact](https://levuche.com/contact).
+
 ## If something goes wrong
 
 - **"tamarind.levuche.page is taken. Try another."**: another page has that

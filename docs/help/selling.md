@@ -14,9 +14,12 @@ Everything about selling is under **Selling** in your page's menu.
 1. **Buy your page.** Selling opens once your page is bought.
 2. **Agree to the Seller terms.** You need to be 18 or over. The step
    shows what Levuche's fee comes to on an example sale before you agree.
-3. **Set up payments with Stripe.** Stripe checks who you are and where
-   to send your money. It takes about 5 to 10 minutes, and you can leave
-   and come back.
+3. **Set up payments with Stripe.** First say who sells: your legal or
+   business name, the one on your ID or business papers, whether you sell
+   as a person or as a business, and your address. Buyers see them: see
+   [Seller details](#seller-details). Then Stripe checks who you are and
+   where to send your money. It takes about 5 to 10 minutes, and you can
+   leave and come back.
 4. **Add your contact email.** Buyers write to it about an order or a
    refund. They see it at checkout and on their order page. You can change
    it later under **Seller details**.
@@ -163,19 +166,32 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+The buyer gets one email once the money is on its way back. Banks usually
+show it within 5 to 10 business days.
+
+Now and then a refund doesn't go through, for example when there isn't
+enough in your Stripe balance or the buyer's bank turns it down. The owner
+and admins then get an email that says why, when Stripe tells us. The buyer
+is still owed the money, so open the order and try again. If we had told
+the buyer that it was on its way, we tell them it didn't arrive.
+
 ### If a buyer disputes a payment
 
 A buyer can ask their bank to take a payment back. That's a dispute. The
 order is then under **Disputed** in your **Orders**, and **Home** says that
-a buyer disputed an order.
+a buyer disputed an order. The owner and admins also get an email with the
+day to answer by.
 
 1. Open the order and write to the buyer. Many disputes start because
    someone didn't recognise the payment.
 2. Answer the dispute in your Stripe account before the date Stripe gives.
-   Stripe asks for proof of the sale, such as the order, your description
-   and your messages with the buyer. With no answer, the money goes back to
-   the buyer.
-3. If the order has something to post that you haven't sent yet, hold it
+   The button in the owner's email opens it there. Only the page's owner can
+   sign in to Stripe and answer. Stripe asks for proof of the sale, such as
+   the order, your description and your messages with the buyer. With no
+   answer, the money goes back to the buyer.
+3. Don't refund the order while the dispute is open. The buyer could be
+   paid twice.
+4. If the order has something to post that you haven't sent yet, hold it
    back until the bank has decided.
 
 A buyer of a download keeps it until the dispute is settled. The bank
@@ -285,6 +301,18 @@ How buyers reach you, and the details on the invoice they download. The
 contact email shows at checkout and on the order page, and a page that
 sells can't be published without it.
 
+Who sells is here too: your legal or business name, whether you sell as a
+person or as a business, and your address. Buyers have to know who they
+bought from, so their receipt, invoice and order say **Sold by** with your
+page's name and, when it's different, your legal or business name behind
+it. Your address is on their receipt and invoice. If it's your home, buyers
+will see it. A mailbox address works too. You need one before you can sell
+something you ship.
+
+A change counts at once for new orders. Orders already made keep the name
+they were sold under. An order from before you gave a legal name shows your
+page's name alone.
+
 For the taxes on your sales, see [Taxes when you sell](selling-tax.md).
 
 ## Stop selling
@@ -302,6 +330,10 @@ publish, so visitors don't find something they can't buy.
 People who already bought keep what they bought, and their order pages keep
 working. You still answer their questions and refund requests, and orders or
 calls that are already paid still have to be sent, delivered or refunded.
+
+A page that people bought or got something from, a free download too, can't
+be deleted, so they never lose what they got. See
+[Delete your page](sites.md#delete-your-page).
 
 ## If something goes wrong
 
