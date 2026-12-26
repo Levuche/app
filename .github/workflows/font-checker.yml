@@ -6,10 +6,9 @@ name: Font checker
 # before FONT_QUEUE is bound on the app (docs/DEPLOY.md, "Checking uploaded
 # fonts"). The runner has Docker, which builds the container image.
 #
-# Uses the repo's CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID
-# variable, like the deploy. Besides Workers Scripts: Edit, the token needs
-# Queues: Edit (the checker takes its queue) and Containers: Edit, or the
-# deploy is refused.
+# Uses the environment's CLOUDFLARE_API_TOKEN and the CLOUDFLARE_ACCOUNT_ID
+# variable, like the deploy. The token also needs Queues: Edit (the checker
+# takes its queue) and Containers: Edit, or the deploy is refused.
 
 on:
   workflow_dispatch:

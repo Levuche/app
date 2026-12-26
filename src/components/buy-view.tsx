@@ -18,6 +18,7 @@ import type {
   ServiceSummary,
   ServiceValues,
 } from '@/lib/selling/service-buy';
+import { NONCE_FIELD } from '@/lib/selling/buy-nonce';
 import { ANSWERS_KEPT_DAYS } from '@/lib/selling/service-progress';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
@@ -74,6 +75,7 @@ export function BuyView({
   privacyHref,
   action,
   retry,
+  nonce,
   values,
   invalid,
   tip = false,
@@ -108,6 +110,8 @@ export function BuyView({
   action: string;
   /** Try again's address when busy, if not the form's own. */
   retry?: string;
+  /** The form's own mark (buy-nonce.ts): one press, one order. */
+  nonce?: string;
   values?: {
     name?: string;
     email?: string;
@@ -345,6 +349,15 @@ export function BuyView({
               retryHref={retry ?? action}
               smallPrint={
                 <span className="flex flex-col gap-2">
+                  {/* The small print is inside ui's form. */}
+                  {nonce ? (
+                    <input
+                      type="hidden"
+                      name={NONCE_FIELD}
+                      value={nonce}
+                      autoComplete="off"
+                    />
+                  ) : null}
                   {service ? (
                     <span>
                       {BUYER_SELLING_WORDS.service.buy.declined(seller)}

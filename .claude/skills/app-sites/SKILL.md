@@ -489,7 +489,7 @@ held by `form-action`.
   takes fixed or pwyw only). In order: same-origin POST and form checks,
   the hidden field (`honeypotFilled`: 303 to `?claimed=1`, nothing sent),
   `BUY_LIMITER`, then `CLAIM_LIMITER` keyed by `claimEmailKey` (page and a
-  sha256 of the email, never the email; 429 `claimed-already`), then the
+  sha256 of the email, never the email; hit, `claimedAgain`), then the
   item read again with `readItem(env, key, sale, true)` (fresh, after the
   form and limits, as tips do) and `buyState` once more. The checkout
   sends no amount. A free answer goes to `?claimed=1` ("Check your
@@ -504,9 +504,22 @@ held by `form-action`.
   `buyer_limit_reached`, counting guests' earlier orders too (it didn't
   before its fix: a guest's repeat claim went through on dev on Dec 21).
   `checkoutRefusal(…, claim)` reads it, a limit-style code, or a 409 on a
-  claim as `claimed-already`, never a payment page.
+  claim as `claimed-already`, never a payment page. `claimedAgain` then
+  answers as the first claim did and has Buildbase send the receipt again;
+  only where that call isn't there yet or isn't allowed does the page say
+  "already claimed".
   A tip's legal line is "By tipping, …" (`checkout.tipTerms` over ui's
   `buySummary.terms`); a claim's is ui's "By getting it, …".
+- One press, one order (`src/lib/selling/buy-nonce.ts`, docs/SITES.md "One
+  press, one order"): each drawn form has a signed `nonce`, and the press's
+  `Idempotency-Key` is made from it, every field and the body. A new field on
+  the form or in the body is in the key by itself. Something that can change
+  between two presses without the buyer goes in `MAY_DIFFER`, and only if
+  Buildbase takes that name; one left out makes a second order, never a
+  refusal. A test that posts to `/buy` sends `[NONCE_FIELD]: await
+newNonce(token)`; without it the form is only drawn again. A read that says
+  something is gone never ends a press by itself (`gone`): the last one may
+  be held by that same press, so Buildbase is still asked.
 - The way back (`src/lib/selling/kept-form.ts`): a press keeps the form in
   the buyer's own browser (`buy_form_0..3`, an hour, that buy page's path,
   HttpOnly, Lax) and `cancelUrl` and the busy page's Try again carry
@@ -515,7 +528,7 @@ held by `form-action`.
   hides the fault. A new field on the form comes back only if the `left`
   branch of the GET in `buy.ts` draws it. Never put a buyer's details in the
   address or in D1, and never keep the emails tick. Calls and free claims
-  don't use it.
+  have no payment page to come back from; they use it for Try again only.
 - Logs never carry the buyer's name, email or address. Buildbase limits
   guest checkouts per buyer address, so the press starts it on the server
   route (`/api/v1/server/commerce/guest/items/{itemId}/checkout`, the org

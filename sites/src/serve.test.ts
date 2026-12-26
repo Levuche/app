@@ -15,6 +15,7 @@ import { pageStore } from '../../src/lib/page-store.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { forgetBuyReads } from './buy.ts';
 import { locate, movedTo } from './locate.ts';
@@ -3098,7 +3099,7 @@ const buyView = async (response: Response) => {
 const buyer = (address: string, init: RequestInit = {}, country = 'US') =>
   visitor(address, init, country);
 
-const press = (
+const press = async (
   address: string,
   fields: Record<string, string>,
   origin = new URL(address).origin,
@@ -3116,7 +3117,10 @@ const press = (
           Origin: origin,
           ...(ip ? { 'CF-Connecting-IP': ip } : {}),
         },
-        body: new URLSearchParams(fields).toString(),
+        body: new URLSearchParams({
+          [NONCE_FIELD]: await newNonce('org1:secret'),
+          ...fields,
+        }).toString(),
       },
       country
     ),
@@ -3318,7 +3322,7 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
         },
       },
     };
-    const pressAs = (ip: string) =>
+    const pressAs = async (ip: string) =>
       serve(
         buyer(at, {
           method: 'POST',
@@ -3328,6 +3332,7 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
             'CF-Connecting-IP': ip,
           },
           body: new URLSearchParams({
+            [NONCE_FIELD]: await newNonce('org1:secret'),
             name: 'A',
             email: 'a@example.com',
           }).toString(),

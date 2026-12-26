@@ -1,7 +1,7 @@
 // The terms archive's script (#1550): scripts/archive-legal.mjs, run as the
 // deploy and the workflow "Run a data script" run it, on a local D1 with
-// every migration, Wrangler's own R2 binding kept on this machine in place
-// of the bucket, and a server of our own in place of Buildbase and GitHub.
+// every migration, a stand-in for the buckets (r2-stand-in.mjs), and a
+// server of our own in place of Buildbase and GitHub.
 // What it decides is tested without either: scripts/archive-terms.ts. Run
 // with `npm test`.
 //
@@ -41,33 +41,26 @@ import {
 import { BOX_TEXTS } from '../lib/selling/consent-texts.ts';
 import { legalTextHash } from '../lib/selling/seller-terms-text.ts';
 import { type ArchiveBucket, openText } from '../lib/text-archive.ts';
+import { r2Items } from '../../scripts/r2-items.mjs';
 import { migratedD1 } from './d1.ts';
+import { standInR2 } from './r2.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-archive-legal-'));
 const bin = join(dir, 'bin');
 const database = join(dir, 'database');
 const buckets = join(dir, 'buckets');
-const archive = join(dir, 'archive');
 const wrangler = resolve('node_modules/.bin/wrangler');
 
-/** Wrangler for the D1 and the report, held to this machine. */
+/** Wrangler for the D1, held to this machine. */
 const NPX = `#!/usr/bin/env node
-const fs = require('node:fs');
-const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(3);
-if (args[0] === 'r2') {
-  const object = path.join(process.env.BUCKETS, args[3]);
-  fs.mkdirSync(path.dirname(object), { recursive: true });
-  fs.copyFileSync(args.find((a) => a.startsWith('--file=')).slice(7), object);
-} else {
-  const at = args.indexOf('--remote');
-  if (at < 0) process.exit(3);
-  args.splice(at, 1, '--local', '--persist-to', process.env.DATABASE);
-  if (args[2] === 'levuche-app-dev') args[2] = 'levuche-app';
-  const ran = spawnSync(process.env.WRANGLER, args, { stdio: 'inherit' });
-  process.exit(ran.status ?? 1);
-}
+const at = args.indexOf('--remote');
+if (at < 0) process.exit(3);
+args.splice(at, 1, '--local', '--persist-to', process.env.DATABASE);
+if (args[2] === 'levuche-app-dev') args[2] = 'levuche-app';
+const ran = spawnSync(process.env.WRANGLER, args, { stdio: 'inherit' });
+process.exit(ran.status ?? 1);
 `;
 
 const sql = (text: string) => {
@@ -99,6 +92,7 @@ let SELLER_HASH = '';
 let PRIVACY_HASH = '';
 let FEE_HASH = '';
 let server: Server;
+let r2: Awaited<ReturnType<typeof standInR2>>;
 let origin = '';
 
 before(async () => {
@@ -140,7 +134,9 @@ before(async () => {
     // everything for good, unless the account is `no-lock`.
     if (
       url.pathname ===
-      '/cf/accounts/made-up/r2/buckets/levuche-terms-archive-dev/lock'
+        '/cf/accounts/made-up/r2/buckets/levuche-terms-archive-dev/lock' ||
+      url.pathname ===
+        '/cf/accounts/made-up/r2/buckets/levuche-terms-archive/lock'
     )
       return send(
         200,
@@ -170,6 +166,9 @@ before(async () => {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
+  for (const bucket of ['private-bucket', 'levuche-terms-archive-dev'])
+    mkdirSync(join(buckets, bucket), { recursive: true });
+  r2 = await standInR2(dir);
   mkdirSync(bin);
   writeFileSync(join(bin, 'npx'), NPX, { mode: 0o755 });
   migratedD1(database);
@@ -184,6 +183,7 @@ before(async () => {
 });
 
 after(async () => {
+  r2.stop();
   await new Promise((done) => server.close(done));
   rmSync(dir, { recursive: true, force: true });
 });
@@ -194,24 +194,23 @@ after(async () => {
  */
 function run(
   words: string[],
-  extra: Record<string, string> = {}
+  extra: Record<string, string> = {},
+  target: 'dev' | 'production' = 'dev'
 ): Promise<{ status: number | null; out: string }> {
-  const child = spawn('node', ['scripts/archive-legal.mjs', 'dev', ...words], {
+  const child = spawn('node', ['scripts/archive-legal.mjs', target, ...words], {
     timeout: 120_000,
     env: {
       ...process.env,
       PATH: `${bin}${delimiter}${process.env.PATH}`,
-      BUCKETS: buckets,
+      ...r2.env('buckets'),
       DATABASE: database,
       WRANGLER: wrangler,
       REPORT_BUCKET: 'private-bucket',
-      TEXT_ARCHIVE_PERSIST: archive,
       BUILDBASE_SERVER_URL: origin,
       BUILDBASE_SCRIPTS_TOKEN: 'org:made-up',
       WEBSITE_RAW_URL: `${origin}/raw`,
       WEBSITE_API_URL: `${origin}/github`,
       CLOUDFLARE_API_BASE_URL: `${origin}/cf`,
-      CLOUDFLARE_ACCOUNT_ID: 'made-up',
       CLOUDFLARE_API_TOKEN: 'made-up',
       ...extra,
     },
@@ -246,29 +245,10 @@ function lastReport() {
   return JSON.parse(readFileSync(join(folder, name), 'utf8'));
 }
 
-/** The archive as a Worker sees it, on this machine. */
-async function withArchive<T>(read: (bucket: ArchiveBucket) => Promise<T>) {
-  const config = join(dir, 'archive.json');
-  writeFileSync(
-    config,
-    JSON.stringify({
-      name: 'archive-check',
-      compatibility_date: '2026-11-01',
-      r2_buckets: [
-        { binding: 'ARCHIVE', bucket_name: 'levuche-terms-archive-dev' },
-      ],
-    })
-  );
-  const { getPlatformProxy } = await import('wrangler');
-  const proxy = await getPlatformProxy<{ ARCHIVE: ArchiveBucket }>({
-    configPath: config,
-    persist: { path: archive },
-  });
-  try {
-    return await read(proxy.env.ARCHIVE);
-  } finally {
-    await proxy.dispose();
-  }
+/** The archive, read the way the script reads it. */
+function withArchive<T>(read: (bucket: ArchiveBucket) => Promise<T>) {
+  Object.assign(process.env, r2.env('buckets'));
+  return read(r2Items('levuche-terms-archive-dev'));
 }
 
 const names = (list: { slug: string; version: string }[]) =>
@@ -327,13 +307,14 @@ test('one run by hand keeps every version there has been, and each hash a record
     const terms = await openText(bucket, SELLER_HASH);
     assert.equal(terms?.text, SELLER_BODY);
     assert.deepEqual(
-      { ...terms?.meta, savedAt: undefined },
+      { ...terms?.meta, savedat: undefined },
       {
         kind: 'legal',
         slug: 'seller-terms',
         version: 't-9',
         sha256: SELLER_HASH,
-        savedAt: undefined,
+        // S3 keeps metadata names in lower case.
+        savedat: undefined,
       }
     );
   });
@@ -354,8 +335,17 @@ test('a creator’s policy is never read or kept', () => {
   for (const one of RECORD_QUERIES) assert.doesNotMatch(one.sql, /policies/);
 });
 
-test('a deploy stops, red, when a version the code lists has no text anywhere, and names it', async () => {
+test('a dev deploy goes on, and warns, when a version the code lists has no text anywhere', async () => {
   const { status, out } = await run(['--write', '--deploy']);
+  assert.equal(status, 0, out);
+  assert.match(
+    out,
+    /::warning::archive-legal: no text found for .*seller-terms 1\.2.*Dev goes on/
+  );
+});
+
+test('a production deploy stops, red, when a version the code lists has no text anywhere, and names it', async () => {
+  const { status, out } = await run(['--write', '--deploy'], {}, 'production');
   assert.equal(status, 1, out);
   // The listed versions are public; the lost ones don't stop a deploy.
   assert.match(
@@ -385,10 +375,8 @@ test('nothing is written, and a deploy stops red, while the bucket has no lock r
 });
 
 test('a deploy stops, red, when the archive can’t be opened', async () => {
-  const file = join(dir, 'not-a-folder');
-  writeFileSync(file, 'x');
   const { status, out } = await run(['--write', '--deploy'], {
-    TEXT_ARCHIVE_PERSIST: join(file, 'below'),
+    R2_ITEMS_SECRET: '',
   });
   assert.equal(status, 1, out);
   assert.match(out, /::error::archive-legal: .*terms archive/);

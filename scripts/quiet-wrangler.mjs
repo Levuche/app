@@ -3,9 +3,6 @@
 // Nothing it says is printed. A step that fails is named in our words, with
 // Cloudflare's error code when there is one.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 /** An error whose message may stand in a public log. */
 export class StepFailed extends Error {
@@ -31,21 +28,6 @@ export function wrangler(step, args) {
       said
     );
   }
-}
-
-/** Puts text or bytes in a private bucket, under `key`. */
-export function putPrivate(step, bucket, key, body, type) {
-  const file = join(mkdtempSync(join(tmpdir(), 'levuche-put-')), 'object');
-  writeFileSync(file, body);
-  wrangler(step, [
-    'r2',
-    'object',
-    'put',
-    `${bucket}/${key}`,
-    '--remote',
-    `--file=${file}`,
-    `--content-type=${type}`,
-  ]);
 }
 
 /**

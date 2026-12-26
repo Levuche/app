@@ -18,6 +18,9 @@
 //   Answers { order, url, token }, the url being this server's /item-checkout
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
+//   An `Idempotency-Key` works as Buildbase's: the same press again gets the
+//   first answer, and the same key with other words is refused, 422
+//   IDEMPOTENCY_KEY_REUSED. Only an answer that worked is kept.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
 //   back by its token, as { order, holdings, subscription }. A paid order
 //   holds one file grant, its release holding one made-up file, or, for an
@@ -453,6 +456,9 @@ const GUEST_FIELDS = new Set([
   'buyerIpCountry',
 ]);
 
+/** What a newer Buildbase takes as well (`newer` in createSelling). */
+const NEWER_GUEST_FIELDS = new Set(['metadata', 'mayDiffer']);
+
 /** A return URL Buildbase takes: https, or http on localhost. */
 function allowedReturn(value) {
   if (typeof value !== 'string' || !value || value.length > 2000) return false;
@@ -477,6 +483,7 @@ function allowedReturn(value) {
  *   orgId?: string,
  *   apiToken?: string,
  *   shape?: 'storefront' | 'marketplace',
+ *   newer?: boolean,
  *   now?: () => Date,
  * }} [options]
  */
@@ -487,6 +494,9 @@ export function createSelling({
   // Storefront: the creator is the seller of record (plan D1), so the
   // stand-in answers as an app set up that way.
   shape = 'storefront',
+  // Buildbase with its next release: a checkout takes `metadata` and
+  // `mayDiffer`, and a receipt can be sent again.
+  newer = false,
   now = () => new Date(),
 } = {}) {
   /** Workspace id -> seller state name. */
@@ -517,6 +527,8 @@ export function createSelling({
   const rates = new Map();
   /** Checkout and pause calls, oldest first. */
   const calls = [];
+  /** Idempotency-Key -> what it asked, hashed, and the answer it got. */
+  const presses = new Map();
   /** Seller and item reads (the app's publish checks), oldest first. */
   const reads = [];
   const off = { all: false, workspaces: new Set() };
@@ -1188,7 +1200,8 @@ export function createSelling({
     if (typeof body !== 'object' || body === null || Array.isArray(body))
       return invalid('', 'Expected an object');
     for (const key of Object.keys(body))
-      if (!GUEST_FIELDS.has(key)) return invalid(key, `${key} is not allowed`);
+      if (!GUEST_FIELDS.has(key) && !(newer && NEWER_GUEST_FIELDS.has(key)))
+        return invalid(key, `${key} is not allowed`);
     for (const key of ['successUrl', 'cancelUrl', 'name', 'email', 'buyerIp'])
       if (typeof body[key] !== 'string' || !body[key])
         return invalid(key, `${key} is required`);
@@ -1474,6 +1487,10 @@ export function createSelling({
       }
     } else {
       kept.order.checkout = 'expired';
+      // Stripe's page stays open when a buyer leaves it. This one ends, so
+      // the same press starts another.
+      for (const [key, { answer }] of presses)
+        if (answer.body.order._id === orderId) presses.delete(key);
       const entry = items.get(kept.order.lines[0].itemId);
       const variant = entry?.item.variants.find(
         (one) => one.id === kept.order.lines[0].variantId
@@ -1768,7 +1785,24 @@ export function createSelling({
       const token = (headers.authorization ?? '').replace(/^Bearer /, '');
       if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
       const given = await read();
+      const key = headers['idempotency-key'];
+      const same = Object.entries(given ?? {})
+        .filter(([field]) => !(newer && given.mayDiffer?.includes(field)))
+        .sort(([a], [b]) => (a < b ? -1 : 1));
+      const hash = createHash('sha256')
+        .update(JSON.stringify([path, same]))
+        .digest('hex');
+      const before = key ? presses.get(key) : undefined;
+      if (before)
+        return before.hash === hash
+          ? before.answer
+          : refusal(
+              422,
+              'IDEMPOTENCY_KEY_REUSED',
+              'This Idempotency-Key was used with a different request'
+            );
       const answer = guestCheckout(checkoutItem, given);
+      if (key && answer.status === 200) presses.set(key, { hash, answer });
       // What was asked, without the buyer's name, email and address.
       const asked = Object.fromEntries(
         Object.entries(
@@ -1785,6 +1819,18 @@ export function createSelling({
         orderId: answer.body?.order?._id ?? null,
       });
       return answer;
+    }
+
+    // The same answer whether or not the address bought anything.
+    if (
+      newer &&
+      method === 'POST' &&
+      path === '/api/v1/server/commerce/buyers/resend-receipts'
+    ) {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      log({ kind: 'resend-receipts', workspaceId: null, asked: await read() });
+      return { status: 202, body: { ok: true } };
     }
 
     const [, orderOrg, orderId] =

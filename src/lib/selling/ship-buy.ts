@@ -197,6 +197,8 @@ export interface ShipFacts {
   here: string | null;
   /** A size Buildbase just refused as sold out, whatever the read says. */
   gone?: string | null;
+  /** Whatever the read says, as though none were taken: a press sent again. */
+  held?: boolean;
 }
 
 type Sized = Choice & { left: number | null; min: number; max: number };
@@ -212,7 +214,11 @@ function sizes(facts: ShipFacts): (Sized & {
     return [
       {
         ...choice,
-        left: facts.gone === choice.variantId ? 0 : (live.left ?? null),
+        left: facts.held
+          ? null
+          : facts.gone === choice.variantId
+            ? 0
+            : (live.left ?? null),
         min: own.min,
         max: own.max,
         values: own.values,
