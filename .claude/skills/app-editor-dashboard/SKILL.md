@@ -3542,6 +3542,23 @@ redirect that address (browsers refuse it). Tests: `e2e/app.spec.ts` (a
 browser registers it) and `e2e/deployed/app.spec.ts` (after each deploy).
 Which events push is set in the Buildbase console, not here.
 
+### The notification bell
+
+`src/components/notification-bell.tsx`, in the shell's top bar on every
+signed-in screen, always right before Publish (before the slots in the
+editor, which brings its own Publish; hidden there under 384 px, where the
+editor's buttons need the room). The button is ours, the list is
+Buildbase's `NotificationInbox` with no `workspaceId`, so it holds every
+notification for every page the person is on. Don't use the SDK's
+`NotificationBell`: its `title` isn't a `Tip`. What Buildbase sends is in
+the list whether or not email or push delivered it; sign-in codes never
+are. `notificationTarget` (`src/lib/notification-link.ts`) says what a press
+opens: Buildbase's own `/settings/billing` isn't a screen here, so it goes to
+Settings > Payment. The live connection needs Buildbase's `wss:` host in
+`connect-src` (`next.config.ts`); without it the list still refreshes each
+minute. Tests: `e2e/notifications.spec.ts`, with `POST /e2e/notifications` on
+the stand-in Buildbase.
+
 ### Stripe's estimate and the fee example have defaults in code
 
 Read Stripe's estimate with `stripeEstimateFor(env.STRIPE_FEE_ESTIMATE)`
