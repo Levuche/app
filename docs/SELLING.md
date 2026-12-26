@@ -207,7 +207,9 @@ again: on dev, one guest email made two complete free orders.
 - **The claim page** answers a repeat claim like the first one, "Check
   your email", and has Buildbase send the receipt again. Where Buildbase
   can't yet, it says "You’ve already claimed this. Check your email for the
-  link…" ([SITES.md](SITES.md)). Never a payment page. The same form sent
+  link…" ([SITES.md](SITES.md)). The receipt goes again only within 24 hours
+  of the first claim; after that the page says the same, and the first email
+  is the one to look for. Never a payment page. The same form sent
   twice is one claim ([one press, one order](SITES.md#one-press-one-order-190)).
   `checkoutRefusal(status, code, problems, claim)` reads, on a claim,
   any of `CLAIMED_AGAIN_PROBLEMS`, a limit-style code or problem

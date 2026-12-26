@@ -19,8 +19,9 @@
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
 //   An `Idempotency-Key` works as Buildbase's: the same press again gets the
-//   first answer, and the same key with other words is refused, 422
-//   IDEMPOTENCY_KEY_REUSED. Only an answer that worked is kept.
+//   first answer as it was, with `Idempotent-Replayed: true`, and the same
+//   key with other words is refused, 422 IDEMPOTENCY_KEY_REUSED. Only an
+//   answer that worked is kept.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
 //   back by its token, as { order, holdings, subscription }. A paid order
 //   holds one file grant, its release holding one made-up file, or, for an
@@ -1523,7 +1524,11 @@ export function createSelling({
    *   query?: URLSearchParams,
    *   member?: (workspaceId: string) => { status: number, body: unknown } | undefined,
    * }} [options]
-   * @returns {Promise<{ status: number, body: any } | undefined>}
+   * @returns {Promise<{
+   *   status: number,
+   *   body: any,
+   *   headers?: Record<string, string>,
+   * } | undefined>}
    */
   async function route(
     method,
@@ -1795,14 +1800,16 @@ export function createSelling({
       const before = key ? presses.get(key) : undefined;
       if (before)
         return before.hash === hash
-          ? before.answer
+          ? { ...before.answer, headers: { 'Idempotent-Replayed': 'true' } }
           : refusal(
               422,
               'IDEMPOTENCY_KEY_REUSED',
               'This Idempotency-Key was used with a different request'
             );
       const answer = guestCheckout(checkoutItem, given);
-      if (key && answer.status === 200) presses.set(key, { hash, answer });
+      // As it was sent: what happens to the order later doesn't change it.
+      if (key && answer.status === 200)
+        presses.set(key, { hash, answer: structuredClone(answer) });
       // What was asked, without the buyer's name, email and address.
       const asked = Object.fromEntries(
         Object.entries(

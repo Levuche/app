@@ -557,7 +557,9 @@ selling page can't publish without that email.
 
 With `BUYER_EMAILS` set to `on` (a plain variable, in the app and the sites
 Worker), the buy page asks "Email me news from [seller]. I can stop it any
-time." with a box that starts empty and never holds the sale back. A tick is
+time." with a box that starts empty and never holds the sale back. Only a
+form the buyer sees again (a mistake, or back from the payment page) has it
+ticked, when they ticked it themselves. A tick is
 kept once Buildbase started the checkout, as a `seller-news` row in
 `buyer_consents`: the order, the section and the version of the words
 (`NEWS_WORDING_VERSION`), never the buyer's name or email. A yes that can't
@@ -600,14 +602,22 @@ never cached, so no two buyers share one. The press turns the nonce, every
 field as it was sent and what the checkout asks for into the
 `Idempotency-Key` of Buildbase's guest checkout:
 
-| Case                                                                             | What happens                                                                                                                |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Pressed twice, or again after a time-out                                         | The same page to pay on, one order. While the first press is being worked on, the Worker asks again each second, five times |
-| Anything typed, ticked or picked changed                                         | A new checkout with the new words                                                                                           |
-| The form is older than 25 minutes                                                | A new checkout, since the old page may have ended; still one, however often it's pressed                                    |
-| No nonce, or one that isn't ours (a form from before a deploy, a replaced token) | The form once more as it was typed, with no error                                                                           |
-| Back from the payment page, or Try again                                         | The kept form keeps its nonce, so the same words lead to the same checkout                                                  |
-| The last one, or a call's time, held by the first press                          | Buildbase is asked even when the read says it's gone: it answers the buyer's own hold, or refuses                           |
+| Case                                                                             | What happens                                                                                                                                         |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pressed twice, or again after a time-out                                         | The same page to pay on, one order. While the first press is being worked on, the Worker asks again each second, five times                          |
+| Anything typed, ticked or picked changed                                         | A new checkout with the new words                                                                                                                    |
+| The form is older than 25 minutes                                                | A new checkout, since the old page may have ended; still one, however often it's pressed                                                             |
+| No nonce, or one that isn't ours (a form from before a deploy, a replaced token) | The form once more as it was typed, with no error                                                                                                    |
+| Back from the payment page, or Try again                                         | The kept form keeps its nonce, so the same words lead to the same checkout                                                                           |
+| That order is paid by now (the buyer paid, then came back or pressed again)      | A new checkout, one however often it's pressed                                                                                                       |
+| The last one, or a call's time, held by the first press                          | Buildbase is asked even when the read says it's gone: it answers the buyer's own hold, or refuses. Back from the payment page, the form is drawn too |
+
+Whether an order is paid is Buildbase's to say, at the press: when it
+answers with an earlier press's checkout (`Idempotent-Replayed`), the Worker
+reads that order by its token (`paidSince` in `sites/src/buy.ts`). So it
+works also when the buyer never reached the thanks page. The new checkout's
+key is made from the paid order's id. When the order can't be read, the
+buyer gets the page they had and nothing new starts.
 
 The body goes into the key too, because Buildbase refuses a key it has seen
 with another body. With `ORDER_METADATA` on, the checkout also names what may
@@ -660,9 +670,10 @@ product's options, quantity and country.
   checkout's `cancelUrl` and the busy page's Try again. A plain visit draws
   an empty form, as on a shared computer. The address never holds what the
   buyer typed.
-- **Never in it:** a price, the order, or a tick (the seller's emails, the
-  card kept for a deposit), which the buyer gives again. The form's nonce
-  is ([one press, one order](#one-press-one-order-190)).
+- **Never in it:** a price, the order, or the tick for the card kept for a
+  deposit, which the buyer gives again. The box for the seller's emails
+  comes back as they left it, since a changed one is a new checkout. The
+  form's nonce is ([one press, one order](#one-press-one-order-190)).
 - A form too long for four cookies isn't kept, and `cancelUrl` is then the
   plain address. A call comes back to its free times, and a free claim has
   no payment page. Try again keeps both, a call's time included.

@@ -48,6 +48,8 @@ const realFetch = globalThis.fetch;
 let answers: string[] = [];
 /** Buildbase makes the order, and its answer never reaches us. */
 let lost = false;
+/** Buildbase can't say how an order stands. */
+let unread = false;
 /** Keys whose first request is still running, as Buildbase keeps them. */
 const running = new Set<string>();
 
@@ -98,7 +100,12 @@ before(async () => {
       answers.push(`${answer?.status} ${answer?.body?.code ?? ''}`.trim());
       if (lost) throw new DOMException('timed out', 'TimeoutError');
     }
-    return Response.json(answer?.body ?? {}, { status: answer?.status ?? 404 });
+    if (unread && url.pathname.includes('/orders/'))
+      return Response.json({}, { status: 503 });
+    return Response.json(answer?.body ?? {}, {
+      status: answer?.status ?? 404,
+      headers: answer?.headers,
+    });
   }) as typeof fetch;
 });
 
@@ -106,6 +113,7 @@ beforeEach(() => {
   which = 'now';
   answers = [];
   lost = false;
+  unread = false;
   forgetBuyReads();
 });
 
@@ -276,10 +284,12 @@ const visit = (url: string, init: RequestInit = {}, from = WIFI) => {
 
 interface View {
   state: string;
+  news?: boolean;
   nonce?: string;
   retry?: string;
   values?: Record<string, unknown>;
   invalid?: unknown;
+  service?: { choices?: { options: { soldOut?: boolean }[] } };
   call?: {
     pick?: { taken?: boolean; slots: { start: string }[] };
     booking?: { start: string };
@@ -564,6 +574,141 @@ test('back from the payment page, the same words lead to the same one', async ()
     headers: { Cookie: cookiesOf(late) },
   });
   assert.notEqual(returned.nonce, old);
+});
+
+/** Pays an order on Stripe's page, whatever the buyer does after. */
+const pay = (orderId: string) =>
+  assert.ok(buildbases[which].finishCheckout(orderId, true));
+
+test('once an order is paid, the same form buys once more, and only once', async () => {
+  for (which of BOTH)
+    for (const kind of ['tip', 'download', 'service'] as const) {
+      const said = `${which} ${kind}`;
+      const site = await sellingSite(kind);
+      const fields = await form(kind, site);
+      const paying = await press(site.at, fields);
+      const [first] = await site.orders();
+      pay(first.orderId!);
+      // Back from Stripe's page, never by the thanks page.
+      const view = await look(`${site.at}?back=1`, {
+        headers: { Cookie: cookiesOf(paying) },
+      });
+      const again = { ...fields, nonce: view.nonce! };
+      const next = await Promise.all([
+        press(site.at, again),
+        press(site.at, again),
+      ]);
+      next.push(await press(site.at, again));
+      assert.deepEqual(
+        next.map((one) => one.status),
+        [303, 303, 303],
+        said
+      );
+      const pages = new Set(next.map((one) => one.headers.get('Location')));
+      assert.equal(pages.size, 1, said);
+      assert.ok(!pages.has(paying.headers.get('Location')), said);
+      const orders = await site.orders();
+      assert.equal(orders.length, 2, said);
+      // And a third time, once that one is paid too.
+      pay(orders[1].orderId!);
+      const third = await press(site.at, again);
+      assert.equal(third.status, 303, said);
+      assert.equal((await site.orders()).length, 3, said);
+      assert.ok(!answers.some((one) => one.startsWith('422')), said);
+    }
+});
+
+test('when Buildbase can’t say whether it’s paid, no second order starts', async () => {
+  const site = await sellingSite('tip');
+  const fields = await form('tip', site);
+  const first = await press(site.at, fields);
+  pay((await site.orders())[0].orderId!);
+  unread = true;
+  await oneOrder(site, [first, await press(site.at, fields)], 'unread');
+});
+
+test('the last one, once paid, is sold out for a second purchase', async () => {
+  const site = await sellingSite('download', { stock: 1 });
+  const fields = await form('download', site);
+  await press(site.at, fields);
+  pay((await site.orders())[0].orderId!);
+  const again = await press(site.at, fields);
+  assert.equal(((await again.json()) as View).state, 'sold-out');
+  assert.equal((await site.orders()).length, 1);
+});
+
+/** The orders this page's buyers said yes to emails for. */
+const yeses = async (site: Site) =>
+  (
+    await env.DB.prepare(
+      `SELECT order_id AS id FROM buyer_consents
+       WHERE site_id = ?1 AND kind = 'seller-news'`
+    )
+      .bind(site.siteId)
+      .all<{ id: string }>()
+  ).results.map((one) => one.id);
+
+test('back from the payment page, the last one is still there to press for', async () => {
+  const tiers = [{ amount: 4000, stock: 1 }, { amount: 6000 }];
+  for (const [kind, stock] of [
+    ['download', { stock: 1 }],
+    ['service', { service: { days: 7, tiers: tiers.slice(0, 1) } }],
+    ['service', { service: { days: 7, tiers } }],
+  ] as [Kind, Record<string, unknown>][]) {
+    const site = await sellingSite(kind, stock);
+    const fields = await form(kind, site);
+    const first = await press(site.at, fields);
+    const view = await look(`${site.at}?back=1`, {
+      headers: { Cookie: cookiesOf(first) },
+    });
+    assert.equal(view.state, 'open', kind);
+    assert.equal(view.nonce, fields.nonce, kind);
+    assert.ok(!view.service?.choices?.options[0].soldOut, kind);
+    await oneOrder(site, [first, await press(site.at, fields)], kind);
+    // Anybody else, and the same buyer on a new visit, sees it gone.
+    const fresh = await look(site.at, {
+      headers: { Cookie: cookiesOf(first) },
+    });
+    if (fresh.state === 'open')
+      assert.equal(fresh.service!.choices!.options[0].soldOut, true);
+    else assert.equal(fresh.state, 'sold-out');
+  }
+});
+
+test('back with the box for emails ticked: still ticked, and the last one still theirs', async () => {
+  for (which of BOTH) {
+    const site = await sellingSite('download', { stock: 1 });
+    const fields = { ...(await form('download', site)), newsConsent: 'yes' };
+    const first = await press(site.at, fields);
+    const view = await look(`${site.at}?back=1`, {
+      headers: { Cookie: cookiesOf(first) },
+    });
+    assert.equal(view.news, true, which);
+    assert.equal(view.values?.news, true, which);
+    await oneOrder(site, [first, await press(site.at, fields)], which);
+    const [order] = await site.orders();
+    assert.deepEqual(await yeses(site), [order.orderId], which);
+  }
+});
+
+test('the box left as it is now decides: a yes taken back is never kept', async () => {
+  for (which of BOTH) {
+    const site = await sellingSite('download');
+    const fields = await form('download', site);
+    await press(site.at, { ...fields, newsConsent: 'yes' });
+    await press(site.at, fields);
+    const [ticked, empty] = await site.orders();
+    assert.notEqual(ticked.orderId, empty.orderId);
+    assert.deepEqual(await yeses(site), [ticked.orderId], which);
+  }
+  // Drawn again for a mistake, the box is as they left it; a new visit's
+  // is empty.
+  const site = await sellingSite('download');
+  const fields = await form('download', site);
+  const typo = { ...fields, email: 'nope', newsConsent: 'yes' };
+  const drawn = (await (await press(site.at, typo)).json()) as View;
+  assert.equal(drawn.values?.news, true);
+  assert.equal((await look(site.at)).values, undefined);
 });
 
 test('the last one is still the buyer’s when they press again', async () => {

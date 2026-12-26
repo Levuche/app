@@ -234,6 +234,8 @@ const TIMEOUT_MS = 8000;
 /** While the same press is still being worked on: ask again, this often. */
 const IN_PROGRESS_TRIES = 5;
 const IN_PROGRESS_WAIT_MS = 1000;
+/** The most orders of one form already paid that a press looks past. */
+const PAID_TRIES = 10;
 
 /**
  * What may differ between two presses of one form without the buyer doing
@@ -291,6 +293,8 @@ export interface BuyView {
     message?: string;
     /** A service's package and answers (#395), as sent. */
     service?: ServiceValues;
+    /** They ticked the box for the seller's emails: drawn as they left it. */
+    news?: true;
   };
   /**
    * Pay what you want: ui's amount box, from the price and what the buyer
@@ -859,7 +863,14 @@ async function answerBuy(
   let gone: BuyAnswer | null = read!.buy.soldOut
     ? page('sold-out', read)
     : null;
-  if (gone && !post) return gone;
+  // Back from the payment page, or Try again: the form as it was left, kept
+  // in the buyer's own browser. While its mark is fresh, what's gone may be
+  // held by its own press: it's drawn all the same, and the press asks.
+  const left = post ? null : await formLeft({ request, url });
+  const mine =
+    left !== null &&
+    (await readNonce(key.token, left.get(NONCE_FIELD)))?.round === 0;
+  if (gone && !post && !mine) return gone;
   // Where the buyer is: Levuche's own list first (no EU or UK buyers,
   // nothing paid in India, Brazil or Mexico, nothing at all in Cuba, Iran
   // or North Korea, and none whose country isn't known), then the item's
@@ -930,9 +941,7 @@ async function answerBuy(
   if (booking && !post) {
     // Try again after a press that got no answer: its time shows as still
     // picked, since it may be that very press that holds it.
-    const left = await formLeft({ request, url });
-    const mark = await readNonce(key.token, left?.get(NONCE_FIELD));
-    const held = mark?.round === 0 ? readSlot(left!.get(SLOT_FIELD)) : null;
+    const held = mine ? readSlot(left!.get(SLOT_FIELD)) : null;
     if (held && Date.parse(held) > Date.now())
       return page('open', read, 200, {
         values: buyerOf(left!).values,
@@ -977,7 +986,7 @@ async function answerBuy(
     if (!shipping || !canShip(shipFacts()))
       return page('not-taking-orders', read);
     if (allSoldOut(shipFacts())) gone = page('sold-out', read);
-    if (gone && !post) return gone;
+    if (gone && !post && !mine) return gone;
   }
   const drawShip = (
     pick: ShipPick,
@@ -987,7 +996,7 @@ async function answerBuy(
     shipped
       ? {
           ship: shipView(
-            shipFacts(gone),
+            shipFacts(gone, mine),
             pick,
             BUYER_SELLING_WORDS.checkout.ship,
             countryName,
@@ -998,10 +1007,8 @@ async function answerBuy(
   // A preset's link (`?amount=`, #361) only fills the box in: the press
   // posts what the box holds, and that is checked again below.
   if (!post) {
-    // Back from the payment page, or Try again: the form as it was left,
-    // kept in the buyer's own browser. Nothing in it is checked until the
-    // next press, and what's sold and at what price is read as ever.
-    const left = await formLeft({ request, url });
+    // The form as it was left. Nothing in it is checked until the next
+    // press, and what's sold and at what price is read as ever.
     if (left) {
       const typedText = (field: string, most: number) => {
         const value = left.get(field);
@@ -1010,14 +1017,19 @@ async function answerBuy(
       const amount = sale.priceMode === 'pwyw' ? typedText('amount', 20) : '';
       const message =
         sale.typeKey === TIP_TYPE ? typedText(TIP_MESSAGE_FIELD, 2000) : '';
-      return page('open', read, 200, {
+      const typed = service ? readServiceForm(left, service).values : null;
+      // Their package can be picked again, even the last one.
+      const { live, buy } = read!;
+      const stock =
+        mine && typed?.variant
+          ? { ...buy.stock, [typed.variant]: null }
+          : buy.stock;
+      return page('open', { live, buy: { ...buy, stock } }, 200, {
         values: {
           ...buyerOf(left).values,
           ...(amount ? { amount } : {}),
           ...(message ? { message } : {}),
-          ...(service
-            ? { service: readServiceForm(left, service).values }
-            : {}),
+          ...(typed ? { service: typed } : {}),
         },
         ...drawShip(
           shipped ? readShipPick(left, read!.buy.ship!, null) : NOTHING_PICKED
@@ -1321,16 +1333,18 @@ async function answerBuy(
   // Buildbase refuses a key it has seen with another body. So the key is
   // made from the whole body too, less what it was told may differ. Before it
   // can be told, a press from another network is a checkout of its own.
-  const press = await pressKey(mark, form, {
-    blockId,
-    itemId: sale.itemId,
-    ...Object.fromEntries(
-      Object.entries(wanted).filter(
-        ([field]) => !orderMetadataOn(env) || !MAY_DIFFER.includes(field)
-      )
-    ),
-  });
-  const start = async () => {
+  const pressAfter = (paid: string | null) =>
+    pressKey(mark, form, {
+      blockId,
+      itemId: sale.itemId,
+      ...Object.fromEntries(
+        Object.entries(wanted).filter(
+          ([field]) => !orderMetadataOn(env) || !MAY_DIFFER.includes(field)
+        )
+      ),
+      ...(paid ? { paid } : {}),
+    });
+  const ask = async (press: string) => {
     const answer = await fetch(
       `${key.server}/api/v1/server/commerce/guest/items/${encodeURIComponent(sale.itemId)}/checkout`,
       {
@@ -1351,22 +1365,38 @@ async function answerBuy(
       code?: unknown;
       path?: unknown;
       problems?: unknown;
+      order?: { _id?: unknown } | null;
+      token?: unknown;
     } | null;
     return { answer, body };
   };
-  let started: Awaited<ReturnType<typeof start>>;
-  try {
-    started = await start();
+  /** The checkout of a press; null while an earlier one is worked on. */
+  const start = async (press: string) => {
+    let started = await ask(press);
     // Pressed twice, and the first is still being worked on: its answer.
     for (
       let tries = 0;
       started.body?.code === 'IDEMPOTENCY_IN_PROGRESS';
       tries++
     ) {
-      if (tries === IN_PROGRESS_TRIES) return page('busy', read, 503);
+      if (tries === IN_PROGRESS_TRIES) return null;
       await new Promise((done) => setTimeout(done, IN_PROGRESS_WAIT_MS));
-      started = await start();
+      started = await ask(press);
     }
+    return started;
+  };
+  let started: Awaited<ReturnType<typeof start>>;
+  try {
+    started = await start(await pressAfter(null));
+    // This form's order, from an earlier press, and paid since: the buyer
+    // wants another. Its key is made from the paid one, so however often
+    // that is pressed, it's one more order.
+    for (let tries = 0; started; tries++) {
+      const paid = await paidSince(env, started, ip);
+      if (!paid) break;
+      started = tries < PAID_TRIES ? await start(await pressAfter(paid)) : null;
+    }
+    if (!started) return page('busy', read, 503);
   } catch (error) {
     console.error('A checkout did not start', withoutQueries(String(error)));
     return page('busy', read, 503);
@@ -1557,6 +1587,45 @@ async function answerBuy(
     }
   }
   return { kind: 'pay', location, cookies };
+}
+
+/**
+ * The id of the order an earlier press made, when it's paid by now; null for
+ * a checkout started just now, one still to be paid, and one with no payment
+ * page. Null too when Buildbase can't say: the buyer goes on to the page they
+ * had, and nothing new is started.
+ */
+async function paidSince(
+  env: BuyEnv,
+  {
+    answer,
+    body,
+  }: {
+    answer: Response;
+    body: {
+      url?: unknown;
+      order?: { _id?: unknown } | null;
+      token?: unknown;
+    } | null;
+  },
+  ip: string
+): Promise<string | null> {
+  const orderId = body?.order?._id;
+  if (
+    answer.headers.get('Idempotent-Replayed') !== 'true' ||
+    typeof body?.url !== 'string' ||
+    typeof orderId !== 'string' ||
+    typeof body.token !== 'string'
+  )
+    return null;
+  const { readOrder } = await import('./order.ts');
+  const order = await readOrder(env, { orderId, token: body.token }, ip);
+  return order &&
+    order !== 'busy' &&
+    order.standing !== 'confirming' &&
+    order.standing !== 'not-completed'
+    ? orderId
+    : null;
 }
 
 /**
