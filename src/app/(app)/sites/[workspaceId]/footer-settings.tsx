@@ -1,10 +1,12 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useMemo, useState } from 'react';
 import { SeenField, useSeen } from '@/components/seen-field';
 import { SettingsFields } from '@/components/settings-fields';
 import { buttonClasses } from '@/lib/button';
+import { OwnPages } from '@/components/settings/own-pages';
 import { FOOTER_FIELDS, type FooterContent } from '@/lib/footer';
+import type { OwnSite } from '@/lib/own-links';
 import { saveFooter } from './footer-actions';
 
 type Values = Record<string, unknown>;
@@ -19,14 +21,18 @@ export function FooterSettings({
   workspaceId,
   editable,
   footer,
+  own,
 }: {
   workspaceId: string;
   editable: boolean;
   /** The footer as saved, cleaned (readFooter). */
   footer: FooterContent;
+  /** The site's own pages, for a small link to one of them. */
+  own: OwnSite;
 }) {
   const [values, setValues] = useState<Values>(footer as Values);
   const [result, save, saving] = useActionState(saveFooter, null);
+  const ownPages = useMemo(() => ({ site: own }), [own]);
   const seen = useSeen(footer, result?.seen);
   const errors = Object.entries(result?.errors ?? {});
   return (
@@ -34,12 +40,14 @@ export function FooterSettings({
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="footer" value={JSON.stringify(values)} />
       <SeenField value={seen} />
-      <SettingsFields
-        fields={FOOTER_FIELDS}
-        values={values}
-        onChange={setValues}
-        disabled={!editable || saving}
-      />
+      <OwnPages.Provider value={ownPages}>
+        <SettingsFields
+          fields={FOOTER_FIELDS}
+          values={values}
+          onChange={setValues}
+          disabled={!editable || saving}
+        />
+      </OwnPages.Provider>
       {errors.length ? (
         <ul className="text-lv-danger text-app-small m-0 ps-5">
           {errors.map(([path, error]) => (

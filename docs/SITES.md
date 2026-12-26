@@ -406,6 +406,16 @@ Page views and clicks also go to Analytics Engine
   a name to link to, the creator's own or one made from its id
   (`src/lib/section-anchor.ts`), and "Link and QR code" above the editor
   gives a page's or a section's.
+- **Links between a site's pages (#22).** A link a visitor follows can be
+  picked from the site's own pages, under its box in the editor and in the
+  footer's settings (`src/components/settings/own-pages.tsx`). It's kept as
+  the page's path (`/shop`, `/` for Home), so it survives a new handle or a
+  domain. Where a site sits under a path (the dev host, a preview link, the
+  app's frames) `withOwnBase` (`src/lib/own-links.ts`) puts that path in
+  front. Publish lists every link to a page the draft hasn't got
+  (`brokenPageLinks`), typed as a path or as the site's whole address: not a
+  policy, an old address that sends visitors on, or one Levuche keeps. It
+  warns and never stops a publish.
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
