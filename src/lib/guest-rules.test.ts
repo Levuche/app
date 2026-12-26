@@ -2,8 +2,9 @@
 // (#1276). An action on a page goes through siteAction, whose answer for a
 // guest is GUEST_RULES's row for that permission; anything else is listed
 // here with how it treats a guest. A new action, or a new route that takes
-// a POST, fails this test until it's decided. Read from the code, as the
-// actions need a real request. Run with `npm test`.
+// a POST, fails this test until it's decided; on dev's own push it only
+// warns (../test/undecided.ts). Read from the code, as the actions need a
+// real request. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GUEST_RULES } from './guest.ts';
 import { ACTIONS } from './permissions.ts';
+import { undecided } from '../test/undecided.ts';
 
 const app = fileURLToPath(new URL('../app', import.meta.url));
 
@@ -104,7 +106,6 @@ test('every other server action is decided for a guest', () => {
       }
       const entry = `${path} ${name}`;
       seen.push(entry);
-      assert.ok(entry in ENTRIES, `${entry}: say what a guest may do`);
       if (ENTRIES[entry] === 'email')
         assert.match(
           code + read(path),
@@ -112,7 +113,14 @@ test('every other server action is decided for a guest', () => {
           `${entry} refuses a guest`
         );
     }
-  assert.deepEqual(seen.sort(), Object.keys(ENTRIES).sort());
+  undecided([
+    ...seen
+      .filter((entry) => !(entry in ENTRIES))
+      .map((entry) => `${entry}: say in ENTRIES what a guest may do`),
+    ...Object.keys(ENTRIES)
+      .filter((entry) => !seen.includes(entry))
+      .map((entry) => `${entry} is gone: take it out of ENTRIES`),
+  ]);
 });
 
 /** Routes that change something, and how each treats a guest. */
@@ -156,10 +164,15 @@ test('every route that takes a change is decided for a guest', () => {
         read(path)
       )
   );
-  for (const path of changing)
-    assert.ok(path in ROUTES, `${path}: say in ROUTES what a guest may do`);
-  assert.deepEqual(changing, Object.keys(ROUTES).sort());
+  undecided([
+    ...changing
+      .filter((path) => !(path in ROUTES))
+      .map((path) => `${path}: say in ROUTES what a guest may do`),
+    ...Object.keys(ROUTES)
+      .filter((path) => !changing.includes(path))
+      .map((path) => `${path} is gone: take it out of ROUTES`),
+  ]);
   for (const [path, how] of Object.entries(ROUTES))
-    if (how === 'email' && !path.startsWith('mcp/'))
+    if (how === 'email' && !path.startsWith('mcp/') && files.includes(path))
       assert.match(read(path), /emailFirst\(|isGuestGrant\(/, path);
 });
