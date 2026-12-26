@@ -24,13 +24,19 @@ US, Stripe may send you a Form 1099-K for the payments it handled for you.
 
 - Buyers in the EU, the UK, Australia and many other places pay VAT or GST
   on digital products, charged at the buyer's rate.
-- For now, buyers in the EU and the UK can't buy through Levuche, so you
-  don't charge EU or UK VAT on your Levuche sales. When Levuche opens sales
-  there, Levuche will charge and pay that VAT itself, and we'll tell you
-  before that starts.
-- Buyers in India, Brazil and Mexico can't buy through Levuche for now
-  either, because tax there can be due from the first sale. People there can
-  still get your free downloads and book your free calls.
+- **Downloads, paid calls and things you ship** aren't sold to buyers in the
+  EU, the UK, India, Brazil or Mexico yet, because tax there can be due from
+  the first sale. When Levuche opens one of them, we'll tell you before that
+  starts who charges and pays the tax.
+- **Custom work** you make for one buyer can also be sold in the UK. A buyer
+  there can cancel for 14 days, so the buy page asks them to let you start at
+  once. If they then cancel, they pay for the work you've done so far.
+- **Tips and free products** are open almost everywhere. Don't give anything
+  back for a tip. If a fan gets something for it, sell that as a product.
+
+Nobody in Cuba, Iran, North Korea, Syria, Russia, Belarus, Crimea, Donetsk or
+Luhansk can buy, tip or claim anything. US sanctions cover some of these
+places, and Levuche leaves out the others.
 
 ## Charging tax at checkout
 
@@ -60,10 +66,9 @@ agreed to about taxes.
 
 ## If something goes wrong
 
-- **A buyer in the EU, the UK, India, Brazil or Mexico can't pay**: that's
-  expected for now. Levuche doesn't take payments from buyers there yet, and
-  the checkout tells them before they pay. Buyers in Cuba, Iran and North
-  Korea can't buy or claim anything, because US sanctions rule it out.
+- **A buyer reads "Not sold where you are"**: what they chose isn't sold in
+  their country yet. The list is under "VAT and GST outside the US" above. The
+  checkout tells them before they pay.
 - **You got a tax form from Stripe**: it lists the payments Stripe handled
   for you. Keep it with your sales records, and ask an accountant how to
   report it where you live.

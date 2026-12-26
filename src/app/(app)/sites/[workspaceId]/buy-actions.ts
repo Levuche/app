@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import {
   checkoutRefusal,
   NO_BADGE_FEATURE,
+  NOT_SOLD_HERE,
   PAGES_FEATURE,
   refusalTag,
   SITE_FEATURE,
@@ -12,6 +13,7 @@ import {
 import { badgePath } from '@/lib/badge';
 import { DOMAIN_FEATURE } from '@/lib/domains';
 import { bbWrites } from '@/lib/buildbase';
+import { closedHere } from '@/lib/closed-here';
 import { fromForm } from '@/lib/site-action';
 import {
   isAddOnFeature,
@@ -75,6 +77,8 @@ async function checkBuy(
   slug: string
 ): Promise<{ offer: AddOn } | { outcome: string }> {
   if (!isAddOnFeature(slug)) return { outcome: '' };
+  // Levuche sells nothing in the closed places (buyer-countries.ts).
+  if (await closedHere()) return { outcome: NOT_SOLD_HERE };
   const { paid, pagesOwned, paidKnown, packs, noBadge } = access;
   const pack = packOfFeature(slug);
   if (pack) {

@@ -1,4 +1,9 @@
-import { whyNoCheckout, whyNotForSale } from '@/lib/billing';
+import {
+  NOT_SOLD_HERE,
+  NOT_SOLD_HERE_WORDS,
+  whyNoCheckout,
+  whyNotForSale,
+} from '@/lib/billing';
 import { sellingRefusalWords } from '@/lib/selling/gates';
 
 /** What the last action did, from ?done= (set by ./actions.ts). */
@@ -29,6 +34,7 @@ export function outcome(
   if (done === 'online-needs-pages')
     return 'Your site is still offline: its last published version has several pages, and those aren’t bought. Buy several pages, or publish your draft with Home alone. Then put it back online.';
   if (done === 'not-for-sale') return whyNotForSale(null);
+  if (done === NOT_SOLD_HERE) return NOT_SOLD_HERE_WORDS;
   if (done === 'not-allowed')
     return 'Only admins of this page can buy it. Ask one of them.';
   if (done === 'not-bought') return whyNoCheckout(why);
