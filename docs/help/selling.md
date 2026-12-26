@@ -159,13 +159,13 @@ what the buyer paid, Levuche's fee, and what you get before Stripe's
 fees. After a refund, the fee and what you get are what's left: 0 when
 all of it went back.
 
-To refund, open the order and choose **Refund**. It sends the money back
-to the buyer's card, their downloads from that order stop working, and
-it can't be undone. Only the owner and admins can refund.
-
 If a buyer lost their receipt, open the order and choose **Send the
 receipt again**. It goes to the email they bought with, up to three times
 a day.
+
+To refund, open the order and choose **Refund**. It sends the money back
+to the buyer's card, their downloads from that order stop working, and
+it can't be undone. Only the owner and admins can refund.
 
 ### If a buyer disputes a payment
 
