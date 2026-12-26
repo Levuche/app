@@ -13,6 +13,7 @@ import { refuseCrossSiteFormPost } from '@/lib/same-origin';
 import { refuseAgentRequest } from '@/lib/selling/person-only';
 import { handleRequestAction } from '@/lib/selling/request-actions';
 import { serviceMail } from '@/lib/selling/service-mail-settings';
+import { emailFirst } from '@/lib/guest';
 import { databases, fileBucket, getSite } from '@/lib/sites';
 
 export const dynamic = 'force-dynamic';
@@ -25,10 +26,12 @@ export async function POST(
     refuseAgentRequest(request) ?? refuseCrossSiteFormPost(request);
   if (refused) return refused;
   const { workspaceId, orderId } = await params;
-  const { site, allows } = await getSite(workspaceId);
+  const access = await getSite(workspaceId);
+  const { site, allows } = access;
   return handleRequestAction({
     request,
-    allowed: allows('sell'),
+    // A guest sells nothing until they give an email (#1276).
+    allowed: allows('sell') && !emailFirst(access, 'sell'),
     siteId: site.id,
     orderId,
     env: await databases(),

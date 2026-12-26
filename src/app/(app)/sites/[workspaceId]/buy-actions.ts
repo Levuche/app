@@ -20,7 +20,7 @@ import {
   packsPath,
 } from '@/lib/packs';
 import { savePageHref } from '@/lib/guest';
-import { buyNeedsEmail, EMAIL_NEEDED } from '@/lib/guest-upgrade';
+import { EMAIL_NEEDED } from '@/lib/guest-upgrade';
 import { appUrl } from '@/lib/site';
 import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
@@ -75,8 +75,6 @@ async function checkBuy(
   slug: string
 ): Promise<{ offer: AddOn } | { outcome: string }> {
   if (!isAddOnFeature(slug)) return { outcome: '' };
-  // A guest never reaches the checkout, whatever the browser sends (#1111).
-  if (buyNeedsEmail(access)) return { outcome: EMAIL_NEEDED };
   const { paid, pagesOwned, paidKnown, packs, noBadge } = access;
   const pack = packOfFeature(slug);
   if (pack) {
@@ -135,6 +133,9 @@ export const buyAddOn = siteAction(
     workspace: fromForm,
     refused: (_whoCan, slug: string, form: FormData): never =>
       done(fromForm(form), slug, 'not-allowed'),
+    // A guest never reaches the checkout, whatever the browser sends (#1111).
+    emailFirst: (_words, slug: string, form: FormData): never =>
+      done(fromForm(form), slug, EMAIL_NEEDED),
     // A purchase goes back with a fixed outcome, which can't say "too
     // fast", and Stripe's checkout is in front of it anyway.
     limited: false,
@@ -215,6 +216,9 @@ export const prepareBuy = siteAction(
     workspace: fromForm,
     refused: (_whoCan, slug: string, form: FormData): BuyPlan => ({
       to: backTo(fromForm(form), slug, 'not-allowed'),
+    }),
+    emailFirst: (_words, slug: string, form: FormData): BuyPlan => ({
+      to: backTo(fromForm(form), slug, EMAIL_NEEDED),
     }),
     limited: false,
   },

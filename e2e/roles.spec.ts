@@ -51,7 +51,7 @@ const EXPECTED: Record<
     readOnly: false,
     leave: true,
     deleteButton: false,
-    whoCan: ['rename', 'manage', 'receipts', 'delete'],
+    whoCan: ['rename', 'manage', 'verifySearch', 'receipts', 'delete'],
     sell: false,
     edits: true,
   },
@@ -59,7 +59,7 @@ const EXPECTED: Record<
     readOnly: true,
     leave: true,
     deleteButton: false,
-    whoCan: ['rename', 'manage', 'receipts', 'delete'],
+    whoCan: ['rename', 'manage', 'verifySearch', 'receipts', 'delete'],
     sell: false,
     edits: false,
   },
@@ -138,7 +138,13 @@ test('each role sees and may do what the matrix says, on one page', async ({
       await expect(
         page.getByRole('button', { name: 'Delete page', exact: true })
       ).toHaveCount(want.deleteButton ? 1 : 0);
-      for (const action of ['rename', 'manage', 'receipts', 'delete'])
+      for (const action of [
+        'rename',
+        'manage',
+        'verifySearch',
+        'receipts',
+        'delete',
+      ])
         await expect(
           page.locator(`[data-who-can="${action}"]`),
           `${role}: who can ${action}`

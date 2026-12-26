@@ -19,6 +19,7 @@ import {
 } from '@/lib/example-start';
 import { appeal } from '@/lib/moderation';
 import { isPictureAddress } from '@/lib/pictures';
+import { NOT_THE_TAG, searchConsoleCode } from '@/lib/search-console';
 import {
   barColorHex,
   cleanShareText,
@@ -390,6 +391,42 @@ export const setHiddenFromSearch = siteAction(
       message: hidden
         ? 'Your page now asks search engines not to list it.'
         : 'Search engines can list your page again.',
+    };
+  }
+);
+
+/**
+ * Puts the code from Google Search Console on the live page, or takes it
+ * off, so the creator can see there what people search to find it. It
+ * applies at once, with no publish. For the owner and admins, checked with
+ * Buildbase on every call: whoever's code it is sees the page's searches.
+ */
+export const saveSearchConsole = siteAction(
+  'verifySearch',
+  { workspace: fromForm, refused: refusedAsMessage },
+  async (
+    { site },
+    _previous: SharingResult,
+    form: FormData
+  ): Promise<SharingResult> => {
+    const workspaceId = site.workspaceId;
+    const remove = form.get('remove') === 'true';
+    const code = remove ? null : searchConsoleCode(form.get('code'));
+    if (!remove && !code) return { ok: false, message: NOT_THE_TAG };
+    const done = await siteStore(await database(), {
+      workspaceId,
+    }).setSearchConsoleCode(site.id, code);
+    revalidatePath(`/sites/${workspaceId}`, 'layout');
+    if (!done)
+      return {
+        ok: false,
+        message: 'That didn’t change. Reload and try again.',
+      };
+    return {
+      ok: true,
+      message: remove
+        ? 'The code is off your page.'
+        : 'Saved. Go back to Search Console and choose Verify.',
     };
   }
 );

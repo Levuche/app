@@ -27,6 +27,7 @@ const GUIDES = [
   'Free downloads',
   'Short links and QR codes',
   'Your own domain',
+  'Get your page on Google',
   'Stats',
   'Answers',
   'Sharing a preview link',

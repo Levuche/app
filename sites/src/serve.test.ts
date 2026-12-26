@@ -80,12 +80,13 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     program,
     preview,
     madeWith,
+    searchConsoleCode,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${searchConsoleCode ? ` google=${searchConsoleCode}` : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
   buy({ site, view, madeWith }) {
     renderer.drawn += 1;
@@ -488,6 +489,8 @@ test('every host has Levuche’s icons at its root, whatever its site’s state'
         response.headers.get('Cache-Control'),
         'public, max-age=86400'
       );
+      // Google shows an icon only when it may read it.
+      assert.equal(response.headers.get('X-Robots-Tag'), null);
     }
     const onDev = await serve(
       new Request(`https://sites-dev.levuche.com/${name}`),
@@ -766,18 +769,126 @@ test('a social app’s own browser is told apart, and gets its own copy', async 
 });
 
 test('the sitemap leaves out pages kept to their link, and escapes addresses', () => {
-  const xml = sitemapXml(
-    'https://sam.levuche.page',
-    [
-      { path: '', hidden: false },
-      { path: 'secret', hidden: true },
-      { path: 'a&b', hidden: false },
-    ],
-    '2026-11-26T10:00:00.000Z'
+  const at = '2026-11-26T10:00:00.000Z';
+  const xml = sitemapXml('https://sam.levuche.page', [
+    { path: '', hidden: false, changed: at },
+    { path: 'secret', hidden: true, changed: at },
+    { path: 'a&b', hidden: false },
+  ]);
+  assert.match(
+    xml,
+    /<loc>https:\/\/sam\.levuche\.page\/<\/loc><lastmod>2026-11-26T10:00:00\.000Z<\/lastmod>/
   );
-  assert.match(xml, /<loc>https:\/\/sam\.levuche\.page\/<\/loc>/);
   assert.doesNotMatch(xml, /secret/);
-  assert.match(xml, /a&#38;b/);
+  // No date is better than a wrong one.
+  assert.match(xml, /a&#38;b<\/loc><\/url>/);
+});
+
+test('levuche.page lists the sitemap of every page search engines may show', async () => {
+  const cache = memoryCache();
+  const filled = async (handle: string) => {
+    const live = await liveSite(`ws-${handle}`, handle);
+    const [home] = await live.store.pages(live.site.id);
+    assert.ok(
+      await live.store.addBlock(home.id, 'section-heading', { title: 'Hello' })
+    );
+    assert.equal(await live.store.publish(live.site.id, 'user-1', null), 2);
+    return live;
+  };
+  await filled('listed-one');
+  await liveSite('ws-listed-bare', 'listed-bare');
+  const hidden = await filled('listed-hidden');
+  assert.ok(await hidden.store.setHiddenFromSearch(hidden.site.id, true));
+  const offline = await filled('listed-offline');
+  await offline.store.setOffline(offline.site.id, true);
+  const own = await filled('listed-own');
+  assert.equal(
+    await domainStore(env.DB, own.site.id).connect(
+      'www.listed-own.example',
+      'e'.repeat(24),
+      '2999-01-01T00:00:00.000Z'
+    ),
+    true
+  );
+  const list = async (kept?: Cache) => {
+    const response = await get('https://levuche.page/sitemap.xml', {}, kept);
+    assert.equal(response.status, 200);
+    assert.equal(
+      response.headers.get('Content-Type'),
+      'application/xml; charset=utf-8'
+    );
+    return response.text();
+  };
+  const before = await list();
+  assert.match(before, /<sitemapindex /);
+  assert.match(
+    before,
+    /<loc>https:\/\/listed-one\.levuche\.page\/sitemap\.xml<\/loc><lastmod>20\d\d-/
+  );
+  // Not one with only a name on it, hidden from search, or offline.
+  assert.doesNotMatch(before, /listed-(bare|hidden|offline)/);
+  // Until its own domain works, it's here; then it's on that domain.
+  assert.match(before, /listed-own/);
+  await env.DB.prepare(
+    `UPDATE site_domains SET hostname_status = 'active', ssl_status = 'active'
+     WHERE site_id = ?1`
+  )
+    .bind(own.site.id)
+    .run();
+  assert.doesNotMatch(await list(), /listed-own/);
+
+  // Kept for an hour, so a crawler can't keep the database busy.
+  const first = await list(cache);
+  await filled('listed-later');
+  assert.equal(await list(cache), first);
+  assert.match(await list(), /listed-later/);
+
+  const robots = await (await get('https://levuche.page/robots.txt')).text();
+  assert.match(robots, /^Allow: \/sitemap\.xml\$$/m);
+  assert.match(robots, /^Disallow: \/$/m);
+  assert.match(robots, /^Sitemap: https:\/\/levuche\.page\/sitemap\.xml$/m);
+  // www goes to the one address, and dev has no list.
+  assert.equal((await get('https://www.levuche.page/sitemap.xml')).status, 301);
+  const dev = await serve(
+    new Request('https://levuche.page/sitemap.xml'),
+    { ...env, SITES_NOINDEX: 'true' },
+    renderer
+  );
+  assert.equal(dev.status, 301);
+});
+
+test('each page in the sitemap has the date its own words last changed', async () => {
+  const workspaceId = 'ws-dates';
+  const store = siteStore(env.DB, { workspaceId });
+  const pages = pageStore(env.DB, { workspaceId });
+  const site = await store.create('page-dates', starterBlocks('page-dates'));
+  assert.ok(site);
+  await pages.add(site.id, { title: 'Shop', path: 'shop' }, [
+    { type: 'section-heading', props: { title: 'Shop' } },
+  ]);
+  // A new page is hidden until its creator shows it.
+  await env.DB.prepare('UPDATE pages SET hidden = 0 WHERE site_id = ?1')
+    .bind(site.id)
+    .run();
+  assert.equal(await store.publish(site.id, 'sam', null), 1);
+  const [, shop] = await store.pages(site.id);
+  const [heading] = await store.blocks(shop.id);
+  assert.ok(await store.updateBlock(heading.id, { title: 'My shop' }));
+  assert.equal(await store.publish(site.id, 'sam', null), 2);
+  // Published again with no words changed: every page keeps its date.
+  assert.equal(await store.publish(site.id, 'sam', null), 3);
+  const days = ['2026-12-01', '2026-12-05', '2026-12-09'];
+  for (const [index, day] of days.entries())
+    await env.DB.prepare(
+      'UPDATE versions SET published_at = ?3 WHERE site_id = ?1 AND number = ?2'
+    )
+      .bind(site.id, index + 1, `${day}T10:00:00.000Z`)
+      .run();
+  const xml = await (
+    await get('https://page-dates.levuche.page/sitemap.xml')
+  ).text();
+  assert.match(xml, /levuche\.page\/<\/loc><lastmod>2026-12-01T/);
+  assert.match(xml, /levuche\.page\/shop<\/loc><lastmod>2026-12-05T/);
 });
 
 test('a live site has a sharing picture, at an address that changes with it', async () => {
@@ -893,6 +1004,7 @@ test('a site’s own sharing picture, bar colour and icon (C17)', async () => {
   const icon = await get(iconAt, {}, cache);
   assert.equal(icon.status, 200);
   assert.equal(icon.headers.get('Content-Type'), 'image/png');
+  assert.equal(icon.headers.get('X-Robots-Tag'), null);
   assert.equal(
     await icon.text(),
     'https://pictures.test/square.png cut to 180x180 png'
@@ -943,6 +1055,35 @@ test('a site’s own sharing picture, bar colour and icon (C17)', async () => {
   ).text();
   assert.match(plain, /share-[0-9a-f]{16}\.png bar=none icon=none/);
   assert.equal((await get(newIcon, {}, cache)).status, 404);
+});
+
+test('Google’s code is on Home alone, at once, and gone when it’s taken off', async () => {
+  const workspaceId = 'ws-google';
+  const store = siteStore(env.DB, { workspaceId });
+  const site = await store.create('google-me', starterBlocks('google-me'));
+  assert.ok(site);
+  await pageStore(env.DB, { workspaceId }).add(
+    site.id,
+    { title: 'Shop', path: 'shop' },
+    [{ type: 'section-heading', props: { title: 'Shop' } }]
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+  const cache = memoryCache();
+  const at = (path = '') =>
+    get(`https://google-me.levuche.page/${path}`, {}, cache);
+  const before = await at();
+  assert.doesNotMatch(await before.text(), /google=/);
+
+  // No publish: the kept copy and the browser's own are both left behind.
+  const code = 'made-up_code-0123456789';
+  assert.ok(await store.setSearchConsoleCode(site.id, code));
+  const after = await at();
+  assert.match(await after.text(), new RegExp(` google=${code}$`));
+  assert.notEqual(after.headers.get('ETag'), before.headers.get('ETag'));
+  assert.doesNotMatch(await (await at('shop')).text(), /google=/);
+
+  assert.ok(await store.setSearchConsoleCode(site.id, null));
+  assert.doesNotMatch(await (await at()).text(), /google=/);
 });
 
 test('a site hidden from search says noindex at once, with no sitemap', async () => {

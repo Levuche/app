@@ -1349,6 +1349,26 @@ export const notReadYet = (type: string): string | null =>
       ? LIVE_SECTIONS[type].missing
       : null;
 
+/** What the sections the app reads miss, each with a name to keep as it is. */
+const NOT_READ: ReadonlySet<string> = new Set([
+  NOT_READ_YET,
+  ...Object.values(LIVE_SECTIONS).map((section) => section.missing),
+]);
+
+/**
+ * What a section still misses, for the middle of a sentence: "Add who said
+ * it to quote 1 to show this section." The names in what's still to be read
+ * keep their capitals: "Add the contributions from GitHub".
+ */
+export const missingInWords = (missing: readonly string[]) =>
+  missing
+    .map((part) =>
+      NOT_READ.has(part)
+        ? part.charAt(0).toLowerCase() + part.slice(1)
+        : part.toLowerCase()
+    )
+    .join(' and ');
+
 /** What to do about a section that isn't read yet, for Publish to say. */
 const notReadAdvice = (type: string) =>
   isLiveType(type)
@@ -1587,7 +1607,7 @@ function actionCardProblem(
  * The settings ui draws as formatted text (RichText), where a creator or
  * an agent can write a link: [words](https://…) or an address in full.
  */
-const RICH_TEXT: Readonly<Record<string, readonly string[]>> = {
+export const RICH_TEXT: Readonly<Record<string, readonly string[]>> = {
   'text-block': ['text'],
   'creator-policy': ['text'],
 };
