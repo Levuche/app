@@ -11,7 +11,7 @@ import {
   type BuyerEmailStatus,
   buyerEmailStore,
 } from '@/lib/selling/buyer-email-store';
-import { audienceOf } from '@/lib/selling/buyer-emails';
+import { chosenPeople, SIGNUPS } from '@/lib/selling/buyer-emails';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
 import { ORDERS_READ_MAX } from '@/lib/selling/orders-view';
 import { sellingTabPath } from '@/lib/selling/tabs';
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Selling > Emails (#279): the owner and admins write to buyers who said
- * yes to news on the buy page, and see how far each email got. Only counts
+ * yes to news on the buy page and to confirmed sign-ups, and see how far each email got. Only counts
  * show here, never who: Orders has the buyers. Not found until the deploy
  * turns it on (BUYER_EMAILS). The emails themselves go from the sites
  * Worker's job (src/lib/selling/buyer-email-run.ts).
@@ -65,7 +65,7 @@ export default async function SellingEmails({ params }: Props) {
         <p role="alert" className="m-0" data-emails-cant-load>
           {WORDS.cantLoad}
         </p>
-      ) : audience.people.length === 0 ? (
+      ) : audience.buyers.length + audience.signups.length === 0 ? (
         <div
           className="border-lv-line rounded-app-lg border"
           data-emails-nobody
@@ -105,13 +105,24 @@ export default async function SellingEmails({ params }: Props) {
             audiences={[
               {
                 itemId: '',
-                title: null,
-                people: audienceOf(audience.people, null).length,
+                label: WORDS.everyone(chosenPeople(audience, '').length),
+                people: chosenPeople(audience, '').length,
               },
+              ...(audience.signups.length
+                ? [
+                    {
+                      itemId: SIGNUPS,
+                      label: WORDS.signups(
+                        chosenPeople(audience, SIGNUPS).length
+                      ),
+                      people: chosenPeople(audience, SIGNUPS).length,
+                    },
+                  ]
+                : []),
               ...audience.products.map(({ id, title }) => ({
                 itemId: id,
-                title,
-                people: audienceOf(audience.people, id).length,
+                label: WORDS.product(title, chosenPeople(audience, id).length),
+                people: chosenPeople(audience, id).length,
               })),
             ]}
             note={audience.more ? WORDS.olderOrders(ORDERS_READ_MAX) : null}

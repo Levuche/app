@@ -16,6 +16,7 @@ import type { FormAnswer, FormAnswerProblem } from '@levuche/ui';
 import { toCsv } from './csv.ts';
 import { canFetchLink } from './link-details.ts';
 import { madeAnchor } from './section-anchor.ts';
+import { BUYER_SELLING_WORDS } from './selling-copy.ts';
 
 /**
  * Who may see answers and where they go (docs/ROLES.md): answers are the
@@ -93,6 +94,11 @@ export interface FormState {
   status: 'sent' | 'error';
   values?: Record<string, string | string[]>;
   problems?: Record<string, FormAnswerProblem>;
+  /**
+   * A newsletter sign-up still has to be confirmed by email (#279), so its
+   * thanks say to look there.
+   */
+  confirm?: boolean;
   /** A locked link's own link, once its code was right (locked-link.ts). */
   open?: string;
 }
@@ -119,18 +125,36 @@ export function visitorFormProps(blockId: string, state?: FormState | null) {
  * The props a live page adds to any section that posts (POSTING_BLOCKS):
  * a form section's as visitorFormProps; a contact form and a newsletter
  * sign-up take only where to post and how it went, since they draw no
- * line beside each box.
+ * line beside each box. A sign-up that has to be confirmed says so after
+ * the creator's own thanks.
  */
 export function visitorSendProps(
   type: string,
   blockId: string,
-  state?: FormState | null
+  state?: FormState | null,
+  labels?: unknown
 ) {
   const props = visitorFormProps(blockId, state);
   if (type === 'form-section') return props;
+  const own = (labels ?? {}) as { sent?: unknown };
+  const confirm =
+    type === 'newsletter-band' &&
+    state?.blockId === blockId &&
+    state.status === 'sent' &&
+    state.confirm;
   return {
     action: props.action,
     ...('status' in props ? { status: props.status } : {}),
+    ...(confirm
+      ? {
+          labels: {
+            ...own,
+            sent: [own.sent, BUYER_SELLING_WORDS.confirmNews.sent]
+              .filter((one) => typeof one === 'string' && one.trim())
+              .join(' '),
+          },
+        }
+      : {}),
   };
 }
 

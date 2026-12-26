@@ -667,9 +667,16 @@ Off until the owner turns it on, on dev first. How it works:
    `unsubscribeUrl` on `POST /api/v1/server/emails/send`:** an older one
    refuses the checkout with a 400, and nobody could buy.
 
-The dev app is behind Cloudflare Access, so a stop link from a dev email
-opens only for the team: on dev, email only the team's own addresses. In
-production `/stop-emails/*` must stay open to everyone.
+The same switch asks newsletter sign-ups to confirm and offers buyers one
+reminder of an unpaid checkout. For the reminder the API key's role also needs
+**update** on `marketplace_orders`, which Buildbase asks of
+`GET /api/v1/server/commerce/buyers/orders`: without it each run with one due
+logs `checkout-reminders-ended buyer-orders-401` (or `403`) and no reminder
+goes, while news still does.
+
+The dev app is behind Cloudflare Access, so a stop or confirm link from a dev
+email opens only for the team: on dev, email only the team's own addresses. In
+production `/stop-emails/*` and `/confirm-news/*` must stay open to everyone.
 
 ## Several pages on one site
 

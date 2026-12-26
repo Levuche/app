@@ -572,6 +572,11 @@ and a tick posted anyway is ignored.
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
 
+With the same switch, a second unticked box offers one reminder if the buyer
+doesn't finish paying (`remindMe`, kept as a `checkout-reminder` row): not for
+a free claim or a tip, and only on a page with a postal address, which the
+email needs.
+
 ### Where an order came from
 
 Once Buildbase made the order, the buy page keeps one row about it in
@@ -1057,6 +1062,9 @@ live page (`sites/src/forms.ts`):
   site, counted in memory by Cloudflare. A site takes at most
   `ANSWERS_PER_HOUR` answers an hour, whoever sends them. Either limit
   draws the form again with "That didn't go through" (429).
+- **Confirmed.** With `BUYER_EMAILS` on, a newsletter sign-up on a page that
+  can sell is also emailed a link to confirm, before its creator may write to
+  it ([SELLING.md](SELLING.md#emails-to-buyers-279)).
 - **Kept.** A good send is one `form_answers` row: the page, the block,
   the live version and the checked answers. No IP, user agent or cookie.
   Rows go with the site when it's purged, and before that only when someone

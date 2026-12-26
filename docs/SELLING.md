@@ -131,7 +131,8 @@ Until the events are added, nothing is sent and nothing changes.
 ## Emails to buyers (#279)
 
 The owner and admins write to buyers who said yes on `/buy`
-([SITES.md](SITES.md#emails-from-the-seller-279)), in **Selling > Emails**.
+([SITES.md](SITES.md#emails-from-the-seller-279)), and to people who signed
+up on the page and confirmed it, in **Selling > Emails**.
 All of it is off until `BUYER_EMAILS` is `on` in the app and the sites
 Worker ([DEPLOY.md](DEPLOY.md#emails-to-buyers-279)); the screen is then a
 404 and its menu item is hidden. The code is `src/lib/selling/buyer-emails.ts`
@@ -142,6 +143,21 @@ or refunded in part, who hasn't asked this page to stop since that yes. Once
 each, however often they bought, and at most 500 people an email, the latest
 yes first. An email can go to one product's buyers. Free claimers and buyers
 from before the box never get one. The screen shows counts, never names.
+
+**Sign-ups.** Anyone can type any address into a newsletter section, so a
+sign-up counts only once that address confirmed it
+(`src/lib/selling/news-signups.ts`, `news_signups`, migration 0102). Where the
+creator can write to people at all (`BUYER_EMAILS` on, selling open, a postal
+address on the live page), the sites Worker emails each new sign-up a link to
+`/confirm-news/<code>` in the app, and the section's thanks say to look for it.
+Opening the link changes nothing; its button confirms. It works for 7 days. An
+address is asked once a day at most, never again once it confirmed, and all
+pages together ask at most `BUYER_EMAILS_PER_DAY` people a UTC day. Sign-ups
+from before the switch, and those of a page that couldn't sell then, were
+never asked and never get an email; signing up again asks them. The address
+stays in the answer alone: delete the answer, or let the page's own limit on
+keeping answers delete it, and that person is off the list. "Who gets it" has
+everyone (each address once), those who signed up, and each product's buyers.
 
 **Sending.** Send only queues it. The sites Worker's five-minute Cron
 Trigger starts about 5 minutes later, so it can be cancelled whole; after
@@ -192,9 +208,23 @@ whole app and still applies on top.
 **No agent.** Nothing in `src/lib/agent/` reads or sends these; a person
 presses Send.
 
-Not built: emails to people who signed up without buying (they need a
-confirmed sign-up first, #29), a reminder about an unfinished checkout, and
-the box on free claims.
+**One reminder of an unpaid checkout.** A second box on `/buy`, unticked too:
+"If I don't finish paying, email me one reminder about this from [seller]."
+Not for a free claim or a tip, nor on a page without a postal address. A tick
+is a `checkout-reminder` row in `buyer_consents`. From 24 hours later the same
+five-minute job (`src/lib/selling/checkout-reminder-run.ts`) reads the order
+again and sends one email with a link back to `/buy/<section id>`, where the
+price and policies are today's and the buyer agrees again. Nothing goes if the
+order was paid, the buyer paid this seller for anything since or ever had this
+product, the page isn't live or no longer sells it there, they stopped the
+page's emails since, or the page reminded that address in the last 30 days. A
+payment page still open is looked at again; after three more days it's
+dropped. `checkout_reminders` (0102) has a hash of the address, never the
+address. The email has the same stop link, and counts toward
+`BUYER_EMAILS_PER_DAY`. Buildbase's own `checkout.abandoned` stays off: its
+link makes the old checkout again and skips our buy page.
+
+Not built: the box on free claims, and emails from a page that can't sell.
 
 ## Free downloads: one claim per buyer (#1279)
 

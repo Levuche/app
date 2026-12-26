@@ -11,6 +11,7 @@
  * the claimer's (#343). Plain data and functions for both Workers and
  * node's tests.
  */
+import { readSellerContact } from '../seller-contact.ts';
 
 /** The deploy's settings, as process.env or a Worker's env holds them. */
 export type BuyerEmailsEnv =
@@ -35,3 +36,32 @@ export const NEWS_WORDING_VERSION = '1';
 /** Whether the buyer ticked the box. Anything but its own value is a no. */
 export const saidYesToNews = (form: Pick<FormData, 'get'>) =>
   form.get(NEWS_FIELD) === 'yes';
+
+/*
+ * One reminder of a checkout left unpaid (#279): a second unticked box. A
+ * tick is kept the same way, as a `checkout-reminder` row, and the sites
+ * Worker's job emails that buyer once, a day later, if the order is still
+ * unpaid (checkout-reminder-run.ts). Not asked for a free claim, which has
+ * nothing to pay, nor for a tip: nobody is chased for a gift. Nor on a page
+ * without a postal address, which such an email needs: a box we couldn't
+ * keep the promise of is never shown.
+ */
+
+/** The box's name in the buy page's form. */
+export const REMINDER_FIELD = 'remindMe';
+export const REMINDER_CONSENT = 'checkout-reminder' as const;
+/** Raised when BUYER_SELLING_WORDS.checkout.remind changes. */
+export const REMINDER_WORDING_VERSION = '1';
+
+/** Whether this buy page offers the reminder. */
+export const asksToRemind = (
+  env: BuyerEmailsEnv,
+  sale: { claim: boolean; tip: boolean; legal: unknown }
+) =>
+  buyerEmailsOn(env) &&
+  !sale.claim &&
+  !sale.tip &&
+  Boolean(readSellerContact(sale.legal)?.address);
+
+export const saidYesToReminder = (form: Pick<FormData, 'get'>) =>
+  form.get(REMINDER_FIELD) === 'yes';

@@ -35,6 +35,12 @@ import {
   type FormMailConfig,
   type FormState,
 } from '../../src/lib/forms.ts';
+import { appPerDay } from '../../src/lib/selling/buyer-emails.ts';
+import {
+  askToConfirm,
+  asksToConfirm,
+} from '../../src/lib/selling/news-signups.ts';
+import { siteName } from '../../src/lib/sharing.ts';
 import { noticeRecipients } from '../../src/lib/notice-recipients.ts';
 import { formState } from '../../src/lib/page-states.ts';
 import type { Located } from './locate.ts';
@@ -56,6 +62,10 @@ export interface FormEnv {
   BUILDBASE_SERVER_URL?: string;
   /** Sends from one visitor to one site: missing in local dev and tests. */
   FORM_LIMITER?: RateLimit;
+  /** "on" where creators can write to people who said yes (#279). */
+  BUYER_EMAILS?: string;
+  BUYER_EMAILS_PER_DAY?: string;
+  SELLING?: string;
 }
 
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
@@ -294,6 +304,16 @@ export async function receiveForm(input: {
     }).catch((error) => console.error('form-pass-on', error))
   );
 
+  if (block.type === 'newsletter-band')
+    input.later(
+      confirmSignup(input, id, answers).catch((error) =>
+        console.error(
+          'confirm-news-failed',
+          error instanceof Error ? error.name : 'unknown'
+        )
+      )
+    );
+
   const next = isForm
     ? formNextHref(props.next, answers, props.passAnswers === true)
     : null;
@@ -307,6 +327,44 @@ export async function receiveForm(input: {
       ...setsState,
     };
   return { kind: 'sent', location: sentPage, ...setsState };
+}
+
+/**
+ * Asks a newsletter sign-up to confirm by email (#279), where the creator
+ * can write to people: until they do, they're only in the answers.
+ */
+async function confirmSignup(
+  input: {
+    env: FormEnv;
+    site: Located;
+    siteId: string;
+    snapshot: SiteSnapshot;
+    appUrl: string;
+    fetchFn?: typeof fetch;
+  },
+  answerId: string,
+  answers: FormAnswer[]
+) {
+  const { env, site, siteId, snapshot, appUrl, fetchFn } = input;
+  const email = answers.find((one) => one.type === 'email')?.value;
+  const config = formMailConfig(env, appUrl);
+  if (typeof email !== 'string' || !config) return;
+  if (!(await asksToConfirm({ ...env }, siteId, snapshot.legal))) return;
+  await askToConfirm(
+    { ...env },
+    {
+      siteId,
+      answerId,
+      email,
+      seller: siteName(snapshot.pages, site.handle),
+      legal: snapshot.legal,
+      handle: site.handle,
+      appUrl,
+      config,
+      perDay: appPerDay(env.BUYER_EMAILS_PER_DAY),
+      fetchFn,
+    }
+  );
 }
 
 /** Emails the answer to the page's owner and admins and posts it to the webhook. */

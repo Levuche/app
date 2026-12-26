@@ -121,6 +121,8 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
         seller: string;
         email: BuyerEmailDraft;
         itemId: string | null;
+        /** Who it was written for. */
+        audience: 'everyone' | 'signups' | 'product';
         people: readonly NewsPerson[];
       },
       now = new Date()
@@ -132,15 +134,17 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
         code: newStopCode(),
         order: person.orderId,
         yes: person.yesAt,
+        person: person.signup ? 'signup' : 'order',
       }));
-      const seller = await sellerPart(selling, given.sellerId, 14);
+      const seller = await sellerPart(selling, given.sellerId, 15);
       const copySeller = await sellerPart(selling, given.sellerId, 4);
       const [added] = await selling.batch([
         selling
           .prepare(
             `INSERT INTO buyer_emails (id, site_id, sent_by, seller_name,
-             subject, body, item_id, created_at, send_after${seller.column})
-             SELECT ?4, ?1, ?5, ?6, ?7, ?8, ?9, ?10, ?11${seller.value}
+             subject, body, item_id, created_at, send_after,
+             audience${seller.column})
+             SELECT ?4, ?1, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?14${seller.value}
              WHERE (SELECT COUNT(*) FROM buyer_emails WHERE ${COUNTED}) < ?12
              AND (SELECT COUNT(*) FROM buyer_emails WHERE site_id = ?1
                AND status != 'cancelled' AND created_at > ?3) < ?13`
@@ -159,14 +163,17 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
             new Date(now.getTime() + UNDO_MS).toISOString(),
             EMAILS_PER_DAY,
             EMAILS_PER_MONTH,
+            given.audience,
             ...seller.bind
           ),
         selling
           .prepare(
             `INSERT INTO buyer_email_recipients
-             (id, email_id, site_id, order_id, yes_at${copySeller.column})
+             (id, email_id, site_id, order_id, yes_at,
+              person${copySeller.column})
              SELECT json_extract(value, '$.code'), ?2, ?1,
-             json_extract(value, '$.order'), json_extract(value, '$.yes')${copySeller.value}
+             json_extract(value, '$.order'), json_extract(value, '$.yes'),
+             json_extract(value, '$.person')${copySeller.value}
              FROM json_each(?3)
              WHERE EXISTS (SELECT 1 FROM buyer_emails WHERE id = ?2)`
           )
@@ -204,17 +211,24 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
   };
 }
 
+/** Every email with a stop link: news, and the reminders (0102). */
+const SENT_WITH_CODE = `(SELECT r.id, r.site_id, r.email_key, r.yes_at,
+     e.seller_name FROM buyer_email_recipients r
+     JOIN buyer_emails e ON e.id = r.email_id WHERE r.id = ?1
+   UNION ALL
+   SELECT id, site_id, email_key, asked_at, seller_name
+     FROM checkout_reminders WHERE id = ?1)`;
+
 /** Which page's emails a stop link is for; null for one we never sent. */
 export async function stopLinkSite(selling: D1Database, code: string) {
   if (!isStopCode(code)) return null;
   return selling
     .prepare(
-      `SELECT e.seller_name AS seller, EXISTS (
+      `SELECT r.seller_name AS seller, EXISTS (
          SELECT 1 FROM buyer_email_stops s WHERE s.site_id = r.site_id
          AND s.email_key = r.email_key AND s.stopped_at >= r.yes_at
        ) AS stopped
-       FROM buyer_email_recipients r JOIN buyer_emails e ON e.id = r.email_id
-       WHERE r.id = ?1 AND r.email_key IS NOT NULL`
+       FROM ${SENT_WITH_CODE} r WHERE r.email_key IS NOT NULL`
     )
     .bind(code)
     .first<{ seller: string; stopped: 0 | 1 }>();
@@ -233,8 +247,8 @@ export async function stopEmails(
   const { meta } = await selling
     .prepare(
       `INSERT INTO buyer_email_stops (site_id, email_key, stopped_at)
-       SELECT site_id, email_key, ?2 FROM buyer_email_recipients
-       WHERE id = ?1 AND email_key IS NOT NULL
+       SELECT site_id, email_key, ?2 FROM ${SENT_WITH_CODE} r
+       WHERE email_key IS NOT NULL
        ON CONFLICT (site_id, email_key)
        DO UPDATE SET stopped_at = max(stopped_at, excluded.stopped_at)`
     )

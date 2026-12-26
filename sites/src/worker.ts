@@ -13,11 +13,13 @@ import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
 import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
+import { runCheckoutReminders } from '../../src/lib/selling/checkout-reminder-run';
 import { appPerDay } from '../../src/lib/selling/buyer-emails';
 import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { fillSellerIds } from './fill-seller-ids';
+import { handleBase } from './locate';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
 import { runServiceNight } from './service-night';
@@ -133,20 +135,29 @@ async function linkCardNight(env: SitesEnv) {
 }
 
 /**
- * Emails to buyers (#279), every five minutes: up to RUN_MAX copies of the
- * emails creators sent (src/lib/selling/buyer-email-run.ts). Quiet when
+ * Emails to buyers (#279), every five minutes: reminders of checkouts left
+ * unpaid (src/lib/selling/checkout-reminder-run.ts), then up to RUN_MAX
+ * copies of the emails creators sent (src/lib/selling/buyer-email-run.ts). Quiet when
  * nothing went, so the logs aren't full of empty runs.
  */
 const BUYER_EMAIL_CRON = '*/5 * * * *';
 
 async function buyerEmails(env: SitesEnv) {
-  const result = await runBuyerEmails(env, {
+  const settings = {
     on: buyerEmailsOn(env) && env.SELLING === 'on',
     config: mailConfig(env),
     appUrl: env.APP_URL || 'https://app.levuche.com',
     perDay: appPerDay(env.BUYER_EMAILS_PER_DAY),
     oneClick: mailFromSellerOn(env),
+  };
+  // First, being few and due at a time of their own.
+  const reminded = await runCheckoutReminders(env, {
+    ...settings,
+    pageBase: (handle) => handleBase(handle, env),
   });
+  if (reminded.sent || reminded.skipped || reminded.failed)
+    console.log(JSON.stringify({ message: 'Checkout reminders', ...reminded }));
+  const result = await runBuyerEmails(env, settings);
   if (result.sent || result.skipped || result.failed)
     console.log(JSON.stringify({ message: 'Emails to buyers', ...result }));
 }
