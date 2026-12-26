@@ -1279,7 +1279,8 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   variable at deploy (`--var CF_ACCOUNT_ID`, never written in the repo); if
   it's missing, the reader asks Cloudflare which account the token is for.
   `PAGE_STATS_DATASET` names the dataset (`levuche_page_stats`, or
-  `_dev`). Tests stand in for the SQL API with
+  `_dev`), on the app too: both `wrangler.jsonc` files set it for dev, and
+  a test keeps them the same. Tests stand in for the SQL API with
   `src/test/analytics-engine.mjs`.
 
 ## Sharing and search
