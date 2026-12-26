@@ -49,8 +49,8 @@ of their own, and main and dev don't:
   in the order they came; GitHub can't put one before another.
 - A pull request into another work branch runs only GitHub's quick checks, as
   before, until its work reaches `dev`. One exception: the parent
-  branch of the first selling release, `feature/selling-release-1`. Its parts
-  get the full CI, because they are merged into it one by one.
+  branch of the first selling release's last parts,
+  `feature/selling-release-1-last`. They get the full CI, because they are merged into it one by one.
 - Nothing is skipped. A pull request runs the same checks as before, and they
   must pass before a merge. When many are open, the last ones wait longer.
 - A pull request joins the draft or the ready line when a push starts its
