@@ -2382,7 +2382,14 @@ export function createSelling({
           return refusal(404, 'ORDER_NOT_FOUND', 'Order not found.');
         kept.receipts = (kept.receipts ?? 0) + 1;
         if (kept.receipts > 3)
-          return refusal(429, 'RECEIPT_LIMITED', 'Please try again later.');
+          return {
+            status: 429,
+            body: {
+              ...refusal(429, 'RECEIPT_LIMITED', 'Please try again later.')
+                .body,
+              retryAfter: 86_400,
+            },
+          };
         return {
           status: 200,
           body: { sentTo: `${email[0]}•••@${email.split('@')[1]}` },

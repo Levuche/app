@@ -1151,7 +1151,10 @@ test('a receipt is sent again to its own address, three times a day', async () =
     fits(operation, sent, 200);
     assert.deepEqual(sent.body, { sentTo: 'b•••@example.com' });
   }
-  fits(operation, await again(), 429);
+  const often = await again();
+  fits(operation, often, 429);
+  // Longer than the minute between two: the day's three are used.
+  assert.ok((often.body as { retryAfter: number }).retryAfter > 60);
 });
 
 test('who sells is needed to start, changed later, and kept on each order as it was (#1554)', async () => {
