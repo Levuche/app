@@ -9,9 +9,9 @@
  *
  * It isn't sealed: it opens nothing, and what it says is checked as typed,
  * never trusted. A price, an order or a yes to their card being kept is
- * never in it. The form's own mark is (buy-nonce.ts), and the box for the
- * seller's emails as they left it, so the same form pressed again leads to
- * the same checkout.
+ * never in it. The form's own mark is (buy-nonce.ts), and the boxes for the
+ * seller's emails and a reminder as they left them, so the same form pressed
+ * again leads to the same checkout.
  */
 import { HONEYPOT_FIELD } from './buy.ts';
 import { CARD_FIELD, SERVICE_FORM_BYTES } from './service-buy.ts';

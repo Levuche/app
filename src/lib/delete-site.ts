@@ -95,6 +95,7 @@ export async function purgeDeletedSites(
       gone('DELETE FROM buyer_email_recipients WHERE site_id = ?1'),
       gone('DELETE FROM buyer_emails WHERE site_id = ?1'),
       gone('DELETE FROM buyer_email_stops WHERE site_id = ?1'),
+      gone('DELETE FROM checkout_reminders WHERE site_id = ?1'),
     ]);
     const pages = 'SELECT id FROM pages WHERE site_id = ?1';
     await db.batch([
@@ -115,6 +116,8 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM owner_programs WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM page_addresses WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM short_links WHERE site_id = ?1').bind(id),
+      // Sign-ups to its news (#279) before the answers they point at.
+      db.prepare('DELETE FROM news_signups WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM files WHERE site_id = ?1').bind(id),
@@ -135,6 +138,7 @@ export async function purgeDeletedSites(
         .prepare(
           `UPDATE sites SET purged_at = ?2, live_version = NULL,
            theme = '{}', legal = '{}', preview_token = NULL,
+           search_console_code = NULL,
            updated_at = ?2 WHERE id = ?1`
         )
         .bind(id, now.toISOString()),

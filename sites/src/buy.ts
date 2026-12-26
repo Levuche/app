@@ -79,8 +79,9 @@ import {
   type FreeClaimDelivery,
 } from '../../src/lib/selling/decisions.ts';
 import {
+  asksToStart,
   buyerAllowed,
-  buyerCountryOf,
+  buyerPlaceOf,
 } from '../../src/lib/selling/buyer-countries.ts';
 import {
   buyAmount,
@@ -96,6 +97,8 @@ import {
   serviceSummary,
   type ServiceSummary,
   type ServiceValues,
+  START_CONSENT,
+  START_WORDING_VERSION,
 } from '../../src/lib/selling/service-buy.ts';
 import { serviceOrderStore } from '../../src/lib/selling/service-orders.ts';
 import { productPriceWords } from '../../src/lib/selling/service-words.ts';
@@ -121,10 +124,14 @@ import {
   type Shipping,
 } from '../../src/lib/selling/shipped.ts';
 import {
+  asksToRemind,
   buyerEmailsOn,
   NEWS_CONSENT,
   NEWS_WORDING_VERSION,
+  REMINDER_CONSENT,
+  REMINDER_WORDING_VERSION,
   saidYesToNews,
+  saidYesToReminder,
 } from '../../src/lib/selling/buyer-news.ts';
 import {
   BACK_QUERY,
@@ -132,7 +139,17 @@ import {
   keepForm,
   keptForm,
 } from '../../src/lib/selling/kept-form.ts';
-import { cardText, newsText } from '../../src/lib/selling/consent-texts.ts';
+import {
+  type MailFromSellerEnv,
+  mailFromSellerOn,
+  orderMailFrom,
+} from '../../src/lib/selling/mail-from.ts';
+import {
+  cardText,
+  newsText,
+  reminderText,
+  startText,
+} from '../../src/lib/selling/consent-texts.ts';
 import {
   type OrderMetadataEnv,
   orderMetadataOn,
@@ -177,7 +194,7 @@ import { buyersBase, type Located, type SitesConfig } from './locate.ts';
 import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
-export interface BuyEnv extends OrderMetadataEnv {
+export interface BuyEnv extends OrderMetadataEnv, MailFromSellerEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
@@ -239,8 +256,8 @@ const PAID_TRIES = 10;
 
 /**
  * What may differ between two presses of one form without the buyer doing
- * anything: their network, the page's version, an affiliate's click, and
- * where the payment page leads back to.
+ * anything: their network, the page's version, an affiliate's click, where
+ * the payment page leads back to, and who the emails are from.
  */
 const MAY_DIFFER = [
   'buyerIp',
@@ -250,6 +267,7 @@ const MAY_DIFFER = [
   'cancelUrl',
   'humanChecked',
   'metadata',
+  'mailFrom',
 ];
 
 /** The buyer's view of /buy, for render.buy. */
@@ -326,6 +344,8 @@ export interface BuyView {
   ship?: ShipView;
   /** The box for the seller's emails (#279); never on a free claim. */
   news?: boolean;
+  /** The box for one reminder if they don't finish paying (#279). */
+  remind?: boolean;
 }
 
 /** What serve.ts answers with. */
@@ -724,6 +744,16 @@ async function answerBuy(
   const sale = sales.get(blockId) ?? null;
   // Custom work (#395): everything its press confirmed.
   const service = serviceOf(sale);
+  // Where the buyer is, from their connection.
+  const place = buyerPlaceOf(
+    url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
+      ? { country: env.TEST_BUYER_COUNTRY }
+      : (request as { cf?: unknown }).cf
+  );
+  const buyerCountry = place.country;
+  // Custom work for a buyer with 14 days to cancel: they ask for it to
+  // start now, in the form's box.
+  const start = service !== null && asksToStart(buyerCountry);
   const shows = sectionShows(section.props);
   const path = buyPath(site.base, blockId);
   // The affiliate whose link brought this buyer (app#1024): it stays on the
@@ -742,6 +772,12 @@ async function answerBuy(
   // when Buildbase's item has none, and the product's when the section
   // has no title.
   const pageName = siteName(snapshot.pages, site.handle);
+  // One reminder of a checkout left unpaid (#279): asked only where it shows.
+  const mayRemind = asksToRemind(env, {
+    claim: isClaim(sale),
+    tip: sale?.typeKey === TIP_TYPE,
+    legal: snapshot.legal,
+  });
   const view = (
     state: BuyView['state'],
     read: { live: LiveItem; buy: BuyItem } | null,
@@ -770,6 +806,7 @@ async function answerBuy(
         : state === 'open' && buyerEmailsOn(env)
           ? { news: true }
           : {}),
+      ...(state === 'open' && mayRemind ? { remind: true } : {}),
       ...extra,
     };
     const priced = {
@@ -787,7 +824,8 @@ async function answerBuy(
               built.price.currency,
               read.buy.stock,
               BUYER_SELLING_WORDS.service.buy,
-              built.values?.service?.variant
+              built.values?.service?.variant,
+              start
             ),
           }
         : {}),
@@ -871,17 +909,11 @@ async function answerBuy(
     left !== null &&
     (await readNonce(key.token, left.get(NONCE_FIELD)))?.round === 0;
   if (gone && !post && !mine) return gone;
-  // Where the buyer is: Levuche's own list first (no EU or UK buyers,
-  // nothing paid in India, Brazil or Mexico, nothing at all in Cuba, Iran
-  // or North Korea, and none whose country isn't known), then the item's
-  // own.
-  const buyerCountry = buyerCountryOf(
-    url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
-      ? env.TEST_BUYER_COUNTRY
-      : (request as { cf?: { country?: unknown } }).cf?.country
-  );
+  // Levuche's own list first, by what's sold (buyer-countries.ts), then the
+  // item's own.
   if (
-    !buyerAllowed(buyerCountry, { free: isClaim(sale) }) ||
+    buyerCountry === null ||
+    !buyerAllowed(place, { free: isClaim(sale), typeKey: sale.typeKey }) ||
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
@@ -1017,7 +1049,9 @@ async function answerBuy(
       const amount = sale.priceMode === 'pwyw' ? typedText('amount', 20) : '';
       const message =
         sale.typeKey === TIP_TYPE ? typedText(TIP_MESSAGE_FIELD, 2000) : '';
-      const typed = service ? readServiceForm(left, service).values : null;
+      const typed = service
+        ? readServiceForm(left, service, start).values
+        : null;
       // Their package can be picked again, even the last one.
       const { live, buy } = read!;
       const stock =
@@ -1104,7 +1138,7 @@ async function answerBuy(
       : {};
   // Custom work (#395): the package and the answers, checked against what
   // the press confirmed. What a package costs is never read from the form.
-  const asked = service ? readServiceForm(form, service) : null;
+  const asked = service ? readServiceForm(form, service, start) : null;
   const askedBack = asked ? { service: asked.values } : {};
   /** Everything typed, for a form drawn again. */
   const typedBack = {
@@ -1172,6 +1206,7 @@ async function answerBuy(
     );
   // Emails from the seller (#279): asked only where the box shows.
   const news = !claim && buyerEmailsOn(env) && saidYesToNews(form);
+  const remind = mayRemind && saidYesToReminder(form);
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   if (
@@ -1300,6 +1335,11 @@ async function answerBuy(
     pressId: sale.pressId,
     policies,
   });
+  // The receipt and every later email show the seller, and a reply reaches
+  // them (#279).
+  const mailFrom = mailFromSellerOn(env)
+    ? orderMailFrom(read!.buy.sellerName || pageName, snapshot.legal)
+    : null;
   const wanted: Record<string, unknown> = {
     variantId: ordered?.variantId ?? bought.variantId,
     priceId: ordered?.priceId ?? bought.priceId,
@@ -1322,6 +1362,7 @@ async function answerBuy(
     buyerIp: ip,
     ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
     ...(referral ? { referral } : {}),
+    ...(mailFrom ? { mailFrom } : {}),
     // The Buildbase that takes `metadata` is the one that takes this.
     ...(orderMetadataOn(env)
       ? {
@@ -1371,7 +1412,7 @@ async function answerBuy(
     return { answer, body };
   };
   /** The checkout of a press; null while an earlier one is worked on. */
-  const start = async (press: string) => {
+  const startPress = async (press: string) => {
     let started = await ask(press);
     // Pressed twice, and the first is still being worked on: its answer.
     for (
@@ -1385,16 +1426,17 @@ async function answerBuy(
     }
     return started;
   };
-  let started: Awaited<ReturnType<typeof start>>;
+  let started: Awaited<ReturnType<typeof startPress>>;
   try {
-    started = await start(await pressAfter(null));
+    started = await startPress(await pressAfter(null));
     // This form's order, from an earlier press, and paid since: the buyer
     // wants another. Its key is made from the paid one, so however often
     // that is pressed, it's one more order.
     for (let tries = 0; started; tries++) {
       const paid = await paidSince(env, started, ip);
       if (!paid) break;
-      started = tries < PAID_TRIES ? await start(await pressAfter(paid)) : null;
+      started =
+        tries < PAID_TRIES ? await startPress(await pressAfter(paid)) : null;
     }
     if (!started) return page('busy', read, 503);
   } catch (error) {
@@ -1471,7 +1513,7 @@ async function answerBuy(
       done.order?.seller?.id ?? read?.buy.sellerId
     ));
   // Where the order came from, the fan's message (#361) and the buyer's yes
-  // to emails (#279), kept only once the order exists and the buyer is on
+  // to emails or a reminder (#279), kept only once the order exists and the buyer is on
   // their way to pay or to their order. None ever stops the sale when it
   // can't be kept: it's logged without the buyer's words.
   const keep = async () => {
@@ -1486,19 +1528,37 @@ async function answerBuy(
       )
     );
     // A yes that can't be kept is a no: the buyer is simply never emailed.
-    if (news)
+    const yeses = [
+      ...(news
+        ? [
+            {
+              kind: NEWS_CONSENT,
+              wordingVersion: NEWS_WORDING_VERSION,
+              text: newsText(),
+            },
+          ]
+        : []),
+      ...(remind
+        ? [
+            {
+              kind: REMINDER_CONSENT,
+              wordingVersion: REMINDER_WORDING_VERSION,
+              text: reminderText(),
+            },
+          ]
+        : []),
+    ];
+    for (const yes of yeses)
       await recordBuyerConsent(env, {
         orderId: done.order._id,
         siteId,
         sellerId: await sellerId(),
         blockId,
         itemId: sale.itemId,
-        kind: NEWS_CONSENT,
-        wordingVersion: NEWS_WORDING_VERSION,
-        text: newsText(),
+        ...yes,
       }).catch((error: unknown) =>
         console.error(
-          `A buyer's yes to emails was not kept (${error instanceof Error ? error.name : 'unknown'})`
+          `A buyer's yes to ${yes.kind} was not kept (${error instanceof Error ? error.name : 'unknown'})`
         )
       );
     if (!kept) return;
@@ -1551,7 +1611,8 @@ async function answerBuy(
   // to keep them, an order whose answers were lost is one the creator
   // couldn't do. The checkout then ends unpaid, by itself.
   // Their yes to the card being charged again is kept the same way: with no
-  // record of it, the rest couldn't rightly be charged.
+  // record of it, the rest couldn't rightly be charged. So is their asking
+  // for the work to start before their 14 days to cancel are over.
   if (asked) {
     try {
       await serviceOrderStore(sellingDb(env)).start({
@@ -1576,10 +1637,21 @@ async function answerBuy(
           wordingVersion: CARD_WORDING_VERSION,
           text: cardText(service!),
         });
+      if (start)
+        await recordBuyerConsent(env, {
+          orderId: typeof done.order?._id === 'string' ? done.order._id : '',
+          siteId,
+          sellerId: await sellerId(),
+          blockId,
+          itemId: sale.itemId,
+          kind: START_CONSENT,
+          wordingVersion: START_WORDING_VERSION,
+          text: startText(),
+        });
     } catch (error) {
       // The error's kind only: its text could carry what was bound.
       console.error(
-        `A service order's answers or card consent were not kept (${error instanceof Error ? error.name : 'unknown'})`
+        `A service order's answers or consents were not kept (${error instanceof Error ? error.name : 'unknown'})`
       );
       return page('busy', read, 503, {
         values: { ...buyer.values, ...askedBack },

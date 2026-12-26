@@ -458,7 +458,7 @@ const GUEST_FIELDS = new Set([
 ]);
 
 /** What a newer Buildbase takes as well (`newer` in createSelling). */
-const NEWER_GUEST_FIELDS = new Set(['metadata', 'mayDiffer']);
+const NEWER_GUEST_FIELDS = new Set(['metadata', 'mayDiffer', 'mailFrom']);
 
 /** A return URL Buildbase takes: https, or http on localhost. */
 function allowedReturn(value) {
@@ -495,8 +495,8 @@ export function createSelling({
   // Storefront: the creator is the seller of record (plan D1), so the
   // stand-in answers as an app set up that way.
   shape = 'storefront',
-  // Buildbase with its next release: a checkout takes `metadata` and
-  // `mayDiffer`, and a receipt can be sent again.
+  // Buildbase with its next release: a checkout takes `metadata`,
+  // `mayDiffer` and `mailFrom`, and a receipt can be sent again.
   newer = false,
   now = () => new Date(),
 } = {}) {

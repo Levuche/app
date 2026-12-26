@@ -120,6 +120,7 @@ test('a live home page names its creator, their accounts and the site', () => {
         '@id': 'https://asha.levuche.page/#website',
         name: 'Asha Rao',
         url: 'https://asha.levuche.page/',
+        alternateName: 'asha.levuche.page',
       },
     ],
   });
@@ -135,11 +136,19 @@ test('another page names the creator from the home page, with its own accounts',
   const data = jsonIn(
     creatorJsonLd({ site, page: recipes, home, noindex: false })
   );
-  assert.equal(data['@graph'].length, 1);
+  // Only the way here from Home beside it, not the site again.
+  assert.equal(data['@graph'].length, 2);
   assert.deepEqual(data['@graph'][0], {
-    '@type': 'ProfilePage',
+    '@type': 'WebPage',
     url: 'https://asha.levuche.page/recipes',
-    mainEntity: {
+    name: 'recipes',
+    isPartOf: {
+      '@type': 'WebSite',
+      '@id': 'https://asha.levuche.page/#website',
+      name: 'Asha Rao',
+      url: 'https://asha.levuche.page/',
+    },
+    author: {
       '@type': 'Person',
       '@id': 'https://asha.levuche.page/#creator',
       name: 'Asha Rao',
@@ -149,6 +158,69 @@ test('another page names the creator from the home page, with its own accounts',
       sameAs: ['https://asha.blog/'],
     },
   });
+});
+
+test('a page beside Home with its own profile section is about that person', () => {
+  const about = page('about', [['creator-header', { name: 'Asha R.' }]]);
+  const [first] = jsonIn(
+    creatorJsonLd({ site, page: about, home, noindex: false })
+  )['@graph'];
+  assert.equal(first['@type'], 'ProfilePage');
+  assert.equal(first.mainEntity.name, 'Asha R.');
+});
+
+test('the site’s name for Google is the short one, not Home’s whole title', () => {
+  const titled: PageSnapshot = {
+    ...home,
+    shareTitle: 'Asha Rao: easy one-pot dinners for busy weeknights',
+  };
+  const website = jsonIn(
+    creatorJsonLd({
+      site,
+      page: titled,
+      home: titled,
+      pages: [titled],
+      noindex: false,
+    })
+  )['@graph'][1];
+  assert.equal(website.name, 'Asha Rao');
+  assert.equal(website.alternateName, 'asha.levuche.page');
+});
+
+test('a page inside another shows the way to it, past pages kept to their link', () => {
+  const shop = page('shop', [], { title: 'Shop' });
+  const cakes = page('shop/cakes', [], { title: 'Cakes' });
+  const crumbs = (pages: PageSnapshot[]) =>
+    jsonIn(creatorJsonLd({ site, page: cakes, home, pages, noindex: false }))[
+      '@graph'
+    ].find((one: Record<string, unknown>) => one['@type'] === 'BreadcrumbList')
+      .itemListElement;
+  assert.deepEqual(crumbs([home, shop, cakes]), [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'Asha Rao',
+      item: 'https://asha.levuche.page/',
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Shop',
+      item: 'https://asha.levuche.page/shop',
+    },
+    {
+      '@type': 'ListItem',
+      position: 3,
+      name: 'Cakes',
+      item: 'https://asha.levuche.page/shop/cakes',
+    },
+  ]);
+  assert.deepEqual(
+    crumbs([home, { ...shop, hidden: true }, cakes]).map(
+      (one: { name: string }) => one.name
+    ),
+    ['Asha Rao', 'Cakes']
+  );
 });
 
 test('a page with no profile and no accounts names the handle and its title', () => {

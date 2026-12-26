@@ -9,6 +9,7 @@ import {
   addOnOffer,
   checkoutRefusal,
   mustBuyFor,
+  NOT_SOLD_HERE_WORDS,
   PAGES_FEATURE,
   priceWords,
   whyNotForSale,
@@ -38,6 +39,12 @@ const address = (handle: string) => `https://${siteAddress(handle)}`;
 
 const backTo = (workspaceId: string, outcome: string) =>
   `${appUrl}/sites/${workspaceId}/publish?done=${outcome}`;
+
+/** Nothing is bought from a place Levuche doesn't sell in. */
+function openHere(env: ActionEnv) {
+  if (env.closed)
+    throw new McpToolError(NOT_SOLD_HERE_WORDS, { code: 'not_now' });
+}
 
 /** The page, checked for buying, with the add-on that sells it. */
 async function buyable(actor: Actor, env: ActionEnv, siteId: unknown) {
@@ -104,6 +111,7 @@ export const buySite: HeldAction = {
           code: 'forbidden',
         }
       );
+    openHere(env);
     const { site, offer, feature } = await buyable(actor, env, args.site_id);
     let next = '';
     try {
@@ -232,6 +240,7 @@ export const buySectionPack: HeldAction = {
         'The creator buys a section pack themselves, in Levuche.',
         { code: 'forbidden' }
       );
+    openHere(env);
     const { site, offer, pack } = await packBuyable(actor, env, args);
     const back = (outcome: string) =>
       `${appUrl}${packsPath(site.workspaceId, outcome, pack)}`;

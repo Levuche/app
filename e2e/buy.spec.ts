@@ -117,6 +117,80 @@ function newsKept(workspaceId: string) {
   return n;
 }
 
+test('a buyer who asked for it is reminded once of a checkout left unpaid', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Reminds buyers');
+  const { itemId, blockId } = await onSale(request, id);
+  const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
+  // The job reads the page's address as it is now, not as published.
+  d1(
+    `UPDATE sites SET legal = json_set(coalesce(legal, '{}'), '$.contact',
+       json('{"email":"seller@example.com","address":"1 Test Street"}'))
+       WHERE id = ${site}`
+  );
+  const buyUrl = `${SITES}/${handle}/buy/${blockId}`;
+  await page.context().clearCookies();
+  await page.goto(buyUrl);
+  const remind = page.getByRole('checkbox', {
+    name: 'If I don’t finish paying, email me one reminder about this from Test seller.',
+  });
+  await expect(remind).not.toBeChecked();
+  await expectNoA11yViolations(page);
+  const asked = () =>
+    d1<{ n: number }>(
+      `SELECT count(*) AS n FROM buyer_consents
+         WHERE kind = 'checkout-reminder' AND site_id = ${site}`
+    )[0].n;
+
+  // Left without paying, and without the tick: nothing to remind of.
+  await press(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(`${buyUrl}?back=1`);
+  expect(asked()).toBe(0);
+  const [{ order }] = d1<{ order: string }>(
+    `SELECT order_id AS "order" FROM order_origins WHERE site_id = ${site}`
+  );
+  // Ticked, it's kept; the box is empty again on the way back.
+  await remind.check();
+  await press(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(remind).not.toBeChecked();
+  expect(asked()).toBe(1);
+
+  // As if the first one had been ticked, over a day ago.
+  d1(
+    `INSERT INTO buyer_consents (id, order_id, site_id, block_id, item_id,
+       kind, wording_version, consented_at)
+       SELECT '${randomUUID()}', '${order}', id, '${blockId}', '${itemId}',
+       'checkout-reminder', '1',
+       strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-25 hours')
+       FROM sites WHERE workspace_id = '${id}'`
+  );
+  type Mail = { subject: string; text: string };
+  const reminders = async () =>
+    ((await (await request.get(`${MOCK}/e2e/emails`)).json()) as Mail[]).filter(
+      (one) => one.text?.includes(`/${handle}/buy/${blockId}`)
+    );
+  const job = async () => {
+    const ran = await request.get(
+      `${SITES}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent('*/5 * * * *')}`
+    );
+    expect(ran.ok()).toBe(true);
+  };
+  await expect(async () => {
+    await job();
+    expect(await reminders()).toHaveLength(1);
+  }).toPass();
+  await job();
+  const [mail, ...more] = await reminders();
+  expect(more).toHaveLength(0);
+  expect(mail.subject).toBe('You didn’t finish buying Test wallpapers');
+});
+
 test('a visitor buys from a section on sale, at its confirmed price', async ({
   page,
   request,

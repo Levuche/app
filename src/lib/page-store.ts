@@ -129,6 +129,27 @@ export function pageStore(
     },
 
     /**
+     * Every address on the site that opens something once the draft is
+     * published (own-links.ts): its pages', its policies', and the old
+     * addresses of pages it still has, which send visitors on.
+     */
+    async linkable(siteId: string): Promise<string[]> {
+      const [all, old] = await Promise.all([
+        this.taken(siteId),
+        db
+          .prepare(
+            `SELECT a.path FROM page_addresses a JOIN pages p ON p.id = a.page_id
+             WHERE a.site_id = ?2 AND p.removed = 0 AND p.${OWN}
+             AND (SELECT count(*) FROM pages q
+               WHERE q.site_id = ?2 AND q.removed = 0) > 1`
+          )
+          .bind(workspaceId, siteId)
+          .all<{ path: string }>(),
+      ]);
+      return [...new Set([...all, ...old.results.map((row) => row.path)])];
+    },
+
+    /**
      * Adds a page after the others, hidden until its creator shows it, with
      * `blocks` on it: all of it or nothing. 'full' at MAX_PAGES, 'taken'
      * when the address is another page's, null for another workspace's site.

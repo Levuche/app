@@ -662,7 +662,12 @@ function drawReady(
       ? {
           ...block.props,
           ...(posting
-            ? visitorSendProps(block.type, block.id, forms.state)
+            ? visitorSendProps(
+                block.type,
+                block.id,
+                forms.state,
+                block.props.labels
+              )
             : unlockProps(block.props, block.id, forms.state)),
         }
       : block.props,

@@ -58,8 +58,8 @@ test('a yes to the card and the bots’ field are never kept', async () => {
   assert.deepEqual(await read(header(cookies)), { name: 'Asha' });
 });
 
-test('the tick for emails is kept as the buyer left it', async () => {
-  const ticked = { name: 'Asha', newsConsent: 'yes' };
+test('the ticks for emails and a reminder are kept as the buyer left them', async () => {
+  const ticked = { name: 'Asha', newsConsent: 'yes', remindMe: 'yes' };
   assert.deepEqual(await read(header(await keepForm(formOf(ticked), AT))), {
     ...ticked,
   });

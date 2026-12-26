@@ -11,7 +11,7 @@
  * checkout at another price.
  */
 import type { BuyStateCode } from '../selling-copy.ts';
-import { saidYesToNews } from './buyer-news.ts';
+import { saidYesToNews, saidYesToReminder } from './buyer-news.ts';
 import { callOf, slotsOf } from './calls.ts';
 import { cardCurrent, modeOf, type SaleCard } from './current.ts';
 import type { LiveItem } from './gates.ts';
@@ -409,10 +409,11 @@ export function allowedCheckout(
 
 /**
  * A buyer's name and email from the form, trimmed, or what's wrong; and
- * whether they ticked the box for the seller's emails, to draw it as left.
+ * whether they ticked the boxes for the seller's emails and a reminder, to
+ * draw them as left.
  */
 export function buyerOf(form: FormData): {
-  values: { name: string; email: string; news?: true };
+  values: { name: string; email: string; news?: true; remind?: true };
   invalid: { name?: boolean; email?: boolean };
 } {
   const text = (key: string) => {
@@ -425,7 +426,12 @@ export function buyerOf(form: FormData): {
   if (!name || name.length > 100) invalid.name = true;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalid.email = true;
   return {
-    values: { name, email, ...(saidYesToNews(form) ? { news: true } : {}) },
+    values: {
+      name,
+      email,
+      ...(saidYesToNews(form) ? { news: true } : {}),
+      ...(saidYesToReminder(form) ? { remind: true } : {}),
+    },
     invalid,
   };
 }

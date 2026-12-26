@@ -86,6 +86,7 @@ async function writeAll(siteId: string, sellerId: string | null) {
     seller: 'Test seller',
     email: { subject: 'News', body: 'Hello' },
     itemId: null,
+    audience: 'everyone',
     people: [{ orderId: order, yesAt: '2026-12-01', itemIds: [] }],
   });
   assert.ok('id' in queued);

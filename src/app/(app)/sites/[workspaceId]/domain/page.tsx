@@ -7,6 +7,8 @@ import { GuideLink } from '@/components/guide-link';
 import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
 import {
   formatPrice,
+  NOT_SOLD_HERE,
+  NOT_SOLD_HERE_WORDS,
   priceValue,
   priceWords,
   whyNoCheckout,
@@ -109,6 +111,8 @@ function boughtWords(done: string | undefined, why: string | undefined) {
       return 'Make your page live first: your own domain is for pages that can go live.';
     case 'not-for-sale':
       return 'Own domains aren’t on sale right now.';
+    case NOT_SOLD_HERE:
+      return NOT_SOLD_HERE_WORDS;
     case 'not-bought':
       return whyNoCheckout(why);
     case 'removed':
@@ -153,7 +157,7 @@ function Check({
  * buy a year, add the domain, set its two DNS records and follow the checks,
  * then see when the year ends and renew. Everyone on the team sees where it
  * stands; only the owner and admins can buy (`buy`) or connect, check and
- * remove (`manage`).
+ * remove (`ownDomain`).
  */
 export default async function DomainPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
@@ -171,7 +175,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
   const open = domainsAreOpen();
   const said = boughtWords(first(query.done), first(query.why));
   const state = row ? domainState(row) : null;
-  const canManage = allows('manage');
+  const canManage = allows('ownDomain');
   const days = until ? daysUntil(until) : null;
   const soon = days !== null && days > 0 && days <= REMIND_DAYS[0];
 

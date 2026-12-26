@@ -195,6 +195,9 @@ Under **More** in **Settings**:
 - **Search engines**: choose **Hide from search** to ask search engines like
   Google not to list your page. Anyone with your link can still open it, and
   a page already listed can take a while to drop out of search results.
+- **Your searches on Google**: see what people type into Google to find your
+  page, in Google Search Console. [Get your page on Google](google.md) has
+  the steps.
 
 Each setting says when visitors see a change: some wait until you publish,
 and some, such as **Search engines** and **Short links and QR codes**, change

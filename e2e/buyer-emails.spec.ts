@@ -120,7 +120,7 @@ test('a creator emails buyers who said yes, and one stops them', async ({
 
   await page.getByRole('button', { name: 'Send email' }).click();
   const confirm = page.locator('#send-buyer-email');
-  await expect(confirm).toContainText('It goes to 1 buyer.');
+  await expect(confirm).toContainText('It goes to 1 person.');
   await confirm.getByRole('button', { name: 'Send email' }).click();
   const row = page.locator('[data-buyer-email]');
   await expect(row).toHaveAttribute('data-status', 'queued');
@@ -153,7 +153,7 @@ test('a creator emails buyers who said yes, and one stops them', async ({
     await page.goto(emails);
     await expect(row).toHaveAttribute('data-status', 'sent', { timeout: 1000 });
   }).toPass();
-  await expect(row).toContainText('Sent to 1 of 1 buyers');
+  await expect(row).toContainText('Sent to 1 of 1 people');
 
   // The buyer stops them, with no account. Opening the link isn't enough.
   const link = /https?:\S+\/stop-emails\/[a-f0-9]{32}/.exec(copy?.text ?? '');
@@ -163,13 +163,127 @@ test('a creator emails buyers who said yes, and one stops them', async ({
     'Stop emails from Test seller?'
   );
   await expectNoA11yViolations(page, 'main');
+  // Nor is a post that isn't the mailbox's own button (RFC 8058).
+  const oneClick = `${link?.[0]}/now`;
+  expect((await request.post(oneClick, { form: { a: 'b' } })).status()).toBe(
+    400
+  );
+  await page.goto(oneClick);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Stop emails from Test seller?'
+  );
   await page.getByRole('button', { name: 'Stop these emails' }).click();
   await expect(page.locator('[data-emails-stopped]')).toHaveText(
     'You won’t get news from Test seller any more.'
   );
+  // The mailbox's button works too, with no account, and twice is fine.
+  const pressed = await request.post(oneClick, {
+    form: { 'List-Unsubscribe': 'One-Click' },
+  });
+  expect(pressed.status()).toBe(200);
 
   // Back on the screen, there's nobody left to write to.
   await signInAs(page, creator);
   await page.goto(emails);
   await expect(page.locator('[data-emails-nobody]')).toBeVisible();
+});
+
+test('someone who signs up confirms by email, then gets the news', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Takes sign-ups');
+  const emails = `${APP}/sites/${id}/selling/emails`;
+  const run = randomUUID().slice(0, 8);
+  const fan = `fan-${run}@example.com`;
+  const legal =
+    '{"contact":{"email":"seller@example.com","address":"1 Test Street"}}';
+  const letterBlock = JSON.stringify({
+    id: `letter-${run}`,
+    type: 'newsletter-band',
+    props: { title: 'My letter' },
+  });
+  expect(
+    (
+      await request.post(`${MOCK}/e2e/seller`, {
+        data: { workspaceId: id, state: 'ready' },
+      })
+    ).ok()
+  ).toBe(true);
+  // The live version gets a newsletter section and the seller's address.
+  d1(
+    `UPDATE ops_flags SET value = 1 WHERE name = 'selling';
+     UPDATE sites SET legal = json('${legal}') WHERE workspace_id = '${id}';
+     INSERT INTO versions (site_id, number, snapshot, published_by)
+       SELECT site_id, 2, json_set(json_insert(snapshot,
+         '$.pages[0].blocks[#]', json('${letterBlock}')),
+         '$.legal', json('${legal}')), 'e2e'
+       FROM versions WHERE number = 1
+       AND site_id = (SELECT id FROM sites WHERE workspace_id = '${id}');
+     UPDATE sites SET live_version = 2, selling_allowed = 1
+       WHERE workspace_id = '${id}';`
+  );
+  const sent = async (subject: string) =>
+    ((await (await request.get(`${MOCK}/e2e/emails`)).json()) as Sent[]).filter(
+      (one) => one.to.email === fan && one.subject.startsWith(subject)
+    );
+
+  await page.goto(`${SITES}/${handle}`);
+  const letter = page.locator('[data-block="newsletter-band"]');
+  await letter.getByRole('textbox').fill(fan);
+  await letter.getByRole('button').click();
+  await expect(letter).toContainText('check your email and press the link');
+  await expectNoA11yViolations(page, '[data-block="newsletter-band"]');
+  await expect(async () => {
+    expect(await sent('Confirm you want news')).toHaveLength(1);
+  }).toPass();
+
+  // Not confirmed yet: there's nobody to write to.
+  await page.goto(emails);
+  await expect(page.locator('[data-emails-nobody]')).toBeVisible();
+
+  // The link, with no account. Opening it isn't enough.
+  const [ask] = await sent('Confirm you want news');
+  const link = /https?:\S+\/confirm-news\/[a-f0-9]{32}/.exec(ask.text)?.[0];
+  await page.context().clearCookies();
+  await page.goto(link ?? '');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Get news by email from'
+  );
+  await expectNoA11yViolations(page, 'main');
+  await page.getByRole('button', { name: 'Yes, email me news' }).click();
+  await expect(page.locator('[data-news-confirmed]')).toContainText(
+    'You’ll get news from'
+  );
+
+  await signInAs(page, creator);
+  await page.goto(emails);
+  const who = page.getByLabel('Who gets it');
+  await expect(who).toContainText('Everyone who said yes (1)');
+  await who.selectOption({ label: 'Signed up on your page (1)' });
+  const subject = `Letter ${run}`;
+  await page.getByLabel('Subject').fill(subject);
+  await page.getByLabel('Message').fill('Hello from my page.');
+  await page.getByRole('button', { name: 'Send email' }).click();
+  await page
+    .locator('#send-buyer-email')
+    .getByRole('button', { name: 'Send email' })
+    .click();
+  await expect(page.locator('[data-buyer-email]')).toContainText(subject);
+  d1(
+    `UPDATE buyer_emails SET send_after = '2026-01-01T00:00:00.000Z'
+       WHERE site_id = (SELECT id FROM sites WHERE workspace_id = '${id}')`
+  );
+  await expect(async () => {
+    await request.get(
+      `${SITES}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent('*/5 * * * *')}`
+    );
+    expect(await sent(subject)).toHaveLength(1);
+  }).toPass();
+  const [news] = await sent(subject);
+  expect(news.text).toContain('you signed up for');
+  expect(news.text).toMatch(/\/stop-emails\/[a-f0-9]{32}/);
 });

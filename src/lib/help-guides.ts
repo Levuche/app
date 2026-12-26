@@ -13,6 +13,7 @@ import brand from '../../docs/help/brand.md';
 import editing from '../../docs/help/editing.md';
 import freeDownloads from '../../docs/help/free-downloads.md';
 import gettingStarted from '../../docs/help/getting-started.md';
+import google from '../../docs/help/google.md';
 import guest from '../../docs/help/guest.md';
 import morePages from '../../docs/help/more-pages.md';
 import moving from '../../docs/help/moving.md';
@@ -55,6 +56,7 @@ const SOURCES = {
   'free-downloads': freeDownloads,
   'short-links': shortLinks,
   'own-domain': ownDomain,
+  google,
   stats,
   answers,
   'preview-link': previewLink,

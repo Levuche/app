@@ -82,6 +82,7 @@ export function BuyerPreview({
   claim = false,
   ship,
   news = false,
+  remind = false,
 }: {
   /** The selling section as the draft has it. */
   block: Pick<Block, 'id' | 'type' | 'props'>;
@@ -117,6 +118,8 @@ export function BuyerPreview({
   ship?: ShipView;
   /** Buyers are asked whether the seller may email them (#279). */
   news?: boolean;
+  /** And whether to remind them if they don't finish paying (#279). */
+  remind?: boolean;
 }) {
   const buyPath = `/buy/${block.id}`;
   const shownPrice = claim ? BUYER_SELLING_WORDS.price.free : price;
@@ -171,6 +174,7 @@ export function BuyerPreview({
               shippingHref={policies.shipping}
               action={buyPath}
               news={news}
+              remind={remind}
               home={liveHref}
               theme={theme}
             />

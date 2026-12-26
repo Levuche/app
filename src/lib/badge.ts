@@ -6,7 +6,13 @@
 // Plain functions, no Buildbase client, so Settings and the tests share
 // them.
 import type { IAddOnOffer } from '@buildbase/sdk';
-import { addOnOffer, NO_BADGE_FEATURE, priceWords } from './billing.ts';
+import {
+  addOnOffer,
+  NO_BADGE_FEATURE,
+  NOT_SOLD_HERE,
+  NOT_SOLD_HERE_WORDS,
+  priceWords,
+} from './billing.ts';
 import { paidUntilFrom } from './domains.ts';
 
 /** The no-badge add-on as Settings > Footer shows it. */
@@ -84,6 +90,8 @@ export function badgeOutcome(
       return 'Only admins of this page can buy extras for it. Ask one of them.';
     case 'badge-not-for-sale':
       return 'Hiding the badge isn’t on sale right now, so nothing was bought.';
+    case `badge-${NOT_SOLD_HERE}`:
+      return NOT_SOLD_HERE_WORDS;
     case 'badge-not-bought': {
       const safe =
         why && /^([A-Z][A-Z0-9_]{0,59}|\d{3})$/.test(why) ? why : null;

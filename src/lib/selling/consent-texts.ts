@@ -10,13 +10,20 @@
  * words with their raised version, comes with its row here.
  */
 import { BUYER_SELLING_WORDS } from '../selling-copy.ts';
-import { NEWS_CONSENT, NEWS_WORDING_VERSION } from './buyer-news.ts';
+import {
+  NEWS_CONSENT,
+  NEWS_WORDING_VERSION,
+  REMINDER_CONSENT,
+  REMINDER_WORDING_VERSION,
+} from './buyer-news.ts';
 import type { BuyerConsentKind } from './decisions.ts';
 import {
   CARD_CONSENT,
   CARD_WORDING_VERSION,
   type LaterCharge,
   laterCharge,
+  START_CONSENT,
+  START_WORDING_VERSION,
 } from './service-buy.ts';
 import type { ServiceTerms } from './services.ts';
 
@@ -25,6 +32,9 @@ const LATER = '{later}';
 
 /** The box for the seller's emails. */
 export const newsText = () => BUYER_SELLING_WORDS.checkout.news(SELLER);
+
+/** The box for one reminder of an unpaid checkout. */
+export const reminderText = () => BUYER_SELLING_WORDS.checkout.remind(SELLER);
 
 /** The card box's words for one way the later charge is said. */
 const cardWords = (charge: LaterCharge) =>
@@ -36,6 +46,9 @@ export function cardText(terms: ServiceTerms): string {
   if (!charge) throw new Error('This service charges nothing later');
   return cardWords(charge);
 }
+
+/** The box's words for custom work that starts now. */
+export const startText = () => BUYER_SELLING_WORDS.service.buy.start(SELLER);
 
 /** One wording of a box, as the archive keeps it. */
 export interface BoxText {
@@ -52,6 +65,12 @@ export interface BoxText {
  */
 export const BOX_TEXTS: readonly BoxText[] = [
   { kind: NEWS_CONSENT, version: NEWS_WORDING_VERSION, text: newsText() },
+  {
+    kind: REMINDER_CONSENT,
+    version: REMINDER_WORDING_VERSION,
+    text: reminderText(),
+  },
+  { kind: START_CONSENT, version: START_WORDING_VERSION, text: startText() },
   ...[
     { later: LATER, sometimes: false },
     { later: null, sometimes: false },

@@ -11,21 +11,32 @@
  *   the team) may have been the creator's, so restore refuses it. Only a
  *   Levuche admin (isStaffAdmin) may override it, as a separate action with
  *   a written reason.
+ * - From its link (26 Dec 2026): anyone holding the link it was removed
+ *   from may bring it back there, at any time, as anyone holding it may
+ *   remove it. That's the person it was sent to. A signed-in team member
+ *   can't bring back a removal the team didn't make this way (that's
+ *   Override), and nobody can for a lead marked Do not contact.
  *
  * Each brings the page back as a showcase, never permanent and with no end
  * (showcases don't end: owner, 10 Dec 2026), and makes a new share link,
- * which doesn't end either. Every removal, undo, restore and override is
- * written to showcase_takedown_log. Callers check who is asking (isStaff,
+ * which doesn't end either; from its link, that same link works again.
+ * Every removal, undo, restore and override is written to
+ * showcase_takedown_log (from its link: a restore with by_team 0, or 1 for
+ * a signed-in team member). Callers check who is asking (isStaff,
  * isStaffAdmin) before calling: these functions only check the takedown.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import { doNotContactFor } from './lead-pages.ts';
 import {
   FOREVER,
   hashShareToken,
   isShareToken,
+  isShowcaseLinkToken,
   OVERRIDE_REASON_MIN,
+  parseShowcaseKey,
+  type ShowcaseFor,
 } from './showcase.ts';
-import { shareShowcase } from './showcase-store.ts';
+import { shareShowcase, type Remover } from './showcase-store.ts';
 
 /** The longest reason kept in the log. */
 export const REASON_MAX = 500;
@@ -56,16 +67,18 @@ export interface BroughtBack {
 /**
  * Clears a standing takedown and makes its page a showcase again: one
  * batch, each step only if the one before it changed something, so a page
- * paused, deleted or claimed meanwhile is left as it is ('not-now').
+ * paused, deleted or claimed meanwhile is left as it is. `linkToken` is a
+ * share link to make work again in the same batch. True when it's back.
  */
-async function bringBack(
+async function clearTakedown(
   db: D1Database,
   takedown: Takedown,
   how: 'undo' | 'restore' | 'override',
-  by: string,
+  by: Remover,
   reason: string,
-  now: Date
-): Promise<BroughtBack | { result: 'not-now' }> {
+  now: Date,
+  linkToken?: string
+): Promise<boolean> {
   const at = now.toISOString();
   const [cleared] = await db.batch([
     db
@@ -78,7 +91,7 @@ async function bringBack(
            AND s.showcase_removed_at IS NOT NULL
            AND s.status NOT IN ('paused', 'deleted'))`
       )
-      .bind(takedown.id, at, how, by),
+      .bind(takedown.id, at, how, by.userId),
     db
       .prepare(
         `UPDATE sites SET showcase_removed_at = NULL, showcase_permanent = 0,
@@ -92,13 +105,55 @@ async function bringBack(
       .prepare(
         `INSERT INTO showcase_takedown_log
          (id, takedown_id, site_id, account, action, user_id, by_team, reason, at)
-         SELECT ?2, id, site_id, account, ?3, ?4, 1, ?5, ?6
+         SELECT ?2, id, site_id, account, ?3, ?4, ?7, ?5, ?6
          FROM showcase_takedowns
          WHERE id = ?1 AND cleared_at = ?6 AND cleared_how = ?3`
       )
-      .bind(takedown.id, crypto.randomUUID(), how, by, reason, at),
+      .bind(
+        takedown.id,
+        crypto.randomUUID(),
+        how,
+        by.userId,
+        reason,
+        at,
+        by.team ? 1 : 0
+      ),
+    ...(linkToken
+      ? [
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO showcase_links
+               (token_hash, site_id, made_by, made_at, ends_at, token)
+               SELECT ?2, site_id, ?3, ?4, ?5, ?6 FROM showcase_takedowns
+               WHERE id = ?1 AND cleared_at = ?4 AND cleared_how = ?7`
+            )
+            .bind(
+              takedown.id,
+              await hashShareToken(linkToken),
+              by.userId ?? 'link',
+              at,
+              FOREVER,
+              linkToken,
+              how
+            ),
+        ]
+      : []),
   ]);
-  if (cleared.meta.changes === 0) return { result: 'not-now' };
+  return cleared.meta.changes > 0;
+}
+
+/** Brings a removed page back for the team, on a new share link. */
+async function bringBack(
+  db: D1Database,
+  takedown: Takedown,
+  how: 'undo' | 'restore' | 'override',
+  by: string,
+  reason: string,
+  now: Date
+): Promise<BroughtBack | { result: 'not-now' }> {
+  const team = { userId: by, team: true };
+  if (!(await clearTakedown(db, takedown, how, team, reason, now)))
+    return { result: 'not-now' };
   const link = await shareShowcase(db, takedown.siteId, by, now);
   // Brought back with an end date in the future, so a link is always made.
   if (!link) return { result: 'not-now' };
@@ -162,6 +217,102 @@ export async function undoable(
     .bind(await hashShareToken(undoToken), userId, now.toISOString())
     .first<{ undoUntil: string }>();
   return row ?? null;
+}
+
+/** A removed showcase, as the link it was removed from tells it. */
+export interface RemovedShowcase {
+  /** The page's name on levuche.page, still held for it. */
+  handle: string;
+  account: ShowcaseFor;
+  removedAt: string;
+  /**
+   * Whether the person asking may bring it back here: 'not-team' for a
+   * signed-in team member when the team didn't remove it (Override is
+   * theirs), 'do-not-contact' when its lead asked not to hear from Levuche.
+   */
+  bringBack: 'yes' | 'not-team' | 'do-not-contact';
+}
+
+/**
+ * The takedown standing on the showcase a link was removed from, or null:
+ * for a link that was never made, was turned off or replaced, or whose page
+ * is back, claimed, paused or deleted. Those say nothing.
+ */
+async function takedownAtLink(db: D1Database, token: string) {
+  if (!isShowcaseLinkToken(token)) return null;
+  return db
+    .prepare(
+      `SELECT t.id, t.site_id AS siteId, t.by_team AS byTeam,
+       t.user_id AS userId, t.ends_before AS endsBefore,
+       t.undo_until AS undoUntil, t.removed_at AS removedAt, t.account,
+       h.handle FROM showcase_takedowns t
+       JOIN sites s ON s.id = t.site_id
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE t.link_hash = ?1 AND t.cleared_at IS NULL
+       AND s.showcase_for = t.account AND s.showcase_removed_at IS NOT NULL
+       AND s.status NOT IN ('paused', 'deleted')
+       ORDER BY t.removed_at DESC LIMIT 1`
+    )
+    .bind(await hashShareToken(token))
+    .first<Takedown & { removedAt: string; account: string; handle: string }>();
+}
+
+async function mayBringBack(
+  db: D1Database,
+  takedown: Takedown,
+  account: ShowcaseFor,
+  by: Remover
+): Promise<RemovedShowcase['bringBack']> {
+  if (await doNotContactFor(db, { siteId: takedown.siteId, account }))
+    return 'do-not-contact';
+  return by.team && !takedown.byTeam ? 'not-team' : 'yes';
+}
+
+/** What the link a showcase was removed from says about it (26 Dec 2026). */
+export async function removedShowcaseAtLink(
+  db: D1Database,
+  token: string,
+  by: Remover
+): Promise<RemovedShowcase | null> {
+  const takedown = await takedownAtLink(db, token);
+  const account = parseShowcaseKey(takedown?.account ?? null);
+  if (!takedown || !account) return null;
+  return {
+    handle: takedown.handle,
+    account,
+    removedAt: takedown.removedAt,
+    bringBack: await mayBringBack(db, takedown, account, by),
+  };
+}
+
+/**
+ * Bring it back, on the link a showcase was removed from (26 Dec 2026): the
+ * page is a showcase again, never permanent, and that same link opens it.
+ * No proof is asked beyond the link, as for removing it: it opens only for
+ * people with the link, isn't published, and can be removed again there.
+ */
+export async function bringBackFromLink(
+  db: D1Database,
+  token: string,
+  by: Remover,
+  now = new Date()
+): Promise<'back' | 'gone' | 'not-team' | 'do-not-contact'> {
+  const takedown = await takedownAtLink(db, token);
+  const account = parseShowcaseKey(takedown?.account ?? null);
+  if (!takedown || !account) return 'gone';
+  const may = await mayBringBack(db, takedown, account, by);
+  if (may !== 'yes') return may;
+  return (await clearTakedown(
+    db,
+    takedown,
+    'restore',
+    by,
+    'Brought back from its share link',
+    now,
+    token
+  ))
+    ? 'back'
+    : 'gone';
 }
 
 /** What a restore or override came to. */

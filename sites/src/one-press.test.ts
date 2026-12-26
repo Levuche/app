@@ -401,6 +401,7 @@ test('from Wi-Fi to mobile between two presses: one order, once Buildbase can te
       'buyerIpCountry',
       'cancelUrl',
       'humanChecked',
+      'mailFrom',
       'metadata',
       'referral',
     ]);
@@ -688,6 +689,19 @@ test('back with the box for emails ticked: still ticked, and the last one still 
     await oneOrder(site, [first, await press(site.at, fields)], which);
     const [order] = await site.orders();
     assert.deepEqual(await yeses(site), [order.orderId], which);
+  }
+});
+
+test('back with the box for a reminder ticked: still ticked, and still one order', async () => {
+  for (which of BOTH) {
+    const site = await sellingSite('download', { stock: 1 });
+    const fields = { ...(await form('download', site)), remindMe: 'yes' };
+    const first = await press(site.at, fields);
+    const view = await look(`${site.at}?back=1`, {
+      headers: { Cookie: cookiesOf(first) },
+    });
+    assert.equal(view.values?.remind, true, which);
+    await oneOrder(site, [first, await press(site.at, fields)], which);
   }
 });
 

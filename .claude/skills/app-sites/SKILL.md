@@ -278,6 +278,19 @@ position (`sites/src/broken-picture.test.ts`).
   (`withoutMarks`, B2), so the description, the picture and the page's
   structured data never show asterisks; it mirrors ui's `plainWords`,
   since sharing.ts can't import @levuche/ui.
+- `searchConsoleCode` (#1620) comes from `findSite` too: Google Search
+  Console's code, drawn as `<meta name="google-site-verification">` on Home
+  alone. Its cache key carries `&g=<code>` and the ETag `-g<code>`, so it is
+  live at once. An HTML tag proves a URL-prefix property, one address; the
+  Domain kind needs DNS, which only an own domain has.
+- IndexNow (#1620, `search-engines.ts`): the 15-minute cron finds sites whose
+  address, version or visibility isn't in `sites.search_told` and tells
+  `api.indexnow.org`, one request a host, 20 sites a run. No hook in publish
+  or rollback: a new way to change a page needs none. 429, 5xx and no answer
+  stop the run and it is asked again; other refusals count as told, so one
+  bad host can't block the rest. The key must answer on every host, also one
+  with no site, since the host that is gone is told of too. Google takes no
+  such notice, and its Indexing API is for jobs and live video only.
 - `hideFromSearch` comes from `findSite` (the `sites` row, not the
   version): page gets `<meta name="robots" content="noindex">` and
   `X-Robots-Tag: noindex`, sitemap 404s, robots.txt still `Allow: /` with
@@ -321,8 +334,22 @@ position (`sites/src/broken-picture.test.ts`).
   kept, the root layout's `BuildbaseProvider` runs `captureReferral` there,
   and `newPageAddress` carries `ref` on to Make a page; self-referrals are
   Buildbase's to refuse.
+- Search name: Google showed creators' pages as "levuche.page" with a globe
+  (Dec 2026). Every page now sends `og:site_name`, and Home a `WebSite` with
+  the short name and the address as `alternateName`, both from `searchName`
+  (never `siteName`, whose title can be a whole line). The icons lost their
+  `noindex`, which can keep Google from showing one (inferred, not proved).
+- Sitemaps: `datedPages` gives each page the date its own words changed
+  (never the publish date for all); `levuche.page/sitemap.xml` is
+  `listedSites`, every site's sitemap, own domains left out, since a list
+  can't speak for another domain. It reads every live snapshot to count
+  sections, once an hour a data centre: past some thousands of sites, keep
+  that count in a column. Google takes the list only once the owner adds
+  `levuche.page` to Search Console as a Domain property and sends it.
 - JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
-  (`structured-data.ts`) in the head: `ProfilePage` with the creator as
+  (`structured-data.ts`) in the head: Home and a page with a profile are a
+  `ProfilePage`, any other a `WebPage` with a `BreadcrumbList`
+  (`isProfilePage`, which sets `og:type` too), with the creator as
   `Person` (`profile()` of the page, else of the home page, else
   the handle) and `sameAs` from `socialAccounts`, plus `WebSite` on the home
   page. It reuses the page's `noindex` (a page kept to its link or a site
@@ -398,7 +425,8 @@ held by `form-action`.
   is ui's required one (`CARD_FIELD`, posted as `euConsent`), asked of the
   picked package on the server too, and its yes is a `card-on-file` row in
   `buyer_consents`. Never start a checkout that saves a card without it,
-  and raise `CARD_WORDING_VERSION` when its words change.
+  and raise `CARD_WORDING_VERSION` when its words change. The same box
+  carries a UK buyer's yes to start now (`start-now`).
 - Every order started on `/buy` gets an `order_origins` row in `keep()`
   (`docs/SITES.md` "Where an order came from"). A new way out of the press
   that has an order calls `keep()` first, and nothing in it but a service's
@@ -416,14 +444,16 @@ held by `form-action`.
   `src/lib/legal.ts`), or both GET and POST answer `not-taking-orders`
   and no checkout starts. The publish gate `policies-missing` asks for
   them first; this is the backstop. Then sold out, then the
-  buyer's country: `buyerCountryOf(request.cf.country)` (unknown, `XX` or
-  `T1` reads as null), refused as not sold here when it's null or in
-  `BLOCKED_BUYER_COUNTRIES` (`src/lib/selling/buyer-countries.ts`: the EU's
-  27 and the UK, for every page and item, and India, Brazil and Mexico for
-  anything paid (#1454), where a free claim or call still works, and Cuba,
-  Iran and North Korea for everything (US sanctions); add a code
-  there to keep out another country, and take it off the `download`, `tip`
-  and `service` item types in Buildbase, dev and production), then the
+  buyer's place: `buyerPlaceOf(request.cf)` (the country, null when it's
+  unknown, `XX` or `T1`, and whether it's a closed region of Ukraine),
+  refused as not sold here unless `buyerAllowed(place, { free, typeKey })`
+  (`src/lib/selling/buyer-countries.ts`; the table is in `docs/SITES.md`
+  "Where buyers can be"). It closes by what is sold: a new item type gets
+  the whole list until `CLOSED_TO_KIND` says less. Opening a country goes
+  code, then the terms, then the item type in Buildbase; closing one goes
+  the other way round. Where `asksToStart(country)` (the UK), a service's
+  box also asks for the work to start now and keeps a `start-now` row;
+  raise `START_WORDING_VERSION` when its words change), then the
   item's own buyer countries. The checkout
   always sends `buyerCountry`. Tests give the country with `cf.country`
   (serve.test's `buyer()`); e2e sets `TEST_BUYER_COUNTRY`, read only on

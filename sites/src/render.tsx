@@ -45,6 +45,7 @@ import {
 import { BuyView } from '../../src/components/buy-view';
 import { OrderView } from '../../src/components/order-view';
 import { legalLinks } from '../../src/lib/legal';
+import { ownHref, withOwnBase } from '../../src/lib/own-links';
 import { formPrivacyLink, privacyPolicyLink } from '../../src/lib/policy-pins';
 import { readSellerContact } from '../../src/lib/seller-contact';
 import { isSafeHref } from '@levuche/ui';
@@ -56,6 +57,7 @@ import {
   searchTitle,
   shareText,
   facePage,
+  searchName,
   siteName,
   tagOutboundLinks,
 } from '../../src/lib/sharing';
@@ -69,7 +71,7 @@ import type { InApp, Missing, PageLook, PreviewBadge, Renderer } from './serve';
 import { withRef } from './owner-affiliates';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
-import { creatorJsonLd } from './structured-data';
+import { creatorJsonLd, isProfilePage } from './structured-data';
 import { siteMenu, untitled } from '../../src/lib/site-menu.ts';
 
 function document({
@@ -80,7 +82,10 @@ function document({
   image,
   imageAlt,
   noindex = false,
+  searchConsoleCode = null,
   structuredData = '',
+  about = false,
+  site,
   inApp,
   design = {},
   refresh,
@@ -95,8 +100,14 @@ function document({
   image?: string | null;
   imageAlt?: string;
   noindex?: boolean;
+  /** Google Search Console's code (src/lib/search-console.ts), on Home. */
+  searchConsoleCode?: string | null;
   /** JSON-LD as an escaped script element (creatorJsonLd), or nothing. */
   structuredData?: string;
+  /** The page is about its creator (isProfilePage). */
+  about?: boolean;
+  /** The creator's site's short name, which search results show. */
+  site?: string;
   inApp: InApp;
   /** A creator's page design; Levuche's own pages are light and English. */
   design?: PageDesign;
@@ -148,6 +159,9 @@ function document({
       <title>{title}</title>
       {description ? <meta name="description" content={description} /> : null}
       {noindex ? <meta name="robots" content="noindex" /> : null}
+      {searchConsoleCode ? (
+        <meta name="google-site-verification" content={searchConsoleCode} />
+      ) : null}
       {refresh ? (
         <meta httpEquiv="refresh" content={`0;url=${refresh}`} />
       ) : null}
@@ -169,7 +183,8 @@ function document({
       {look?.barColor ? (
         <meta name="theme-color" content={look.barColor} />
       ) : null}
-      <meta property="og:type" content="profile" />
+      <meta property="og:type" content={about ? 'profile' : 'website'} />
+      {site ? <meta property="og:site_name" content={site} /> : null}
       <meta property="og:title" content={shareTitle} />
       <meta property="og:url" content={url} />
       {description ? (
@@ -614,6 +629,7 @@ export const render: Renderer = {
     app,
     website,
     noindex,
+    searchConsoleCode,
     sharePicture,
     policies,
     form,
@@ -638,13 +654,10 @@ export const render: Renderer = {
     // Tagging links to other sites (#7) is the creator's choice, published
     // with the page (on for new pages, #459); links to this site itself are
     // never tagged. Each carries the handle and its section's type.
+    const own = withOwnBase(page.blocks, site.base);
     const blocks = snapshot.settings?.tagLinks
-      ? tagOutboundLinks(
-          page.blocks,
-          [new URL(site.base).hostname],
-          site.handle
-        )
-      : page.blocks;
+      ? tagOutboundLinks(own, [new URL(site.base).hostname], site.handle)
+      : own;
     const design = readDesign(snapshot.theme);
     // The creator's Privacy policy, under each form and sign-up (#10), or
     // Levuche's when they have none (#662).
@@ -665,16 +678,20 @@ export const render: Renderer = {
       image: sharePicture,
       imageAlt: pageName,
       noindex,
+      searchConsoleCode,
       // Who the page is about (#321), only where search engines may list it.
       structuredData: creatorJsonLd({
         site,
         page,
         home: facePage(snapshot.pages) ?? page,
+        pages: snapshot.pages,
         noindex,
       }),
+      about: isProfilePage(page),
+      site: searchName(snapshot.pages, site.handle),
       inApp,
       design,
-      refresh,
+      refresh: refresh && ownHref(refresh, site.base),
       look,
       children: withPreview(
         preview,
@@ -754,6 +771,7 @@ export const render: Renderer = {
       title: `${policy.title} | ${pageName}`,
       description: policy.description || null,
       url: `${site.base}/${policy.slug}`,
+      site: searchName(snapshot.pages, site.handle),
       image: sharePicture,
       imageAlt: pageName,
       noindex,
@@ -850,6 +868,7 @@ export const render: Renderer = {
       title: `${PROGRAM_WORDS.link} | ${pageName}`,
       description: PROGRAM_WORDS.lead,
       url: program,
+      site: searchName(snapshot.pages, site.handle),
       image: sharePicture,
       imageAlt: pageName,
       noindex,
@@ -951,6 +970,7 @@ export const render: Renderer = {
           shippingHref={policyHref('shipping')}
           call={view.call}
           news={view.news}
+          remind={view.remind}
           home={withRef(`${site.base}/`, refIn(view.action) ?? null)}
           theme={designTheme(design)}
           footer={
