@@ -1482,6 +1482,12 @@ export const CREATOR_SELLING_WORDS = {
       buyerTitle: 'Buyer',
       receipt: 'Receipt sent to',
       noEmail: 'No email given',
+      /** The same receipt to the same address, for a buyer who lost it. */
+      receiptAgain: 'Send the receipt again',
+      receiptAsk: (email: string) => `Send the receipt to ${email} again?`,
+      receiptSend: 'Send it',
+      receiptNotNow: 'Not now',
+      receiptSent: (email: string) => `Sent to ${email}`,
       paidOn: 'Paid on',
       money: 'Money',
       total: 'Buyer paid',

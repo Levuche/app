@@ -1116,6 +1116,44 @@ test('a workspace’s sales list its own orders, with the buyer, newest first (#
   );
 });
 
+test('two people refunding one sale: the later one is refused, with the total of now', async () => {
+  const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
+  const { order } = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(order._id, true);
+  const path = `/api/v1/public/workspaces/${workspaceId}/sales/${order._id}/refund`;
+  const refund = (seenRefunded: number) =>
+    call('POST', path, { headers: session, body: { seenRefunded } });
+  const first = await refund(0);
+  fits('workspaces.sales.refund.create', first, 200);
+  // A tab from before that refund still says that nothing went back.
+  const late = await refund(0);
+  fits('workspaces.sales.refund.create', late, 409);
+  assert.deepEqual(
+    [
+      (late.body as { refunded: number }).refunded,
+      (late.body as { left: number }).left,
+    ],
+    [1200, 0]
+  );
+});
+
+test('a receipt is sent again to its own address, three times a day', async () => {
+  const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
+  const { order } = (await checkout(id)).body as Checkout;
+  const path = `/api/v1/public/workspaces/${workspaceId}/sales/${order._id}/receipt/resend`;
+  const again = () => call('POST', path, { headers: session, body: {} });
+  const operation = 'workspaces.sales.receipt.resend.create';
+  // Not paid yet: there is no receipt.
+  fits(operation, await again(), 404);
+  selling.finishCheckout(order._id, true);
+  for (let n = 0; n < 3; n++) {
+    const sent = await again();
+    fits(operation, sent, 200);
+    assert.deepEqual(sent.body, { sentTo: 'b•••@example.com' });
+  }
+  fits(operation, await again(), 429);
+});
+
 test('one order by its id, for the org’s key only (#279)', async () => {
   const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
   const { order } = (await checkout(id)).body as Checkout;

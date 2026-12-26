@@ -47,7 +47,10 @@
 //   checkout for the first part, as Buildbase does; paid, the order is
 //   partially_paid, then paid.
 // - GET /api/v1/public/workspaces/:id/sales/:orderId, and POST its /refund,
-//   /lines/1/fulfil and /parts/1/charge (#395), as the page's seller.
+//   /lines/1/fulfil and /parts/1/charge (#395), as the page's seller. A
+//   refund whose `seenRefunded` isn't the total any more is refused with it.
+// - POST its /receipt/resend: the receipt again, three times (Buildbase also
+//   keeps a minute between two, which this leaves out).
 // - POST /e2e/order { orderId, rest?, refunded?, refuseCharge? } sets how such an order
 //   goes on: rest 'failed' or 'paid', refunded true for all of it. Test only.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
@@ -2267,7 +2270,7 @@ export function createSelling({
     // of a deposit charged and a payment refunded, as its seller.
     const [, saleWorkspace, saleId, saleAct] =
       path.match(
-        /^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/([a-f0-9]{24})(?:\/(refund|lines\/1\/fulfil|parts\/1\/charge))?$/
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/([a-f0-9]{24})(?:\/(refund|receipt\/resend|lines\/1\/fulfil|parts\/1\/charge))?$/
       ) ?? [];
     if (saleId && method === (saleAct ? 'POST' : 'GET')) {
       const refused = member?.(saleWorkspace);
@@ -2294,7 +2297,32 @@ export function createSelling({
         orderId: saleId,
         asked: given,
       });
+      if (saleAct === 'receipt/resend') {
+        const email = order.buyer?.email;
+        if (order.checkout !== 'complete' || !email)
+          return refusal(404, 'ORDER_NOT_FOUND', 'Order not found.');
+        kept.receipts = (kept.receipts ?? 0) + 1;
+        if (kept.receipts > 3)
+          return refusal(429, 'RECEIPT_LIMITED', 'Please try again later.');
+        return {
+          status: 200,
+          body: { sentTo: `${email[0]}•••@${email.split('@')[1]}` },
+        };
+      }
       if (saleAct === 'refund') {
+        const { seenRefunded } = given;
+        if (seenRefunded !== undefined && seenRefunded !== order.refunded) {
+          const { status, body } = refusal(
+            409,
+            'ORDER_STATE_CONFLICT',
+            'This order was refunded meanwhile.'
+          );
+          const { refunded, total } = order;
+          return {
+            status,
+            body: { ...body, refunded, left: total - refunded },
+          };
+        }
         if (order.parts && !given.paymentId)
           return refusal(422, 'REFUND_REFUSED', 'Name the payment to refund');
         kept.refunds = (kept.refunds ?? []).concat(

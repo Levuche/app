@@ -4,6 +4,7 @@ import {
   type SaleView,
   sellerMayRefund,
   useRefundSale,
+  useResendReceipt,
   useSalesApi,
 } from '@buildbase/sdk/react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -11,10 +12,12 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react';
 import { LocalTime } from '@/components/local-time';
+import { Button } from '@/components/app-ui/button';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import { OpenRow } from '@/components/data-table/open-row';
@@ -33,6 +36,7 @@ import { buttonClasses } from '@/lib/button';
 import { givesFiles } from '@/lib/selling/download-files';
 import {
   readSaleDetail,
+  refundInTurn,
   refundSteps,
   type SaleDetail,
 } from '@/lib/selling/sales';
@@ -336,8 +340,17 @@ function OrderDetail({
   onChanged: (sale: SaleView) => void;
 }) {
   const toast = useToast();
-  const { refund, refunding, error } = useRefundSale(workspaceId);
+  const { refund, refunding, error, conflict } = useRefundSale(workspaceId);
   const sales = useSalesApi();
+  // Someone else refunded it since this sheet was read: nothing went now,
+  // and the sheet shows the order as it stands, with what is left of it.
+  const readAgain = useEffectEvent(async () => {
+    const now = await sales.get(workspaceId, detail.id).catch(() => null);
+    if (now) onChanged(now);
+  });
+  useEffect(() => {
+    if (conflict) void readAgain();
+  }, [conflict]);
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [failed, setFailed] = useState(false);
@@ -356,7 +369,6 @@ function OrderDetail({
     }
   };
   const sendAll = async () => {
-    const why = reason.trim() ? { reason: reason.trim().slice(0, 500) } : {};
     // An order paid in parts (#395) goes back one payment at a time:
     // Buildbase refuses a refund there that names no payment. The list
     // leaves payments out, so the order is read on its own first, as it
@@ -369,12 +381,12 @@ function OrderDetail({
         .catch(() => null);
       steps = now ? refundSteps(now) : [];
     }
-    let next: SaleView | null = null;
-    for (const step of steps) {
-      const answer = await refund(detail.id, { ...step, ...why });
-      if (!answer) break;
-      next = answer;
-    }
+    const next = await refundInTurn(
+      steps,
+      detail.refunded,
+      (asked) => refund(detail.id, asked),
+      reason
+    );
     // Some of it may have gone back before a payment was refused: the
     // sheet then shows what did, and what is still left to refund.
     if (next) onRefunded(next);
@@ -514,6 +526,13 @@ function OrderDetail({
               <LocalTime iso={detail.at} />
             </dd>
           </dl>
+          {canRefund && detail.buyer.email ? (
+            <ReceiptAgain
+              workspaceId={workspaceId}
+              orderId={detail.id}
+              email={detail.buyer.email}
+            />
+          ) : null}
         </section>
 
         <section className={section} data-order-refund>
@@ -588,6 +607,75 @@ function OrderDetail({
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Sends the buyer's receipt again, to the address they bought with and no
+ * other. Buildbase counts the sends (once a minute, three times a day an
+ * order) and checks `workspace:selling:manage`; its refusal is shown as it
+ * words it.
+ */
+function ReceiptAgain({
+  workspaceId,
+  orderId,
+  email,
+}: {
+  workspaceId: string;
+  orderId: string;
+  email: string;
+}) {
+  const toast = useToast();
+  const { resend, sending, error, reset } = useResendReceipt(workspaceId);
+  // Null until it's first pressed; focus goes along to the question and back.
+  const [asking, setAsking] = useState<boolean | null>(null);
+
+  const send = async () => {
+    const answer = await resend(orderId);
+    if (!answer) return;
+    setAsking(false);
+    toast.show(WORDS.sheet.receiptSent(answer.sentTo));
+  };
+
+  if (!asking)
+    return (
+      <Button
+        className="self-start"
+        autoFocus={asking === false}
+        onClick={() => {
+          reset();
+          setAsking(true);
+        }}
+        data-order-receipt-again
+      >
+        {WORDS.sheet.receiptAgain}
+      </Button>
+    );
+  return (
+    <div className="flex flex-col gap-3" data-order-receipt-confirm>
+      <p className="m-0 [overflow-wrap:anywhere]">
+        {WORDS.sheet.receiptAsk(email)}
+      </p>
+      {error ? (
+        <p role="alert" className="m-0">
+          {error}
+        </p>
+      ) : null}
+      <DialogActions>
+        <Button disabled={sending} onClick={() => setAsking(false)}>
+          {WORDS.sheet.receiptNotNow}
+        </Button>
+        <Button
+          look="primary"
+          autoFocus
+          loading={sending}
+          onClick={() => void send()}
+          data-order-receipt-send
+        >
+          {WORDS.sheet.receiptSend}
+        </Button>
+      </DialogActions>
     </div>
   );
 }
