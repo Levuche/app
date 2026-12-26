@@ -35,6 +35,11 @@
 // Buildbase's, kept at most 30 seconds; the press reads them again and
 // books only one still free, held by Buildbase while the buyer pays. A free
 // call has no payment and lands on its order page, where the booking is.
+//
+// However often a form is pressed, it's one order: each carries a mark of
+// its own (src/lib/selling/buy-nonce.ts), from which the press makes the
+// checkout's Idempotency-Key. Buildbase then answers a second press with
+// the first one's checkout, and Levuche's own rows are kept once by order.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { SiteSnapshot } from '../../src/lib/db.ts';
 import { hasCheckoutPolicies } from '../../src/lib/legal.ts';
@@ -63,6 +68,12 @@ import {
   readBuyItem,
   soldHere,
 } from '../../src/lib/selling/buy.ts';
+import {
+  newNonce,
+  NONCE_FIELD,
+  pressKey,
+  readNonce,
+} from '../../src/lib/selling/buy-nonce.ts';
 import {
   FREE_CLAIM_DELIVERY,
   type FreeClaimDelivery,
@@ -220,6 +231,25 @@ export interface BuyEnv extends OrderMetadataEnv {
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
 const TIMEOUT_MS = 8000;
 
+/** While the same press is still being worked on: ask again, this often. */
+const IN_PROGRESS_TRIES = 5;
+const IN_PROGRESS_WAIT_MS = 1000;
+
+/**
+ * What may differ between two presses of one form without the buyer doing
+ * anything: their network, the page's version, an affiliate's click, and
+ * where the payment page leads back to.
+ */
+const MAY_DIFFER = [
+  'buyerIp',
+  'buyerIpCountry',
+  'buyerCountry',
+  'referral',
+  'cancelUrl',
+  'humanChecked',
+  'metadata',
+];
+
 /** The buyer's view of /buy, for render.buy. */
 export interface BuyView {
   /**
@@ -252,6 +282,8 @@ export interface BuyView {
   action: string;
   /** Try again's address when busy: the form as it was, where it's kept. */
   retry?: string;
+  /** The form's own mark (buy-nonce.ts), wherever a form is drawn. */
+  nonce?: string;
   values?: {
     name?: string;
     email?: string;
@@ -613,23 +645,45 @@ export async function serveBuy(ask: BuyAsk): Promise<BuyAnswer> {
   /** The posted form, read once however often it's asked for. */
   const formOnce = (most?: number) => (sent ??= readForm(ask.request, most));
   const answer = await answerBuy(ask, formOnce);
-  if (answer.kind !== 'page' || answer.view.state !== 'busy') return answer;
+  if (answer.kind !== 'page') return answer;
+  if (answer.view.state === 'open' && !answer.view.call?.pick) {
+    const form = await (ask.request.method === 'POST'
+      ? formOnce()
+      : formLeft(ask));
+    const token = orgOf(ask.env)!.token;
+    // The mark it had while that's fresh, so a press sent before counts.
+    const mark = await readNonce(token, form?.get(NONCE_FIELD));
+    const nonce = mark?.round === 0 ? mark.nonce : await newNonce(token);
+    return { ...answer, view: { ...answer.view, nonce } };
+  }
+  if (answer.view.state !== 'busy') return answer;
   // Busy: Try again brings back what was typed. What's kept already stays
-  // kept for a visit on the way back; a press keeps what it sent. Not a
-  // call's, whose Try again picks its time first.
+  // kept for a visit on the way back; a press keeps what it sent, its mark
+  // and a call's time included.
   const again = {
     ...answer,
-    view: { ...answer.view, retry: backTo(answer.view.action) },
+    view: {
+      ...answer.view,
+      // In the zone the buyer sees a call's times in.
+      retry: timesHref(backTo(answer.view.action), {
+        tz: ask.url.searchParams.get('tz') ?? undefined,
+      }),
+    },
   };
   if (ask.request.method !== 'POST')
     return ask.url.searchParams.get(BACK_QUERY) === '1' ? again : answer;
-  if (answer.view.call) return answer;
   const form = await formOnce(SERVICE_FORM_BYTES);
   const cookies = form
     ? await keepForm(form, keptAt(ask.url, ask.site, ask.blockId))
     : [];
   return cookies.length ? { ...again, cookies } : answer;
 }
+
+/** On the way back (`?back=1`), the form kept in the buyer's browser. */
+const formLeft = async ({ request, url }: Pick<BuyAsk, 'request' | 'url'>) =>
+  url.searchParams.get(BACK_QUERY) === '1'
+    ? keptForm(request.headers.get('Cookie'))
+    : null;
 
 /** Where a form is kept: the buy page it was typed on, and nowhere else. */
 const keptAt = (url: URL, site: Located, blockId: string) => ({
@@ -799,7 +853,13 @@ async function answerBuy(
     )
   )
     return page('not-taking-orders', read);
-  if (read!.buy.soldOut) return page('sold-out', read);
+  // What a press meets when there's none left. The last one may be the
+  // buyer's own, held by the same press a moment ago, and only Buildbase can
+  // tell: it's still asked, and this is the answer when it refuses.
+  let gone: BuyAnswer | null = read!.buy.soldOut
+    ? page('sold-out', read)
+    : null;
+  if (gone && !post) return gone;
   // Where the buyer is: Levuche's own list first (no EU or UK buyers,
   // nothing paid in India, Brazil or Mexico, nothing at all in Cuba, Iran
   // or North Korea, and none whose country isn't known), then the item's
@@ -868,6 +928,19 @@ async function answerBuy(
     }
   };
   if (booking && !post) {
+    // Try again after a press that got no answer: its time shows as still
+    // picked, since it may be that very press that holds it.
+    const left = await formLeft({ request, url });
+    const mark = await readNonce(key.token, left?.get(NONCE_FIELD));
+    const held = mark?.round === 0 ? readSlot(left!.get(SLOT_FIELD)) : null;
+    if (held && Date.parse(held) > Date.now())
+      return page('open', read, 200, {
+        values: buyerOf(left!).values,
+        call: booking.picked(
+          { start: held, remaining: call!.seats },
+          readPlaces(left!.get('quantity'), call!.seats) ?? undefined
+        ),
+      });
     const asked = url.searchParams.get('slot');
     try {
       const picked = readSlot(asked);
@@ -890,7 +963,7 @@ async function answerBuy(
       return page('busy', read, 503);
     }
   }
-  const shipFacts = (gone: string | null = null): ShipFacts => ({
+  const shipFacts = (gone: string | null = null, held = false): ShipFacts => ({
     live: read!.live,
     ship: read!.buy.ship!,
     sale,
@@ -898,11 +971,13 @@ async function answerBuy(
     buyerCountries: read!.buy.buyerCountries,
     here: buyerCountry,
     gone,
+    held,
   });
   if (shipped) {
     if (!shipping || !canShip(shipFacts()))
       return page('not-taking-orders', read);
-    if (allSoldOut(shipFacts())) return page('sold-out', read);
+    if (allSoldOut(shipFacts())) gone = page('sold-out', read);
+    if (gone && !post) return gone;
   }
   const drawShip = (
     pick: ShipPick,
@@ -926,10 +1001,7 @@ async function answerBuy(
     // Back from the payment page, or Try again: the form as it was left,
     // kept in the buyer's own browser. Nothing in it is checked until the
     // next press, and what's sold and at what price is read as ever.
-    const left =
-      url.searchParams.get(BACK_QUERY) === '1'
-        ? await keptForm(request.headers.get('Cookie'))
-        : null;
+    const left = await formLeft({ request, url });
     if (left) {
       const typedText = (field: string, most: number) => {
         const value = left.get(field);
@@ -980,10 +1052,13 @@ async function answerBuy(
   // Update (#400): the form again for what's picked now. Nothing is
   // checked, counted or sent to Buildbase's checkout.
   if (shipped && form.get('refresh') === '1')
-    return page('open', read, 200, {
-      values: buyer.values,
-      ...drawShip(pick),
-    });
+    return (
+      gone ??
+      page('open', read, 200, {
+        values: buyer.values,
+        ...drawShip(pick),
+      })
+    );
   // Pay what you want: the buyer's own amount, checked against the card's
   // least and most, which buyState found current against Buildbase.
   const typed = form.get('amount');
@@ -1019,6 +1094,13 @@ async function answerBuy(
   // the press confirmed. What a package costs is never read from the form.
   const asked = service ? readServiceForm(form, service) : null;
   const askedBack = asked ? { service: asked.values } : {};
+  /** Everything typed, for a form drawn again. */
+  const typedBack = {
+    ...buyer.values,
+    ...amountBack,
+    ...messageBack,
+    ...askedBack,
+  };
   if (
     buyer.invalid.name ||
     buyer.invalid.email ||
@@ -1027,41 +1109,55 @@ async function answerBuy(
     'invalid' in message ||
     (asked && 'invalid' in asked)
   )
-    return page('open', read, 422, {
-      values: {
-        ...buyer.values,
-        ...amountBack,
-        ...messageBack,
-        ...askedBack,
-      },
-      invalid: {
-        ...buyer.invalid,
-        ...('invalid' in amount ? { amount: amount.invalid } : {}),
-        ...('invalid' in message ? { message: true } : {}),
-        ...(places === null ? { places: true } : {}),
-        ...(asked && 'invalid' in asked ? { service: asked.invalid } : {}),
-      },
-      ...(shipped
-        ? drawShip(pick, shipProblem(checkShipPress(shipFacts(), pick)))
-        : {}),
-      ...slotBack(),
-    });
+    return (
+      gone ??
+      page('open', read, 422, {
+        values: typedBack,
+        invalid: {
+          ...buyer.invalid,
+          ...('invalid' in amount ? { amount: amount.invalid } : {}),
+          ...('invalid' in message ? { message: true } : {}),
+          ...(places === null ? { places: true } : {}),
+          ...(asked && 'invalid' in asked ? { service: asked.invalid } : {}),
+        },
+        ...(shipped
+          ? drawShip(pick, shipProblem(checkShipPress(shipFacts(), pick)))
+          : {}),
+        ...slotBack(),
+      })
+    );
   const kept = 'message' in message ? message.message : null;
   // The same checks for a shipped product (#400), again after the fresh
   // read below: a size may have sold out in between.
   const checkShip = (): { order: ShipOrder | null } | BuyAnswer => {
     if (!shipped) return { order: null };
     const checked = checkShipPress(shipFacts(), pick);
-    return 'order' in checked
-      ? checked
-      : page('open', read, 422, {
-          values: buyer.values,
-          ...drawShip(pick, checked),
-        });
+    if ('order' in checked) return checked;
+    const again = page('open', read, 422, {
+      values: buyer.values,
+      ...drawShip(pick, checked),
+    });
+    // Only too few left: they may be this press's own.
+    const held = checkShipPress(shipFacts(null, true), pick);
+    if (!('order' in held)) return gone ?? again;
+    gone ??= again;
+    return held;
   };
   const checked = checkShip();
   if ('kind' in checked) return checked;
   let { order: ordered } = checked;
+  // A form from before a deploy, or with a mark that isn't ours: drawn once
+  // more as it was typed. Nothing is wrong with it, and nothing is counted.
+  const mark = await readNonce(key.token, form.get(NONCE_FIELD));
+  if (!mark)
+    return (
+      gone ??
+      page('open', read, 200, {
+        values: typedBack,
+        ...drawShip(pick),
+        ...slotBack(),
+      })
+    );
   // Emails from the seller (#279): asked only where the box shows.
   const news = !claim && buyerEmailsOn(env) && saidYesToNews(form);
 
@@ -1078,6 +1174,13 @@ async function answerBuy(
     console.error('A checkout had no buyer address');
     return page('busy', read, 503);
   }
+  // A free thing asked for again, or too soon after another press: the same
+  // answer as the first time, and the receipt goes to that email again.
+  // Where Buildbase can't send one, no email would come, so the page says why.
+  const claimedAgain = async (status: number): Promise<BuyAnswer> =>
+    (await sendReceiptAgain(key, buyer.values.email, read?.buy.sellerId))
+      ? { kind: 'pay', location: claimed }
+      : page('claimed-already', read, status);
   if (claim) {
     // A short limit per email and section (#343 decision 8), keyed by the
     // email's hash: the email itself is never kept (rule 5). Per section,
@@ -1090,7 +1193,7 @@ async function answerBuy(
         })
       ).success
     )
-      return page('claimed-already', read, 429);
+      return claimedAgain(429);
     // Only now the fresh read: a claim is checked against the item as it
     // is, not as this isolate last read it.
     try {
@@ -1104,7 +1207,7 @@ async function answerBuy(
     }
     const now = buyState({ open, sale, section, item: read?.live ?? null });
     if (now !== 'open') return page(now, read);
-    if (read!.buy.soldOut) return page('sold-out', read);
+    if (read!.buy.soldOut) gone ??= page('sold-out', read);
     if (!soldHere(read!.buy.buyerCountries, buyerCountry))
       return page('not-sold-here', read);
   }
@@ -1124,14 +1227,14 @@ async function answerBuy(
     }
     const fresh = buyState({ open, sale, section, item: read?.live ?? null });
     if (fresh !== 'open') return page(fresh, read);
-    if (shipped && allSoldOut(shipFacts())) return page('sold-out', read);
+    if (shipped && allSoldOut(shipFacts())) gone = page('sold-out', read);
     const again = checkShip();
     if ('kind' in again) return again;
     ordered = again.order;
   }
   // The picked package went between the form and the press (#395).
   if (asked && read!.buy.stock[asked.tier.variantId] === 0)
-    return read!.buy.soldOut
+    gone = read!.buy.soldOut
       ? page('sold-out', read)
       : page('open', read, 409, {
           values: { ...buyer.values, ...askedBack },
@@ -1143,8 +1246,9 @@ async function answerBuy(
     ? { ...asked.tier, amount: asked.tier.amount }
     : { ...sale, amount: amount.amount };
 
-  // The times again too (#370), past what's kept: only one still free, with
-  // room for everyone, is asked for. Buildbase holds it, or refuses.
+  // The times again too (#370), past what's kept. One that isn't free, or
+  // has too little room, may be held by this same press, so Buildbase is
+  // asked all the same: it answers with that hold, or refuses.
   if (booking && slot) {
     let free: FreeTime | null;
     try {
@@ -1156,9 +1260,8 @@ async function answerBuy(
       );
       return page('busy', read, 503);
     }
-    if (!free) return pickAgain(slot, 409);
-    if (free.remaining < places)
-      return page('open', read, 409, {
+    if (free && free.remaining < places)
+      gone = page('open', read, 409, {
         values: buyer.values,
         invalid: { places: true },
         ...slotBack(free.remaining),
@@ -1185,9 +1288,50 @@ async function answerBuy(
     pressId: sale.pressId,
     policies,
   });
-  let answer: Response;
-  try {
-    answer = await fetch(
+  const wanted: Record<string, unknown> = {
+    variantId: ordered?.variantId ?? bought.variantId,
+    priceId: ordered?.priceId ?? bought.priceId,
+    quantity: ordered?.quantity ?? places,
+    ...(slot ? { slotStart: slot } : {}),
+    // In minor units: the price, or the buyer's own for pay what
+    // you want. A free claim sends none: its price is free.
+    // A shipped product's is one unit's price, as confirmed, and a
+    // deposit is Buildbase's to take from the whole price.
+    ...(claim ? {} : { amount: ordered?.amount ?? bought.amount }),
+    // A call's pages keep the zone the buyer sees times in.
+    successUrl: booking ? booking.href(orderHref) : orderHref,
+    cancelUrl: `${url.origin}${
+      booking ? booking.href(action) : cookies.length ? backTo(action) : action
+    }`,
+    name: buyer.values.name,
+    email: buyer.values.email,
+    // Where a shipped order goes, else where the buyer is.
+    buyerCountry: ordered?.country ?? buyerCountry,
+    buyerIp: ip,
+    ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
+    ...(referral ? { referral } : {}),
+    // The Buildbase that takes `metadata` is the one that takes this.
+    ...(orderMetadataOn(env)
+      ? {
+          metadata: originMetadata(origin, news ? NEWS_WORDING_VERSION : null),
+          mayDiffer: MAY_DIFFER,
+        }
+      : {}),
+  };
+  // Buildbase refuses a key it has seen with another body. So the key is
+  // made from the whole body too, less what it was told may differ. Before it
+  // can be told, a press from another network is a checkout of its own.
+  const press = await pressKey(mark, form, {
+    blockId,
+    itemId: sale.itemId,
+    ...Object.fromEntries(
+      Object.entries(wanted).filter(
+        ([field]) => !orderMetadataOn(env) || !MAY_DIFFER.includes(field)
+      )
+    ),
+  });
+  const start = async () => {
+    const answer = await fetch(
       `${key.server}/api/v1/server/commerce/guest/items/${encodeURIComponent(sale.itemId)}/checkout`,
       {
         method: 'POST',
@@ -1196,55 +1340,38 @@ async function answerBuy(
           accept: 'application/json',
           // The org key; its API role must create marketplace_orders.
           Authorization: `Bearer ${key.token}`,
+          'Idempotency-Key': press,
         },
-        body: JSON.stringify({
-          variantId: ordered?.variantId ?? bought.variantId,
-          priceId: ordered?.priceId ?? bought.priceId,
-          quantity: ordered?.quantity ?? places,
-          ...(slot ? { slotStart: slot } : {}),
-          // In minor units: the price, or the buyer's own for pay what
-          // you want. A free claim sends none: its price is free.
-          // A shipped product's is one unit's price, as confirmed, and a
-          // deposit is Buildbase's to take from the whole price.
-          ...(claim ? {} : { amount: ordered?.amount ?? bought.amount }),
-          // A call's pages keep the zone the buyer sees times in.
-          successUrl: booking ? booking.href(orderHref) : orderHref,
-          cancelUrl: `${url.origin}${
-            booking
-              ? booking.href(action)
-              : cookies.length
-                ? backTo(action)
-                : action
-          }`,
-          name: buyer.values.name,
-          email: buyer.values.email,
-          // Where a shipped order goes, else where the buyer is.
-          buyerCountry: ordered?.country ?? buyerCountry,
-          buyerIp: ip,
-          ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
-          ...(referral ? { referral } : {}),
-          ...(orderMetadataOn(env)
-            ? {
-                metadata: originMetadata(
-                  origin,
-                  news ? NEWS_WORDING_VERSION : null
-                ),
-              }
-            : {}),
-        }),
+        body: JSON.stringify(wanted),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }
     );
+    const body = (await answer.json().catch(() => null)) as {
+      url?: unknown;
+      code?: unknown;
+      path?: unknown;
+      problems?: unknown;
+    } | null;
+    return { answer, body };
+  };
+  let started: Awaited<ReturnType<typeof start>>;
+  try {
+    started = await start();
+    // Pressed twice, and the first is still being worked on: its answer.
+    for (
+      let tries = 0;
+      started.body?.code === 'IDEMPOTENCY_IN_PROGRESS';
+      tries++
+    ) {
+      if (tries === IN_PROGRESS_TRIES) return page('busy', read, 503);
+      await new Promise((done) => setTimeout(done, IN_PROGRESS_WAIT_MS));
+      started = await start();
+    }
   } catch (error) {
     console.error('A checkout did not start', withoutQueries(String(error)));
     return page('busy', read, 503);
   }
-  const body = (await answer.json().catch(() => null)) as {
-    url?: unknown;
-    code?: unknown;
-    path?: unknown;
-    problems?: unknown;
-  } | null;
+  const { answer, body } = started;
   if (!answer.ok) {
     const problems: CheckoutProblem[] = Array.isArray(body?.problems)
       ? (body.problems as CheckoutProblem[])
@@ -1261,17 +1388,16 @@ async function answerBuy(
     console.error(
       `A checkout was refused (${answer.status} ${String(body?.code ?? '')})`
     );
+    // None left, as the reads above already said, and none of it this press's.
+    if (gone && (refusal === 'slot-taken' || refusal === 'sold-out'))
+      return gone;
+    if (refusal === 'claimed-already') return claimedAgain(409);
     // Someone took it between our read and Buildbase's hold.
     if (refusal === 'slot-taken')
       return booking ? pickAgain(slot, 409) : page('not-on-sale', read, 409);
     if (refusal === 'email')
       return page('open', read, 422, {
-        values: {
-          ...buyer.values,
-          ...amountBack,
-          ...messageBack,
-          ...askedBack,
-        },
+        values: typedBack,
         invalid: { email: true },
         ...drawShip(pick),
         ...slotBack(),
@@ -1431,6 +1557,44 @@ async function answerBuy(
     }
   }
   return { kind: 'pay', location, cookies };
+}
+
+/**
+ * Asks Buildbase to send the receipts of one email's last day of orders from
+ * one seller again, to that email and no other. False only when this
+ * Buildbase, or the org key's role, can't do it.
+ */
+async function sendReceiptAgain(
+  key: OrgKey,
+  email: string,
+  sellerId: string | null | undefined
+): Promise<boolean> {
+  if (!sellerId) return false;
+  try {
+    const answer = await fetch(
+      `${key.server}/api/v1/server/commerce/buyers/resend-receipts`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          accept: 'application/json',
+          Authorization: `Bearer ${key.token}`,
+        },
+        body: JSON.stringify({ email, sellerId, withinHours: 24 }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    );
+    await answer.body?.cancel();
+    if (answer.ok) return true;
+    console.error(`A receipt was not sent again (${answer.status})`);
+    return answer.status === 429 || answer.status >= 500;
+  } catch (error) {
+    console.error(
+      'A receipt was not sent again',
+      withoutQueries(String(error))
+    );
+    return true;
+  }
 }
 
 /** What a checked press says to draw again; nothing when it was fine. */

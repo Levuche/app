@@ -511,3 +511,50 @@ test('with JavaScript off, a product in a list still sells as a plain form', asy
     await plain.close();
   }
 });
+
+test('one form pressed again and again makes one order (#190)', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Shop pressed twice');
+  const { blockId } = await onSale(request, id);
+  const buyUrl = `${SITES}/${handle}/buy/${blockId}`;
+  await page.context().clearCookies();
+  await page.goto(buyUrl);
+  // The form's own mark goes along with what the buyer types.
+  const nonce = await page.locator('form input[name="nonce"]').inputValue();
+  const send = (fields: Record<string, string>) =>
+    request.post(buyUrl, {
+      form: {
+        nonce,
+        name: 'Test Buyer',
+        email: 'buyer@example.com',
+        ...fields,
+      },
+      headers: { Origin: new URL(buyUrl).origin },
+      maxRedirects: 0,
+    });
+  const presses = await Promise.all([send({}), send({}), send({})]);
+  expect(presses.map((one) => one.status())).toEqual([303, 303, 303]);
+  const pages = new Set(presses.map((one) => one.headers()['location']));
+  expect(pages.size).toBe(1);
+  // A name put right is a new checkout, with the new name.
+  const mended = await send({ name: 'Test Buyer-Smith' });
+  expect(mended.status()).toBe(303);
+  expect(pages.has(mended.headers()['location'])).toBe(false);
+  // A form with no mark, from before it had one, comes back as it was typed.
+  await page
+    .locator('form input[name="nonce"]')
+    .evaluate((one) => one.remove());
+  await press(page);
+  await expect(page).toHaveURL(buyUrl);
+  await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer');
+  await expect(page.getByLabel('Your email')).toHaveValue('buyer@example.com');
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Pay 12.00 USD' })
+  ).toBeVisible();
+});
