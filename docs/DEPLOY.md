@@ -100,7 +100,11 @@ creator's own policies are never kept there (P1-67).
   deploy **stops, red,** while the archive can't be reached, while the
   bucket has no lock rule that keeps every text for good, or while a listed
   version has no text anywhere, unless it's one of `LOST_TEXTS`
-  (`scripts/archive-terms.ts`). Nothing is written before the lock rule
+  (`scripts/archive-terms.ts`). On dev a listed version with no text is a
+  warning, not a stop: dev's Buildbase publishes the next version before
+  its release, so an older one is often only in production's Buildbase
+  (Dec 26: Seller terms 1.2). Production still stops for it. Nothing is
+  written before the lock rule
   is there. Wrangler makes a bound bucket that's missing by itself, with no
   rule, which is why the bucket alone isn't enough.
 - **When someone agrees,** the app keeps the text and the fee rule first:
@@ -1158,11 +1162,7 @@ look, so run it again before you look further.
 **Changing the list.** Edit `DNS_RECORDS` in the same pull request as the
 DNS change (adding, removing or unproxying a record), and keep to what
 anyone can read in DNS: never a verification token or an account id.
-**First values to pin:** `status.levuche.com` is `'present'` and the mail
-rows (MX, SPF and DMARC of both domains) are `'unconfirmed'`, because they
-couldn't be read when the check was written. After the first run, copy what
-the log shows into those rows as lists (or delete a mail row the domain
-doesn't have), so a change to them fails too. Run it now with
+**What is pinned:** the first run (Dec 26, 2026) answered every row. `status.levuche.com` and the mail rows (MX and SPF of levuche.com, DMARC of both domains) are `'present'`: they fail when the record is gone, not when its value changes, so the list names no mail provider or report address. levuche.page has no SPF record and sends no mail, so it has no SPF row. The first run also found that `www.levuche.com` has no record at all, so the redirect rule to levuche.com never runs; that row fails until the owner adds a proxied record for `www`. Run it now with
 **Actions > Nightly checks > Run workflow** on `dev`; it also runs the
 browser checks. Locally: `node scripts/dns-check.mjs`.
 

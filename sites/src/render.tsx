@@ -56,6 +56,7 @@ import {
   searchTitle,
   shareText,
   facePage,
+  searchName,
   siteName,
   tagOutboundLinks,
 } from '../../src/lib/sharing';
@@ -69,7 +70,7 @@ import type { InApp, Missing, PageLook, PreviewBadge, Renderer } from './serve';
 import { withRef } from './owner-affiliates';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
-import { creatorJsonLd } from './structured-data';
+import { creatorJsonLd, isProfilePage } from './structured-data';
 import { siteMenu, untitled } from '../../src/lib/site-menu.ts';
 
 function document({
@@ -81,6 +82,8 @@ function document({
   imageAlt,
   noindex = false,
   structuredData = '',
+  about = false,
+  site,
   inApp,
   design = {},
   refresh,
@@ -97,6 +100,10 @@ function document({
   noindex?: boolean;
   /** JSON-LD as an escaped script element (creatorJsonLd), or nothing. */
   structuredData?: string;
+  /** The page is about its creator (isProfilePage). */
+  about?: boolean;
+  /** The creator's site's short name, which search results show. */
+  site?: string;
   inApp: InApp;
   /** A creator's page design; Levuche's own pages are light and English. */
   design?: PageDesign;
@@ -169,7 +176,8 @@ function document({
       {look?.barColor ? (
         <meta name="theme-color" content={look.barColor} />
       ) : null}
-      <meta property="og:type" content="profile" />
+      <meta property="og:type" content={about ? 'profile' : 'website'} />
+      {site ? <meta property="og:site_name" content={site} /> : null}
       <meta property="og:title" content={shareTitle} />
       <meta property="og:url" content={url} />
       {description ? (
@@ -670,8 +678,11 @@ export const render: Renderer = {
         site,
         page,
         home: facePage(snapshot.pages) ?? page,
+        pages: snapshot.pages,
         noindex,
       }),
+      about: isProfilePage(page),
+      site: searchName(snapshot.pages, site.handle),
       inApp,
       design,
       refresh,
@@ -754,6 +765,7 @@ export const render: Renderer = {
       title: `${policy.title} | ${pageName}`,
       description: policy.description || null,
       url: `${site.base}/${policy.slug}`,
+      site: searchName(snapshot.pages, site.handle),
       image: sharePicture,
       imageAlt: pageName,
       noindex,
@@ -850,6 +862,7 @@ export const render: Renderer = {
       title: `${PROGRAM_WORDS.link} | ${pageName}`,
       description: PROGRAM_WORDS.lead,
       url: program,
+      site: searchName(snapshot.pages, site.handle),
       image: sharePicture,
       imageAlt: pageName,
       noindex,

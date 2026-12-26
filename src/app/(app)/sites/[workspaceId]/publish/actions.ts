@@ -19,6 +19,7 @@ import {
   sellingRefusal,
 } from '@/lib/selling/gates';
 import { chosenPolicies } from '../policies/policy-pins';
+import { savePageHref } from '@/lib/guest';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
 import { database, fileBucket, siteAction, type SiteAccess } from '@/lib/sites';
 import { keepOutsidePictures, withKeptPictures } from '@/lib/kept-pictures';
@@ -54,7 +55,13 @@ async function publishing(
 }
 
 /** Each publish action goes through the one guard (#436). */
-const PUBLISH = { workspace: fromForm, refused: refusedByThrowing };
+const PUBLISH = {
+  workspace: fromForm,
+  refused: refusedByThrowing,
+  // A guest gives an email first (#1276): to the page's own email step.
+  emailFirst: (_words: string, form: FormData): never =>
+    redirect(savePageHref(fromForm(form))),
+};
 
 /**
  * Back to where the action was taken, saying what it did: Publish, or the
@@ -335,7 +342,8 @@ export const rollbackSite = siteAction(
  */
 export const setPreviewLink = siteAction(
   'publish',
-  PUBLISH,
+  // A guest previews their page (#1276): the link shows a draft, privately.
+  { ...PUBLISH, guest: 'may' },
   async (access, form: FormData) => {
     const { workspaceId, site, store, user } = await publishing(access, form);
     if (form.get('do') === 'end') {

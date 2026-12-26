@@ -29,6 +29,11 @@
 // - POST /e2e/invitation { workspaceId, session, role } invites the person
 //   behind a session (#435). Test only. GET .../invitations lists theirs,
 //   and PATCH .../invitations/<id>/accept or /reject answers one.
+// - .../notifications is the signed-in person's own inbox, behind the bell:
+//   the list (newest first, `page` and `limit`), /unread-count, /read-all,
+//   /seen, and /<id>/read, /unread and /archive. POST /e2e/notifications
+//   { session, items } adds some, as sending them would; anything an item
+//   leaves out is filled in. There is no live connection. Test only.
 // - .../workspaces/<id>/billing/offers lists the one add-on that sells a
 //   site (#19): $9.00, paid once, switching the `site` feature on. Its
 //   checkout (POST .../billing/checkout, admins only) answers this server's
@@ -230,6 +235,9 @@ const PERMISSIONS = SETTINGS.workspace.permissions;
 const workspaces = new Map();
 /** Invitation id -> a pending invitation, as the invitee's list shows it. */
 const invitations = new Map();
+/** User id -> their notifications, newest first, as the SDK reads them. */
+const inboxes = new Map();
+const inboxOf = (user) => inboxes.get(user.id) ?? [];
 const role = (id, user) => workspaces.get(id)?.roles.get(user.id);
 const mine = (user) =>
   [...workspaces.values()]
@@ -714,6 +722,35 @@ createServer(async (req, res) => {
     unlist(workspaces.get(workspaceId), user.id);
     return send(res, 200, { success: true });
   }
+  if (req.method === 'POST' && path === '/e2e/notifications') {
+    const { session, items } = await readJson(req);
+    const user = creator(session);
+    if (!user) return send(res, 404, {});
+    const added = items.map((item) => ({
+      id: randomBytes(12).toString('hex'),
+      workspaceId: null,
+      event: 'e2e',
+      source: 'system',
+      title: 'A notification',
+      body: '',
+      url: item.link ?? null,
+      link: null,
+      icon: null,
+      createdAt: new Date().toISOString(),
+      seenAt: null,
+      readAt: null,
+      readVia: null,
+      archivedAt: null,
+      ...item,
+      channels: {
+        email: { status: 'none', openedAt: null, clickedAt: null },
+        push: { status: 'none', clickedAt: null },
+        ...item.channels,
+      },
+    }));
+    inboxes.set(user.id, [...added, ...inboxOf(user)]);
+    return send(res, 200, { ids: added.map(({ id }) => id) });
+  }
   if (req.method === 'POST' && path === '/e2e/invitation') {
     const { workspaceId, session, role: given } = await readJson(req);
     const user = creator(session);
@@ -903,6 +940,47 @@ createServer(async (req, res) => {
       });
     unlist(site, user.id);
     return send(res, 200, { userId: user.id, workspace: site.workspace });
+  }
+
+  const inbox = path.match(
+    /\/notifications(?:\/(unread-count|read-all|seen)|\/([0-9a-f]{24})\/(read|unread|archive))?$/
+  );
+  if (inbox) {
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    const [, whole, itemId, change] = inbox;
+    const query = new URL(req.url, 'http://localhost').searchParams;
+    const items = inboxOf(user).filter((item) => !item.archivedAt);
+    const now = new Date().toISOString();
+    if (whole === 'unread-count')
+      return send(res, 200, {
+        unread: items.filter((item) => !item.readAt).length,
+        unseen: items.filter((item) => !item.readAt && !item.seenAt).length,
+      });
+    if (whole) {
+      for (const item of items) {
+        item.seenAt ??= now;
+        if (whole === 'read-all') item.readAt ??= now;
+      }
+      return send(res, 200, { success: true });
+    }
+    if (itemId) {
+      const item = inboxOf(user).find(({ id }) => id === itemId);
+      if (!item) return send(res, 404, { message: 'Not found' });
+      if (change === 'read') item.readAt ??= now;
+      if (change === 'unread') item.readAt = null;
+      if (change === 'archive')
+        item.archivedAt = req.method === 'DELETE' ? null : now;
+      return send(res, 200, item);
+    }
+    const page = Number(query.get('page') ?? 1);
+    const limit = Number(query.get('limit') ?? 20);
+    return send(res, 200, {
+      notifications: items.slice((page - 1) * limit, page * limit),
+      page,
+      limit,
+      total: items.length,
+      hasNextPage: page * limit < items.length,
+    });
   }
 
   const [, id, rest = ''] =

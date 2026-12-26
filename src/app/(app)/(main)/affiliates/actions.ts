@@ -1,6 +1,7 @@
 'use server';
 
 import { requireUser } from '@/lib/buildbase';
+import { isGuest } from '@/lib/guest';
 import { refreshMyAffiliate } from '@/lib/my-affiliate';
 
 /**
@@ -10,6 +11,7 @@ import { refreshMyAffiliate } from '@/lib/my-affiliate';
  * the browser, so nobody can put a code of their choosing on a page.
  */
 export async function affiliateJoined(): Promise<void> {
-  await requireUser();
+  // A guest joins once they've given an email (#1265, #1276).
+  if (isGuest(await requireUser())) return;
   await refreshMyAffiliate({ pages: 'always' });
 }

@@ -71,11 +71,22 @@ test("an agent's sign-in is a guest's by isAnonymous or the placeholder", () => 
   assert.equal(isGuestGrant(null), false);
 });
 
-test('a guest gives an email before anything that sets up selling (#1275)', () => {
+test('a guest gives an email before anything that spends, reaches people or goes public (#1275, #1276)', () => {
   const waits = (Object.keys(ACTIONS) as Action[]).filter(
     (action) => emailFirst({ guest: true }, action) !== null
   );
-  assert.deepEqual(waits.sort(), ['connectPayouts', 'sell']);
+  assert.deepEqual(waits.sort(), [
+    'buy',
+    'changeRole',
+    'connectPayouts',
+    'invite',
+    'manageAudience',
+    'ownDomain',
+    'publish',
+    'receipts',
+    'removeMember',
+    'sell',
+  ]);
   assert.equal(emailFirst({ guest: true }, 'sell'), GUEST_WORDS.selling);
   // Someone with an email is never asked for one, whatever the action.
   for (const action of Object.keys(ACTIONS) as Action[])

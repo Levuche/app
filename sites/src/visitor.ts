@@ -145,6 +145,8 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 export interface SitemapPage {
   path: string;
   hidden: boolean;
+  /** When what it says last changed; left out of the sitemap when unknown. */
+  changed?: string | null;
 }
 
 /**
@@ -159,21 +161,41 @@ export function robotsTxt(base: string | null, sitemap = true) {
     : 'User-agent: *\nAllow: /\n';
 }
 
-/** sitemap.xml: a live site's pages, leaving out the ones kept to their link (hidden). */
-export function sitemapXml(
-  base: string,
-  pages: SitemapPage[],
-  lastModified: string
-) {
+/**
+ * sitemap.xml: a live site's pages, leaving out the ones kept to their link
+ * (hidden). Each has its own date, or none: Google stops reading a site's
+ * dates once they turn out wrong.
+ */
+export function sitemapXml(base: string, pages: SitemapPage[]) {
   const escape = (text: string) =>
     text.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const urls = pages
     .filter((page) => !page.hidden)
     .map(
       (page) =>
-        `  <url><loc>${escape(page.path ? `${base}/${page.path}` : `${base}/`)}</loc><lastmod>${escape(lastModified)}</lastmod></url>`
+        `  <url><loc>${escape(page.path ? `${base}/${page.path}` : `${base}/`)}</loc>${page.changed ? `<lastmod>${escape(page.changed)}</lastmod>` : ''}</url>`
     );
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
+/** The most sitemaps one list may name (sitemaps.org, Google). */
+export const MAX_SITEMAPS = 50_000;
+
+/**
+ * levuche.page's own robots.txt: its list of every page's sitemap may be
+ * read, the introduction there (levuche.com says it better) and everything
+ * else may not.
+ */
+export const homeRobotsTxt = (home: string) =>
+  `User-agent: *\nAllow: /sitemap.xml$\nDisallow: /\n\nSitemap: ${home}sitemap.xml\n`;
+
+/** A list of sitemaps, one for each site, each with when it last changed. */
+export function sitemapIndexXml(sites: { base: string; changed: string }[]) {
+  const all = sites.map(
+    ({ base, changed }) =>
+      `  <sitemap><loc>${base}/sitemap.xml</loc><lastmod>${changed}</lastmod></sitemap>`
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.join('\n')}\n</sitemapindex>\n`;
 }
 
 /** The types worth compressing: pages, robots.txt, the sitemap and the SVG icon. */

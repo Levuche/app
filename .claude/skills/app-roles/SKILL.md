@@ -107,12 +107,17 @@ onRefused: refresh })`), so someone whose role was lowered mid-edit sees
   with `shownName`/`shownEmail` (`src/lib/guest.ts`), never `user.email`
   by hand: a guest's address is a placeholder that is never shown or
   emailed. A guest gets the banner and Save my page, never Sign out.
-  A guest never reaches a checkout (#1111): `checkBuy` stops them with
-  `buyNeedsEmail` (`src/lib/guest-upgrade.ts`) and BuyForm shows the
-  email and code step (`useGuestUpgrade`) first. Keep both when adding a
-  new way to buy. Anything else that waits for an email (inviting, agents,
-  the affiliate program) shows `GuestFirst` in place of the control and is
-  refused on the server; Buildbase's own screens are hidden from a guest by
+  What a guest may do is one list, `GUEST_RULES` in `guest.ts` (#1276): a
+  row for each of permissions.ts's actions, null or what they're told, and
+  `siteAction` asks it on every call. An action whose refusal can't say it
+  gives `emailFirst` (Buy and Publish open the email step), one that keeps
+  the page private despite its row gives `guest: 'may'`, and an API route
+  asks `emailFirst(access, action)` itself. `guest-rules.test.ts` fails on
+  a new server action or changing route until its answer for a guest is
+  written there. In the browser BuyForm and /claim show the email and code
+  step (`useGuestUpgrade`) first; anything else that waits (inviting,
+  agents, the affiliate program) shows `GuestFirst` in place of the
+  control; Buildbase's own screens are hidden from a guest by
   `GUEST_HIDDEN_SCREENS` (its server still takes an invitation sent
   straight to it). A guest whose email has an account moves the page
   instead (#1112): `startMove` (owner and guest only) writes a ticket,
