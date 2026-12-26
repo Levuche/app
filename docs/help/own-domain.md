@@ -132,8 +132,11 @@ with nothing to set up.
 
 In **Your own domain**, open **Remove domain** and confirm. Visitors to it
 no longer reach your page, and your levuche.page address is the main one
-again. The paid year isn't refunded. You can remove the DNS records at
-your registrar afterwards.
+again. You can remove the DNS records at your registrar afterwards.
+
+Removing it doesn't refund the year. To get that money back, write to us
+within 14 days of paying, as the
+[Refund policy](https://levuche.com/refunds) says.
 
 ## If something goes wrong
 
