@@ -349,6 +349,7 @@ test('a buyer’s stop link ends that page’s emails to them, at once', async (
   const code = /stop-emails\/([a-f0-9]{32})/.exec(sent[0].text)?.[1] ?? '';
   assert.deepEqual(await stopLinkSite(db, code), {
     seller: 'Test seller',
+    signupId: null,
     stopped: 0,
   });
   assert.equal(await stopEmails(db, code, SENDS), true);

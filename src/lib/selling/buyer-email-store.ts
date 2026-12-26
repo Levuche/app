@@ -213,25 +213,29 @@ export function buyerEmailStore(selling: D1Database, siteId: string) {
 
 /** Every email with a stop link: news, and the reminders (0104). */
 const SENT_WITH_CODE = `(SELECT r.id, r.site_id, r.email_key, r.yes_at,
-     e.seller_name FROM buyer_email_recipients r
+     e.seller_name, CASE r.person WHEN 'signup' THEN r.order_id END AS signup_id
+     FROM buyer_email_recipients r
      JOIN buyer_emails e ON e.id = r.email_id WHERE r.id = ?1
    UNION ALL
-   SELECT id, site_id, email_key, asked_at, seller_name
+   SELECT id, site_id, email_key, asked_at, seller_name, NULL
      FROM checkout_reminders WHERE id = ?1)`;
 
-/** Which page's emails a stop link is for; null for one we never sent. */
+/**
+ * Which page's emails a stop link is for; null for one we never sent. A
+ * sign-up's copy named the seller as `signupSeller` has them.
+ */
 export async function stopLinkSite(selling: D1Database, code: string) {
   if (!isStopCode(code)) return null;
   return selling
     .prepare(
-      `SELECT r.seller_name AS seller, EXISTS (
+      `SELECT r.seller_name AS seller, r.signup_id AS signupId, EXISTS (
          SELECT 1 FROM buyer_email_stops s WHERE s.site_id = r.site_id
          AND s.email_key = r.email_key AND s.stopped_at >= r.yes_at
        ) AS stopped
        FROM ${SENT_WITH_CODE} r WHERE r.email_key IS NOT NULL`
     )
     .bind(code)
-    .first<{ seller: string; stopped: 0 | 1 }>();
+    .first<{ seller: string; signupId: string | null; stopped: 0 | 1 }>();
 }
 
 /**

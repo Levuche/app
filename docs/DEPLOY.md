@@ -111,7 +111,10 @@ creator's own policies are never kept there (P1-67).
   `FAN_TERMS_VERSIONS`), each box's words (`BOX_TEXTS`) and what Buildbase
   publishes now. A version's text comes from Buildbase or, before it's
   published, from levuche.com's drafts (`content/legal-drafts` in
-  Levuche/website), and only when its own hash is the one listed. The
+  Levuche/website, on `main`, on `dev` and at each commit in `DRAFT_REFS`,
+  `scripts/archive-terms.ts`), and only when its own hash is the one listed.
+  When a new draft replaces one whose version no production deploy has kept
+  yet, add the commit that still has the old one there. The
   deploy **stops, red,** while the archive can't be reached, while the
   bucket has no lock rule that keeps every text for good, or while a listed
   version has no text anywhere, unless it's one of `LOST_TEXTS`

@@ -159,6 +159,10 @@ stays in the answer alone: delete the answer, or let the page's own limit on
 keeping answers delete it, and that person is off the list. "Who gets it" has
 everyone (each address once), those who signed up, and each product's buyers.
 
+A sign-up's emails and stop page name the seller as its confirm email did (the
+page's name, kept in `news_signups.seller_name`). A buyer's name them as their
+order does, which is the payment account's name and can differ.
+
 **Sending.** Send only queues it. The sites Worker's five-minute Cron
 Trigger starts about 5 minutes later, so it can be cancelled whole; after
 that, stopping keeps the rest from going. A run sends 50 copies, one after

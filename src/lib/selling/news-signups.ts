@@ -221,25 +221,40 @@ export const confirmedSignups = async (db: D1Database, siteId: string) =>
       .all<{ id: string; key: string; at: string }>()
   ).results;
 
-/** A confirmed sign-up's address, from its answer; null once that's gone. */
-export async function signupAddress(
+/**
+ * A confirmed sign-up's address, from its answer, and the seller as its
+ * confirm email named them, so what follows comes from the name they said
+ * yes to. Null once the answer is gone.
+ */
+export async function signupPerson(
   db: D1Database,
   siteId: string,
   id: string
-): Promise<string | null> {
+): Promise<{ email: string; seller: string } | null> {
   const row = await db
     .prepare(
-      `SELECT a.answers FROM news_signups n
+      `SELECT a.answers, n.seller_name AS seller FROM news_signups n
        JOIN form_answers a ON a.id = n.answer_id
        WHERE n.id = ?1 AND n.site_id = ?2 AND n.confirmed_at IS NOT NULL`
     )
     .bind(id, siteId)
-    .first<{ answers: string }>();
+    .first<{ answers: string; seller: string }>();
   if (!row) return null;
   const answers = JSON.parse(row.answers) as {
     type?: string;
     value?: unknown;
   }[];
   const email = answers.find((one) => one.type === 'email')?.value;
-  return typeof email === 'string' && email ? email : null;
+  return typeof email === 'string' && email
+    ? { email, seller: row.seller }
+    : null;
 }
+
+/** The seller's name a sign-up said yes to; null once it's gone. */
+export const signupSeller = async (db: D1Database, id: string) =>
+  (
+    await db
+      .prepare('SELECT seller_name AS seller FROM news_signups WHERE id = ?1')
+      .bind(id)
+      .first<{ seller: string }>()
+  )?.seller ?? null;
