@@ -323,11 +323,18 @@ test('a page with every section publishes, and each shows on the live page and i
   const expectPreview = async (id: string, wanted: string[]) => {
     await page.goto(`${APP}/sites/${id}/edit`);
     const preview = page.locator('[data-preview-screen]').first();
-    if (!(await preview.isVisible()))
-      await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    await expect(
-      preview.locator('[data-block="creator-header"]')
-    ).toBeVisible();
+    // On a phone the preview is behind a tab. With this many sections the
+    // editor is drawn before its buttons work, and a press in between does
+    // nothing, so it presses until the preview shows.
+    await expect(async () => {
+      if (!(await preview.isVisible()))
+        await page
+          .getByRole('button', { name: 'Preview', exact: true })
+          .click({ timeout: 2_000 });
+      await expect(
+        preview.locator('[data-block="creator-header"]')
+      ).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     const shown = await preview
       .locator('[data-block]')
       .evaluateAll((all) =>
