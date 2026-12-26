@@ -1144,11 +1144,7 @@ look, so run it again before you look further.
 **Changing the list.** Edit `DNS_RECORDS` in the same pull request as the
 DNS change (adding, removing or unproxying a record), and keep to what
 anyone can read in DNS: never a verification token or an account id.
-**First values to pin:** `status.levuche.com` is `'present'` and the mail
-rows (MX, SPF and DMARC of both domains) are `'unconfirmed'`, because they
-couldn't be read when the check was written. After the first run, copy what
-the log shows into those rows as lists (or delete a mail row the domain
-doesn't have), so a change to them fails too. Run it now with
+**What is pinned:** the first run (Dec 26, 2026) answered every row. `status.levuche.com` and the mail rows (MX and SPF of levuche.com, DMARC of both domains) are `'present'`: they fail when the record is gone, not when its value changes, so the list names no mail provider or report address. levuche.page has no SPF record and sends no mail, so it has no SPF row. The first run also found that `www.levuche.com` has no record at all, so the redirect rule to levuche.com never runs; that row fails until the owner adds a proxied record for `www`. Run it now with
 **Actions > Nightly checks > Run workflow** on `dev`; it also runs the
 browser checks. Locally: `node scripts/dns-check.mjs`.
 

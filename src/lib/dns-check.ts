@@ -95,7 +95,6 @@ export const DNS_RECORDS: readonly ExpectedRecord[] = [
     why: 'dev creator pages',
   },
   {
-    // TODO(#1537): pin the target a run printed, e.g. ['<host>'].
     name: 'status.levuche.com',
     type: 'CNAME',
     expect: 'present',
@@ -128,35 +127,28 @@ export const DNS_RECORDS: readonly ExpectedRecord[] = [
   {
     name: 'levuche.com',
     type: 'MX',
-    expect: 'unconfirmed',
+    expect: 'present',
     why: 'mail to levuche.com',
   },
   {
     name: 'levuche.com',
     type: 'TXT',
     prefix: 'v=spf1',
-    expect: 'unconfirmed',
+    expect: 'present',
     why: 'who may send mail as levuche.com (SPF)',
   },
   {
     name: '_dmarc.levuche.com',
     type: 'TXT',
     prefix: 'v=DMARC1',
-    expect: 'unconfirmed',
+    expect: 'present',
     why: 'what to do with mail that fails SPF (DMARC)',
-  },
-  {
-    name: 'levuche.page',
-    type: 'TXT',
-    prefix: 'v=spf1',
-    expect: 'unconfirmed',
-    why: 'who may send mail as levuche.page (SPF)',
   },
   {
     name: '_dmarc.levuche.page',
     type: 'TXT',
     prefix: 'v=DMARC1',
-    expect: 'unconfirmed',
+    expect: 'present',
     why: 'what to do with mail that fails SPF (DMARC)',
   },
 ];
