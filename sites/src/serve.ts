@@ -795,12 +795,14 @@ async function datedPages(
   });
 }
 
-/** Fewer sections than this and a page is still to be made. */
+/** Fewer filled-in sections than this and a page is still to be made. */
 const LISTED_SECTIONS = 2;
 
 /**
  * Every site whose sitemap levuche.page's own list names, newest publish
- * first: live, not hidden from search, with more on it than a name. A site
+ * first: live, not hidden from search, with more on it than a name. A
+ * section counts once it holds some words, a link or a picture's address: a
+ * starting page's empty ones aren't drawn. A site
  * on its own domain isn't there: its pages and sitemap are on that domain,
  * which a list on levuche.page can't speak for.
  */
@@ -814,9 +816,11 @@ export async function listedSites(
        JOIN versions v ON v.site_id = s.id AND v.number = s.live_version
        WHERE s.status = 'live' AND s.hide_from_search = 0
        AND s.showcase_for IS NULL
-       AND (SELECT sum(json_array_length(p.value, '$.blocks'))
-         FROM json_each(v.snapshot, '$.pages') p
-         WHERE json_extract(p.value, '$.hidden') = 0) >= ${LISTED_SECTIONS}
+       AND (SELECT count(*) FROM json_each(v.snapshot, '$.pages') p,
+         json_each(p.value, '$.blocks') b
+         WHERE json_extract(p.value, '$.hidden') = 0
+         AND EXISTS (SELECT 1 FROM json_tree(b.value, '$.props') t
+           WHERE t.type = 'text' AND t.value != '')) >= ${LISTED_SECTIONS}
        AND NOT EXISTS (SELECT 1 FROM site_domains d WHERE d.site_id = s.id
          AND d.hostname_status = 'active' AND d.ssl_status = 'active'
          AND d.paid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

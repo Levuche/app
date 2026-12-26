@@ -865,6 +865,10 @@ test('each page in the sitemap has the date its own words last changed', async (
   await pages.add(site.id, { title: 'Shop', path: 'shop' }, [
     { type: 'section-heading', props: { title: 'Shop' } },
   ]);
+  // A new page is hidden until its creator shows it.
+  await env.DB.prepare('UPDATE pages SET hidden = 0 WHERE site_id = ?1')
+    .bind(site.id)
+    .run();
   assert.equal(await store.publish(site.id, 'sam', null), 1);
   const [, shop] = await store.pages(site.id);
   const [heading] = await store.blocks(shop.id);

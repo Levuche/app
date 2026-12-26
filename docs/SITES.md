@@ -476,7 +476,7 @@ Page views and clicks also go to Analytics Engine
   reading a site's dates once they turn out wrong, so a page with no known
   date has none.
 - **Every page's sitemap, in one list.** `levuche.page/sitemap.xml` names
-  the sitemap of every live site with at least two sections (`listedSites`,
+  the sitemap of every live site with at least two filled-in sections (`listedSites`,
   kept for an hour), so search engines can find a new page that nothing
   links to. Not there: a site hidden from search, one that is offline or
   paused, and one on its own domain, whose pages are there and not here.
