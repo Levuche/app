@@ -99,7 +99,9 @@ test('a link goes to a page picked from the site’s own, and Publish says when 
     .getByRole('button', { name: 'Link', exact: true })
     .click();
   await picker(page).selectOption('Classes');
-  await expect(page.getByLabel('Link to')).toHaveValue('/classes');
+  await expect(page.getByLabel('Link to', { exact: true })).toHaveValue(
+    '/classes'
+  );
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await saved(page);
 
