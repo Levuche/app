@@ -121,6 +121,11 @@ test('a fan agrees once for a program, to exactly what was shown', async () => {
   const store = fanAgreements(db);
   const shown = () => shownTerms(doc, versions, NOW);
   const given = { ticked: true, version: '1.0', textHash };
+  const kept: unknown[] = [];
+  const keep = async (entries: readonly unknown[]) => {
+    kept.push(...entries);
+    return true;
+  };
   const agree = (over: object = {}) =>
     store.agree({
       actor: person,
@@ -128,6 +133,7 @@ test('a fan agrees once for a program, to exactly what was shown', async () => {
       given,
       shown,
       country: 'IN',
+      keep,
       ...over,
     });
 
@@ -141,10 +147,22 @@ test('a fan agrees once for a program, to exactly what was shown', async () => {
     'changed'
   );
   assert.equal(await agree({ programId: 'nope' }), 'failed');
+  // The text can't be kept in the terms archive (#1550): nothing recorded.
+  assert.equal(await agree({ keep: async () => false }), 'failed');
   assert.equal(await store.agreed('fan-1', PROGRAM, versions), false);
 
+  kept.length = 0;
   assert.equal(await agree(), 'agreed');
   assert.equal(await store.agreed('fan-1', PROGRAM, versions), true);
+  assert.deepEqual(kept, [
+    {
+      kind: 'legal',
+      slug: 'page-affiliate-terms',
+      version: '1.0',
+      text: BODY.trim(),
+      hash: textHash,
+    },
+  ]);
   // For this person, this program and this text only.
   assert.equal(await store.agreed('fan-2', PROGRAM, versions), false);
   assert.equal(await store.agreed('fan-1', 'b'.repeat(24), versions), false);
@@ -178,6 +196,9 @@ test('an AI agent can’t agree for a fan', async () => {
       given: { ticked: true, version: '1.0', textHash: versions[0].textHash },
       shown: () => shownTerms(doc, versions, NOW),
       country: null,
+      keep: async () => {
+        throw new Error('never kept');
+      },
     }),
     { status: 403 }
   );

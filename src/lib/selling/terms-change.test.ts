@@ -229,10 +229,16 @@ test('terms-stale: clear before the date with V1 agreed, held after it until Agr
 const person: RecordActor = { userId: 'u1', via: 'dashboard' };
 const agent: RecordActor = { userId: 'u1', via: 'agent' };
 
-function agreeWith(card: TermsChangeCard | null, actor = person) {
+function agreeWith(
+  card: TermsChangeCard | null,
+  actor = person,
+  archive = true
+) {
   const recorded: unknown[] = [];
+  const kept: unknown[] = [];
   return {
     recorded,
+    kept,
     run: (given: { version: string; textHash: string; feeRuleHash: string }) =>
       agreeToTerms({
         actor,
@@ -242,6 +248,10 @@ function agreeWith(card: TermsChangeCard | null, actor = person) {
         record: async (one) => {
           recorded.push(one);
           return 'consent-1';
+        },
+        keep: async (entries) => {
+          kept.push(...entries);
+          return archive;
         },
       }),
   };
@@ -268,6 +278,30 @@ test('Agree records one consent for the page, with the version, text and fee sho
       fee: { hash: NEW_HASH, rule: feeRuleText(NEW_RULE) },
     },
   ]);
+});
+
+test('Agree keeps the fee rule in the archive first, and records nothing when it can’t (#1550)', async () => {
+  const card = termsChangeCard(input());
+  assert.ok(card);
+  const given = {
+    version: V2.version,
+    textHash: V2.textHash,
+    feeRuleHash: NEW_HASH,
+  };
+  const { kept, run } = agreeWith(card);
+  assert.equal(await run(given), 'terms-agreed');
+  assert.deepEqual(kept, [
+    {
+      kind: 'fee-rule',
+      slug: 'fee-rule',
+      version: NEW_HASH,
+      text: feeRuleText(NEW_RULE),
+      hash: NEW_HASH,
+    },
+  ]);
+  const refused = agreeWith(card, person, false);
+  assert.equal(await refused.run(given), 'terms-failed');
+  assert.deepEqual(refused.recorded, []);
 });
 
 test('Agree records nothing when what was shown has moved, or the fee isn’t known', async () => {
@@ -320,6 +354,9 @@ test('an agent can’t agree, even with the right version: 403 before anything i
       country: null,
       record: async () => {
         throw new Error('never recorded');
+      },
+      keep: async () => {
+        throw new Error('never kept');
       },
     }),
     (error: unknown) =>

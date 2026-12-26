@@ -17,6 +17,7 @@ on:
         # A new script adds its name here, in its own pull request.
         options:
           - row-counts
+          - archive-legal
       target:
         description: Which database (production runs from main only)
         required: true

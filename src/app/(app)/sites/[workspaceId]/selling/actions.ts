@@ -22,7 +22,12 @@ import { sellingRecords } from '@/lib/selling/records';
 import { agreeOnStartSelling } from '@/lib/selling/start-agree';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
-import { database, type SiteAccess, siteAction } from '@/lib/sites';
+import {
+  database,
+  keepBeforeAgreeing,
+  type SiteAccess,
+  siteAction,
+} from '@/lib/sites';
 import { startSellingFor } from './load';
 
 /**
@@ -58,6 +63,7 @@ export const agreeOnStart = siteAction(
         sellingRecords(db, workspaceId).recordConsent(actor, site.id, given),
       holder: () =>
         recordHolder(db, site.id, user.id, new Set(access.memberNames.keys())),
+      keep: keepBeforeAgreeing,
     });
     revalidatePath(`/sites/${workspaceId}`, 'layout');
     redirect(`/sites/${workspaceId}/selling/setup?done=${outcome}#sellerTerms`);

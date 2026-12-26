@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0100, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0100, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, the terms archive (R2 TERMS_ARCHIVE), reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, recording a text someone agrees to, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -719,7 +719,52 @@ Copies, fills and counts run only from the workflow "Run a data script",
 never from a computer: a dry run unless `--write` is given, counts only in
 the private report. Build one on `dataScript` (`scripts/data-script.mjs`) and
 add its name to the workflow's list (docs/DATABASE.md, Scripts on a
-database).
+database). `archive-legal` is one: it writes only to the terms archive,
+never to the database, and the deploy runs it too with `--deploy`.
+
+## Terms archive (R2 `TERMS_ARCHIVE`, #1550)
+
+Every text a person can agree to is kept for good by its sha256 before
+anyone can agree to it: levuche.com's legal pages (`ARCHIVED_DOCS`), the
+words of each buyer's box (`BOX_TEXTS` in `selling/consent-texts.ts`) and
+each fee rule (`feeRuleText`). `src/lib/text-archive.ts` is the one door:
+`saveText` (looks, then puts with `If-None-Match: *`; never overwrites),
+`openText`/`hasText` (check the text is its hash), `keepTexts` (false on any
+failure). The object is the exact hashed text at `texts/<sha256>`, metadata
+kind, slug, version. Rules:
+
+- **Nothing deletes there.** `ArchiveBucket` has no delete, the bucket has an
+  indefinite lock rule, and `text-archive.test.ts` fails on any line that
+  names the archive and a delete. Never add a lifecycle rule to it.
+- **Wrangler makes a missing bound bucket by itself** (`versions upload` and
+  `deploy` both provision it, empty, with no lock rule): a PR's preview made
+  `levuche-terms-archive-dev` that way. So the script reads the bucket's lock
+  rules (`lockKeepsForever`) before any write, and the deploy stops red
+  without an indefinite rule covering `texts/`. Adding any R2 binding to
+  `wrangler.jsonc` creates its bucket on the next preview.
+- **Keep before you record.** Every agreement takes a `keep` (the app passes
+  `keepBeforeAgreeing` from `src/lib/sites.ts`) and records nothing when it
+  answers false: Start selling (terms body and fee rule), the Home card (fee
+  rule; the version's text is kept by the deploy), a fan's join (terms
+  body), Put on sale (fee rule, before the section's `sell` moves). A new
+  thing to agree to does the same.
+- **A new version or box** is a row in the code (`SELLER_TERMS_VERSIONS`,
+  `BUYING_TERMS_VERSIONS`, `FAN_TERMS_VERSIONS`, `BOX_TEXTS`): the deploy's
+  first step (`scripts/archive-legal.mjs <target> --write --deploy`) keeps it
+  from Buildbase or levuche.com's drafts, and stops red when it can't (unless
+  it's in `LOST_TEXTS`, `scripts/archive-terms.ts`).
+- **Never a creator's policy** (P1-67): only `ARCHIVED_DOCS`, the buyer
+  consent kinds and `fee-rule` are taken, and `order_origins.policies` is
+  never read for it.
+- The script reaches the bucket through Wrangler's remote binding
+  (`getPlatformProxy`, no key of its own); tests set `TEXT_ARCHIVE_PERSIST`
+  to get the same binding on disk (`src/test/archive-legal.test.ts`). Don't
+  set `WRANGLER_LOG=none` around `wrangler d1 execute --json`: it silences
+  the JSON too.
+- A test that spawns the script while serving stand-ins from the same
+  process must use `spawn`, not `spawnSync` (the server can't answer), and
+  answer with `connection: close` (Node closes idle sockets after 5 s, and
+  the next fetch fails).
 
 ## Restoring
 

@@ -445,9 +445,10 @@ one. Two runs on one database wait for each other.
 - **Options are words and dashes only**, and a script refuses one it
   doesn't have.
 
-| Script       | What it does                                                                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `row-counts` | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables |
+| Script          | What it does                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `row-counts`    | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables                                                                                                                                                                                                           |
+| `archive-legal` | Keeps every text a person can agree to in the terms archive (docs/DEPLOY.md, Terms archive): every version levuche.com has listed and every hash `consents`, `buyer_consents`, `fan_agreements`, `sale_confirmations` and `order_origins` keep. Writes only to the archive, never to the database. Its report's `missing` is the owner's list. Every deploy runs it too, with `--deploy` |
 
 **A new script** goes on the list in its own pull request:
 

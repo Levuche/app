@@ -64,8 +64,94 @@ own Git builds (Workers Builds), or every push would deploy twice.
    A deploy fails until its bucket exists. The API token also needs
    Workers R2 Storage: Edit if the deploy should make buckets itself.
 
+5. **The terms archive** (#1550): two more buckets, made once by the
+   owner. See [Terms archive](#terms-archive).
+
 The first deploy of each branch creates its Worker and its custom domain on
 the `levuche.com` zone. A new domain's certificate can take a few minutes.
+
+## Terms archive
+
+Every text a person can agree to is kept for good, by its sha256, before
+anyone can agree to it (#1550): each version of levuche.com's legal pages
+(the Seller terms, "Buying from a creator", the fans' terms, the Terms, the
+fee page, the Creator rules and the rest of `legal/` in Buildbase), the
+words of each box a buyer ticks, and each fee rule a creator was shown. A
+hash a record keeps (`consents`, `buyer_consents`, `fan_agreements`,
+`sale_confirmations`, `order_origins`) then opens as it was that day. A
+creator's own policies are never kept there (P1-67).
+
+- **Where:** the R2 bucket bound as `TERMS_ARCHIVE` in `wrangler.jsonc`:
+  `levuche-terms-archive` for production, `levuche-terms-archive-dev` for
+  dev. An object is the exact text that was hashed, at `texts/<sha256>`,
+  with its kind, slug and version as metadata
+  (`src/lib/text-archive.ts`).
+- **Write-once:** nothing in the code deletes there
+  (`src/lib/text-archive.test.ts` fails if anything does), a write puts
+  only where nothing is (`If-None-Match: *`), and the bucket's lock rule
+  refuses any overwrite or delete, whoever asks.
+- **Every deploy** runs `scripts/archive-legal.mjs <dev|production> --write
+--deploy` before the database and the Workers. It keeps each version the
+  code lists (`SELLER_TERMS_VERSIONS`, `BUYING_TERMS_VERSIONS`,
+  `FAN_TERMS_VERSIONS`), each box's words (`BOX_TEXTS`) and what Buildbase
+  publishes now. A version's text comes from Buildbase or, before it's
+  published, from levuche.com's drafts (`content/legal-drafts` in
+  Levuche/website), and only when its own hash is the one listed. The
+  deploy **stops, red,** while the archive can't be reached, while the
+  bucket has no lock rule that keeps every text for good, or while a listed
+  version has no text anywhere, unless it's one of `LOST_TEXTS`
+  (`scripts/archive-terms.ts`). Nothing is written before the lock rule
+  is there. Wrangler makes a bound bucket that's missing by itself, with no
+  rule, which is why the bucket alone isn't enough.
+- **When someone agrees,** the app keeps the text and the fee rule first:
+  Start selling's Agree, the Home card's Agree, a fan joining a program and
+  a sale card's Put on sale. Without the archive, nothing is recorded.
+- **Once, by hand:** Actions > **Run a data script** > `archive-legal`
+  keeps every version levuche.com has listed and every hash the records
+  keep. Its report's `missing` is the owner's list: hashes whose text was
+  found nowhere, with the tables that keep them (never a row).
+
+### Owner's steps, before this is merged into dev
+
+A deploy stops while its bucket is missing or has no lock rule, so make
+both first, from a machine signed in to the levuche.com account
+(`npx wrangler login`). `levuche-terms-archive-dev` may already exist: the
+first pull request with the binding uploaded a preview of the dev Worker,
+and Wrangler made the missing bucket then, empty and with no lock rule. Skip
+its `create` line if so, but never its lock rule.
+
+```sh
+npx wrangler r2 bucket create levuche-terms-archive-dev
+npx wrangler r2 bucket create levuche-terms-archive
+npx wrangler r2 bucket lock add levuche-terms-archive-dev keep-forever "" --retention-indefinite
+npx wrangler r2 bucket lock add levuche-terms-archive keep-forever "" --retention-indefinite
+```
+
+Or in the dashboard: R2 > Create bucket (no public access, no custom
+domain, no lifecycle rule), then the bucket's Settings > Bucket lock rules
+
+> Add rule: name `keep-forever`, no prefix, retention **Indefinite**. A lock
+> can't be undone for what it already holds, which is the point.
+
+The deploy reaches the bucket with the repository's `CLOUDFLARE_API_TOKEN`,
+through Wrangler's remote binding, and reads its lock rules from
+Cloudflare's API, so the token needs R2 read and write on these buckets, as
+it has for the backups, and Workers Scripts: Edit, which every deploy
+already uses. No new key.
+
+Then, once the buckets exist:
+
+1. Actions > Run a data script > `archive-legal`, `dev`, from this branch
+   or `dev`, with no options: a dry run. Read its report
+   (`npx wrangler r2 object get <BACKUP_BUCKET>/scripts/dev/<name> --remote --pipe`).
+2. The same with `--write`. Run it again: everything is `kept`.
+3. After the release into `main`: the same on `production`, from `main`.
+4. Read `missing` in production's report. Each entry is a text someone
+   agreed to, or a version levuche.com listed, that was found nowhere:
+   Buildbase keeps no earlier version of a doc. The Seller terms 1.1 and
+   "Buying from a creator" 1.1 are known to be among them (`LOST_TEXTS`). If
+   you have the exact Markdown of one, it can still be kept: the script
+   takes a text only when its own hash is the one recorded.
 
 ## Keep the dev app private
 

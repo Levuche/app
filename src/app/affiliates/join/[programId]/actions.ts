@@ -13,7 +13,7 @@ import {
 } from '@/lib/selling/owner-affiliates';
 import { refuseAgentHeaders } from '@/lib/selling/person-only';
 import { ownerAffiliatesOn } from '@/lib/selling/switches';
-import { database } from '@/lib/sites';
+import { database, keepBeforeAgreeing } from '@/lib/sites';
 import { asFan } from './reads';
 import { fanTermsFor, fanTermsNow } from './terms';
 
@@ -49,6 +49,7 @@ export async function joinProgram(form: FormData) {
         },
         shown: fanTermsNow,
         country: asked.get('cf-ipcountry'),
+        keep: keepBeforeAgreeing,
       })
       .catch(() => 'failed' as const);
     if (outcome !== 'agreed') redirect(`${path}?said=${outcome}`);
