@@ -166,7 +166,11 @@ before(async () => {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-  for (const bucket of ['private-bucket', 'levuche-terms-archive-dev'])
+  for (const bucket of [
+    'private-bucket',
+    'levuche-terms-archive-dev',
+    'levuche-terms-archive',
+  ])
     mkdirSync(join(buckets, bucket), { recursive: true });
   r2 = await standInR2(dir);
   mkdirSync(bin);
