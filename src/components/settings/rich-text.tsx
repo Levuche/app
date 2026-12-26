@@ -52,6 +52,7 @@ import {
 } from '@/lib/rich-editor-doc';
 import { fieldBox } from '@/lib/app-ui';
 import { PageFonts } from './font';
+import { PagePicker, useOwnPages } from './own-pages';
 import {
   FieldRow,
   LengthCount,
@@ -239,6 +240,8 @@ export function RichTextControl({
   // editor's own history, another tab) loads, and its own doesn't loop.
   const last = useRef(saved);
   const [linking, setLinking] = useState<string | null>(null);
+  // Words can link to the site's own pages, as a section's link does.
+  const sitePages = useOwnPages('href', linking ?? '');
   const [mine, setMine] = useState('#c2410c');
 
   // The words and how the box looks, the same objects until they change (see
@@ -602,6 +605,11 @@ export function RichTextControl({
             >
               Cancel
             </button>
+            <PagePicker
+              pages={sitePages.pages}
+              path={sitePages.path}
+              onPick={(href) => setLinking(href)}
+            />
           </form>
         ) : null}
         <EditorContent editor={editor} />

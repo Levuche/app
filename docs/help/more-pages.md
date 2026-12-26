@@ -65,6 +65,21 @@ When you change the address of a page that's live, its old address sends
 visitors to the new one from your next publish, so links and QR codes you've
 shared keep working. That ends if you give the old address to another page.
 
+## Link to one of your pages
+
+Any link on your page can open another page of your site: a link in a list, a
+card, a button, words in your text, or a small link in your footer.
+
+Under the link's box, open **Or one of your pages** and pick the page. Its
+address fills in by itself, as `/shop`. It keeps working if you change your
+site's address or connect [your own domain](own-domain.md), and it opens in
+the same tab.
+
+When you remove a page, links to it stay where they are. **Publish** lists
+each one under **Links to a page that isn't there**, with a button that opens
+its section, and the link's box says so too. You can still publish, but
+whoever presses that link gets "page not found".
+
 ## Pick your menu
 
 Once your site has several pages, choose **Design** in the editor. Under

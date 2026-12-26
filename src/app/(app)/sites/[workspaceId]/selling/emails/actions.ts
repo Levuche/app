@@ -5,10 +5,11 @@ import { requireUser } from '@/lib/buildbase';
 import { shownEmail } from '@/lib/guest';
 import { buyerEmailStore } from '@/lib/selling/buyer-email-store';
 import {
-  audienceOf,
   type BuyerEmailErrors,
   buyerEmailMessage,
   checkBuyerEmail,
+  chosenPeople,
+  SIGNUPS,
   TEST_CODE,
 } from '@/lib/selling/buyer-emails';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
@@ -61,8 +62,8 @@ export const sendBuyerEmail = siteAction(
     if (!(await emailContact(access))) return no(WORDS.address.title);
     const audience = await newsAudience(access);
     if (!audience) return no(WORDS.cantLoad);
-    const itemId = String(form.get('itemId') ?? '') || null;
-    const people = audienceOf(audience.people, itemId);
+    const choice = String(form.get('itemId') ?? '');
+    const people = chosenPeople(audience, choice);
     if (people.length !== Number(form.get('people'))) {
       revalidatePath(sellingTabPath(access.site.workspaceId, 'emails'));
       return no(WORDS.refused.changed);
@@ -73,7 +74,9 @@ export const sendBuyerEmail = siteAction(
       sellerId: await sellerForRow(env, access.site.id),
       seller: audience.seller,
       email: checked.email,
-      itemId,
+      itemId: choice && choice !== SIGNUPS ? choice : null,
+      audience:
+        choice === SIGNUPS ? 'signups' : choice ? 'product' : 'everyone',
       people,
     });
     if ('refused' in queued) return no(WORDS.refused[queued.refused]);

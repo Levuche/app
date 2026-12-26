@@ -233,7 +233,12 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   await linking.getByLabel('Where it opens').selectOption({ index: 1 });
   await expect(address).toHaveText(/\/shop#s-[a-z0-9]+$/);
   const anchor = (await address.textContent())!.split('#')[1];
-  expect(await html('/shop')).toContain(`id="${anchor}"`);
+  const shop = await html('/shop');
+  expect(shop).toContain(`id="${anchor}"`);
+  // To search engines it's a page of Lena's site, one step from Home.
+  expect(shop).toContain('<meta property="og:type" content="website"/>');
+  expect(shop).toContain('<meta property="og:site_name" content="Lena Cole"/>');
+  expect(shop).toContain('"@type":"BreadcrumbList"');
   await testInfo.attach('page-link', {
     body: await page.screenshot(),
     contentType: 'image/png',

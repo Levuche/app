@@ -3,7 +3,8 @@
 // sites"). It reads the app's database, and writes only a short link's
 // click count, the answers a form section takes (C7), the nightly
 // page stats totals, the link-card refresh's drafts (#5), what live
-// sections show (#253) and how far the emails to buyers got (#279).
+// sections show (#253), how far the emails to buyers got (#279) and what
+// search engines were last told of a site (#1620).
 import { clearOldAnswers } from '../../src/lib/answers-keep';
 import { sendDomainReminders } from '../../src/lib/domain-reminders';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
@@ -13,12 +14,16 @@ import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
 import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
+import { runCheckoutReminders } from '../../src/lib/selling/checkout-reminder-run';
 import { appPerDay } from '../../src/lib/selling/buyer-emails';
 import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
+import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { fillSellerIds } from './fill-seller-ids';
+import { handleBase } from './locate';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
+import { tellSearchEngines } from './search-engines';
 import { runServiceNight } from './service-night';
 import { finish } from './visitor';
 
@@ -132,19 +137,29 @@ async function linkCardNight(env: SitesEnv) {
 }
 
 /**
- * Emails to buyers (#279), every five minutes: up to RUN_MAX copies of the
- * emails creators sent (src/lib/selling/buyer-email-run.ts). Quiet when
+ * Emails to buyers (#279), every five minutes: reminders of checkouts left
+ * unpaid (src/lib/selling/checkout-reminder-run.ts), then up to RUN_MAX
+ * copies of the emails creators sent (src/lib/selling/buyer-email-run.ts). Quiet when
  * nothing went, so the logs aren't full of empty runs.
  */
 const BUYER_EMAIL_CRON = '*/5 * * * *';
 
 async function buyerEmails(env: SitesEnv) {
-  const result = await runBuyerEmails(env, {
+  const settings = {
     on: buyerEmailsOn(env) && env.SELLING === 'on',
     config: mailConfig(env),
     appUrl: env.APP_URL || 'https://app.levuche.com',
     perDay: appPerDay(env.BUYER_EMAILS_PER_DAY),
+    oneClick: mailFromSellerOn(env),
+  };
+  // First, being few and due at a time of their own.
+  const reminded = await runCheckoutReminders(env, {
+    ...settings,
+    pageBase: (handle) => handleBase(handle, env),
   });
+  if (reminded.sent || reminded.skipped || reminded.failed)
+    console.log(JSON.stringify({ message: 'Checkout reminders', ...reminded }));
+  const result = await runBuyerEmails(env, settings);
   if (result.sent || result.skipped || result.failed)
     console.log(JSON.stringify({ message: 'Emails to buyers', ...result }));
 }
@@ -169,6 +184,18 @@ async function liveSections(env: SitesEnv) {
   }));
   if (Object.values(run).some(Boolean))
     console.log(JSON.stringify({ message: 'Live sections', ...run }));
+}
+
+/**
+ * Tells search engines which pages changed (search-engines.ts), with the
+ * same timer, apart from the live sections so neither stops the other.
+ */
+async function searchEngines(env: SitesEnv) {
+  const run = await tellSearchEngines(env).catch((error: unknown) => ({
+    failed: error instanceof Error ? error.message : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Search engines told', ...run }));
 }
 
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
@@ -224,6 +251,7 @@ const worker = {
     env: SitesEnv,
     context: { waitUntil(promise: Promise<unknown>): void }
   ) {
+    if (controller.cron === LIVE_CRON) context.waitUntil(searchEngines(env));
     context.waitUntil(
       controller.cron === BUYER_EMAIL_CRON
         ? buyerEmails(env)

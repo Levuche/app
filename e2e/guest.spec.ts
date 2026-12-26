@@ -112,6 +112,8 @@ test('away from a page, Save my page keeps the newest page, and what waits for a
   for (const [row, words] of [
     ['team', 'Add your email first, then invite people to help.'],
     ['payment', 'Add your email to buy your page.'],
+    // Under More: Google's code waits too (#1620).
+    ['search', 'Add your email first, then see your searches on Google.'],
   ]) {
     await page.goto(`/sites/${id}/settings?open=${row}`);
     await expect(first.filter({ visible: true })).toContainText(words);

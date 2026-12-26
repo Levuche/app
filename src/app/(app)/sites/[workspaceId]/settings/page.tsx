@@ -70,6 +70,7 @@ import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite, SoldPage } from '../delete-site';
 import { BadgeSetting } from '../badge-setting';
+import { ownSite } from '@/lib/own-site';
 import { FooterSettings } from '../footer-settings';
 import { LeavePage } from '../leave-page';
 import {
@@ -85,6 +86,7 @@ import {
   ShareLookSettings,
   TagLinksSetting,
 } from '../sharing-settings';
+import { SearchConsoleSetting } from '../search-console-setting';
 import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
 import { BioLinks } from '../bio-links';
@@ -196,6 +198,7 @@ const IN_MORE = [
   'private',
   'tags',
   'search',
+  'search-console',
   'visibility',
   'delete',
 ];
@@ -268,7 +271,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     guest,
   } = access;
   const store = siteStore(await database(), { workspaceId });
-  const home = (await store.pages(site.id)).find((page) => page.isHome);
+  const sitePages = await store.pages(site.id);
+  const home = sitePages.find((page) => page.isHome);
   // Prices only for packs the page can still buy; none when what it owns
   // can't be read (fail closed).
   // The own domain row says its yearly price too (#704), wherever own
@@ -291,6 +295,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     domain,
     inspired,
     affiliate,
+    own,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -307,6 +312,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     // The person's own affiliate link, or a line to join, under Links for
     // your bios: about them, not the page, so every role sees their own.
     myAffiliate(),
+    // For the footer's small links to the site's own pages (#22).
+    ownSite(await database(), { workspaceId, site, pages: sitePages }),
   ]);
   const packList = packsShown(packs, offers);
   const domainOffered = domainsAreOpen() ? domainOffer(offers) : null;
@@ -606,6 +613,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   workspaceId={workspaceId}
                   editable={editable}
                   footer={footer}
+                  own={own}
                 />
                 <BadgeSetting
                   workspaceId={workspaceId}
@@ -755,6 +763,33 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     hideFromSearch={site.hideFromSearch}
                   />
                 </Part>
+
+                {site.showcaseFor ? null : (
+                  <Part id="search-console" title="Your searches on Google">
+                    {guest ? (
+                      <GuestFirst
+                        words={GUEST_WORDS.verifySearch}
+                        href={savePageHref(workspaceId)}
+                      />
+                    ) : (
+                      <Allowed access={access} action="verifySearch">
+                        <WhenLiveNote when="now" />
+                        <SearchConsoleSetting
+                          workspaceId={workspaceId}
+                          address={
+                            domain && domainState(domain) === 'live'
+                              ? domain.hostname
+                              : address
+                          }
+                          live={live}
+                          code={site.searchConsoleCode}
+                          hidden={site.hideFromSearch}
+                        />
+                      </Allowed>
+                    )}
+                    <GuideLink guide="google" className="-ml-3 self-start" />
+                  </Part>
+                )}
 
                 {live || site.status === 'offline' ? (
                   <Part

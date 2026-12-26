@@ -112,6 +112,7 @@ export const FREE_CLAIM_DELIVERY: FreeClaimDelivery = 'email';
 export const BUYER_CONSENTS = [
   'digital-content-waiver',
   'seller-news',
+  'checkout-reminder',
   'card-on-file',
 ] as const;
 

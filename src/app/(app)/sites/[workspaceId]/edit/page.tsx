@@ -19,6 +19,7 @@ import { siteAddress } from '@/lib/handle';
 import { appUrl } from '@/lib/site';
 import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
+import { ownSite } from '@/lib/own-site';
 import { policiesChanged } from '@/lib/policy-store';
 import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
@@ -121,6 +122,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     livePages,
     takenPaths,
     wholeDraft,
+    own,
   ] = await Promise.all([
     store.blocks(open.id),
     store.layouts(open.id),
@@ -137,6 +139,8 @@ export default async function EditPage({ params, searchParams }: Props) {
     strip ? pageStore(db, { workspaceId }).taken(site.id) : null,
     // What a section sells is checked against every page's, not this one's.
     several ? store.draft(site.id) : null,
+    // For links to the site's own pages (#22).
+    ownSite(db, { workspaceId, site, pages }),
   ]);
   const live = new Set(livePages.map((page) => page.id));
   const cards = pages.map(
@@ -241,6 +245,7 @@ export default async function EditPage({ params, searchParams }: Props) {
               />
             }
             designHelp={<GuideLink guide="brand" />}
+            own={own}
             missingFiles={missingFiles}
             readOnly={!can(SITE_EDIT)}
             canPublish={can(SITE_PUBLISH)}

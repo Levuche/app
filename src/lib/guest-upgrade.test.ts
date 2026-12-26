@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   agentRequestNeedsEmail,
-  buyNeedsEmail,
   codeDigits,
   upgradeRefusalLine,
 } from './guest-upgrade.ts';
@@ -38,11 +37,6 @@ test('anything else gets the general line', () => {
 
 test('the code box keeps six digits of what was typed or pasted', () => {
   assert.equal(codeDigits(' 123-456 7'), '123456');
-});
-
-test('a guest’s buy always stops for an email', () => {
-  assert.equal(buyNeedsEmail({ guest: true }), true);
-  assert.equal(buyNeedsEmail({ guest: false }), false);
 });
 
 test("a guest confirming an agent's buy gives an email first", () => {

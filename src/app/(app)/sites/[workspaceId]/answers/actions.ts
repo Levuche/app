@@ -25,7 +25,8 @@ export type DeleteAnswersState =
  */
 export const deleteAnswers = siteAction(
   'manageAudience',
-  { workspace: fromForm, refused: refusedAsMessage },
+  // Sends nothing to anyone, so a guest may too (#1276).
+  { workspace: fromForm, refused: refusedAsMessage, guest: 'may' },
   async (
     { site },
     _: DeleteAnswersState,
@@ -62,7 +63,7 @@ export type KeepAnswersState =
  */
 export const keepAnswersFor = siteAction(
   'manageAudience',
-  { workspace: fromForm, refused: refusedAsMessage },
+  { workspace: fromForm, refused: refusedAsMessage, guest: 'may' },
   async (
     { site },
     _: KeepAnswersState,

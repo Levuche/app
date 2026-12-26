@@ -406,6 +406,16 @@ Page views and clicks also go to Analytics Engine
   a name to link to, the creator's own or one made from its id
   (`src/lib/section-anchor.ts`), and "Link and QR code" above the editor
   gives a page's or a section's.
+- **Links between a site's pages (#22).** A link a visitor follows can be
+  picked from the site's own pages, under its box in the editor and in the
+  footer's settings (`src/components/settings/own-pages.tsx`). It's kept as
+  the page's path (`/shop`, `/` for Home), so it survives a new handle or a
+  domain. Where a site sits under a path (the dev host, a preview link, the
+  app's frames) `withOwnBase` (`src/lib/own-links.ts`) puts that path in
+  front. Publish lists every link to a page the draft hasn't got
+  (`brokenPageLinks`), typed as a path or as the site's whole address: not a
+  policy, an old address that sends visitors on, or one Levuche keeps. It
+  warns and never stops a publish.
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
@@ -470,7 +480,29 @@ Page views and clicks also go to Analytics Engine
 - **Search.** `robots.txt` and `sitemap.xml` for live sites, policy pages
   included; pages kept to their link are left out of the sitemap and sent with `noindex`. A site
   hidden from search sends `noindex` on every page and has no sitemap (see
-  [Sharing and search](#sharing-and-search)).
+  [Sharing and search](#sharing-and-search)). Each page in the sitemap has
+  the date its own words last changed, found by going back through the last
+  ten versions, and a policy the date it was published: Google stops
+  reading a site's dates once they turn out wrong, so a page with no known
+  date has none.
+- **Every page's sitemap, in one list.** `levuche.page/sitemap.xml` names
+  the sitemap of every live site with at least two filled-in sections
+  (`listedSites`, kept for an hour), so search engines can find a new page that nothing
+  links to. Not there: a site hidden from search, one that is offline or
+  paused, and one on its own domain, whose pages are there and not here.
+  `levuche.page/robots.txt` lets crawlers read that list and nothing else.
+  Google reads it once `levuche.page` is a property in Search Console and
+  the list is sent there, by the owner. Dev has no list.
+- **Telling search engines** (#1620). Every 15 minutes the Worker tells the
+  search engines that take IndexNow (Bing, Yandex and others) of each site
+  that went live, was published again, moved to another address or its own
+  domain, was hidden from search or went away (`sites/src/search-engines.ts`).
+  It compares each site with what was last told (`sites.search_told`), so
+  nothing that changes a page has to remember to say so. Only public
+  addresses go: never a page kept to its link. The notice's key is public,
+  at `/<key>.txt` on every address. On only where `INDEXNOW` is `on`
+  (`sites/wrangler.jsonc`), which is production. Google doesn't take these
+  notices; it reads the sitemaps.
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies but the
   three a visitor's own press sets: for [page states](#page-states), for
@@ -573,6 +605,11 @@ and a tick posted anyway is ignored.
 
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
+
+With the same switch, a second unticked box offers one reminder if the buyer
+doesn't finish paying (`remindMe`, kept as a `checkout-reminder` row): not for
+a free claim or a tip, and only on a page with a postal address, which the
+email needs.
 
 ### Where an order came from
 
@@ -824,6 +861,9 @@ The Worker needs, per deploy:
   its checkout ([below](#where-an-order-came-from)), and keeps a press from
   another network [one order](#one-press-one-order-190), only once Buildbase
   there takes both.
+- Optional `MAIL_FROM_SELLER`: `on` shows the seller on an order's emails and
+  on their news, with replies to them ([SELLING.md](SELLING.md#emails-to-buyers-279)),
+  only once Buildbase there takes it.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.
@@ -1098,6 +1138,9 @@ live page (`sites/src/forms.ts`):
   site, counted in memory by Cloudflare. A site takes at most
   `ANSWERS_PER_HOUR` answers an hour, whoever sends them. Either limit
   draws the form again with "That didn't go through" (429).
+- **Confirmed.** With `BUYER_EMAILS` on, a newsletter sign-up on a page that
+  can sell is also emailed a link to confirm, before its creator may write to
+  it ([SELLING.md](SELLING.md#emails-to-buyers-279)).
 - **Kept.** A good send is one `form_answers` row: the page, the block,
   the live version and the checked answers. No IP, user agent or cookie.
   Rows go with the site when it's purged, and before that only when someone
@@ -1323,7 +1366,8 @@ planned in [ANALYTICS.md](ANALYTICS.md) (parent #455).
   variable at deploy (`--var CF_ACCOUNT_ID`, never written in the repo); if
   it's missing, the reader asks Cloudflare which account the token is for.
   `PAGE_STATS_DATASET` names the dataset (`levuche_page_stats`, or
-  `_dev`). Tests stand in for the SQL API with
+  `_dev`), on the app too: both `wrangler.jsonc` files set it for dev, and
+  a test keeps them the same. Tests stand in for the SQL API with
   `src/test/analytics-engine.mjs`.
 
 ## Sharing and search
@@ -1397,15 +1441,36 @@ editors (viewers see it with nothing to change). The rules are in
   the page. Not part of the draft: it applies at once, like taking a site
   offline (`sites.hide_from_search`). People with the link can still open
   the page.
+- **The site's name in search results.** Google shows a site's name above
+  each result, or its bare address when it has no short name to show. Every
+  page gives it twice: `og:site_name`, and on Home the `WebSite` in its
+  JSON-LD, whose other name is the address (`searchName` in
+  `src/lib/sharing.ts`: the name in Home's profile, else Home's title, else
+  the handle). It is not the title, which can be a whole line. Google picks
+  it up when it next reads Home, which can take weeks.
+- **A page with no description** of its own and no tagline is described by
+  its first Text section, or the line under its first Heading, cut at a
+  word (`shareText`).
+- **Icons** carry no `noindex`: Google shows a site's icon only when it may
+  read it.
+- **Google Search Console** (#1620). A creator on any address can prove the
+  page is theirs with Google's HTML tag, and see there what people search to
+  find it: Settings > More > Your searches on Google, for the owner and
+  admins. Only the code in the tag is kept (`sites.search_console_code`,
+  `src/lib/search-console.ts`), and Home's head carries it in a tag of our
+  own, on levuche.page and on an own domain alike. It applies at once, with
+  no publish. A showcase can't have one, and it goes when a page is purged.
 - **Who the page is about** (#321), for search engines and AI answers.
   Each live page that may be listed carries JSON-LD in its head
-  (`sites/src/structured-data.ts`): a `ProfilePage` whose `mainEntity` is
+  (`sites/src/structured-data.ts`). Home, and a page with its own profile
+  section, is a `ProfilePage` whose `mainEntity` is
   the creator as a `Person` (the name, tagline and photo of the page's
   profile section, or the home page's when it has none, else the handle;
   the site's address; and `sameAs` with the full https links of the page's
   Social icons and Social card sections, each account once, paid links
-  left out). The home page also has a `WebSite` with the name its title
-  shows. Each finished Map card adds its place, which the page `mentions`
+  left out). Any other page is a `WebPage`, by the creator and part of their
+  site, with the way to it from Home (`BreadcrumbList`: "Shop", then
+  "Cakes"). The home page also has the `WebSite`. Each finished Map card adds its place, which the page `mentions`
   (#1000): name, address, pin, and the opening hours that read one way only
   (`sites/src/opening-hours.ts`; "9–5" or "By appointment" is left out,
   never guessed). It is a `LocalBusiness` with an address and such hours,
@@ -1606,15 +1671,35 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   Ended, Paused, Removed) and 20 per page. It's built on the
   app's shared table (`src/components/data-table`).
 - **Removing (#569).** **Remove this page** is a link to
-  `/showcase/<token>?remove=1`, which asks "Remove this page for good? The
-  creator won't be shown it again." (owner, 9 Dec 2026); only **Yes, remove
+  `/showcase/<token>?remove=1`, which asks "Remove this page?" (owner, 9 Dec 2026)
+  and says the same link can bring it back; only **Yes, remove
   it** posts to `/api/showcase/remove` with `confirm=yes`, and a post
   without it is sent back to the question. Anyone with a working link may
   remove it, since the person it was made for must be able to say no. The
   page comes down at once (`showcase_removed_at`), its links end, and that
   account can't be made a showcase again while the takedown stands. The
-  visitor sees `/showcase/removed`; an ended link that's used to claim
-  sees `/showcase/gone`.
+  visitor lands back on the link, which says the page was removed (below); a
+  team member lands on `/showcase/removed`, with Undo; an ended link that's
+  used to claim sees `/showcase/gone`.
+- **The link it was removed from (26 Dec 2026, migration
+  `0103_showcase_removed_link`).** It used to answer "Page not found". It
+  now says "This page was removed", the account it was made for, its
+  levuche.page address and the day it was removed, never the page's photo,
+  words or pictures, with **Bring it back** (`[data-removed-showcase]`,
+  `RemovedAtLink` in `src/app/showcase/showcase-view.tsx`). That posts to
+  `/api/showcase/bring-back` (`bringBackFromLink`): the page is a showcase
+  again, not permanent, on that same link, with no end. Anyone holding the
+  link may, at any time and with no other proof, as for removing it; the
+  page is still only a preview and can be removed again there. Refused for a
+  signed-in team member when the team didn't remove it (that's Override),
+  and for a lead marked Do not contact; the screen says so in place of the
+  button. The takedown keeps the link code's SHA-256
+  (`showcase_takedowns.link_hash`), never the code. Any other link (never
+  made, turned off, replaced, or whose page is claimed, paused, deleted or
+  back) is still "Page not found", and so is one whose page was removed
+  before 0103. The page's draft is kept while it's removed, with no end, so
+  the screen says so and links to the privacy policy for having it deleted;
+  that is done by hand.
 - **Who removed it, Undo and restore (owner, 9 Dec 2026, migration
   `0038_showcase_takedowns`).** Each removal is a `showcase_takedowns` row:
   whether a signed-in team member (`isStaff`) pressed it, their user id if

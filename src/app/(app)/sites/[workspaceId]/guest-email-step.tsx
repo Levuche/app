@@ -30,8 +30,11 @@ export function GuestEmailStep({
   title,
   autoFocus,
 }: {
-  /** The guest's page, which comes along if they sign in instead (#1112). */
-  workspaceId: string;
+  /**
+   * The guest's page, which comes along if they sign in instead (#1112).
+   * Null on /claim for a guest who has made none (#1276).
+   */
+  workspaceId: string | null;
   upgrade: UseGuestUpgrade;
   /** Runs once the guest is an account; resolves when it has moved on. */
   onDone: () => Promise<void> | void;
@@ -81,22 +84,27 @@ export function GuestEmailStep({
    * "Sign in and keep this page" (#1112): the email has an account already,
    * so the server leaves a move ticket for the page, the guest session
    * ends, and signing in with that account lands on /move, which brings
-   * the page into it.
+   * the page into it. With no page of their own to bring, they come back
+   * to the page they're claiming, which the claim cookie remembers.
    */
   async function keepBySigningIn() {
     setMoving(true);
     setMoveRefused('');
     try {
-      const started = await startMove(workspaceId);
-      if (!started.ok) {
-        setMoveRefused(started.message);
-        setMoving(false);
-        return;
+      if (workspaceId) {
+        const started = await startMove(workspaceId);
+        if (!started.ok) {
+          setMoveRefused(started.message);
+          setMoving(false);
+          return;
+        }
+        track('guest_move_started');
       }
-      track('guest_move_started');
       await signOut();
       // Buildbase's page starts with the address they just typed (#1126).
-      await signIn('/move', { loginHint: email.trim() });
+      await signIn(workspaceId ? '/move' : '/claim', {
+        loginHint: email.trim(),
+      });
     } catch {
       setMoveRefused('That didn’t work. Try again in a moment.');
       setMoving(false);

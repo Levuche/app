@@ -13,8 +13,9 @@ import { UNDO_COOKIE, undoCookieOptions } from '@/lib/undo-cookie';
  * again. Nothing is recorded until they've said yes on the question
  * (owner, 9 Dec 2026): a form sent without `confirm=yes` is sent to it.
  * The takedown records whether a signed-in team member pressed it; they
- * get Undo for UNDO_MINUTES in this browser. Then a page that says it's
- * gone.
+ * get Undo for UNDO_MINUTES in this browser, on a page that says it's gone.
+ * Everyone else goes back to the link, which says the page was removed and
+ * can bring it back (26 Dec 2026).
  */
 export async function POST(request: Request) {
   const refused = refuseCrossSiteFormPost(request);
@@ -41,7 +42,12 @@ export async function POST(request: Request) {
     team: user ? isStaff(user) : false,
   });
   const response = NextResponse.redirect(
-    new URL('/showcase/removed', url),
+    new URL(
+      removed && !removed.undoToken
+        ? showcaseLinkPath(token, name)
+        : '/showcase/removed',
+      url
+    ),
     303
   );
   if (removed?.undoToken)

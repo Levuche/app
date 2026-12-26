@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
+import { REMINDER_FIELD } from '@/lib/selling/buyer-news';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import type {
   ServiceInvalid,
@@ -84,6 +85,7 @@ export function BuyView({
   shippingHref,
   call,
   news = false,
+  remind = false,
   service,
   home,
   theme,
@@ -120,6 +122,8 @@ export function BuyView({
     service?: ServiceValues;
     /** They ticked the box for the seller's emails. */
     news?: true;
+    /** They ticked the box for one reminder. */
+    remind?: true;
   };
   invalid?: {
     name?: boolean;
@@ -149,6 +153,11 @@ export function BuyView({
   shippingHref?: string;
   /** Ask, with an unticked box, whether the seller may email them (#279). */
   news?: boolean;
+  /**
+   * Offer one reminder if they don't finish paying (#279), with a box of its
+   * own under the news one, unticked too.
+   */
+  remind?: boolean;
   /** The creator's page, for Back to the page. */
   home: string;
   theme?: SiteTheme;
@@ -368,6 +377,21 @@ export function BuyView({
                         className="accent-site-button m-0 size-5.5 flex-none"
                       />
                       <span>{BUYER_SELLING_WORDS.checkout.news(seller)}</span>
+                    </label>
+                  ) : null}
+                  {remind && !claim ? (
+                    <label
+                      className="text-site-text mb-1 flex items-start gap-2.5 text-sm leading-normal"
+                      data-remind-consent=""
+                    >
+                      <input
+                        type="checkbox"
+                        name={REMINDER_FIELD}
+                        value="yes"
+                        defaultChecked={values?.remind}
+                        className="accent-site-button m-0 size-5.5 flex-none"
+                      />
+                      <span>{BUYER_SELLING_WORDS.checkout.remind(seller)}</span>
                     </label>
                   ) : null}
                   {nonce ? (

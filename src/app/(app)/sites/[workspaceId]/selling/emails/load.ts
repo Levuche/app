@@ -4,8 +4,13 @@ import { siteStore } from '@/lib/db';
 import { readSellerContact } from '@/lib/seller-contact';
 import { readAllSales } from '@/lib/selling';
 import { buyerEmailStore } from '@/lib/selling/buyer-email-store';
-import { buyersToEmail, type NewsPerson } from '@/lib/selling/buyer-emails';
+import {
+  buyersToEmail,
+  type NewsPerson,
+  signupsToEmail,
+} from '@/lib/selling/buyer-emails';
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
+import { confirmedSignups } from '@/lib/selling/news-signups';
 import { ORDERS_READ_MAX } from '@/lib/selling/orders-view';
 import { readKillSwitch, sellingOpen } from '@/lib/selling/switches';
 import { sellingDb } from '@/lib/selling/db';
@@ -13,7 +18,9 @@ import { database, databases, type SiteAccess } from '@/lib/sites';
 
 /** Who the page's emails can go to now, and as whom. */
 export interface NewsAudience {
-  people: NewsPerson[];
+  buyers: NewsPerson[];
+  /** Those who signed up on the page and confirmed it. */
+  signups: NewsPerson[];
   /** Each product someone here bought, by its title as sold. */
   products: { id: string; title: string }[];
   seller: string;
@@ -23,36 +30,47 @@ export interface NewsAudience {
 
 /**
  * The buyers who said yes to news (#279), read from Buildbase with the
- * person's own session, so it checks again that they may see sales. Null
- * when it can't be read. No name or address leaves this function.
+ * person's own session, so it checks again that they may see sales, and the
+ * page's confirmed sign-ups. Null when it can't be read. No name or address
+ * leaves this function.
  */
 export async function newsAudience(
   access: SiteAccess
 ): Promise<NewsAudience | null> {
   const { site } = access;
-  const store = buyerEmailStore(sellingDb(await databases()), site.id);
+  const env = await databases();
+  const store = buyerEmailStore(sellingDb(env), site.id);
   try {
-    const yeses = await store.yeses();
-    const nobody = { people: [], products: [], seller: site.name, more: false };
-    if (!yeses.length) return nobody;
-    const [{ orders, more }, stops] = await Promise.all([
-      readAllSales({
-        serverUrl: buildbase.serverUrl,
-        sessionId: await currentSessionId(),
-        workspaceId: site.workspaceId,
-        max: ORDERS_READ_MAX,
-      }),
+    const [yeses, confirmed, stops] = await Promise.all([
+      store.yeses(),
+      confirmedSignups(env.DB, site.id),
       store.stops(),
     ]);
-    const people = await buyersToEmail(site.id, orders, yeses, stops);
-    const bought = new Set(people.flatMap((person) => person.itemIds));
+    const signups = signupsToEmail(confirmed, stops);
+    if (!yeses.length)
+      return {
+        buyers: [],
+        signups,
+        products: [],
+        seller: site.name,
+        more: false,
+      };
+    const { orders, more } = await readAllSales({
+      serverUrl: buildbase.serverUrl,
+      sessionId: await currentSessionId(),
+      workspaceId: site.workspaceId,
+      max: ORDERS_READ_MAX,
+    });
+    const buyers = await buyersToEmail(site.id, orders, yeses, stops);
+    const bought = new Set(buyers.flatMap((person) => person.itemIds));
     const titles = new Map<string, string>();
     for (const { items } of orders)
       for (const item of items)
         if (bought.has(item.id) && !titles.get(item.id))
           titles.set(item.id, item.title);
     return {
-      people,
+      buyers,
+      signups,
       products: [...titles]
         .map(([id, title]) => ({ id, title }))
         .sort((a, b) => a.title.localeCompare(b.title)),

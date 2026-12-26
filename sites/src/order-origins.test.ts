@@ -18,6 +18,7 @@ import { readBuyItem } from '../../src/lib/selling/buy.ts';
 import { newCallTimes } from '../../src/lib/selling/calls.ts';
 import { BUYING_TERMS_VERSIONS } from '../../src/lib/selling/decisions.ts';
 import { versionInEffect } from '../../src/lib/selling/current.ts';
+import { orderMailFrom } from '../../src/lib/selling/mail-from.ts';
 import { policyTextHash } from '../../src/lib/selling/order-origins.ts';
 import {
   answerField,
@@ -482,6 +483,37 @@ test('an order nobody can name the seller of is sold without a row', async () =>
   } finally {
     selling.route = route;
   }
+});
+
+test('an order’s emails are the seller’s only where it is switched on', async () => {
+  const site = await sellingSite('origin-mail', 'download');
+  const legal = JSON.stringify({
+    contact: { email: 'ana@example.com', address: '1 Test Street' },
+  });
+  for (const [setting, sent] of [
+    [undefined, false],
+    ['yes', false],
+    ['on', true],
+  ] as const) {
+    checkouts = [];
+    const answer = await press(
+      site.at,
+      {},
+      { ...env, MAIL_FROM_SELLER: setting }
+    );
+    assert.equal(answer.status, 303);
+    assert.equal('mailFrom' in checkouts[0], sent, String(setting));
+  }
+  const mail = checkouts[0].mailFrom as Record<string, string>;
+  assert.match(mail.fromName, /^\S.* via Levuche$/);
+  // This page was published with no contact email, so no reply address.
+  assert.deepEqual(Object.keys(mail), ['fromName']);
+  assert.deepEqual(orderMailFrom(' Ana ', JSON.parse(legal)), {
+    fromName: 'Ana via Levuche',
+    replyTo: 'ana@example.com',
+  });
+  assert.equal(orderMailFrom(' ', JSON.parse(legal)), null);
+  assert.ok(orderMailFrom('A'.repeat(500), {})!.fromName.length <= 200);
 });
 
 test('metadata goes only where it is switched on, and says no yes that wasn’t given', async () => {

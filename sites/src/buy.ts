@@ -121,10 +121,14 @@ import {
   type Shipping,
 } from '../../src/lib/selling/shipped.ts';
 import {
+  asksToRemind,
   buyerEmailsOn,
   NEWS_CONSENT,
   NEWS_WORDING_VERSION,
+  REMINDER_CONSENT,
+  REMINDER_WORDING_VERSION,
   saidYesToNews,
+  saidYesToReminder,
 } from '../../src/lib/selling/buyer-news.ts';
 import {
   BACK_QUERY,
@@ -132,7 +136,16 @@ import {
   keepForm,
   keptForm,
 } from '../../src/lib/selling/kept-form.ts';
-import { cardText, newsText } from '../../src/lib/selling/consent-texts.ts';
+import {
+  type MailFromSellerEnv,
+  mailFromSellerOn,
+  orderMailFrom,
+} from '../../src/lib/selling/mail-from.ts';
+import {
+  cardText,
+  newsText,
+  reminderText,
+} from '../../src/lib/selling/consent-texts.ts';
 import {
   type OrderMetadataEnv,
   orderMetadataOn,
@@ -177,7 +190,7 @@ import { buyersBase, type Located, type SitesConfig } from './locate.ts';
 import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
-export interface BuyEnv extends OrderMetadataEnv {
+export interface BuyEnv extends OrderMetadataEnv, MailFromSellerEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
@@ -239,8 +252,8 @@ const PAID_TRIES = 10;
 
 /**
  * What may differ between two presses of one form without the buyer doing
- * anything: their network, the page's version, an affiliate's click, and
- * where the payment page leads back to.
+ * anything: their network, the page's version, an affiliate's click, where
+ * the payment page leads back to, and who the emails are from.
  */
 const MAY_DIFFER = [
   'buyerIp',
@@ -250,6 +263,7 @@ const MAY_DIFFER = [
   'cancelUrl',
   'humanChecked',
   'metadata',
+  'mailFrom',
 ];
 
 /** The buyer's view of /buy, for render.buy. */
@@ -326,6 +340,8 @@ export interface BuyView {
   ship?: ShipView;
   /** The box for the seller's emails (#279); never on a free claim. */
   news?: boolean;
+  /** The box for one reminder if they don't finish paying (#279). */
+  remind?: boolean;
 }
 
 /** What serve.ts answers with. */
@@ -742,6 +758,12 @@ async function answerBuy(
   // when Buildbase's item has none, and the product's when the section
   // has no title.
   const pageName = siteName(snapshot.pages, site.handle);
+  // One reminder of a checkout left unpaid (#279): asked only where it shows.
+  const mayRemind = asksToRemind(env, {
+    claim: isClaim(sale),
+    tip: sale?.typeKey === TIP_TYPE,
+    legal: snapshot.legal,
+  });
   const view = (
     state: BuyView['state'],
     read: { live: LiveItem; buy: BuyItem } | null,
@@ -770,6 +792,7 @@ async function answerBuy(
         : state === 'open' && buyerEmailsOn(env)
           ? { news: true }
           : {}),
+      ...(state === 'open' && mayRemind ? { remind: true } : {}),
       ...extra,
     };
     const priced = {
@@ -1172,6 +1195,7 @@ async function answerBuy(
     );
   // Emails from the seller (#279): asked only where the box shows.
   const news = !claim && buyerEmailsOn(env) && saidYesToNews(form);
+  const remind = mayRemind && saidYesToReminder(form);
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   if (
@@ -1300,6 +1324,11 @@ async function answerBuy(
     pressId: sale.pressId,
     policies,
   });
+  // The receipt and every later email show the seller, and a reply reaches
+  // them (#279).
+  const mailFrom = mailFromSellerOn(env)
+    ? orderMailFrom(read!.buy.sellerName || pageName, snapshot.legal)
+    : null;
   const wanted: Record<string, unknown> = {
     variantId: ordered?.variantId ?? bought.variantId,
     priceId: ordered?.priceId ?? bought.priceId,
@@ -1322,6 +1351,7 @@ async function answerBuy(
     buyerIp: ip,
     ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
     ...(referral ? { referral } : {}),
+    ...(mailFrom ? { mailFrom } : {}),
     // The Buildbase that takes `metadata` is the one that takes this.
     ...(orderMetadataOn(env)
       ? {
@@ -1471,7 +1501,7 @@ async function answerBuy(
       done.order?.seller?.id ?? read?.buy.sellerId
     ));
   // Where the order came from, the fan's message (#361) and the buyer's yes
-  // to emails (#279), kept only once the order exists and the buyer is on
+  // to emails or a reminder (#279), kept only once the order exists and the buyer is on
   // their way to pay or to their order. None ever stops the sale when it
   // can't be kept: it's logged without the buyer's words.
   const keep = async () => {
@@ -1486,19 +1516,37 @@ async function answerBuy(
       )
     );
     // A yes that can't be kept is a no: the buyer is simply never emailed.
-    if (news)
+    const yeses = [
+      ...(news
+        ? [
+            {
+              kind: NEWS_CONSENT,
+              wordingVersion: NEWS_WORDING_VERSION,
+              text: newsText(),
+            },
+          ]
+        : []),
+      ...(remind
+        ? [
+            {
+              kind: REMINDER_CONSENT,
+              wordingVersion: REMINDER_WORDING_VERSION,
+              text: reminderText(),
+            },
+          ]
+        : []),
+    ];
+    for (const yes of yeses)
       await recordBuyerConsent(env, {
         orderId: done.order._id,
         siteId,
         sellerId: await sellerId(),
         blockId,
         itemId: sale.itemId,
-        kind: NEWS_CONSENT,
-        wordingVersion: NEWS_WORDING_VERSION,
-        text: newsText(),
+        ...yes,
       }).catch((error: unknown) =>
         console.error(
-          `A buyer's yes to emails was not kept (${error instanceof Error ? error.name : 'unknown'})`
+          `A buyer's yes to ${yes.kind} was not kept (${error instanceof Error ? error.name : 'unknown'})`
         )
       );
     if (!kept) return;

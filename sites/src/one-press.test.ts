@@ -691,6 +691,19 @@ test('back with the box for emails ticked: still ticked, and the last one still 
   }
 });
 
+test('back with the box for a reminder ticked: still ticked, and still one order', async () => {
+  for (which of BOTH) {
+    const site = await sellingSite('download', { stock: 1 });
+    const fields = { ...(await form('download', site)), remindMe: 'yes' };
+    const first = await press(site.at, fields);
+    const view = await look(`${site.at}?back=1`, {
+      headers: { Cookie: cookiesOf(first) },
+    });
+    assert.equal(view.values?.remind, true, which);
+    await oneOrder(site, [first, await press(site.at, fields)], which);
+  }
+});
+
 test('the box left as it is now decides: a yes taken back is never kept', async () => {
   for (which of BOTH) {
     const site = await sellingSite('download');
