@@ -34,6 +34,7 @@ import {
   archiveTexts,
   blocking,
   buildbaseDocs,
+  DRAFT_REFS,
   draftCommits,
   fromRecords,
   listedTexts,
@@ -161,7 +162,7 @@ await dataScript(
       fetchFn,
     });
     candidates.push(...published.found);
-    const refs = ['main', 'dev'];
+    const refs = [...DRAFT_REFS];
     if (!deploy) refs.push(...(await draftCommits(fetchFn).catch(() => [])));
     candidates.push(...(await websiteDrafts(fetchFn, refs).catch(() => [])));
 
