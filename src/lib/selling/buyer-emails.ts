@@ -296,7 +296,8 @@ interface Letter {
   /** The code of its stop link; none when there's nothing to stop. */
   code?: string;
   seller: string;
-  contact: Required<SellerContact>;
+  /** The email and address the letter's foot names (#1554's who-sells isn't). */
+  contact: Required<Pick<SellerContact, 'email' | 'address'>>;
   /** The app, for the stop and report links. */
   appUrl: string;
   handle: string;

@@ -451,6 +451,15 @@ export const CREATOR_SELLING_WORDS = {
         done: 'Contact email added',
         body: 'Buyers write to it about an order or a refund. They see it at checkout and on their order page.',
       },
+      /**
+       * The contact step while Buildbase asks who sells (#1554), before
+       * payments. Not on a board yet.
+       */
+      whoSells: {
+        title: 'Say who sells',
+        done: 'Who sells added',
+        body: 'Your receipts name who sells, by law. Add your legal or business name and the email buyers write to. Payments uses the same name, so it isn’t asked again.',
+      },
       policies: {
         title: 'Add your Terms, Refund and Privacy policies',
         done: 'Policies added',
@@ -505,6 +514,8 @@ export const CREATOR_SELLING_WORDS = {
     feeCantShow:
       'Levuche takes a small fee on each sale, only when you sell. The fee for a sale can’t be shown right now.',
     /** What Agree answers, back on the page. */
+    /** Agreed while who sells comes next (#1554). Not on a board yet. */
+    agreedWhoSells: 'Seller terms agreed. Next, say who sells.',
     outcome: {
       agreed: 'Seller terms agreed. Next, set up payments with Stripe.',
       changed:
@@ -993,6 +1004,25 @@ export const CREATOR_SELLING_WORDS = {
     address: 'Address buyers see (optional)',
     addressHint:
       'Your business or postal address, where your country asks sellers to show one.',
+    /*
+     * Who sells by law (#1554), in the same form. Not on a board yet. The
+     * lead says who reads them, as the issue asks.
+     */
+    legalName: 'Legal or business name',
+    legalNameOptional: 'Legal or business name (optional)',
+    legalNameHint:
+      'The name on your ID, or your business’s registered name. Buyers see it on their receipt and order page, beside your page’s name.',
+    sellAs: 'You sell as',
+    person: 'A person',
+    business: 'A business',
+    whoReads:
+      'Buyers see your legal name and address on their receipt and order page, and the address at checkout too. Each sale keeps them as they were the day it was paid, so a receipt always names who sold it.',
+    addressGoods: 'Needed before you sell something you ship.',
+    /** Saved here, but payments didn't take it. */
+    notPassed:
+      'Saved here, but your payments account didn’t take the change. Save again in a moment.',
+    /** Payments refused the name: say what to fix. */
+    notTaken: 'Your payments account didn’t take that. Fix what’s marked.',
     readOnly: 'Only the owner and admins can change these.',
     save: 'Save contact details',
     saving: 'Saving…',
@@ -2358,6 +2388,11 @@ export const BUYER_SELLING_WORDS = {
       title: 'Confirming your payment',
       body: 'This takes a few seconds. The page refreshes by itself.',
     },
+    /**
+     * Who sold it as they were the day it was paid (#1554): the legal name
+     * and address under the order. Not on a board yet.
+     */
+    soldBy: { title: 'Sold by' },
     paid: {
       title: 'Thanks, it’s yours',
       line: (order: string, email: string) =>

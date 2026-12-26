@@ -14,6 +14,7 @@ import {
   useSellerBookings,
   useSellerTax,
   useSelling,
+  type SellerDetailsInput,
 } from '@buildbase/sdk/react';
 import { useState } from 'react';
 import { Button, ButtonLink } from '@/components/app-ui/button';
@@ -33,12 +34,20 @@ const TAX = CREATOR_SELLING_WORDS.area.tax;
  * provider's loadConnectAndInitialize (buildbase-provider.tsx).
  */
 
-/** The payments step: Stripe onboarding, then the seller's status. */
+/**
+ * The payments step: Stripe onboarding, then the seller's status. Who
+ * sells (#1554), when the contact step asked it, goes along as
+ * `sellerDetails`, so Buildbase's own Start selling form doesn't ask it
+ * again; without a legal name its form asks, while Buildbase asks sellers
+ * for it at all (`selling.needsSellerDetails`).
+ */
 export function SellerPayments({
   workspaceId,
   canManage,
   showStats = false,
   pageName,
+  sellerDetails,
+  contactEmail,
 }: {
   workspaceId: string;
   canManage: boolean;
@@ -49,6 +58,10 @@ export function SellerPayments({
    * short, in capitals, on the buy page, order page and receipt.
    */
   pageName?: string;
+  /** Who sells, as the contact step saved it (sellerDetailsOf), or null. */
+  sellerDetails?: SellerDetailsInput | null;
+  /** The email buyers write to, to start the payments account's with. */
+  contactEmail?: string;
 }) {
   return (
     <div data-seller-home className="min-w-0">
@@ -56,6 +69,8 @@ export function SellerPayments({
         subject={workspaceId}
         canManage={canManage}
         defaultDisplayName={pageName?.trim() || undefined}
+        defaultEmail={contactEmail || undefined}
+        sellerDetails={sellerDetails ?? undefined}
         showStats={showStats}
         title={null}
         description={null}

@@ -5,7 +5,7 @@ import { ButtonLink } from '@/components/app-ui/button';
 import { EmptyState } from '@/components/app-ui/empty-state';
 import { GuideLink } from '@/components/guide-link';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
-import type { StartSelling } from '@/lib/selling/start-selling';
+import { type StartSelling, startStepWords } from '@/lib/selling/start-selling';
 import { SELLING_HELP } from '@/lib/selling/help-places';
 import { sellingVisible } from '@/lib/selling/switches';
 import { sellingTabPath, type SellingTab } from '@/lib/selling/tabs';
@@ -57,7 +57,9 @@ export function SetupPending({
   const steps = start.steps;
   const done = steps.filter((one) => one.done).length;
   const next = start.current
-    ? CREATOR_SELLING_WORDS.startSelling.steps[start.current].title
+    ? CREATOR_SELLING_WORDS.startSelling.steps[
+        startStepWords(start.current, start.facts.needsDetails)
+      ].title
     : null;
   return (
     <section

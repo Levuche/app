@@ -482,6 +482,14 @@ held by `form-action`.
   them in Settings > Selling (`saveSellerContact`, `sell`), and a selling
   page can't publish without an email (`seller-contact-missing`). The
   email is held to characters that can't change the `mailto:` link.
+- Who sold an order (#1554): `readOrderView` reads Buildbase's
+  `sellerAtSale` into `soldBy` (`readSoldBy`: shown name, legal name and
+  address only, never its email or tax id), and the order page shows
+  `[data-order-sold-by]` under the summary ("Sold by", `soldByLine` as the
+  SDK's `soldByName` says it, and that day's address) when it adds
+  anything to ui's own "Sold by {seller}". An order without it shows that
+  line alone. The contact's address is left out of "Write to" when it's
+  the same one. It's personal data: never log it.
 - Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
   not taking orders, and Buildbase is never asked.
 - The press: a same-origin POST (else 403), a form of at most 4 KB, name

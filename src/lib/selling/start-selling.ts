@@ -16,6 +16,14 @@
  *    doesn't count, and the step's body says so), made in
  *    Buildbase's embedded products screen.
  *
+ * While Buildbase asks sellers who they are by law (#1554,
+ * `selling.needsSellerDetails`), step 4 comes before payments and also
+ * asks the legal name, person or business and address
+ * (seller-contact.ts), which the payments step passes to Buildbase's own
+ * Start selling form so nothing is asked twice. A seller who already sells
+ * is asked it here once, and nothing they sell stops meanwhile. Without
+ * the setting (an older Buildbase), the steps are as before.
+ *
  * The step to do now is the first not done. Every read fails closed: if
  * any answer is missing the page says it can't check and ticks nothing.
  * Buildbase's own seller states never show here, so a seller waiting on
@@ -58,6 +66,33 @@ export const START_STEPS = [
 
 export type StartStep = (typeof START_STEPS)[number];
 
+/**
+ * The steps in the order they're done: who sells (the contact step) before
+ * payments while Buildbase asks for it (#1554), else START_STEPS.
+ */
+export function startStepOrder(needsDetails: boolean): readonly StartStep[] {
+  return needsDetails
+    ? [
+        'buyPage',
+        'sellerTerms',
+        'contact',
+        'payments',
+        'policies',
+        'firstProduct',
+      ]
+    : START_STEPS;
+}
+
+/**
+ * The words a step goes by: the contact step is "who sells" while
+ * Buildbase asks for it (#1554), as it asks more than the email then.
+ */
+export const startStepWords = (
+  step: StartStep,
+  needsDetails: boolean | undefined
+): StartStep | 'whoSells' =>
+  step === 'contact' && needsDetails ? 'whoSells' : step;
+
 /** What the steps are worked out from. */
 export interface StartFacts {
   paid: boolean;
@@ -67,6 +102,13 @@ export interface StartFacts {
   canSell: boolean;
   /** An email buyers can write to is saved. */
   contact: boolean;
+  /**
+   * Buildbase asks sellers who they are by law (#1554,
+   * `selling.needsSellerDetails`); absent or false from an older one.
+   */
+  needsDetails?: boolean;
+  /** A legal or business name is saved with the contact (#1554). */
+  whoSells?: boolean;
   policies: { terms: boolean; refund: boolean; privacy: boolean };
   /** Policies with a draft waiting that doesn't count until published. */
   policyDrafts?: { terms: boolean; refund: boolean; privacy: boolean };
@@ -75,6 +117,7 @@ export interface StartFacts {
 }
 
 export interface StartSteps {
+  /** Each step, in the order they're done (startStepOrder). */
   steps: { step: StartStep; done: boolean }[];
   /** The step to do now; null once every step is done (Ready). */
   current: StartStep | null;
@@ -86,12 +129,16 @@ export function startSellingSteps(facts: StartFacts): StartSteps {
     buyPage: facts.paid,
     sellerTerms: facts.termsAgreed,
     payments: facts.canSell,
-    contact: facts.contact,
+    // While Buildbase asks who sells, the email alone isn't the step.
+    contact: facts.contact && (!facts.needsDetails || Boolean(facts.whoSells)),
     policies:
       facts.policies.terms && facts.policies.refund && facts.policies.privacy,
     firstProduct: facts.products > 0,
   };
-  const steps = START_STEPS.map((step) => ({ step, done: done[step] }));
+  const steps = startStepOrder(Boolean(facts.needsDetails)).map((step) => ({
+    step,
+    done: done[step],
+  }));
   return {
     steps,
     current: steps.find((one) => !one.done)?.step ?? null,
@@ -104,6 +151,12 @@ export interface StartSellingSources {
   feeRule(workspaceId: string): Promise<BuildbaseFeeRule | null>;
   /** How many of the workspace's products a buyer can reach. */
   products(workspaceId: string): Promise<number>;
+  /**
+   * Buildbase asks sellers who they are by law (#1554,
+   * `selling.needsSellerDetails` on the same answer as the seller). Absent:
+   * never asked.
+   */
+  needsDetails?(workspaceId: string): Promise<boolean>;
   termsVersions():
     readonly SellerTermsVersion[] | Promise<readonly SellerTermsVersion[]>;
   /** The Seller terms doc's Markdown, null when it isn't published. */
@@ -130,7 +183,10 @@ export function buildbaseStartSelling({
   serverUrl: string;
   sessionId: string | null | undefined;
   fetchFn?: typeof fetch;
-}): Pick<StartSellingSources, 'seller' | 'feeRule' | 'products'> {
+}): Pick<
+  StartSellingSources,
+  'seller' | 'feeRule' | 'products' | 'needsDetails'
+> {
   const base = serverUrl.replace(/\/+$/, '');
   const get = async (path: string) => {
     if (!sessionId) throw new Error(`No session for ${path}`);
@@ -160,6 +216,15 @@ export function buildbaseStartSelling({
       if (!isRecord(body) || !isRecord(body.selling))
         throw new Error('Not a selling answer');
       return readFeeRule(body.selling.feeRule ?? null);
+    },
+    async needsDetails(workspaceId) {
+      const body = await sellingOf(workspaceId);
+      // Only `true` asks: an older Buildbase sends nothing (#1554).
+      return (
+        isRecord(body) &&
+        isRecord(body.selling) &&
+        body.selling.needsSellerDetails === true
+      );
     },
     async products(workspaceId) {
       const body = await get(
@@ -242,10 +307,11 @@ export async function loadStartSelling(
   const { db, workspaceId, site, sources } = load;
   const open = sellingVisible(site, load.env);
   try {
-    const [consents, versions, seller] = await Promise.all([
+    const [consents, versions, seller, needsDetails] = await Promise.all([
       sellingRecords(db, workspaceId).consents(site.id),
       sources.termsVersions(),
       open ? sources.seller(workspaceId) : null,
+      open && sources.needsDetails ? sources.needsDetails(workspaceId) : false,
     ]);
     if (seller?.id) load.onSeller?.(seller.id);
     const accepted = consents.filter((one) => one.kind === 'seller-terms');
@@ -259,11 +325,14 @@ export async function loadStartSelling(
       skipped ||
       (holder && pageTermsCurrent(accepted, versions, load.now).current);
     const canSell = Boolean(seller?.canSell);
+    const contact = readSellerContact(load.legal);
     const facts: StartFacts = {
       paid: load.paid,
       termsAgreed,
       canSell,
-      contact: readSellerContact(load.legal) !== null,
+      contact: contact !== null,
+      needsDetails,
+      whoSells: Boolean(contact?.legalName),
       policies: skipped
         ? { terms: true, refund: true, privacy: true }
         : sellingPolicies(load.legal, load.written),

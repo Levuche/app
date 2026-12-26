@@ -24,7 +24,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Selling > Seller details (#1065): the email and address buyers see at
- * checkout and on their order page, and the invoice details Buildbase
+ * checkout and on their order page, who sells by law (#1554: legal name,
+ * person or business, required while Buildbase asks sellers for it and
+ * passed on to it when changed), and the invoice details Buildbase
  * prints on buyers' invoices (#799). Open before the page can sell, since
  * Publish asks for the contact (seller-contact-missing). Changing either
  * is `sell`'s.
@@ -62,6 +64,7 @@ export default async function SellerDetails({ params }: Props) {
           canManage={canManage}
           saveFirst={saveFirst}
           contact={contact}
+          needsLegalName={Boolean(start?.facts.needsDetails)}
         />
       </section>
       <section

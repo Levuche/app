@@ -38,7 +38,8 @@ export type LegalLinks = Partial<Record<LegalKind, string>> & {
    */
   footer?: Record<string, unknown>;
   /**
-   * How buyers reach the seller: the email and the address they see.
+   * How buyers reach the seller: the email and the address they see, and
+   * who sells by law (legal name, person or business; #1554).
    * Read and written with src/lib/seller-contact.ts (readSellerContact,
    * withSellerContact); readLegal leaves it out, and every other save
    * keeps it as saved.
