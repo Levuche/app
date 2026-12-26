@@ -660,6 +660,13 @@ Off until the owner turns it on, on dev first. How it works:
    Keep it under Buildbase's own daily limit for the plan, which receipts
    and sign-in emails may need too.
 
+4. Then the seller's name on order emails: set the plain variable
+   `MAIL_FROM_SELLER` to `on` on the sites Worker. **Leave it unset until that
+   environment's Buildbase takes `mailFrom` on
+   `POST /api/v1/server/commerce/guest/items/{id}/checkout` and
+   `unsubscribeUrl` on `POST /api/v1/server/emails/send`:** an older one
+   refuses the checkout with a 400, and nobody could buy.
+
 The dev app is behind Cloudflare Access, so a stop link from a dev email
 opens only for the team: on dev, email only the team's own addresses. In
 production `/stop-emails/*` must stay open to everyone.

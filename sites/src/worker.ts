@@ -16,6 +16,7 @@ import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
 import { appPerDay } from '../../src/lib/selling/buyer-emails';
 import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
+import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { fillSellerIds } from './fill-seller-ids';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
@@ -144,6 +145,7 @@ async function buyerEmails(env: SitesEnv) {
     config: mailConfig(env),
     appUrl: env.APP_URL || 'https://app.levuche.com',
     perDay: appPerDay(env.BUYER_EMAILS_PER_DAY),
+    oneClick: mailFromSellerOn(env),
   });
   if (result.sent || result.skipped || result.failed)
     console.log(JSON.stringify({ message: 'Emails to buyers', ...result }));

@@ -50,6 +50,7 @@ const PRIVATE = [
   '/view/abc/draft',
   '/view/abc/12/privacy',
   `/stop-emails/${'a'.repeat(32)}`,
+  `/stop-emails/${'a'.repeat(32)}/now`,
 ];
 
 test('every page of a private link sends the private headers', () => {
