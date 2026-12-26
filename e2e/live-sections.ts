@@ -28,6 +28,13 @@ const repo = (
   languageColor,
 });
 
+/** A year of days that starts on a Wednesday and ends on a Friday. */
+const year = Array.from({ length: 53 }, (_, week) =>
+  Array.from({ length: week === 0 ? 4 : week === 52 ? 6 : 7 }, (_, day) =>
+    week > 49 ? 1 + ((week + day) % 6) : (week * 5 + day * 3) % 11 < 4 ? 0 : day
+  )
+);
+
 /** Each live section with its link and what was read, `picture` for all. */
 export const liveSections = (
   picture: string = KEPT
@@ -127,5 +134,21 @@ export const liveSections = (
         17100, 18300,
       ],
     }),
+  },
+  'contribution-graph': {
+    title: 'My year on GitHub',
+    profile: 'https://github.com/maya-example',
+    ...read('maya-example', { weeks: year }),
+  },
+  'live-status': {
+    channel: 'https://www.twitch.tv/maya_example',
+    ...read('twitch:maya_example', {
+      live: true,
+      channel: 'Maya_Example',
+      url: 'https://www.twitch.tv/maya_example',
+      title: 'Throwing twenty bowls before lunch',
+    }),
+    // "Live" is believed only for a while, so this check is always a new one.
+    updatedAt: '2099-01-01T00:00:00.000Z',
   },
 });

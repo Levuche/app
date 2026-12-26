@@ -435,6 +435,53 @@ test('an admin deletes the page and brings it back within 30 days', async ({
   await expect(page.locator('[data-status="live"]')).toHaveText('Live');
 });
 
+test('a page that sold can’t be deleted, and says why', async ({ page }) => {
+  const handle = newHandle();
+  await signInAs(page, newCreator());
+  const id = await makeSite(page, 'Sold once', handle);
+  d1(`UPDATE sites SET seller_ref = 'seller-${handle}'
+      WHERE workspace_id = '${id}'`);
+  const answers = async (answer: string) => {
+    const told = await page.request.post(`${MOCK}/e2e/stop-unsold`, {
+      data: { workspaceId: id, answer },
+    });
+    expect(told.ok()).toBe(true);
+  };
+  const remove = page.locator('[data-delete-site]');
+
+  // It can't be checked: nothing goes, and what was typed stays.
+  await answers('busy');
+  await page.goto(`/sites/${id}/settings?open=delete`);
+  const confirm = page.getByLabel(`Type ${handle} to confirm`);
+  await confirm.fill(handle);
+  await page.getByRole('button', { name: 'Delete page' }).click();
+  await expect(remove.getByRole('alert')).toHaveText(
+    'We can’t check that right now.'
+  );
+  await expect(confirm).toHaveValue(handle);
+  await expectNoA11yViolations(page);
+
+  // Someone bought between opening the screen and the press.
+  await answers('sold');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  const kept = page.locator('[data-sold-page]');
+  await expect(kept).toContainText(
+    'Someone just bought from it, so it can’t be deleted.'
+  );
+  await expect(remove).toHaveCount(0);
+
+  // From then on there is no Delete.
+  await page.goto(`/sites/${id}/settings?open=delete`);
+  await expect(kept).toContainText(
+    'People got something from this page, so it can’t be deleted.'
+  );
+  await expect(
+    kept.getByRole('link', { name: 'levuche.com/contact' })
+  ).toHaveAttribute('href', 'https://levuche.com/contact');
+  await expect(remove).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});
+
 test('a taken address is refused and leaves nothing behind', async ({
   page,
 }) => {

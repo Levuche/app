@@ -61,13 +61,12 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   // (website), so until then the link opens the Seller terms at the top
   // of the page, as a browser does for an anchor it can't find.
   tip: 'tips',
-  // Shipped products (#349): `#goods`, with the prohibited list, is still
-  // to be written there too, so the link opens the top until then.
+  // Shipped products (#349): `#goods`, with the prohibited list, comes with
+  // Seller terms 1.3, so the link opens the top until then.
   physical: 'goods',
-  // Calls (#369), free ones included: `#bookings` is still to be written
-  // on levuche.com too, so the link opens the top of the page until then.
+  // Calls (#369), free ones included: `#bookings` comes with 1.3 too.
   call: 'bookings',
-  // Custom work (#348): `#services` is still to be written there too.
+  // Custom work (#348): its section comes with Seller terms 1.3.
   service: 'services',
 };
 
@@ -106,12 +105,14 @@ export const FREE_CLAIM_DELIVERY: FreeClaimDelivery = 'email';
 
 /**
  * What a buyer agrees to on /buy (buyer_consents.kind), by its wording
- * version: the EU digital-content waiver, and emails from the seller
- * (#279, buyer-news.ts).
+ * version: the EU digital-content waiver, emails from the seller (#279,
+ * buyer-news.ts), and their card kept for the rest of a deposit (#348,
+ * service-buy.ts).
  */
 export const BUYER_CONSENTS = [
   'digital-content-waiver',
   'seller-news',
+  'card-on-file',
 ] as const;
 
 export type BuyerConsentKind = (typeof BUYER_CONSENTS)[number];
@@ -186,6 +187,13 @@ export interface SellerTermsVersion {
  * 1.2 names the buyer countries closed in Dec 2026 (#1454): India, Brazil,
  * Mexico, Cuba, Iran and North Korea. In effect the day it was announced,
  * by the owner's call.
+ *
+ * 1.3 adds the sections for custom work (#348), shipped goods (#349) and
+ * calls (#344). Account holders are told by email 30 days before, with the
+ * new words. `announcedAt` is its own day, not
+ * the email's: Home's card would otherwise ask a page to agree while
+ * levuche.com/seller-terms still shows 1.2. Publish the doc on that day, not
+ * before.
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -203,6 +211,48 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
       '690ac29df534ea02f15d005d41a73fcf1d860db9629dff3ddf08a01bc57c7be0',
     announcedAt: '2026-12-24T00:00:00.000Z',
     changes: ['seller-terms'],
+  },
+  {
+    version: '1.3',
+    effectiveAt: '2027-01-28T00:00:00.000Z',
+    textHash:
+      '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
+    announcedAt: '2027-01-28T00:00:00.000Z',
+    changes: ['seller-terms'],
+  },
+];
+
+/**
+ * The versions of levuche.com's "Buying from a creator"
+ * (`legal/buying-from-a-creator`), as its list has them (website
+ * content/legal-versions.json): the buy page links to it, and each order
+ * keeps the version in effect that day (order-origins.ts). Add a version
+ * here before its doc is published, with its own day and hash: an order's
+ * row never changes, so one sold under a version missing here names the
+ * wrong one for good.
+ */
+export const BUYING_TERMS_VERSIONS: readonly {
+  version: string;
+  effectiveAt: string;
+  textHash: string;
+}[] = [
+  {
+    version: '1.1',
+    effectiveAt: '2026-12-11T00:00:00.000Z',
+    textHash:
+      'b0bce64e4f8a5c797960d0fa456cb59ce48e5eddf016a23059ba81cd3ddfec3c',
+  },
+  {
+    version: '1.2',
+    effectiveAt: '2026-12-24T00:00:00.000Z',
+    textHash:
+      '1eb8608fefb0362b1800d4a38be8e76aefe37e91f3f4dc059f851bc4fd4efb8b',
+  },
+  {
+    version: '1.3',
+    effectiveAt: '2027-01-28T00:00:00.000Z',
+    textHash:
+      'a38660eb67da421a2fb2fb883045743bd9129fc619e9df4c22fc08e85d1548a2',
   },
 ];
 

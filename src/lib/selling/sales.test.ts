@@ -172,8 +172,6 @@ test('an order’s sheet reads its lines, money and what is left to refund (#103
       options: [],
     },
   ]);
-  assert.equal(detail.appFee, 48);
-  assert.equal(detail.sellerAmount, 1152);
   assert.equal(detail.refundable, 1000);
   assert.deepEqual(detail.refunds, [
     { at: '2026-12-09T04:00:00.000Z', amount: 200 },
@@ -285,13 +283,14 @@ test('the fee and what the seller keeps are of what came in (#1482)', () => {
       parts: parts('canceled'),
       appFee: 210,
       sellerAmount: 3990,
+      refunds: [{ amount: 2100, appFeeReturned: 105, status: 'succeeded' }],
     })
   );
   assert.ok(declined);
   assert.equal(declined.total, 4200);
   assert.equal(declined.paid, 2100);
-  assert.equal(declined.appFee, 105);
-  assert.equal(declined.sellerAmount, 1995);
+  assert.equal(declined.appFee, 0);
+  assert.equal(declined.sellerAmount, 0);
   assert.equal(declined.refundable, 0);
 
   // A deposit whose rest is still to come reads the same way; an odd cent of
@@ -306,6 +305,7 @@ test('the fee and what the seller keeps are of what came in (#1482)', () => {
   );
   assert.ok(deposit);
   assert.equal(deposit.appFee + deposit.sellerAmount, 2100);
+  assert.equal(deposit.appFee, 105);
 
   // Paid in full, Buildbase's own figures stand.
   const whole = readSaleDetail(inParts({ appFee: 210, sellerAmount: 3990 }));
@@ -313,6 +313,60 @@ test('the fee and what the seller keeps are of what came in (#1482)', () => {
   assert.equal(whole.paid, 4200);
   assert.equal(whole.appFee, 210);
   assert.equal(whole.sellerAmount, 3990);
+});
+
+test('the fee and what the seller keeps are what refunds left', () => {
+  const kept = (over: Record<string, unknown>) => {
+    const detail = readSaleDetail(sale(over));
+    assert.ok(detail);
+    return [detail.appFee, detail.sellerAmount];
+  };
+  const refund = (amount: number, appFeeReturned: number, status: string) => ({
+    amount,
+    appFeeReturned,
+    status,
+  });
+  assert.deepEqual(kept({}), [48, 1152]);
+  // All of it back, the fee with it: neither keeps anything.
+  assert.deepEqual(
+    kept({
+      paymentStatus: 'refunded',
+      refunded: 1200,
+      refunds: [refund(1200, 48, 'succeeded')],
+    }),
+    [0, 0]
+  );
+  // A part back, in two goes: the two are what is left of the price.
+  assert.deepEqual(
+    kept({
+      paymentStatus: 'partially_refunded',
+      refunded: 500,
+      refunds: [refund(200, 8, 'succeeded'), refund(300, 12, 'pending')],
+    }),
+    [28, 672]
+  );
+  // A refund that failed gave nothing back.
+  assert.deepEqual(kept({ refunds: [refund(1200, 48, 'failed')] }), [48, 1152]);
+  // The fee kept: the seller pays all of the refund and is out by the fee.
+  assert.deepEqual(
+    kept({
+      paymentStatus: 'refunded',
+      refunded: 1200,
+      refunds: [refund(1200, 0, 'succeeded')],
+    }),
+    [48, -48]
+  );
+  // The fee given back in Stripe's dashboard counts once, never twice.
+  for (const returned of [0, 48])
+    assert.deepEqual(
+      kept({
+        paymentStatus: 'refunded',
+        refunded: 1200,
+        refunds: [refund(1200, returned, 'succeeded')],
+        appFeeRefunded: 48,
+      }),
+      [0, 0]
+    );
 });
 
 test('an order paid at once is one refund of what is left', () => {

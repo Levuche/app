@@ -11,6 +11,7 @@ import type { D1Database, D1Result } from '@cloudflare/workers-types';
 import {
   dailySql,
   mergeBlankChannels,
+  missedClicksSql,
   query,
   SEP,
   utcDay,
@@ -75,6 +76,11 @@ export interface StaffStats {
   destinations: Count[];
   blockTypes: Count[];
   levucheLinks: Count[];
+  /**
+   * Short link clicks that couldn't be saved in the range (#1506); null
+   * when Analytics Engine can't be read.
+   */
+  missedClicks: number | null;
 }
 
 const num = (value: unknown) => Math.round(Number(value ?? 0)) || 0;
@@ -139,7 +145,7 @@ export async function readStaffStats(
 
   const weekFrom = utcDay(now, 7);
   const beforeFrom = utcDay(now, 14);
-  const [read, todayRows] = await Promise.all([
+  const [read, todayRows, missed] = await Promise.all([
     db.batch([
       db
         .prepare(
@@ -199,6 +205,7 @@ export async function readStaffStats(
       config,
       dailySql(config.dataset, 'all', today, tomorrow, { bySite: true })
     ),
+    query(config, missedClicksSql(config.dataset, from, tomorrow)),
   ]);
   const dayRows = read[0].results as {
     day: string;
@@ -310,5 +317,6 @@ export async function readStaffStats(
       })),
       1
     ),
+    missedClicks: missed.ok ? num(missed.rows[0]?.n) : null,
   };
 }

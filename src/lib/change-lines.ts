@@ -108,6 +108,8 @@ export function changeLines(
         return line(`${its?.title ?? 'A page'} page`, editor, 'Added');
       case 'page-removed':
         return line(`${its?.title ?? 'A page'} page`, null, 'Removed');
+      case 'home':
+        return line(`${its?.title ?? 'A page'} is Home`, 'edit');
       case 'page-order':
         return line('Order of pages', 'edit');
       case 'page': {

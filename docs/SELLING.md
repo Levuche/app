@@ -56,8 +56,18 @@ workspace. An order or payout is matched by its seller's subject
 (`type: 'workspace'`), then by the seller id in `sites.seller_ref`, then by
 an item a Put on sale press named (`sale_confirmations.item_id`).
 `seller.status_changed` carries only `sellerId`, so it matches only through
-`seller_ref`, which today is kept only when the team pauses a page in the
-pilot (`src/lib/selling/pause-seller.ts`).
+the sellers kept in `site_sellers`, former ones included: Start selling
+keeps a page's seller once Buildbase has one, and so does the team's pause.
+
+`order.paid` also notes the page's first order (`sites.first_order_at`),
+before the event's own row, so a failed write is sent again.
+
+A page with a first order can't be deleted where `WIND_DOWN` is on
+([DEPLOY.md](DEPLOY.md)): `src/lib/selling/sold.ts` answers for Settings, its
+server action and an agent's `delete_site` alike. `hasSold` reads the day.
+`deleteStop` is asked right before a delete: a page with a seller first has
+its open checkouts ended by Buildbase, no answer means nothing is deleted,
+and an order that came meanwhile is noted, so the page stays.
 
 ## Home notices
 
@@ -71,7 +81,7 @@ the words in `selling-copy.ts` (`CREATOR_SELLING_WORDS.homeNotices`):
 - **Stripe couldn't pay you out**: while the latest failed payout has no
   later paid one; it links to Selling > Payouts.
 
-`sellingNotices(db, workspaceId, siteId)` reads both, scoped to the
+`sellingNotices(env, workspaceId, siteId)` reads both, scoped to the
 workspace, so another workspace's id reads nothing.
 
 ## Sales counts
@@ -151,10 +161,13 @@ isn't live, staff turned selling off for it, or the kill switch is off.
 
 **What every copy has.** Why it came, a stop link, the seller's name, contact
 email and postal address (an email can't be sent without one in Seller
-details) and a report link. Buildbase sends it from Levuche's own sender and
-its API has no way to set the sender's name, a reply address or a
-List-Unsubscribe header, so the footer says where to write. Double braces are
-refused, since Buildbase reads them as merge tags.
+details) and a report link. It goes from Levuche's own sending address, with
+"{seller} via Levuche" as the sender's name (`fromName`) and the seller's
+contact email as the reply address (`replyTo`), so a buyer's reply goes
+straight to the seller and never to Levuche. That email is the one in Seller
+details, which we check is an address, not that it's theirs. Buildbase's API
+has no way yet to set a List-Unsubscribe header. Double braces are refused,
+since Buildbase reads them as merge tags.
 
 **Stopping.** `/stop-emails/<code>` in the app asks once, then keeps the stop
 in `buyer_email_stops`, for that page alone. Opening the link changes
@@ -196,9 +209,12 @@ again: on dev, one guest email made two complete free orders.
   `checkoutRefusal(status, code, problems, claim)` reads, on a claim,
   any of `CLAIMED_AGAIN_PROBLEMS`, a limit-style code or problem
   (`LIMIT_LIKE`: per buyer, buyer limit, limit reached, already claimed)
-  or a 409 no other code explains as `claimed-already`. Buildbase's exact
-  code isn't documented: it is to be recorded from the dev check in #366,
-  then added to `CLAIMED_AGAIN_PROBLEMS`.
+  or a 409 no other code explains as `claimed-already`. Buildbase answers
+  a claim past the limit with 422 `CHECKOUT_REFUSED` and the problem code
+  `buyer_limit_reached`, counting the buyer's earlier orders, guests
+  included (first in `CLAIMED_AGAIN_PROBLEMS`). Before that Buildbase fix,
+  a guest's repeat claim went through even with the limit set (dev test,
+  Dec 21). The dev check in #366 confirms the refusal once the fix is live.
 - The stand-in (`e2e/stand-in-selling.mjs`) refuses a claim only past the
   variant's `perBuyerLimit`, as Buildbase does; a new free download made
   there has 1, and `perBuyerLimit: null` on `/e2e/item` takes it off.

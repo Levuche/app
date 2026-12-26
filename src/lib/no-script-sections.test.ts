@@ -31,6 +31,8 @@ const BLOCK_SAMPLES: Record<string, Record<string, unknown>> = {
   'repo-card': { repo: 'https://github.com/ada-example/engine' },
   'repo-list': { profile: 'https://github.com/ada-example' },
   'package-stats': { package: 'https://www.npmjs.com/package/engine' },
+  'contribution-graph': { profile: 'https://github.com/ada-example' },
+  'live-status': { channel: 'https://www.twitch.tv/ada_example' },
   'youtube-video': { video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
   'spotify-embed': {
     url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
@@ -226,6 +228,18 @@ const READ_SAMPLES: Readonly<Record<string, Record<string, unknown>>> = {
     version: '1.2.3',
     weeklyDownloads: 1200,
     history: [900, 1000, 1200],
+  }),
+  'contribution-graph': live('ada-example', {
+    weeks: [
+      [0, 2, 5],
+      [1, 0, 0, 3, 8, 1, 0],
+      [4, 1],
+    ],
+  }),
+  'live-status': live('twitch:ada_example', {
+    live: false,
+    channel: 'Ada_Example',
+    url: 'https://www.twitch.tv/ada_example',
   }),
 };
 

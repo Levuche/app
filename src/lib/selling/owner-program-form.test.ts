@@ -139,6 +139,29 @@ test('fans who wait come first, then the newest; a row it can’t read is left o
   assert.equal(fans[2].email, '');
 });
 
+test('a fan’s row says whether PayPal is added, and never the address', () => {
+  // The older shape of Buildbase's answer; the newer one is below.
+  const old = (paypalEmail: string | null) => ({
+    paypalEmail,
+    bank: null,
+    problem: null,
+    pending: paypalEmail ? null : { paypalEmail: 'waiting@fans.test' },
+  });
+  const rows = [
+    fan({ payoutDestination: old('ana@fans.test') }),
+    fan({ payoutDestination: old(null) }),
+    fan({ payoutDestination: { set: true, method: 'paypal', problem: false } }),
+    fan({ payoutDestination: { set: false, method: null, problem: false } }),
+    fan({ payoutDestination: undefined }),
+  ];
+  const fans = fansFrom(rows);
+  assert.deepEqual(
+    fans.map((one) => one.payPal),
+    [true, false, true, false, false]
+  );
+  assert.doesNotMatch(JSON.stringify(fans), /@/);
+});
+
 test('what fans earned adds up by currency', () => {
   const [ana] = fansFrom([fan()]);
   assert.equal(moneyWords(ana.totals, earnedOf), '$5 + €2.50');

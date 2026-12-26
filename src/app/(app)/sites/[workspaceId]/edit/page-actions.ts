@@ -10,6 +10,11 @@ import { siteAddress } from '@/lib/handle';
 import { linkName } from '@/lib/publish';
 import { qrDataAddress } from '@/lib/qr-codes';
 import { madeAnchor } from '@/lib/section-anchor';
+import {
+  cleanShareText,
+  MAX_SHARE_DESCRIPTION,
+  MAX_SHARE_TITLE,
+} from '@/lib/sharing';
 import { fromFirst } from '@/lib/site-action';
 import {
   isPageKind,
@@ -38,6 +43,10 @@ import type { EditResult } from './actions';
 const EDIT = { workspace: fromFirst, refused: (error: string) => ({ error }) };
 
 const GONE = 'This page is no longer on your site. Reload to see your pages.';
+
+/** Words for search and sharing as the screen showed them: none is null. */
+const wordsSeen = (value: unknown) =>
+  typeof value === 'string' ? value : null;
 
 const storeOf = async (site: { workspaceId: string }) =>
   pageStore(await database(), { workspaceId: site.workspaceId });
@@ -103,8 +112,8 @@ export const copyPage = siteAction(
 );
 
 /**
- * Saves a page's name, address and whether it's in the menu, over what the
- * screen showed (`seen`), so a teammate's change meanwhile isn't lost (#437).
+ * Saves a page's name, address, whether it's in the menu and its words for
+ * search and sharing, over what the screen showed (`seen`), so a teammate's change meanwhile isn't lost (#437).
  */
 export const savePageSettings = siteAction(
   'edit',
@@ -126,16 +135,31 @@ export const savePageSettings = siteAction(
         ? null
         : path === seen.path
           ? null
-          : pagePathError(path, await store.taken(access.site.id, pageId)));
+          : pagePathError(
+              path,
+              await store.taken(access.site.id, pageId),
+              String(seen.path)
+            ));
     if (problem) return { error: problem };
     const saved = await savePart(access, PART.page(pageId), (note) =>
       store.save(
         pageId,
-        { title, path, hidden: Boolean(fields.hidden) },
+        {
+          title,
+          path,
+          hidden: Boolean(fields.hidden),
+          shareTitle: cleanShareText(fields.shareTitle, MAX_SHARE_TITLE),
+          shareDescription: cleanShareText(
+            fields.shareDescription,
+            MAX_SHARE_DESCRIPTION
+          ),
+        },
         {
           title: String(seen.title),
           path: String(seen.path),
           hidden: Boolean(seen.hidden),
+          shareTitle: wordsSeen(seen.shareTitle),
+          shareDescription: wordsSeen(seen.shareDescription),
         },
         note()
       )
@@ -160,6 +184,19 @@ export const movePage = siteAction(
     const store = await storeOf(access.site);
     const saved = await savePart(access, PART.pages(), (note) =>
       store.move(pageId, to, note('always'))
+    );
+    return saved.ok ? { ok: true } : { error: saved.changed ?? GONE };
+  }
+);
+
+/** Makes a page the site's Home; the Home until now becomes a page after it. */
+export const makeHomePage = siteAction(
+  'edit',
+  EDIT,
+  async (access, workspaceId: string, pageId: string): Promise<EditResult> => {
+    const store = await storeOf(access.site);
+    const saved = await savePart(access, PART.pages(), (note) =>
+      store.makeHome(pageId, note())
     );
     return saved.ok ? { ok: true } : { error: saved.changed ?? GONE };
   }

@@ -242,17 +242,20 @@ test('the store keeps one message an order, by page, and reads its own', async (
   assert.ok(mine && theirs, 'both pages made');
   const store = tipMessageStore(db);
   const order = 'a'.repeat(24);
-  assert.equal(await store.save(mine.id, order, '  Thank you!  '), true);
+  assert.equal(await store.save(mine.id, order, '  Thank you!  ', null), true);
   // One an order: a second is dropped, never replaces the first.
-  assert.equal(await store.save(mine.id, order, 'Another'), false);
+  assert.equal(await store.save(mine.id, order, 'Another', null), false);
   // Not an order id, empty or too long: nothing kept.
-  assert.equal(await store.save(mine.id, 'not-an-order', 'Hi'), false);
-  assert.equal(await store.save(mine.id, 'b'.repeat(24), '   '), false);
+  assert.equal(await store.save(mine.id, 'not-an-order', 'Hi', null), false);
+  assert.equal(await store.save(mine.id, 'b'.repeat(24), '   ', null), false);
   assert.equal(
-    await store.save(mine.id, 'c'.repeat(24), 'x'.repeat(301)),
+    await store.save(mine.id, 'c'.repeat(24), 'x'.repeat(301), null),
     false
   );
-  assert.equal(await store.save(theirs.id, 'd'.repeat(24), 'Theirs'), true);
+  assert.equal(
+    await store.save(theirs.id, 'd'.repeat(24), 'Theirs', null),
+    true
+  );
 
   const read = await store.read(mine.id, [
     order,

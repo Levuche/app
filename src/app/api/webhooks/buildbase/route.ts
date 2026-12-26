@@ -12,7 +12,7 @@ import { tellFanWaiting } from '@/lib/selling/fan-waiting';
 import { serviceMail } from '@/lib/selling/service-mail-settings';
 import { servicePaid } from '@/lib/selling/service-paid';
 import { appUrl } from '@/lib/site';
-import { database, fileBucket } from '@/lib/sites';
+import { databases, fileBucket } from '@/lib/sites';
 import { emailConfig } from '@/lib/transactional-email';
 
 /**
@@ -65,12 +65,13 @@ export async function POST(request: Request) {
   if (!secret?.trim()) return json({ error: 'not-configured' }, 503);
   if (Number(request.headers.get('content-length') ?? 0) > WEBHOOK_MAX_BYTES)
     return json({ error: 'too-large' }, 413);
-  const db = await database();
+  const env = await databases();
+  const db = env.DB;
   const answer = await handleBuildbaseWebhook({
     body: await request.text(),
     headers: request.headers,
     secret,
-    db,
+    env,
     catalog,
     // After the answer, so Buildbase never waits on (or retries for) it.
     onTakenOffline: async (takedown) =>
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
     onFreed: async () =>
       after(async () => {
         try {
-          await purgeDeletedSites(db, await fileBucket());
+          await purgeDeletedSites(env, await fileBucket());
         } catch (error) {
           // The next purge while creators use the app removes them instead.
           console.error(
@@ -93,7 +94,7 @@ export async function POST(request: Request) {
       }),
     onOrderPaid: async ({ orderId, at }) =>
       after(() =>
-        servicePaid(db, serviceMail(), orderId, new Date(at ?? Date.now()))
+        servicePaid(env, serviceMail(), orderId, new Date(at ?? Date.now()))
       ),
     onFanWaiting: async (waiting) =>
       after(() =>

@@ -122,6 +122,33 @@ test('create_policy starts a suggested policy as a draft, one of each kind', asy
   assert.deepEqual(list.links.others, []);
 });
 
+test('update_policy keeps an address the policy had before Levuche kept it', async () => {
+  const made = await call<Made>(createPolicy, {
+    site_id: MINE,
+    kind: 'other',
+    title: 'Writing to me',
+  });
+  await db
+    .prepare(
+      "UPDATE policy_versions SET slug = 'messages' WHERE policy_id = ?1"
+    )
+    .bind(made.policy_id)
+    .run();
+  const changed = await call<Made>(updatePolicy, {
+    site_id: MINE,
+    policy_id: made.policy_id,
+    title: 'Messages',
+  });
+  assert.equal(changed.title, 'Messages');
+  assert.equal(changed.slug, 'messages');
+  // A new one can't start there.
+  await fails(
+    createPolicy,
+    { site_id: MINE, kind: 'other', title: 'Another', slug: 'receipts' },
+    'invalid_arguments'
+  );
+});
+
 test('create_policy and update_policy check fields as the editor does', async () => {
   for (const input of [
     { site_id: MINE, kind: 'cookies' },

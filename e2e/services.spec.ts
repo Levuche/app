@@ -254,6 +254,13 @@ test('a buyer picks a package, answers the questions and pays the deposit’s or
   await expect(main).toContainText('Pay $45 now and $45 when it’s ready.');
   await expect(main).toContainText('Delivered within 7 days of your order.');
   await expect(main).toContainText('may turn your request down');
+  // What the card is for, the later charge and where the answers go.
+  await expect(main).toContainText('Your card is used only for this order.');
+  await expect(main).toContainText('180 days after your order is delivered');
+  const cardBox = page.getByRole('checkbox', {
+    name: /my card is kept and charged the rest of the price, once/,
+  });
+  await expect(cardBox).not.toBeChecked();
   await expectNoA11yViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoA11yViolations(page);
@@ -282,6 +289,16 @@ test('a buyer picks a package, answers the questions and pays the deposit’s or
   await page
     .getByLabel('A link to your photo (optional)')
     .fill('https://example.com/cat');
+  // Not before they agree to the later charge.
+  await main.locator('form').evaluate((form: HTMLFormElement) => {
+    form.noValidate = true;
+  });
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(main).toContainText('Tick the box to continue.');
+  await expect(cardBox).toHaveAttribute('aria-invalid', 'true');
+  await expectNoA11yViolations(page);
+  expect(answersKept(id)).toEqual([]);
+  await cardBox.check();
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await expect(
     page.getByRole('heading', { name: 'Pay 45.00 USD' })
@@ -301,7 +318,10 @@ test('a buyer picks a package, answers the questions and pays the deposit’s or
   await expect(page.getByLabel('A link to your photo (optional)')).toHaveValue(
     'https://example.com/cat'
   );
+  // Each payment needs its own yes to the later charge.
+  await expect(cardBox).not.toBeChecked();
   await expectNoA11yViolations(page);
+  await cardBox.check();
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await expect(
     page.getByRole('heading', { name: 'Pay 45.00 USD' })
@@ -393,6 +413,7 @@ test('the creator starts, charges, delivers a file, and turns one down', async (
     await buyer.getByLabel('Your name').fill('Test Buyer');
     await buyer.getByLabel('Your email').fill('buyer@example.com');
     await buyer.getByLabel('What do you need?').fill(brief);
+    await buyer.getByRole('checkbox', { name: /my card is kept/ }).check();
     await buyer.getByRole('button', { name: 'Continue to payment' }).click();
     await buyer.getByRole('button', { name: 'Pay' }).click();
     await expect(buyer.locator('[data-order-state="requested"]')).toBeVisible();
@@ -492,6 +513,11 @@ test('the creator starts, charges, delivers a file, and turns one down', async (
   await expect(orderSheet.locator('[data-order-refund]')).toContainText(
     'This order is fully refunded.'
   );
+  // Nothing is left for the seller, nor of Levuche's fee.
+  for (const row of ['Levuche’s fee', 'You get, before Stripe’s fees'])
+    await expect(
+      orderSheet.locator('dt', { hasText: row }).locator('+ dd')
+    ).toHaveText('$0');
   const refundsAsked = (
     (await (
       await request.get(`${MOCK}/e2e/calls?workspaceId=${id}`)

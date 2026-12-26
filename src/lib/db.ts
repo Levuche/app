@@ -73,6 +73,8 @@ export interface Site {
   sellingAllowed: boolean;
   /** Buildbase's seller id, once the page has started selling (D3). */
   sellerRef: string | null;
+  /** The day of its first order, paid or free (noteFirstOrder); it stays. */
+  firstOrderAt: string | null;
   /**
    * The seller's account holder (D3): the Buildbase user who agreed and
    * did Stripe's form. Null before selling starts.
@@ -187,6 +189,7 @@ const SITE_COLUMNS = `s.id, h.handle, s.status, s.live_version AS liveVersion,
   s.show_badge AS showBadge,
   s.deleted_at AS deletedAt, s.selling_allowed AS sellingAllowed,
   s.seller_ref AS sellerRef, s.selling_holder AS sellingHolder,
+  s.first_order_at AS firstOrderAt,
   s.showcase_for AS showcaseFor,
   (SELECT v.published_at FROM versions v WHERE v.site_id = s.id
    AND v.number = s.live_version) AS livePublishedAt`;
@@ -671,9 +674,10 @@ function agentChangesOf(
       ids: pages('order'),
     },
     {
-      // The page itself (#1499): its name, address or place in the menu.
+      // The page itself (#1499): its name, address, place in the menu
+      // or being Home.
       where: `(block_id IS NULL AND action = 'changed' AND page_id IN ?)`,
-      ids: pages('page'),
+      ids: [...pages('page'), ...pages('home')],
     },
     {
       where: `(block_id IS NULL AND action = 'removed' AND page_id IN ?)`,
@@ -871,11 +875,25 @@ function draftWrites(
       }),
     ];
   });
+  const homeOf = (snapshot: SiteSnapshot) =>
+    snapshot.pages.find((page) => page.path === '')?.id;
+  const home = homeOf(to);
+  const newHome = home !== undefined && home !== homeOf(from);
   const look = to.settings ?? {};
   const gone = from.pages.filter(
     (page) => !to.pages.some((one) => one.id === page.id)
   );
   return [
+    // One Home at a time: the old one steps down first (#22).
+    ...(newHome
+      ? [
+          db
+            .prepare(
+              'UPDATE pages SET is_home = 0 WHERE site_id = ?1 AND is_home = 1'
+            )
+            .bind(siteId),
+        ]
+      : []),
     ...(gone.length
       ? [
           db
@@ -906,6 +924,15 @@ function draftWrites(
         ]
       : []),
     ...statements,
+    ...(newHome
+      ? [
+          db
+            .prepare(
+              'UPDATE pages SET is_home = 1 WHERE site_id = ?1 AND id = ?2'
+            )
+            .bind(siteId, home),
+        ]
+      : []),
     db
       .prepare(
         `UPDATE sites SET theme = ?2, legal = ?3, tag_links = ?4,
@@ -1001,12 +1028,17 @@ export function siteStore(
     /**
      * Whether the workspace's site was deleted and its content removed for
      * good (#26), so the Buildbase workspace has nothing left to hold.
+     * Never for a workspace that put a product on sale: its orders are there.
      */
     async purged() {
       const row = await db
         .prepare(
           `SELECT 1 AS yes FROM sites WHERE workspace_id = ?1
-           AND purged_at IS NOT NULL`
+           AND purged_at IS NOT NULL AND first_order_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM sale_confirmations c
+             JOIN sites s ON s.id = c.site_id WHERE s.workspace_id = ?1
+           )`
         )
         .bind(workspaceId)
         .first<{ yes: 1 }>();
@@ -1018,8 +1050,10 @@ export function siteStore(
      * nothing of it can be changed until it's brought back. Its address,
      * pages, versions and pictures stay for RESTORE_DAYS, then go for good.
      * False when the site isn't this workspace's or is already deleted.
+     * With `unlessSold` it asks for the first order in the same statement, so
+     * one that came since the site was read keeps it too.
      */
-    async deleteSite(siteId: string) {
+    async deleteSite(siteId: string, { unlessSold = false } = {}) {
       const [{ meta }] = await db.batch([
         db
           .prepare(
@@ -1027,7 +1061,8 @@ export function siteStore(
              status = 'deleted',
              deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'`
+             WHERE id = ?2 AND workspace_id = ?1 AND status != 'deleted'
+             ${unlessSold ? 'AND first_order_at IS NULL' : ''}`
           )
           .bind(workspaceId, siteId),
         db

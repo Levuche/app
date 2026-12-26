@@ -395,8 +395,6 @@ export interface ShowcaseRow {
   openLinks: number;
   /** When the newest share link was made, or null for none yet. */
   lastShared: string | null;
-  /** Sections in the draft the share link leaves out. */
-  leftOut: string[];
   /** Kept for good as an example (setShowcasePermanent). */
   permanent: boolean;
 }
@@ -409,8 +407,35 @@ export interface ShowcaseRow {
 const SHOWCASE_BLOCKS = `SELECT p.site_id AS siteId, b.type FROM sites s
   CROSS JOIN pages p ON p.site_id = s.id AND p.removed = 0
   CROSS JOIN blocks b ON b.page_id = p.id
-  WHERE s.showcase_for IS NOT NULL
+  WHERE s.id IN (SELECT value FROM json_each(?1))
+  AND s.showcase_for IS NOT NULL
   ORDER BY b.position`;
+
+/**
+ * The names of the sections each showcase's share link leaves out, by site.
+ * It reads every section of the sites asked for, so the team's table asks
+ * only for the rows it shows (#1508): the live database read about 13,500
+ * rows for all of them each time.
+ */
+export async function showcaseLeftOut(
+  db: D1Database,
+  siteIds: readonly string[]
+): Promise<Map<string, string[]>> {
+  if (siteIds.length === 0) return new Map();
+  const { results } = await db
+    .prepare(SHOWCASE_BLOCKS)
+    .bind(JSON.stringify(siteIds))
+    .all<{ siteId: string; type: string }>();
+  const bySite = new Map<string, { type: string }[]>();
+  for (const one of results) {
+    const types = bySite.get(one.siteId);
+    if (types) types.push(one);
+    else bySite.set(one.siteId, [one]);
+  }
+  return new Map(
+    [...bySite].map(([siteId, types]) => [siteId, leftOutNames(types)])
+  );
+}
 
 /** Every showcase, by address, for the staff screen. */
 export async function showcases(
@@ -418,10 +443,9 @@ export async function showcases(
   now = new Date()
 ): Promise<ShowcaseRow[]> {
   const at = now.toISOString();
-  const [sites, blocks] = await db.batch<Record<string, unknown>>([
-    db
-      .prepare(
-        `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
+  const sites = await db
+    .prepare(
+      `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
          s.showcase_for AS showcaseFor, s.showcase_by AS by,
          s.showcase_ends_at AS endsAt, s.status,
          s.showcase_permanent AS permanent,
@@ -433,16 +457,11 @@ export async function showcases(
          WHERE s.showcase_for IS NOT NULL AND s.status != 'deleted'
          AND s.showcase_removed_at IS NULL
          ORDER BY h.handle`
-      )
-      .bind(at),
-    db.prepare(SHOWCASE_BLOCKS),
-  ]);
-  const types = blocks.results as unknown as { siteId: string; type: string }[];
+    )
+    .bind(at)
+    .all<Record<string, unknown>>();
   return (
-    sites.results as unknown as (Omit<
-      ShowcaseRow,
-      'account' | 'leftOut' | 'permanent'
-    > & {
+    sites.results as unknown as (Omit<ShowcaseRow, 'account' | 'permanent'> & {
       showcaseFor: string;
       permanent: number;
     })[]
@@ -450,7 +469,6 @@ export async function showcases(
     ...row,
     permanent: permanent === 1,
     account: parseShowcaseKey(showcaseFor),
-    leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
   }));
 }
 
@@ -797,7 +815,6 @@ export interface ShowcaseListRow {
    * null when none works or only older ones (before 0039) do.
    */
   link: { token: string; endsAt: string } | null;
-  leftOut: string[];
   /** Kept for good as an example (setShowcasePermanent). */
   permanent: boolean;
   /** Claims at the checkout now, and paid ones that lost (refund them). */
@@ -822,7 +839,7 @@ export async function showcaseList(
   now = new Date()
 ): Promise<ShowcaseListRow[]> {
   const at = now.toISOString();
-  const [current, claimed, blocks] = await db.batch<Record<string, unknown>>([
+  const [current, claimed] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT s.id AS siteId, s.workspace_id AS workspaceId, h.handle,
@@ -865,9 +882,7 @@ export async function showcaseList(
        LEFT JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
        WHERE c.status = 'claimed' AND s.status != 'deleted'`
     ),
-    db.prepare(SHOWCASE_BLOCKS),
   ]);
-  const types = blocks.results as unknown as { siteId: string; type: string }[];
   type Row = Record<string, string | number | null>;
   const text = (value: unknown) => (value == null ? null : String(value));
   const rows: ShowcaseListRow[] = [
@@ -890,7 +905,6 @@ export async function showcaseList(
         row.linkToken && row.linkEndsAt
           ? { token: String(row.linkToken), endsAt: String(row.linkEndsAt) }
           : null,
-      leftOut: leftOutNames(types.filter((one) => one.siteId === row.siteId)),
       permanent: Number(row.permanent) === 1,
       paying: Number(row.paying),
       lost: Number(row.lost),
@@ -912,7 +926,6 @@ export async function showcaseList(
       lastShared: null,
       madeAt: null,
       link: null,
-      leftOut: [],
       permanent: false,
       paying: 0,
       lost: Number(row.lost),

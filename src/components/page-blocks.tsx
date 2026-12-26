@@ -77,6 +77,8 @@ import {
   RepoCard,
   RepoList,
   PackageStats,
+  ContributionGraph,
+  LiveStatus,
   usePageLocale,
   ServiceCard,
   blockGridSize,
@@ -213,6 +215,8 @@ const PLAIN_BLOCKS: Record<PlainBlock, ComponentType<never>> = {
   'repo-card': RepoCard,
   'repo-list': RepoList,
   'package-stats': PackageStats,
+  'contribution-graph': ContributionGraph,
+  'live-status': LiveStatus,
 };
 
 /**

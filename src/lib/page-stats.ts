@@ -100,7 +100,8 @@ export const DIMENSIONS = {
   path: { kind: 'view', columns: ['blob2'] },
   link: {
     kind: 'link',
-    columns: ['blob14', 'blob15', 'blob16', 'blob17', 'blob18'],
+    // The page last (#1502): daily totals from before it have five parts.
+    columns: ['blob14', 'blob15', 'blob16', 'blob17', 'blob18', 'blob2'],
   },
   short_link: { kind: 'click', columns: ['blob14', 'blob12'] },
 } as const;
@@ -109,6 +110,29 @@ export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as Dimension[];
 
 /** Values of a many-part dimension are kept as one text, tab-separated. */
 export const SEP = '\t';
+
+/** The block type of the links in the footer, which is on every page. */
+const FOOTER = 'footer';
+
+/**
+ * Link counts with the footer's links once, not once for each page they
+ * were pressed on: ten pages' footers would crowd out the other links.
+ */
+export function mergeFooterLinks(values: Count[]): Count[] {
+  const sums = new Map<string, number>();
+  for (const { value, count } of values) {
+    const parts = value.split(SEP);
+    const key =
+      parts[1] === FOOTER ? [...parts.slice(0, 5), ''].join(SEP) : value;
+    sums.set(key, (sums.get(key) ?? 0) + count);
+  }
+  return [...sums].map(([value, count]) => ({ value, count }));
+}
+
+/** The most values of a dimension one question asks for. */
+const LIMIT = 50;
+/** Links are asked for by page, so there are more of them. */
+const LINK_LIMIT = 200;
 
 const quote = (text: string) => `'${text.replace(/[\\']/g, '')}'`;
 
@@ -193,6 +217,19 @@ export function innerSql(
   return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to, zone)}${sitesWhere(sites)} AND blob1 = 'view' AND blob12 = 'internal'`;
 }
 
+/** What a short link's click that couldn't be saved is kept as (#1506). */
+export const MISSED_CLICK = 'missed-click';
+
+/** Short link clicks that couldn't be saved, across every page (staff). */
+export function missedClicksSql(
+  dataset: string,
+  from: string,
+  to: string
+): string {
+  if (!DATASET.test(dataset)) throw new Error('Not a dataset');
+  return `SELECT SUM(_sample_interval) AS n FROM ${dataset} WHERE ${timeWhere(from, to, UTC)} AND index1 IN ('${MISSED_CLICK}') AND blob1 = '${MISSED_CLICK}'`;
+}
+
 /**
  * One dimension's values, most first. `bySite` and `byDay` group by site
  * and day too (the nightly job), with no limit.
@@ -203,7 +240,7 @@ export function dimensionSql(
   sites: string[] | 'all',
   from: string,
   to: string,
-  { bySite = false, byDay = false, limit = 50, zone = UTC } = {}
+  { bySite = false, byDay = false, limit = LIMIT, zone = UTC } = {}
 ): string {
   if (!DATASET.test(dataset)) throw new Error('Not a dataset');
   const { kind, columns } = DIMENSIONS[dimension];
@@ -348,6 +385,8 @@ export interface LinkRow {
   targetHost: string;
   targetPath: string;
   label: string;
+  /** The path of the page it's on; '' in the footer or when it isn't known. */
+  page: string;
   count: number;
 }
 export interface ShortLinkRow {
@@ -434,6 +473,45 @@ const sum = (days: DayTotals[]) =>
     { views: 0, links: 0, clicks: 0 }
   );
 
+/**
+ * Link counts, most first, as rows: one for each link. Counts of the same
+ * link with no page (the footer's, and daily totals kept from before #1502)
+ * or with another one (its page's address was changed) are added up, under
+ * the page it was pressed on most.
+ */
+function linkRows(values: Count[]): LinkRow[] {
+  const rows = new Map<string, LinkRow>();
+  for (const { value, count } of values) {
+    const [
+      key = '',
+      blockType = '',
+      targetHost = '',
+      targetPath = '',
+      label = '',
+      path = '',
+    ] = value.split(SEP);
+    const page = blockType === FOOTER ? '' : path;
+    const same = [key, blockType, targetHost, targetPath, label].join(SEP);
+    const row = rows.get(same);
+    if (row) {
+      row.count += count;
+      row.page ||= page;
+    } else
+      rows.set(same, {
+        key,
+        blockType,
+        targetHost,
+        targetPath,
+        label,
+        page,
+        count,
+      });
+  }
+  return [...rows.values()].sort(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label)
+  );
+}
+
 /** Dimension values (tab-joined) and counts into the report's lists. */
 export function shapeReport(input: {
   range: Range;
@@ -490,16 +568,7 @@ export function shapeReport(input: {
     })),
     devices: list('device'),
     pages: list('path'),
-    links: list('link').map(({ value, count }) => {
-      const [
-        key = '',
-        blockType = '',
-        targetHost = '',
-        targetPath = '',
-        label = '',
-      ] = parts(value);
-      return { key, blockType, targetHost, targetPath, label, count };
-    }),
+    links: linkRows(list('link')),
     shortLinks: [...shortLinks.values()]
       .map((one) => ({ ...one, channels: mergeBlankChannels(one.channels) }))
       .sort((a, b) => b.count - a.count),
@@ -552,7 +621,13 @@ export async function readRecent(
     only ? notAsked : query(config, selfSql(ds, sites, from, to, zone)),
     only ? notAsked : query(config, innerSql(ds, sites, before, from, zone)),
     ...names.map((d) =>
-      query(config, dimensionSql(ds, d, sites, from, to, { zone }))
+      query(
+        config,
+        dimensionSql(ds, d, sites, from, to, {
+          zone,
+          limit: d === 'link' ? LINK_LIMIT : LIMIT,
+        })
+      )
     ),
   ]);
   for (const one of [daily, previous, self, innerBefore, ...dims])
@@ -602,7 +677,14 @@ const csvCell = (value: string | number) => {
  */
 export function reportCsv(report: StatsReport): string {
   const rows: (string | number)[][] = [
-    ['section', 'day or value', 'views', 'link clicks', 'short link clicks'],
+    [
+      'section',
+      'day or value',
+      'views',
+      'link clicks',
+      'short link clicks',
+      'page',
+    ],
     ...report.days.map((d) => ['day', d.day, d.views, d.links, d.clicks]),
   ];
   const add = (section: string, list: Count[]) =>
@@ -628,6 +710,7 @@ export function reportCsv(report: StatsReport): string {
       '',
       l.count,
       '',
+      l.page,
     ])
   );
   report.shortLinks.forEach((l) =>

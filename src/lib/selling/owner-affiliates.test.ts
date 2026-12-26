@@ -16,6 +16,7 @@ import {
   openProgramsOf,
   ownerProgramsFrom,
   pagesOfPrograms,
+  payPalAdded,
   sharedPagesFrom,
 } from './owner-affiliates.ts';
 import { ownerAffiliatesOn } from './switches.ts';
@@ -125,6 +126,27 @@ test('a page’s open programs follow Buildbase’s latest list', async () => {
   // The last one deleted: an empty list closes it too.
   await list();
   assert.deepEqual(await openProgramsOf(db, site.id), []);
+});
+
+test('PayPal counts as added in both shapes of Buildbase’s answer', () => {
+  for (const [destination, added] of [
+    [{ paypalEmail: 'ana@fans.test', bank: null, problem: null }, true],
+    [{ paypalEmail: null, bank: null, problem: null }, false],
+    [{ paypalEmail: ' ', bank: null, problem: null }, false],
+    // Paid some other way, or an address that still waits for its yes.
+    [{ paypalEmail: null, bank: { last4: '4242' }, problem: null }, false],
+    [{ paypalEmail: null, pending: { paypalEmail: 'ana@fans.test' } }, false],
+    [{ set: true, method: 'paypal', problem: false }, true],
+    [{ set: true, method: 'paypal', problem: true }, true],
+    [{ set: true, method: null, problem: false }, true],
+    [{ set: true, method: 'wise', problem: false }, false],
+    [{ set: false, method: 'paypal', problem: false }, false],
+    [{ set: 'yes', method: 'paypal' }, false],
+    [null, false],
+    [undefined, false],
+    ['ana@fans.test', false],
+  ] as const)
+    assert.equal(payPalAdded(destination), added, JSON.stringify(destination));
 });
 
 test('a fan’s pages say what keeps each from earning', () => {

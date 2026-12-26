@@ -10,6 +10,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { siteStore } from '../db.ts';
 import { migratedD1 } from '../../test/d1.ts';
+import { groupedD1 } from '../../test/selling-groups.ts';
 import { outcomeOf, runBuyerEmails } from './buyer-email-run.ts';
 import {
   buyerEmailStore,
@@ -42,7 +43,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  db = proxy.env.DB;
+  db = groupedD1(proxy.env.DB);
   const mine = await siteStore(db, { workspaceId: WORKSPACE }).create('writes');
   const others = await siteStore(db, {
     workspaceId: 'b'.repeat(24),
@@ -57,6 +58,8 @@ beforeEach(async () => {
     db.prepare('DELETE FROM buyer_email_recipients'),
     db.prepare('DELETE FROM buyer_emails'),
     db.prepare('DELETE FROM buyer_email_stops'),
+  ]);
+  await db.batch([
     db.prepare(`UPDATE ops_flags SET value = 1 WHERE name = 'selling'`),
     db
       .prepare(
@@ -82,6 +85,7 @@ const queue = (count = 2, now = NOON, site = siteId) =>
   buyerEmailStore(db, site).queue(
     {
       sentBy: 'u1',
+      sellerId: null,
       seller: 'Test seller',
       email: { subject: 'News', body: 'Hello' },
       itemId: null,
@@ -90,7 +94,13 @@ const queue = (count = 2, now = NOON, site = siteId) =>
     now
   );
 
-type Sent = { to: string; key: string; text: string };
+type Sent = {
+  to: string;
+  key: string;
+  text: string;
+  fromName?: string;
+  replyTo?: string;
+};
 
 /** A Buildbase with order n bought by buyer<n>@example.com. */
 function buildbase({
@@ -139,6 +149,8 @@ function buildbase({
         to: body.to.email,
         key: headers['idempotency-key'],
         text: body.text,
+        fromName: body.fromName,
+        replyTo: body.replyTo,
       });
     return answer;
   }) as unknown as typeof fetch;
@@ -149,15 +161,18 @@ const run = (
   fetchFn: typeof fetch,
   over: Partial<Parameters<typeof runBuyerEmails>[1]> = {}
 ) =>
-  runBuyerEmails(db, {
-    on: true,
-    config: { serverUrl: 'https://api.example', token: 'org:secret' },
-    appUrl: 'https://app.example',
-    perDay: 1000,
-    now: SENDS,
-    fetchFn,
-    ...over,
-  });
+  runBuyerEmails(
+    { DB: db },
+    {
+      on: true,
+      config: { serverUrl: 'https://api.example', token: 'org:secret' },
+      appUrl: 'https://app.example',
+      perDay: 1000,
+      now: SENDS,
+      fetchFn,
+      ...over,
+    }
+  );
 
 const quietly = async <T>(work: () => Promise<T>) => {
   const kept = console.error;
@@ -186,6 +201,11 @@ test('an email waits for its few minutes, then goes once to each buyer', async (
     'buyer2@example.com',
   ]);
   assert.equal(new Set(sent.map((one) => one.key)).size, 2);
+  // Each under the seller's name, with replies to the seller.
+  for (const { fromName, replyTo } of sent) {
+    assert.match(String(fromName), /\S via Levuche$/);
+    assert.equal(replyTo, 'seller@example.com');
+  }
   const row = await listed();
   assert.equal(row.status, 'sent');
   assert.deepEqual([row.people, row.sent, row.waiting], [2, 2, 0]);
@@ -235,6 +255,28 @@ test('nothing goes while a switch is off or the page can’t send', async () => 
   assert.equal(sent.length, 0);
   await run(fetchFn);
   assert.equal(sent.length, 1);
+});
+
+test('pages that can’t send never stand before one that can', async () => {
+  // As many older due emails as one run looks at, all of offline pages.
+  for (let n = 0; n < 20; n += 1) {
+    const page = await siteStore(db, {
+      workspaceId: `offline-${n}`,
+    }).create(`offline-${n}`);
+    assert.ok(page);
+    await queue(1, new Date(NOON.getTime() - 1000), page.id);
+  }
+  await db
+    .prepare("UPDATE sites SET status = 'offline' WHERE id != ?1")
+    .bind(siteId)
+    .run();
+  await queue(1);
+  const { sent, fetchFn } = buildbase();
+  await run(fetchFn);
+  assert.deepEqual(
+    sent.map((one) => one.to),
+    ['buyer1@example.com']
+  );
 });
 
 test('a refunded order, or one of another page, gets nothing', async () => {
@@ -411,17 +453,30 @@ test('what each answer from Buildbase means', () => {
 });
 
 test('the page’s yeses are its own seller-news ones', async () => {
-  const given = { siteId, blockId: 'b1', itemId: id(9), wordingVersion: '1' };
-  await recordBuyerConsent(db, {
-    ...given,
-    orderId: id(1),
-    kind: 'seller-news',
-  });
-  await recordBuyerConsent(db, {
-    ...given,
-    orderId: id(2),
-    kind: 'digital-content-waiver',
-  });
+  const given = {
+    siteId,
+    sellerId: null,
+    blockId: 'b1',
+    itemId: id(9),
+    wordingVersion: '1',
+    text: 'Yes, please.',
+  };
+  await recordBuyerConsent(
+    { DB: db },
+    {
+      ...given,
+      orderId: id(1),
+      kind: 'seller-news',
+    }
+  );
+  await recordBuyerConsent(
+    { DB: db },
+    {
+      ...given,
+      orderId: id(2),
+      kind: 'digital-content-waiver',
+    }
+  );
   const yeses = await buyerEmailStore(db, siteId).yeses();
   assert.deepEqual(
     yeses.map((yes) => yes.orderId),

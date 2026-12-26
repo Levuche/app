@@ -51,6 +51,19 @@ export function ownerProgramsFrom(answer: unknown): OwnerProgram[] {
 }
 
 /**
+ * Whether a fan has added PayPal to be paid at: all an owner needs to know,
+ * as Levuche pays fans. Reads both shapes of Buildbase's answer, the newer
+ * `{ set, method }` and the older one.
+ */
+export function payPalAdded(destination: unknown): boolean {
+  if (!isRecord(destination)) return false;
+  const { set, method, paypalEmail } = destination;
+  if (set !== undefined)
+    return set === true && (!method || method === 'paypal');
+  return typeof paypalEmail === 'string' && paypalEmail.trim() !== '';
+}
+
+/**
  * Keeps which page these programs are for and which are open, as Buildbase
  * just listed them all for the page. One it no longer lists was deleted, so
  * it counts as closed: the page's footer stops linking to it.

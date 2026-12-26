@@ -95,15 +95,54 @@ test('a role made in the console gets exactly its permissions and keeps its name
   const helper: Membership = {
     role: 'shop-helper',
     isOwner: false,
-    permissions: ['workspace:selling:view', 'workspace:members:view'],
+    permissions: ['app:audience:view', 'workspace:members:view'],
   };
-  assert.equal(allowed(helper, 'seeSales'), true);
-  assert.equal(allowed(helper, 'sell'), false);
+  assert.equal(allowed(helper, 'seeAudience'), true);
+  assert.equal(allowed(helper, 'manageAudience'), false);
   assert.equal(allowed(helper, 'edit'), false);
   assert.equal(allowed(helper, 'view'), true);
   assert.equal(roleName('shop-helper'), 'shop-helper');
   assert.equal(roleName('editor'), 'Editor');
   assert.equal(roleName('admin', true), 'Owner');
+});
+
+test('sales and money are for the owner and admins, however they are asked for', () => {
+  const everything = [...new Set(Object.values(ACTIONS))] as string[];
+  const who: [string, Membership, boolean][] = [
+    ['the owner', { ...PEOPLE.owner, permissions: everything }, true],
+    [
+      'an owner by isOwner alone',
+      { role: 'editor', isOwner: true, permissions: everything },
+      true,
+    ],
+    ['an admin', { ...PEOPLE.admin, permissions: everything }, true],
+    ['an editor', { ...PEOPLE.editor, permissions: everything }, false],
+    ['a viewer', { ...PEOPLE.viewer, permissions: everything }, false],
+    [
+      'a role made in the console',
+      { role: 'team-lead', permissions: everything },
+      false,
+    ],
+  ];
+  for (const [person, me, may] of who)
+    for (const action of ['seeSales', 'sell'] as const) {
+      // A screen's `allows`, a server action's and an agent's `may`, `can`.
+      assert.equal(allowed(me, action), may, `${person}: ${action}`);
+      assert.equal(meets(me, ACTIONS[action]), may, `${person}: ${action}`);
+      assert.equal(holds(me, ACTIONS[action]), may, `${person}: ${action}`);
+    }
+});
+
+test('every other permission is what Buildbase answered, for every role', () => {
+  const permissions = [
+    ...new Set(Object.values(ACTIONS).filter((need) => need.includes(':'))),
+  ].filter((need) => !need.startsWith('workspace:selling:'));
+  assert.ok(permissions.length >= 12);
+  for (const role of ['editor', 'viewer', 'team-lead'])
+    for (const need of permissions) {
+      assert.equal(holds({ role, permissions: [need] }, need), true, need);
+      assert.equal(holds({ role, permissions: [] }, need), false, need);
+    }
 });
 
 test('a role reads in a sentence with its article, the owner as the owner', () => {

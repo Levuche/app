@@ -367,7 +367,7 @@ enough for the Computer one. The board says so when that is the case.
 
 ## Show your newest videos, posts and code
 
-Six sections bring in what you make elsewhere. Paste a link, press the
+Eight sections bring in what you make elsewhere. Paste a link, press the
 section's button, and publish.
 
 - **Latest videos**: a YouTube channel's newest videos. Paste the
@@ -382,6 +382,11 @@ section's button, and publish.
 - **Repositories**: a GitHub profile's own repositories with the most
   stars, up to 6.
 - **Package stats**: an npm package's version, and its downloads each week.
+- **Contributions**: your last year on GitHub as a grid of days, darker for
+  busier ones, with your current and longest streaks. Use your own profile's
+  link; an organisation has no contributions of its own.
+- **Live status**: whether your Twitch channel is live now, with the stream's
+  title and a link to watch. Your page checks about every 15 minutes.
 
 The button (**Get the newest videos**, **Read from GitHub** and so on)
 reads the link right away. Until it has been read, the section stays off
@@ -392,7 +397,8 @@ episodes show within a few hours, and GitHub and npm numbers about twice a
 day. You don't need to publish again. The editor shows what was there when
 you last pressed the button.
 
-If the other site is down, your page keeps showing what it had. Pictures
+If the other site is down, your page keeps showing what it had, but it
+never goes on saying you're live when Twitch can't be asked. Pictures
 are copied to your page and count toward its 100 MB; old ones are cleared
 by themselves. An episode's sound plays from your podcast host, once a
 visitor presses play.

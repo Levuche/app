@@ -301,3 +301,123 @@ test('a section taken off the page is read no more, nor one on a page that isnâ€
   assert.equal(await rowOf(block.id), null);
   assert.equal(blog.asked.length, 0);
 });
+
+const TWITCH = { id: 'made-up-id', secret: 'made-up-secret' };
+const MINUTE = 60_000;
+
+/** A stand-in Twitch: `on` says which channels are live, `up` whether it answers. */
+function twitch() {
+  const state = { on: new Set<string>(), up: true, asked: [] as string[] };
+  const fetch = (async (input: string) => {
+    const url = new URL(String(input));
+    state.asked.push(url.pathname);
+    if (url.host === 'id.twitch.tv')
+      return Response.json({ access_token: 'bought', expires_in: 5e6 });
+    if (!state.up) return new Response('no', { status: 503 });
+    return Response.json({
+      data: url.searchParams
+        .getAll('user_login')
+        .filter((login) => state.on.has(login))
+        .map((login) => ({
+          type: 'live',
+          user_login: login,
+          user_name: login,
+          title: 'Throwing bowls',
+        })),
+    });
+  }) as unknown as typeof globalThis.fetch;
+  return { state, fetch };
+}
+
+/** A live page with a Twitch channel, kept as live or not when published. */
+async function channelOn(login: string, live: boolean, updatedAt: string) {
+  const store = siteStore(db, { workspaceId: `ws-${login}` });
+  const site = await store.create(login.replaceAll('_', '-'), []);
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  const url = `https://www.twitch.tv/${login}`;
+  const block = await store.addBlock(home.id, 'live-status', {
+    channel: url,
+    data: { of: `twitch:${login}`, shown: { live, channel: login, url } },
+    updatedAt,
+  });
+  assert.ok(block);
+  assert.ok(await store.publish(site.id, 'creator-1', null));
+  return { site, block };
+}
+
+async function saysLive(siteId: string) {
+  const shown = await withLiveReads(db, siteId, await liveSnapshot(siteId));
+  const props = shown.pages[0].blocks.find((one) => one.type === 'live-status')
+    ?.props as { data: { shown: { live: boolean } } };
+  return props.data.shown.live;
+}
+
+test('a page says live within a run, and offline once the stream ends', async () => {
+  await db.prepare('DELETE FROM live_reads').run();
+  const start = Date.now();
+  const at = new Date(start).toISOString();
+  const one = await channelOn('on_air_one', false, at);
+  const two = await channelOn('on_air_two', false, at);
+  await blogOn('live-status-blog');
+  const { state, fetch } = twitch();
+  const context = {
+    db,
+    bucket: memoryBucket().bucket,
+    appUrl: APP,
+    fetch,
+    twitch: TWITCH,
+  };
+  state.on.add('on_air_one');
+  // Due at once, in one question for both; the blog waits its hour.
+  const run = await runLiveRefresh(context, { now: start + MINUTE });
+  assert.equal(run.updated, 2);
+  assert.equal(state.asked.filter((path) => /streams/.test(path)).length, 1);
+  assert.equal(await saysLive(one.site.id), true);
+  assert.equal(await saysLive(two.site.id), false);
+
+  // Nothing new: the page isn't drawn again.
+  const before = await rowOf(one.block.id);
+  const same = await runLiveRefresh(context, { now: start + 16 * MINUTE });
+  assert.deepEqual([same.same, same.updated], [2, 0]);
+  assert.equal((await rowOf(one.block.id))?.changedAt, before?.changedAt);
+
+  state.on.clear();
+  await runLiveRefresh(context, { now: start + 31 * MINUTE });
+  assert.equal(await saysLive(one.site.id), false);
+});
+
+test('a page never goes on saying live when Twitch canâ€™t be asked', async () => {
+  await db.prepare('DELETE FROM live_reads').run();
+  const start = Date.now();
+  // Live as it was published, and never checked since.
+  const { site, block } = await channelOn(
+    'on_air_three',
+    true,
+    new Date(start).toISOString()
+  );
+  const { state, fetch } = twitch();
+  const context = {
+    db,
+    bucket: memoryBucket().bucket,
+    appUrl: APP,
+    fetch,
+    twitch: TWITCH,
+  };
+  state.up = false;
+  const first = await runLiveRefresh(context, { now: start + MINUTE });
+  assert.ok(first.missed >= 1);
+  assert.equal((await rowOf(block.id))?.misses, 1);
+  assert.equal(await saysLive(site.id), true);
+  await runLiveRefresh(context, { now: start + 31 * MINUTE });
+  assert.equal(await saysLive(site.id), false);
+  // However long it's away, it's tried again within the hour.
+  const row = await rowOf(block.id);
+  assert.ok(Date.parse(row!.nextAt) - (start + 31 * MINUTE) <= HOUR);
+  assert.equal(waitHours('live-status', 8), 1);
+
+  state.up = true;
+  state.on.add('on_air_three');
+  await runLiveRefresh(context, { now: start + 2 * HOUR });
+  assert.equal(await saysLive(site.id), true);
+});

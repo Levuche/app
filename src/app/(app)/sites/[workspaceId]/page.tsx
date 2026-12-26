@@ -38,7 +38,7 @@ import { sellingNotices } from '@/lib/selling-events';
 import { site as levuche } from '@/lib/site';
 import { SITE_STATUS } from '@/lib/site-status';
 import {
-  database,
+  databases,
   getSite,
   purgeOldSites,
   SITE_EDIT,
@@ -127,7 +127,8 @@ export default async function SitePage({ params, searchParams }: Props) {
   if (site.status === 'deleted')
     return <DeletedSite site={site} isOwner={isOwner} />;
   const workspaceId = site.workspaceId;
-  const db = await database();
+  const env = await databases();
+  const db = env.DB;
   const store = siteStore(db, { workspaceId });
   const editor = can(SITE_EDIT);
   const said = Array.isArray(done) ? done[0] : done;
@@ -157,7 +158,7 @@ export default async function SitePage({ params, searchParams }: Props) {
     // only for the owner and admins (`seeSales`). Home still draws if the
     // events can't be read.
     allows('seeSales')
-      ? sellingNotices(db, workspaceId, site.id).catch((error: unknown) => {
+      ? sellingNotices(env, workspaceId, site.id).catch((error: unknown) => {
           console.error(
             JSON.stringify({
               message: 'Could not read the selling notices',

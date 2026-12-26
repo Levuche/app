@@ -71,6 +71,15 @@ test('a creator adds pages, publishes them together, and takes one off (#22)', a
   await expect(dialog).toContainText('kept for Levuche');
   await expectNoA11yViolations(page, 'dialog[open]');
   await pictures(page, testInfo, 'add-a-page');
+  // Its guide opens over the form, at adding a page, and keeps what's typed.
+  await dialog.locator('[data-guide-link="more-pages"]').click();
+  const help = page.locator('[data-help-panel]');
+  await expect(
+    help.getByRole('heading', { name: 'Add a page', exact: true })
+  ).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(dialog.getByLabel('Page address')).toHaveValue('buy');
   await page.keyboard.press('Escape');
 
   await option(page, 'Shop', 'Show in the menu');
@@ -238,14 +247,65 @@ test('visitors move between a site’s pages with its menu, with no script (#6)'
   const settings = page.getByRole('dialog', { name: 'Recipes settings' });
   await settings.getByLabel('Page address').fill('free-recipes');
   await expect(settings).toContainText('go on to the new address');
+  // What its link says when it's shared is its own too.
+  await settings.getByLabel('Title').fill('Ten recipes from Nova');
+  await settings.getByLabel('Description').fill('Free, for a rainy Sunday.');
+  await expectNoA11yViolations(page, 'dialog[open]');
+  await pictures(page, testInfo, 'page-settings');
   await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(settings).toBeHidden();
   await publish(3);
+  const shared = await html('/free-recipes');
+  expect(shared).toContain('<title>Ten recipes from Nova</title>');
+  expect(shared).toContain(
+    '<meta property="og:title" content="Ten recipes from Nova"/>'
+  );
+  expect(shared).toContain('Free, for a rainy Sunday.');
   const old = await request.get(`${SITES}/${handle}/recipes`, {
     maxRedirects: 0,
   });
   expect(old.status()).toBe(301);
   expect(old.headers().location).toMatch(/\/free-recipes$/);
+
+  // A page can be inside another, and its old address goes on.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await card(page, 'Classes').click();
+  await expect(card(page, 'Classes')).toHaveAttribute('aria-current', 'page');
+  await option(page, 'Classes', 'Page settings');
+  const nesting = page.getByRole('dialog', { name: 'Classes settings' });
+  await nesting.getByLabel('Where it goes').selectOption('shop');
+  await expect(nesting.getByLabel('Page address')).toHaveValue('classes');
+  await expect(nesting).toContainText('…/shop/');
+  await expectNoA11yViolations(page, 'dialog[open]');
+  await pictures(page, testInfo, 'page-inside');
+  await nesting.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(nesting).toBeHidden();
+  await expect(card(page, 'Shop / ?Classes')).toBeVisible();
+
+  // Any page can be the first thing visitors see.
+  const cards = page.locator('[data-page-card]');
+  const first = (await cards.first().textContent())!;
+  await card(page, 'Recipes').click();
+  await expect(card(page, 'Recipes')).toHaveAttribute('aria-current', 'page');
+  await option(page, 'Recipes', 'Make this Home');
+  await expect(page.getByText('Recipes is Home now')).toBeVisible();
+  await expect(cards.first()).toContainText('Recipes');
+  await expect(cards.first()).toHaveAttribute('aria-current', 'page');
+  await expect(cards.nth(1)).toContainText(first.slice(0, 4));
+  await pictures(page, testInfo, 'new-home');
+  await publish(4);
+  expect(await html('')).toContain('<title>Ten recipes from Nova</title>');
+  expect(await html('/shop/classes')).toContain('Classes');
+  const outer = await request.get(`${SITES}/${handle}/classes`, {
+    maxRedirects: 0,
+  });
+  expect(outer.status()).toBe(301);
+  expect(outer.headers().location).toMatch(/\/shop\/classes$/);
+  const gone = await request.get(`${SITES}/${handle}/free-recipes`, {
+    maxRedirects: 0,
+  });
+  expect(gone.status()).toBe(301);
+  expect(gone.headers().location).toMatch(new RegExp(`/${handle}/?$`));
 });
 
 test('an example with several pages shows them, and a copy brings them (#6)', async ({

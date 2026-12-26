@@ -16,6 +16,7 @@ import { savePart } from '@/lib/saved-part';
 import { appUrl } from '@/lib/site';
 import { fromFirst } from '@/lib/site-action';
 import { database, fileBucket, siteAction } from '@/lib/sites';
+import { twitchKey } from '@/lib/twitch';
 import type { D1Database } from '@cloudflare/workers-types';
 
 export type SectionRead =
@@ -54,6 +55,7 @@ async function detailsOf(
       ...at,
       appUrl,
       token,
+      twitch: twitchKey(process.env),
       previous: liveData(type, props.data),
     });
     return typeof read === 'string'
@@ -73,8 +75,8 @@ async function detailsOf(
 /**
  * Reads what a section shows from its own site (blocks.ts READ_BLOCKS): a
  * GitHub profile (#1014), and a channel's videos, a blog's posts, a
- * podcast's episodes, a repository, a profile's repositories or a package
- * (#253). It's kept on the section, for the editor's button and for a
+ * podcast's episodes, a repository, a profile's repositories, a package or
+ * whether a Twitch channel is live (#253). It's kept on the section, for the editor's button and for a
  * pasted link. Only the app writes a section's details (blocks.ts
  * appOwnedSettings), so this is the one way the draft's change: as the
  * section's other saves, refused when it changed since `savedAt`. Anyone

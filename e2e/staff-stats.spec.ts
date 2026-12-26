@@ -50,6 +50,9 @@ test('staff see every page’s growth, and can sum a day again', async ({
   await expect(page.locator('[data-growth-through]')).toContainText(
     'Today is from Analytics Engine'
   );
+  await expect(page.locator('[data-missed-clicks]')).toHaveText(
+    'Every short link click in the range was counted.'
+  );
   const row = page.locator(`[data-growing="${handle}"]`);
   await expect(row).toContainText('900,000');
   await expect(row).toContainText('+800%');

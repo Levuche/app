@@ -90,6 +90,10 @@ refresh last read for each link card, and `draft_saves.via` 'refresh' (#5,
 [SITES.md](SITES.md#link-card-refresh)), and
 `0093_answers_keep_days.sql` for `sites.answers_keep_days`, how long a page
 keeps its form answers when its owner chose a time (#663, applies at once),
+`0094_selling_groundwork.sql` for `site_sellers` and for
+`sites.first_order_at`, `close_reason` and `seller_country_asked` (selling,
+below), `0100_order_origins.sql` for `order_origins`, where each order came
+from (below; 0095 to 0099 are left for work already open),
 `0048_discarded_by_agent.sql` for `discarded_drafts.agent_client`, the AI
 agent that made the discard for its creator, NULL for a person's (#1083,
 [AGENTS.md](AGENTS.md#discarding-draft-changes-1083)), and
@@ -161,8 +165,10 @@ addresses a page holds and its reports:
 | `agent_settings`         | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`               | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
 | `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080); insert-only                                      |
+| `site_sellers`           | Buildbase seller: the site it sells or sold on, from when and until when (0094); never deleted                                                                                                                                                                                                                                           |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
-| `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279): order, section, wording version; once per order; no buyer details                                                                                                                                                               |
+| `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279; `card-on-file`, a yes to the card being charged the rest of a deposit, #348): order, section, wording version; once per order; no buyer details                                                                                  |
+| `order_origins`          | order started on /buy: the page, section and version it came from, its Put on sale press, the page's language, the seller, and the policies and "Buying from a creator" shown, by version and text hash (0100); no buyer details; insert-only                                                                                            |
 | `tip_messages`           | order of a tip that came with a fan's message (#361): page, the message (1 to 300 characters), when; written after checkout starts; no email or name; goes with the page                                                                                                                                                                 |
 | `buyer_emails`           | email a creator wrote to buyers (#279): subject, message, seller's name, product or all, where it stands, when it may start                                                                                                                                                                                                              |
 | `buyer_email_recipients` | copy of one: the order whose buyer said yes and when, where it stands, tries, and a one-way hash of page and address once sent; its id is the stop link's code; no address or name                                                                                                                                                       |
@@ -198,7 +204,10 @@ handle, so the address is free. The `sites` row stays, emptied, with
 `purged_at` set, so the moderation log keeps its history. There's no
 scheduled job: a site's overview calls it after answering, a few sites at a
 time. The Buildbase workspace is deleted when one of its admins next opens
-the app (`listSites`), since only their session can.
+the app (`listSites`), since only their session can. A site with a product that
+was ever put on sale (a row in `sale_confirmations`), or with a first order
+(`first_order_at`), is never emptied, and
+its workspace is never deleted, because buyers keep what they paid for.
 
 Policies (#10, `src/lib/policies.ts`, `src/lib/policy-store.ts`) have
 versions of their own. A draft is edited freely; publishing it gives it
@@ -224,7 +233,7 @@ sites Worker reads one by name (`shortLinkFor`) and adds to its `clicks`
 
 Selling (#186, `src/lib/selling/`) keeps what a creator and a buyer
 agreed to, and nothing else. `consents`, `sale_confirmations`,
-`buyer_consents` and `selling_switches` are insert-only: triggers abort any
+`buyer_consents`, `order_origins` and `selling_switches` are insert-only: triggers abort any
 UPDATE or DELETE, and `siteStore(...).selling` has no method that changes
 or removes a row. Purging a deleted site keeps them (only its
 `version_sales` pins go with its versions). No row holds an IP address or a
@@ -247,6 +256,14 @@ off when its row is missing). Selling sections show in the editor with the
 first two; orders are taken only with all three. `sites.seller_ref` is the
 page's seller in Buildbase and `sites.selling_holder` its pinned holder
 (plan D3); pausing a page also pauses that seller when there is one.
+`setSeller` (`src/lib/selling/switches.ts`) writes `seller_ref`, who sells
+now, and `site_sellers`, who sold when, in one batch; Start selling calls it
+once Buildbase has a seller. `sites.first_order_at` is the day of the first
+order, paid or free: `noteFirstOrder` (`src/lib/selling/first-order.ts`)
+writes it once, on `order.paid` and on a free claim's answer, and it never
+moves. An order paid after the page was deleted brings the page back as
+offline, with `close_reason` `owner_deleted`. `seller_country_asked` has no
+writer yet.
 
 `tip_messages` (0056) is the one place selling keeps something a buyer
 wrote: the optional message a fan leaves with a tip on `/buy`, up to 300
@@ -305,6 +322,50 @@ claimed showcase; never on a showcase. NULL means the badge carries no
 `ref`.
 
 Form entries get their own table in a later migration.
+
+## Two groups of tables
+
+The tables that grow with orders (`SELLING_TABLES` in
+`src/lib/selling/db.ts`: `order_origins`, `buyer_consents`, `selling_events`,
+`tip_messages`, `service_orders`, `order_answers`, `service_mails` and the `buyer_email*`
+ones today) may get a database of their own when this one grows large. So
+that the move is small, the two groups are kept apart from now on:
+
+- All code reaches the selling tables through `sellingDb(env)`, and calls
+  what it answers `selling`. A function that needs both groups takes the
+  `env` (in the app, `databases()` in `src/lib/sites.ts`).
+- No statement names a selling table and any other table together, and no
+  `batch()` holds both. Read one, then the other, by the site's id.
+- A change over both writes the selling tables first and the others last,
+  and can run again.
+- `sites`, `consents`, `sale_confirmations`, `version_sales`,
+  `owner_programs`, `booking_feeds` and `buyer_access` aren't in the group:
+  they grow with sellers' own presses, and some are written in the same
+  batch as a publish.
+- A row an order leaves names its seller as well as its site, since a site
+  can have another seller one day. A later migration adds `seller_id` to the
+  six tables of `SELLER_ROWS`; the code works before and after it. The
+  stores add the column's part with `sellerPart`, which asks once whether it
+  is there and refuses a row without a seller; the seller comes from
+  `sellerOf` (`src/lib/selling/seller-rows.ts`; `sellerForRow` asks only
+  once the column is there): `sites.seller_ref`,
+  else the one Buildbase's checkout answered, which the site then keeps. The
+  sites Worker's 03:00 run fills rows written without one
+  (`sites/src/fill-seller-ids.ts`) for a site that only ever had one seller,
+  and logs the ids of the others as `unsure`. The same migration adds
+  `text_hash` to `buyer_consents`, the hash of the words ticked
+  (`src/lib/selling/consent-texts.ts`); a yes is kept without it until then.
+- `order_origins` is written by the buy page alone (`recordOrderOrigin`,
+  `src/lib/selling/order-origins.ts`), once Buildbase made the order. The
+  row can't be changed, so one that can't be whole isn't written: it's
+  logged and the sale goes on. Nothing reads it yet.
+
+In tests, `addSellerColumn` (`src/test/seller-column.ts`) puts that column
+there. `groupedD1` (`src/test/selling-groups.ts`) stands in for D1 and
+throws on a statement or a batch over both; the end-to-end tests run on it
+too. `src/lib/selling/selling-db.test.ts` reads every SQL text of the app,
+the sites Worker and the scripts for the same, and for a selling table asked
+past `sellingDb`.
 
 ## Reading and changing data
 
@@ -365,6 +426,44 @@ migration:
 npx wrangler d1 migrations apply DB --local
 ```
 
+## Scripts on a database
+
+A script that copies, fills or counts rows runs only from the workflow
+**Run a data script** (`.github/workflows/data-script.yml`: Actions > Run a
+data script > Run workflow), so nobody needs a key on their own computer and
+every run is written down. Choose the script and the database. Dev runs from
+the `dev` branch, production from `main` only, and the owner presses that
+one. Two runs on one database wait for each other.
+
+- **It's a dry run unless the options say `--write`.** Run it once without,
+  read the report, then run it again with it.
+- **The log is public**, so it says only done or failed, which step, and the
+  name of the report. Counts, ids and lists are in the report, at
+  `scripts/<production|dev>/<time>-<script>.json` in the private bucket
+  that `BACKUP_BUCKET` names. Open it with
+  `npx wrangler r2 object get <bucket>/<name> --remote --pipe`.
+- **Options are words and dashes only**, and a script refuses one it
+  doesn't have.
+
+| Script       | What it does                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `row-counts` | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables |
+
+**A new script** goes on the list in its own pull request:
+
+1. `scripts/<name>.mjs` calls `dataScript('<name>', work)` from
+   `scripts/data-script.mjs`, which reads the database, the options and
+   `--write`, keeps the log quiet and saves the report that `work` returns.
+2. It writes only when `write` is true, and can run twice with the same end.
+   It keeps the ids it changed in its report, so a change can be undone.
+3. Its name goes in the workflow's list and in the table above. It tests
+   with no option, with `--write` and a second time, like
+   `src/test/data-script.test.ts`.
+
+A script that asks Buildbase uses `BUILDBASE_SCRIPTS_TOKEN`, a key that only
+reads. Until that is saved in the `development` and `production`
+environments, the workflow gives it the environment's `BUILDBASE_API_TOKEN`.
+
 ## Backups and restoring
 
 D1 keeps every change for 30 days on the Workers Paid plan, 7 on Free
@@ -392,18 +491,49 @@ levuche.com account (`npx wrangler login`):
 Every night at 21:30 UTC the **Database backup** workflow
 (`.github/workflows/backup.yml`, `scripts/backup-database.mjs`) exports
 production's and dev's database, checks the export (`backupProblems` in
-`src/lib/backup-check.ts`: the main tables are there, and no table lost
-more than half its rows since the night before) and puts it, gzipped, at
+`src/lib/backup-check.ts`) and puts it, gzipped, at
 `<production|dev>/<time>.sql.gz` in the private R2 bucket named by the
-`BACKUP_BUCKET` repository variable. `<production|dev>/latest.json` names
-the newest good copy and its row counts. A failed check fails the run and
-keeps the copy, but leaves `latest.json` on the last good one.
+`BACKUP_BUCKET` repository variable. The check asks that every table in
+`NEEDED_TABLES` is there, that `sites` has rows and that no table lost more
+than half its rows since the night before. `<production|dev>/latest.json`
+names the newest good copy and its row counts.
+
+A run that saved nothing or whose check failed is red, and so is one without
+a bucket. A copy whose check failed is kept, with what was wrong and the
+counts beside it in `<production|dev>/<time>.problems.json`, and
+`latest.json` stays on the last good one. The run also opens the issue
+**Database backup failed** (label `ops`), or adds a comment while it's open:
+GitHub mails a failed schedule only to whoever last changed its time, so
+watch this repository's issues.
+
+The log and the issues are public: they say saved, failed and which step,
+never a count, a size or what Wrangler said (`scripts/quiet-wrangler.mjs`).
+
+When a migration makes a table we can't lose, add it to `NEEDED_TABLES` once
+the migration ran on production: the job runs from dev for both databases.
+One that drops a table on purpose adds its name to `GONE_TABLES` in the same
+pull request.
 
 Owner setup, once: create a private R2 bucket (no public access, no
 custom domain), add a lifecycle rule that deletes objects after the
 number of days to keep, give the `CLOUDFLARE_API_TOKEN` secret D1 read
-and R2 write on that bucket, and set `BACKUP_BUCKET` to its name. Until
-then the workflow says so and backs up nothing.
+and R2 write on that bucket, and set `BACKUP_BUCKET` to its name.
+
+### Size
+
+On Sundays at 22:30 UTC, and on every run by hand, the same workflow reads
+the size of production's database (`scripts/database-size.mjs`) and compares
+it with two lines, `sizeLinePassed`. Past one, the issue **The database
+passed a size line** opens and names the line, not the size, and gets a
+comment each week until it's below:
+
+- **2 GB:** see which tables are the largest, and plan the move below.
+- **3 GB:** the tables that grow with orders move to a database of their
+  own. If `page_stats_daily` alone is over 2 GB, it moves first.
+
+Cloudflare's end for one D1 database is 10 GB.
+
+### Restoring a nightly copy
 
 To restore from a nightly copy, on dev first:
 

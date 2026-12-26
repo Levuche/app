@@ -770,7 +770,7 @@ test('a component link elsewhere, or to a section not offered, is a link', () =>
   assert.equal(componentChoice(elsewhere), null);
   assert.ok(!types(elsewhere).includes('creator-header'));
   // A block ui has but the editor doesn't offer yet.
-  const locked = componentLink('https://levuche.com', 'contribution-graph', {});
+  const locked = componentLink('https://levuche.com', 'review-summary', {});
   assert.equal(componentChoice(locked), null);
   assert.ok(types(locked).includes('link-list'));
 });

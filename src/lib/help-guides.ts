@@ -14,6 +14,7 @@ import editing from '../../docs/help/editing.md';
 import freeDownloads from '../../docs/help/free-downloads.md';
 import gettingStarted from '../../docs/help/getting-started.md';
 import guest from '../../docs/help/guest.md';
+import morePages from '../../docs/help/more-pages.md';
 import moving from '../../docs/help/moving.md';
 import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
@@ -42,6 +43,7 @@ const SOURCES = {
   moving,
   guest,
   sites,
+  'more-pages': morePages,
   team,
   editing,
   brand,

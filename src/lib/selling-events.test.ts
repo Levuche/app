@@ -19,7 +19,9 @@ import {
   sellingNotices,
 } from './selling-events.ts';
 import { starterBlocks } from './starter.ts';
+import { setSeller } from './selling/switches.ts';
 import { migratedD1 } from '../test/d1.ts';
+import { groupedD1 } from '../test/selling-groups.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-selling-events-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -30,7 +32,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  db = proxy.env.DB;
+  db = groupedD1(proxy.env.DB);
 });
 
 after(async () => {
@@ -75,7 +77,7 @@ const send = (d: { body: string; headers: Headers }, secret = SECRET) =>
     body: d.body,
     headers: d.headers,
     secret,
-    db,
+    env: { DB: db },
     catalog: async () => [],
   });
 
@@ -197,7 +199,7 @@ test('a bad or missing signature is 401 and nothing is kept', async () => {
     assert.equal((await send(one)).status, 401);
   assert.equal(await row(d.id), null);
   assert.deepEqual(
-    (await sellingNotices(db, 'ws-sell-sig', site.id)).disputes,
+    (await sellingNotices({ DB: db }, 'ws-sell-sig', site.id)).disputes,
     []
   );
 });
@@ -245,12 +247,46 @@ test('order.paid is kept for its page and counted once per order', async () => {
   await send(
     delivery('order.paid', { order: order('ws-sell-paid', 'o-paid-2') })
   );
-  assert.deepEqual(await sellingCounts(db, 'ws-sell-paid', site.id), {
+  assert.deepEqual(await sellingCounts({ DB: db }, 'ws-sell-paid', site.id), {
     paid: 2,
     refunded: 0,
   });
   // The event is in the selling log only, not the billing log.
   assert.equal(await billingRow(d.id), null);
+});
+
+test('order.paid notes the page’s first order, once', async () => {
+  const site = await newSite('ws-sell-first', 'sell-first');
+  const firstOf = async () =>
+    (
+      await db
+        .prepare('SELECT first_order_at AS at FROM sites WHERE id = ?1')
+        .bind(site.id)
+        .first<{ at: string | null }>()
+    )?.at;
+  const d = delivery('order.paid', { order: order('ws-sell-first', 'o-1') });
+  await send(d);
+  const first = await firstOf();
+  // The order's own time, as the log keeps it.
+  assert.equal(
+    new Date(String(first)).getTime(),
+    new Date(String((await row(d.id))?.event_at)).getTime()
+  );
+  await send(d);
+  await send(delivery('order.paid', { order: order('ws-sell-first', 'o-2') }));
+  assert.equal(await firstOf(), first);
+});
+
+test('a former seller’s events still find the site', async () => {
+  const site = await newSite('ws-sell-former', 'sell-former');
+  await setSeller(db, site.id, 'seller-former');
+  await setSeller(db, site.id, 'seller-now');
+  const d = delivery('seller.status_changed', {
+    sellerId: 'seller-former',
+    status: 'active',
+  });
+  assert.equal((await send(d)).body.outcome, 'recorded');
+  assert.equal((await row(d.id))?.site_id, site.id);
 });
 
 test('order.refunded keeps full or partial, and a full refund counts', async () => {
@@ -279,7 +315,7 @@ test('order.refunded keeps full or partial, and a full refund counts', async () 
   assert.equal((await send(full)).status, 200);
   assert.equal((await row(partial.id))?.state, 'partial');
   assert.equal((await row(full.id))?.state, 'full');
-  assert.deepEqual(await sellingCounts(db, 'ws-sell-refund', site.id), {
+  assert.deepEqual(await sellingCounts({ DB: db }, 'ws-sell-refund', site.id), {
     paid: 2,
     refunded: 1,
   });
@@ -292,7 +328,7 @@ test('order.disputed at open puts a notice on Home; its close clears it', async 
   });
   assert.equal((await send(open)).body.outcome, 'recorded');
   assert.equal((await row(open.id))?.state, 'open');
-  let notices = await sellingNotices(db, 'ws-sell-dispute', site.id);
+  let notices = await sellingNotices({ DB: db }, 'ws-sell-dispute', site.id);
   assert.deepEqual(
     notices.disputes.map((one) => one.orderId),
     ['o-d1']
@@ -304,7 +340,8 @@ test('order.disputed at open puts a notice on Home; its close clears it', async 
     })
   );
   assert.equal(
-    (await sellingNotices(db, 'ws-sell-dispute', site.id)).disputes.length,
+    (await sellingNotices({ DB: db }, 'ws-sell-dispute', site.id)).disputes
+      .length,
     2
   );
   // The first closes, won; the second, lost: both notices go.
@@ -321,7 +358,7 @@ test('order.disputed at open puts a notice on Home; its close clears it', async 
   await send(lost);
   assert.equal((await row(won.id))?.state, 'won');
   assert.equal((await row(lost.id))?.state, 'lost');
-  notices = await sellingNotices(db, 'ws-sell-dispute', site.id);
+  notices = await sellingNotices({ DB: db }, 'ws-sell-dispute', site.id);
   assert.deepEqual(notices.disputes, []);
   // Another workspace never sees this page's notices.
   await send(
@@ -330,11 +367,12 @@ test('order.disputed at open puts a notice on Home; its close clears it', async 
     })
   );
   assert.equal(
-    (await sellingNotices(db, 'ws-sell-dispute', site.id)).disputes.length,
+    (await sellingNotices({ DB: db }, 'ws-sell-dispute', site.id)).disputes
+      .length,
     1
   );
   assert.deepEqual(
-    (await sellingNotices(db, 'ws-someone-else', site.id)).disputes,
+    (await sellingNotices({ DB: db }, 'ws-someone-else', site.id)).disputes,
     []
   );
 });
@@ -357,7 +395,7 @@ test('a dispute whose close arrives before its open stays closed', async () => {
     )
   );
   assert.deepEqual(
-    (await sellingNotices(db, 'ws-sell-order', site.id)).disputes,
+    (await sellingNotices({ DB: db }, 'ws-sell-order', site.id)).disputes,
     []
   );
 });
@@ -371,11 +409,11 @@ test('order.fulfilled is kept and changes no notice or count', async () => {
   assert.equal((await send(d)).body.outcome, 'recorded');
   assert.equal((await row(d.id))?.event, 'order.fulfilled');
   assert.equal((await row(d.id))?.state, null);
-  assert.deepEqual(await sellingNotices(db, 'ws-sell-sent', site.id), {
+  assert.deepEqual(await sellingNotices({ DB: db }, 'ws-sell-sent', site.id), {
     disputes: [],
     payoutFailed: null,
   });
-  assert.deepEqual(await sellingCounts(db, 'ws-sell-sent', site.id), {
+  assert.deepEqual(await sellingCounts({ DB: db }, 'ws-sell-sent', site.id), {
     paid: 0,
     refunded: 0,
   });
@@ -397,7 +435,7 @@ test('payout.failed puts a notice on Home until a later payout is paid', async (
       String(value).includes('made-up message')
     )
   );
-  const notices = await sellingNotices(db, 'ws-sell-payout', site.id);
+  const notices = await sellingNotices({ DB: db }, 'ws-sell-payout', site.id);
   assert.ok(notices.payoutFailed);
   assert.equal(notices.payoutFailed.at, kept?.event_at);
   // An older paid payout doesn't clear it.
@@ -406,7 +444,9 @@ test('payout.failed puts a notice on Home until a later payout is paid', async (
       timestamp: t - 3600,
     })
   );
-  assert.ok((await sellingNotices(db, 'ws-sell-payout', site.id)).payoutFailed);
+  assert.ok(
+    (await sellingNotices({ DB: db }, 'ws-sell-payout', site.id)).payoutFailed
+  );
   // A later one does.
   const paid = delivery('payout.paid', payout('ws-sell-payout', 'po_2'), {
     timestamp: t,
@@ -414,7 +454,7 @@ test('payout.failed puts a notice on Home until a later payout is paid', async (
   await send(paid);
   assert.equal((await row(paid.id))?.state, 'paid');
   assert.equal(
-    (await sellingNotices(db, 'ws-sell-payout', site.id)).payoutFailed,
+    (await sellingNotices({ DB: db }, 'ws-sell-payout', site.id)).payoutFailed,
     null
   );
 });
@@ -551,7 +591,8 @@ test('a replayed event changes nothing', async () => {
     1
   );
   assert.equal(
-    (await sellingNotices(db, 'ws-sell-replay', site.id)).disputes.length,
+    (await sellingNotices({ DB: db }, 'ws-sell-replay', site.id)).disputes
+      .length,
     1
   );
 });

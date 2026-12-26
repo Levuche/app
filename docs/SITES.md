@@ -44,8 +44,9 @@ has no page cap of its own.
 
 A handle is 3 to 30 lowercase letters and numbers with single hyphens
 between them. Levuche's own words, words a visitor could take for an
-official page, and well-known brands are kept back (`RESERVED_HANDLES` in
-`src/lib/handle.ts`); the team can keep more back as `reserved` rows in the
+official page, the names of its buying and selling pages, and well-known
+brands are kept back (`RESERVED_HANDLES` in `src/lib/handle.ts`); whoever
+has one already keeps it. The team can keep more back as `reserved` rows in the
 `handles` table. A handle is unique across every site, and stays held for a
 while after its site is deleted (a `held` row), so old links never land on
 someone else.
@@ -94,6 +95,19 @@ to now by a refund's `addon.revoked`).
    here". The host's row is read once per visit. While the database is out
    of reach, the domain's last copy in that data centre answers, as at a
    handle address.
+4. **A buyer's pages stand on levuche.page.** The order page, sign-in and
+   "Your purchases" (`/order…`, `/access…`, `/account…`) are at the page's
+   handle address, in the page's look, also when it has its own domain:
+   checkouts and free claims come back there, emails link there, and "Your
+   purchases" in the footer leads there. The same paths at the domain,
+   ready, lapsed or not yet ready, answer 302 with the same path and query
+   (`no-store`), so older links open. A press there does nothing: it gets a
+   403 page with **Open it**, since a browser stops a form that ends at
+   another address. `buyersBase` and `isBuyersPath`
+   (`sites/src/locate.ts`) say which address and which paths; any new path
+   for buyers goes there too. A creator's own page or policy at `access` or
+   `account` wins and stays with their other pages. The way back, the
+   footer's policies and a fan's link name the domain.
 
 Dev and production share the one levuche.page zone, its custom hostnames
 and its one `*/*` route, which belongs to the production Worker. So
@@ -558,6 +572,51 @@ and a tick posted anyway is ignored.
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
 
+### Where an order came from
+
+Once Buildbase made the order, the buy page keeps one row about it in
+`order_origins`: the site, page, section and published version, the Put on
+sale press, the page's language, who sells there, and the texts the buyer
+was shown, as version and hash: the page's written policies and
+levuche.com's "Buying from a creator" (`BUYING_TERMS_VERSIONS` in
+`src/lib/selling/decisions.ts`; add each new version there before it's
+published). Every kind has one: a download, a parcel, a call, a deposit, a
+tip, and a free claim answered by email. A press sent twice makes one row,
+and a row that can't be kept never stops the sale. It holds nothing about
+the buyer.
+
+With `ORDER_METADATA` set to `on` (a plain variable, the sites Worker only)
+the checkout carries the same facts as the order's `metadata`, with the
+version of the news box's words when it was ticked. **Leave it unset until
+that environment's Buildbase takes `metadata` on a guest checkout:** one
+that doesn't refuses the checkout, and nobody could buy.
+
+### What buyers are told about their card and their answers (#348)
+
+Every buy page that takes money says who is paid, that Stripe keeps the
+card details, that the card is used only for this order, and that neither
+the seller nor Levuche sees its full number (`checkout.card`).
+
+**A deposit** saves the card and charges it again, so the buyer agrees
+first: card rules, as Stripe explains them, want their yes before the card
+is kept, with when it's charged and how much. A service with a deposit
+shows a box that starts empty (`service.buy.card`): "I agree that my card is
+kept and charged the last $20, once, when [seller] says my order is ready."
+With several packages it says "the rest of the price", and each package says
+its own amounts. A press without it for a package with a deposit draws the
+form again and starts no checkout. The yes is a `card-on-file` row in
+`buyer_consents` with the version of the words (`CARD_WORDING_VERSION`),
+kept before the buyer goes on to pay. When it can't be kept, they meet the
+busy page instead, as when their answers can't be. The email that says a
+request arrived tells them about the later charge again.
+
+The box is ui's required one, which posts `euConsent`. A box for buyers in
+the EU would need a name of its own in ui first.
+
+**Answers.** A service with questions says that Levuche keeps the answers
+for the seller, for how long (`ANSWERS_KEPT_DAYS`), and what not to put in
+them. The creator reads the same list where they write the questions.
+
 ### The buy form, kept for the way back
 
 A buyer who leaves the payment page with its Back link, or meets the busy
@@ -574,8 +633,8 @@ product's options, quantity and country.
   checkout's `cancelUrl` and the busy page's Try again. A plain visit draws
   an empty form, as on a shared computer. The address never holds what the
   buyer typed.
-- **Never in it:** a price, the order, or the tick for the seller's emails,
-  which the buyer gives again.
+- **Never in it:** a price, the order, or a tick (the seller's emails, the
+  card kept for a deposit), which the buyer gives again.
 - A form too long for four cookies isn't kept, and `cancelUrl` is then the
   plain address. A call comes back to its free times, and a free claim has
   no payment page.
@@ -601,7 +660,7 @@ affiliate program, their link and what they earned. The server part is
   works once. Opening it only shows Continue, so a mail scanner doesn't use
   it up; the press does.
 - **The cookie** is sealed the same way and lasts 30 days on that one page:
-  `__Host-levuche_buyer` on a subdomain or an own domain, and kept to
+  `__Host-levuche_buyer` on a page's levuche.page address, and kept to
   `/<handle>` on the dev host. It isn't a Buildbase or Levuche session, and
   a creator's session is never read. Signing out ends it, copies included.
 - **What's kept.** `buyer_access` (0091) has only keyed hashes: links used,
@@ -718,6 +777,9 @@ The Worker needs, per deploy:
   ([below](#emails-from-the-seller-279)) and sends what creators write to
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
   is the most copies sent in a UTC day over every page; 0 pauses sending.
+- Optional `ORDER_METADATA`: `on` sends where an order came from along with
+  its checkout ([below](#where-an-order-came-from)), only once Buildbase
+  there takes it.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.
@@ -891,7 +953,8 @@ tool.
 
 ## The order page
 
-After paying, Buildbase sends the buyer to `<page>/order` with the order and
+After paying, Buildbase sends the buyer to `/order` on the page's
+levuche.page address (see "Own domains") with the order and
 a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
 The page reads the order fresh from Buildbase each time: what was bought,
@@ -1232,7 +1295,9 @@ editors (viewers see it with nothing to change). The rules are in
   #682); the sharing card's title stays the name.
   Up to 70 and 200 characters, one line each. They're part of the home
   page's draft (`pages.share_title`, `pages.share_description`), so they
-  go live with the next publish.
+  go live with the next publish. Every other page has its own, in its page
+  settings in the editor; left empty, its title is "Page | Site name" and it
+  has no description.
 - **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
   sites Worker from the home page's profile (photo or initials, name,
   tagline), the site's address and the theme's colours
@@ -1613,8 +1678,15 @@ editor (`edit/page-strip.tsx`), up to 10 with Home (`MAX_PAGES` in
 `src/lib/site-pages.ts`): add one of a few kinds, name it, give it an
 address, show or hide it in the menu, move, copy and remove it. A new page
 starts hidden: its address opens it, no menu lists it and search engines are
-told to leave it out. Home stays first, shown and at the site's own address.
-All of it is the draft's until Publish, which sends every page out together
+told to leave it out. Home stays first, shown and at the site's own address. Any page can be made
+Home (`makeHome` in `page-store.ts`): the two swap in one batch, the old Home
+gets back the address it was live at or a free one, and it's one line on the
+Publish screen (`home` in `draft-changes.ts`), so a discard puts both back.
+The site's name still comes from the first page with a profile when Home has
+none (`siteName` in `sharing.ts`).
+A page can be inside one other (`shop/cakes`, `pagePathError` in
+`site-pages.ts`): only its address says so, the menu lists both, and the inner
+ones follow when the outer one's address changes. All of it is the draft's until Publish, which sends every page out together
 from the publish screen; a removed page can be put back until then. Adding
 and copying need `SITE_PAGES`
 ([DEPLOY.md](DEPLOY.md#several-pages-on-one-site)). On the left, the page's blocks ("sections" on screen) in reading
@@ -1849,12 +1921,14 @@ pictures and uploads still on their way.
 
 ## Live sections
 
-Latest videos, Latest posts, Podcast episodes, Repository, Repositories and
-Package stats (#253) show what another site publishes. The app reads it on
-the server, never a visitor's browser: `src/lib/live-read.ts`, from a
-YouTube channel's feed, a blog's or a podcast's, GitHub's public API and
-npm's. Only YouTube, as Twitch lists a channel's videos only to an app with
-a key. Pictures are copied into the site's own (`keepPicture`).
+Latest videos, Latest posts, Podcast episodes, Repository, Repositories,
+Package stats, Contributions and Live status (#253) show what another site
+publishes. The app reads it on the server, never a visitor's browser:
+`src/lib/live-read.ts`, from a YouTube channel's feed, a blog's or a
+podcast's, GitHub's public API, npm's and Twitch's. Videos come only from
+YouTube, and live or offline only from Twitch: YouTube tells it only to an
+app with a Google key, under terms the Privacy policy would have to name.
+Pictures are copied into the site's own (`keepPicture`).
 
 - **In the draft.** The section's button and a pasted link read it through
   `POST /api/sites/<id>/read-section` (`src/lib/section-read.ts`) and keep
@@ -1868,6 +1942,13 @@ a key. Pictures are copied into the site's own (`keepPicture`).
   `withLiveReads` shows whichever is newer, the version's own read or that
   one. The newest `changed_at` is in the page's cache key and ETag, so a
   page is drawn again only when what it shows changed.
+- **Live status** (`src/lib/twitch.ts`) is asked on every run, up to 200
+  channels in two questions (`STATUS_LIMIT`), apart from the 25 others, so a
+  page follows its channel within about 15 minutes. "Live" is believed for
+  45 minutes (`LIVE_FOR_MS`) and dropped after two checks that got nothing,
+  so no page says it hours after a stream ended. The viewers aren't kept: a
+  number from minutes ago would mislead. The page links to the channel and
+  plays nothing itself, so Twitch sets no cookies.
 - **A run.** Notes the live sections of pages published in the last day,
   then reads the 25 longest due (`RUN_LIMIT`), four at a time. A read that
   gets nothing leaves the page as it was and doubles its wait, to two days
@@ -1879,7 +1960,11 @@ a key. Pictures are copied into the site's own (`keepPicture`).
   changed starts again. Pictures no page shows any more go with
   `sweepFiles`, which counts `live_reads` as in use.
 - **Settings.** The secret `GITHUB_TOKEN` on the sites Worker too
-  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried.
+  ([DEPLOY.md](DEPLOY.md)). Without it GitHub's sections are still tried,
+  but for Contributions, which GitHub answers only with a key (GraphQL): a
+  live page then keeps what it was published with. Twitch's
+  `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` on both Workers: without
+  them on the app, Live status isn't offered (`src/lib/section-keys.ts`).
 - **Log.** `Live sections`, only when there was something to do, with how
   many were noted, updated, the same, missed, limited, gone or failed.
 
