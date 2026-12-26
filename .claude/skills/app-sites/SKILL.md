@@ -278,6 +278,11 @@ position (`sites/src/broken-picture.test.ts`).
   (`withoutMarks`, B2), so the description, the picture and the page's
   structured data never show asterisks; it mirrors ui's `plainWords`,
   since sharing.ts can't import @levuche/ui.
+- `searchConsoleCode` (#1620) comes from `findSite` too: Google Search
+  Console's code, drawn as `<meta name="google-site-verification">` on Home
+  alone. Its cache key carries `&g=<code>` and the ETag `-g<code>`, so it is
+  live at once. An HTML tag proves a URL-prefix property, one address; the
+  Domain kind needs DNS, which only an own domain has.
 - IndexNow (#1620, `search-engines.ts`): the 15-minute cron finds sites whose
   address, version or visibility isn't in `sites.search_told` and tells
   `api.indexnow.org`, one request a host, 20 sites a run. No hook in publish

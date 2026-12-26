@@ -163,10 +163,24 @@ test('a creator emails buyers who said yes, and one stops them', async ({
     'Stop emails from Test seller?'
   );
   await expectNoA11yViolations(page, 'main');
+  // Nor is a post that isn't the mailbox's own button (RFC 8058).
+  const oneClick = `${link?.[0]}/now`;
+  expect((await request.post(oneClick, { form: { a: 'b' } })).status()).toBe(
+    400
+  );
+  await page.goto(oneClick);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Stop emails from Test seller?'
+  );
   await page.getByRole('button', { name: 'Stop these emails' }).click();
   await expect(page.locator('[data-emails-stopped]')).toHaveText(
     'You won’t get news from Test seller any more.'
   );
+  // The mailbox's button works too, with no account, and twice is fine.
+  const pressed = await request.post(oneClick, {
+    form: { 'List-Unsubscribe': 'One-Click' },
+  });
+  expect(pressed.status()).toBe(200);
 
   // Back on the screen, there's nobody left to write to.
   await signInAs(page, creator);

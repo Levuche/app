@@ -447,6 +447,8 @@ test('a page with a new address is found from its old ones', async () => {
   await publish();
   assert.equal(await goesTo('shop'), 'store');
   assert.equal(await goesTo('nothing'), null);
+  // A link to either still opens it; one to a page that's gone doesn't.
+  assert.deepEqual((await pages.linkable(siteId)).sort(), ['shop', 'store']);
   // An address another page takes is that page's from then on.
   const other = await pages.add(
     siteId,
@@ -458,6 +460,7 @@ test('a page with a new address is found from its old ones', async () => {
   assert.equal(await goesTo('shop'), 'shop');
   // A page taken off the site leads nowhere.
   await pages.setRemoved(shop, true);
+  assert.deepEqual(await pages.linkable(siteId), ['shop']);
   await publish();
   assert.equal(await goesTo('store'), null);
 });

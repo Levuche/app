@@ -86,6 +86,7 @@ test('a guest gives an email before anything that spends, reaches people or goes
     'receipts',
     'removeMember',
     'sell',
+    'verifySearch',
   ]);
   assert.equal(emailFirst({ guest: true }, 'sell'), GUEST_WORDS.selling);
   // Someone with an email is never asked for one, whatever the action.

@@ -17,7 +17,7 @@ import {
   stopEmails,
   stopLinkSite,
 } from './buyer-email-store.ts';
-import { RUN_MAX, UNDO_MS } from './buyer-emails.ts';
+import { oneClickStop, RUN_MAX, UNDO_MS } from './buyer-emails.ts';
 import { recordBuyerConsent } from './records.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-buyer-emails-'));
@@ -100,6 +100,7 @@ type Sent = {
   text: string;
   fromName?: string;
   replyTo?: string;
+  unsubscribeUrl?: string;
 };
 
 /** A Buildbase with order n bought by buyer<n>@example.com. */
@@ -151,6 +152,7 @@ function buildbase({
         text: body.text,
         fromName: body.fromName,
         replyTo: body.replyTo,
+        unsubscribeUrl: body.unsubscribeUrl,
       });
     return answer;
   }) as unknown as typeof fetch;
@@ -292,6 +294,51 @@ test('a refunded order, or one of another page, gets nothing', async () => {
     assert.equal(sent.length, 0);
     assert.equal((await listed()).status, 'sent');
   }
+});
+
+test('the mailbox’s own unsubscribe button gets an address, once Buildbase takes one', async () => {
+  await queue(1);
+  const { sent, fetchFn } = buildbase();
+  await run(fetchFn, { oneClick: true });
+  const at = sent[0].unsubscribeUrl ?? '';
+  const code = /stop-emails\/([a-f0-9]{32})/.exec(sent[0].text)?.[1] ?? '';
+  assert.match(at, new RegExp(`^https?://[^/]+/stop-emails/${code}/now$`));
+
+  const press = (body: BodyInit | null, type?: string) =>
+    oneClickStop(
+      new Request('https://app.example/x', {
+        method: 'POST',
+        body,
+        ...(type ? { headers: { 'content-type': type } } : {}),
+      }),
+      () => stopEmails(db, code, SENDS)
+    );
+  const FORM = 'application/x-www-form-urlencoded';
+  // A post that isn't a mailbox's stops nothing.
+  for (const [body, type] of [
+    [null, undefined],
+    ['a=b', FORM],
+    ['{}', 'application/json'],
+  ] as const)
+    assert.equal((await press(body, type)).status, 400);
+  assert.equal((await stopLinkSite(db, code))?.stopped, 0);
+  // Either way a mailbox sends it (RFC 8058), and twice is fine.
+  const parts = new FormData();
+  parts.set('List-Unsubscribe', 'One-Click');
+  assert.equal((await press('List-Unsubscribe=One-Click', FORM)).status, 200);
+  assert.equal((await press(parts)).status, 200);
+  assert.equal((await stopLinkSite(db, code))?.stopped, 1);
+  const unknown = await oneClickStop(
+    new Request('https://app.example/x', { method: 'POST', body: parts }),
+    () => stopEmails(db, 'f'.repeat(32))
+  );
+  assert.equal(unknown.status, 404);
+
+  await db.prepare('DELETE FROM buyer_email_stops').run();
+  await db.prepare('DELETE FROM buyer_emails').run();
+  await queue(1);
+  await run(fetchFn);
+  assert.equal(sent[1].unsubscribeUrl, undefined);
 });
 
 test('a buyer’s stop link ends that page’s emails to them, at once', async () => {

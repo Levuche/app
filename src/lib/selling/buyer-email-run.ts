@@ -22,6 +22,7 @@ import {
 import {
   buyerEmailMessage,
   emailKeyOf,
+  oneClickPath,
   RETRY_WITHIN_MS,
   RUN_MAX,
   TOO_OLD_MS,
@@ -39,6 +40,8 @@ export interface BuyerEmailRun {
   appUrl: string;
   /** Copies in a UTC day over every page (appPerDay). */
   perDay: number;
+  /** Buildbase here takes an unsubscribe address (mailFromSellerOn). */
+  oneClick?: boolean;
   now?: Date;
   fetchFn?: typeof fetch;
 }
@@ -160,6 +163,7 @@ async function run(
     config,
     appUrl,
     perDay,
+    oneClick = false,
     now = new Date(),
     fetchFn = fetch,
   }: BuyerEmailRun,
@@ -287,7 +291,15 @@ async function run(
     return outcomeOf(
       await askToSend(
         mail,
-        { to: buyer.email, ...message },
+        {
+          to: buyer.email,
+          ...message,
+          ...(oneClick
+            ? {
+                unsubscribeUrl: `${appUrl.replace(/\/+$/, '')}${oneClickPath(copy.id)}`,
+              }
+            : {}),
+        },
         `buyer-email-${copy.id}`,
         fetchFn
       )

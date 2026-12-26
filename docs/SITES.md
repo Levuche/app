@@ -406,6 +406,16 @@ Page views and clicks also go to Analytics Engine
   a name to link to, the creator's own or one made from its id
   (`src/lib/section-anchor.ts`), and "Link and QR code" above the editor
   gives a page's or a section's.
+- **Links between a site's pages (#22).** A link a visitor follows can be
+  picked from the site's own pages, under its box in the editor and in the
+  footer's settings (`src/components/settings/own-pages.tsx`). It's kept as
+  the page's path (`/shop`, `/` for Home), so it survives a new handle or a
+  domain. Where a site sits under a path (the dev host, a preview link, the
+  app's frames) `withOwnBase` (`src/lib/own-links.ts`) puts that path in
+  front. Publish lists every link to a page the draft hasn't got
+  (`brokenPageLinks`), typed as a path or as the site's whole address: not a
+  policy, an old address that sends visitors on, or one Levuche keeps. It
+  warns and never stops a publish.
 - **Addresses.** `<handle>.levuche.page` in production. The dev Worker
   answers on one address, `sites-dev.levuche.com/<handle>`, and is never
   indexed. `levuche.page` itself shows a short intro to Levuche (what it
@@ -802,6 +812,9 @@ The Worker needs, per deploy:
 - Optional `ORDER_METADATA`: `on` sends where an order came from along with
   its checkout ([below](#where-an-order-came-from)), only once Buildbase
   there takes it.
+- Optional `MAIL_FROM_SELLER`: `on` shows the seller on an order's emails and
+  on their news, with replies to them ([SELLING.md](SELLING.md#emails-to-buyers-279)),
+  only once Buildbase there takes it.
 - The `BUY_LIMITER`, `CLAIM_LIMITER` and `DOWNLOAD_LIMITER` rate limit
   bindings (in `sites/wrangler.jsonc`). `_health` says yes or no for
   `claimLimiter` too.
@@ -1388,6 +1401,13 @@ editors (viewers see it with nothing to change). The rules are in
   word (`shareText`).
 - **Icons** carry no `noindex`: Google shows a site's icon only when it may
   read it.
+- **Google Search Console** (#1620). A creator on any address can prove the
+  page is theirs with Google's HTML tag, and see there what people search to
+  find it: Settings > More > Your searches on Google, for the owner and
+  admins. Only the code in the tag is kept (`sites.search_console_code`,
+  `src/lib/search-console.ts`), and Home's head carries it in a tag of our
+  own, on levuche.page and on an own domain alike. It applies at once, with
+  no publish. A showcase can't have one, and it goes when a page is purged.
 - **Who the page is about** (#321), for search engines and AI answers.
   Each live page that may be listed carries JSON-LD in its head
   (`sites/src/structured-data.ts`). Home, and a page with its own profile

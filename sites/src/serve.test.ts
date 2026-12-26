@@ -81,12 +81,13 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     program,
     preview,
     madeWith,
+    searchConsoleCode,
   }) {
     renderer.drawn += 1;
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${searchConsoleCode ? ` google=${searchConsoleCode}` : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
   buy({ site, view, madeWith }) {
     renderer.drawn += 1;
@@ -1061,6 +1062,35 @@ test('a site’s own sharing picture, bar colour and icon (C17)', async () => {
   ).text();
   assert.match(plain, /share-[0-9a-f]{16}\.png bar=none icon=none/);
   assert.equal((await get(newIcon, {}, cache)).status, 404);
+});
+
+test('Google’s code is on Home alone, at once, and gone when it’s taken off', async () => {
+  const workspaceId = 'ws-google';
+  const store = siteStore(env.DB, { workspaceId });
+  const site = await store.create('google-me', starterBlocks('google-me'));
+  assert.ok(site);
+  await pageStore(env.DB, { workspaceId }).add(
+    site.id,
+    { title: 'Shop', path: 'shop' },
+    [{ type: 'section-heading', props: { title: 'Shop' } }]
+  );
+  assert.equal(await store.publish(site.id, 'user-1', null), 1);
+  const cache = memoryCache();
+  const at = (path = '') =>
+    get(`https://google-me.levuche.page/${path}`, {}, cache);
+  const before = await at();
+  assert.doesNotMatch(await before.text(), /google=/);
+
+  // No publish: the kept copy and the browser's own are both left behind.
+  const code = 'made-up_code-0123456789';
+  assert.ok(await store.setSearchConsoleCode(site.id, code));
+  const after = await at();
+  assert.match(await after.text(), new RegExp(` google=${code}$`));
+  assert.notEqual(after.headers.get('ETag'), before.headers.get('ETag'));
+  assert.doesNotMatch(await (await at('shop')).text(), /google=/);
+
+  assert.ok(await store.setSearchConsoleCode(site.id, null));
+  assert.doesNotMatch(await (await at()).text(), /google=/);
 });
 
 test('a site hidden from search says noindex at once, with no sitemap', async () => {

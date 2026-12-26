@@ -135,6 +135,7 @@ export async function purgeDeletedSites(
         .prepare(
           `UPDATE sites SET purged_at = ?2, live_version = NULL,
            theme = '{}', legal = '{}', preview_token = NULL,
+           search_console_code = NULL,
            updated_at = ?2 WHERE id = ?1`
         )
         .bind(id, now.toISOString()),
