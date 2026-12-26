@@ -120,6 +120,11 @@ export interface OrderView {
   refunded: { amount: number; currency: string };
   /** The seller's name, as Buildbase has it. */
   seller: string;
+  /**
+   * Their legal or business name on the day it was sold (#1554), when it was
+   * kept and is another name; null for an order from before.
+   */
+  legalName: string | null;
   /** The workspace that sells it, which names its page; null if not one. */
   workspaceId: string | null;
   /** The buyer's email, for the receipt line; null when not given. */
@@ -300,6 +305,24 @@ function readShipped(
 }
 
 /**
+ * Who sold it by law, as Buildbase kept it when it was paid
+ * (`sellerAtSale`); null when none was kept, or it says the shown name
+ * again. The address kept with it is left there: anyone with the receipt's
+ * link can open this page, and it may be someone's home.
+ */
+const legalNameOf = (order: Record<string, unknown>, shown: string) =>
+  otherName(shown, text(record(order.sellerAtSale).legalName, 200));
+
+/**
+ * The legal name when it's another than the name buyers see, for "Sold by
+ * {shown} ({legal})"; null when it says the same again, or there is none.
+ */
+export function otherName(shown: string, legalName: string): string | null {
+  const plain = (one: string) => one.replace(/\s+/g, ' ').trim().toLowerCase();
+  return legalName && plain(legalName) !== plain(shown) ? legalName : null;
+}
+
+/**
  * Buildbase's guest order (storefront.orders.get: `{ order, holdings,
  * subscription }`, the order as its buyer reads it) as the order page
  * shows it; null when it isn't an order at all. Only what a grant
@@ -376,6 +399,7 @@ export function readOrderView(body: unknown): OrderView | null {
     parts: orderPartsOf(order),
     refunded: { amount: count(order.refunded), currency },
     seller: text(seller.displayName, 200),
+    legalName: legalNameOf(order, text(seller.displayName, 200)),
     workspaceId:
       subject.type === 'workspace' && typeof subject.id === 'string'
         ? subject.id

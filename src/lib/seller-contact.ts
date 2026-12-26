@@ -8,6 +8,11 @@
  * admins (`sell`). A page that sells can't publish without the email
  * (the seller-contact-missing gate).
  *
+ * Who sells, by law, is kept there too: the legal or business name, and
+ * whether that's a person or a business. It's asked before payments are set
+ * up, so it may be there before an email is, and it goes to Buildbase, which
+ * keeps it on each order sold. The buy page never shows it.
+ *
  * Plain data and functions with no imports but a type, so the app, the
  * sites Worker and node's tests share them.
  */
@@ -21,6 +26,28 @@ export interface SellerContact {
   address?: string;
 }
 
+/** Who sells a page's products, by law. */
+export interface WhoSells {
+  legalName: string;
+  /** Sells as a business; false for a person. */
+  business: boolean;
+  /** The address buyers see; none when not given. */
+  address?: string;
+}
+
+/** Everything saved about the seller, for the forms that change it. */
+export interface SellerDetails {
+  /** '' until it's given. */
+  legalName: string;
+  /** Null until they said which. */
+  business: boolean | null;
+  email: string;
+  address: string;
+}
+
+/** The shortest and longest legal name kept, as Buildbase takes them. */
+export const MIN_LEGAL_NAME = 2;
+export const MAX_LEGAL_NAME = 200;
 /** The longest email kept (as an email address may be). */
 export const MAX_CONTACT_EMAIL = 254;
 /** The longest address kept, and its most lines. */
@@ -62,17 +89,41 @@ const isOnlyEmail = (address: string): boolean =>
  * published version's legal), or null when there's no email that passes.
  */
 export function readSellerContact(legal: unknown): SellerContact | null {
-  if (!isRecord(legal) || !isRecord(legal.contact)) return null;
-  const email =
-    typeof legal.contact.email === 'string' ? legal.contact.email.trim() : '';
-  if (!isContactEmail(email)) return null;
-  const address = cleanAddress(legal.contact.address);
-  const fits =
-    address &&
-    !isOnlyEmail(address) &&
-    address.length <= MAX_CONTACT_ADDRESS &&
-    address.split('\n').length <= MAX_CONTACT_ADDRESS_LINES;
-  return fits ? { email, address } : { email };
+  const { email, address } = readSellerDetails(legal);
+  if (!email) return null;
+  return address ? { email, address } : { email };
+}
+
+/** All that's saved about the seller, each part only when it passes. */
+export function readSellerDetails(legal: unknown): SellerDetails {
+  const contact =
+    isRecord(legal) && isRecord(legal.contact) ? legal.contact : {};
+  const email = typeof contact.email === 'string' ? contact.email.trim() : '';
+  const address = cleanAddress(contact.address);
+  const legalName = cleanName(contact.legalName);
+  return {
+    legalName: nameFits(legalName) ? legalName : '',
+    business: typeof contact.business === 'boolean' ? contact.business : null,
+    email: isContactEmail(email) ? email : '',
+    address: addressProblem(address) ? '' : address,
+  };
+}
+
+const cleanName = (value: unknown): string =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+
+const nameFits = (name: string) =>
+  name.length >= MIN_LEGAL_NAME && name.length <= MAX_LEGAL_NAME;
+
+/** What to fix in a cleaned address, or null; an empty one is fine. */
+function addressProblem(address: string): string | null {
+  if (isOnlyEmail(address))
+    return 'Use a postal or business address here, or leave it empty. Your email goes above.';
+  if (address.length > MAX_CONTACT_ADDRESS)
+    return `Use up to ${MAX_CONTACT_ADDRESS} characters.`;
+  if (address.split('\n').length > MAX_CONTACT_ADDRESS_LINES)
+    return `Use up to ${MAX_CONTACT_ADDRESS_LINES} lines.`;
+  return null;
 }
 
 /**
@@ -96,27 +147,67 @@ export function checkSellerContact(typed: {
   if (!email) errors.email = 'Add the email buyers can write to.';
   else if (!isContactEmail(email))
     errors.email = 'Use a full email address, such as you@example.com.';
-  if (isOnlyEmail(address))
-    errors.address =
-      'Use a postal or business address here, or leave it empty. Your email goes above.';
-  else if (address.length > MAX_CONTACT_ADDRESS)
-    errors.address = `Use up to ${MAX_CONTACT_ADDRESS} characters.`;
-  else if (address.split('\n').length > MAX_CONTACT_ADDRESS_LINES)
-    errors.address = `Use up to ${MAX_CONTACT_ADDRESS_LINES} lines.`;
+  const problem = addressProblem(address);
+  if (problem) errors.address = problem;
   if (errors.email || errors.address) return { errors };
   return { contact: address ? { email, address } : { email } };
 }
 
 /**
- * The site's policy links with `contact` in place of the old one.
- * Everything else is kept as saved.
+ * Checks who sells as typed: the legal or business name and which of the
+ * two it is are needed, the address only has to fit. Answers what to save,
+ * or what to fix, by field.
  */
-export function withSellerContact(
+export function checkWhoSells(typed: {
+  legalName: unknown;
+  /** 'person' or 'business', as the two choices post it. */
+  kind: unknown;
+  address: unknown;
+}):
+  | { who: WhoSells; errors?: undefined }
+  | {
+      who?: undefined;
+      errors: Partial<Record<'legalName' | 'kind' | 'address', string>>;
+    } {
+  const legalName = cleanName(typed.legalName);
+  const address = cleanAddress(typed.address);
+  const errors: Partial<Record<'legalName' | 'kind' | 'address', string>> = {};
+  if (legalName.length > MAX_LEGAL_NAME)
+    errors.legalName = `Use up to ${MAX_LEGAL_NAME} characters.`;
+  else if (!nameFits(legalName))
+    errors.legalName = 'Add your legal or business name.';
+  if (typed.kind !== 'person' && typed.kind !== 'business')
+    errors.kind = 'Choose a person or a business.';
+  const problem = addressProblem(address);
+  if (problem) errors.address = problem;
+  if (Object.keys(errors).length) return { errors };
+  return {
+    who: {
+      legalName,
+      business: typed.kind === 'business',
+      ...(address ? { address } : {}),
+    },
+  };
+}
+
+/** `links` with these parts of the contact in place of the old ones. */
+function withParts(links: LegalLinks, parts: object): LegalLinks {
+  const { address: _was, ...rest } = links.contact ?? {};
+  return { ...links, contact: { ...rest, ...parts } };
+}
+
+/**
+ * The site's policy links with `contact` in place of the old one.
+ * Everything else, who sells too, is kept as saved.
+ */
+export const withSellerContact = (
   links: LegalLinks,
   contact: SellerContact
-): LegalLinks {
-  return { ...links, contact: { ...contact } };
-}
+): LegalLinks => withParts(links, contact);
+
+/** The same with who sells: the email, when there is one, is kept. */
+export const withWhoSells = (links: LegalLinks, who: WhoSells): LegalLinks =>
+  withParts(links, who);
 
 /**
  * A mailto: link to the seller, with a subject when given (the order

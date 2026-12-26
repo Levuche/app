@@ -219,3 +219,19 @@ export function ordersCsv(
     ]),
   ]);
 }
+
+/** Buildbase's shortest wait between two sends of one receipt. */
+const RECEIPT_MINUTE = 60;
+
+/**
+ * Whether a receipt wasn't sent again because the day's three are used, not
+ * because one went a moment ago: both are one refusal, told apart by its
+ * wait. False where the SDK doesn't say the wait.
+ */
+export const dayOfReceiptsUsed = ({
+  error,
+  retryAfterSeconds,
+}: {
+  error: string | null;
+  retryAfterSeconds?: number | null;
+}): boolean => Boolean(error) && (retryAfterSeconds ?? 0) > RECEIPT_MINUTE;

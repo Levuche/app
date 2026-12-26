@@ -42,7 +42,11 @@ import {
 } from '@/lib/selling/sales';
 import { ORDER_HELP } from '@/lib/selling/help-places';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
-import { buyerPaid, orderNumber } from '@/lib/selling/orders-view';
+import {
+  buyerPaid,
+  dayOfReceiptsUsed,
+  orderNumber,
+} from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { OrderShipping } from './order-shipping';
@@ -615,7 +619,7 @@ function OrderDetail({
  * Sends the buyer's receipt again, to the address they bought with and no
  * other. Buildbase counts the sends (once a minute, three times a day an
  * order) and checks `workspace:selling:manage`; its refusal is shown as it
- * words it.
+ * words it, but for the day's three, which have our own words.
  */
 function ReceiptAgain({
   workspaceId,
@@ -627,7 +631,8 @@ function ReceiptAgain({
   email: string;
 }) {
   const toast = useToast();
-  const { resend, sending, error, reset } = useResendReceipt(workspaceId);
+  const receipt = useResendReceipt(workspaceId);
+  const { resend, sending, error, reset } = receipt;
   // Null until it's first pressed; focus goes along to the question and back.
   const [asking, setAsking] = useState<boolean | null>(null);
 
@@ -659,7 +664,7 @@ function ReceiptAgain({
       </p>
       {error ? (
         <p role="alert" className="m-0">
-          {error}
+          {dayOfReceiptsUsed(receipt) ? WORDS.sheet.receiptLimit : error}
         </p>
       ) : null}
       <DialogActions>

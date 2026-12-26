@@ -55,6 +55,14 @@
 //   goes on: rest 'failed' or 'paid', refunded true for all of it. Test only.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
+//   Once a test says Buildbase asks who sells (POST /e2e/asks-who
+//   { workspaceId }, #1554), `selling` has `needsSellerDetails` and what
+//   Buildbase's own Start selling form needs; POST on the same address starts
+//   selling (422 SELLER_DETAILS_NEEDED without a legal name), PUT
+//   .../selling/contact changes the details, and an order paid from then on
+//   keeps them as `sellerAtSale`. They're the seller's invoice details too
+//   (.../selling/invoicing), so either form changes both. With `down`, a
+//   change is answered 503 until it's asked without.
 // - POST /api/v1/public/workspaces/:id/selling/stop-unsold: ends the open
 //   checkouts of a workspace that hasn't sold, { sold: false, ended }; one
 //   that sold is 409 SELLER_HAS_ORDERS. Not published yet.
@@ -413,6 +421,16 @@ const invalid = (path, message) => ({
   body: { error: true, success: false, path, message },
 });
 
+/** No legal name given, while Buildbase asks who sells (#1554). */
+const whoNeeded = () => {
+  const { status, body } = refusal(
+    422,
+    'SELLER_DETAILS_NEEDED',
+    'Add your legal or business name.'
+  );
+  return { status, body: { ...body, fields: ['legalName'] } };
+};
+
 const GUEST_FIELDS = new Set([
   'variantId',
   'priceId',
@@ -489,6 +507,22 @@ export function createSelling({
   const orders = new Map();
   /** Each workspace seller's invoice details (#799), as last saved. */
   const invoicing = new Map();
+  /** Workspaces whose seller is asked who sells (#1554), and what they said. */
+  const asksWho = new Map();
+  /** Workspaces whose change of who sells gets a 503, when a test says so. */
+  const whoDown = new Set();
+  /** Who sells, kept where the invoice details are, as Buildbase does. */
+  const keepWho = (workspaceId, who) => {
+    asksWho.set(workspaceId, who);
+    invoicing.set(workspaceId, {
+      taxId: null,
+      numberPrefix: null,
+      ...invoicing.get(workspaceId),
+      legalName: who.legalName ?? '',
+      address: who.address ?? '',
+      ...(who.business === undefined ? {} : { business: who.business }),
+    });
+  };
   /** Workspace id -> its shipping rates (#349), oldest first. */
   const rates = new Map();
   /** Checkout and pause calls, oldest first. */
@@ -523,7 +557,7 @@ export function createSelling({
   const sellerRef = (workspaceId) => ({
     id: sellerId(workspaceId),
     subject: { type: 'workspace', id: workspaceId },
-    displayName: 'Test seller',
+    displayName: asksWho.get(workspaceId)?.displayName ?? 'Test seller',
   });
 
   /**
@@ -592,7 +626,7 @@ export function createSelling({
     return {
       _id: sellerId(workspaceId),
       subject: { type: 'workspace', id: workspaceId },
-      displayName: 'Test seller',
+      displayName: asksWho.get(workspaceId)?.displayName ?? 'Test seller',
       country: 'US',
       shape: 'storefront',
       status: SELLER_STATES[state],
@@ -1432,6 +1466,15 @@ export function createSelling({
       kept.order.checkout = 'complete';
       kept.order.paymentStatus = 'paid';
       kept.order.paidAt = at;
+      const who = asksWho.get(kept.workspaceId);
+      if (who)
+        kept.order.sellerAtSale = {
+          displayName: kept.order.seller.displayName,
+          legalName: who.legalName ?? null,
+          address: who.address || null,
+          country: 'US',
+          region: null,
+        };
       if (kept.rate) {
         const { id, name, amount } = kept.rate;
         kept.order.shippingRate = { rateId: id, name, amount };
@@ -1513,6 +1556,20 @@ export function createSelling({
           body: { workspaceId, state, seller: sellerAccount(workspaceId) },
         };
       }
+    }
+    if (method === 'POST' && path === '/e2e/asks-who') {
+      const { workspaceId, down } = await read();
+      if (!workspaceId)
+        return { status: 400, body: { message: 'workspaceId' } };
+      if (down) {
+        whoDown.add(workspaceId);
+        return { status: 200, body: { workspaceId, down } };
+      }
+      whoDown.delete(workspaceId);
+      // The invoice details from before are already known.
+      const { legalName, address } = invoicing.get(workspaceId) ?? {};
+      asksWho.set(workspaceId, legalName ? { legalName, address } : {});
+      return { status: 200, body: { workspaceId } };
     }
     if (method === 'POST' && path === '/e2e/item') {
       const given = await read();
@@ -1917,7 +1974,74 @@ export function createSelling({
             enabled: !scoped(off, sellingWorkspace),
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
+            ...(asksWho.has(sellingWorkspace)
+              ? {
+                  needsSellerDetails: true,
+                  open: true,
+                  sellerSubjects: ['workspace'],
+                  allowedCountries: ['CA', 'US'],
+                  currencies: ['usd'],
+                  feesCollector: 'stripe',
+                  needsContactEmail: false,
+                  approval: 'none',
+                  terms: {},
+                }
+              : {}),
           },
+        },
+      };
+    }
+
+    // Start selling, and who sells changed later (#1554), only while a test
+    // has Buildbase ask for it.
+    if (sellingWorkspace && method === 'POST') {
+      const refused = member?.(sellingWorkspace);
+      if (refused) return refused;
+      const given = (await read()) ?? {};
+      log({
+        kind: 'start-selling',
+        workspaceId: sellingWorkspace,
+        asked: given,
+      });
+      if (!given.legalName) return whoNeeded();
+      keepWho(sellingWorkspace, given);
+      sellers.set(sellingWorkspace, 'onboarding');
+      return {
+        status: 200,
+        body: { seller: sellerAccount(sellingWorkspace) },
+      };
+    }
+    const [, whoWorkspace] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/selling\/contact$/
+      ) ?? [];
+    if (whoWorkspace && method === 'PUT') {
+      const refused = member?.(whoWorkspace);
+      if (refused) return refused;
+      if (whoDown.has(whoWorkspace))
+        return refusal(503, 'server_error', 'Please try again later.');
+      const was = asksWho.get(whoWorkspace);
+      if (!was)
+        return refusal(404, 'SELLING_UNAVAILABLE', 'These are not asked for.');
+      const given = (await read()) ?? {};
+      if (given.contactEmail !== undefined)
+        return refusal(422, 'CONTACT_EMAIL_LATER', 'Not yet.');
+      if (sellerState(whoWorkspace) === 'none')
+        return refusal(
+          404,
+          'SELLER_NOT_FOUND',
+          'You have not started selling.'
+        );
+      const now = { ...was, ...given };
+      if (!now.legalName) return whoNeeded();
+      keepWho(whoWorkspace, now);
+      log({ kind: 'seller-contact', workspaceId: whoWorkspace, asked: given });
+      return {
+        status: 200,
+        body: {
+          legalName: now.legalName,
+          business: now.business ?? null,
+          address: now.address || null,
         },
       };
     }
@@ -1975,13 +2099,24 @@ export function createSelling({
         const { invoiceIssuer } = (await read()) ?? {};
         if (!invoiceIssuer?.legalName || !invoiceIssuer?.address)
           return invalid('invoiceIssuer', 'legalName and address are needed');
-        invoicing.set(invoicingWorkspace, invoiceIssuer);
+        invoicing.set(invoicingWorkspace, {
+          ...invoicing.get(invoicingWorkspace),
+          ...invoiceIssuer,
+        });
+        const { legalName, address } = invoiceIssuer;
+        const who = asksWho.get(invoicingWorkspace);
+        if (who)
+          asksWho.set(invoicingWorkspace, { ...who, legalName, address });
         log({ kind: 'save-invoicing', workspaceId: invoicingWorkspace });
       }
       const invoiceIssuer = invoicing.get(invoicingWorkspace) ?? null;
       return {
         status: 200,
-        body: { invoiceIssuer, issuedBy: 'seller', ready: !!invoiceIssuer },
+        body: {
+          invoiceIssuer,
+          issuedBy: 'seller',
+          ready: Boolean(invoiceIssuer?.legalName && invoiceIssuer.address),
+        },
       };
     }
 
@@ -2303,7 +2438,14 @@ export function createSelling({
           return refusal(404, 'ORDER_NOT_FOUND', 'Order not found.');
         kept.receipts = (kept.receipts ?? 0) + 1;
         if (kept.receipts > 3)
-          return refusal(429, 'RECEIPT_LIMITED', 'Please try again later.');
+          return {
+            status: 429,
+            body: {
+              ...refusal(429, 'RECEIPT_LIMITED', 'Please try again later.')
+                .body,
+              retryAfter: 86_400,
+            },
+          };
         return {
           status: 200,
           body: { sentTo: `${email[0]}•••@${email.split('@')[1]}` },

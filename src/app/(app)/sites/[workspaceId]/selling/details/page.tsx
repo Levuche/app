@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
 import { siteStore } from '@/lib/db';
 import { emailFirst, savePageHref } from '@/lib/guest';
-import { readSellerContact } from '@/lib/seller-contact';
+import { readSellerDetails } from '@/lib/seller-contact';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { otherName } from '@/lib/selling/order';
 import { database, getSite } from '@/lib/sites';
+import { sellerDetailsFor } from '../load';
 import { SellingFrame, sellingScreen } from '../screen';
 import { SellerContactForm } from '../seller-contact';
 import { SellerInvoiceDetails } from '../seller-invoicing';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 const CONTACT = CREATOR_SELLING_WORDS.sellerContact;
+const WHO = CREATOR_SELLING_WORDS.startSelling.steps.contact.who;
 const INVOICING = CREATOR_SELLING_WORDS.sellerInvoicing;
 const heading =
   'font-app-display text-app-heading text-lv-text m-0 font-semibold';
@@ -24,8 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Selling > Seller details (#1065): the email and address buyers see at
- * checkout and on their order page, and the invoice details Buildbase
- * prints on buyers' invoices (#799). Open before the page can sell, since
+ * checkout and on their order page, who sells by law (#1554), and the
+ * invoice details Buildbase prints on buyers' invoices (#799). Open before the page can sell, since
  * Publish asks for the contact (seller-contact-missing). Changing either
  * is `sell`'s.
  */
@@ -44,9 +47,18 @@ export default async function SellerDetails({ params }: Props) {
   // not started selling yet." Null `start` (Buildbase didn't answer) still
   // shows the form, which offers Retry.
   const beforePayments = Boolean(start && !start.facts.canSell);
-  const contact = readSellerContact(
-    await siteStore(await database(), { workspaceId }).legal(access.site.id)
+  const form = await sellerDetailsFor(
+    workspaceId,
+    readSellerDetails(
+      await siteStore(await database(), { workspaceId }).legal(access.site.id)
+    ),
+    start?.who
   );
+  const { details } = form;
+  // Asked while Buildbase keeps who sold on each order (#1554).
+  const askedAs = start?.who.asked
+    ? (start.who.shownAs ?? access.site.name)
+    : null;
   return (
     <SellingFrame tab="details" wide={false}>
       <section
@@ -56,13 +68,20 @@ export default async function SellerDetails({ params }: Props) {
         <h3 id="seller-contact-title" className={heading}>
           {CONTACT.title}
         </h3>
-        <p className={lead}>{CONTACT.lead}</p>
+        <p className={lead}>{askedAs ? WHO.body : CONTACT.lead}</p>
         <SellerContactForm
           workspaceId={workspaceId}
           canManage={canManage}
           saveFirst={saveFirst}
-          contact={contact}
+          askedAs={askedAs}
+          {...form}
         />
+        {askedAs && details.legalName ? (
+          <p className={`${lead} [overflow-wrap:anywhere]`} data-seller-sold-by>
+            {CONTACT.soldBy(askedAs, otherName(askedAs, details.legalName))}{' '}
+            {CONTACT.keepsName}
+          </p>
+        ) : null}
       </section>
       <section
         aria-labelledby="seller-invoicing-title"
@@ -85,6 +104,8 @@ export default async function SellerDetails({ params }: Props) {
               </p>
             ) : null}
             <SellerInvoiceDetails
+              // Who sells, saved above, is on the invoice too: read again.
+              key={askedAs ? `${details.legalName}\n${details.address}` : ''}
               workspaceId={workspaceId}
               canManage={canManage && !saveFirst}
             />

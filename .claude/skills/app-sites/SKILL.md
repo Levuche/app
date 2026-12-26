@@ -452,6 +452,18 @@ held by `form-action`.
   them in Settings > Selling (`saveSellerContact`, `sell`), and a selling
   page can't publish without an email (`seller-contact-missing`). The
   email is held to characters that can't change the `mailto:` link.
+  Who sells by law (`legalName`, `business`, #1554) is kept beside them, also
+  before there's an email: read it with `readSellerDetails`, change it with
+  `withWhoSells`, and never write `legal.contact` whole, or one form drops
+  what the other saved. `readSellerContact`, which `/buy` draws, leaves it
+  out. It's asked only while Buildbase's selling answer has
+  `needsSellerDetails`: before payments in Start selling (`WhoSells`, handed
+  to `SellerHome` as `sellerDetails`), and in Seller details, which tells
+  Buildbase (`sendSellerDetails`). Buildbase keeps them with the invoice
+  details, which have their own form, so ours shows what's there
+  (`sellerDetailsFor`) and sends only what changed (`whatChanged`), never an
+  empty address nobody took away. The order page's "Sold by" takes the
+  legal name from the order's own `sellerAtSale`, never from the page.
 - Missing `BUILDBASE_API_TOKEN` or `CHECKOUT_HOSTS`, or selling closed:
   not taking orders, and Buildbase is never asked.
 - The press: a same-origin POST (else 403), a form of at most 4 KB, name

@@ -377,7 +377,8 @@ function Said({
  * look: @levuche/ui's OrderSummary for one guest order read by its token,
  * with a download for each file the order gives now. No script: while
  * the payment is confirming, the Worker's Refresh header reloads it.
- * Refunds and disputes are said in place of thanks. Under the order, a
+ * Refunds and disputes are said in place of thanks. "Sold by" has the
+ * seller's legal name too when the order kept one (#1554). Under the order, a
  * way to write to the seller, when the page has their contact. A tip
  * (#361) thanks the fan for their support and shows the creator's
  * thank-you message from the order. With no order (a
@@ -575,7 +576,12 @@ export function OrderView({
           consentLine={consent ? WORDS.paid.waiverGiven : undefined}
           {...shippedParts(order)}
           backHref={home}
+          // Names are the seller's own words: a long one wraps.
+          className="[overflow-wrap:anywhere]"
           labels={{
+            ...(order.legalName
+              ? { soldBy: WORDS.soldBy(order.seller, order.legalName) }
+              : {}),
             confirming: WORDS.confirming.title,
             confirmingHint: WORDS.confirming.body,
             thanks:

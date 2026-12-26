@@ -1151,7 +1151,67 @@ test('a receipt is sent again to its own address, three times a day', async () =
     fits(operation, sent, 200);
     assert.deepEqual(sent.body, { sentTo: 'b•••@example.com' });
   }
-  fits(operation, await again(), 429);
+  const often = await again();
+  fits(operation, often, 429);
+  // Longer than the minute between two: the day's three are used.
+  assert.ok((often.body as { retryAfter: number }).retryAfter > 60);
+});
+
+test('who sells is needed to start, changed later, and kept on each order as it was (#1554)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
+  const path = `/api/v1/public/workspaces/${workspaceId}/selling`;
+  const change = 'workspaces.selling.contact.update';
+  const put = (body: object) =>
+    call('PUT', `${path}/contact`, { headers: session, body });
+  const sold = async () => {
+    const { order } = (await checkout(id)).body as Checkout;
+    selling.finishCheckout(order._id, true);
+    const read = await call(
+      'GET',
+      `/api/v1/public/workspaces/${workspaceId}/sales/${order._id}`
+    );
+    return (read.body as { sellerAtSale?: { legalName: string } }).sellerAtSale;
+  };
+  // Nobody asks: there's nothing to change, and nothing is kept.
+  fits(change, await put({ legalName: 'Asha Rao' }), 404);
+  assert.equal(await sold(), undefined);
+
+  await call('POST', '/e2e/asks-who', { body: { workspaceId } });
+  fits(
+    'workspaces.selling.create',
+    await call('POST', path, { headers: session, body: { country: 'US' } }),
+    422
+  );
+  fits(change, await put({ contactEmail: 'me@example.com' }), 422);
+  fits(
+    change,
+    await put({ legalName: 'Asha Rao', business: false, address: '' }),
+    200
+  );
+  assert.equal((await sold())?.legalName, 'Asha Rao');
+  await put({ legalName: 'Rao Studio' });
+  assert.equal((await sold())?.legalName, 'Rao Studio');
+
+  // They're the seller's invoice details too: one kept, whichever form it's in.
+  const invoicing = 'workspaces.selling.invoicing.list';
+  const issuer = async () => {
+    const answer = await call('GET', `${path}/invoicing`, { headers: session });
+    fits(invoicing, answer, 200);
+    return (answer.body as { invoiceIssuer: { address: string } })
+      .invoiceIssuer;
+  };
+  assert.partialDeepStrictEqual(await issuer(), {
+    legalName: 'Rao Studio',
+    business: false,
+    address: '',
+  });
+  await call('PUT', `${path}/invoicing`, {
+    headers: session,
+    body: { invoiceIssuer: { legalName: 'Rao Arts', address: '1 Road' } },
+  });
+  assert.equal((await sold())?.legalName, 'Rao Arts');
+  await put({ business: true });
+  assert.equal((await issuer()).address, '1 Road');
 });
 
 test('one order by its id, for the org’s key only (#279)', async () => {
