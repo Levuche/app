@@ -85,7 +85,7 @@ ticked with a reason. Details: the shared skill `testing`, and for selling
 | `app-roles`            | Roles and permissions: the matrix, how to check, the pre-check for every feature  |
 
 Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levuche-map`,
-`levuche-brand`, `levuche-design-system`, `levuche-release`,
+`levuche-brand`, `levuche-words`, `levuche-design-system`, `levuche-release`,
 `levuche-new-section`,
 `levuche-live-check`, `levuche-ui-review`, `levuche-design-sense`, `levuche-sign-in-billing`, `buildbase`, `cloudflare`,
 `github`, `stripe-checkout`, `google-analytics`, `nextjs`, `testing`.
@@ -95,6 +95,11 @@ Shared skills (in `Levuche/design`, used by every repo): `levuche-skills`, `levu
 Branch `type/short-name` from `dev` (feature, fix, hotfix, chore, docs,
 ci), run `npm run check`, `npm test`, `npm run e2e:build && npm run e2e`, open a PR into `dev` with the template filled. The
 owner merges.
+
+Every word people read is an everyday word: shops, teachers and creators
+use Levuche, not programmers. Load the shared skill `levuche-words`, then run
+`npm run skills` and `npm run words -- --base origin/dev`. CI runs the same
+check and fails on a hard word in new or changed text until it's changed.
 
 For anything people see, do the UI review in the shared skill
 `levuche-ui-review` first: the layout check passes, and you have looked at
