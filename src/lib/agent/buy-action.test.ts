@@ -215,6 +215,25 @@ test('only the creator opens the checkout, and the request never keeps it', asyn
   assert.deepEqual(purchases, []);
 
   const creator: Actor = { userId: 'u1', via: 'dashboard', workspace, addOns };
+  // From a place Levuche doesn't sell in, no checkout is opened.
+  for (const run of [
+    () => mod.buy.buySite.run(creator, { db, closed: true }, { site_id: OWN }),
+    () =>
+      mod.buy.buySectionPack.run(
+        creator,
+        { db, closed: true },
+        { site_id: OWN, pack: 'growth' }
+      ),
+  ])
+    await assert.rejects(
+      run,
+      (error: unknown) =>
+        error instanceof McpToolError &&
+        error.code === 'not_now' &&
+        /country or region/.test(error.message)
+    );
+  assert.deepEqual(purchases, []);
+
   const outcome = await mod.buy.buySite.run(creator, { db }, { site_id: OWN });
   assert.equal(outcome.checkout_url, 'https://checkout.example.test/s/1');
   assert.deepEqual(purchases, [OWN]);

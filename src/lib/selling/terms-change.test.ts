@@ -414,6 +414,14 @@ test('the published list puts each Seller terms version in effect from its day',
       textHash:
         '8479637db786cd6e277816ccd41e9dc9dcea9c654e62c6a47d997019dce92f40',
     },
+    {
+      last: '2026-12-26T23:59:59.000Z',
+      first: '2026-12-27T00:00:00.000Z',
+      before: '1.3',
+      version: '1.4',
+      textHash:
+        '22c38d689e7bf509b2261b76f250243a83c96e4903a077af3003bd399003c87e',
+    },
   ];
   for (const day of days) {
     const inEffect = (at: string) =>
