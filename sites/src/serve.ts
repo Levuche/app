@@ -108,6 +108,7 @@ import {
 import { buyFormAction, type BuyView, versionSales } from './buy.ts';
 import { ACCOUNT_PATH } from '../../src/lib/selling/buyer-access.ts';
 import { carryRef, visitRef } from './owner-affiliates.ts';
+import { INDEXNOW_KEY } from './search-engines.ts';
 import {
   type AccountEnv,
   buyerAccountsOn,
@@ -159,6 +160,11 @@ export interface SitesEnv
    * such as "DE,AT". Empty by default; set as a Worker var, no code change.
    */
   STATS_PING_OFF?: string;
+  /**
+   * "on" where search engines are told what changed (search-engines.ts):
+   * production only, so a dev page is never sent anywhere.
+   */
+  INDEXNOW?: string;
   /**
    * Levuche's own sites whose pages carry an ad's utm_ tags and click id on
    * to their links to levuche.com and the app (ad-tags.ts): comma-separated
@@ -1298,6 +1304,18 @@ export async function serve(
       headers(env, ICONS[iconName], {
         // No noindex: Google must be free to read an icon to show it.
         'Cache-Control': 'public, max-age=86400',
+      })
+    );
+
+  // The public key that says a notice to search engines comes from this
+  // address, whatever state its site is in: one is sent when it goes too.
+  if (url.pathname === `/${INDEXNOW_KEY}.txt`)
+    return answer(
+      INDEXNOW_KEY,
+      200,
+      headers(env, 'text/plain; charset=utf-8', {
+        'Cache-Control': 'public, max-age=86400',
+        'X-Robots-Tag': 'noindex',
       })
     );
 

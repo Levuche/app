@@ -71,6 +71,10 @@
     // app (sites/src/ad-tags.ts, app#269). Empty: nothing is passed on.
     // Set it only after the ads legal check (docs/DEPLOY.md, Christmas ads).
     "AD_TAGS_SITES": "",
+    // Tell the search engines that take IndexNow (Bing and others) when a
+    // page is published, moved or taken down (sites/src/search-engines.ts).
+    // "off" stops it. Not in the dev env: its pages aren't for them.
+    "INDEXNOW": "on",
     // The PAGE_STATS dataset's name, for the nightly job to read it (#460).
     "PAGE_STATS_DATASET": "levuche_page_stats",
     // Buying on /buy (#190) stays off until these are set for the deploy
