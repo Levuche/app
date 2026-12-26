@@ -108,6 +108,18 @@ export const LOST_TEXTS: readonly { slug: string; version: string }[] = [
   { slug: 'buying-from-a-creator', version: '1.1' },
 ];
 
+/**
+ * Where every run reads levuche.com's drafts: both branches, and each commit
+ * that still has a version the code lists after a newer draft replaced it
+ * on both, before a production deploy had kept it.
+ */
+export const DRAFT_REFS: readonly string[] = [
+  'main',
+  'dev',
+  // Seller terms and Buying from a creator 1.3, before 1.4 took their place.
+  'c61fc5c0d1bb47ade34e9d5c9961b8018930d1fb',
+];
+
 const isLost = (one: { slug: string; version: string }) =>
   LOST_TEXTS.some(
     (lost) => lost.slug === one.slug && lost.version === one.version
