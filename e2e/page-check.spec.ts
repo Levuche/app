@@ -8,6 +8,11 @@ import { APP, livePage, newCreator, setRole, signInAs } from './live-page';
  * tests of each line): folded, ticking itself as the page is filled in, each
  * open line leading to the place to fix it, and nothing for a viewer.
  */
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'Needs the stand-in Buildbase to sign in and pay.'
+);
+
 test('Home lists what a page still misses, and a line ticks once it is there', async ({
   page,
   request,
@@ -70,6 +75,7 @@ test('the open list holds together at every width, in light and dark', async ({
   page,
   request,
 }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Widths are set here.');
   test.setTimeout(240_000);
   await signInAs(page, newCreator());
   const { id } = await livePage(page, request, 'Page check');
