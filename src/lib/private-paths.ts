@@ -12,7 +12,8 @@
  *
  * /stop-emails/<code> (#279) isn't a creator's page but the app's own: the
  * link that ends a creator's emails to one buyer. Its address is that
- * buyer's, so nothing there tracks either.
+ * buyer's, so nothing there tracks either. /confirm-news/<code> is the same
+ * for someone who signed up on a page.
  *
  * One exception: a permanent showcase, an example the Levuche team keeps
  * (public on levuche.page too), loads the app's tags and cookie banner, so
@@ -24,6 +25,7 @@ export const PRIVATE_PATHS = [
   '/showcase/',
   '/view/',
   '/stop-emails/',
+  '/confirm-news/',
 ] as const;
 
 /** Whether an address of the app is one of those pages. */

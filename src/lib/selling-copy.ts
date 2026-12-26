@@ -557,7 +557,7 @@ export const CREATOR_SELLING_WORDS = {
       },
       emails: {
         name: 'Emails',
-        intro: 'Write to the buyers who said yes to your news.',
+        intro: 'Write to the buyers and sign-ups who said yes to your news.',
       },
       affiliates: {
         name: 'Affiliates',
@@ -614,7 +614,7 @@ export const CREATOR_SELLING_WORDS = {
           'Requests show here once your page can sell and a buyer orders a service.',
         bookings: 'Booked calls show here once your page can sell them.',
         emails:
-          'You can write to buyers here once your page can sell and a buyer says yes to your news.',
+          'You can write to people here once your page can sell and someone says yes to your news.',
         affiliates:
           'You can start an affiliate program once your page can sell.',
         payouts: 'Your balance and payouts show here once payments are set up.',
@@ -892,10 +892,11 @@ export const CREATOR_SELLING_WORDS = {
     write: 'Write an email',
     who: 'Who gets it',
     everyone: (people: number) => `Everyone who said yes (${people})`,
+    signups: (people: number) => `Signed up on your page (${people})`,
     product: (title: string, people: number) =>
       `Bought ${title || 'a product'} (${people})`,
     whoHint: (max: number) =>
-      `Only buyers who ticked “Email me news” when they bought, and haven’t stopped since. One email goes to ${max} people at most, the latest first.`,
+      `Buyers who ticked “Email me news”, and people who signed up for your news on your page and confirmed it by email. Anyone who stopped your emails is left out. One email goes to ${max} people at most, the latest first.`,
     olderOrders: (max: number) =>
       `Only your latest ${max} orders are counted here.`,
     subject: 'Subject',
@@ -909,7 +910,7 @@ export const CREATOR_SELLING_WORDS = {
     confirm: {
       title: 'Send this email?',
       people: (people: number) =>
-        people === 1 ? 'It goes to 1 buyer.' : `It goes to ${people} buyers.`,
+        people === 1 ? 'It goes to 1 person.' : `It goes to ${people} people.`,
       undo: 'Sending starts in about 5 minutes. Until then you can cancel it.',
       limit: (day: number, month: number) =>
         `You can send ${day} email a day, and ${month} in 30 days.`,
@@ -938,7 +939,7 @@ export const CREATOR_SELLING_WORDS = {
     },
     nobody: {
       title: 'Nobody to write to yet',
-      body: 'The buy page asks each buyer whether you may email them. Those who say yes show here. Anyone who bought before isn’t included, and neither are free downloads.',
+      body: 'The buy page asks each buyer whether you may email them, and people who sign up for your news on your page get an email to confirm. Those who say yes show here. Anyone from before isn’t included, and neither are free downloads.',
     },
     needsLive: 'Publish your page first: emails go out only while it’s live.',
     address: {
@@ -957,14 +958,14 @@ export const CREATOR_SELLING_WORDS = {
       stopped: 'Stopped',
     },
     progress: (sent: number, people: number) =>
-      `Sent to ${sent} of ${people} buyers`,
+      `Sent to ${sent} of ${people} people`,
     progressNote:
-      'A buyer who was refunded, stopped your emails or can’t be reached is left out.',
+      'Anyone who was refunded, stopped your emails or can’t be reached is left out.',
     cancel: 'Cancel email',
     stop: 'Stop sending',
     stopTitle: 'Stop this email?',
     stopBody:
-      'Buyers who haven’t got it yet won’t. Copies already sent can’t be taken back.',
+      'Anyone who hasn’t got it yet won’t. Copies already sent can’t be taken back.',
     stopKeep: 'Keep sending',
     stopped: 'Stopped. Nobody else gets that email.',
     stopLate: 'That email had already finished.',
@@ -2260,6 +2261,13 @@ export const BUYER_SELLING_WORDS = {
      */
     news: (creator: string) =>
       `Email me news from ${creator}. I can stop it any time.`,
+    /**
+     * The unticked box for one reminder of an unpaid checkout (#279). Not
+     * on a board. Changing it raises REMINDER_WORDING_VERSION
+     * (selling/buyer-news.ts).
+     */
+    remind: (creator: string) =>
+      `If I don’t finish paying, email me one reminder about this from ${creator}.`,
     /** Shown only when the waiver is turned on (after the pilot). */
     waiver:
       'I want to download now and understand I lose my 14-day right to cancel.',
@@ -2272,6 +2280,9 @@ export const BUYER_SELLING_WORDS = {
   newsEmail: {
     why: (seller: string) =>
       `You get this because you bought from ${seller} and said yes to their news.`,
+    /** The same line for someone who signed up on the page. */
+    whySignup: (seller: string) =>
+      `You get this because you signed up for ${seller}’s news on their page and confirmed it.`,
     stop: 'Stop these emails',
     write: (seller: string, email: string) =>
       `Reply to this email to write to ${seller}, or use ${email}`,
@@ -2285,11 +2296,52 @@ export const BUYER_SELLING_WORDS = {
       button: 'Stop these emails',
       done: (seller: string) => `You won’t get news from ${seller} any more.`,
       doneBody:
-        'An email already on its way may still arrive. To hear from them again, tick the box the next time you buy.',
+        'An email already on its way may still arrive. To hear from them again, tick the box the next time you buy, or sign up on their page.',
       test: 'This is a test email’s link, so there’s nothing to stop. In a real email it stops them for that buyer.',
       unknown:
         'This link doesn’t work. Open it again from the email, whole. If it still doesn’t, write to the seller: their address is at the end of the email.',
     },
+  },
+
+  /**
+   * Confirming a newsletter sign-up (#279): the email, the page its link
+   * opens, and what the section says once sent. Not on a board. Changing
+   * what's agreed to (`ask`, `body`) raises CONFIRM_WORDING_VERSION
+   * (selling/news-signups.ts).
+   */
+  confirmNews: {
+    subject: (seller: string) => `Confirm you want news from ${seller}`,
+    intro: (seller: string) =>
+      `Do you want news by email from ${seller}? Press the link to say yes:`,
+    otherwise:
+      'If you didn’t sign up, do nothing: you won’t get any news. The link works for 7 days.',
+    why: (seller: string) =>
+      `You get this because someone typed this address into the news sign-up box on ${seller}’s page.`,
+    /** Under the section, once sent; after the creator's own thanks. */
+    sent: 'One more step: check your email and press the link in it to confirm.',
+    page: {
+      title: 'Confirm your sign-up',
+      ask: (seller: string) => `Get news by email from ${seller}?`,
+      body: 'Each email has a link to stop them.',
+      button: 'Yes, email me news',
+      done: (seller: string) => `You’ll get news from ${seller}.`,
+      doneBody: 'Each email has a link to stop them, any time.',
+      old: 'This link is too old. Sign up again on the page and we’ll send you a new one.',
+      unknown:
+        'This link doesn’t work. Open it again from the email, whole, or sign up again on the page.',
+    },
+  },
+
+  /** The one reminder of a checkout left unpaid (#279). Not on a board. */
+  reminderEmail: {
+    subject: (title: string) => `You didn’t finish buying ${title}`,
+    intro: (title: string, seller: string) =>
+      `You started buying ${title} from ${seller} and didn’t finish paying. This order wasn’t charged.`,
+    finish: 'If you still want it, start again here:',
+    once: 'If you’ve changed your mind, do nothing. We won’t remind you again.',
+    why: (seller: string) =>
+      `You get this because you asked for one reminder when you started buying from ${seller}.`,
+    product: 'something',
   },
 
   /** The order page, themed as the creator. */

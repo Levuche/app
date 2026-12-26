@@ -19,6 +19,7 @@ import { shortLinkStore } from './short-link-store.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
 import { starterBlocks } from './starter.ts';
 import { migratedD1 } from '../test/d1.ts';
+import { storeFormAnswer } from './forms.ts';
 import { groupedD1 } from '../test/selling-groups.ts';
 import { serviceOrderStore } from './selling/service-orders.ts';
 import { serviceFileKey } from './selling/service-progress.ts';
@@ -138,12 +139,36 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     seller: 'Test seller',
     email: { subject: 'News', body: 'Hello' },
     itemId: null,
+    audience: 'everyone',
     people: [{ orderId: 'a'.repeat(24), yesAt: '2026-12-01', itemIds: [] }],
   });
   assert.ok('id' in queued);
   await db
     .prepare('INSERT INTO buyer_email_stops VALUES (?1, ?2, ?3)')
     .bind(site.id, 'a'.repeat(64), '2026-12-02')
+    .run();
+  // A reminder of an unpaid checkout, and a newsletter sign-up (#279).
+  await db
+    .prepare(
+      `INSERT INTO checkout_reminders (order_id, id, site_id, asked_at)
+       VALUES (?1, lower(hex(randomblob(16))), ?1, '2026-12-01')`
+    )
+    .bind(site.id)
+    .run();
+  const answerId = await storeFormAnswer(db, {
+    siteId: site.id,
+    pagePath: '',
+    blockId: 'n1',
+    version: 1,
+    answers: [],
+  });
+  await db
+    .prepare(
+      `INSERT INTO news_signups (id, site_id, answer_id, email_key,
+       seller_name, wording_version, asked_at)
+       VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, 'Test', '1', '2026-12-01')`
+    )
+    .bind(site.id, answerId, 'a'.repeat(64))
     .run();
   // A buyer's answers to a service's questions (#395): the same.
   await serviceOrderStore(db).start({
@@ -245,6 +270,9 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'buyer_emails',
     'buyer_email_recipients',
     'buyer_email_stops',
+    'checkout_reminders',
+    'news_signups',
+    'form_answers',
     'service_orders',
     'order_answers',
   ])
@@ -266,6 +294,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('tip_messages', recent.site.id), 1);
   assert.equal(await count('buyer_emails', recent.site.id), 1);
   assert.equal(await count('buyer_email_stops', recent.site.id), 1);
+  assert.equal(await count('checkout_reminders', recent.site.id), 1);
+  assert.equal(await count('news_signups', recent.site.id), 1);
   assert.equal(await count('service_orders', recent.site.id), 1);
   assert.equal(await count('order_answers', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);

@@ -969,6 +969,7 @@ export const render: Renderer = {
           shippingHref={policyHref('shipping')}
           call={view.call}
           news={view.news}
+          remind={view.remind}
           home={withRef(`${site.base}/`, refIn(view.action) ?? null)}
           theme={designTheme(design)}
           footer={

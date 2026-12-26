@@ -486,13 +486,23 @@ Page views and clicks also go to Analytics Engine
   reading a site's dates once they turn out wrong, so a page with no known
   date has none.
 - **Every page's sitemap, in one list.** `levuche.page/sitemap.xml` names
-  the sitemap of every live site with at least two filled-in sections (`listedSites`,
-  kept for an hour), so search engines can find a new page that nothing
+  the sitemap of every live site with at least two filled-in sections
+  (`listedSites`, kept for an hour), so search engines can find a new page that nothing
   links to. Not there: a site hidden from search, one that is offline or
   paused, and one on its own domain, whose pages are there and not here.
   `levuche.page/robots.txt` lets crawlers read that list and nothing else.
   Google reads it once `levuche.page` is a property in Search Console and
   the list is sent there, by the owner. Dev has no list.
+- **Telling search engines** (#1620). Every 15 minutes the Worker tells the
+  search engines that take IndexNow (Bing, Yandex and others) of each site
+  that went live, was published again, moved to another address or its own
+  domain, was hidden from search or went away (`sites/src/search-engines.ts`).
+  It compares each site with what was last told (`sites.search_told`), so
+  nothing that changes a page has to remember to say so. Only public
+  addresses go: never a page kept to its link. The notice's key is public,
+  at `/<key>.txt` on every address. On only where `INDEXNOW` is `on`
+  (`sites/wrangler.jsonc`), which is production. Google doesn't take these
+  notices; it reads the sitemaps.
 - **Safety.** A strict Content Security Policy (no scripts, no forms,
   pictures and videos from https only), HSTS and no cookies but the
   three a visitor's own press sets: for [page states](#page-states), for
@@ -593,6 +603,11 @@ and a tick posted anyway is ignored.
 
 The creator writes to them in Selling > Emails, and the sites Worker sends
 it: [SELLING.md](SELLING.md#emails-to-buyers-279).
+
+With the same switch, a second unticked box offers one reminder if the buyer
+doesn't finish paying (`remindMe`, kept as a `checkout-reminder` row): not for
+a free claim or a tip, and only on a page with a postal address, which the
+email needs.
 
 ### Where an order came from
 
@@ -1079,6 +1094,9 @@ live page (`sites/src/forms.ts`):
   site, counted in memory by Cloudflare. A site takes at most
   `ANSWERS_PER_HOUR` answers an hour, whoever sends them. Either limit
   draws the form again with "That didn't go through" (429).
+- **Confirmed.** With `BUYER_EMAILS` on, a newsletter sign-up on a page that
+  can sell is also emailed a link to confirm, before its creator may write to
+  it ([SELLING.md](SELLING.md#emails-to-buyers-279)).
 - **Kept.** A good send is one `form_answers` row: the page, the block,
   the live version and the checked answers. No IP, user agent or cookie.
   Rows go with the site when it's purged, and before that only when someone

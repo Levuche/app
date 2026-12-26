@@ -12,7 +12,8 @@ import { pageTheme } from '@/lib/page-fonts';
 import { siteAddress } from '@/lib/handle';
 import { readItemForBuyers, sellingSources } from '@/lib/selling';
 import { previewPolicyHrefs, previewSeller } from '@/lib/selling/buyer-preview';
-import { buyerEmailsOn } from '@/lib/selling/buyer-news';
+import { TIP_TYPE } from '@/lib/selling/tips';
+import { asksToRemind, buyerEmailsOn } from '@/lib/selling/buyer-news';
 import { buyAmount } from '@/lib/selling/price-terms';
 import { productPriceWords } from '@/lib/selling/service-words';
 import { itemSellOf, SECTION_ITEM_TYPES } from '@/lib/selling/products';
@@ -166,6 +167,11 @@ export default async function BuyersPage({ params }: Props) {
               buyAmount={buyAmount(card.ok.shown.card)}
               claim={card.ok.shown.card.priceMode === 'free'}
               news={buyerEmailsOn(process.env)}
+              remind={asksToRemind(process.env, {
+                claim: card.ok.shown.card.priceMode === 'free',
+                tip: card.ok.shown.card.typeKey === TIP_TYPE,
+                legal: draft.legal,
+              })}
               seller={previewSeller(item?.sellerName ?? null, pageName)}
               contact={readSellerContact(draft.legal)}
               refundText={item?.refundPolicy ?? ''}

@@ -23,6 +23,7 @@ import {
   keepOwnerPrograms,
   type OwnerProgram,
 } from '../../src/lib/selling/owner-affiliates.ts';
+import { INDEXNOW_KEY } from './search-engines.ts';
 import { failed, type Renderer, serve, type SitesEnv } from './serve.ts';
 import { deviceClass, referrerHost, type StatsDataset } from './stats.ts';
 import {
@@ -84,7 +85,7 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
   }) {
     renderer.drawn += 1;
     const sent = form
-      ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}`
+      ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}${form.confirm ? ' confirm' : ''}`
       : '';
     return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${searchConsoleCode ? ` google=${searchConsoleCode}` : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
@@ -499,6 +500,12 @@ test('every host has Levuche’s icons at its root, whatever its site’s state'
     );
     assert.equal(onDev.status, 200);
     assert.equal(onDev.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  }
+  // The key search engines check a notice with, on every address too.
+  for (const host of ['icon-look.levuche.page', 'not-taken-yet.levuche.page']) {
+    const key = await get(`https://${host}/${INDEXNOW_KEY}.txt`);
+    assert.equal(key.status, 200, host);
+    assert.equal(await key.text(), INDEXNOW_KEY);
   }
   // Only at the root: a page's own address under a site is still its own.
   assert.equal(
@@ -2661,6 +2668,81 @@ test('a contact form and a newsletter sign-up post like a form (#513)', async ()
   assert.equal(JSON.parse(kept.answers)[0].type, 'email');
 });
 
+test('a newsletter sign-up is asked to confirm, only where its creator can write to people (#279)', async () => {
+  const { siteId, blockId } = await formSite(
+    'newsasks',
+    { title: 'My letter' },
+    'newsletter-band'
+  );
+  const legal = JSON.stringify({
+    contact: { email: 'seller@example.com', address: '1 Test Street' },
+  });
+  await env.DB.batch([
+    env.DB.prepare(
+      'UPDATE sites SET selling_allowed = 1, legal = ?2 WHERE id = ?1'
+    ).bind(siteId, legal),
+    env.DB.prepare(
+      `UPDATE versions SET snapshot = json_set(snapshot, '$.legal', json(?2))
+       WHERE site_id = ?1`
+    ).bind(siteId, legal),
+  ]);
+  const on: SitesEnv = {
+    ...env,
+    SELLING: 'on',
+    BUYER_EMAILS: 'on',
+    BUILDBASE_API_TOKEN: 'org:secret',
+    BUILDBASE_SERVER_URL: 'https://api.example',
+  };
+  const mails: { to: { email: string }; subject: string }[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith('/emails/send'))
+      mails.push(JSON.parse(String(init?.body)));
+    return Response.json([]);
+  }) as typeof fetch;
+  const signUp = async (email: string, worker: SitesEnv) => {
+    const work: Promise<unknown>[] = [];
+    const response = await serve(
+      new Request(`https://newsasks.levuche.page/?form=${blockId}`, {
+        method: 'POST',
+        body: new URLSearchParams({ email }),
+        headers: { Origin: 'https://newsasks.levuche.page' },
+      }),
+      worker,
+      renderer,
+      memoryCache(),
+      (one) => void work.push(one)
+    );
+    assert.equal(response.status, 303);
+    await Promise.all(work);
+    const asked = mails.filter((mail) => mail.subject.startsWith('Confirm'));
+    mails.length = 0;
+    return asked.map((mail) => mail.to.email);
+  };
+  const thanks = async (worker: SitesEnv) =>
+    (
+      await serve(
+        new Request(`https://newsasks.levuche.page/?sent=${blockId}`),
+        worker,
+        renderer,
+        memoryCache()
+      )
+    ).text();
+  await killSwitch(true);
+  try {
+    const off = { ...on, BUYER_EMAILS: undefined };
+    assert.deepEqual(await signUp('a@example.com', off), []);
+    assert.doesNotMatch(await thanks(off), /:sent confirm/);
+    assert.deepEqual(await signUp('b@example.com', on), ['b@example.com']);
+    assert.match(await thanks(on), /:sent confirm/);
+    // Both are in the creator's answers either way.
+    assert.equal((await answersOf(siteId)).length, 2);
+  } finally {
+    globalThis.fetch = real;
+    await killSwitch(false);
+  }
+});
+
 test('a locked link’s right code sends the visitor on, a wrong one asks again (#513)', async () => {
   const lock = {
     label: 'Early access',
@@ -3987,6 +4069,74 @@ test('a product in a list sells like a featured product: buy link, page and chec
       /^https:\/\/checkout\.stripe\.com\//
     );
     assert.equal(bb.checkouts().length, 1);
+  } finally {
+    bb.restore();
+    await killSwitch(false);
+  }
+});
+
+test('one reminder of an unpaid checkout (#279): asked where it can be sent, and only a tick is kept', async () => {
+  const contact = { email: 'seller@example.com', address: '1 Test Street' };
+  const { site, blockId } = await sellingSite('buyreminds');
+  const bb = standInBuildbase();
+  await killSwitch(true);
+  const on = { ...buyEnv(), BUYER_EMAILS: 'on' };
+  const at = `https://buyreminds.levuche.page/buy/${blockId}`;
+  const asha = { name: 'Asha', email: 'asha@example.com' };
+  const pressed = (id: string, fields: object, worker: SitesEnv) => {
+    bb.now.checkout = () => ({
+      status: 200,
+      body: {
+        order: { _id: id },
+        url: 'https://checkout.stripe.com/c/pay/cs_test_remind',
+        token: 'tok',
+      },
+    });
+    return press(
+      at,
+      { ...asha, ...fields },
+      undefined,
+      undefined,
+      undefined,
+      worker
+    );
+  };
+  const asks = async (worker: SitesEnv) =>
+    (
+      (await buyView(await serve(buyer(at), worker, renderer))) as {
+        remind?: boolean;
+      }
+    ).remind;
+  const kept = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT order_id AS id, wording_version AS words FROM buyer_consents
+         WHERE site_id = ?1 AND kind = 'checkout-reminder'`
+      )
+        .bind(site.id)
+        .all()
+    ).results;
+  try {
+    // With no postal address, the email couldn't be sent: no box, no yes.
+    assert.equal(await asks(on), undefined);
+    await pressed('1a'.repeat(12), { remindMe: 'yes' }, on);
+    await env.DB.prepare(
+      `UPDATE versions SET snapshot = json_set(snapshot, '$.legal.contact',
+         json(?2)) WHERE site_id = ?1`
+    )
+      .bind(site.id, JSON.stringify(contact))
+      .run();
+    assert.equal(await asks(on), true);
+    assert.equal(await asks(buyEnv()), undefined);
+    await pressed('2a'.repeat(12), { remindMe: 'yes' }, buyEnv());
+    await pressed('3a'.repeat(12), {}, on);
+    await pressed('4a'.repeat(12), { newsConsent: 'yes' }, on);
+    assert.deepEqual(await kept(), []);
+    assert.equal(
+      (await pressed('5a'.repeat(12), { remindMe: 'yes' }, on)).status,
+      303
+    );
+    assert.deepEqual(await kept(), [{ id: '5a'.repeat(12), words: '1' }]);
   } finally {
     bb.restore();
     await killSwitch(false);
