@@ -752,7 +752,9 @@ kind, slug, version. Rules:
   `BUYING_TERMS_VERSIONS`, `FAN_TERMS_VERSIONS`, `BOX_TEXTS`): the deploy's
   first step (`scripts/archive-legal.mjs <target> --write --deploy`) keeps it
   from Buildbase or levuche.com's drafts, and stops red when it can't (unless
-  it's in `LOST_TEXTS`, `scripts/archive-terms.ts`).
+  it's in `LOST_TEXTS`, `scripts/archive-terms.ts`). Only production stops
+  for a listed version with no text; dev warns and goes on, because dev's
+  Buildbase is often a version ahead of the code.
 - **Never a creator's policy** (P1-67): only `ARCHIVED_DOCS`, the buyer
   consent kinds and `fee-rule` are taken, and `order_origins.policies` is
   never read for it.
