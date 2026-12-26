@@ -90,6 +90,13 @@ export function NotificationBell({ className }: { className?: string }) {
           if (newState === 'open') place();
           setOpen(newState === 'open');
         }}
+        onToggle={(event) => {
+          const { newState } = event as unknown as { newState: string };
+          // The browser hands focus back only from inside the panel, and a
+          // press on Mark all as read turns that button off, which drops it.
+          if (newState === 'closed' && document.activeElement === document.body)
+            button.current?.focus();
+        }}
         className="bg-lv-surface border-lv-line rounded-app-lg shadow-app-md text-lv-text fixed inset-auto z-(--lv-z-dropdown) m-0 max-h-[min(36rem,calc(100dvh-5rem))] overflow-y-auto border p-3"
       >
         {open ? (
