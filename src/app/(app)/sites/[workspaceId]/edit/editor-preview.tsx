@@ -33,7 +33,12 @@ import {
   type ArrangeScreen,
   type Place,
 } from '@/lib/arrange';
-import { blockPanel, missingParts, sellsHere } from '@/lib/blocks';
+import {
+  blockPanel,
+  missingInWords,
+  missingParts,
+  sellsHere,
+} from '@/lib/blocks';
 import type { Block } from '@/lib/db';
 import type { PageFrame } from '@/lib/page-layout';
 import type { pageTheme } from '@/lib/page-fonts';
@@ -212,7 +217,7 @@ export const EditorPreview = memo(function EditorPreview({
               <span className="text-site-text block font-semibold">
                 {blockPanel(block?.type ?? '')?.label}
               </span>
-              Add {missing.join(' and ').toLowerCase()} to show this section.
+              Add {missingInWords(missing)} to show this section.
             </button>
           );
         }

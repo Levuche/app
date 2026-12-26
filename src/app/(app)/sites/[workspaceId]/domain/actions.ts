@@ -21,7 +21,7 @@ import { database, listAddOns, siteAction } from '@/lib/sites';
 
 /*
  * Connecting, checking and removing a page's own domain (#591). The owner
- * and admins only (`manage`, app:site:manage), as for the page's address:
+ * and admins only (`ownDomain`, app:site:manage), as for the page's address:
  * checked with Buildbase on every call, whatever the page showed. Buying
  * the year is buyAddOn('domain') in ../buy-actions.ts (`buy`).
  */
@@ -56,7 +56,7 @@ const CHECKED: Record<CheckResult, { said?: string; failed?: string }> = {
 
 /** Connects the domain typed to the page, once its year is paid. */
 export const connectDomain = siteAction(
-  'manage',
+  'ownDomain',
   { workspace: fromForm, refused },
   async (
     { site, paid },
@@ -108,7 +108,7 @@ export const connectDomain = siteAction(
 
 /** Checks the records and the certificate again (Check again). */
 export const checkDomainNow = siteAction(
-  'manage',
+  'ownDomain',
   { workspace: fromForm, refused },
   async (
     { site }: { site: { id: string; workspaceId: string } },
@@ -126,7 +126,7 @@ export const checkDomainNow = siteAction(
 
 /** Removes the domain: the levuche.page address is the main one again. */
 export const removeDomain = siteAction(
-  'manage',
+  'ownDomain',
   { workspace: fromForm, refused },
   async (
     { site }: { site: { id: string; workspaceId: string } },

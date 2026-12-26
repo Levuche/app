@@ -1349,6 +1349,16 @@ export const notReadYet = (type: string): string | null =>
       ? LIVE_SECTIONS[type].missing
       : null;
 
+/**
+ * What a section still misses, for the middle of a sentence: "Add who said
+ * it and the contributions from GitHub to show this section." Only a
+ * part's first letter goes small, so a name keeps its capitals.
+ */
+export const missingInWords = (missing: readonly string[]) =>
+  missing
+    .map((part) => part.charAt(0).toLowerCase() + part.slice(1))
+    .join(' and ');
+
 /** What to do about a section that isn't read yet, for Publish to say. */
 const notReadAdvice = (type: string) =>
   isLiveType(type)
