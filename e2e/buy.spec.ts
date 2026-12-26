@@ -154,11 +154,12 @@ test('a buyer who asked for it is reminded once of a checkout left unpaid', asyn
   const [{ order }] = d1<{ order: string }>(
     `SELECT order_id AS "order" FROM order_origins WHERE site_id = ${site}`
   );
-  // Ticked, it's kept; the box is empty again on the way back.
+  // Ticked, it's kept, and the box is as they left it on the way back: the
+  // same form pressed again is the same order.
   await remind.check();
   await press(page);
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(remind).not.toBeChecked();
+  await expect(remind).toBeChecked();
   expect(asked()).toBe(1);
 
   // As if the first one had been ticked, over a day ago.
