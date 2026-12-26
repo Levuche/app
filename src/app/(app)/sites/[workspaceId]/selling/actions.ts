@@ -101,6 +101,13 @@ export type SellerContactResult = {
   errors?: Partial<Record<SellerContactField, string>>;
   /** Once saved, the contact as saved, as the form's next `seen` (#437). */
   seen?: SellerContact | null;
+  /**
+   * When refused, what was typed, so the form shows it again: React empties
+   * a form after its action (#1554).
+   */
+  typed?: Partial<
+    Record<'email' | 'address' | 'legalName' | 'business', string>
+  >;
 } | null;
 
 const SAVE_AGAIN = 'That didn’t save. Reload and try again.';
@@ -147,6 +154,16 @@ export const saveSellerContact = siteAction(
     const workspaceId = access.site.workspaceId;
     const seen = seenIn(form, anyJson);
     if (seen === undefined) return { ok: false, message: SAVE_AGAIN };
+    const text = (name: string) => {
+      const value = form.get(name);
+      return typeof value === 'string' ? value.slice(0, 1000) : undefined;
+    };
+    const typed = {
+      email: text('email'),
+      address: text('address'),
+      legalName: text('legalName'),
+      business: text('business'),
+    };
     const checked = checkSellerContact({
       email: form.get('email'),
       address: form.get('address'),
@@ -159,6 +176,7 @@ export const saveSellerContact = siteAction(
         ok: false,
         message: CREATOR_SELLING_WORDS.sellerContact.fix,
         errors: checked.errors,
+        typed,
       };
     const store = siteStore(await database(), { workspaceId });
     const saved = await savePart(access, PART.sellerContact(), async () => {
@@ -192,6 +210,7 @@ export const saveSellerContact = siteAction(
         message: CREATOR_SELLING_WORDS.sellerContact.notTaken,
         errors,
         seen: seenNow,
+        typed,
       };
     }
     if (passed?.kind === 'down' || passed?.kind === 'refused')
@@ -199,6 +218,7 @@ export const saveSellerContact = siteAction(
         ok: false,
         message: CREATOR_SELLING_WORDS.sellerContact.notPassed,
         seen: seenNow,
+        typed,
       };
     return {
       ok: true,

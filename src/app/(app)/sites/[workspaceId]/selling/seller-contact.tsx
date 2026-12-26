@@ -51,6 +51,9 @@ export function SellerContactForm({
   const [result, save, saving] = useActionState(saveSellerContact, null);
   const seen = useSeen(contact, result?.seen);
   const errors = result?.errors ?? {};
+  // A refused save gives back what was typed: React empties a form after
+  // its action, and the fields start again from these (#1554).
+  const typed = result?.ok === false ? result.typed : undefined;
   const editable = canManage && !saveFirst;
   const disabled = !editable || saving;
   return (
@@ -92,7 +95,7 @@ export function SellerContactForm({
           type="text"
           autoComplete="name"
           required={needsLegalName}
-          defaultValue={contact?.legalName ?? ''}
+          defaultValue={typed?.legalName ?? contact?.legalName ?? ''}
           maxLength={LEGAL_NAME_MAX}
           disabled={disabled}
           aria-invalid={errors.legalName ? true : undefined}
@@ -125,9 +128,11 @@ export function SellerContactForm({
                 name="business"
                 value={kind}
                 defaultChecked={
-                  contact?.business === undefined
-                    ? false
-                    : contact.business === (kind === 'business')
+                  typed?.business
+                    ? typed.business === kind
+                    : contact?.business === undefined
+                      ? false
+                      : contact.business === (kind === 'business')
                 }
                 disabled={disabled}
                 className="size-5 shrink-0"
@@ -147,7 +152,7 @@ export function SellerContactForm({
           type="email"
           autoComplete="email"
           required
-          defaultValue={contact?.email ?? ''}
+          defaultValue={typed?.email ?? contact?.email ?? ''}
           maxLength={MAX_CONTACT_EMAIL}
           disabled={disabled}
           aria-invalid={errors.email ? true : undefined}
@@ -172,7 +177,7 @@ export function SellerContactForm({
           name="address"
           rows={3}
           autoComplete="street-address"
-          defaultValue={contact?.address ?? ''}
+          defaultValue={typed?.address ?? contact?.address ?? ''}
           maxLength={MAX_CONTACT_ADDRESS}
           disabled={disabled}
           aria-invalid={errors.address ? true : undefined}

@@ -151,6 +151,10 @@ test('Start selling asks who sells before payments, once, and passes it on', asy
   await who.getByRole('button', { name: 'Save contact details' }).click();
   await expect(who).toContainText('Use at least 2 characters.');
   await expect(who).toHaveAttribute('data-step-state', 'current');
+  // What was typed is still there to correct, not emptied by the refusal.
+  await expect(who.getByLabel('Email buyers write to')).toHaveValue(
+    'hello@example.com'
+  );
 
   // Given: the step is done and payments is next, with Buildbase's own
   // form there. No seller yet, so nothing went to Buildbase: it goes with
