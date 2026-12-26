@@ -279,8 +279,16 @@ test('the invoice details are shown, and a save writes over nothing in them', as
   await page.reload();
   await expect(name).toHaveValue('Rao Studio');
 
-  // Taken away on purpose, it's taken away there too.
+  // Taken away on purpose, it's taken away there too. While that can't be
+  // told, nothing is saved here either, and pressing again sends it.
+  await ask(request, '/e2e/asks-who', { workspaceId: id, down: true });
+  const before = kept(id);
   await address.fill('');
+  await save.click();
+  await expect(status).toHaveText('That didn’t save. Reload and try again.');
+  await expect(address).toHaveValue('');
+  expect(kept(id)).toEqual(before);
+  await ask(request, '/e2e/asks-who', { workspaceId: id });
   await save.click();
   await expect(status).toHaveText(SAVED_WHO);
   expect(await issuer()).toMatchObject({

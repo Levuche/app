@@ -58,7 +58,8 @@
 //   selling (422 SELLER_DETAILS_NEEDED without a legal name), PUT
 //   .../selling/contact changes the details, and an order paid from then on
 //   keeps them as `sellerAtSale`. They're the seller's invoice details too
-//   (.../selling/invoicing), so either form changes both.
+//   (.../selling/invoicing), so either form changes both. With `down`, a
+//   change is answered 503 until it's asked without.
 // - POST /api/v1/public/workspaces/:id/selling/stop-unsold: ends the open
 //   checkouts of a workspace that hasn't sold, { sold: false, ended }; one
 //   that sold is 409 SELLER_HAS_ORDERS. Not published yet.
@@ -498,6 +499,8 @@ export function createSelling({
   const invoicing = new Map();
   /** Workspaces whose seller is asked who sells (#1554), and what they said. */
   const asksWho = new Map();
+  /** Workspaces whose change of who sells gets a 503, when a test says so. */
+  const whoDown = new Set();
   /** Who sells, kept where the invoice details are, as Buildbase does. */
   const keepWho = (workspaceId, who) => {
     asksWho.set(workspaceId, who);
@@ -1538,9 +1541,14 @@ export function createSelling({
       }
     }
     if (method === 'POST' && path === '/e2e/asks-who') {
-      const { workspaceId } = await read();
+      const { workspaceId, down } = await read();
       if (!workspaceId)
         return { status: 400, body: { message: 'workspaceId' } };
+      if (down) {
+        whoDown.add(workspaceId);
+        return { status: 200, body: { workspaceId, down } };
+      }
+      whoDown.delete(workspaceId);
       // The invoice details from before are already known.
       const { legalName, address } = invoicing.get(workspaceId) ?? {};
       asksWho.set(workspaceId, legalName ? { legalName, address } : {});
@@ -1964,6 +1972,8 @@ export function createSelling({
     if (whoWorkspace && method === 'PUT') {
       const refused = member?.(whoWorkspace);
       if (refused) return refused;
+      if (whoDown.has(whoWorkspace))
+        return refusal(503, 'server_error', 'Please try again later.');
       const was = asksWho.get(whoWorkspace);
       if (!was)
         return refusal(404, 'SELLING_UNAVAILABLE', 'These are not asked for.');
