@@ -97,9 +97,12 @@ creator's own policies are never kept there (P1-67).
   publishes now. A version's text comes from Buildbase or, before it's
   published, from levuche.com's drafts (`content/legal-drafts` in
   Levuche/website), and only when its own hash is the one listed. The
-  deploy **stops, red,** while the archive can't be reached or a listed
+  deploy **stops, red,** while the archive can't be reached, while the
+  bucket has no lock rule that keeps every text for good, or while a listed
   version has no text anywhere, unless it's one of `LOST_TEXTS`
-  (`scripts/archive-terms.ts`).
+  (`scripts/archive-terms.ts`). Nothing is written before the lock rule
+  is there. Wrangler makes a bound bucket that's missing by itself, with no
+  rule, which is why the bucket alone isn't enough.
 - **When someone agrees,** the app keeps the text and the fee rule first:
   Start selling's Agree, the Home card's Agree, a fan joining a program and
   a sale card's Put on sale. Without the archive, nothing is recorded.
@@ -110,8 +113,12 @@ creator's own policies are never kept there (P1-67).
 
 ### Owner's steps, before this is merged into dev
 
-A deploy stops while its bucket is missing, so make both first, from a
-machine signed in to the levuche.com account (`npx wrangler login`):
+A deploy stops while its bucket is missing or has no lock rule, so make
+both first, from a machine signed in to the levuche.com account
+(`npx wrangler login`). `levuche-terms-archive-dev` may already exist: the
+first pull request with the binding uploaded a preview of the dev Worker,
+and Wrangler made the missing bucket then, empty and with no lock rule. Skip
+its `create` line if so, but never its lock rule.
 
 ```sh
 npx wrangler r2 bucket create levuche-terms-archive-dev
@@ -127,9 +134,10 @@ domain, no lifecycle rule), then the bucket's Settings > Bucket lock rules
 > can't be undone for what it already holds, which is the point.
 
 The deploy reaches the bucket with the repository's `CLOUDFLARE_API_TOKEN`,
-through Wrangler's remote binding, so the token needs R2 read and write on
-these buckets, as it has for the backups, and Workers Scripts: Edit, which
-every deploy already uses. No new key.
+through Wrangler's remote binding, and reads its lock rules from
+Cloudflare's API, so the token needs R2 read and write on these buckets, as
+it has for the backups, and Workers Scripts: Edit, which every deploy
+already uses. No new key.
 
 Then, once the buckets exist:
 

@@ -33,6 +33,7 @@ import {
   type Candidate,
   fromRecords,
   listedTexts,
+  lockKeepsForever,
   LOST_TEXTS,
   RECORD_QUERIES,
   type Wanted,
@@ -135,6 +136,33 @@ before(async () => {
       `/raw/${OLD_PRIVACY_COMMIT}/content/legal-drafts/privacy.md`
     )
       return send(200, `---\nversion: 0.1\n---\n\n${PRIVACY_BODY}\n`);
+    // Cloudflare's answer for the bucket's lock rules: one that keeps
+    // everything for good, unless the account is `no-lock`.
+    if (
+      url.pathname ===
+      '/cf/accounts/made-up/r2/buckets/levuche-terms-archive-dev/lock'
+    )
+      return send(
+        200,
+        JSON.stringify({
+          success: true,
+          result: {
+            rules: [
+              {
+                id: 'keep-forever',
+                enabled: true,
+                prefix: '',
+                condition: { type: 'Indefinite' },
+              },
+            ],
+          },
+        })
+      );
+    if (url.pathname.startsWith('/cf/accounts/no-lock/'))
+      return send(
+        200,
+        JSON.stringify({ success: true, result: { rules: [] } })
+      );
     if (url.pathname === '/github/commits')
       return send(200, JSON.stringify([{ sha: OLD_PRIVACY_COMMIT }]));
     send(404, 'not here');
@@ -182,6 +210,9 @@ function run(
       BUILDBASE_SCRIPTS_TOKEN: 'org:made-up',
       WEBSITE_RAW_URL: `${origin}/raw`,
       WEBSITE_API_URL: `${origin}/github`,
+      CLOUDFLARE_API_BASE_URL: `${origin}/cf`,
+      CLOUDFLARE_ACCOUNT_ID: 'made-up',
+      CLOUDFLARE_API_TOKEN: 'made-up',
       ...extra,
     },
   });
@@ -338,6 +369,21 @@ test('a deploy stops, red, when a version the code lists has no text anywhere, a
     );
 });
 
+test('nothing is written, and a deploy stops red, while the bucket has no lock rule that keeps every text', async () => {
+  const before = lastReport();
+  const { status, out } = await run(['--write', '--deploy'], {
+    CLOUDFLARE_ACCOUNT_ID: 'no-lock',
+  });
+  assert.equal(status, 1, out);
+  assert.match(out, /::error::archive-legal: .*has no lock rule/);
+  // No report, so nothing ran after the check.
+  assert.deepEqual(lastReport(), before);
+  // Nor without a key to ask with.
+  const keyless = await run(['--write'], { CLOUDFLARE_API_TOKEN: '' });
+  assert.equal(keyless.status, 1, keyless.out);
+  assert.match(keyless.out, /has no lock rule/);
+});
+
 test('a deploy stops, red, when the archive can’t be opened', async () => {
   const file = join(dir, 'not-a-folder');
   writeFileSync(file, 'x');
@@ -491,6 +537,33 @@ test('a deploy stops for a listed version whose text is found nowhere, but not f
   assert.ok(
     report.missing.some((one) => one.lost && one.version === lost.version)
   );
+});
+
+test('only an enabled lock rule with no end that covers texts/ counts', () => {
+  const rule = (over: object) => ({
+    result: {
+      rules: [
+        {
+          enabled: true,
+          prefix: '',
+          condition: { type: 'Indefinite' },
+          ...over,
+        },
+      ],
+    },
+  });
+  assert.equal(lockKeepsForever(rule({})), true);
+  assert.equal(lockKeepsForever(rule({ prefix: 'texts/' })), true);
+  assert.equal(lockKeepsForever(rule({ prefix: 'other/' })), false);
+  assert.equal(lockKeepsForever(rule({ enabled: false })), false);
+  assert.equal(
+    lockKeepsForever(
+      rule({ condition: { type: 'Age', maxAgeSeconds: 86400 } })
+    ),
+    false
+  );
+  assert.equal(lockKeepsForever({ result: { rules: [] } }), false);
+  assert.equal(lockKeepsForever(null), false);
 });
 
 test('the records’ hashes are wanted with their tables, and their fee rules found', () => {

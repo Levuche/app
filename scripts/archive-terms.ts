@@ -524,6 +524,40 @@ export async function archiveTexts({
   return report;
 }
 
+/**
+ * Whether a bucket's lock rules keep every kept text for good: an enabled
+ * rule with no end (`Indefinite`) whose prefix covers `texts/`. The answer
+ * of Cloudflare's GET /accounts/<id>/r2/buckets/<bucket>/lock. Wrangler
+ * makes a bound bucket that's missing, with no rule, so a bucket alone
+ * proves nothing: nothing is written until this holds.
+ */
+export function lockKeepsForever(answer: unknown): boolean {
+  const result =
+    typeof answer === 'object' && answer !== null && 'result' in answer
+      ? (answer as { result: unknown }).result
+      : null;
+  const rules =
+    typeof result === 'object' && result !== null && 'rules' in result
+      ? (result as { rules: unknown }).rules
+      : null;
+  if (!Array.isArray(rules)) return false;
+  return rules.some((rule: unknown) => {
+    if (typeof rule !== 'object' || rule === null) return false;
+    const { enabled, prefix, condition } = rule as {
+      enabled?: unknown;
+      prefix?: unknown;
+      condition?: { type?: unknown } | null;
+    };
+    return (
+      enabled !== false &&
+      (prefix === undefined ||
+        prefix === null ||
+        (typeof prefix === 'string' && 'texts/'.startsWith(prefix))) &&
+      condition?.type === 'Indefinite'
+    );
+  });
+}
+
 /** The texts a deploy can't go out without: needed, missing, not lost. */
 export const blocking = (report: ArchiveReport) =>
   report.missing.filter((one) => one.needed && !one.lost);

@@ -736,6 +736,12 @@ kind, slug, version. Rules:
 - **Nothing deletes there.** `ArchiveBucket` has no delete, the bucket has an
   indefinite lock rule, and `text-archive.test.ts` fails on any line that
   names the archive and a delete. Never add a lifecycle rule to it.
+- **Wrangler makes a missing bound bucket by itself** (`versions upload` and
+  `deploy` both provision it, empty, with no lock rule): a PR's preview made
+  `levuche-terms-archive-dev` that way. So the script reads the bucket's lock
+  rules (`lockKeepsForever`) before any write, and the deploy stops red
+  without an indefinite rule covering `texts/`. Adding any R2 binding to
+  `wrangler.jsonc` creates its bucket on the next preview.
 - **Keep before you record.** Every agreement takes a `keep` (the app passes
   `keepBeforeAgreeing` from `src/lib/sites.ts`) and records nothing when it
   answers false: Start selling (terms body and fee rule), the Home card (fee

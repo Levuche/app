@@ -19,7 +19,9 @@
 //
 // The log is public: one line, done or failed, and the report's name, from
 // scripts/data-script.mjs. A deploy that stops names the versions it lacks,
-// which are public in the code. The archive is reached through Wrangler's
+// which are public in the code. Nothing is written until the bucket has a
+// lock rule that keeps every text for good (Wrangler makes a bound bucket
+// that's missing, with none). The archive is reached through Wrangler's
 // remote binding to the bucket (no key of its own), so it is written as the
 // app writes it: with its metadata, and only if nothing is there.
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -35,6 +37,7 @@ import {
   draftCommits,
   fromRecords,
   listedTexts,
+  lockKeepsForever,
   RECORD_QUERIES,
   websiteDrafts,
   websiteVersions,
@@ -83,6 +86,33 @@ async function openArchive(target) {
     quiet();
     throw new StepFailed(`couldn't open the terms archive ${bucket} (${HOW})`);
   }
+}
+
+/**
+ * Nothing is written to a bucket that could lose it: the bucket must have
+ * a lock rule that keeps every text for good. Read with the deploy's own
+ * Cloudflare key; a bucket Wrangler made by itself has none, and stops here.
+ */
+async function checkLock(target) {
+  const bucket = ARCHIVE_BUCKETS[target];
+  const api = (
+    process.env.CLOUDFLARE_API_BASE_URL?.trim() ||
+    'https://api.cloudflare.com/client/v4'
+  ).replace(/\/+$/, '');
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  let answer = null;
+  if (account && token)
+    answer = await fetchFn(
+      `${api}/accounts/${account}/r2/buckets/${bucket}/lock`,
+      { headers: { authorization: `Bearer ${token}` } }
+    )
+      .then((one) => (one.ok ? one.json() : null))
+      .catch(() => null);
+  if (!lockKeepsForever(answer))
+    throw new StepFailed(
+      `the terms archive ${bucket} has no lock rule that keeps every text for good, so nothing was written (${HOW})`
+    );
 }
 
 /** fetch, with a limit, tried twice when the connection drops. */
@@ -135,6 +165,7 @@ await dataScript(
     if (!deploy) refs.push(...(await draftCommits(fetchFn).catch(() => [])));
     candidates.push(...(await websiteDrafts(fetchFn, refs).catch(() => [])));
 
+    if (write) await checkLock(target);
     const archive = await openArchive(target);
     let report;
     try {
