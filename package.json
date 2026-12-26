@@ -32,7 +32,8 @@
     "pictures:deploy": "cd pictures && wrangler deploy",
     "pictures:deploy:dev": "cd pictures && wrangler deploy --env dev",
     "sites:speed": "node sites/speed.mjs",
-    "skills": "node .claude/shared-skills.mjs"
+    "skills": "node .claude/shared-skills.mjs",
+    "words": "node .claude/skills/levuche-words/check.mjs"
   },
   "dependencies": {
     "@buildbase/sdk": "^1.24.0",

@@ -1,0 +1,97 @@
+{
+  "about": "Where `npm run words` looks for hard words, and what it leaves alone. The words are in Levuche/design, skill levuche-words. Give every line a reason.",
+  "old": "list",
+  "read": ["src", "sites/src", "docs/help"],
+  "skip": [
+    {
+      "path": "src/app/(app)/(main)/staff",
+      "why": "Only the Levuche team sees it."
+    },
+    {
+      "path": "src/app/(app)/(main)/controls",
+      "why": "A gallery of parts for the people who build the app."
+    },
+    {
+      "path": "src/app/api/staff",
+      "why": "Only the Levuche team's tools read it."
+    },
+    { "path": "src/lib/agent", "why": "AI apps read it, not people." },
+    {
+      "path": "src/lib/agent-discovery.ts",
+      "why": "AI apps read it, not people."
+    },
+    {
+      "path": "src/components/web-mcp-tools.tsx",
+      "why": "AI apps read it, not people."
+    },
+    {
+      "path": "src/lib/dns-check.ts",
+      "why": "The nightly check writes it to its own log."
+    },
+    {
+      "path": "src/lib/showcase-stories.ts",
+      "why": "Only the Levuche team writes showcase stories."
+    },
+    {
+      "path": "src/lib/billing-events.ts",
+      "why": "A log for the Levuche team."
+    }
+  ],
+  "allow": [
+    {
+      "path": "src/lib/size-steps.ts",
+      "words": ["Medium"],
+      "why": "Here Medium is a size."
+    },
+    {
+      "path": "docs/help/selling-downloads.md",
+      "words": ["CSV", "JSON"],
+      "why": "The list of file kinds a creator can upload, by name."
+    },
+    {
+      "path": "src/lib/search-console.ts",
+      "words": ["HTML"],
+      "why": "HTML tag is the name of a button in Google Search Console."
+    },
+    {
+      "path": "src/app/(app)/sites/[workspaceId]/search-console-setting.tsx",
+      "words": ["HTML"],
+      "why": "HTML tag is the name of a button in Google Search Console."
+    },
+    {
+      "path": "docs/help/google.md",
+      "words": ["HTML"],
+      "why": "HTML tag is the name of a button in Google Search Console."
+    },
+    {
+      "path": "src/lib/blocks.ts",
+      "words": ["repository", "repositories", "npm"],
+      "why": "The names of the sections made for programmers."
+    },
+    {
+      "path": "src/lib/section-menu.ts",
+      "words": ["repository", "repositories", "npm"],
+      "why": "The names of the sections made for programmers."
+    },
+    {
+      "path": "src/lib/section-links.ts",
+      "words": ["repository", "repositories", "npm"],
+      "why": "The names of the sections made for programmers."
+    },
+    {
+      "path": "src/lib/live-sections.ts",
+      "words": ["repository", "repositories", "npm"],
+      "why": "The names of the sections made for programmers."
+    },
+    {
+      "path": "src/lib/live-read.ts",
+      "words": ["repository", "repositories", "npm"],
+      "why": "The names of the sections made for programmers."
+    },
+    {
+      "path": "src/lib/paste-link.ts",
+      "words": ["repository", "repositories", "npm"],
+      "why": "The names of the sections made for programmers."
+    }
+  ]
+}
