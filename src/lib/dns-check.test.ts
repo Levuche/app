@@ -347,6 +347,12 @@ function goodNight(ends: Record<string, string>) {
       ]);
     if (type === 'CNAME')
       return doh(0, [{ type: 5, data: 'pages.status.test.' }]);
+    if (type === 'MX') return doh(0, [{ type: 15, data: '10 mx.mail.test.' }]);
+    if (type === 'TXT')
+      return doh(0, [
+        { type: 16, data: '"v=spf1 include:mail.test -all"' },
+        { type: 16, data: '"v=DMARC1; p=reject"' },
+      ]);
     return doh(3);
   };
 }
@@ -371,7 +377,12 @@ test('a good night has no problems, and the log shows every row', async () => {
     )
   );
   assert.ok(lines.includes(`${WILDCARD_PROBE} A: 104.21.5.6`));
-  assert.ok(lines.includes('levuche.com MX: none [not pinned yet]'));
+  assert.ok(lines.includes('levuche.com MX: 10 mx.mail.test [not pinned yet]'));
+  assert.ok(
+    lines.includes(
+      '_dmarc.levuche.page TXT (v=DMARC1): v=DMARC1; p=reject [not pinned yet]'
+    )
+  );
   assert.ok(lines.includes('levuche.page ends on 2027-06-01 (151 days)'));
 });
 
@@ -464,6 +475,8 @@ globalThis.fetch = async (url) => {
   if (type === 'A') return answer({ Status: 0, Answer: [{ type: 1, data: '104.21.5.6' }] });
   if (type === 'NS') return answer({ Status: 0, Answer: [{ type: 2, data: 'ada.ns.cloudflare.com.' }] });
   if (type === 'CNAME') return answer({ Status: 0, Answer: [{ type: 5, data: 'pages.status.test.' }] });
+  if (type === 'MX') return answer({ Status: 0, Answer: [{ type: 15, data: '10 mx.mail.test.' }] });
+  if (type === 'TXT') return answer({ Status: 0, Answer: [{ type: 16, data: '"v=spf1 -all"' }, { type: 16, data: '"v=DMARC1; p=reject"' }] });
   return answer({ Status: 3 });
 };
 `
@@ -524,4 +537,19 @@ test('the script passes a good night and fails a bad one', () => {
     /::error::app\.levuche\.com A is missing \(the app\)\./
   );
   assert.equal(bad.output, '');
+});
+
+test('a mail record that goes missing fails, whatever its value was', () => {
+  const mx = DNS_RECORDS.find((one) => one.type === 'MX');
+  assert.ok(mx);
+  assert.equal(mx.expect, 'present');
+  assert.equal(
+    recordProblem(mx, { ok: true, answers: [] }, null),
+    'levuche.com MX is missing (mail to levuche.com).'
+  );
+  assert.equal(
+    recordProblem(mx, { ok: true, answers: ['10 mx.other.test'] }, null),
+    null
+  );
+  for (const one of DNS_RECORDS) assert.notEqual(one.expect, 'unconfirmed');
 });
