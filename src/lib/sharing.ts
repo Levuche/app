@@ -174,15 +174,41 @@ export function cleanShareText(value: unknown, max: number): string | null {
   return line ? line.slice(0, max) : null;
 }
 
+/** Search engines show about this much of a description. */
+const SHOWN_DESCRIPTION = 160;
+
+/**
+ * The first words a visitor reads on a page: its first Text section, or
+ * else the line under its first Heading. One line, without marks, cut at a
+ * word. Null when it has neither.
+ */
+function firstWords(page: Pick<SharedPage, 'blocks'>): string | null {
+  const first = (type: string, name: string) => {
+    for (const block of page.blocks) {
+      if (block.type !== type || !isRecord(block.props)) continue;
+      const words = text(block.props[name]);
+      if (words) return withoutMarks(words).replace(/\s+/g, ' ').trim();
+    }
+    return null;
+  };
+  const words =
+    first('text-block', 'text') ?? first('section-heading', 'detail');
+  if (!words || words.length <= SHOWN_DESCRIPTION) return words;
+  const cut = words.slice(0, SHOWN_DESCRIPTION);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:–—-]+$/, '')}…`;
+}
+
 /**
  * The page's title and description: the creator's own, or else the
- * profile's name (or the handle) and tagline.
+ * profile's name (or the handle) and tagline. A page with no tagline, as
+ * most beside Home, is described by its own first words.
  */
 export function shareText(page: SharedPage, handle: string) {
   const { name, tagline } = profile(page);
   return {
     title: text(page.shareTitle) ?? name ?? handle,
-    description: text(page.shareDescription) ?? tagline,
+    description: text(page.shareDescription) ?? tagline ?? firstWords(page),
   };
 }
 
@@ -207,6 +233,20 @@ export function siteName(
   const home = pages.find((page) => page.path === '');
   const face = facePage(pages);
   return text(home?.shareTitle) ?? (face && profile(face).name) ?? handle;
+}
+
+/**
+ * The site's short name, which Google shows above each result: the name in
+ * Home's profile, else as `siteName`. Not `siteName` alone, whose title
+ * can be a whole line; Google passes over a long name and shows the address
+ * ("levuche.page") in its place.
+ */
+export function searchName(
+  pages: readonly (SharedPage & { path: string })[],
+  handle: string
+): string {
+  const home = pages.find((page) => page.path === '');
+  return (home && profile(home).name) ?? siteName(pages, handle);
 }
 
 /**

@@ -14,7 +14,6 @@ const LIVE: Row = {
   current: 'maya',
   status: 'live',
   liveVersion: 3,
-  publishedAt: '2026-12-01T00:00:00.000Z',
   hideFromSearch: 0,
   showBadge: 1,
   domain: null,
