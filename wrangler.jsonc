@@ -135,6 +135,11 @@
       "routes": [{ "pattern": "app-dev.levuche.com", "custom_domain": true }],
       "workers_dev": false,
       "preview_urls": true,
+      // Where Stats reads its last 7, 30 and 90 days: the dataset the dev sites
+      // Worker writes (sites/wrangler.jsonc). Without it the app reads
+      // production's, which has none of dev's sites, and Stats says "No
+      // visits yet" for every one. Production's is the reader's default.
+      "vars": { "PAGE_STATS_DATASET": "levuche_page_stats_dev" },
       "ratelimits": [
         {
           "name": "AUTH_LIMITER",
