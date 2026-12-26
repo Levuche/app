@@ -31,12 +31,14 @@ import {
   archiveTexts,
   blocking,
   type Candidate,
+  DRAFT_REFS,
   fromRecords,
   listedTexts,
   lockKeepsForever,
   LOST_TEXTS,
   RECORD_QUERIES,
   type Wanted,
+  websiteDrafts,
 } from '../../scripts/archive-terms.ts';
 import { BOX_TEXTS } from '../lib/selling/consent-texts.ts';
 import { legalTextHash } from '../lib/selling/seller-terms-text.ts';
@@ -517,6 +519,42 @@ test('a deploy keeps every version the code lists, and goes on once all are kept
   assert.deepEqual(again.saved, []);
   assert.deepEqual(blocking(again), []);
   assert.equal(again.kept.length, wanted.length);
+});
+
+test('a deploy finds a version a newer draft replaced on both branches', async () => {
+  const old = 'Version one, made up.';
+  const kept = DRAFT_REFS.find((ref) => /^[0-9a-f]{40}$/.test(ref));
+  assert.ok(kept, 'a commit is listed beside the branches');
+  assert.deepEqual(DRAFT_REFS.slice(0, 2), ['main', 'dev']);
+  // Both branches have the next version; only the commit has the first.
+  const website = (async (address: string | URL | Request) => {
+    const path = String(address);
+    if (!path.endsWith('/content/legal-drafts/seller-terms.md'))
+      return new Response('not here', { status: 404 });
+    return new Response(
+      path.includes(`/${kept}/`)
+        ? `---\nversion: x-1\n---\n\n${old}\n`
+        : '---\nversion: x-2\n---\n\nVersion two, made up.\n'
+    );
+  }) as typeof fetch;
+  const wanted = await listedTexts({
+    seller: [{ version: 'x-1', textHash: await legalTextHash(old) }],
+    buying: [],
+    fans: [],
+  });
+  const stops = async (refs: readonly string[]) =>
+    names(
+      blocking(
+        await archiveTexts({
+          bucket: memoryBucket(),
+          wanted,
+          candidates: await websiteDrafts(website, refs),
+          write: true,
+        })
+      )
+    );
+  assert.deepEqual(await stops(['main', 'dev']), ['seller-terms x-1']);
+  assert.deepEqual(await stops(DRAFT_REFS), []);
 });
 
 test('a deploy stops for a listed version whose text is found nowhere, but not for a lost one', async () => {

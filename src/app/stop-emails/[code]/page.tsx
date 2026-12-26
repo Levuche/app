@@ -4,6 +4,7 @@ import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { stopLinkSite } from '@/lib/selling/buyer-email-store';
 import { TEST_CODE } from '@/lib/selling/buyer-emails';
+import { signupSeller } from '@/lib/selling/news-signups';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
 import { sellingDb } from '@/lib/selling/db';
 import { databases } from '@/lib/sites';
@@ -29,14 +30,18 @@ export const metadata: Metadata = {
 export default async function StopEmailsPage({ params }: Props) {
   const { code } = await params;
   if (code === TEST_CODE) return <Said body={WORDS.test} />;
-  const link = await stopLinkSite(sellingDb(await databases()), code);
+  const env = await databases();
+  const link = await stopLinkSite(sellingDb(env), code);
   if (!link) return <Said body={WORDS.unknown} />;
+  const seller =
+    (link.signupId && (await signupSeller(env.DB, link.signupId))) ||
+    link.seller;
   if (link.stopped)
-    return <Said title={WORDS.done(link.seller)} body={WORDS.doneBody} done />;
+    return <Said title={WORDS.done(seller)} body={WORDS.doneBody} done />;
   return (
     <PageShell>
       <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold wrap-anywhere">
-        {WORDS.ask(link.seller)}
+        {WORDS.ask(seller)}
       </h1>
       <p className="m-0">{WORDS.body}</p>
       <form action={stopNow}>

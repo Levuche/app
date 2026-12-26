@@ -13,7 +13,11 @@ import { deleteFormAnswer, storeFormAnswer } from '../forms.ts';
 import { migratedD1 } from '../../test/d1.ts';
 import { groupedD1 } from '../../test/selling-groups.ts';
 import { runBuyerEmails } from './buyer-email-run.ts';
-import { buyerEmailStore, stopEmails } from './buyer-email-store.ts';
+import {
+  buyerEmailStore,
+  stopEmails,
+  stopLinkSite,
+} from './buyer-email-store.ts';
 import {
   chosenPeople,
   DAY_MS,
@@ -30,7 +34,8 @@ import {
   confirmedSignups,
   confirmLink,
   confirmSignup,
-  signupAddress,
+  signupPerson,
+  signupSeller,
 } from './news-signups.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-news-signups-'));
@@ -151,7 +156,7 @@ test('a sign-up counts only once its address confirmed it', async () => {
   assert.doesNotMatch(sent[0].text, /stop-emails/);
 
   assert.deepEqual(await confirmedSignups(db, siteId), []);
-  assert.equal(await signupAddress(db, siteId, code), null);
+  assert.equal(await signupPerson(db, siteId, code), null);
   // Opening the link changes nothing: mail apps do that.
   assert.deepEqual(await confirmLink(env(), code, NOON), {
     seller: 'Test page',
@@ -163,7 +168,10 @@ test('a sign-up counts only once its address confirmed it', async () => {
   assert.equal((await confirmLink(env(), code, NOON))?.state, 'done');
   const [one] = await confirmedSignups(db, siteId);
   assert.equal(one.id, code);
-  assert.equal(await signupAddress(db, siteId, code), 'fan@example.com');
+  assert.deepEqual(await signupPerson(db, siteId, code), {
+    email: 'fan@example.com',
+    seller: 'Test page',
+  });
 });
 
 test('no address is kept beside the answer, and a deleted answer is off the list', async () => {
@@ -173,7 +181,7 @@ test('no address is kept beside the answer, and a deleted answer is off the list
   assert.doesNotMatch(JSON.stringify(results), /fan@/);
   await deleteFormAnswer(db, siteId, answerId);
   assert.deepEqual(await confirmedSignups(db, siteId), []);
-  assert.equal(await signupAddress(db, siteId, code), null);
+  assert.equal(await signupPerson(db, siteId, code), null);
 });
 
 test('one address isn’t asked again and again', async () => {
@@ -295,7 +303,8 @@ test('an email reaches a confirmed sign-up, says why, and stops', async () => {
     {
       sentBy: 'u1',
       sellerId: null,
-      seller: 'Test page',
+      // The payment account's name, which a sign-up never saw.
+      seller: 'Page Ltd',
       email: { subject: 'News', body: 'Hello' },
       itemId: null,
       audience: 'signups',
@@ -322,7 +331,11 @@ test('an email reaches a confirmed sign-up, says why, and stops', async () => {
   assert.equal(sent[0].to, 'kept@example.com');
   assert.match(sent[0].text, /you signed up for Test page’s news/);
   assert.doesNotMatch(sent[0].text, /you bought from/);
+  assert.doesNotMatch(JSON.stringify(sent[0]), /Page Ltd/);
   const code = /stop-emails\/([a-f0-9]{32})/.exec(sent[0].text)?.[1] ?? '';
+  const link = await stopLinkSite(db, code);
+  assert.equal(link?.signupId, kept.code);
+  assert.equal(await signupSeller(db, kept.code), 'Test page');
   assert.equal(await stopEmails(db, code, later(DAY_MS)), true);
   assert.deepEqual(
     signupsToEmail(await confirmedSignups(db, siteId), await store.stops()),

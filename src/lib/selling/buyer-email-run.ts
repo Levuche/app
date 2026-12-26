@@ -30,7 +30,7 @@ import {
   TRIES_MAX,
 } from './buyer-emails.ts';
 import { sellingDb, type SellingEnv } from './db.ts';
-import { signupAddress } from './news-signups.ts';
+import { signupPerson } from './news-signups.ts';
 import { readSale } from './sales.ts';
 import { readKillSwitch } from './switches.ts';
 
@@ -286,7 +286,7 @@ async function run(
       return { as: 'failed' };
     const mail = config as EmailConfig;
     const signup = copy.person === 'signup';
-    const buyer = signup
+    const buyer: { email: string; seller?: string } | Outcome = signup
       ? await signupOf(env.DB, email.siteId, copy.orderId)
       : await buyerOf(mail, copy.orderId, email.workspaceId, fetchFn);
     if (!('email' in buyer)) return buyer;
@@ -306,7 +306,9 @@ async function run(
       .run();
     const message = buyerEmailMessage({
       email,
-      seller: email.seller,
+      // The page's name and the payment account's can differ: a sign-up only
+      // ever saw the first.
+      seller: buyer.seller ?? email.seller,
       contact: email.contact,
       appUrl,
       handle: email.handle,
@@ -332,14 +334,13 @@ async function run(
   }
 }
 
-/** A sign-up's address, unless its answer is gone. */
+/** A sign-up's address and seller's name, unless its answer is gone. */
 async function signupOf(
   db: D1Database,
   siteId: string,
   id: string
-): Promise<{ email: string } | Outcome> {
-  const email = await signupAddress(db, siteId, id);
-  return email ? { email } : { as: 'skipped' };
+): Promise<{ email: string; seller: string } | Outcome> {
+  return (await signupPerson(db, siteId, id)) ?? { as: 'skipped' };
 }
 
 /**
