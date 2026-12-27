@@ -48,8 +48,9 @@ const LIVE_LINKS: Readonly<Record<LiveType, string>> = {
     'Videos come from a YouTube channel. Paste its link, such as https://www.youtube.com/@name.',
   'latest-posts':
     'Posts come from a blog. Paste its link, starting with https://.',
+  // words-ok: RSS. It’s what the button is called where they upload episodes.
   'podcast-episodes':
-    'Episodes come from a podcast’s RSS feed. Paste its link, starting with https://.',
+    'Episodes come from a podcast’s own link, often called its RSS feed where you upload them. It starts with https://.',
   'repo-card':
     'That isn’t a GitHub repository. Paste its link, such as https://github.com/name/repo.',
   'repo-list':

@@ -290,7 +290,7 @@ function OwnFonts({
     if (big) {
       setMessage({
         error: true,
-        text: `${big.name} is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
+        text: `${big.name} is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a web version of the same font.`,
       });
       return;
     }
@@ -325,9 +325,9 @@ function OwnFonts({
       <div>
         <h3 className="text-app-body m-0 font-semibold">Your own fonts</h3>
         <p className={hint}>
-          Upload a font you may use on the web: WOFF2 is smallest. Choose a file
-          for each weight and style, or one variable font for every weight. Its
-          name, weight and style are read from the file.
+          Upload a font you may use on the web. Choose a file for each weight
+          and style, or one file that holds every weight. Its name, weight and
+          style are read from the file.
         </p>
       </div>
       {names.length ? (

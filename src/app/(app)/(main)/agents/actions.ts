@@ -31,5 +31,5 @@ export async function saveAgentSettings(
   for (const { group, mode } of chosen)
     await store.setMode(user.id, group, mode as 'ask' | 'allow');
   revalidatePath('/agents');
-  return { ok: true, message: 'Saved. Your agents follow it from now on.' };
+  return { ok: true, message: 'Saved. Your assistants follow it from now on.' };
 }

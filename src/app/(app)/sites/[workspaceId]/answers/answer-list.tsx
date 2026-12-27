@@ -135,7 +135,8 @@ export function AnswerList({
               : `Delete ${asking} answers? They can’t be brought back.`}
           </p>
           <p className="text-lv-text-2 m-0">
-            Download a CSV first if you want to keep a copy.
+            Download your answers as a spreadsheet first if you want to keep a
+            copy.
           </p>
           <div className="flex flex-wrap gap-2">
             <PressOnce className={buttonClasses('danger')} busy="Deleting…">

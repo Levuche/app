@@ -56,7 +56,7 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
   const form = page.getByRole('form', { name: 'New short link' });
   await form.getByLabel('Name').fill('Spring Sale');
   await form.getByLabel('Goes to').fill('http://shop.example/sale');
-  await form.getByLabel('Source').fill('instagram');
+  await form.getByLabel('Where you share it').fill('instagram');
   await form.getByRole('button', { name: 'Make short link' }).click();
 
   // Nothing is saved while a box needs fixing, and what was typed stays.
@@ -69,7 +69,7 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
   await expect(form.locator('[data-short-link-error="target"]')).toContainText(
     'https://'
   );
-  await expect(form.getByLabel('Source')).toHaveValue('instagram');
+  await expect(form.getByLabel('Where you share it')).toHaveValue('instagram');
   await expectNoA11yViolations(page);
 
   await form.getByLabel('Name').fill('spring-sale');
@@ -109,7 +109,7 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
   await link.getByText('Change where it goes').click();
   const change = link.getByRole('form', { name: 'Change /go/spring-sale' });
   await change.getByLabel('Goes to').fill('https://shop.example/summer');
-  await change.getByLabel('Campaign').fill('summer');
+  await change.getByLabel('What it’s for').fill('summer');
   await change.getByRole('button', { name: 'Save' }).click();
   await expect(change.getByRole('status')).toHaveText(
     'Saved. The link goes there now.'

@@ -57,9 +57,9 @@ export const LINK_TAG_LABELS: Record<
   LinkTag,
   { label: string; example: string }
 > = {
-  source: { label: 'Source', example: 'instagram' },
-  medium: { label: 'Medium', example: 'bio' },
-  campaign: { label: 'Campaign', example: 'spring-sale' },
+  source: { label: 'Where you share it', example: 'instagram' },
+  medium: { label: 'What kind of place', example: 'bio' },
+  campaign: { label: 'What it’s for', example: 'spring-sale' },
 };
 
 /**

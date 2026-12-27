@@ -68,20 +68,20 @@ test('a creator copies a tagged address for each bio, and makes their own', asyn
   // Somewhere else: typed tags are cleaned as Stats keeps them.
   const custom = row.locator('[data-bio-custom]');
   await expect(custom).toContainText('Type a source to get your address.');
-  await custom.getByLabel('Source').fill('My Podcast');
-  await custom.getByLabel('Medium').fill('Audio');
-  await custom.getByLabel('Campaign').fill('maya@example.com');
+  await custom.getByLabel('Where you share it').fill('My Podcast');
+  await custom.getByLabel('What kind of place').fill('Audio');
+  await custom.getByLabel('What it’s for').fill('maya@example.com');
   await expect(custom.locator('[data-bio-hint="campaign"]')).toContainText(
     'email address or an id'
   );
-  await expect(custom.getByLabel('Campaign')).toHaveAttribute(
+  await expect(custom.getByLabel('What it’s for')).toHaveAttribute(
     'aria-invalid',
     'true'
   );
   await expect(custom.locator('[data-bio-address]')).toHaveText(
     `${address}?utm_source=my_podcast&utm_medium=audio`
   );
-  await custom.getByLabel('Campaign').fill('Spring');
+  await custom.getByLabel('What it’s for').fill('Spring');
   await expect(custom.locator('[data-bio-address]')).toHaveText(
     `${address}?utm_source=my_podcast&utm_medium=audio&utm_campaign=spring`
   );

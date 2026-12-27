@@ -40,7 +40,7 @@ export default async function AffiliatesPage() {
         <div className="flex basis-full flex-col gap-2 md:basis-auto">
           <p className="text-lv-text-2 m-0">
             Share your link. When someone you bring pays for their page or an
-            add-on, you earn a share of it.{' '}
+            extra, you earn a share of it.{' '}
             <a href={`${websiteUrl}/affiliates`}>How the program works</a>
           </p>
         </div>

@@ -562,11 +562,14 @@ const ASKED_HERE: Readonly<
     },
   },
   'latest-posts': {
-    feed: { help: 'Your blog’s link, or its feed’s (RSS or Atom).' },
+    feed: {
+      help: 'Your blog’s link. If that doesn’t work, try it with /feed on the end.',
+    },
   },
   'podcast-episodes': {
     feed: {
-      help: 'Your show’s RSS feed link, from where you host your podcast.',
+      // words-ok: RSS. It’s what the button is called where they upload episodes.
+      help: 'Your podcast’s link from where you upload your episodes. It’s often called the RSS feed.',
     },
   },
   'repo-list': {
@@ -731,7 +734,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'image-carousel': 'Pictures to swipe',
   'before-after': 'Before and after',
   'now-playing': 'Now playing',
-  'tech-stack': 'Tech stack',
+  'tech-stack': 'Tools I use',
   'discount-code': 'Discount code',
   'tile-gallery': 'Tile gallery',
   'video-tile': 'Video tile',

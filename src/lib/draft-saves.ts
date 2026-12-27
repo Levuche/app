@@ -119,7 +119,9 @@ export function saver(save: DraftSave, who: (userId: string) => string) {
   if (save.via === 'refresh') return 'Levuche’s link-card refresh';
   const name = who(save.userId);
   if (save.via === 'agent')
-    return name === 'you' ? 'Your AI agent' : `${capital(name)}’s AI agent`;
+    return name === 'you'
+      ? 'Your AI assistant'
+      : `${capital(name)}’s AI assistant`;
   return name === 'you' ? 'You, in another tab or window,' : capital(name);
 }
 

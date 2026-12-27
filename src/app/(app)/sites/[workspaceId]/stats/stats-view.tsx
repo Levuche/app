@@ -421,7 +421,7 @@ export function StatsView({
             data-stats-csv
             className={buttonClasses('quiet')}
           >
-            Download CSV
+            Download as a spreadsheet
           </a>
         )}
       </div>
@@ -528,15 +528,15 @@ export function StatsView({
             />
             <Ranked
               id="referrers"
-              title="Referring sites"
+              title="Sites that sent visitors"
               rows={report.referrers}
               total={totals.views}
             />
           </div>
           <Ranked
             id="campaigns"
-            title="Campaigns"
-            hint="From the tags on the links you share: source / medium / campaign."
+            title="Links you labelled"
+            hint="From the labels on the links you share: where you shared it / what kind of place / what it’s for."
             rows={report.campaigns.map((c) => ({
               value: [c.source || '–', c.medium || '–', c.campaign || '–'].join(
                 ' / '

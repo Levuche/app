@@ -113,11 +113,11 @@ function TargetFields({ id, state }: { id: string; state: ShortLinkState }) {
       />
       <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
         <legend className="mb-2 p-0 font-semibold">
-          Tracking tags, if you want them
+          See where visitors came from (optional)
         </legend>
         <p className="text-lv-text-2 text-app-small m-0">
-          Added to the address as utm_source, utm_medium and utm_campaign, so
-          the site it goes to can tell where visitors came from.
+          Levuche adds these to the end of the address, so the site it goes to
+          can tell where visitors came from.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {LINK_TAGS.map((tag) => (

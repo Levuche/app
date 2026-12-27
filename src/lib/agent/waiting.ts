@@ -90,8 +90,8 @@ export const toConfirm = (items: readonly WaitingItem[]) =>
 /** "1 request from an AI agent waits for you", "3 requests…". */
 export function waitingCountWords(count: number) {
   return count === 1
-    ? '1 request from an AI agent waits for you'
-    : `${count} requests from AI agents wait for you`;
+    ? '1 request from an AI assistant waits for you'
+    : `${count} requests from AI assistants wait for you`;
 }
 
 /** Where a person looks a request over and confirms or declines it. */

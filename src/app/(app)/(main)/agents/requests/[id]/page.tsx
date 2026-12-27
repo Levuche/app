@@ -23,7 +23,7 @@ import { database, fileBucket } from '@/lib/sites';
 import { seatOn } from '@/lib/waiting-requests';
 import { confirmAgentRequest, declineAgentRequest } from './actions';
 
-export const metadata: Metadata = { title: 'An AI agent asks' };
+export const metadata: Metadata = { title: 'An AI assistant asks' };
 export const dynamic = 'force-dynamic';
 
 interface Props {
@@ -43,7 +43,7 @@ function outcomeWords(request: AgentRequest) {
   if (request.status === 'running')
     return 'It started and hasn’t finished yet. Refresh this page in a moment to see what came of it.';
   if (request.status === 'cancelled')
-    return 'The agent was disconnected, so nothing happened.';
+    return 'The assistant was disconnected, so nothing happened.';
   if (request.status !== 'done') return null;
   const at = typeof outcome.address === 'string' ? outcome.address : null;
   if (request.tool === 'publish_policy' && typeof outcome.version === 'number')
@@ -148,7 +148,9 @@ export default async function AgentRequestPage({
   const canConfirm = waiting && mayApprove(request, viewer);
   const waitsWords = waitingWords(request, viewer);
   const asker = mine ? null : await requesterName(request);
-  const agent = request.agentName ? `${request.agentName}, an AI agent` : null;
+  const agent = request.agentName
+    ? `${request.agentName}, an AI assistant`
+    : null;
   const actor = dashboardActor(
     user,
     bb.workspace,
@@ -175,12 +177,12 @@ export default async function AgentRequestPage({
     <main className="font-app max-w-form mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-col gap-2">
         <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
-          {waiting ? 'An AI agent asks' : 'What an AI agent asked'}
+          {waiting ? 'An AI assistant asks' : 'What an AI assistant asked'}
         </h1>
         <p className="text-lv-text-2 m-0">
           {mine
-            ? `${agent ?? 'An AI agent'} you connected asked for this on ${policyDay(request.createdAt)}. `
-            : `${agent ?? 'An AI agent'} that ${asker ?? 'someone on this page’s team'} connected asked for this on ${policyDay(request.createdAt)}. `}
+            ? `${agent ?? 'An AI assistant'} you connected asked for this on ${policyDay(request.createdAt)}. `
+            : `${agent ?? 'An AI assistant'} that ${asker ?? 'someone on this page’s team'} connected asked for this on ${policyDay(request.createdAt)}. `}
           {mine && request.waitingOn === 'you'
             ? 'Only you can see it.'
             : mine
@@ -241,7 +243,7 @@ export default async function AgentRequestPage({
           data-request-changed
           className="border-lv-line rounded-app-lg p-card flex flex-col gap-2 border"
         >
-          <p className="m-0 font-semibold">Changed since the agent asked</p>
+          <p className="m-0 font-semibold">Changed since the assistant asked</p>
           <ul className="m-0 flex flex-col gap-1 pl-5">
             {fresh.changed.map((change) => (
               <li key={change}>{change}</li>
@@ -306,7 +308,7 @@ export default async function AgentRequestPage({
 
       <p className="m-0">
         <Link href="/agents" className={link}>
-          Your AI agents
+          Your AI assistants
         </Link>
       </p>
     </main>

@@ -29,7 +29,7 @@ export const ANSWERS_MANAGE = 'app:audience:manage';
 
 /** What a role without ANSWERS_MANAGE is told when it changes a webhook. */
 export const WEBHOOK_NOT_ALLOWED =
-  'Only the owner and admins can send answers to a webhook.';
+  'Only the owner and admins can send answers on to another app.';
 
 /** A form section's webhook, as saved, or '' when it has none. */
 function webhookOf(props: unknown) {

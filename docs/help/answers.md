@@ -9,7 +9,7 @@ Every [Form](https://levuche.com/components/form-section), [Contact form](https:
 [Newsletter sign-up](https://levuche.com/components/newsletter-band) on your live page
 keeps what visitors send on your page's **Answers** tab. The page's owner
 and admins also get each one by email, and a Form can send each answer to
-a webhook too ([Editing your page](editing.md)).
+another app too ([Editing your page](editing.md)).
 
 Answers stay until you delete them or delete the page, unless you
 [choose how long to keep them](#choose-how-long-to-keep-answers).
@@ -36,17 +36,17 @@ To narrow the list, use the box beside it (above it on a phone):
 Each one keeps the others. Choose **Clear search and filters** to see every
 answer again.
 
-## Download a CSV
+## Download a spreadsheet
 
-Choose **Download CSV** to get every answer as a spreadsheet file. When
+Choose **Download as a spreadsheet** to get every answer in one file. When
 you've searched or picked a section or days, the button says **Download
-these as CSV** and the file holds just those, on every page of the list.
+these as a spreadsheet** and the file holds just those, on every page of the list.
 
 The file has a row for each answer: when it was sent, its section, the page
 it came from, then a column for each question.
 
-The screen shows times in your own time zone. The file gives them in UTC,
-the same for everyone who opens it, so a time can look some hours off and
+The screen shows times in your own time zone. The file gives them in
+London's winter time, the same for everyone who opens it, so a time can look some hours off and
 an answer sent late at night can fall on another day.
 
 ## Put sign-ups in your newsletter tool
@@ -56,7 +56,7 @@ such as Mailchimp and Kit can read the file.
 
 1. Under **Section and days**, choose your newsletter section, so the file
    holds only people who asked for your newsletter.
-2. Choose **Download these as CSV**.
+2. Choose **Download these as a spreadsheet**.
 3. In your newsletter tool, open its contacts or subscribers and look for
    **Import**. Choose the file.
 4. When it asks which column is which, match **Email** to the email address.
@@ -64,14 +64,14 @@ such as Mailchimp and Kit can read the file.
 Import only people who signed up for your newsletter. Someone who used your
 contact form asked you a question, not for emails.
 
-To send each new answer on by itself instead, give a Form a webhook in
+To send each new answer on by itself instead, set a Form to send them to another app in
 [Editing your page](editing.md).
 
 ## Delete answers
 
 Choose the bin beside an answer, or tick several (or **Select all on this
 page**) and choose **Delete**. You're asked once more; a deleted answer
-can't be brought back, so download a CSV first if you want a copy.
+can't be brought back, so download a spreadsheet first if you want a copy.
 
 Only the owner and admins can download or delete answers ([Your
 team](team.md)).
@@ -85,8 +85,8 @@ deleted each night, for every form on your page. It's off until you choose a
 time, and **Only when I delete them** turns it off again.
 
 If some answers are already that old, you're told how many and asked once
-more. Deleted answers can't be brought back, so download a CSV first if you
-want a copy. Copies in your email, your CSV files or another tool aren't
+more. Deleted answers can't be brought back, so download a spreadsheet first if
+you want a copy. Copies in your email, your spreadsheets or another tool aren't
 deleted.
 
 If you say in your [Privacy policy](policies.md) how long you keep what
@@ -101,5 +101,5 @@ visitors send, keep the two the same.
   or choose **Clear search and filters**.
 - **You can't see the Answers tab's answers**: only the owner and admins
   can. Ask the owner to make you an admin ([Your team](team.md)).
-- **Accents look wrong in the CSV**: open the file with your spreadsheet's
+- **Accents look wrong in the spreadsheet**: open the file with your spreadsheet app's
   import (UTF-8), rather than double-clicking it.

@@ -2367,12 +2367,14 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
   const first = texts.nth(0);
   await first.getByRole('tab', { name: 'Style' }).click();
   const bar = first.locator('[data-style-preset]');
-  await expect(bar.getByLabel('Style preset')).toHaveValue('');
+  await expect(bar.getByLabel('Saved look')).toHaveValue('');
   await first.getByRole('radio', { name: 'Accent', exact: true }).click();
   await saved(page);
-  await bar.getByRole('button', { name: 'Save as a new preset' }).click();
-  await bar.getByLabel('Name the preset').fill('Orange card');
-  await bar.getByRole('button', { name: 'Save preset' }).click();
+  await bar
+    .getByRole('button', { name: 'Save this look to use again' })
+    .click();
+  await bar.getByLabel('Name this look').fill('Orange card');
+  await bar.getByRole('button', { name: 'Save this look' }).click();
   await expect(bar.getByRole('status')).toHaveText('Saved as “Orange card”.');
   await expectNoA11yViolations(page);
 
@@ -2382,7 +2384,7 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
   await second.getByRole('tab', { name: 'Style' }).click();
   await second
     .locator('[data-style-preset]')
-    .getByLabel('Style preset')
+    .getByLabel('Saved look')
     .selectOption({ label: 'Orange card' });
   await saved(page);
   const previews = page.locator(
@@ -2396,7 +2398,7 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
   await second.getByRole('radio', { name: 'Quiet card', exact: true }).click();
   const own = second.locator('[data-preset-overrides]');
   await expect(own).toContainText('Colours');
-  await own.getByRole('button', { name: /Use the preset’s/ }).click();
+  await own.getByRole('button', { name: /Use the saved look’s/ }).click();
   await expect(own).toBeHidden();
   await saved(page);
 
@@ -2406,7 +2408,7 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
   await first.getByRole('radio', { name: 'Quiet card', exact: true }).click();
   await first
     .locator('[data-preset-overrides]')
-    .getByRole('button', { name: 'Update the preset' })
+    .getByRole('button', { name: 'Update the saved look' })
     .click();
   await expect(first.locator('[data-style-preset] [role="status"]')).toHaveText(
     'Updated “Orange card” and 1 section.'
@@ -2418,9 +2420,9 @@ test('a creator saves a look as a style preset and reuses it (#730)', async ({
   await page.getByRole('button', { name: 'Text', exact: true }).nth(1).click();
   await second.getByRole('tab', { name: 'Style' }).click();
   const after = second.locator('[data-style-preset]');
-  await expect(after.getByLabel('Style preset')).toHaveValue(/.+/);
+  await expect(after.getByLabel('Saved look')).toHaveValue(/.+/);
   await after.getByRole('button', { name: 'Delete' }).click();
-  await after.getByRole('button', { name: 'Delete preset' }).click();
+  await after.getByRole('button', { name: 'Delete saved look' }).click();
   await expect(after.getByRole('status')).toHaveText(
     'Deleted. Sections kept their look.'
   );

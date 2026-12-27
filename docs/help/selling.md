@@ -152,7 +152,7 @@ The page's owner or an admin picks the product and puts it on sale.
 
 **Orders** lists everything bought from your page. Find an order by
 buyer, email, order number, product or date, and press its row to open
-it. **Download CSV** saves the orders the search shows.
+it. **Download as a spreadsheet** saves the orders the search shows.
 
 An order shows what was bought, where the receipt went, and the money:
 what the buyer paid, Levuche's fee, and what you get before Stripe's

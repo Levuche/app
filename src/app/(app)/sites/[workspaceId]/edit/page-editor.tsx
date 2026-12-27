@@ -2876,8 +2876,8 @@ export function PageEditor({
             ) : publishing.byAgents ? (
               <div className="flex flex-col gap-3" data-agent-changes>
                 <p className="m-0">
-                  An AI agent you connected changed this draft. Look over what
-                  it changed, and where its links go, before you publish.
+                  An AI assistant you connected changed this draft. Look over
+                  what it changed, and where its links go, before you publish.
                 </p>
                 <Link
                   href={`/sites/${workspaceId}/publish`}

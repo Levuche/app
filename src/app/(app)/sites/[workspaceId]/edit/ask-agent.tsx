@@ -110,7 +110,9 @@ export function AskAgent({
     () => NO_PROGRESS
   );
   const count = stepCount(progress);
-  const label = count ? `Ask an AI agent, step ${count}` : 'Ask an AI agent';
+  const label = count
+    ? `Ask an AI assistant, step ${count}`
+    : 'Ask an AI assistant';
   const open = () => sheet.current?.showModal();
 
   const go = (to: AskAgentStep) => keep(workspaceId, { ...progress, at: to });
@@ -136,7 +138,7 @@ export function AskAgent({
         onClick={open}
       >
         <BotIcon />
-        Ask an AI agent
+        Ask an AI assistant
         {count ? (
           <span data-ask-agent-count className="text-lv-text-2 font-normal">
             · {count}
@@ -146,7 +148,7 @@ export function AskAgent({
       <Sheet
         ref={sheet}
         id="ask-agent"
-        title="Ask an AI agent"
+        title="Ask an AI assistant"
         side
         under={
           <p className={quietLine}>
@@ -258,11 +260,11 @@ export function AskAgent({
                 href="/help/ai-agents"
                 className="text-lv-link font-semibold"
               >
-                Read the AI agents guide
+                Read the AI assistants guide
               </Link>{' '}
-              for everything an agent can do, or{' '}
+              for everything an assistant can do, or{' '}
               <Link href="/agents" className="text-lv-link font-semibold">
-                choose what agents may do without asking
+                choose what your assistants may do without asking
               </Link>
               .
             </p>
@@ -291,8 +293,8 @@ function StepBody({
     return (
       <div className={step}>
         <p className="m-0">
-          Add Levuche’s server address to your AI app as a connector (some apps
-          call it an MCP server):
+          Copy this address and paste it into your AI app’s settings, where it
+          adds connections:
         </p>
         <p data-ask-agent-mcp className={codeBox}>
           {page.mcpUrl}
@@ -312,8 +314,9 @@ function StepBody({
             add one in its settings with the address.
           </li>
           <li>
-            <strong>Claude Code, Cursor and others:</strong> add the address as
-            an HTTP MCP server.
+            {/* words-ok: MCP. It’s the button’s name in those apps. */}
+            <strong>Claude Code, Cursor and others:</strong> look for MCP
+            servers in the settings, and add the address there.
           </li>
         </ul>
         <p className="m-0">
@@ -323,7 +326,7 @@ function StepBody({
         <p className={quietLine}>
           Connected already?{' '}
           <Link href="/agents" className="text-lv-link font-semibold">
-            See your agents
+            See your assistants
           </Link>
           .
         </p>
@@ -354,7 +357,7 @@ function StepBody({
         </label>
         <p className="m-0">
           Copy this into a new chat in your AI app. It already names this page,
-          so the agent starts here:
+          so the assistant starts here:
         </p>
         <p data-ask-agent-prompt className={codeBox}>
           {prompt}
@@ -368,8 +371,8 @@ function StepBody({
     return (
       <div className={step}>
         <p className="m-0">
-          What the agent changes goes into this page’s draft. Reload the editor
-          to see it here.
+          What the assistant changes goes into this page’s draft. Reload the
+          editor to see it here.
         </p>
         <div>
           <button
@@ -403,7 +406,7 @@ function StepBody({
             >
               Settings
             </Link>
-            , under More. Your agent can ask to make one as well.
+            , under More. Your assistant can ask to make one as well.
           </p>
         )}
       </div>
@@ -412,8 +415,8 @@ function StepBody({
   return (
     <div className={step}>
       <p className="m-0">
-        Look over what changed since your live page, then publish. Your agent
-        can publish too, but by default it asks you first.
+        Look over what changed since your live page, then publish. Your
+        assistant can publish too, but by default it asks you first.
       </p>
       {canPublish ? (
         <div>
