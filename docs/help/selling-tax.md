@@ -43,7 +43,7 @@ places, and Levuche leaves out the others.
 Unless you turn it on, no tax is added: the price you set is the price your
 buyer pays.
 
-To add tax, open **Selling**, then **Tax at checkout**, and choose **Stripe
+To add tax, open **Store**, then **Tax at checkout**, and choose **Stripe
 Tax**. Stripe then works out the tax on each sale and adds it to what your
 buyer pays.
 

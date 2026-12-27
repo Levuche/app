@@ -148,7 +148,7 @@ export async function PageCheck({
           <p className="m-0" data-page-check-selling>
             Your page sells, and that has its own list.{' '}
             <Link href={`/sites/${workspaceId}/selling`} className={quiet}>
-              Open Selling
+              Open your Store
             </Link>
           </p>
         ) : null}

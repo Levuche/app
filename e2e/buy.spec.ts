@@ -315,8 +315,8 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   await signInAs(page, creator);
   await page.goto(`/sites/${id}/sales`);
   await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/orders$`));
-  // On a phone Selling is under More (app#839).
-  await expect(await pagePlace(page, 'Selling')).toBeInViewport({
+  // On a phone Store is under More (app#839).
+  await expect(await pagePlace(page, 'Store')).toBeInViewport({
     ratio: 1,
   });
   expect(
@@ -420,11 +420,11 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
     await page.goto(`/sites/${id}`);
     // Counted closed under More too, so a phone's hidden tab counts.
     const tab = pageMenu(page).getByRole('link', {
-      name: 'Selling',
+      name: 'Store',
       includeHidden: true,
     });
     if (role === 'admin') {
-      await expect(await pagePlace(page, 'Selling')).toBeVisible();
+      await expect(await pagePlace(page, 'Store')).toBeVisible();
       await page.goto(`/sites/${id}/selling/orders`);
       await expect(page.locator('[data-sale]')).toHaveCount(1);
       await expect(page.locator('[data-sale]')).toContainText('Test Buyer');

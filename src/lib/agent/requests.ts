@@ -505,7 +505,7 @@ export const GROUP_TEXT: Record<AgentGroup, { name: string; covers: string }> =
         'Buy a page so it can go live, or a section pack for it. You always confirm here and pay on the checkout page.',
     },
     selling: {
-      name: 'Selling',
+      name: 'Store',
       covers:
         'Seller terms, payments, what’s on sale and publishing a page that sells. Someone who may decide always confirms here.',
     },

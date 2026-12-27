@@ -121,7 +121,7 @@ test('forms, contact cards, message buttons and selling are left out', () => {
       { type: 'featured-pack' },
       { type: 'form-section' },
     ]),
-    ['Form', 'Selling']
+    ['Form', 'Store']
   );
 });
 

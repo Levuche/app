@@ -196,7 +196,7 @@ const LEFT_OUT_NAMES: Record<string, string> = {
 export function leftOutNames(blocks: readonly { type: string }[]): string[] {
   const names = blocks
     .filter((block) => leftOutOfShowcase(block.type))
-    .map((block) => LEFT_OUT_NAMES[block.type] ?? 'Selling');
+    .map((block) => LEFT_OUT_NAMES[block.type] ?? 'Store');
   return [...new Set(names)];
 }
 

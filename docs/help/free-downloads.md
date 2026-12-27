@@ -13,7 +13,7 @@ section**, selling isn't open for your page yet.
 
 ## Make the free product
 
-1. Open **Selling**, then **Products**, and choose **New free download**.
+1. Open **Store**, then **Products**, and choose **New free download**.
    Give it a name and save it, then add its file.
 2. A free download is always free and open to everyone. A download you
    sell can't be made free later, and a free download can't take a
@@ -36,7 +36,7 @@ email.
 
 Each email can claim a free product once. Asking again with the same
 email says they've already claimed it, and to check their email. An
-older free product may not have this limit yet: open it in **Selling**,
+older free product may not have this limit yet: open it in your **Store**,
 under **Products**, and choose **Save** to add it.
 
 Levuche doesn't keep their email or name, and doesn't add anyone to a
@@ -51,6 +51,6 @@ product.
 - **There's no New free download button.** Free downloads aren't open
   yet. Look again later.
 - **Publish asks for a fix about countries.** Take the country list off
-  the free product under **Selling**, **Products**, then publish again.
+  the free product under **Store**, **Products**, then publish again.
 - **A visitor says no email came.** Ask them to look in their spam folder,
   then to try again in a few minutes with the same email.

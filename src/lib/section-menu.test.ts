@@ -262,7 +262,7 @@ test('selling sections show only for a page in the selling pilot, where they can
     );
     assert.deepEqual(shownGroups(options), shownGroups());
   }
-  // In the pilot: listed under Selling, and added as "Not on sale yet".
+  // In the pilot: listed under Store, and added as "Not on sale yet".
   const selling = { selling: true };
   const featured = sectionChoices(selling).find(
     (c) => c.type === 'featured-pack'
