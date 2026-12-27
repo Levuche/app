@@ -115,8 +115,9 @@ what your page is for, and the agent works through it step by step.
   in the same way. It never sees your preview link: you share that from
   **Publish**.
 - Delete a page you own, which you can bring back for 30 days, and bring it
-  back.
-  It asks you first in the same way, and has to name the page's address.
+  back. It asks you first in the same way, and has to name the page's
+  address. A page that people bought or got something from can't be deleted,
+  by you or by an agent.
 
 - See who works on your page, invite someone, change what a teammate can
   do, remove a teammate, or withdraw an invitation, if you're the owner or
