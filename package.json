@@ -36,7 +36,7 @@
     "words": "node .claude/skills/levuche-words/check.mjs"
   },
   "dependencies": {
-    "@buildbase/sdk": "^1.24.0",
+    "@buildbase/sdk": "^1.25.0",
     "@levuche/kit": "github:Levuche/kit#v0.6.1",
     "@levuche/ui": "github:Levuche/ui#v0.32.8",
     "@stripe/connect-js": "^3.5.1",
