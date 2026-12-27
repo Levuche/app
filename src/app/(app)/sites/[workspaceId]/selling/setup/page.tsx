@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { TermsText } from '@/components/terms-text';
 import { BuyButton } from '@/components/buy-button';
+import { CancelLine } from '@/components/cancel-line';
 import { CheckIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { emailFirst, savePageHref } from '@/lib/guest';
@@ -305,6 +306,7 @@ export default async function StartSellingPage({
                 {STEP.buyPage.button(formatPrice(offer.price))}
               </BuyButton>
               <p className={hint}>{STEP.buyPage.note}</p>
+              <CancelLine />
             </BuyForm>
           ) : (
             <Link

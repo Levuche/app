@@ -42,7 +42,7 @@ export function BillingHoldNotice({
         Your page was taken offline
       </h2>
       <p className="m-0">
-        {holdWords(hold.reason)}
+        {holdWords(hold.reason, hold.cancelled)}
         {hold.at ? ` This happened on ${when(hold.at)}.` : ''} Visitors see that
         it isn’t available. Your draft, versions and link are all kept.
       </p>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { CancelLine } from '@/components/cancel-line';
 import { LocalTime } from '@/components/local-time';
 import { PressOnce } from '@/components/press-once';
 import {
@@ -123,6 +124,7 @@ export default async function ClaimPage({ searchParams }: Props) {
             </p>
           ) : null}
           {guest ? <ClaimEmail workspaceId={guestPage} /> : null}
+          {heldUntil || guest ? null : <CancelLine />}
           <div className="flex flex-wrap items-center gap-3">
             {heldUntil || guest ? null : (
               <form action={claimShowcase}>

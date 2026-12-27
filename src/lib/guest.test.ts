@@ -77,6 +77,7 @@ test('a guest gives an email before anything that spends, reaches people or goes
   );
   assert.deepEqual(waits.sort(), [
     'buy',
+    'cancelPurchase',
     'changeRole',
     'connectPayouts',
     'invite',

@@ -43,6 +43,7 @@ const EXPECTED: Record<Action, string[]> = {
   delete: ['owner'],
   seeBought: ['owner', 'admin', 'editor', 'viewer'],
   buy: ['owner', 'admin'],
+  cancelPurchase: ['owner', 'admin'],
   receipts: ['owner', 'admin'],
   connectPayouts: ['owner'],
   sell: ['owner', 'admin'],

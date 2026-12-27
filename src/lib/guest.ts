@@ -58,6 +58,8 @@ export const GUEST_RULES: Readonly<Record<Action, string | null>> = {
   delete: null,
   seeBought: null,
   buy: GUEST_WORDS.payment,
+  // A guest has bought nothing, and a confirmation needs an email.
+  cancelPurchase: GUEST_WORDS.payment,
   receipts: GUEST_WORDS.payment,
   connectPayouts: GUEST_WORDS.selling,
   sell: GUEST_WORDS.selling,
