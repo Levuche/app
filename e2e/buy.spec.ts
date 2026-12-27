@@ -627,6 +627,9 @@ test('one form pressed again and again makes one order (#190)', async ({
   await expect(page).toHaveURL(buyUrl);
   await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer');
   await expect(page.getByLabel('Your email')).toHaveValue('buyer@example.com');
+  // The press leaves the pointer on the button in Firefox, and ui's buttons
+  // fade under it: checked at rest, as calls-buy.spec.ts does.
+  await page.mouse.move(0, 0);
   await expectNoA11yViolations(page);
   // Left without paying, the form is as they left it, the box for the
   // seller's emails too, and leads to the same page to pay on.
@@ -640,6 +643,7 @@ test('one form pressed again and again makes one order (#190)', async ({
   await page.goto(`${buyUrl}?back=1`);
   await expect(news).toHaveCount(1);
   await expect(news).toBeChecked();
+  await page.mouse.move(0, 0);
   await expectNoA11yViolations(page);
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await expect(pay).toBeVisible();
