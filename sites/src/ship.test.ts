@@ -20,6 +20,7 @@ import {
 } from '../../e2e/stand-in-selling.mjs';
 import { siteStore } from '../../src/lib/db.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { forgetBuyReads } from './buy.ts';
@@ -98,19 +99,21 @@ async function shop(handle: string, { policy = true } = {}) {
   const bb = createSelling({ host: 'https://bb.test', apiToken: TOKEN });
   const real = { fetch: globalThis.fetch, error: console.error };
   const logged: string[] = [];
-  const calls: { method: string; path: string }[] = [];
+  const calls: { method: string; path: string; status?: number }[] = [];
   const ask = (method: string, path: string, body?: unknown) =>
     bb.route(method, path, { body: async () => body ?? {} });
   console.error = (...said: unknown[]) => logged.push(said.join(' '));
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? 'GET';
-    calls.push({ method, path: url.pathname });
+    const call: (typeof calls)[number] = { method, path: url.pathname };
+    calls.push(call);
     const answer = await bb.route(method, url.pathname, {
       headers: Object.fromEntries(new Headers(init?.headers)),
       query: url.searchParams,
       body: async () => JSON.parse(String(init?.body ?? '{}')),
     });
+    call.status = answer?.status;
     return answer
       ? Response.json(answer.body, { status: answer.status })
       : Response.json({}, { status: 404 });
@@ -209,6 +212,11 @@ async function shop(handle: string, { policy = true } = {}) {
     calls,
     workspaceId,
     checkouts: () => calls.filter((one) => one.path.endsWith('/checkout')),
+    /** Those that made an order: one with too few left is refused. */
+    started: () =>
+      calls.filter(
+        (one) => one.path.endsWith('/checkout') && one.status === 200
+      ),
     restore: () => {
       globalThis.fetch = real.fetch;
       console.error = real.error;
@@ -224,7 +232,7 @@ function visit(url: string, init: RequestInit = {}, country = 'US') {
 }
 
 const BUYER = { name: 'Ana Buyer', email: 'ana.buyer@example.com' };
-const press = (at: string, fields: Record<string, string>) =>
+const press = async (at: string, fields: Record<string, string>) =>
   serve(
     visit(at, {
       method: 'POST',
@@ -233,7 +241,10 @@ const press = (at: string, fields: Record<string, string>) =>
         Origin: new URL(at).origin,
         'CF-Connecting-IP': '203.0.113.9',
       },
-      body: new URLSearchParams(fields).toString(),
+      body: new URLSearchParams({
+        [NONCE_FIELD]: await newNonce(TOKEN),
+        ...fields,
+      }).toString(),
     }),
     env,
     renderer
@@ -339,7 +350,9 @@ test('a press starts the picked size, that many, to that country, at its confirm
     assert.equal(call.asked.buyerCountry, 'CA');
     assert.equal(call.asked.buyerIpCountry, 'US');
 
-    // Back from the payment page, the picks are as they were left.
+    // Back from the payment page, the picks are as they were left, the last
+    // two of them held by this very order.
+    forgetBuyReads();
     const Cookie = response.headers
       .getSetCookie()
       .map((one) => one.split(';')[0])
@@ -355,6 +368,7 @@ test('a press starts the picked size, that many, to that country, at its confirm
     assert.equal(back.ship?.axes[0].selected, 'l');
     assert.equal(back.ship?.country, 'CA');
     assert.equal(back.ship?.quantity?.value, 2);
+    assert.equal(back.ship?.axes[0].values[1].soldOut, undefined);
     assert.equal(bb.checkouts().length, 1);
   } finally {
     bb.restore();
@@ -372,17 +386,25 @@ test('a press missing a pick, or with one the page never offered, starts nothing
       [{ country: 'AU' }, { country: true }],
       [{ country: 'DE' }, { country: true }],
     ] as const) {
+      const asked = bb.checkouts().length;
       const response = await press(bb.at, { ...good, ...fields });
       assert.equal(response.status, 422, JSON.stringify(fields));
       const view = await drawn(response);
       assert.deepEqual(view.ship?.invalid, wrong);
       assert.deepEqual(view.values, BUYER);
+      // Only too many is asked about: they may be this press's own.
+      assert.equal(
+        bb.checkouts().length - asked,
+        'quantity' in fields ? 1 : 0,
+        JSON.stringify(fields)
+      );
     }
     // Name and email are checked in the same go as the picks.
     const both = await drawn(await press(bb.at, { country: 'US' }));
     assert.deepEqual(both.invalid, { name: true, email: true });
     assert.deepEqual(both.ship?.invalid, { options: { size: true } });
-    assert.equal(bb.checkouts().length, 0);
+    assert.equal(bb.checkouts().length, 1);
+    assert.equal(bb.started().length, 0);
   } finally {
     bb.restore();
   }
@@ -405,7 +427,7 @@ test('a size that sells out meanwhile is drawn as gone; the whole product, as so
     const view = await drawn(response);
     assert.match(view.ship?.line ?? '', /^That one is sold out/);
     assert.equal(view.ship?.axes[0].values[1].soldOut, true);
-    assert.equal(bb.checkouts().length, 0);
+    assert.equal(bb.started().length, 0);
     await stock(0, 0);
     const small = { ...pick, 'option.size': 's' };
     assert.equal((await drawn(await press(bb.at, small))).state, 'sold-out');

@@ -14,6 +14,7 @@ import {
   serviceText,
   type ServiceTerms,
 } from '../../src/lib/selling/services.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { addSellerColumn } from '../../src/test/seller-column.ts';
@@ -241,7 +242,7 @@ const visit = (address: string, init: RequestInit = {}, country = 'US') => {
   Object.defineProperty(request, 'cf', { value: { country } });
   return serve(request, env, renderer);
 };
-const press = (
+const press = async (
   address: string,
   fields: Record<string, string>,
   country?: string
@@ -255,7 +256,10 @@ const press = (
         Origin: new URL(address).origin,
         'CF-Connecting-IP': '203.0.113.9',
       },
-      body: new URLSearchParams(fields).toString(),
+      body: new URLSearchParams({
+        [NONCE_FIELD]: await newNonce('org1:secret'),
+        ...fields,
+      }).toString(),
     },
     country
   );
@@ -552,9 +556,11 @@ test('answers that can’t be kept stop the buyer before they pay', async () => 
 });
 
 test('a package with no spots left can’t be bought, and all of them gone is sold out', async () => {
-  const { blockId } = await serviceSite('service-spots');
+  const { site, blockId } = await serviceSite('service-spots');
   const bb = standIn();
   bb.now.stock = { small: 0, large: 2 };
+  // Asked all the same, since the last spot may be this press's own.
+  bb.now.status = 409;
   try {
     const at = `https://service-spots.levuche.page/buy/${blockId}`;
     const fields = {
@@ -572,7 +578,8 @@ test('a package with no spots left can’t be bought, and all of them gone is so
     });
     bb.now.stock = { small: 0, large: 0 };
     assert.equal((await drawn(await visit(at))).state, 'sold-out');
-    assert.equal(bb.checkouts().length, 0);
+    assert.equal((await drawn(await press(at, fields))).state, 'sold-out');
+    assert.deepEqual(await kept(site.id), { orders: [], answers: [] });
   } finally {
     bb.restore();
   }
@@ -620,6 +627,7 @@ test('going back from the payment page keeps what the buyer typed', async () => 
     assert.equal(view.state, 'open');
     assert.deepEqual(view.values, {
       ...BUYER,
+      news: true,
       service: {
         variant: 'large',
         answers: { brief: FORM['q.brief'] },

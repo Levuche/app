@@ -808,7 +808,11 @@ createServer(async (req, res) => {
     member,
     manager,
   });
-  if (sold) return send(res, sold.status, sold.body, sold.type);
+  if (sold) {
+    for (const [name, value] of Object.entries(sold.headers ?? {}))
+      res.setHeader(name, value);
+    return send(res, sold.status, sold.body, sold.type);
+  }
   if (
     req.method === 'GET' &&
     /^\/api\/v1\/public\/(?!workspaces\/)[\w-]+\/settings$/.test(path)

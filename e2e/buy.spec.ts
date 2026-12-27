@@ -154,11 +154,12 @@ test('a buyer who asked for it is reminded once of a checkout left unpaid', asyn
   const [{ order }] = d1<{ order: string }>(
     `SELECT order_id AS "order" FROM order_origins WHERE site_id = ${site}`
   );
-  // Ticked, it's kept; the box is empty again on the way back.
+  // Ticked, it's kept, and the box is as they left it on the way back: the
+  // same form pressed again is the same order.
   await remind.check();
   await press(page);
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(remind).not.toBeChecked();
+  await expect(remind).toBeChecked();
   expect(asked()).toBe(1);
 
   // As if the first one had been ticked, over a day ago.
@@ -584,4 +585,74 @@ test('with JavaScript off, a product in a list still sells as a plain form', asy
   } finally {
     await plain.close();
   }
+});
+
+test('one form pressed again and again makes one order (#190)', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await signInAs(page, newCreator());
+  const { id, handle } = await livePage(page, request, 'Shop pressed twice');
+  const { blockId } = await onSale(request, id);
+  const buyUrl = `${SITES}/${handle}/buy/${blockId}`;
+  await page.context().clearCookies();
+  await page.goto(buyUrl);
+  // The form's own mark goes along with what the buyer types.
+  const nonce = await page.locator('form input[name="nonce"]').inputValue();
+  const send = (fields: Record<string, string>) =>
+    request.post(buyUrl, {
+      form: {
+        nonce,
+        name: 'Test Buyer',
+        email: 'buyer@example.com',
+        ...fields,
+      },
+      headers: { Origin: new URL(buyUrl).origin },
+      maxRedirects: 0,
+    });
+  const presses = await Promise.all([send({}), send({}), send({})]);
+  expect(presses.map((one) => one.status())).toEqual([303, 303, 303]);
+  const pages = new Set(presses.map((one) => one.headers()['location']));
+  expect(pages.size).toBe(1);
+  // A name put right is a new checkout, with the new name.
+  const mended = await send({ name: 'Test Buyer-Smith' });
+  expect(mended.status()).toBe(303);
+  expect(pages.has(mended.headers()['location'])).toBe(false);
+  // A form with no mark, from before it had one, comes back as it was typed.
+  await page
+    .locator('form input[name="nonce"]')
+    .evaluate((one) => one.remove());
+  await press(page);
+  await expect(page).toHaveURL(buyUrl);
+  await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer');
+  await expect(page.getByLabel('Your email')).toHaveValue('buyer@example.com');
+  // The press leaves the pointer on the button in Firefox, and ui's buttons
+  // fade under it: checked at rest, as calls-buy.spec.ts does.
+  await page.mouse.move(0, 0);
+  await expectNoA11yViolations(page);
+  // Left without paying, the form is as they left it, the box for the
+  // seller's emails too, and leads to the same page to pay on.
+  const news = page.getByRole('checkbox', { name: /^Email me news from / });
+  await expect(news).not.toBeChecked();
+  await news.check();
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  const pay = page.getByRole('heading', { name: 'Pay 12.00 USD' });
+  await expect(pay).toBeVisible();
+  const paying = page.url();
+  await page.goto(`${buyUrl}?back=1`);
+  await expect(news).toHaveCount(1);
+  await expect(news).toBeChecked();
+  await page.mouse.move(0, 0);
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(pay).toBeVisible();
+  expect(page.url()).toBe(paying);
+  // Once that is paid, the same form buys once more.
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page.locator('main')).toContainText('Thanks, it’s yours');
+  await page.goto(`${buyUrl}?back=1`);
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(pay).toBeVisible();
+  expect(page.url()).not.toBe(paying);
 });

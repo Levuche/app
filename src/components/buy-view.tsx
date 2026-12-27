@@ -19,6 +19,8 @@ import type {
   ServiceSummary,
   ServiceValues,
 } from '@/lib/selling/service-buy';
+import { NONCE_FIELD } from '@/lib/selling/buy-nonce';
+import { NEWS_FIELD } from '@/lib/selling/buyer-news';
 import { ANSWERS_KEPT_DAYS } from '@/lib/selling/service-progress';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
@@ -75,6 +77,7 @@ export function BuyView({
   privacyHref,
   action,
   retry,
+  nonce,
   values,
   invalid,
   tip = false,
@@ -110,11 +113,17 @@ export function BuyView({
   action: string;
   /** Try again's address when busy, if not the form's own. */
   retry?: string;
+  /** The form's own mark (buy-nonce.ts): one press, one order. */
+  nonce?: string;
   values?: {
     name?: string;
     email?: string;
     message?: string;
     service?: ServiceValues;
+    /** They ticked the box for the seller's emails. */
+    news?: true;
+    /** They ticked the box for one reminder. */
+    remind?: true;
   };
   invalid?: {
     name?: boolean;
@@ -345,7 +354,7 @@ export function BuyView({
                     : undefined
               }
               newsConsent={
-                news && !claim
+                news && !claim && !values?.news
                   ? BUYER_SELLING_WORDS.checkout.news(seller)
                   : undefined
               }
@@ -363,6 +372,24 @@ export function BuyView({
               retryHref={retry ?? action}
               smallPrint={
                 <span className="flex flex-col gap-2">
+                  {/* ui's box always starts empty. One the buyer ticked
+                      comes back as they left it, drawn here like ui's:
+                      the small print is inside its form, right under. */}
+                  {news && !claim && values?.news ? (
+                    <label
+                      className="text-site-text mb-2 flex items-start gap-2.5 text-sm leading-normal"
+                      data-news-consent=""
+                    >
+                      <input
+                        type="checkbox"
+                        name={NEWS_FIELD}
+                        value="yes"
+                        defaultChecked
+                        className="accent-site-button m-0 size-5.5 flex-none"
+                      />
+                      <span>{BUYER_SELLING_WORDS.checkout.news(seller)}</span>
+                    </label>
+                  ) : null}
                   {remind && !claim ? (
                     <label
                       className="text-site-text mb-1 flex items-start gap-2.5 text-sm leading-normal"
@@ -372,10 +399,19 @@ export function BuyView({
                         type="checkbox"
                         name={REMINDER_FIELD}
                         value="yes"
+                        defaultChecked={values?.remind}
                         className="accent-site-button m-0 size-5.5 flex-none"
                       />
                       <span>{BUYER_SELLING_WORDS.checkout.remind(seller)}</span>
                     </label>
+                  ) : null}
+                  {nonce ? (
+                    <input
+                      type="hidden"
+                      name={NONCE_FIELD}
+                      value={nonce}
+                      autoComplete="off"
+                    />
                   ) : null}
                   {service ? (
                     <span>
