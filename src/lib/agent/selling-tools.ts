@@ -83,7 +83,6 @@ export const getSellingStatus = defineMcpTool<never, AgentContext>({
           {
             serverUrl: buildbase.serverUrl,
             sessionId: ctx.auth.sessionId,
-            packs: access.packs,
           },
           ctx.custom.selling
         ),

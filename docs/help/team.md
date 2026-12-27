@@ -23,7 +23,7 @@ under **Team**, and beside the page's tabs on a larger screen.
 | Publish, go back to a version, turn on a preview link           |  Yes  |  Yes  |  Yes   |   No   |
 | Change the page's name, picture and address                     |  Yes  |  Yes  |   No   |   No   |
 | Take the page down and put it back                              |  Yes  |  Yes  |   No   |   No   |
-| Buy the page or section packs, see receipts                     |  Yes  |  Yes  |   No   |   No   |
+| Buy the page, see receipts                                      |  Yes  |  Yes  |   No   |   No   |
 | Cancel something bought in the last 14 days                     |  Yes  |  Yes  |   No   |   No   |
 | Add, connect or remove the own domain                           |  Yes  |  Yes  |   No   |   No   |
 | Put things on sale                                              |  Yes  |  Yes  |   No   |   No   |

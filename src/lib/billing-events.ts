@@ -71,9 +71,8 @@ export type BillingEventName = (typeof BILLING_EVENTS)[number];
  *   can't publish unpaid anyway, so they get no hold;
  * - `badge-back`: the no-badge add-on went (#8), so the page shows the
  *   "Get your own page" badge again, at once;
- * - `pack-locked`: a section pack went; its sections need a fix before the
- *   next publish (the publish checks' `pack-missing`), so they never go
- *   out again;
+ * - `pack-locked`: a section pack went, bought while packs were sold; its
+ *   sections are free now, so nothing on the page changes;
  * - `domain-lapsed`: the page's own-domain year was refunded or ended
  *   (#590): its domain now sends visitors to the levuche.page address;
  * - `freed`: Buildbase removed an idle guest (#1113): their pages that
@@ -391,7 +390,7 @@ async function decide(
       ? { feature, site, takeDown: false, outcome: 'domain-lapsed' }
       : { feature, site, takeDown: false, outcome: 'logged' };
   // Several pages alone (#6): what's live stays, and the next publish asks
-  // to buy them again, as a pack's sections do.
+  // to buy them again.
   if (feature === PAGES_FEATURE)
     return { feature, site, takeDown: false, outcome: 'logged' };
   if (feature !== SITE_FEATURE)

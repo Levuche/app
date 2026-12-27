@@ -594,9 +594,9 @@ export default async function StaffPage({ searchParams }: Props) {
           Billing events
         </h2>
         <p className="m-0">
-          What Buildbase sent about page payments and section packs (#282), and
-          what Levuche did with each. A page whose payment was refunded,
-          disputed or ended goes offline, and its creator sees why.
+          What Buildbase sent about page payments (#282), and what Levuche did
+          with each. A page whose payment was refunded, disputed or ended goes
+          offline, and its creator sees why.
         </p>
         {billing.length === 0 ? (
           <p className="m-0">Nothing yet.</p>

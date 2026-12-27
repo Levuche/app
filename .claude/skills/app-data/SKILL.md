@@ -537,8 +537,8 @@ people in one browser clears localStorage too (`signInAs` in
   get none. Reasons in `KEEPS` (`max_per_subject`, `upgraded`,
   `version_moved`, `included_in_plan`) and refunded upgrades
   (`restoredGrantIds`) change nothing; any other reason fails closed.
-- Pack revokes only log: the publish gates' `pack-missing` already holds
-  pack sections back at the next publish. `payment.refunded` only logs: a
+- Pack revokes only log: packs aren't sold any more and their sections are
+  free. `payment.refunded` only logs: a
   charge can be a pack's, and Buildbase sends `addon.revoked` (reason
   `refunded`) when a refund takes an add-on back. Unknown events: 200,
   logged as `ignored`.
@@ -684,12 +684,7 @@ confirmationIds)` inserts `version_sales` rows for the selling checks'
   holder counts only while still a member of the workspace (no setter yet:
   Start selling, #187, records it).
 - `SellingSources` (`src/lib/selling.ts`) are the checks' seams: Buildbase's
-  seller and items, `packs()` and `termsVersions()`. Pass `packs` (from
-  `getSite()` or the agent's site access, `ownedPacks(entitlement)`) to
-  `sellingSources` wherever the checks run (editor, Publish page and
-  action, `publish_site`, `get_selling_status`); the Seller terms card
-  reads no packs. Left out, it is `NO_PACKS_SOLD` and every pack
-  section is held back. `termsVersions()` reads
+  seller and items, and `termsVersions()`, which reads
   (`SELLER_TERMS_VERSIONS`). Tests stub them; the D1 contract test is
   `src/lib/selling/publish-gates.test.ts`.
 

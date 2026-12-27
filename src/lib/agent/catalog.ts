@@ -17,7 +17,7 @@ import { linkPolicyTools } from './link-policy-actions.ts';
 import { liveTools } from './live-actions.ts';
 import { deleteTools, manageTools } from './manage-actions.ts';
 import { listTeam, teamTools } from './team-actions.ts';
-import { buyPackTool, buyTool } from './buy-action.ts';
+import { buyTool } from './buy-action.ts';
 import { uploadPicture } from './picture-tool.ts';
 import { pageTools } from './page-tools.ts';
 import { policyTools } from './policy-tools.ts';
@@ -73,7 +73,6 @@ export const agentTools = [
   listTeam,
   ...teamTools,
   buyTool,
-  buyPackTool,
   getRequest,
   ...showcaseTools,
   ...showcaseStoryTools,
@@ -176,7 +175,6 @@ const GROUP_OF: Record<string, Group> = {
   remove_from_team: 'team',
   withdraw_invitation: 'team',
   buy_site: 'billing',
-  buy_section_pack: 'billing',
   get_request: 'live',
   get_user_profile: 'account',
   make_showcase: 'team_only',
@@ -255,7 +253,7 @@ export function agentToolCatalog(mcpUrl: string) {
       [GROUP_SCOPES.team]:
         'See who works on a page, invite someone, change a teammate’s role, remove a teammate or withdraw an invitation. The owner and admins only, never the page’s owner or the creator themselves. Ask or Allow, as above.',
       [GROUP_SCOPES.billing]:
-        'Ask the creator to buy a page so it can go live, or a section pack for a page. It always waits for them: they confirm and pay on the checkout page themselves.',
+        'Ask the creator to buy a page so it can go live. It always waits for them: they confirm and pay on the checkout page themselves.',
     },
     groups: TOOL_GROUPS,
     tools: entries.map((entry) => {

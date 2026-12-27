@@ -25,7 +25,7 @@ import { CALL, madeUpRate, madeUpService } from '../../test/selling-gates.ts';
 import { serviceText } from './services.ts';
 import type { Shipping } from './shipped.ts';
 
-const { loadSellingContext, NO_PACKS_SOLD } = await import('../selling.ts');
+const { loadSellingContext } = await import('../selling.ts');
 const {
   gateLine,
   salesSeen,
@@ -33,7 +33,7 @@ const {
   sellingRefusal,
   sellingRefusalWords,
 } = await import('./gates.ts');
-const { CREATOR_SELLING_WORDS, SECTION_PACK_WORDS, SELLING_GATES } =
+const { CREATOR_SELLING_WORDS, SELLING_GATES } =
   await import('../selling-copy.ts');
 const { publishSite } = await import('../agent/publish-tool.ts');
 const { liveTools } = await import('../agent/live-actions.ts');
@@ -86,7 +86,6 @@ const world = {
   items: {} as Record<string, LiveItem | null>,
   /** Each item's variants that give buyers something, by item id. */
   contents: {} as Record<string, Record<string, boolean>>,
-  packs: NO_PACKS_SOLD as Awaited<ReturnType<SellingSources['packs']>>,
   terms: [TERMS] as (typeof TERMS)[],
   /** Where shipped products go and for how much (#349). */
   shipping: null as Shipping | null,
@@ -109,7 +108,6 @@ function reset() {
   world.seller = { canSell: true, payoutsPaused: false };
   world.items = { item1: liveItem('item1'), item2: liveItem('item2') };
   world.contents = { item1: { v1: true }, item2: { v1: true } };
-  world.packs = NO_PACKS_SOLD;
   world.terms = [TERMS];
   world.shipping = {
     countries: ['US', 'CA'],
@@ -143,10 +141,6 @@ const sources: SellingSources = {
   shipping: async (workspaceId) => {
     world.calls.push(`shipping:${workspaceId}`);
     return world.shipping;
-  },
-  packs: () => {
-    world.calls.push('packs');
-    return world.packs;
   },
   termsVersions: () => {
     world.calls.push('terms');
@@ -617,7 +611,7 @@ const TURN_ON: Record<
     return () =>
       store().updateBlock(sellingBlockId, { ...BOOKING, sell: SELL });
   },
-  'pack-missing': async () => {
+  'not-offered': async () => {
     const block = await store().addBlock(homeId, 'review-summary', {});
     assert.ok(block);
     return () => store().removeBlock(block.id);
@@ -626,13 +620,6 @@ const TURN_ON: Record<
 
 /** The Needs a fix words for a code, from selling-copy.ts alone. */
 function copyFor(code: (typeof SELLING_GATES)[number], section: string) {
-  if (code === 'pack-missing') {
-    const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
-    return {
-      line: words.line(section, 'Growth'),
-      fix: words.fixNoPrice('Growth'),
-    };
-  }
   const words = CREATOR_SELLING_WORDS.publish.needsAFix[code];
   const newPrice =
     code === 'price-changed'
@@ -692,7 +679,6 @@ test('every code: the sheet’s line, the server’s refusal and the agent’s o
           paths.sellerDetails,
           paths.sellingShipping,
           paths.policies,
-          paths.packs,
           gate.blockId ? paths.section(gate.blockId) : '',
         ].includes(shown.href),
         code
@@ -844,15 +830,6 @@ test('Buildbase not answering fails closed, everywhere', async () => {
     line: CREATOR_SELLING_WORDS.publish.cantCheck.line,
   });
   assert.equal(answer.next, `${CREATOR_SELLING_WORDS.publish.cantCheck.line}.`);
-  // Packs the entitlement can't say fail closed too.
-  reset();
-  world.packs = { known: false };
-  const putBack = await TURN_ON['pack-missing']();
-  try {
-    assert.deepEqual((await serverCheck()).check, { state: 'cant-check' });
-  } finally {
-    await putBack?.();
-  }
 });
 
 test('a page of free sections reads nothing and answers as before', async () => {
@@ -1093,24 +1070,6 @@ test('an agent can’t publish a page with a selling section it added, not on sa
     assert.equal((await free.current())?.liveVersion, freeSite.liveVersion);
     await free.removeBlock(block.id);
   }
-});
-
-test('sellingSources passes on the packs a page owns, failing closed', async () => {
-  const { packsOwned, sellingSources } = await import('../selling.ts');
-  const config = {
-    serverUrl: 'https://buildbase.example.test',
-    sessionId: null,
-  };
-  // Left out: none owned, so a pack section is held back.
-  assert.deepEqual(await sellingSources(config).packs(), NO_PACKS_SOLD);
-  assert.deepEqual(
-    await sellingSources({
-      ...config,
-      packs: { known: true, owned: new Set(['media'] as const) },
-    }).packs(),
-    { known: true, owned: ['media'] }
-  );
-  assert.deepEqual(packsOwned({ known: false }), { known: false });
 });
 
 // #193: what an agent may read about selling, and the live versions it

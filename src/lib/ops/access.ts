@@ -8,8 +8,6 @@ import type { IWorkspace, ScopedActions } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { hasPages, isPaid } from '../billing.ts';
 import { holds, meets, type Need, ownerMembership } from '../permissions.ts';
-import { ownedPacks } from '../owned-packs.ts';
-import type { OwnedPacks } from '../packs.ts';
 import { type Site, sitesByWorkspace, siteStore } from '../db.ts';
 import type { StopUnsold } from '../selling/sold.ts';
 
@@ -127,8 +125,6 @@ export type SiteAccess =
       paid: boolean;
       /** Whether it may go live with several pages (#6). */
       pagesOwned: boolean;
-      /** The section packs it owns (#196), read with strictAbsent. */
-      packs: OwnedPacks;
       /** A permission as Buildbase resolves it; admins hold every one. */
       can: (permission: string) => boolean;
       /** A need from permissions.ts: a permission, the owner or the team. */
@@ -194,7 +190,6 @@ export async function siteAccess(
     ownerId: ownerIdOf(workspace),
     paid: isPaid(workspace),
     pagesOwned: hasPages(workspace),
-    packs: ownedPacks(workspace.entitlement),
     can: (permission) => holds(me, permission),
     may: (need) => meets(me, need),
     store,

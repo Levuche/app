@@ -105,7 +105,6 @@ export function clear(): SellingContext {
     },
     policies: { terms: true, refund: true, privacy: true },
     contact: true,
-    packs: { known: true, owned: [] },
   };
 }
 
@@ -312,7 +311,7 @@ export const ONLY: Record<
   },
   'sell-kind': () =>
     draftOf(sellingBlock('b1', { sell: { planVersionId: 'plan1' } })),
-  'pack-missing': () =>
+  'not-offered': () =>
     draftOf(sellingBlock(), {
       id: 'r1',
       type: 'review-summary',

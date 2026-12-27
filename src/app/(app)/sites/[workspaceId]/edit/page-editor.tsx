@@ -44,6 +44,7 @@ import { usePageLanguageWords } from '@/hooks/use-page-language-words';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
+import { sectionName } from '@/lib/section-menu';
 import {
   type PageProduct,
   pickedItem,
@@ -115,7 +116,6 @@ import {
 import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
 import { sectionHelpHref } from '@/lib/section-help';
-import type { PackShown } from '@/lib/packs';
 import {
   addBlock,
   type EditResult,
@@ -354,7 +354,6 @@ export function PageEditor({
   publishing,
   selling = false,
   canSell = false,
-  packs,
   withoutSections,
   addedByAgents = [],
   agentAsks = [],
@@ -418,11 +417,6 @@ export function PageEditor({
    * #186): on unless staff turned selling off for the page.
    */
   selling?: boolean;
-  /**
-   * Each paid pack: owned or not and its price, for the locks in Add a
-   * section (#196).
-   */
-  packs?: readonly PackShown[];
   /** Sections Levuche has no key for yet (section-keys.ts). */
   withoutSections?: readonly string[];
   /**
@@ -1428,7 +1422,7 @@ export function PageEditor({
         kind: 'deleted',
         block,
         at,
-        label: blockPanel(block.type)?.label ?? block.type,
+        label: blockPanel(block.type)?.label ?? sectionName(block.type),
       });
     }
   };
@@ -2120,7 +2114,7 @@ export function PageEditor({
                 <ol className="m-0 flex list-none flex-col gap-2 p-0">
                   {blocks.map((block, i) => {
                     const info = blockPanel(block.type);
-                    const name = info?.label ?? block.type;
+                    const name = info?.label ?? sectionName(block.type);
                     const note = saleNote(
                       block,
                       addedByAgents.includes(block.id)
@@ -2431,6 +2425,34 @@ export function PageEditor({
                             )}
                           </div>
                         ) : null}
+                        {/* One Levuche doesn't offer, on an old draft:
+                            nothing to set, only to remove (`not-offered`). */}
+                        {open && !info ? (
+                          <div
+                            id={`section-${block.id}`}
+                            data-section-not-offered
+                            className="border-lv-line flex flex-col gap-3 border-t p-4"
+                          >
+                            <p className="m-0">
+                              This section isn’t offered, so it can’t go on your
+                              live page.
+                            </p>
+                            {readOnly ? null : (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${name}`}
+                                className={buttonClasses(
+                                  'outline',
+                                  'self-start px-3'
+                                )}
+                                onClick={() => void removeSection(block.id)}
+                              >
+                                <TrashIcon />
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        ) : null}
                       </li>
                     );
                   })}
@@ -2710,9 +2732,7 @@ export function PageEditor({
               <SectionPicker
                 key={addOpened}
                 selling={selling}
-                packs={packs}
                 without={withoutSections}
-                packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
                 onPick={addPicked}
               />
             ) : null}

@@ -3,7 +3,7 @@
 import { useCheckoutCompleted } from '@buildbase/sdk/tracking';
 
 /** The `?done=` outcomes a paid checkout comes back with (buy-actions.ts). */
-const PAID = new Set(['paid', 'pack-paid', 'badge-paid']);
+const PAID = new Set(['paid', 'badge-paid']);
 
 /**
  * The browser's `purchase` event for a checkout BuyForm started, on the

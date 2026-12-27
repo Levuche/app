@@ -15,21 +15,16 @@ import { DOMAIN_FEATURE } from '@/lib/domains';
 import { bbWrites } from '@/lib/buildbase';
 import { closedHere } from '@/lib/closed-here';
 import { fromForm } from '@/lib/site-action';
-import {
-  isAddOnFeature,
-  ownsPack,
-  packOfFeature,
-  packsPath,
-} from '@/lib/packs';
+import { isSoldFeature } from '@/lib/packs';
 import { savePageHref } from '@/lib/guest';
 import { EMAIL_NEEDED } from '@/lib/guest-upgrade';
 import { appUrl } from '@/lib/site';
 import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
 
 /*
- * Buying for a page (#19, #196, #8): the page itself (`site`, which lets it
- * go live), several pages on its site (`pages`, #6), a section pack (`pack-<name>`) or hiding the badge (`no-badge`,
- * billed yearly). Each is a Buildbase add-on on the
+ * Buying for a page (#19, #8): the page itself (`site`, which lets it go
+ * live), several pages on its site (`pages`, #6), its own domain (`domain`,
+ * #590) or hiding the badge (`no-badge`, billed yearly). Each is a Buildbase add-on on the
  * page's workspace, found by the feature it grants, at the price Buildbase
  * has for it. Only those who manage the page's billing (its owner and
  * admins, `workspace:billing:manage`) can buy: the action goes through
@@ -40,9 +35,8 @@ import { addOnFor, type SiteAccess, siteAction } from '@/lib/sites';
  */
 
 /**
- * Where a buy comes back to: Publish for the page, Settings > Section
- * packs for a pack, the Domain page for a domain year, Settings > Footer
- * for the badge, saying what happened.
+ * Where a buy comes back to: Publish for the page, the Domain page for a
+ * domain year, Settings > Footer for the badge, saying what happened.
  */
 function backTo(workspaceId: string, feature: string, outcome: string) {
   // A guest adds an email first (#1111), on Publish whatever they buy.
@@ -50,10 +44,7 @@ function backTo(workspaceId: string, feature: string, outcome: string) {
   if (feature === NO_BADGE_FEATURE) return badgePath(workspaceId, outcome);
   if (feature === DOMAIN_FEATURE)
     return `/sites/${workspaceId}/domain?done=${outcome}`;
-  const pack = packOfFeature(feature);
-  return pack
-    ? packsPath(workspaceId, outcome, pack)
-    : `/sites/${workspaceId}/publish?done=${outcome}`;
+  return `/sites/${workspaceId}/publish?done=${outcome}`;
 }
 
 /** Back to the app from the checkout, which is on another host. */
@@ -67,7 +58,7 @@ function done(workspaceId: string, feature: string, outcome: string): never {
 
 /**
  * What a buy may go ahead with: the add-on to buy, or the outcome that
- * says why not (owned already, not known, not for sale…). The same checks
+ * says why not (bought already, not known, not for sale…). The same checks
  * for both ways a checkout starts: buyAddOn on the server and prepareBuy
  * for the browser.
  */
@@ -76,22 +67,17 @@ async function checkBuy(
   workspaceId: string,
   slug: string
 ): Promise<{ offer: AddOn } | { outcome: string }> {
-  if (!isAddOnFeature(slug)) return { outcome: '' };
+  if (!isSoldFeature(slug)) return { outcome: '' };
   // Levuche sells nothing in the closed places (buyer-countries.ts).
   if (await closedHere()) return { outcome: NOT_SOLD_HERE };
-  const { paid, pagesOwned, paidKnown, packs, noBadge } = access;
-  const pack = packOfFeature(slug);
-  if (pack) {
-    // Fail closed: what the page owns must be known before selling it more.
-    if (!packs.known) return { outcome: 'unknown' };
-    if (ownsPack(packs, pack)) return { outcome: 'owned' };
-  } else if (slug === DOMAIN_FEATURE) {
+  const { paid, pagesOwned, paidKnown, noBadge } = access;
+  if (slug === DOMAIN_FEATURE) {
     // A domain is for a page that can go live (#590). Renewing early is
     // fine: Buildbase starts the next year when this one ends, and its
     // cap (two held) refuses a third.
     if (!paid) return { outcome: 'page-not-bought' };
   } else if (slug === SITE_FEATURE) {
-    // Never sold twice: bought already, or not known (fail closed, as packs).
+    // Never sold twice: bought already, or not known (fail closed).
     if (paid) return { outcome: 'already-paid' };
     if (!paidKnown) return { outcome: 'unknown' };
   } else if (slug === PAGES_FEATURE) {
@@ -123,10 +109,9 @@ function purchaseOf(workspaceId: string, slug: string, offer: AddOn) {
 
 /**
  * Opens Buildbase's checkout for the add-on that switches `slug` on (bound
- * by the form that calls it: `buyAddOn.bind(null, 'pack-media')`), and
+ * by the form that calls it: `buyAddOn.bind(null, 'no-badge')`), and
  * comes back whether the creator pays or not. `slug` comes from the
- * browser, so only the page's own feature, the four packs' and the domain
- * year's are taken. Started here, the checkout carries none of the
+ * browser, so only the features the app sells (isSoldFeature) are taken. Started here, the checkout carries none of the
  * browser's tracking, so BuyForm uses it only where the Buildbase SDK isn't
  * set up (sign-in not configured); everywhere else it starts the checkout
  * in the browser after prepareBuy.

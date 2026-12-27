@@ -18,16 +18,16 @@ import {
 import type { SellingContext, SellingGate } from './gates.ts';
 
 const {
-  KEPT_FREE,
   needsSellingCheck,
-  packSections,
   salesSeen,
   sellingGates,
   sellingRefusal,
   sellingSections,
+  unoffered,
 } = await import('./gates.ts');
 const { CREATOR_SELLING_WORDS, SELLING_GATES } =
   await import('../selling-copy.ts');
+const { EDITOR_BLOCKS, LINK_BLOCKS } = await import('../blocks.ts');
 const { serviceText } = await import('./services.ts');
 const { formatPrice } = await import('../billing.ts');
 
@@ -53,12 +53,12 @@ test('a page of free sections is free, with or without a context', () => {
   );
   assert.equal(needsSellingCheck(free), false);
   assert.deepEqual(sellingSections(free), []);
-  assert.deepEqual(packSections(free), []);
+  assert.deepEqual(unoffered(free), []);
   assert.deepEqual(sellingGates(free, null), { state: 'free' });
   assert.deepEqual(sellingGates(free, clear()), { state: 'free' });
   assert.equal(sellingRefusal({ state: 'free' }), null);
   assert.equal(salesSeen({ state: 'free' }), '');
-  for (const type of KEPT_FREE)
+  for (const type of [...EDITOR_BLOCKS, ...LINK_BLOCKS])
     assert.equal(
       needsSellingCheck(draftOf({ id: 'x', type, props: {} })),
       false
@@ -170,8 +170,8 @@ test('page lines name no section; section lines name theirs', () => {
       ].includes(code)
     )
       assert.deepEqual([gate.blockId, gate.section], [null, null], code);
-    else if (code === 'pack-missing')
-      assert.deepEqual([gate.blockId, gate.pack], ['r1', 'growth']);
+    else if (code === 'not-offered')
+      assert.deepEqual([gate.blockId, gate.section], ['r1', 'Reviews']);
     else assert.equal(gate.blockId, 'b1', code);
   }
 });
@@ -271,7 +271,7 @@ test('lines come in the gate table’s order, sections in page order', () => {
     'section-unconfirmed',
     'section-unconfirmed',
     'policies-missing',
-    'pack-missing',
+    'not-offered',
   ]);
   assert.deepEqual(
     gates
@@ -281,15 +281,13 @@ test('lines come in the gate table’s order, sections in page order', () => {
   );
 });
 
-test('a page with only pack sections asks only about packs', () => {
+test('a section Levuche doesn’t offer is held back, and only that is asked', () => {
   const context = clear();
   context.paid = false;
   context.open = false;
   context.seller = null;
   const draft = draftOf({ id: 'r1', type: 'review-summary', props: {} });
-  assert.deepEqual(codes(gatesOf(draft, context)), ['pack-missing']);
-  context.packs = { known: true, owned: ['growth'] };
-  assert.deepEqual(gatesOf(draft, context), []);
+  assert.deepEqual(codes(gatesOf(draft, context)), ['not-offered']);
 });
 
 test('Top picks sells nothing here, so it asks for no selling check (#1011)', () => {
@@ -316,16 +314,6 @@ test('anything the check can’t answer fails closed', () => {
   const unread = clear();
   unread.items = {};
   assert.deepEqual(sellingGates(draft, unread), { state: 'cant-check' });
-  // Packs the entitlement couldn't say.
-  const packs = clear();
-  packs.packs = { known: false };
-  assert.deepEqual(
-    sellingGates(
-      draftOf({ id: 'r1', type: 'review-summary', props: {} }),
-      packs
-    ),
-    { state: 'cant-check' }
-  );
   assert.equal(sellingRefusal({ state: 'cant-check' }), 'selling-cant-check');
 });
 
@@ -336,13 +324,13 @@ test('groupGates puts the page-wide lines first, then each section', async () =>
     { code: 'section-unconfirmed', blockId: 'b1', section: 'Featured product' },
     { code: 'policies-missing', blockId: null, section: null },
     { code: 'product-empty', blockId: 'b2', section: 'Product list' },
-    { code: 'pack-missing', blockId: 'b1', section: 'Featured product' },
+    { code: 'not-offered', blockId: 'b1', section: 'Featured product' },
   ]);
   assert.deepEqual(
     groups.map((group) => [group.section, group.gates.map((g) => g.code)]),
     [
       [null, ['selling-off', 'policies-missing']],
-      ['Featured product', ['section-unconfirmed', 'pack-missing']],
+      ['Featured product', ['section-unconfirmed', 'not-offered']],
       ['Product list', ['product-empty']],
     ]
   );

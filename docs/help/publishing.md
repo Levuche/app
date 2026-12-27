@@ -135,8 +135,8 @@ Your receipt is in **Settings**, under **Payment**.
 ## Cancel and get your money back
 
 You can cancel anything you bought from Levuche within 14 days of paying and
-get all your money back: your page, several pages, a section pack, your own
-domain or hiding the badge. You don't need a reason, and it doesn't matter if
+get all your money back: your page, several pages, your own domain
+or hiding the badge. You don't need a reason, and it doesn't matter if
 your page is live. Only the page's owner and admins can do it.
 
 1. In **Settings**, open **Payment** and find **Changed your mind?**. It

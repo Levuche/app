@@ -199,10 +199,9 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
   `addon.revoked` names only the offer, so its feature is read from
   Buildbase's public add-on catalog (`/api/v1/public/<org>/add-ons`); with
   the catalog unreadable the event answers 503 and Buildbase retries.
-- **Section packs.** A `pack-…` revoke changes nothing at once: the publish
-  checks already refuse a page with a pack section it doesn't own
-  (`pack-missing`), so the next publish needs those sections taken out.
-  The live version keeps them until then.
+- **Section packs** aren't sold any more. A `pack-…` revoke, for one bought
+  while they were, is logged as `pack-locked` and changes nothing: the
+  sections are free.
 - **`payment.refunded`** is logged only: it names a charge, which may be a
   pack's, and a refund that takes an add-on back also sends
   `addon.revoked` (reason `refunded`), which does the work.
@@ -249,8 +248,8 @@ Access bypass for this one path on app-dev.
 
 ## Cancelling within 14 days
 
-Anything bought from Levuche (the page, several pages, a section pack, an
-own-domain year, no-badge) can be cancelled within 14 days of paying, for all
+Anything bought from Levuche (the page, several pages, an own-domain year,
+no-badge) can be cancelled within 14 days of paying, for all
 the money back, by the Refund policy. For buyers in the EU the law also asks
 for a button on the site itself, labelled "withdraw from contract here", then
 a second one that confirms, and an email with the date and time
@@ -645,7 +644,7 @@ can't cancel once it's all done. Their yes is a `start-now` row in
 yes keeps its own row. The EU needs a withdrawal button too, so custom work
 isn't sold there yet.
 
-**Levuche's own sales** (the page fee, packs, a domain, hiding the badge) are
+**Levuche's own sales** (the page fee, a domain, hiding the badge) are
 closed in the places of the first row only: `closedHere()` in
 `src/lib/closed-here.ts` is asked before every checkout.
 
@@ -1899,11 +1898,9 @@ with nothing to change.
   `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
   with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
-  which also lists the sections of a paid pack the page can buy locked, with
-  their pack's name and its price for the page (#196; none while no pack has
-  a price, #660), so none of them can reach a page until
-  #197 adds them to the draft; a pack is bought per page in Settings >
-  Section packs, as a Buildbase add-on granting `pack-<name>`;
+  every one free: section packs aren't sold (owner, 27 Dec 2026), and a
+  section ui has that Levuche doesn't offer (Reviews) isn't listed and is
+  held back at Publish (`not-offered`);
   and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only
   a pasted link adds.
 - **Pasting a link (#12):** a link pasted anywhere in the editor (outside a
