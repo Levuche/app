@@ -120,7 +120,6 @@ test('selling sections show unless staff turned selling off for the page', async
   sheet = await openAddSection(page, id);
   const featured = sheet.locator('[data-section="featured-pack"]');
   await expect(featured).toContainText('Featured product');
-  await expect(featured).not.toHaveAttribute('data-section-soon', '');
   await featured.click();
   await expect(sheet).toBeHidden();
   await saved(page);

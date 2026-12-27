@@ -373,12 +373,6 @@ export const CREATOR_SELLING_WORDS = {
       name: 'Service',
       hint: 'Work you do for one buyer, with your questions',
     },
-    /**
-     * Before the sale card comes (#186): a selling section is listed but
-     * can't be added yet. Not on a board; says only what's true today.
-     */
-    comesNext:
-      'Putting things on sale is coming soon, so this section can’t go on a page yet.',
   },
 
   /**
@@ -2558,9 +2552,6 @@ export const BUYER_SELLING_WORDS = {
  */
 export const SECTION_PACK_WORDS = {
   lock: (pack: string, price: Money) => `${pack} pack · ${price} for this page`,
-  /** Before packs go on sale (#32). Not on a board. */
-  notOnSaleYet:
-    'Section packs are coming soon, so this section can’t go on a page yet. Everything without a lock is free.',
   /** Under a pack section in Add a section until adding them lands (#197). */
   addComesNext:
     'Adding pack sections to a page is coming soon, so this section can’t go on a page yet.',

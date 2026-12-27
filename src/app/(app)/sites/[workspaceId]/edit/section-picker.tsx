@@ -21,7 +21,7 @@ import {
   shownGroups,
   type SectionChoice,
 } from '@/lib/section-menu';
-import { CREATOR_SELLING_WORDS, SECTION_PACK_WORDS } from '@/lib/selling-copy';
+import { SECTION_PACK_WORDS } from '@/lib/selling-copy';
 import { SectionDrawing } from './section-drawing';
 
 /**
@@ -33,9 +33,9 @@ import { SectionDrawing } from './section-drawing';
  * (PackLockFlow, #196); picking one says what's in its pack and where to
  * buy it, in Settings > Section packs (`packsHref`). A pack nobody can buy
  * yet isn't listed at all (packsOnShow, #660). Adding them comes with
- * #197. `selling` (sellingVisible, #186) lists the selling sections too,
- * which say they come next when picked. Drawn again only when what it's
- * given changes, never for typing in the editor around it.
+ * #197. `selling` (sellingVisible, #186) lists the selling sections too.
+ * Drawn again only when what it's given changes, never for typing in the
+ * editor around it.
  */
 export const SectionPicker = memo(function SectionPicker({
   onPick,
@@ -90,43 +90,6 @@ export const SectionPicker = memo(function SectionPicker({
         `[data-section="${lastLocked.current}"]`
       )?.focus();
   }, [locked]);
-
-  if (locked?.soon) {
-    return (
-      <div
-        ref={root}
-        className="flex flex-col gap-4 pt-1"
-        data-section-picker
-        data-section-note={locked.type}
-      >
-        <button
-          type="button"
-          onClick={() => setLocked(null)}
-          className="text-lv-link text-app-small inline-flex min-h-10 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 font-[inherit] font-semibold"
-        >
-          <ArrowLeftIcon /> Back to sections
-        </button>
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="bg-lv-surface-2 text-lv-text-2 rounded-app-md grid h-12 w-16 shrink-0 place-items-center"
-          >
-            <SectionDrawing type={locked.type} />
-          </span>
-          <h3
-            tabIndex={-1}
-            className="text-app-heading m-0 font-semibold outline-none"
-          >
-            {locked.label}
-          </h3>
-        </div>
-        <p className="m-0">{locked.hint}.</p>
-        <p className="text-lv-text-2 m-0">
-          {CREATOR_SELLING_WORDS.section.comesNext}
-        </p>
-      </div>
-    );
-  }
 
   if (locked?.pack) {
     const shown = packOf(locked.pack);
@@ -196,7 +159,6 @@ export const SectionPicker = memo(function SectionPicker({
         type="button"
         data-section={choice.type}
         data-section-locked={choice.pack}
-        data-section-soon={choice.soon ? '' : undefined}
         onClick={() => {
           if (canAdd(choice)) return onPick(choice.type);
           lastLocked.current = choice.type;
