@@ -42,11 +42,12 @@ blank one. Pick how under **Start with**:
 - **Its look only**: the example's colours, fonts and background, with the
   usual first sections, empty for you to fill in.
 
-1. On **Make a page**, scroll to **Or start from an example**. Pick a kind
-   of page, like music or food, then choose an example. The button under
-   the list, like **Show 6 more**, shows the rest.
+1. On **Make a page**, scroll to **Or start from an example**. Type what
+   you make under **Find an example**, or pick a **Kind of page**, like
+   music or food, then choose an example. The button under the list, like
+   **Show 6 more**, shows the rest.
 
-![The examples on Make a page, with Food and cooking picked and the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
+![The examples on Make a page, with the first example, Tamarind Table, marked 1](pictures/new-example-picker.png)
 
 2. A card at the top says **Starting from** and the example's name, with
    its colours and its sections. **See the example** opens it on
@@ -106,6 +107,26 @@ away once every step is done.
 
 When your page is live and has changes visitors don't see yet, Home's next
 step is **Review and publish**, ahead of any steps left in the list.
+
+## Check what your page still needs
+
+Once you've added something to your page, Home has a **Page check**. Open it
+to see what helps people find your page, trust it and use it:
+
+- whether Google and others may list your page;
+- your name, a line that says what you do, and a description;
+- links to your own social accounts, and a way to reach you;
+- pictures described in words, and words that are easy to read;
+- a Privacy policy, if your page sells or asks for people's details;
+- answers to three common questions;
+- a page to read beside Home, if your site has several pages.
+
+A line ticks itself once it's there. The button on an open line takes you to
+the place to fix it. The check looks at your latest changes, so publish for
+visitors to see them. You can always publish without it, and visitors never
+see the list. A tick means that something is there, not how well it reads.
+
+Everyone who can edit the page sees the check. A viewer doesn't.
 
 ## Make another page
 
@@ -280,7 +301,9 @@ The owner can change their mind for 30 days: open the page and choose
 sections, versions and pictures are removed for good and the address is
 free for anyone to take.
 
-Deleting a page doesn't refund it. If you bring it back within 30 days, you
+Deleting a page doesn't refund it. If you paid in the last 14 days and want
+your money back, [cancel it](publishing.md#cancel-and-get-your-money-back)
+before you delete the page. If you bring it back within 30 days, you
 don't have to buy it again.
 
 ## If something goes wrong

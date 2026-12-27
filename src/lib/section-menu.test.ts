@@ -251,8 +251,7 @@ test('selling sections show only for a page in the selling pilot, where they can
           c.type !== 'featured-pack' &&
           c.type !== 'pack-row' &&
           c.type !== 'tip-jar' &&
-          c.type !== 'service-card' &&
-          !c.soon
+          c.type !== 'service-card'
       )
     );
     assert.ok(
@@ -262,14 +261,13 @@ test('selling sections show only for a page in the selling pilot, where they can
     );
     assert.deepEqual(shownGroups(options), shownGroups());
   }
-  // In the pilot: listed under Selling, and added as "Not on sale yet".
+  // In the pilot: listed under Store, and added as "Not on sale yet".
   const selling = { selling: true };
   const featured = sectionChoices(selling).find(
     (c) => c.type === 'featured-pack'
   );
   assert.ok(featured);
   assert.equal(featured.label, 'Featured product');
-  assert.equal(featured.soon, undefined);
   assert.equal(canAdd(featured), true);
   // The product row sells too (#357), under its own name.
   const row = sectionChoices(selling).find((c) => c.type === 'pack-row');
@@ -294,7 +292,7 @@ test('selling sections show only for a page in the selling pilot, where they can
   assert.equal(canAdd(service), true);
   assert.equal(sectionName('service-card'), 'Service');
   assert.equal(sectionName('featured-pack'), 'Featured product');
-  assert.ok(SELLING_CHOICES.every((c) => !c.soon && canAdd(c)));
+  assert.ok(SELLING_CHOICES.every((c) => canAdd(c)));
   assert.ok(shownGroups(selling).some((g) => g.id === 'selling'));
   assert.ok(
     findSections('featured product', 'selling', selling).some(

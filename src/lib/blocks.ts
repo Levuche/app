@@ -530,7 +530,7 @@ const NOT_YET: Readonly<Record<string, readonly string[]>> = {
 const NOT_YET_WORDS: Readonly<
   Record<string, Record<string, Record<string, string>>>
 > = {
-  'social-card': { tile: { '2x2': 'Large (latest posts coming soon)' } },
+  'social-card': { tile: { '2x2': 'Large, with your pictures' } },
 };
 
 /**

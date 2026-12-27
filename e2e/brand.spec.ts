@@ -84,11 +84,11 @@ test('on a small phone the page’s places fit, with nothing scrolling sideways 
     await page.goto(`/sites/${id}${path}`);
     // Every place shows whole, in the side menu or, on a phone, in the tab
     // bar and under More (app#839).
-    // Every page can sell, so a new page has a Selling place too.
+    // Every page can sell, so a new page has a Store place too.
     for (const name of [
       'Home',
       'Page',
-      'Selling',
+      'Store',
       'Stats',
       'Answers',
       'Settings',

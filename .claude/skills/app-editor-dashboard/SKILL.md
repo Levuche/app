@@ -112,8 +112,9 @@ then signs in by cookie lands there again; the screen's button calls
 `auth.signIn(target)`, which replaces it.
 
 Picking one (#172): with no `?example=`, `/new` shows `ExamplePicker`
-under the form (a blank start stays first and needs no tap): category pills
-(`aria-pressed`), six examples at a time, each a link to `?example=`
+under the form (a blank start stays first and needs no tap): a search over
+every example and a menu of kinds with their counts (`findExamples` in
+`src/lib/example-search.ts`, app#1648), six examples at a time, each a link to `?example=`
 keeping `?handle=`. The overview's `ExampleIdeas` card (editors, not while
 paused) shows three examples, the same for a site every time; each opens a
 `Sheet` with "Use this example", which asks **How do you want to use it?**
@@ -586,6 +587,11 @@ and work without a script.
 - Controls: `TableSearch` (a GET form, `role="search"`), `TableFilters`
   (links with counts, the chosen one `aria-current`, `data-filter`),
   `TablePagination` ("Showing 21–40 of 45 …", Previous and Next links).
+- Choices that grow (a page's forms, categories) are never a row of chips
+  (owner, 26 Dec 2026, app#1648): `FilterList` lists them one to a line
+  with counts, the first eight and Show all, with a find box past eight.
+  Where there's no column for it, a menu (`SelectField`) beside a search.
+  `TableFilters`' chips are for a short fixed set, like a status.
 - State lives in the address: `?q=&state=&page=`. Read it on the server
   with `readTableQuery(searchParams)` from `src/lib/table.ts`, then
   `matchesSearch(q, texts)`, filter by `state`, and `pageOf(rows, page,
@@ -674,11 +680,11 @@ button per screen.
   Buildbase's Connected agents screen for disconnecting, only when
   `agentsOn`, app-agents skill) and **Help** are places in the shell's
   Levuche group. **Service status** opens the public
-  status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
+  status page (`STATUS_URL`, https://levuche.betteruptime.com, Better Stack) in
   a new tab; the Help page links to it too. Its checks are in
   docs/DEPLOY.md "Uptime and the status page". Link it only through
-  `STATUS_URL`: it is to become the page's own Better Stack address, which
-  doesn't go through our DNS (#1537, a TODO until the owner gives it).
+  `STATUS_URL`: it is the page's own Better Stack address, which doesn't go
+  through our DNS (#1537).
 - In e2e, use `e2e/shell.ts`: `pagePlace(page, 'Brand')` finds a place in
   the side menu or under More, `expectHere(page, 'Settings')` checks the
   current one, `accountButton(page)` the account. Scope a screen's own
@@ -740,7 +746,7 @@ Help guide `docs/help/answers.md` (`GuideLink guide="answers"`).
   then on `lg` a 18 rem filter column beside the list (stacked on a
   phone). Search, section links and the pager are the shared table's
   (`src/components/data-table`, see "Tables, search, filters and pages"):
-  `TableSearch` (`q`), `TableFilters` for the sections (`state` = block
+  `TableSearch` (`q`), `FilterList` for the sections (`state` = block
   id, "All sections" first, `data-filter`), `TablePagination` above and
   below the cards, fed the page D1 already cut (`shown` built from
   `findFormAnswers`' total). Only the days are the tab's own: a GET form
@@ -999,6 +1005,19 @@ condition inside it.
   every role sees their own. Same line on Publish's `data-live-link` card
   after the first publish (`done=published-1`) and under Settings > Links
   for your bios. No modal.
+- Page check (#1650, `page-check.tsx`, rules in `src/lib/page-check.ts`),
+  after the stats: a folded `<details data-page-check="open"|"done">` with
+  "N of M ready" (`[data-page-check-count]`) and the next open line, for
+  editors, once the page has something of its own or has been live; never on
+  a paused page or a showcase. Each `li[data-check=<id>][data-done]` that's
+  open says what's missing and has one outline link to the place to fix it,
+  so it never competes with the next step's primary button. It reads the
+  draft itself inside a `<Suspense>` (`PageCheckWaiting`). A new line goes in
+  `pageCheck`, with a test, and only for something the creator can fix; it
+  warns, never blocks (`publishProblems` does that), shows nothing to
+  visitors, and promises nothing about Google. A check that agents get too
+  is shared, not written twice (`hasOwnProfiles`, `draftAccessibility`,
+  `draftPrivacyReminder`). e2e: `page-check.spec.ts`.
 - Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]`; the
   right `<aside aria-label="Preview">` (xl only) holds `PagePreview`, which
   draws the page at 390 px into a 300×520 box inside `<PreviewMode>`,
@@ -2101,7 +2120,7 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   shows up by itself. `NOT_YET` (in `blocks.ts`) leaves out settings ui has
   that Levuche doesn't fill in yet, and `NOT_YET_WORDS` rewords a choice
   that would promise them: the social card's `postLimit` and `postRatio`,
-  and "Large (latest posts coming soon)", until #5 fetches posts (#260).
+  and "Large, with your pictures", until #5 fetches posts (#260).
   `blockProblems` asks a social card for a username its platform can make
   a link from, or an address of its own (`socialCardProblem`; Discord and
   Spotify always need the address). Fields carry `data-setting` paths;
@@ -2605,6 +2624,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   against the page's blocks, then `siteStore.saveLayout`). The board's
   tiles show names and sizes, not the sections themselves; Done shows the
   real page.
+- A page in the `beside` frame with only a profile and one or two `link`
+  blocks (social icons are one) is one centred column on a tablet and a
+  computer, until a third link, any other kind or a saved arrangement
+  (ui#303, from ui 0.32.8). The profile isn't sticky there. A test that needs
+  two columns gives the page a bigger section.
 - The paste listener is on `document` and ignores pastes into inputs,
   textareas, selects and contenteditable (the page's own words). The "Or
   paste a link" field in the Add card does the same for touch screens,
@@ -2982,6 +3006,36 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   delivered order with both parts paid couldn't be refunded from Orders.
   e2e: `services.spec.ts` presses it; the stand-in answers a refund as
   Buildbase does, `{ order, refund }`.
+- Two people refunding one order (#1553): every refund sends
+  `seenRefunded`, what the sheet showed as refunded (each step of an order
+  in parts sends what the step before left). `refundWhatIsLeft`
+  (`src/lib/selling/refund-race.ts`) runs the press on the hook's `refund`
+  and `useSalesApi().get`: after any refusal it reads the order again, and
+  a total that moved is a race (`raced`): nothing more is asked, the sheet
+  shows the order as read and says who was faster (`sheet.raced`,
+  `data-order-refund-raced`). Read the race from that re-read, not from
+  `useRefundSale().conflict` alone: the hook's state isn't there yet when
+  `refund` resolves; the sheet uses `conflict` only when the re-read fails.
+  A platform before the selling release refuses the field (400) and the
+  SDK asks again without it, so nothing else is needed for today's server.
+  `useRefundSale().refund` resolves null without asking anything until the
+  SDK has the signed-in user (`sellerKeyOf` needs the user id, even for a
+  workspace): the confirm button waits for `useSaaSAuth().user?.id`. Found
+  by `receipt-and-refund.spec.ts` on CI (26 Dec 2026), where a press in
+  the page's first moment sent nothing.
+- Send the receipt again (#1553): `order-receipt.tsx` under the buyer in
+  the order sheet, on `SalesApi.resendReceipt` (not `useResendReceipt`,
+  whose `errorCode` can't tell today's live server, a bare 404 with no
+  code, from Buildbase being down). `receiptRefusal` and
+  `receiptRefusalWords` (`src/lib/selling/order-receipt.ts`) say each
+  refusal: `RECEIPT_LIMITED` with `retryAfterSeconds` up to 60 is the
+  minute's, over 60 the day's three; `ORDER_NOT_FOUND`, a 409 (no order
+  page), 403, a bare 404 (no route yet: the button goes) and anything else
+  (try again). Shown by `mayResendReceipt`: `sell`, an order still paid,
+  with an email. From the browser as the person, so Buildbase checks
+  `workspace:selling:manage`. e2e: `receipt-and-refund.spec.ts`; the
+  stand-in has the route, its limits, the 409 race and
+  `/e2e/old-platform`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`
@@ -3021,7 +3075,15 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   sellerTerms, payments, contact, policies, firstProduct. Only the current
   step shows its body. contact (#1516) holds Seller details'
   `SellerContactForm` and is done once `readSellerContact(sites.legal)`
-  finds an email, as the `seller-contact-missing` gate asks. `startSellingFor` (`selling/load.ts`) works it out from
+  finds an email, as the `seller-contact-missing` gate asks. While
+  Buildbase asks who sells (#1554, `facts.needsDetails` from
+  `selling.needsSellerDetails`), contact comes before payments
+  (`startStepOrder`; number steps from `start.steps`, never `START_STEPS`),
+  goes by `steps.whoSells` words (`startStepWords`, also in Overview's
+  what's-left list and `SetupPending`), and needs a legal name too
+  (`facts.whoSells`); payments passes it as `<SellerHome sellerDetails>`
+  (`sellerDetailsOf`). Pass the saved contact to its form, never null, or
+  its `seen` check refuses the save. `startSellingFor` (`selling/load.ts`) works it out from
   Buildbase (the creator's session), the published Seller terms
   (`legal/seller-terms` in Buildbase Docs, read with
   `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
@@ -3556,7 +3618,13 @@ notification for every page the person is on. Don't use the SDK's
 the list whether or not email or push delivered it; sign-in codes never
 are. `notificationTarget` (`src/lib/notification-link.ts`) says what a press
 opens: Buildbase's own `/settings/billing` isn't a screen here, so it goes to
-Settings > Payment. The live connection needs Buildbase's `wss:` host in
+Settings > Payment (from a push, `BILLING_REDIRECTS` sends it to Your
+pages). An address on this app opens in it, and one sent without a link
+opens the screen in `SCREENS` for its event: a new kind that a creator acts
+on gets a line there. A push opens what Buildbase puts in it, never
+`SCREENS`: for a sale or a booking that is `terms.sellerScreens` in
+Buildbase's Selling settings (`order`, `booking`, `request`), one address
+each with `{workspaceId}` and `{orderId}`. The live connection needs Buildbase's `wss:` host in
 `connect-src` (`next.config.ts`); without it the list still refreshes each
 minute. Its look is fix 11 in `globals.css`. Tests: `e2e/notifications.spec.ts`, with `POST /e2e/notifications` on
 the stand-in Buildbase.

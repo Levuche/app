@@ -1,6 +1,11 @@
 /*
  * How buyers reach the seller of a page: the email they can write to and,
- * when the seller gives one, the address buyers see. Shown at checkout
+ * when the seller gives one, the address buyers see. With them, who sells
+ * by law (#1554): the legal or business name and whether they sell as a
+ * person or a business. Buildbase keeps those (and the address) with each
+ * order as it is paid (`sellerAtSale`), so a receipt goes on naming who
+ * sold it; the app passes them to Start selling and corrects them with
+ * `saveSellerDetails` (selling/seller-details.ts). Shown at checkout
  * (/buy) and on the order page, where "Write to {creator}" opens the
  * buyer's email with the order number. Kept beside the policy links in
  * `sites.legal`, under `contact`, so it goes live with the next publish
@@ -19,7 +24,22 @@ export interface SellerContact {
   email: string;
   /** The address buyers see, as the seller wrote it; none when not given. */
   address?: string;
+  /**
+   * Who sells by law (#1554): the name on their ID or their business's
+   * registered name. None until given.
+   */
+  legalName?: string;
+  /** They sell as a business (true) or a person (false); none until said. */
+  business?: boolean;
 }
+
+/**
+ * The lengths Buildbase takes for who sells (`SELLER_DETAILS_LIMITS` in
+ * @buildbase/sdk, kept equal by seller-contact.test.ts). This file imports
+ * nothing so the sites Worker shares it.
+ */
+export const LEGAL_NAME_MIN = 2;
+export const LEGAL_NAME_MAX = 200;
 
 /** The longest email kept (as an email address may be). */
 export const MAX_CONTACT_EMAIL = 254;
@@ -50,6 +70,31 @@ const cleanAddress = (value: unknown): string =>
         .join('\n')
     : '';
 
+/** A name on one line, its spaces made single. */
+const cleanName = (value: unknown): string =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+
+/** True for a legal name Buildbase takes. */
+const fitsLegalName = (name: string): boolean =>
+  name.length >= LEGAL_NAME_MIN && name.length <= LEGAL_NAME_MAX;
+
+/** Person or business, as the form posts it: none when not picked. */
+const businessOf = (value: unknown): boolean | undefined =>
+  value === true || value === 'business'
+    ? true
+    : value === false || value === 'person'
+      ? false
+      : undefined;
+
+/** The who-sells part of a contact, only what is given. */
+const whoSells = (
+  legalName: string,
+  business: boolean | undefined
+): Pick<SellerContact, 'legalName' | 'business'> => ({
+  ...(legalName ? { legalName } : {}),
+  ...(business === undefined ? {} : { business }),
+});
+
 /**
  * True for an address that is only an email (#1038): the address field is
  * for a postal or business address, and an email there would read as one.
@@ -72,27 +117,47 @@ export function readSellerContact(legal: unknown): SellerContact | null {
     !isOnlyEmail(address) &&
     address.length <= MAX_CONTACT_ADDRESS &&
     address.split('\n').length <= MAX_CONTACT_ADDRESS_LINES;
-  return fits ? { email, address } : { email };
+  const legalName = cleanName(legal.contact.legalName);
+  return {
+    email,
+    ...(fits ? { address } : {}),
+    ...whoSells(
+      fitsLegalName(legalName) ? legalName : '',
+      typeof legal.contact.business === 'boolean'
+        ? legal.contact.business
+        : undefined
+    ),
+  };
 }
+
+/** The fields the contact form can mark. */
+export type SellerContactField = 'email' | 'address' | 'legalName';
 
 /**
  * Checks the contact as typed: an email is needed, and an address, when
  * given, is up to MAX_CONTACT_ADDRESS long in up to
- * MAX_CONTACT_ADDRESS_LINES lines. Answers the contact to save, or what
- * to fix, by field.
+ * MAX_CONTACT_ADDRESS_LINES lines. A legal name, when given (or when
+ * `needsLegalName`: Buildbase asks sellers for it), is LEGAL_NAME_MIN to
+ * LEGAL_NAME_MAX long; person or business is kept when picked. Answers
+ * the contact to save, or what to fix, by field.
  */
 export function checkSellerContact(typed: {
   email: unknown;
   address: unknown;
+  legalName?: unknown;
+  business?: unknown;
+  needsLegalName?: boolean;
 }):
   | { contact: SellerContact; errors?: undefined }
   | {
       contact?: undefined;
-      errors: Partial<Record<'email' | 'address', string>>;
+      errors: Partial<Record<SellerContactField, string>>;
     } {
   const email = typeof typed.email === 'string' ? typed.email.trim() : '';
   const address = cleanAddress(typed.address);
-  const errors: Partial<Record<'email' | 'address', string>> = {};
+  const legalName = cleanName(typed.legalName);
+  const business = businessOf(typed.business);
+  const errors: Partial<Record<SellerContactField, string>> = {};
   if (!email) errors.email = 'Add the email buyers can write to.';
   else if (!isContactEmail(email))
     errors.email = 'Use a full email address, such as you@example.com.';
@@ -103,8 +168,39 @@ export function checkSellerContact(typed: {
     errors.address = `Use up to ${MAX_CONTACT_ADDRESS} characters.`;
   else if (address.split('\n').length > MAX_CONTACT_ADDRESS_LINES)
     errors.address = `Use up to ${MAX_CONTACT_ADDRESS_LINES} lines.`;
-  if (errors.email || errors.address) return { errors };
-  return { contact: address ? { email, address } : { email } };
+  if (!legalName && typed.needsLegalName)
+    errors.legalName = 'Add your legal or business name.';
+  else if (legalName && legalName.length < LEGAL_NAME_MIN)
+    errors.legalName = `Use at least ${LEGAL_NAME_MIN} characters.`;
+  else if (legalName.length > LEGAL_NAME_MAX)
+    errors.legalName = `Use up to ${LEGAL_NAME_MAX} characters.`;
+  if (errors.email || errors.address || errors.legalName) return { errors };
+  return {
+    contact: {
+      email,
+      ...(address ? { address } : {}),
+      ...whoSells(legalName, business),
+    },
+  };
+}
+
+/**
+ * Who sells, as Buildbase's `SellerDetailsInput` takes it (Start selling's
+ * `sellerDetails`, `saveSellerDetails`): null until a legal name is given,
+ * so Buildbase's own form still asks. An empty address is left out, as the
+ * SDK's own form leaves it out.
+ */
+export function sellerDetailsOf(contact: SellerContact | null | undefined): {
+  legalName: string;
+  business?: boolean;
+  address?: string;
+} | null {
+  if (!contact?.legalName) return null;
+  return {
+    legalName: contact.legalName,
+    ...(contact.business === undefined ? {} : { business: contact.business }),
+    ...(contact.address ? { address: contact.address } : {}),
+  };
 }
 
 /**

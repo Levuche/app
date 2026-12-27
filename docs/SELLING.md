@@ -107,6 +107,46 @@ taking orders" within that minute. If a longer cache is ever added (KV, or
 the Cache API), this event is where it should be cleared, by the page the
 seller matches.
 
+## Who sells (#1554)
+
+A receipt names the person or business behind a page. Buildbase asks
+sellers who they are by law while its setting is on
+(`selling.needsSellerDetails` on the `GET .../selling` answer, in
+`@buildbase/sdk` 1.25.0); while it's off, or from an older Buildbase,
+nothing here changes.
+
+- **Where it's kept.** The legal or business name and person or business
+  are kept with the contact in `sites.legal.contact` (`legalName`,
+  `business`; `src/lib/seller-contact.ts`), beside the email and the
+  address buyers see. The address is the same field: asked once, used for
+  both. Limits are the SDK's `SELLER_DETAILS_LIMITS` (2 to 200 for the
+  name, 300 for the address), kept equal by a unit test.
+- **Start selling.** While Buildbase asks, the contact step ("Say who
+  sells") comes before payments and needs the name
+  (`startStepOrder`, `startStepWords`). The payments step passes it as
+  `<SellerHome sellerDetails>` (`sellerDetailsOf`), so Buildbase's own start
+  form doesn't ask it again; without a name its own form asks.
+- **A seller who already sells** sees "Say who sells" in Overview's list
+  of what's left and on Start selling. Nothing they sell stops meanwhile,
+  and no publish gate waits on it.
+- **Seller details** changes them (owner and admins, `sell`). With a name,
+  the save also calls `PUT .../selling/contact` as the creator
+  (`saveSellerDetails`, `src/lib/selling/seller-details.ts`): 404 means no
+  seller yet or not asked (it goes with the start instead), 422
+  `SELLER_DETAILS_NEEDED` marks the fields it names, and a failure keeps
+  the draft and says to save again. An empty address isn't sent, as the
+  SDK's own form doesn't send it, so clearing it here leaves Buildbase's.
+- **The order page** reads `sellerAtSale` (`readSoldBy` in
+  `src/lib/selling/order.ts`: the shown name, legal name and address
+  only) and shows "Sold by" with the legal name beside the shown one
+  (`soldByLine`, said as the SDK's `soldByName`) and the address of that
+  day. An earlier order shows the summary's "Sold by" with the shown name
+  alone.
+- **Privacy.** The name and address are personal data shown to buyers on
+  their receipt and order page; the form says so. Nothing logs them: the
+  save logs only Buildbase's status, and the stand-in logs only the
+  workspace.
+
 ## Setup (owner)
 
 The owner adds the events to the existing webhook endpoint in the
@@ -200,7 +240,9 @@ Levuche" and the published page's contact email with each checkout
 (`mailFrom`, `src/lib/selling/mail-from.ts`), and the order keeps them, so a
 reply to any of those reaches the seller. Orders from before keep Levuche's
 name and reply address, and a contact email changed later counts from the next
-order.
+order. The owner or an admin can have Buildbase send an order's receipt again
+from its sheet in Selling > Orders (#1553): to the address it was bought with
+only, once a minute and three times a day for each order.
 
 **Stopping.** `/stop-emails/<code>` in the app asks once, then keeps the stop
 in `buyer_email_stops`, for that page alone. Opening the link changes
@@ -251,8 +293,13 @@ again: on dev, one guest email made two complete free orders.
   changed on its own: the creator (or an owner on their behalf) opens the
   product in Selling > Products and presses Save, and the limit is added.
   An agent's `save_product` change does the same.
-- **The claim page** answers a repeat claim with "You’ve already claimed
-  this. Check your email for the link…" and never a payment page.
+- **The claim page** answers a repeat claim like the first one, "Check
+  your email", and has Buildbase send the receipt again. Where Buildbase
+  can't yet, it says "You’ve already claimed this. Check your email for the
+  link…" ([SITES.md](SITES.md)). The receipt goes again only within 24 hours
+  of the first claim; after that the page says the same, and the first email
+  is the one to look for. Never a payment page. The same form sent
+  twice is one claim ([one press, one order](SITES.md#one-press-one-order-190)).
   `checkoutRefusal(status, code, problems, claim)` reads, on a claim,
   any of `CLAIMED_AGAIN_PROBLEMS`, a limit-style code or problem
   (`LIMIT_LIKE`: per buyer, buyer limit, limit reached, already claimed)

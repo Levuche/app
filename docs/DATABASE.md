@@ -131,7 +131,10 @@ sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 `0065_buyer_emails.sql` holds the emails creators write to buyers (#279,
 [SELLING.md](SELLING.md#emails-to-buyers-279)), and
 `0104_news_and_reminders.sql` the people who signed up for them and
-the reminders of unpaid checkouts.
+the reminders of unpaid checkouts. `0105_cancellations.sql` is for
+`cancellations`, what creators cancelled within 14 days of paying Levuche
+([SITES.md](SITES.md#cancelling-within-14-days)): Buildbase ids only, and
+kept when the page is removed for good, as a payment's record.
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:
@@ -195,6 +198,7 @@ addresses a page holds and its reports:
 | `form_answers`           | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                                                                                                                                                    |
 | `news_signups`           | newsletter sign-up asked to confirm by email (#279): its answer, a one-way hash of page and address, when it was asked and confirmed; its id is the confirm link's code; goes with the answer                                                                                                                                            |
 | `billing_events`         | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                                                                                                                                                             |
+| `cancellations`          | purchase from Levuche its creator cancelled within 14 days (0105): page, who, the grant, when paid and asked, and how it was settled (`refunded` or `closed`)                                                                                                                                                                            |
 | `selling_events`         | Buildbase selling event by its id: name, time, site, order, payout or seller id, one word of state, whether a page matched; never the buyer; replays change nothing; insert-only (#351)                                                                                                                                                  |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by
@@ -449,8 +453,9 @@ one. Two runs on one database wait for each other.
   read the report, then run it again with it.
 - **The log is public**, so it says only done or failed, which step, and the
   name of the report. Counts, ids and lists are in the report, at
-  `scripts/<production|dev>/<time>-<script>.json` in the private bucket
-  that `BACKUP_BUCKET` names. Open it with
+  `scripts/<production|dev>/<time>-<script>.json` in a private bucket: the
+  one `BACKUP_BUCKET` names for production, `levuche-files-dev` for dev. Open
+  it with
   `npx wrangler r2 object get <bucket>/<name> --remote --pipe`.
 - **Options are words and dashes only**, and a script refuses one it
   doesn't have.
@@ -520,6 +525,9 @@ watch this repository's issues.
 The log and the issues are public: they say saved, failed and which step,
 never a count, a size or what Wrangler said (`scripts/quiet-wrangler.mjs`).
 
+The jobs run in the GitHub environment `backup`, with settings of their own
+([DEPLOY.md](DEPLOY.md#workflow-settings)).
+
 When a migration makes a table we can't lose, add it to `NEEDED_TABLES` once
 the migration ran on production: the job runs from dev for both databases.
 One that drops a table on purpose adds its name to `GONE_TABLES` in the same
@@ -527,8 +535,8 @@ pull request.
 
 Owner setup, once: create a private R2 bucket (no public access, no
 custom domain), add a lifecycle rule that deletes objects after the
-number of days to keep, give the `CLOUDFLARE_API_TOKEN` secret D1 read
-and R2 write on that bucket, and set `BACKUP_BUCKET` to its name.
+number of days to keep, save the environment `backup`'s three secrets, and
+set `BACKUP_BUCKET` to its name.
 
 ### Size
 

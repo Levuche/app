@@ -280,12 +280,15 @@ test('a new page offers examples under the form, and one starts the page', async
   ).toBeVisible();
   const examples = picker.locator('[data-example-list]').getByRole('link');
   await expect(examples).toHaveCount(6);
-  await picker
-    .getByRole('button', { name: 'Fitness and wellness', exact: true })
-    .click();
-  await expect(
-    picker.getByRole('button', { name: 'Fitness and wellness', exact: true })
-  ).toHaveAttribute('aria-pressed', 'true');
+  // A search reads every kind, and says so when nothing fits (#1648).
+  const search = picker.getByLabel('Find an example');
+  await search.fill('tamarind');
+  await expect(examples).toHaveText(['Tamarind Table']);
+  await search.fill('zzzz');
+  await expect(picker.locator('[data-no-example]')).toBeVisible();
+  await expect(examples).toHaveCount(0);
+  await search.fill('');
+  await picker.getByLabel('Kind of page').selectOption('fitness');
   await expect(examples).toHaveCount(6);
   await picker.getByRole('button', { name: 'Show 6 more' }).click();
   await expect(examples).toHaveCount(12);

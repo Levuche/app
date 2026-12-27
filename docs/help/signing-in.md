@@ -40,7 +40,9 @@ pages. The number on it is how many you haven't read. In the editor on a
 small phone the bell gives its room to the editor's buttons; it's on every
 other screen.
 
-- Choose one to mark it read and open what it's about, if it has a link.
+- Choose one to mark it read and open what it's about: a sale opens your
+  orders, a booking your bookings, and an answered invitation your team.
+  A few, like a welcome, have nothing to open.
 - **Unread** shows only the ones you haven't read, and **Mark all as read**
   clears the number.
 - **Archive** takes one off the list.

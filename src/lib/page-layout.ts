@@ -25,7 +25,8 @@ import {
  *
  * - beside: on a tablet and a desktop, the profile sits in a column on the
  *   left and stays in view while the blocks beside it, in a grid, scroll
- *   past. On a phone everything is one column.
+ *   past. A page with only a profile and one or two links is one centred
+ *   column instead (ui#303). On a phone everything is one column.
  * - column: every block one under the other in a single centred column, on
  *   every screen.
  */

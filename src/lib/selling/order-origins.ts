@@ -72,7 +72,8 @@ export async function policyTextHash({
 /** The deploy's setting, as a Worker's env holds it. */
 export interface OrderMetadataEnv {
   /**
-   * "on" once the environment's Buildbase takes `metadata` on a checkout.
+   * "on" once the environment's Buildbase takes `metadata` on a checkout,
+   * and `mayDiffer` with it (one press, one order: buy-nonce.ts).
    * One that doesn't refuses the whole checkout for it, so nobody could buy.
    */
   ORDER_METADATA?: string;

@@ -95,7 +95,7 @@ export const TOOL_GROUPS = {
   design: 'Design and sharing',
   media: 'Pictures and links',
   policies: 'Policies',
-  selling: 'Selling',
+  selling: 'Store',
   live: 'Your live page',
   manage: 'Making and changing pages',
   delete: 'Deleting pages',

@@ -5,8 +5,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { ChevronDownIcon } from '@/components/app-icons';
 import { DateRangeField } from '@/components/app-ui';
 import {
+  FilterList,
   type TableFilter,
-  TableFilters,
   TableSearch,
 } from '@/components/data-table';
 import { isDay } from '@/lib/app-dates';
@@ -24,8 +24,8 @@ const onWidth = (change: () => void) => {
 
 /**
  * The Answers tab's filter, on the shared table's parts
- * (src/components/data-table): its search box (`q`), its filter links for
- * the sections (`state`, a block id), and the tab's own days (`from`, `to`,
+ * (src/components/data-table): its search box (`q`), its list of
+ * sections (`state`, a block id), which holds many (#1648), and the tab's own days (`from`, `to`,
  * a shared DateRangeField, app#993, with the browser's `tz`, so they're the creator's own days; UTC without
  * script). Everything stays in the address, so each part keeps the others.
  * The sections and days fold away on a phone, so the answers come first.
@@ -77,11 +77,12 @@ export function AnswerFilters({
         <div className="flex flex-col gap-4 pt-2">
           <div className="flex flex-col gap-2">
             <p className="text-app-small m-0 font-semibold">Section</p>
-            <TableFilters
+            <FilterList
               base={base}
               query={query}
               filters={sections}
               label="Sections"
+              find="Find a section"
             />
           </div>
           <form

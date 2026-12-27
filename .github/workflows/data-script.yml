@@ -5,7 +5,8 @@ name: Run a data script
 # dev from the dev branch and production from main, and a dry run unless the
 # options say --write. The log is public: a script prints only done or failed
 # and the name of its report (scripts/data-script.mjs). Counts and lists are
-# in that report, in the private bucket under scripts/.
+# in that report, in a private bucket under scripts/: the backups' for
+# production, levuche-files-dev for dev.
 
 on:
   workflow_dispatch:
@@ -59,7 +60,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          REPORT_BUCKET: ${{ vars.BACKUP_BUCKET }}
+          R2_ITEMS_KEY_ID: ${{ secrets.R2_ITEMS_KEY_ID }}
+          R2_ITEMS_SECRET: ${{ secrets.R2_ITEMS_SECRET }}
+          REPORT_BUCKET: ${{ inputs.target == 'production' && vars.BACKUP_BUCKET || 'levuche-files-dev' }}
           # A key that only reads, where it's saved; until then the
           # environment's own.
           BUILDBASE_SCRIPTS_TOKEN: ${{ secrets.BUILDBASE_SCRIPTS_TOKEN || secrets.BUILDBASE_API_TOKEN }}

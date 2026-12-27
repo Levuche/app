@@ -1,4 +1,5 @@
 import { LockIcon } from '@/components/app-icons';
+import { CancelLine } from '@/components/cancel-line';
 import { PressOnce } from '@/components/press-once';
 import { buttonClasses } from '@/lib/button';
 import { packFeature, packsOnShow, type PackShown } from '@/lib/packs';
@@ -104,10 +105,13 @@ export function SectionPacks({
         })}
       </ul>
       {canBuy && shown.some((one) => !one.owned && one.price) ? (
-        <p className="text-lv-text-2 text-app-small m-0">
-          You pay on a secure checkout page, then come back here. Your receipts
-          are kept under Payment.
-        </p>
+        <>
+          <p className="text-lv-text-2 text-app-small m-0">
+            You pay on a secure checkout page, then come back here. Your
+            receipts are kept under Payment.
+          </p>
+          <CancelLine />
+        </>
       ) : null}
     </>
   );

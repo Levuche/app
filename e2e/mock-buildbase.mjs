@@ -39,7 +39,8 @@
 //   checkout (POST .../billing/checkout, admins only) answers this server's
 //   /checkout page, whose Pay and Cancel buttons send the browser back as
 //   Stripe's page does; paying switches the feature on.
-// - POST /e2e/paid { workspaceId } switches it on without paying. Test only.
+// - POST /e2e/paid { workspaceId } switches it on without paying. With
+//   daysAgo it was paid that many days ago (its startsAt). Test only.
 // - POST /e2e/unpaid { workspaceId, feature } switches it off again, as a
 //   refund does (#282). Test only.
 // - GET /api/v1/public/<org>/add-ons is the public add-on catalog (no
@@ -335,12 +336,15 @@ const isPaid = (id, feature = 'site') =>
 /** Workspace id -> the end of each domain year it holds, oldest first. */
 const domainYears = new Map();
 const DAY = 86_400_000;
+/** `<feature>:<workspace id>` -> when it was paid, for a held row. */
+const paidAt = new Map();
 /** /e2e/paid's `pages` is the add-on for a new site, with the page in it. */
-function pay(id, feature = 'site') {
-  if (feature === 'pages') grant(id, 'site');
-  grant(id, feature);
+function pay(id, feature = 'site', daysAgo = 0) {
+  if (feature === 'pages') grant(id, 'site', daysAgo);
+  grant(id, feature, daysAgo);
 }
-function grant(id, feature) {
+function grant(id, feature, daysAgo = 0) {
+  paidAt.set(`${feature}:${id}`, Date.now() - daysAgo * DAY);
   workspaces.get(id).workspace.entitlement.features[feature] = true;
   if (YEARLY.has(feature)) {
     // A second year starts when the first ends.
@@ -383,7 +387,19 @@ const offers = (id) => ({
       : isPaid(id, featureOf(offer))
         ? {
             ...offer,
-            held: [{ id: `grant-${offer.slug}` }],
+            held: [
+              {
+                id: `grant-${offer.slug}`,
+                itemSlug: featureOf(offer),
+                itemKind: 'feature',
+                quantity: 1,
+                status: 'active',
+                startsAt: new Date(
+                  paidAt.get(`${featureOf(offer)}:${id}`) ?? Date.now()
+                ).toISOString(),
+                purchaseId: `purchase-${offer.slug}`,
+              },
+            ],
             purchasable: false,
             reason: 'max_per_subject_reached',
           }
@@ -603,9 +619,9 @@ createServer(async (req, res) => {
     });
   }
   if (req.method === 'POST' && path === '/e2e/paid') {
-    const { workspaceId, feature = 'site' } = await readJson(req);
+    const { workspaceId, feature = 'site', daysAgo } = await readJson(req);
     if (!workspaces.has(workspaceId)) return send(res, 404, {});
-    pay(workspaceId, feature);
+    pay(workspaceId, feature, daysAgo);
     return send(res, 200, { success: true });
   }
   if (req.method === 'POST' && path === '/e2e/domain-ended') {
@@ -782,6 +798,17 @@ createServer(async (req, res) => {
       return { status: 403, body: { message: 'Not allowed' } };
     return undefined;
   };
+  /**
+   * As `member`, for a change (a receipt sent again #1553, the seller's
+   * details #1554): Buildbase checks workspace:selling:manage.
+   */
+  const manager = (workspaceId) => {
+    if (!user) return { status: 401, body: { message: 'Session expired' } };
+    const given = role(workspaceId, user);
+    if (!given || !PERMISSIONS[given].includes('workspace:selling:manage'))
+      return { status: 403, body: { message: 'Not allowed' } };
+    return undefined;
+  };
   // A page owner's affiliate programs and their fans (app#1022).
   const shared = await affiliates.route(req.method, path, {
     body: () => readJson(req),
@@ -795,8 +822,13 @@ createServer(async (req, res) => {
     query: new URL(req.url, 'http://localhost').searchParams,
     body: () => readJson(req),
     member,
+    manager,
   });
-  if (sold) return send(res, sold.status, sold.body, sold.type);
+  if (sold) {
+    for (const [name, value] of Object.entries(sold.headers ?? {}))
+      res.setHeader(name, value);
+    return send(res, sold.status, sold.body, sold.type);
+  }
   if (
     req.method === 'GET' &&
     /^\/api\/v1\/public\/(?!workspaces\/)[\w-]+\/settings$/.test(path)

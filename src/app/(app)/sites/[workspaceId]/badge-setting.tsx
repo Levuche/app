@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useId } from 'react';
+import { CancelLine } from '@/components/cancel-line';
 import { SeenField, useSeen } from '@/components/seen-field';
 import { PressOnce } from '@/components/press-once';
 import { WhenLiveNote } from '@/components/when-live';
@@ -130,6 +131,7 @@ export function BadgeSetting({
             Renewing costs {shown.price}; the new year starts when this one
             ends.
           </p>
+          <CancelLine />
         </BuyForm>
       ) : null}
       {owned ? null : shown.owned === null ? (
@@ -157,6 +159,7 @@ export function BadgeSetting({
                 ? 'You add your email first, then pay on a secure checkout page.'
                 : 'You pay on a secure checkout page, then come back here. Your receipts are kept under Payment.'}
             </p>
+            <CancelLine />
           </BuyForm>
         ) : (
           <p className="m-0" data-badge-ask="">
@@ -166,7 +169,7 @@ export function BadgeSetting({
         )
       ) : (
         <p className="m-0" data-badge-soon="">
-          Hiding the badge is coming soon.
+          Hiding the badge can’t be bought right now.
         </p>
       )}
     </section>

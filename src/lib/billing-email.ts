@@ -17,6 +17,7 @@
 // (src/lib/billing-email.test.ts).
 import type { D1Database } from '@cloudflare/workers-types';
 import { holdWords, type Takedown } from './billing-events.ts';
+import { HOLD_WAS_CANCELLED } from './cancel-store.ts';
 import { siteAddress } from './handle.ts';
 import { noticeRecipients } from './notice-recipients.ts';
 import {
@@ -68,6 +69,8 @@ export async function creatorAddress(
 export function offlineMessage(input: {
   handle: string;
   reason: string;
+  /** Its own people cancelled it (./cancel.ts). */
+  cancelled?: boolean;
   appUrl: string;
 }) {
   const address = siteAddress(input.handle);
@@ -75,7 +78,7 @@ export function offlineMessage(input: {
     subject: `Your page ${address} is offline`,
     text: [
       'Hi,',
-      `We’ve taken your page ${address} offline. ${holdWords(input.reason)}`,
+      `We’ve taken your page ${address} offline. ${holdWords(input.reason, input.cancelled)}`,
       'Visitors see that it isn’t available for now. Your draft, versions and link are all kept, so nothing is lost.',
       `To bring it back at the same link, open your page’s Home in Levuche, choose Buy your page, then Put back online: ${input.appUrl}`,
     ].join('\n\n'),
@@ -118,13 +121,13 @@ export async function tellCreatorOffline(
     if (!config) return 'off';
     const page = await db
       .prepare(
-        `SELECT h.handle FROM sites s
+        `SELECT h.handle, ${HOLD_WAS_CANCELLED} AS cancelled FROM sites s
          JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
          WHERE s.id = ?1 AND s.workspace_id = ?2 AND s.status = 'offline'
          AND s.billing_hold IS NOT NULL`
       )
       .bind(takedown.siteId, takedown.workspaceId)
-      .first<{ handle: string }>();
+      .first<{ handle: string; cancelled: number }>();
     if (!page) return 'no-page';
     const to = await noticeRecipients(
       config,
@@ -136,6 +139,7 @@ export async function tellCreatorOffline(
     const message = offlineMessage({
       handle: page.handle,
       reason: takedown.reason,
+      cancelled: page.cancelled === 1,
       appUrl,
     });
     let sent = false;

@@ -5,7 +5,7 @@ give a file away from your Levuche page.
 You're the seller: taxes, refunds and disputes are yours, and Levuche
 takes a small fee on each sale, only when you sell. The
 [fees page](https://levuche.com/fees) shows how much, with an example.
-Everything about selling is under **Selling** in your page's menu.
+Everything about selling is under **Store** in your page's menu.
 
 ## Before your page can sell
 
@@ -131,7 +131,7 @@ A product reaches buyers through a section of your page.
    do, or **Booking** for a call. A Booking section can also link to a
    booking page you have elsewhere; then it sells nothing here.
 2. Open the section and pick your product. If it's still a draft,
-   publish it in **Selling**, under **Products**, first. An empty title
+   publish it in your **Store**, under **Products**, first. An empty title
    or line of text takes the product's title and summary. Change them in
    the section whenever you like.
 3. Read the card under it. **How the price splits** shows what the buyer
@@ -162,6 +162,17 @@ all of it went back.
 To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
+
+If someone else on your team refunded the order while you had it open,
+nothing more goes back: the order says how much has been refunded and
+what's left, so you can choose again.
+
+### Send a receipt again
+
+If a buyer can't find their receipt, open the order and choose **Send the
+receipt again**. It goes only to the email address they bought with, so
+check that it's spelled right. You can send it once a minute and three
+times a day. Only the owner and admins can send it.
 
 ### If a buyer disputes a payment
 
@@ -291,7 +302,7 @@ For the taxes on your sales, see [Taxes when you sell](selling-tax.md).
 
 You can stop selling one product, or everything, at any time.
 
-- **One product**: open it under **Selling**, **Products**, and choose
+- **One product**: open it under **Store**, **Products**, and choose
   **Archive**. It's no longer sold. To sell it again later, open it and
   choose **Publish**.
 - **Everything**: archive each product that's on sale.
@@ -312,7 +323,7 @@ calls that are already paid still have to be sent, delivered or refunded.
   product that's no longer on sale, a missing policy or contact email, or
   a shipped product that no shipping rate can send yet.
 - **A section says its product isn't published any more, or has no
-  price.** Publish the product again under **Selling**, **Products**, or
+  price.** Publish the product again under **Store**, **Products**, or
   pick another.
 - **A file you uploaded doesn't show.** It shows once it has been
   checked. Choose **Refresh files** if it's been a while.
@@ -320,6 +331,6 @@ calls that are already paid still have to be sent, delivered or refunded.
   again in a moment.
 - **An order says refunds are made by Levuche.** Write to us if the buyer
   needs one.
-- **You can't see Selling, or can't change a product.** Only the owner
+- **You can't see Store, or can't change a product.** Only the owner
   and admins see sales and change products. See
   [Working as a team](team.md).

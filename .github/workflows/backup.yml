@@ -40,12 +40,15 @@ jobs:
         include:
           - target: dev
           - target: production
-    # No GitHub environment: production's only lets main deploy, and a
-    # schedule or "Run workflow" runs on dev. The token and the bucket are
-    # repository-level, and this job deploys nothing.
+    # An environment of its own, which takes only dev: a schedule and "Run
+    # workflow" run there, for both databases (docs/DEPLOY.md, Workflow
+    # settings).
+    environment: backup
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BACKUP_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_ITEMS_KEY_ID: ${{ secrets.R2_ITEMS_KEY_ID }}
+      R2_ITEMS_SECRET: ${{ secrets.R2_ITEMS_SECRET }}
       BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,8 +74,9 @@ jobs:
     timeout-minutes: 10
     outputs:
       passed: ${{ steps.size.outputs.passed }}
+    environment: backup
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BACKUP_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

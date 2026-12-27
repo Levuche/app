@@ -179,6 +179,43 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   expect((await refused.json()).error).toBe('not_allowed');
 });
 
+test('a page with many forms lists them, eight at first, and finds one (#1648)', async ({
+  page,
+  request,
+}) => {
+  const id = await teamPage(page, request, newCreator());
+  const { siteId } = d1<{ siteId: string }>(
+    `SELECT id AS siteId FROM sites WHERE workspace_id = '${id}' LIMIT 1`
+  )[0];
+  // Twelve sections with one answer each, all since taken off the page.
+  const said = JSON.stringify([
+    { label: 'Name', type: 'text', key: 'name', value: 'A visitor' },
+  ]);
+  d1(
+    `INSERT INTO form_answers (id, site_id, page_path, block_id, version, answers, created_at)
+       VALUES ${Array.from({ length: 12 }, (_, n) => `('many-${id.slice(-8)}-${n}', '${siteId}', '', 'many-${n}', 1, '${said}', '2026-11-${String(n + 1).padStart(2, '0')}T09:00:00.000Z')`).join(',\n')};`
+  );
+  await page.goto(`${APP}/sites/${id}/answers`);
+  const main = page.getByRole('main');
+  const more = main.locator('[data-answer-more]');
+  if (!(await more.evaluate((el) => (el as HTMLDetailsElement).open)))
+    await more.getByText('Section and days').click();
+  const sections = main.getByRole('navigation', { name: 'Sections' });
+  await expect(sections.getByRole('link')).toHaveCount(9);
+  await expect(
+    sections.getByRole('link', { name: 'All sections 12' })
+  ).toHaveAttribute('aria-current', 'true');
+  await main.getByRole('button', { name: 'Show all 12' }).click();
+  await expect(sections.getByRole('link')).toHaveCount(13);
+  const find = main.getByRole('searchbox', { name: 'Find a section' });
+  await find.fill('(12)');
+  await expect(sections.getByRole('link')).toHaveCount(1);
+  await expectNoA11yViolations(page);
+  await sections.getByRole('link').click();
+  await expect(page).toHaveURL(/state=many-/);
+  await expect(main.locator('[data-answer]')).toHaveCount(1);
+});
+
 test('a page with no answers says how to get some', async ({
   page,
   request,

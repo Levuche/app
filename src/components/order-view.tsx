@@ -22,6 +22,7 @@ import {
   orderFilePath,
   orderInvoicePath,
   orderWorkPath,
+  soldByLine,
 } from '@/lib/selling/order';
 import {
   type CallNote,
@@ -660,10 +661,36 @@ export function OrderView({
             {WORDS.invoice}
           </a>
         ) : null}
+        {order.soldBy &&
+        (order.soldBy.address || soldByLine(order) !== order.soldBy.name) ? (
+          // Who sold it as they were the day it was paid (#1554): the
+          // legal name beside the shown one, and their address. An order
+          // without it is named in the summary's "Sold by" alone.
+          <section data-order-sold-by className="flex flex-col gap-1">
+            <p className="m-0 font-semibold">{WORDS.soldBy.title}</p>
+            <SiteText muted className="text-sm" data-order-sold-by-name>
+              {soldByLine(order)}
+            </SiteText>
+            {order.soldBy.address ? (
+              <SiteText
+                muted
+                className="text-sm whitespace-pre-line"
+                data-order-sold-by-address
+              >
+                {order.soldBy.address}
+              </SiteText>
+            ) : null}
+          </section>
+        ) : null}
         {contact ? (
           <OrderContact
             seller={order.seller}
-            contact={contact}
+            contact={
+              // The same address twice says nothing new.
+              contact.address && contact.address === order.soldBy?.address
+                ? { email: contact.email }
+                : contact
+            }
             orderNumber={shortNumber(order.id)}
           />
         ) : null}

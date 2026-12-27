@@ -18,6 +18,10 @@
 //   Answers { order, url, token }, the url being this server's /item-checkout
 //   page, whose Pay and Cancel buttons send the browser back as Stripe's page
 //   does. Refusals are Buildbase's commerce refusals, { error, message, code }.
+//   An `Idempotency-Key` works as Buildbase's: the same press again gets the
+//   first answer as it was, with `Idempotent-Replayed: true`, and the same
+//   key with other words is refused, 422 IDEMPOTENCY_KEY_REUSED. Only an
+//   answer that worked is kept.
 // - GET /api/v1/guest/:orgId/orders/:id with x-order-token: the order read
 //   back by its token, as { order, holdings, subscription }. A paid order
 //   holds one file grant, its release holding one made-up file, or, for an
@@ -44,11 +48,38 @@
 //   checkout for the first part, as Buildbase does; paid, the order is
 //   partially_paid, then paid.
 // - GET /api/v1/public/workspaces/:id/sales/:orderId, and POST its /refund,
-//   /lines/1/fulfil and /parts/1/charge (#395), as the page's seller.
-// - POST /e2e/order { orderId, rest?, refunded?, refuseCharge? } sets how such an order
-//   goes on: rest 'failed' or 'paid', refunded true for all of it. Test only.
+//   /lines/1/fulfil and /parts/1/charge (#395), as the page's seller. A
+//   refund with `seenRefunded` that isn't what the order has refunded now
+//   is 409 ORDER_STATE_CONFLICT with `refunded` and `left`, before anything
+//   goes back (#1553), as Buildbase answers two people refunding at once.
+// - POST /api/v1/public/workspaces/:id/sales/:orderId/receipt/resend
+//   (workspaces.sales.receipt.resend.create, #1553): the receipt sent again,
+//   { sentTo } masked, for a member who may manage selling (403 for any
+//   other role). Once a minute and three times a day for each order: past
+//   that 429 RECEIPT_LIMITED with `retryAfter` (seconds) and a Retry-After
+//   header's worth. 404 ORDER_NOT_FOUND for an order never paid or with no
+//   buyer's email. No email is sent or kept; only the time of each send.
+// - POST /e2e/order { orderId, rest?, refunded?, refuseCharge?, refundedBy?,
+//   receiptSends?, receiptDown? } sets how such an order goes on: rest
+//   'failed' or 'paid', refunded true for all of it, refundedBy an amount
+//   somebody else refunded meanwhile (#1553), receiptSends that many sends
+//   of its receipt an hour ago, receiptDown true for a resend that answers
+//   502. Test only.
+// - POST /e2e/old-platform { workspaceId, on }: that workspace's routes act
+//   as a platform from before the selling release (#1553): no resend route
+//   (a bare 404), and a refund body with `seenRefunded` or `tellBuyer`
+//   refused (400) as an older body check refuses unknown fields.
 // - GET /api/v1/public/workspaces/:id/selling (workspaces.selling.list):
 //   { seller, selling }, seller null before the workspace starts selling.
+//   `selling.needsSellerDetails` is true only once a test turns it on
+//   (POST /e2e/seller-details), as Buildbase's setting is off today (#1554).
+// - PUT /api/v1/public/workspaces/:id/selling/contact (#1554, the SDK's
+//   SellingApi.saveSellerDetails): who sells by law, for a member with
+//   workspace:selling:manage. 404 SELLING_UNAVAILABLE while the setting is
+//   off or before the workspace has a seller; 422 SELLER_DETAILS_NEEDED
+//   with `fields` for a legal name out of 2 to 200 characters or an
+//   address over 300; what's left out stays as it was. Kept per
+//   workspace, and a paid order carries them as `sellerAtSale`.
 // - POST /api/v1/public/workspaces/:id/selling/stop-unsold: ends the open
 //   checkouts of a workspace that hasn't sold, { sold: false, ended }; one
 //   that sold is 409 SELLER_HAS_ORDERS. Not published yet.
@@ -153,6 +184,11 @@
 //   starts that many minutes from now, so its rules' windows close (#371).
 // - POST /e2e/stop-unsold { workspaceId, answer }: what the route below
 //   answers it from then on: off (404), busy (502) or sold (409).
+// - POST /e2e/seller-details { on?, down?, workspaceId?, details? } (#1554):
+//   `on` turns Buildbase asking who sells on or off, `down` makes the
+//   save answer 502, scoped like selling-off; `details` sets who sells for
+//   the workspace (a seller who started before). GET /e2e/seller-details
+//   ?workspaceId= reads them back, with how many saves were taken.
 // - POST /e2e/selling-off { off, workspaceId? }: selling switched off
 //   (503 SELLING_UNAVAILABLE), for that workspace's items only when one is
 //   given, so tests running side by side don't see it.
@@ -432,6 +468,9 @@ const GUEST_FIELDS = new Set([
   'buyerIpCountry',
 ]);
 
+/** What a newer Buildbase takes as well (`newer` in createSelling). */
+const NEWER_GUEST_FIELDS = new Set(['metadata', 'mayDiffer', 'mailFrom']);
+
 /** A return URL Buildbase takes: https, or http on localhost. */
 function allowedReturn(value) {
   if (typeof value !== 'string' || !value || value.length > 2000) return false;
@@ -456,6 +495,7 @@ function allowedReturn(value) {
  *   orgId?: string,
  *   apiToken?: string,
  *   shape?: 'storefront' | 'marketplace',
+ *   newer?: boolean,
  *   now?: () => Date,
  * }} [options]
  */
@@ -466,6 +506,9 @@ export function createSelling({
   // Storefront: the creator is the seller of record (plan D1), so the
   // stand-in answers as an app set up that way.
   shape = 'storefront',
+  // Buildbase with its next release: a checkout takes `metadata`,
+  // `mayDiffer` and `mailFrom`, and a receipt can be sent again.
+  newer = false,
   now = () => new Date(),
 } = {}) {
   /** Workspace id -> seller state name. */
@@ -480,9 +523,19 @@ export function createSelling({
   const rates = new Map();
   /** Checkout and pause calls, oldest first. */
   const calls = [];
+  /** Idempotency-Key -> what it asked, hashed, and the answer it got. */
+  const presses = new Map();
   /** Seller and item reads (the app's publish checks), oldest first. */
   const reads = [];
   const off = { all: false, workspaces: new Set() };
+  /** Buildbase asks sellers who they are (#1554): off until a test says. */
+  const askDetails = { all: false, workspaces: new Set() };
+  /** The seller details save answers 502, as Buildbase down would. */
+  const detailsDown = { all: false, workspaces: new Set() };
+  /** Workspace id -> who sells, and how many saves were taken (#1554). */
+  const sellerDetails = new Map();
+  /** Workspaces whose routes act as a platform before the selling release (#1553). */
+  const oldPlatform = new Set();
   /** What stop-unsold answers a workspace, when a test says so. */
   const stops = new Map();
   const limited = { all: false, workspaces: new Set() };
@@ -1151,7 +1204,8 @@ export function createSelling({
     if (typeof body !== 'object' || body === null || Array.isArray(body))
       return invalid('', 'Expected an object');
     for (const key of Object.keys(body))
-      if (!GUEST_FIELDS.has(key)) return invalid(key, `${key} is not allowed`);
+      if (!GUEST_FIELDS.has(key) && !(newer && NEWER_GUEST_FIELDS.has(key)))
+        return invalid(key, `${key} is not allowed`);
     for (const key of ['successUrl', 'cancelUrl', 'name', 'email', 'buyerIp'])
       if (typeof body[key] !== 'string' || !body[key])
         return invalid(key, `${key} is required`);
@@ -1397,6 +1451,23 @@ export function createSelling({
     };
   }
 
+  /**
+   * Who sold it, kept on the order as it is paid (#1554), while Buildbase
+   * asks sellers for it and the workspace's seller gave a legal name:
+   * later changes don't touch it.
+   */
+  function stampSeller(kept) {
+    const given = sellerDetails.get(kept.workspaceId)?.details;
+    if (!scoped(askDetails, kept.workspaceId) || !given?.legalName) return;
+    kept.order.sellerAtSale = {
+      displayName: kept.order.seller.displayName,
+      legalName: given.legalName,
+      address: given.address,
+      country: 'US',
+      region: null,
+    };
+  }
+
   /** Pay (or cancel) an open order on the stand-in's checkout page. */
   function finishCheckout(orderId, paid) {
     const kept = orders.get(orderId);
@@ -1412,10 +1483,12 @@ export function createSelling({
     } else if (paid && kept.order.parts) {
       kept.order.checkout = 'complete';
       payPart(kept.order, 0);
+      stampSeller(kept);
     } else if (paid) {
       kept.order.checkout = 'complete';
       kept.order.paymentStatus = 'paid';
       kept.order.paidAt = at;
+      stampSeller(kept);
       if (kept.rate) {
         const { id, name, amount } = kept.rate;
         kept.order.shippingRate = { rateId: id, name, amount };
@@ -1428,6 +1501,10 @@ export function createSelling({
       }
     } else {
       kept.order.checkout = 'expired';
+      // Stripe's page stays open when a buyer leaves it. This one ends, so
+      // the same press starts another.
+      for (const [key, { answer }] of presses)
+        if (answer.body.order._id === orderId) presses.delete(key);
       const entry = items.get(kept.order.lines[0].itemId);
       const variant = entry?.item.variants.find(
         (one) => one.id === kept.order.lines[0].variantId
@@ -1459,13 +1536,18 @@ export function createSelling({
    *   body?: () => Promise<any>,
    *   query?: URLSearchParams,
    *   member?: (workspaceId: string) => { status: number, body: unknown } | undefined,
+   *   manager?: (workspaceId: string) => { status: number, body: unknown } | undefined,
    * }} [options]
-   * @returns {Promise<{ status: number, body: any } | undefined>}
+   * @returns {Promise<{
+   *   status: number,
+   *   body: any,
+   *   headers?: Record<string, string>,
+   * } | undefined>}
    */
   async function route(
     method,
     path,
-    { headers = {}, body, query, member } = {}
+    { headers = {}, body, query, member, manager } = {}
   ) {
     const read = async () => (body ? await body() : {});
     const params = query ?? new URLSearchParams();
@@ -1544,6 +1626,37 @@ export function createSelling({
       booked.end = new Date(start + length).toISOString();
       return { status: 200, body: { success: true } };
     }
+    if (path === '/e2e/seller-details') {
+      if (method === 'GET') {
+        const workspaceId = params.get('workspaceId') ?? '';
+        const kept = sellerDetails.get(workspaceId);
+        return {
+          status: 200,
+          body: {
+            asked: scoped(askDetails, workspaceId),
+            details: kept?.details ?? null,
+            saves: kept?.saves ?? 0,
+          },
+        };
+      }
+      if (method === 'POST') {
+        const { on, down, workspaceId, details } = await read();
+        const toggle = (flag, value) => {
+          if (value === undefined) return;
+          if (!workspaceId) flag.all = Boolean(value);
+          else if (value) flag.workspaces.add(workspaceId);
+          else flag.workspaces.delete(workspaceId);
+        };
+        toggle(askDetails, on);
+        toggle(detailsDown, down);
+        if (details && workspaceId)
+          sellerDetails.set(workspaceId, {
+            details: { business: null, address: null, ...details },
+            saves: sellerDetails.get(workspaceId)?.saves ?? 0,
+          });
+        return { status: 200, body: { success: true } };
+      }
+    }
     if (method === 'POST' && path === '/e2e/selling-off') {
       const { off: on = true, workspaceId } = await read();
       if (!workspaceId) off.all = Boolean(on);
@@ -1575,11 +1688,42 @@ export function createSelling({
       else limited.workspaces.delete(workspaceId);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/old-platform') {
+      const { workspaceId, on } = await read();
+      if (on) oldPlatform.add(workspaceId);
+      else oldPlatform.delete(workspaceId);
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/order') {
-      const { orderId, rest, refunded, refuseCharge } = await read();
+      const {
+        orderId,
+        rest,
+        refunded,
+        refuseCharge,
+        refundedBy,
+        receiptSends,
+        receiptDown,
+      } = await read();
       const kept = orders.get(orderId);
       if (!kept) return { status: 404, body: { success: false } };
       if (refuseCharge !== undefined) kept.refuseCharge = refuseCharge;
+      if (receiptDown !== undefined) kept.receiptDown = receiptDown;
+      if (receiptSends !== undefined)
+        kept.receiptSends = Array.from({ length: receiptSends }, () =>
+          new Date(Date.now() - 3600_000).toISOString()
+        );
+      if (refundedBy) {
+        // Somebody else, in another tab, as a refund in Buildbase's own
+        // screens would: the order's total refunded goes up.
+        kept.order.refunded = Math.min(
+          (kept.order.refunded ?? 0) + refundedBy,
+          kept.order.total
+        );
+        kept.order.paymentStatus =
+          kept.order.refunded >= kept.order.total
+            ? 'refunded'
+            : 'partially_refunded';
+      }
       if (rest === 'paid') payPart(kept.order, 1);
       if (rest === 'failed')
         Object.assign(kept.order.parts[1], {
@@ -1708,7 +1852,26 @@ export function createSelling({
       const token = (headers.authorization ?? '').replace(/^Bearer /, '');
       if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
       const given = await read();
+      const key = headers['idempotency-key'];
+      const same = Object.entries(given ?? {})
+        .filter(([field]) => !(newer && given.mayDiffer?.includes(field)))
+        .sort(([a], [b]) => (a < b ? -1 : 1));
+      const hash = createHash('sha256')
+        .update(JSON.stringify([path, same]))
+        .digest('hex');
+      const before = key ? presses.get(key) : undefined;
+      if (before)
+        return before.hash === hash
+          ? { ...before.answer, headers: { 'Idempotent-Replayed': 'true' } }
+          : refusal(
+              422,
+              'IDEMPOTENCY_KEY_REUSED',
+              'This Idempotency-Key was used with a different request'
+            );
       const answer = guestCheckout(checkoutItem, given);
+      // As it was sent: what happens to the order later doesn't change it.
+      if (key && answer.status === 200)
+        presses.set(key, { hash, answer: structuredClone(answer) });
       // What was asked, without the buyer's name, email and address.
       const asked = Object.fromEntries(
         Object.entries(
@@ -1725,6 +1888,18 @@ export function createSelling({
         orderId: answer.body?.order?._id ?? null,
       });
       return answer;
+    }
+
+    // The same answer whether or not the address bought anything.
+    if (
+      newer &&
+      method === 'POST' &&
+      path === '/api/v1/server/commerce/buyers/resend-receipts'
+    ) {
+      const token = (headers.authorization ?? '').replace(/^Bearer /, '');
+      if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
+      log({ kind: 'resend-receipts', workspaceId: null, asked: await read() });
+      return { status: 202, body: { ok: true } };
     }
 
     const [, orderOrg, orderId] =
@@ -1868,6 +2043,9 @@ export function createSelling({
             enabled: !scoped(off, sellingWorkspace),
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
+            ...(scoped(askDetails, sellingWorkspace)
+              ? { needsSellerDetails: true }
+              : {}),
           },
         },
       };
@@ -1910,6 +2088,72 @@ export function createSelling({
       const open = own.filter((kept) => kept.order.checkout === 'open');
       for (const { order } of open) order.checkout = 'expired';
       return { status: 200, body: { sold: false, ended: open.length } };
+    }
+
+    // #1554: who sells by law, as SellingApi.saveSellerDetails sends it.
+    // Never logged but by workspace: the details are personal data.
+    const [, detailsWorkspace] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/selling\/contact$/
+      ) ?? [];
+    if (detailsWorkspace && method === 'PUT') {
+      const refused = (manager ?? member)?.(detailsWorkspace);
+      if (refused) return refused;
+      if (
+        !scoped(askDetails, detailsWorkspace) ||
+        sellerState(detailsWorkspace) === 'none'
+      )
+        return {
+          status: 404,
+          body: {
+            error: true,
+            message: 'Selling details are not asked for here',
+            code: 'SELLING_UNAVAILABLE',
+          },
+        };
+      if (scoped(detailsDown, detailsWorkspace))
+        return {
+          status: 502,
+          body: { error: true, message: 'Not now', code: 'UPSTREAM_ERROR' },
+        };
+      const given = (await read()) ?? {};
+      const was = sellerDetails.get(detailsWorkspace);
+      const legalName =
+        typeof given.legalName === 'string'
+          ? given.legalName.trim()
+          : (was?.details.legalName ?? '');
+      const fields = [];
+      if (legalName.length < 2 || legalName.length > 200)
+        fields.push('legalName');
+      if (typeof given.address === 'string' && given.address.length > 300)
+        fields.push('address');
+      if (fields.length)
+        return {
+          status: 422,
+          body: {
+            error: true,
+            message: 'Who sells is needed',
+            code: 'SELLER_DETAILS_NEEDED',
+            fields,
+          },
+        };
+      const details = {
+        legalName,
+        business:
+          typeof given.business === 'boolean'
+            ? given.business
+            : (was?.details.business ?? null),
+        address:
+          typeof given.address === 'string'
+            ? given.address.trim() || null
+            : (was?.details.address ?? null),
+      };
+      sellerDetails.set(detailsWorkspace, {
+        details,
+        saves: (was?.saves ?? 0) + 1,
+      });
+      log({ kind: 'save-seller-details', workspaceId: detailsWorkspace });
+      return { status: 200, body: details };
     }
 
     // #799: the seller's invoice details, which <SellerInvoicing> reads
@@ -2217,6 +2461,62 @@ export function createSelling({
       };
     }
 
+    // A sale's receipt sent again (#1553), as its seller: once a minute
+    // and three times a day for each order, whoever asks.
+    const [, receiptWorkspace, receiptOrder] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/sales\/([a-f0-9]{24})\/receipt\/resend$/
+      ) ?? [];
+    if (receiptOrder && method === 'POST') {
+      // A platform from before the selling release has no such route.
+      if (oldPlatform.has(receiptWorkspace))
+        return { status: 404, body: 'Not Found' };
+      const refused = member?.(receiptWorkspace) ?? manager?.(receiptWorkspace);
+      if (refused) return refused;
+      const kept = orders.get(receiptOrder);
+      const email = kept?.order.buyer?.email;
+      if (
+        !kept ||
+        kept.workspaceId !== receiptWorkspace ||
+        kept.order.checkout !== 'complete' ||
+        !email
+      )
+        return refusal(404, 'ORDER_NOT_FOUND', 'Order not found.');
+      log({
+        kind: 'sale-receipt',
+        workspaceId: receiptWorkspace,
+        orderId: receiptOrder,
+      });
+      if (kept.receiptDown)
+        return { status: 502, body: { error: true, message: 'Bad gateway' } };
+      const now = Date.now();
+      const day = 24 * 3600_000;
+      const today = (kept.receiptSends ?? []).filter(
+        (at) => now - Date.parse(at) < day
+      );
+      const last = today.at(-1);
+      const limitedFor = (ms) => ({
+        status: 429,
+        body: {
+          error: true,
+          message:
+            'This receipt was sent a moment ago, or three times today. Please try again later.',
+          code: 'RECEIPT_LIMITED',
+          retryAfter: Math.max(1, Math.ceil(ms / 1000)),
+        },
+      });
+      if (last && now - Date.parse(last) < 60_000)
+        return limitedFor(60_000 - (now - Date.parse(last)));
+      if (today.length >= 3)
+        return limitedFor(day - (now - Date.parse(today[0])));
+      kept.receiptSends = [...today, new Date(now).toISOString()];
+      const [name = '', domain = ''] = email.split('@');
+      return {
+        status: 200,
+        body: { sentTo: `${name.slice(0, 1)}•••@${domain}` },
+      };
+    }
+
     // One sale and the work on it (#395): read, a line fulfilled, the rest
     // of a deposit charged and a payment refunded, as its seller.
     const [, saleWorkspace, saleId, saleAct] =
@@ -2249,6 +2549,29 @@ export function createSelling({
         asked: given,
       });
       if (saleAct === 'refund') {
+        // An older body check refuses fields it doesn't know.
+        if (
+          oldPlatform.has(saleWorkspace) &&
+          (given.seenRefunded !== undefined || given.tellBuyer !== undefined)
+        )
+          return invalid('seenRefunded', '"seenRefunded" is not allowed');
+        // Two people refunding at once (#1553): refused before anything
+        // goes back, with what is refunded and left now.
+        if (
+          given.seenRefunded !== undefined &&
+          given.seenRefunded !== (order.refunded ?? 0)
+        )
+          return {
+            status: 409,
+            body: {
+              error: true,
+              message:
+                'This order was refunded meanwhile. Read it again and retry.',
+              code: 'ORDER_STATE_CONFLICT',
+              refunded: order.refunded ?? 0,
+              left: Math.max(order.total - (order.refunded ?? 0), 0),
+            },
+          };
         if (order.parts && !given.paymentId)
           return refusal(422, 'REFUND_REFUSED', 'Name the payment to refund');
         kept.refunds = (kept.refunds ?? []).concat(

@@ -40,18 +40,14 @@ own Git builds (Workers Builds), or every push would deploy twice.
 
 ## Before the first merge into dev
 
-1. **Cloudflare API token.** The website's token works if it covers the
-   Levuche account and the `levuche.com` zone (Workers Scripts: Edit,
-   D1: Edit, Account Settings: Read, and on the zone Workers Routes: Edit,
-   DNS: Edit, Zone: Read). Or create one with the same scopes. D1: Edit lets
-   the deploy apply database migrations ([DATABASE.md](DATABASE.md)).
-2. **GitHub settings,** in `Levuche/app` > **Settings** > **Secrets and
-   variables** > **Actions**:
-   - repository secret `CLOUDFLARE_API_TOKEN`: the token;
-   - repository variable `CLOUDFLARE_ACCOUNT_ID`: the account id (not secret).
-3. **Environments:** create `development` (deploys only from `dev`) and
-   `production` (deploys only from `main`; add yourself as a required
-   reviewer if production should wait for your click).
+1. **Environments,** in `Levuche/app` > **Settings** > **Environments**:
+   create `development` (deploys only from `dev`), `production` (deploys only
+   from `main`; add yourself as a required reviewer if production should wait
+   for your click), `preview` and `backup` (only from `dev`).
+2. **Their secrets,** each environment's own:
+   [Workflow settings](#workflow-settings).
+3. **Repository variable** `CLOUDFLARE_ACCOUNT_ID` (**Settings** > **Secrets
+   and variables** > **Actions**): the account id (not secret).
 
 4. **R2 for pictures** (#24). Turn on R2 in the account (Cloudflare
    dashboard > R2), then make the two buckets the Workers use:
@@ -61,14 +57,33 @@ own Git builds (Workers Builds), or every push would deploy twice.
    npx wrangler r2 bucket create levuche-files
    ```
 
-   A deploy fails until its bucket exists. The API token also needs
-   Workers R2 Storage: Edit if the deploy should make buckets itself.
+   A deploy fails until its bucket exists.
 
 5. **The terms archive** (#1550): two more buckets, made once by the
    owner. See [Terms archive](#terms-archive).
 
 The first deploy of each branch creates its Worker and its custom domain on
 the `levuche.com` zone. A new domain's certificate can take a few minutes.
+
+## Workflow settings
+
+Each workflow uses settings made for one job in one environment. They are
+secrets of the GitHub environment its job names, never of the repository:
+
+| Environment   | Secrets                                                         | Used by                                                                                     |
+| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `development` | `CLOUDFLARE_API_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET`    | deploy.yml on `dev`, data-script.yml for dev, font-checker.yml for dev                      |
+| `production`  | the same three names, with their own values                     | deploy.yml on `main`, data-script.yml and font-checker.yml for production, fonts.yml upload |
+| `preview`     | `CLOUDFLARE_API_TOKEN`                                          | preview.yml                                                                                 |
+| `backup`      | `CLOUDFLARE_BACKUP_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET` | backup.yml, both jobs                                                                       |
+
+The scripts read and write private buckets with the `R2_ITEMS_*` pair, over
+R2's S3 API (`scripts/r2-items.mjs`). Buckets, their lock, lifecycle and CORS
+rules, and new Workers are made once by the owner, from their own terminal
+or the dashboard, never by a workflow. nightly.yml needs none of these: it
+only reads public answers. `src/test/r2-items.test.ts` checks that every job
+that uses them names its environment. What each one is made for is with the
+team.
 
 ## Terms archive
 
@@ -140,17 +155,16 @@ domain, no lifecycle rule), then the bucket's Settings > Bucket lock rules
 > Add rule: name `keep-forever`, no prefix, retention **Indefinite**. A lock
 > can't be undone for what it already holds, which is the point.
 
-The deploy reaches the bucket with the repository's `CLOUDFLARE_API_TOKEN`,
-through Wrangler's remote binding, and reads its lock rules from
-Cloudflare's API, so the token needs R2 read and write on these buckets, as
-it has for the backups, and Workers Scripts: Edit, which every deploy
-already uses. No new key.
+The deploy reaches the bucket with its environment's R2 key pair, and reads
+its lock rules from Cloudflare's API with its `CLOUDFLARE_API_TOKEN`
+([Workflow settings](#workflow-settings)).
 
 Then, once the buckets exist:
 
 1. Actions > Run a data script > `archive-legal`, `dev`, from this branch
    or `dev`, with no options: a dry run. Read its report
-   (`npx wrangler r2 object get <BACKUP_BUCKET>/scripts/dev/<name> --remote --pipe`).
+   (`npx wrangler r2 object get levuche-files-dev/<name> --remote --pipe`, with
+   the name the log gives).
 2. The same with `--write`. Run it again: everything is `kept`.
 3. After the release into `main`: the same on `production`, from `main`.
 4. Read `missing` in production's report. Each entry is a text someone
@@ -181,8 +195,8 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    Worker, and a proxied record for the bare domain, `@` AAAA `100::`, so
    `levuche.page` itself reaches it and shows the Levuche intro (without
    it the bare domain doesn't load at all). Universal SSL covers both.
-2. The API token also needs, on the `levuche.page` zone, Workers Routes:
-   Edit and Zone: Read.
+2. Production's API token also covers the `levuche.page` zone
+   ([Workflow settings](#workflow-settings)).
 3. For profile photos in sharing pictures (#7), turn on Images >
    Transformations for the `levuche.page` zone (and the `levuche.com` zone
    for `sites-dev`), allowing the app's address as a source. Uploaded
@@ -498,6 +512,12 @@ live page offline (#282, `src/lib/billing-email.ts`,
 Home still says why, and the log shows `billing-email-failed lookup 401`.
 With no `BUILDBASE_API_TOKEN` at all, no creator email goes either.
 `REPORT_ALERT_TO` isn't needed for it.
+
+When a creator cancels something they bought from Levuche within 14 days
+([SITES.md](SITES.md#cancelling-within-14-days)), the same key sends the
+confirmation, and `REPORT_ALERT_TO` gets an email with what to pay back and
+by when. Without `REPORT_ALERT_TO` nobody on the team is told by email:
+look at **Money to pay back** on `/staff`.
 
 Billing events (#282, [SITES.md](SITES.md#billing-events)): a page whose
 payment is refunded, disputed or ended goes offline only once Buildbase
@@ -1103,9 +1123,8 @@ and to the private Slack channel `levuche-status-page`:
 - **App pages:** `https://app.levuche.com/help`, a public page the app
   renders. Alerts only; it is not on the status page.
 
-All but App pages show on the public status page, https://status.levuche.com,
-a CNAME in levuche.com's DNS to Better Stack's status page host, DNS only
-(not proxied, so Better Stack can issue its certificate). The app links to
+All but App pages show on the public status page,
+https://levuche.betteruptime.com, its own address at Better Stack. The app links to
 it from the account menu ("Service status") and the Help page
 (`STATUS_URL` in `src/lib/site.ts`); levuche.com links to it from its
 footer. Add a new check to the status page too, unless it only overlaps
@@ -1115,19 +1134,18 @@ for the third check if that one goes offline.
 
 ### The status page's own address (#1537)
 
-status.levuche.com goes through levuche.com's own DNS, so if that DNS
-fails the status page can't be reached either, just when people need it.
-The links should open the status page at its own Better Stack address
-instead, which doesn't use our DNS. That address is written once per repo:
-`STATUS_URL` in this repo's `src/lib/site.ts` and `statusUrl` in the
-website's `src/lib/site.ts`. Both still hold status.levuche.com, with a
-TODO, until the owner gives the own address: in Better Stack, the status
-page's settings show it (its own subdomain, beside the custom domain).
-The nightly DNS check prints the CNAME target of status.levuche.com, but
-that may be Better Stack's shared host for custom domains rather than the
-page's own address, so check it opens our status page before using it.
-Keep status.levuche.com as the custom domain too: it still works while our
-DNS does.
+The links open the status page at its own Better Stack address, which
+doesn't use our DNS, so it can be read when levuche.com's DNS fails. That
+address is written once per repo: `STATUS_URL` in this repo's
+`src/lib/site.ts` and `statusUrl` in the website's `src/lib/site.ts`.
+
+**No custom domain in Better Stack.** While the status page has one, its own
+address sends every visitor on to that name, and the page is back on our DNS.
+So the custom domain comes off (the status page's settings), and
+status.levuche.com, which people may have saved, stays as a redirect of ours:
+a proxied `AAAA` record with the value `100::`, and a Redirect Rule in
+Cloudflare for that hostname, 302, to the own address. The nightly DNS check
+only asks that the name answers.
 
 ## The nightly DNS and domain check
 

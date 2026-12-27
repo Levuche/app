@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { soldByName } from '@buildbase/sdk';
 import {
   orderFileOf,
   hasInvoice,
@@ -7,6 +8,8 @@ import {
   orderInvoicePath,
   orderLinkOf,
   readOrderView,
+  readSoldBy,
+  soldByLine,
   standingOf,
 } from './order.ts';
 
@@ -320,4 +323,66 @@ test('a shipped order: lines, method and parcels, with the city and country alon
   assert.equal(at({ buyerCountryRefused: true }).shipped?.outside, true);
   // Nothing ships: no parcel part at all.
   assert.equal(readOrderView(order())?.shipped, null);
+});
+
+// Who sold it (#1554): Buildbase's sellerAtSale, the seller as they were
+// the day the order was paid. Every name and address is MADE UP.
+const AT_SALE = {
+  displayName: 'Made-up seller',
+  legalName: 'Made Up Person',
+  address: ' 1 Made Up Road \n\n Town ',
+  country: 'US',
+  region: null,
+  email: 'seller@example.com',
+  taxId: 'MADE-UP-TAX',
+};
+
+test('who sold it is read from sellerAtSale: the names and the address alone', () => {
+  const view = readOrderView(order({ sellerAtSale: AT_SALE }));
+  assert.deepEqual(view?.soldBy, {
+    name: 'Made-up seller',
+    legalName: 'Made Up Person',
+    address: '1 Made Up Road\nTown',
+  });
+  // Nothing else of the seller reaches the page.
+  assert.equal(JSON.stringify(view).includes('seller@example.com'), false);
+  assert.equal(JSON.stringify(view).includes('MADE-UP-TAX'), false);
+  assert.equal(soldByLine(view!), 'Made-up seller (Made Up Person)');
+});
+
+test('an earlier order, or an older Buildbase, names the shown name alone', () => {
+  const earlier = readOrderView(order());
+  assert.equal(earlier?.soldBy, null);
+  assert.equal(soldByLine(earlier!), 'Made-up seller');
+  // Malformed or nameless: as if absent.
+  assert.equal(readSoldBy('nope'), null);
+  assert.equal(readSoldBy({ legalName: 'Made Up Person' }), null);
+  // Not known that day: the shown name, and no address.
+  assert.deepEqual(
+    readSoldBy({
+      displayName: 'Made-up seller',
+      legalName: null,
+      address: null,
+    }),
+    { name: 'Made-up seller', legalName: null, address: null }
+  );
+});
+
+test('the line says it as the SDK’s soldByName says it', () => {
+  for (const sellerAtSale of [
+    undefined,
+    { ...AT_SALE },
+    { ...AT_SALE, legalName: null },
+    { ...AT_SALE, legalName: 'Made-up seller' },
+  ]) {
+    const view = readOrderView(order(sellerAtSale ? { sellerAtSale } : {}));
+    assert.ok(view);
+    assert.equal(
+      soldByLine(view),
+      soldByName({
+        seller: { displayName: 'Made-up seller' },
+        ...(sellerAtSale ? { sellerAtSale } : {}),
+      })
+    );
+  }
 });

@@ -15,6 +15,7 @@ import { pageStore } from '../../src/lib/page-store.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { forgetBuyReads } from './buy.ts';
 import { locate, movedTo } from './locate.ts';
@@ -3321,7 +3322,7 @@ const buyView = async (response: Response) => {
 const buyer = (address: string, init: RequestInit = {}, country = 'US') =>
   visitor(address, init, country);
 
-const press = (
+const press = async (
   address: string,
   fields: Record<string, string>,
   origin = new URL(address).origin,
@@ -3339,7 +3340,10 @@ const press = (
           Origin: origin,
           ...(ip ? { 'CF-Connecting-IP': ip } : {}),
         },
-        body: new URLSearchParams(fields).toString(),
+        body: new URLSearchParams({
+          [NONCE_FIELD]: await newNonce('org1:secret'),
+          ...fields,
+        }).toString(),
       },
       country
     ),
@@ -3541,7 +3545,7 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
         },
       },
     };
-    const pressAs = (ip: string) =>
+    const pressAs = async (ip: string) =>
       serve(
         buyer(at, {
           method: 'POST',
@@ -3551,6 +3555,7 @@ test('each buyer is limited on their own, ours before Buildbase’s (#350)', asy
             'CF-Connecting-IP': ip,
           },
           body: new URLSearchParams({
+            [NONCE_FIELD]: await newNonce('org1:secret'),
             name: 'A',
             email: 'a@example.com',
           }).toString(),
@@ -4657,6 +4662,11 @@ const orderOf = async (response: Response) => {
       standing: string;
       files: { name: string }[];
       seller: string;
+      soldBy?: {
+        name: string;
+        legalName: string | null;
+        address: string | null;
+      } | null;
     } | null;
     consent: boolean;
     footer: number;
@@ -4702,6 +4712,55 @@ test('the order page says what was bought in the product’s summary, and shows 
     assert.equal((await read()).summary, undefined);
     assert.equal(items().length, before);
   } finally {
+    forgetBuyReads();
+    bb.restore();
+  }
+});
+
+test('the order page says who sold it as they were that day, and an earlier order by its shown name (#1554)', async () => {
+  await sellingSite('soldbysam');
+  const bb = standInOrders('ws-soldbysam');
+  const at = `https://soldbysam.levuche.page/order${orderQuery()}`;
+  const read = async () => {
+    forgetBuyReads();
+    const response = await serve(new Request(at), buyEnv(), renderer);
+    assert.equal(response.status, 200);
+    return orderOf(response);
+  };
+  const logged: string[] = [];
+  const was = { log: console.log, error: console.error };
+  console.log = (...args: unknown[]) => logged.push(args.join(' '));
+  console.error = (...args: unknown[]) => logged.push(args.join(' '));
+  try {
+    // An earlier order (or an older Buildbase): the shown name alone.
+    const earlier = await read();
+    assert.equal(earlier.order?.seller, 'Sam');
+    assert.equal(earlier.order?.soldBy, null);
+    // Paid while Buildbase asked who sells: the names and address of that
+    // day, MADE UP, and never in a log.
+    const order = bb.now.order;
+    bb.now.order = () => ({
+      ...order(),
+      sellerAtSale: {
+        displayName: 'Sam',
+        legalName: 'Made Up Sam Person',
+        address: '1 Made Up Road\nTown',
+        country: 'US',
+        region: null,
+      },
+    });
+    const named = await read();
+    assert.deepEqual(named.order?.soldBy, {
+      name: 'Sam',
+      legalName: 'Made Up Sam Person',
+      address: '1 Made Up Road\nTown',
+    });
+    const said = logged.join('\n');
+    assert.equal(said.includes('Made Up Sam Person'), false);
+    assert.equal(said.includes('Made Up Road'), false);
+  } finally {
+    console.log = was.log;
+    console.error = was.error;
     forgetBuyReads();
     bb.restore();
   }
