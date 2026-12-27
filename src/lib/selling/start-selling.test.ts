@@ -18,7 +18,7 @@ import { migratedD1 } from '../../test/d1.ts';
 
 const { AgentRefused } = await import('./records.ts');
 const { agreeOnStartSelling } = await import('./start-agree.ts');
-const { buildbaseStartSelling, startSellingSteps } =
+const { buildbaseStartSelling, startSellingSteps, startStepWords } =
   await import('./start-selling.ts');
 
 const NOTHING: StartFacts = {
@@ -91,6 +91,60 @@ test('the steps come in order, buying the page first', () => {
   assert.equal(startSellingSteps(ALL).current, null);
 });
 
+test('who sells comes before payments while Buildbase asks for it (#1554)', () => {
+  const asks = { ...NOTHING, needsDetails: true };
+  assert.deepEqual(
+    startSellingSteps(asks).steps.map((one) => one.step),
+    [
+      'buyPage',
+      'sellerTerms',
+      'contact',
+      'payments',
+      'policies',
+      'firstProduct',
+    ]
+  );
+  assert.equal(
+    startSellingSteps({ ...asks, paid: true, termsAgreed: true }).current,
+    'contact'
+  );
+  // The email alone isn't the step then: the legal name is asked too.
+  assert.equal(
+    startSellingSteps({ ...asks, paid: true, termsAgreed: true, contact: true })
+      .current,
+    'contact'
+  );
+  assert.equal(
+    startSellingSteps({
+      ...asks,
+      paid: true,
+      termsAgreed: true,
+      contact: true,
+      whoSells: true,
+    }).current,
+    'payments'
+  );
+  // Who sells already, and on sale, but never asked: asked once here,
+  // and nothing else moves back.
+  const selling = startSellingSteps({ ...ALL, needsDetails: true });
+  assert.equal(selling.current, 'contact');
+  assert.ok(
+    selling.steps
+      .filter((one) => one.step !== 'contact')
+      .every((one) => one.done)
+  );
+  assert.equal(
+    startSellingSteps({ ...ALL, needsDetails: true, whoSells: true }).current,
+    null
+  );
+  // An older Buildbase asks nothing: the steps are as before, and a legal
+  // name isn't needed.
+  assert.equal(startSellingSteps({ ...ALL, whoSells: false }).current, null);
+  assert.equal(startStepWords('contact', true), 'whoSells');
+  assert.equal(startStepWords('contact', false), 'contact');
+  assert.equal(startStepWords('payments', true), 'payments');
+});
+
 test("Buildbase's seller, fee and products are read as the creator, once each", async () => {
   const asked: string[] = [];
   const fetchFn = (async (url: string, init: RequestInit) => {
@@ -124,6 +178,8 @@ test("Buildbase's seller, fee and products are read as the creator, once each", 
     id: 'seller-1',
   });
   assert.equal((await read.feeRule('w1'))?.percentBps, 400);
+  // An older Buildbase sends no needsSellerDetails: never asked (#1554).
+  assert.equal(await read.needsDetails?.('w1'), false);
   assert.equal(await read.products('w1'), 3);
   assert.deepEqual(asked, [
     'https://bb.example/api/v1/public/workspaces/w1/selling',
@@ -436,6 +492,39 @@ test('Start selling reads the page, fails closed and tells staff of changed text
   });
   assert.equal(reachable?.facts.contact, true);
   assert.equal(reachable?.current, 'policies');
+
+  // Buildbase asks who sells (#1554): the email alone doesn't do, and the
+  // step comes before payments; a legal name with it does.
+  const asking = sources({
+    seller: async () => ({ canSell: true, payoutsPaused: false }),
+    needsDetails: async () => true,
+  });
+  const askedOnce = await load({
+    sources: asking,
+    legal: { contact: { email: 'hello@example.com' } },
+  });
+  assert.equal(askedOnce?.facts.needsDetails, true);
+  assert.equal(askedOnce?.facts.whoSells, false);
+  assert.equal(askedOnce?.current, 'contact');
+  const named = await load({
+    sources: asking,
+    legal: {
+      contact: { email: 'hello@example.com', legalName: 'Made Up Studio' },
+    },
+  });
+  assert.equal(named?.facts.whoSells, true);
+  assert.equal(named?.current, 'policies');
+  // Its answer can't be read: can't check, nothing ticked.
+  assert.equal(
+    await load({
+      sources: sources({
+        needsDetails: async () => {
+          throw new Error('down');
+        },
+      }),
+    }),
+    null
+  );
 
   // The holder left the team: agree again.
   const left = await load({ members: new Set(['u2']) });
