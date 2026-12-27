@@ -307,7 +307,7 @@ test('a draft’s sheet says to publish it before a section can pick it', () => 
   // The section's empty list says where a draft goes on sale.
   assert.match(
     CREATOR_SELLING_WORDS.saleCard.noProducts.body,
-    /A draft shows here once you publish it in Selling, under Products\./
+    /A draft shows here once you publish it in your Store, under Products\./
   );
 });
 

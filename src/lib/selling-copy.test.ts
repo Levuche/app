@@ -156,7 +156,7 @@ test('a section whose product is not on sale is told so without "any more" (#103
   const words = line('Featured product', '');
   assert.equal(
     words,
-    'Featured product: its product isn’t on sale. Publish it in Selling, under Products, or pick another.'
+    'Featured product: its product isn’t on sale. Publish it in your Store, under Products, or pick another.'
   );
   assert.doesNotMatch(words, /any more/);
   assert.equal(fix?.(''), 'Pick a product');

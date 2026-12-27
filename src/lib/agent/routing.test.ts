@@ -137,7 +137,7 @@ test('each person sees the requests they may decide first, then their own', () =
     ]
   );
   assert.equal(admin[0].sectionId, 'shop-1');
-  assert.equal(admin[0].groupName, 'Selling');
+  assert.equal(admin[0].groupName, 'Store');
 
   const editor = waitingItems(all, 'editor', new Map([[WS, EDITOR]]));
   assert.deepEqual(
