@@ -108,7 +108,7 @@ export function NotificationBell({ className }: { className?: string }) {
             compact
             description={null}
             onSelect={(item) => {
-              const target = notificationTarget(item);
+              const target = notificationTarget(item, window.location.origin);
               if (!target) return;
               panel.current?.hidePopover();
               if (target.inApp) router.push(target.href);

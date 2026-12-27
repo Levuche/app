@@ -798,7 +798,10 @@ createServer(async (req, res) => {
       return { status: 403, body: { message: 'Not allowed' } };
     return undefined;
   };
-  /** As `member`, for a change: Buildbase checks workspace:selling:manage. */
+  /**
+   * As `member`, for a change (a receipt sent again #1553, the seller's
+   * details #1554): Buildbase checks workspace:selling:manage.
+   */
   const manager = (workspaceId) => {
     if (!user) return { status: 401, body: { message: 'Session expired' } };
     const given = role(workspaceId, user);
@@ -821,7 +824,11 @@ createServer(async (req, res) => {
     member,
     manager,
   });
-  if (sold) return send(res, sold.status, sold.body, sold.type);
+  if (sold) {
+    for (const [name, value] of Object.entries(sold.headers ?? {}))
+      res.setHeader(name, value);
+    return send(res, sold.status, sold.body, sold.type);
+  }
   if (
     req.method === 'GET' &&
     /^\/api\/v1\/public\/(?!workspaces\/)[\w-]+\/settings$/.test(path)

@@ -18,6 +18,7 @@ import { newCallTimes } from '../../src/lib/selling/calls.ts';
 import type { CallNote } from '../../src/lib/selling/booking.ts';
 import type { OrderView } from '../../src/lib/selling/order.ts';
 import type { CallView } from '../../src/lib/selling/times.ts';
+import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { groupedD1 } from '../../src/test/selling-groups.ts';
@@ -169,6 +170,18 @@ async function callSite(
     await store.publish(site.id, 'user-1', null, undefined, [confirmation]),
     1
   );
+  const checkouts = async () =>
+    (
+      (await selling.route('GET', '/e2e/calls', {
+        query: new URLSearchParams({ workspaceId }),
+      }))!.body as {
+        kind: string;
+        asked: Record<string, unknown>;
+        status: number;
+        code: string | null;
+        orderId: string;
+      }[]
+    ).filter((one) => one.kind === 'checkout');
   return {
     at: `https://${handle}.levuche.page/buy/${row.id}`,
     itemId: itemId as string,
@@ -176,18 +189,9 @@ async function callSite(
       ask('/e2e/item', { id: itemId, ...more }),
     take: (slotStart: string) =>
       ask('/e2e/take-slot', { id: itemId, slotStart }),
-    checkouts: async () =>
-      (
-        (await selling.route('GET', '/e2e/calls', {
-          query: new URLSearchParams({ workspaceId }),
-        }))!.body as {
-          kind: string;
-          asked: Record<string, unknown>;
-          status: number;
-          code: string | null;
-          orderId: string;
-        }[]
-      ).filter((one) => one.kind === 'checkout'),
+    checkouts,
+    /** Those that made a booking: a time that's gone is refused. */
+    started: async () => (await checkouts()).filter((one) => one.orderId),
   };
 }
 
@@ -234,7 +238,7 @@ const open = (
     )
   );
 
-const press = (
+const press = async (
   at: string,
   fields: Record<string, string>,
   query: Record<string, string> = {},
@@ -249,6 +253,7 @@ const press = (
         'CF-Connecting-IP': '203.0.113.9',
       },
       body: new URLSearchParams({
+        [NONCE_FIELD]: await newNonce(API_TOKEN),
         name: 'Ana',
         email: 'ana@example.com',
         ...fields,
@@ -340,7 +345,7 @@ test('a picked time brings the form; one that’s gone brings the times back', a
 });
 
 test('the press holds the picked time and goes on to pay, in the same zone', async () => {
-  const { at, checkouts } = await callSite('callpay');
+  const { at, checkouts, started } = await callSite('callpay');
   const [slot] = (await open(at)).call!.pick!.slots;
   const response = await press(
     at,
@@ -364,7 +369,7 @@ test('the press holds the picked time and goes on to pay, in the same zone', asy
   const late = await viewOf(press(at, { slot: slot.start }));
   assert.equal(late.status, 409);
   assert.equal(late.call?.pick?.taken, true);
-  assert.equal((await checkouts()).length, 1);
+  assert.equal((await started()).length, 1);
   // Left unpaid, it's free again.
   const back = selling.finishCheckout(sent.orderId, false);
   assert.equal(back, `${at}?tz=Asia%2FKolkata`);
@@ -415,7 +420,7 @@ test('a press with no time, or a wrong email, starts nothing', async () => {
 });
 
 test('a group session sells places, up to what the time has left', async () => {
-  const { at, checkouts } = await callSite('callgroup', {
+  const { at, checkouts, started } = await callSite('callgroup', {
     booking: { seatsPerSlot: 5 },
   });
   const first = await open(at);
@@ -435,7 +440,7 @@ test('a group session sells places, up to what the time has left', async () => {
   const wrong = await viewOf(press(at, { slot: slot.start, quantity: '6' }));
   assert.equal(wrong.status, 422);
   assert.equal(wrong.invalid?.places, true);
-  assert.equal((await checkouts()).length, 1);
+  assert.equal((await started()).length, 1);
 });
 
 test('a free call books with no payment and lands on its order page', async () => {

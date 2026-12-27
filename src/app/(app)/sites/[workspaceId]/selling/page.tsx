@@ -13,6 +13,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { currentSessionId } from '@/lib/buildbase';
 import { readAllSales } from '@/lib/selling';
 import { sellingPaths } from '@/lib/selling/gates';
+import { startStepWords } from '@/lib/selling/start-selling';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
 import { buyerPaid, orderNumber } from '@/lib/selling/orders-view';
 import type { SaleDetail } from '@/lib/selling/sales';
@@ -37,7 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Selling > Overview (#1065): the seller's figures, the latest orders,
- * and what's left of Start selling while anything is. A page that can't
+ * and what's left of Start selling while anything is (a seller who
+ * already sells is asked who sells here, #1554). A page that can't
  * sell yet says what's still to set up, with a button to carry on.
  */
 export default async function SellingOverview({ params }: Props) {
@@ -82,7 +84,7 @@ export default async function SellingOverview({ params }: Props) {
                   href={sellingPaths(workspaceId).startSelling}
                   className="text-lv-link font-semibold underline-offset-4 hover:underline"
                 >
-                  {STEPS[step].title}
+                  {STEPS[startStepWords(step, start?.facts.needsDetails)].title}
                 </Link>
               </li>
             ))}

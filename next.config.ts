@@ -9,6 +9,7 @@ import {
 import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
 import { CATALOGUE_FONT_ORIGIN } from './src/lib/font-origin.ts';
 import { EDITOR_PLAYER_ORIGINS } from './src/lib/editor-players.ts';
+import { BILLING_REDIRECTS } from './src/lib/notification-link.ts';
 import { previewOrigin } from './src/lib/preview-link.ts';
 import { privatePageHeaderRules } from './src/lib/private-paths.ts';
 import {
@@ -240,6 +241,9 @@ const nextConfig: NextConfig = {
         destination: '/:path',
         permanent: true,
       },
+      // Buildbase's billing push notifications open its usual billing
+      // screens, which aren't Levuche's.
+      ...BILLING_REDIRECTS,
     ];
   },
   async rewrites() {

@@ -23,6 +23,7 @@ import {
   sizeLinePassed,
   summarizeExport,
 } from './backup-check.ts';
+import { standInR2 } from '../test/r2.ts';
 
 const needs = ['sites', 'pages', 'blocks'];
 const rules = { needs, notEmpty: ['sites'] };
@@ -125,38 +126,24 @@ test('the size check names the highest line a database passed', () => {
 // The script itself.
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-backup-test-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
+const r2 = await standInR2(dir);
+after(() => {
+  r2.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
 
-/** Wrangler's place: exports $EXPORT, and keeps the bucket in a folder. */
+/** Wrangler's place: exports $EXPORT. The bucket is r2-stand-in.mjs. */
 const NPX = `#!/usr/bin/env node
 const fs = require('node:fs');
-const path = require('node:path');
 const args = process.argv.slice(3);
-const file = args.find((a) => /^--(file|output)=/.test(a))?.split('=')[1];
+const file = args.find((a) => a.startsWith('--output='))?.split('=')[1];
 const said = args.join(' ');
 if (process.env.FAIL && said.includes(process.env.FAIL)) {
   console.log('secret 4711 rows on stdout');
   console.error('secret 4711 rows on stderr [code: 10000]');
   process.exit(1);
 }
-if (args[0] === 'd1') fs.copyFileSync(process.env.EXPORT, file);
-else {
-  const object = path.join(process.env.BUCKETS, args[3]);
-  if (args[2] === 'get') {
-    if (!fs.existsSync(object)) {
-      console.error('The specified key does not exist.');
-      process.exit(1);
-    }
-    fs.copyFileSync(object, file);
-  } else {
-    if (!fs.existsSync(path.join(process.env.BUCKETS, args[3].split('/')[0]))) {
-      console.error('The specified bucket does not exist.');
-      process.exit(1);
-    }
-    fs.mkdirSync(path.dirname(object), { recursive: true });
-    fs.copyFileSync(file, object);
-  }
-}
+fs.copyFileSync(process.env.EXPORT, file);
 `;
 const bin = join(dir, 'bin');
 mkdirSync(bin);
@@ -182,7 +169,7 @@ function world(name: string) {
             NODE_NO_WARNINGS: '1',
             PATH: `${bin}${delimiter}${process.env.PATH}`,
             BACKUP_BUCKET: 'private',
-            BUCKETS: buckets,
+            ...r2.env(name),
             EXPORT: file,
             ...env,
           },
@@ -248,11 +235,17 @@ test('a backup that saved nothing is red', () => {
     BACKUP_BUCKET: 'elsewhere',
   });
   assert.equal(wrong.status, 1);
-  assert.match(wrong.log, /^::error::dev: couldn't save the copy/);
+  assert.match(
+    wrong.log,
+    /^::error::dev: couldn't save the copy: R2 said 404 NoSuchBucket\n$/
+  );
+  const keyless = world('no-pair').run(whole(12), { R2_ITEMS_SECRET: '' });
+  assert.equal(keyless.status, 1);
+  assert.match(keyless.log, /^::error::dev: .*no R2 key pair/);
 });
 
 test('a step that breaks is named, and what Wrangler said is not repeated', () => {
-  const { run, files } = world('broken');
+  const { run, files, kept } = world('broken');
   const failed = run(whole(12), { FAIL: 'd1 export' });
   assert.equal(failed.status, 1);
   assert.equal(
@@ -263,10 +256,11 @@ test('a step that breaks is named, and what Wrangler said is not repeated', () =
   // Last night's summary is there but can't be read: the copy is saved, and
   // nobody is told that the comparison was made.
   run(whole(12));
-  const blind = run(whole(12), { FAIL: 'object get' });
+  writeFileSync(join(kept, 'latest.json'), 'not what a backup writes');
+  const blind = run(whole(12));
   assert.equal(blind.status, 1);
   assert.match(blind.log, /check failed/);
-  assert.doesNotMatch(blind.log, /4711/);
+  assert.doesNotMatch(blind.log, /not what/);
 });
 
 // The Sunday look at the size.

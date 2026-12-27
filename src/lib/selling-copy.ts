@@ -276,7 +276,7 @@ const NEEDS_A_FIX: Readonly<
     // True for a product taken off sale and for one never put on sale,
     // such as a draft an agent picked (#1039).
     line: (section) =>
-      `${section}: its product isn’t on sale. Publish it in Selling, under Products, or pick another.`,
+      `${section}: its product isn’t on sale. Publish it in your Store, under Products, or pick another.`,
     fix: () => 'Pick a product',
   },
   'product-empty': {
@@ -340,7 +340,7 @@ const NEEDS_A_FIX: Readonly<
 export const CREATOR_SELLING_WORDS = {
   /** The Selling group and its section in Add a section (PackLockFlow). */
   section: {
-    group: 'Selling',
+    group: 'Store',
     name: 'Featured product',
     hint: 'One product with a Buy button',
     /** The smaller selling section, ui's PackRow (#357). Not on a board. */
@@ -454,6 +454,15 @@ export const CREATOR_SELLING_WORDS = {
         done: 'Contact email added',
         body: 'Buyers write to it about an order or a refund. They see it at checkout and on their order page.',
       },
+      /**
+       * The contact step while Buildbase asks who sells (#1554), before
+       * payments. Not on a board yet.
+       */
+      whoSells: {
+        title: 'Say who sells',
+        done: 'Who sells added',
+        body: 'Your receipts name who sells, by law. Add your legal or business name and the email buyers write to. Payments uses the same name, so it isn’t asked again.',
+      },
       policies: {
         title: 'Add your Terms, Refund and Privacy policies',
         done: 'Policies added',
@@ -508,6 +517,8 @@ export const CREATOR_SELLING_WORDS = {
     feeCantShow:
       'Levuche takes a small fee on each sale, only when you sell. The fee for a sale can’t be shown right now.',
     /** What Agree answers, back on the page. */
+    /** Agreed while who sells comes next (#1554). Not on a board yet. */
+    agreedWhoSells: 'Seller terms agreed. Next, say who sells.',
     outcome: {
       agreed: 'Seller terms agreed. Next, set up payments with Stripe.',
       changed:
@@ -531,8 +542,8 @@ export const CREATOR_SELLING_WORDS = {
    * like Settings'. Each screen's name and the line under it.
    */
   area: {
-    menuLabel: 'Selling pages',
-    groups: { selling: 'Selling', setUp: 'Set up' },
+    menuLabel: 'Store menu',
+    groups: { selling: 'Store', setUp: 'Set up' },
     screens: {
       overview: {
         name: 'Overview',
@@ -996,6 +1007,25 @@ export const CREATOR_SELLING_WORDS = {
     address: 'Address buyers see (optional)',
     addressHint:
       'Your business or postal address, where your country asks sellers to show one.',
+    /*
+     * Who sells by law (#1554), in the same form. Not on a board yet. The
+     * lead says who reads them, as the issue asks.
+     */
+    legalName: 'Legal or business name',
+    legalNameOptional: 'Legal or business name (optional)',
+    legalNameHint:
+      'The name on your ID, or your business’s registered name. Buyers see it on their receipt and order page, beside your page’s name.',
+    sellAs: 'You sell as',
+    person: 'A person',
+    business: 'A business',
+    whoReads:
+      'Buyers see your legal name and address on their receipt and order page, and the address at checkout too. Each sale keeps them as they were the day it was paid, so a receipt always names who sold it.',
+    addressGoods: 'Needed before you sell something you ship.',
+    /** Saved here, but payments didn't take it. */
+    notPassed:
+      'Saved here, but your payments account didn’t take the change. Save again in a moment.',
+    /** Payments refused the name: say what to fix. */
+    notTaken: 'Your payments account didn’t take that. Fix what’s marked.',
     readOnly: 'Only the owner and admins can change these.',
     save: 'Save contact details',
     saving: 'Saving…',
@@ -1659,7 +1689,7 @@ export const CREATOR_SELLING_WORDS = {
     /** A shipped product (#349). Not on a board. */
     shipped: {
       facts:
-        'Selling something you ship: you’re the seller, you send each order yourself, and handle returns and refunds. Goods are often taxed; Selling, under Tax at checkout, says whether tax is added.',
+        'Selling something you ship: you’re the seller, you send each order yourself, and handle returns and refunds. Goods are often taxed. Your Store, under Tax at checkout, says whether tax is added.',
       termsHeading: 'Seller terms: shipped products',
       stock: (count: number) =>
         count === 1 ? '1 in stock.' : `${count} in stock.`,
@@ -1753,7 +1783,7 @@ export const CREATOR_SELLING_WORDS = {
       noProduct: 'Pick a product to put this section on sale.',
       /** A draft product an assistant picked (#787). */
       productDraft:
-        'This product is still a draft, so it isn’t on sale. Publish it in Selling, under Products, then put it on sale here.',
+        'This product is still a draft, so it isn’t on sale. Publish it in your Store, under Products, then put it on sale here.',
       productGone:
         'That product isn’t published any more, or has no price. Pick another.',
       cantCheck: 'Can’t check your product right now.',
@@ -1764,9 +1794,9 @@ export const CREATOR_SELLING_WORDS = {
         'Some amounts in this section are outside the product’s least and most price. Change them under Amounts.',
       /** A shipped product (#349) nothing can send, or with no weight. */
       noShipping:
-        'No shipping rate can send this product yet. Add one in Selling, under Shipping, in its currency.',
+        'No shipping rate can send this product yet. Add one in your Store, under Shipping, in its currency.',
       noWeight:
-        'One of your shipping rates goes by weight, and this product has an option with no weight. Add its weight in Selling, under Products.',
+        'One of your shipping rates goes by weight, and this product has an option with no weight. Add its weight in your Store, under Products.',
     },
     /**
      * The product picker in a selling section's settings (#188). Not on a
@@ -1801,7 +1831,7 @@ export const CREATOR_SELLING_WORDS = {
     },
     noProducts: {
       title: 'No products yet',
-      body: 'Set up selling for this page, then pick the product to sell here. A draft shows here once you publish it in Selling, under Products.',
+      body: 'Set up selling for this page, then pick the product to sell here. A draft shows here once you publish it in your Store, under Products.',
       button: 'Start selling',
       assistant:
         'Your assistant can add this section. Picking the product and Put on sale are yours.',
@@ -1832,7 +1862,7 @@ export const CREATOR_SELLING_WORDS = {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
       refunds:
-        'Refunds are yours. Each order and its buyer’s email are in Selling, under Orders.',
+        'Refunds are yours. Each order and its buyer’s email are in your Store, under Orders.',
     },
   },
 
@@ -1937,8 +1967,8 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** A warning, never a block: Publish stays on. */
     payoutsPaused: {
-      line: 'Stripe has paused payouts for this page. Buyers can still pay; see Selling, under Payouts.',
-      button: 'Open Selling',
+      line: 'Stripe has paused payouts for this page. Buyers can still pay; see your Store, under Payouts.',
+      button: 'Open your Store',
     },
     summary: {
       title: 'Selling on this page',
@@ -1958,8 +1988,11 @@ export const CREATOR_SELLING_WORDS = {
    * (`seeSales`). Not on a board yet.
    */
   sales: {
-    /** The menu item (#1065): the Selling area, where Sales was. */
-    tab: 'Selling',
+    /**
+     * The menu item (#1065): the Selling area, where Sales was. People read
+     * Store (owner, 26 Dec 2026); the code and its addresses keep `selling`.
+     */
+    tab: 'Store',
     none: 'No sales yet. They show here as soon as a buyer pays.',
     unreadable: 'We can’t read your sales right now. Try again in a moment.',
     columns: {
@@ -2394,6 +2427,11 @@ export const BUYER_SELLING_WORDS = {
       title: 'Confirming your payment',
       body: 'This takes a few seconds. The page refreshes by itself.',
     },
+    /**
+     * Who sold it as they were the day it was paid (#1554): the legal name
+     * and address under the order. Not on a board yet.
+     */
+    soldBy: { title: 'Sold by' },
     paid: {
       title: 'Thanks, it’s yours',
       line: (order: string, email: string) =>
@@ -2562,6 +2600,7 @@ export const STAFF_SELLING_WORDS = {
     disallowed: 'Selling is off for that page.',
     'no-page': 'No page has that address.',
   },
+  // words-ok: Selling. Only the Levuche team reads it: the switch for all sales.
   heading: 'Selling',
   notBuilt:
     'Selling isn’t on in this deploy (SELLING), so no page sells whatever these say.',

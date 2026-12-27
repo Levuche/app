@@ -3075,7 +3075,15 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   sellerTerms, payments, contact, policies, firstProduct. Only the current
   step shows its body. contact (#1516) holds Seller details'
   `SellerContactForm` and is done once `readSellerContact(sites.legal)`
-  finds an email, as the `seller-contact-missing` gate asks. `startSellingFor` (`selling/load.ts`) works it out from
+  finds an email, as the `seller-contact-missing` gate asks. While
+  Buildbase asks who sells (#1554, `facts.needsDetails` from
+  `selling.needsSellerDetails`), contact comes before payments
+  (`startStepOrder`; number steps from `start.steps`, never `START_STEPS`),
+  goes by `steps.whoSells` words (`startStepWords`, also in Overview's
+  what's-left list and `SetupPending`), and needs a legal name too
+  (`facts.whoSells`); payments passes it as `<SellerHome sellerDetails>`
+  (`sellerDetailsOf`). Pass the saved contact to its form, never null, or
+  its `seen` check refuses the save. `startSellingFor` (`selling/load.ts`) works it out from
   Buildbase (the creator's session), the published Seller terms
   (`legal/seller-terms` in Buildbase Docs, read with
   `BUILDBASE_API_TOKEN`, docs:read; its front-matter `version` must be in
@@ -3610,7 +3618,13 @@ notification for every page the person is on. Don't use the SDK's
 the list whether or not email or push delivered it; sign-in codes never
 are. `notificationTarget` (`src/lib/notification-link.ts`) says what a press
 opens: Buildbase's own `/settings/billing` isn't a screen here, so it goes to
-Settings > Payment. The live connection needs Buildbase's `wss:` host in
+Settings > Payment (from a push, `BILLING_REDIRECTS` sends it to Your
+pages). An address on this app opens in it, and one sent without a link
+opens the screen in `SCREENS` for its event: a new kind that a creator acts
+on gets a line there. A push opens what Buildbase puts in it, never
+`SCREENS`: for a sale or a booking that is `terms.sellerScreens` in
+Buildbase's Selling settings (`order`, `booking`, `request`), one address
+each with `{workspaceId}` and `{orderId}`. The live connection needs Buildbase's `wss:` host in
 `connect-src` (`next.config.ts`); without it the list still refreshes each
 minute. Its look is fix 11 in `globals.css`. Tests: `e2e/notifications.spec.ts`, with `POST /e2e/notifications` on
 the stand-in Buildbase.

@@ -31,7 +31,7 @@ gets**.
 
 ## Make the product
 
-1. Open **Selling**, then **Products**, and choose **New product**.
+1. Open **Store**, then **Products**, and choose **New product**.
 2. Give it a name and a price, and say in the description what the file is,
    how many pages or files it has, and what a buyer needs to open it.
 3. Save it. The place to add files opens beside the form.
@@ -73,7 +73,7 @@ Seller terms always hold: answer a buyer who asks for a refund within 7
 days, and give all the money back when a file is missing, doesn't open or
 isn't what you described, if they ask within 14 days.
 
-To refund, open the order under **Selling**, **Orders**, and choose
+To refund, open the order under **Store**, **Orders**, and choose
 **Refund**. The money goes back to the buyer's card and their downloads from
 that order stop working. See
 [Orders and refunds](selling.md#orders-and-refunds).
