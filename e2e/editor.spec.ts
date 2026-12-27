@@ -526,10 +526,9 @@ test('the Add sidebar finds sections by group and by search', async ({
   // Every section, under its group's heading, each with its own drawing:
   // 64 to add, the five selling sections (Featured product, Product in a
   // list, Free download, Tip jar and Service) among them now that every page can
-  // sell, and 1 locked in a paid pack.
+  // sell. All of them can be added: none is locked in a pack.
   await expect(count).toHaveText('64 sections');
   await expect(sections).toHaveCount(64);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(1);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -554,9 +553,8 @@ test('the Add sidebar finds sections by group and by search', async ({
   );
   await expect(count).toHaveText('8 sections in Trust');
   await expect(sections).toHaveCount(8);
-  // The pack sections kept free for now have no lock.
+  // One of ui's pack sections, listed like the rest.
   await expect(sheet.locator('[data-section="timeline"]')).toHaveCount(1);
-  await expect(sheet.locator('[data-section-locked]')).toHaveCount(0);
 
   // Search looks at names and what each one is for, inside the group.
   await sheet.getByLabel('Find a section').fill('fans');
@@ -578,7 +576,7 @@ test('the Add sidebar finds sections by group and by search', async ({
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
   await expect(count).toHaveText('64 sections');
 
-  // Every section listed can be added: no locks, and Reviews isn't offered,
+  // Reviews isn't offered, so it isn't listed,
   // though the stand-in still lists the old packs' add-ons.
   await sheet.getByLabel('Find a section').fill('reviews');
   await expect(sheet.locator('[data-section="review-summary"]')).toHaveCount(0);
