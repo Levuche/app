@@ -18,7 +18,6 @@ import {
 import { useState } from 'react';
 import { Button, ButtonLink } from '@/components/app-ui/button';
 import { Card } from '@/components/app-ui/card';
-import type { WhoSells } from '@/lib/seller-contact';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const ACCOUNT = CREATOR_SELLING_WORDS.area.account;
@@ -40,7 +39,6 @@ export function SellerPayments({
   canManage,
   showStats = false,
   pageName,
-  who,
 }: {
   workspaceId: string;
   canManage: boolean;
@@ -51,11 +49,6 @@ export function SellerPayments({
    * short, in capitals, on the buy page, order page and receipt.
    */
   pageName?: string;
-  /**
-   * Who sells, by law, once our own form asked (#1554): it goes along with
-   * the start, so nobody is asked twice.
-   */
-  who?: WhoSells;
 }) {
   return (
     <div data-seller-home className="min-w-0">
@@ -63,7 +56,6 @@ export function SellerPayments({
         subject={workspaceId}
         canManage={canManage}
         defaultDisplayName={pageName?.trim() || undefined}
-        sellerDetails={who}
         showStats={showStats}
         title={null}
         description={null}

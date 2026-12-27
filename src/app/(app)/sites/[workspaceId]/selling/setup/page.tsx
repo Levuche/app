@@ -30,11 +30,10 @@ import { PressOnce } from '@/components/press-once';
 import { waitingRequests } from '@/lib/waiting-requests';
 import { BuyForm } from '../../buy-form';
 import { agreeOnStart } from '../actions';
-import { productsOnPage, sellerDetailsFor, startSellingFor } from '../load';
+import { productsOnPage, startSellingFor } from '../load';
 import { ProductsTable } from '../products-table';
 import { SellerContactForm } from '../seller-contact';
 import { SellerPayments } from '../seller-screens';
-import { WhoSells } from '../who-sells';
 
 const WORDS = CREATOR_SELLING_WORDS.startSelling;
 const STEP = WORDS.steps;
@@ -94,12 +93,10 @@ function Frame({
 function Step({
   step,
   start,
-  title = STEP[step].title,
   children,
 }: {
   step: StartStep;
   start: StartSelling;
-  title?: string;
   children?: ReactNode;
 }) {
   const at = START_STEPS.indexOf(step);
@@ -134,7 +131,7 @@ function Step({
           <span className="sr-only">
             {WORDS.stepOf(at + 1, START_STEPS.length)}:{' '}
           </span>
-          {done ? STEP[step].done : title}
+          {done ? STEP[step].done : STEP[step].title}
         </span>
       </li>
     );
@@ -152,7 +149,9 @@ function Step({
           <span className={hint}>
             {WORDS.stepOf(at + 1, START_STEPS.length)}
           </span>
-          <h2 className="text-app-heading m-0 font-semibold">{title}</h2>
+          <h2 className="text-app-heading m-0 font-semibold">
+            {STEP[step].title}
+          </h2>
         </div>
       </div>
       {children}
@@ -243,33 +242,6 @@ export default async function StartSellingPage({
   const shown =
     start.current === null &&
     Object.keys(await productsOnPage(access)).length > 0;
-
-  // Who sells is asked before the seller is made, and handed on with the
-  // start (#1554). A seller who's there already goes on, and is asked in
-  // Seller details.
-  const { who } = start;
-  const { legalName, business, address } = who.details;
-  const contact = await sellerDetailsFor(
-    workspaceId,
-    who.details,
-    // Only this step's form shows what Buildbase has.
-    start.current === 'contact' ? who : undefined
-  );
-  const payments = (
-    <>
-      <p className="m-0">{STEP.payments.body}</p>
-      <SellerPayments
-        workspaceId={workspaceId}
-        canManage
-        pageName={site.name}
-        who={
-          who.asked && legalName && business !== null
-            ? { legalName, business, ...(address ? { address } : {}) }
-            : undefined
-        }
-      />
-    </>
-  );
 
   return (
     <Frame>
@@ -452,35 +424,23 @@ export default async function StartSellingPage({
         </Step>
 
         <Step step="payments" start={start}>
-          {who.asked && !who.started ? (
-            <WhoSells
-              workspaceId={workspaceId}
-              details={who.details}
-              seller={site.name}
-            >
-              {payments}
-            </WhoSells>
-          ) : (
-            payments
-          )}
+          <p className="m-0">{STEP.payments.body}</p>
+          <SellerPayments
+            workspaceId={workspaceId}
+            canManage
+            pageName={site.name}
+          />
         </Step>
 
-        <Step
-          step="contact"
-          start={start}
-          title={who.asked ? STEP.contact.who.title : undefined}
-        >
-          <p className="m-0">
-            {who.asked ? STEP.contact.who.body : STEP.contact.body}
-          </p>
+        <Step step="contact" start={start}>
+          <p className="m-0">{STEP.contact.body}</p>
           <SellerContactForm
             workspaceId={workspaceId}
             canManage={allows('sell')}
             saveFirst={
               emailFirst(access, 'sell') ? savePageHref(workspaceId) : null
             }
-            askedAs={who.asked ? (who.shownAs ?? site.name) : null}
-            {...contact}
+            contact={null}
           />
         </Step>
 

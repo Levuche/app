@@ -605,16 +605,6 @@ export const workspaceSelling: Schema = {
   },
 };
 
-/** A start of selling without a legal name; `fields` says what's missing. */
-export const sellerDetailsNeeded: Schema = {
-  ...commerceRefusal('SELLER_DETAILS_NEEDED'),
-  required: ['error', 'message', 'code', 'fields'],
-  properties: {
-    ...commerceRefusal('SELLER_DETAILS_NEEDED').properties,
-    fields: { type: 'array', items: string },
-  },
-};
-
 /** One shipping rate (#349): ShippingRateView in @buildbase/sdk. */
 export const shippingRate: Schema = {
   type: 'object',
@@ -973,49 +963,6 @@ export const OPERATIONS = {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/selling',
     answers: { 200: workspaceSelling },
   },
-  // Starting to sell, and who sells changed later, while Buildbase asks for
-  // it (`selling.needsSellerDetails`). No email here yet: its answer is 422.
-  'workspaces.selling.create': {
-    path: 'POST /api/v1/public/workspaces/{workspaceId}/selling',
-    answers: { 422: sellerDetailsNeeded },
-  },
-  'workspaces.selling.contact.update': {
-    path: 'PUT /api/v1/public/workspaces/{workspaceId}/selling/contact',
-    answers: {
-      200: {
-        type: 'object',
-        required: ['legalName', 'business', 'address'],
-        properties: {
-          legalName: string,
-          business: { type: ['boolean', 'null'] },
-          address: stringOrNull,
-        },
-      },
-      404: commerceRefusal('SELLING_UNAVAILABLE', 'SELLER_NOT_FOUND'),
-      422: commerceRefusal('SELLER_DETAILS_NEEDED', 'CONTACT_EMAIL_LATER'),
-    },
-  },
-  // Who sells is kept with these, so the form that changes it reads them.
-  'workspaces.selling.invoicing.list': {
-    path: 'GET /api/v1/public/workspaces/{workspaceId}/selling/invoicing',
-    answers: {
-      200: {
-        type: 'object',
-        required: ['invoiceIssuer'],
-        properties: {
-          invoiceIssuer: {
-            type: ['object', 'null'],
-            required: ['legalName', 'address'],
-            properties: {
-              legalName: string,
-              address: string,
-              business: { type: ['boolean', 'null'] },
-            },
-          },
-        },
-      },
-    },
-  },
   // Asked before a page is deleted (sold.ts). Not published yet. 404 while its
   // setting is off.
   'workspaces.selling.stopUnsold.create': {
@@ -1070,51 +1017,6 @@ export const OPERATIONS = {
   'workspaces.sales.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/sales',
     answers: { 200: workspaceSales, 400: validationRefusal },
-  },
-  // A refund says what its screen showed as refunded (`seenRefunded`): when
-  // someone refunded meanwhile, 409 with what is refunded and left now.
-  'workspaces.sales.refund.create': {
-    path: 'POST /api/v1/public/workspaces/{workspaceId}/sales/{id}/refund',
-    answers: {
-      200: {
-        type: 'object',
-        required: ['order', 'refund'],
-        properties: { order: sale, refund: { type: 'object' } },
-      },
-      409: {
-        ...commerceRefusal('ORDER_STATE_CONFLICT'),
-        required: ['error', 'message', 'code', 'refunded', 'left'],
-        properties: {
-          ...commerceRefusal('ORDER_STATE_CONFLICT').properties,
-          refunded: integer,
-          left: integer,
-        },
-      },
-      422: commerceRefusal('REFUND_REFUSED'),
-    },
-  },
-  // To the address the order was bought with and no other, masked in the
-  // answer: once a minute and three times a day for each order.
-  'workspaces.sales.receipt.resend.create': {
-    path: 'POST /api/v1/public/workspaces/{workspaceId}/sales/{id}/receipt/resend',
-    answers: {
-      200: {
-        type: 'object',
-        required: ['sentTo'],
-        properties: { sentTo: string },
-      },
-      404: commerceRefusal('ORDER_NOT_FOUND'),
-      // `retryAfter` is in seconds: a minute at most between two, more once
-      // the day's three are used.
-      429: {
-        ...commerceRefusal('RECEIPT_LIMITED'),
-        required: ['error', 'message', 'code', 'retryAfter'],
-        properties: {
-          ...commerceRefusal('RECEIPT_LIMITED').properties,
-          retryAfter: integer,
-        },
-      },
-    },
   },
   // The answer is "not described yet" (org API): the order as the seller's
   // list has it, whose fields the emails to buyers read (#279).
