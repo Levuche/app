@@ -152,14 +152,12 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   that." Tests compare with the constant (`WHO_CAN.x`, `WHO_GIVES_ADMIN`),
   never a copy of its words.
   The role table is in docs/AGENTS.md, "Roles".
-- **An agent never pays or sees a payment.** `buy_site` and
-  `buy_section_pack` (#196, same file and pattern) always ask;
+- **An agent never pays or sees a payment.** `buy_site` always asks;
   its `run` refuses unless `actor.via` is 'dashboard', and the confirm
   action redirects the creator to the checkout and keeps the request's
-  outcome without its address (`keptOutcome`). `buy_section_pack` takes
-  an `http(s)` checkout address, as Settings > Section packs (`BuyForm`)
-  does, because the e2e stand-in's checkout is `http://localhost:3101`;
-  `buy_site` still takes https only, so it can't be confirmed in e2e.
+  outcome without its address (`keptOutcome`). It takes an https
+  checkout address only, so it can't be confirmed in e2e, where the
+  stand-in's checkout is `http://localhost:3101`.
 - **Every draft change is recorded**: a section tool that saves calls
   `noteChange` (`agent_changes`), which the Publish screen lists for the
   creator to approve. A new tool that changes a draft must call it too, or

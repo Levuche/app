@@ -41,7 +41,7 @@ import { retryBusy } from '@/lib/busy-retry';
 import { policyStore } from '@/lib/policy-store';
 import { savesUsedUp } from '@/lib/limiters';
 import { guardWith } from '@/lib/site-action';
-import { ownedPacks, ownsNoBadge } from '@/lib/owned-packs';
+import { ownsNoBadge } from '@/lib/owns-no-badge';
 import { type FileBucket, withPublicFonts } from '@/lib/files';
 import type { FontQueue } from '@/lib/font-uploads';
 import { usableFontQueue } from '@/lib/font-queue';
@@ -301,11 +301,6 @@ const loadSite = cache(async (workspaceId: string) => {
      */
     paidKnown: entitlementIsKnown(workspace.entitlement),
     /**
-     * The section packs the page owns (#196), read with strictAbsent from
-     * the same answer; `known: false` fails closed.
-     */
-    packs: ownedPacks(workspace.entitlement),
-    /**
      * Whether the page holds the no-badge add-on (#8), from the same
      * answer: null when Buildbase didn't say (fail closed).
      */
@@ -345,8 +340,8 @@ export const sitePolicies = cache(async (workspaceId: string, siteId: string) =>
 );
 
 /**
- * The add-ons Buildbase offers the workspace now (#19, #196): the page and
- * the section packs, priced in the workspace's currency. Null when
+ * The add-ons Buildbase offers the workspace now (#19), such as the page,
+ * priced in the workspace's currency. Null when
  * Buildbase couldn't say, so nothing is shown for sale.
  */
 export async function listAddOns(workspaceId: string) {

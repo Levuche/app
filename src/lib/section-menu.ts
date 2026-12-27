@@ -1,19 +1,11 @@
 /*
  * The "Add a section" panel's list: every section the panel offers
  * (EDITOR_BLOCKS), with its name, a line on what it's for, and its group in
- * creators' words, then the sections in ui's paid packs, listed locked with
- * their pack's name. Groups and packs come from ui's registry, as the Packs
- * board draws them (design, PacksFlow). Plain data and functions, so they're
- * tested without a browser.
+ * creators' words. Groups come from ui's registry. Every section listed is
+ * free: section packs aren't sold (src/lib/packs.ts). Plain data and
+ * functions, so they're tested without a browser.
  */
-import {
-  BLOCK_PACKS,
-  blockInfo,
-  blocksInPack,
-  isPaidPack,
-  type BlockGroup,
-  type BlockPack,
-} from '@levuche/ui';
+import { blockInfo, isPaidPack, type BlockGroup } from '@levuche/ui';
 import {
   blockPanel,
   EDITOR_BLOCKS,
@@ -25,7 +17,6 @@ import {
 } from './blocks.ts';
 import { searchWords } from './help.ts';
 import { CREATOR_SELLING_WORDS } from './selling-copy.ts';
-import { PACK_NAMES, type Pack } from './packs.ts';
 
 /** ui's groups in creators' words, in the panel's order. */
 export const SECTION_GROUPS: readonly { id: BlockGroup; label: string }[] = [
@@ -105,58 +96,27 @@ const HINTS: Record<(typeof EDITOR_BLOCKS)[number], string> = {
   'live-status': 'Whether you’re live on Twitch, with a link to watch',
 };
 
-/** ui's paid packs (#32). Core comes with every page. */
-export type PaidPack = Exclude<BlockPack, 'core'> & Pack;
-
-/** Each paid pack's name, as the Packs board writes it (src/lib/packs.ts). */
-export { PACK_NAMES };
-
-export const PAID_PACKS = BLOCK_PACKS.filter(
-  (pack): pack is PaidPack => pack !== 'core' && isPaidPack(pack)
-);
-
 /**
- * Sections in a paid pack that stay free for now: the players a pasted
- * link adds (#12), offered to every page before packs (levuche-selling
- * rule 15), and the pack sections the panel offers to every page until
- * the owner sets pack prices (14 Dec 2026): every one the app can read or
- * needs nothing read for. The packs deploy that closes the
- * pasted-link leak (#197) keeps the ones already on pages with
- * `pack_grants` and drops this list. Publish's checks
- * (src/lib/selling/gates.ts) and every list of a pack's sections
- * (`packSectionTypes`) leave them out.
+ * Whether ui has the section but Levuche doesn't offer it: Reviews
+ * (`review-summary`), which no free review service allows. ui keeps such a
+ * section in one of its paid packs; the ones in them that the panel or a
+ * pasted link adds are offered, free, like every other section. One of
+ * these on an old draft is held back at Publish
+ * (src/lib/selling/gates.ts, `not-offered`).
  */
-export const KEPT_FREE: ReadonlySet<string> = new Set([
-  ...LINK_BLOCKS,
-  ...EDITOR_BLOCKS,
-]);
-
-/**
- * The sections a paid pack sells, in ui's order: every section in it but
- * the ones KEPT_FREE. The one list the "Add a section" panel's locked
- * sections, its pack note and Settings > Section packs all count from
- * (#696), so they always name the same sections.
- */
-export function packSectionTypes(pack: PaidPack): string[] {
-  return blocksInPack(pack)
-    .map((info) => info.id)
-    .filter((type) => !KEPT_FREE.has(type));
+export function notOffered(type: string): boolean {
+  const pack = blockInfo(type)?.pack;
+  return (
+    pack !== undefined &&
+    isPaidPack(pack) &&
+    !isEditorBlock(type) &&
+    !(LINK_BLOCKS as readonly string[]).includes(type)
+  );
 }
 
-/**
- * The names of the sections in the paid packs that the panel doesn't offer
- * yet, in creators' words, as the Packs board names them.
- */
-const LOCKED_LABELS: Record<string, string> = {
+/** Names in creators' words for the sections that aren't offered. */
+const NOT_OFFERED_NAMES: Record<string, string> = {
   'review-summary': 'Reviews',
-};
-
-/**
- * Lines for locked sections whose summary in ui's registry isn't in
- * creators' words; the rest use the summary as it is.
- */
-const LOCKED_HINTS: Record<string, string> = {
-  'review-summary': 'A star rating and recent reviews from a review service',
 };
 
 export interface SectionChoice {
@@ -167,28 +127,20 @@ export interface SectionChoice {
   /** What it's for, in one line. */
   hint: string;
   group: BlockGroup;
-  /**
-   * The paid pack it's in, when it's locked: listed so creators see what
-   * packs hold and what each costs, but not added yet (#197).
-   */
-  pack?: PaidPack;
 }
 
 /**
- * A section the panel adds, as opposed to a locked one. A selling section
- * is listed only on a page whose selling is visible, so listed means it can
- * be added (#188).
+ * A section the panel adds: every one it lists. A selling section is listed
+ * only on a page whose selling is visible (#188).
  */
 export const canAdd = (
   choice: SectionChoice
 ): choice is SectionChoice & {
   type: EditorBlockType | SellingBlockType;
-  pack: undefined;
-} =>
-  !choice.pack && (isEditorBlock(choice.type) || isSellingBlock(choice.type));
+} => isEditorBlock(choice.type) || isSellingBlock(choice.type);
 
 /**
- * The selling sections (#186): free (ui's core pack), listed only for a
+ * The selling sections (#186), listed only for a
  * page whose selling is visible. Added as "Not on sale yet" (#188): the
  * creator picks the product in its settings, and Put on sale (#189) and
  * Publish put it on sale.
@@ -226,71 +178,30 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
   },
 ];
 
-/**
- * The sections in the paid packs that the panel lists locked: every one
- * the pack sells (`packSectionTypes`) that isn't offered already. A pasted
- * link still adds the Media pack's players, free, as before.
- */
-const LOCKED_CHOICES: readonly SectionChoice[] = PAID_PACKS.flatMap((pack) =>
-  packSectionTypes(pack)
-    .filter((type) => !isEditorBlock(type))
-    .flatMap((type) => {
-      const info = blockInfo(type);
-      return info
-        ? [
-            {
-              type,
-              label: LOCKED_LABELS[type] ?? type,
-              hint: LOCKED_HINTS[type] ?? info.summary,
-              group: info.group,
-              pack,
-            },
-          ]
-        : [];
-    })
-);
-
-/**
- * Every section the panel can list, in its order: by group, the ones it
- * adds first, then the locked ones. What it lists for a page is
- * `sectionChoices`: a locked one only while its pack is on show.
- */
+/** Every section the panel can list, in its order: by group. */
 export const SECTION_CHOICES: readonly SectionChoice[] = SECTION_GROUPS.flatMap(
-  (group) => [
-    ...EDITOR_BLOCKS.filter((type) => blockInfo(type)?.group === group.id).map(
+  (group) =>
+    EDITOR_BLOCKS.filter((type) => blockInfo(type)?.group === group.id).map(
       (type) => ({
         type,
         label: blockPanel(type)?.label ?? type,
         hint: HINTS[type],
         group: group.id,
       })
-    ),
-    ...LOCKED_CHOICES.filter((choice) => choice.group === group.id),
-  ]
+    )
 );
 
 /**
  * A section's name in creators' words, whatever kind it is: one the panel
- * offers, a selling section, or a locked one from a pack. For the Publish
+ * offers, a selling section, or one that isn't offered. For the Publish
  * checks' lines (src/lib/selling/gates.ts).
  */
 export function sectionName(type: string): string {
   return (
     blockPanel(type)?.label ??
     SELLING_CHOICES.find((choice) => choice.type === type)?.label ??
-    LOCKED_LABELS[type] ??
+    NOT_OFFERED_NAMES[type] ??
     type
-  );
-}
-
-/**
- * The names of the sections a paid pack sells (`packSectionTypes`), for
- * the locked section's note and Settings > Section packs: the players kept
- * free aren't named, so both count the same sections the panel locks.
- */
-export function packSections(pack: PaidPack): string[] {
-  return packSectionTypes(pack).map(
-    (type) => blockPanel(type)?.label ?? LOCKED_LABELS[type] ?? type
   );
 }
 
@@ -298,7 +209,7 @@ export function packSections(pack: PaidPack): string[] {
 export const sectionCount = (n: number) =>
   n === 1 ? '1 section' : `${n} sections`;
 
-/** The groups that hold at least one section, locked or not, in order. */
+/** The groups that hold at least one section, in order. */
 export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
   SECTION_CHOICES.some((choice) => choice.group === group.id)
 );
@@ -306,30 +217,20 @@ export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
 export interface MenuOptions {
   /** Whether the page shows selling sections (sellingVisible). */
   selling?: boolean;
-  /**
-   * The paid packs whose sections are listed, locked: the ones the page
-   * owns or can buy now (packsOnShow). None without it, so a section nobody
-   * can have yet is never listed (#660).
-   */
-  packs?: readonly Pack[];
   /** Sections left out: this Levuche has no key for them yet (withoutKey). */
   without?: readonly string[];
 }
 
 /**
- * Every section in the panel for a page: SECTION_CHOICES without the locked
- * ones of a pack that isn't on show (`packs`), and with the selling sections
- * at the start of their group when the page's selling is visible.
+ * Every section in the panel for a page: SECTION_CHOICES, with the selling
+ * sections at the start of their group when the page's selling is visible.
  */
 export function sectionChoices({
   selling = false,
-  packs = [],
   without = [],
 }: MenuOptions = {}): readonly SectionChoice[] {
   const listed = SECTION_CHOICES.filter(
-    (choice) =>
-      (!choice.pack || packs.includes(choice.pack)) &&
-      !without.includes(choice.type)
+    (choice) => !without.includes(choice.type)
   );
   if (!selling) return listed;
   return SECTION_GROUPS.flatMap((group) => [
@@ -367,7 +268,7 @@ export function findSections(
     .map((choice, order) => {
       const name = join(choice.label);
       const all = join(
-        `${choice.label} ${choice.hint} ${SECTION_GROUPS.find((g) => g.id === choice.group)?.label} ${choice.pack ? PACK_NAMES[choice.pack] : ''}`
+        `${choice.label} ${choice.hint} ${SECTION_GROUPS.find((g) => g.id === choice.group)?.label}`
       );
       let score = 0;
       for (const word of words) {

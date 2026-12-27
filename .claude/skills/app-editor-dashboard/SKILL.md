@@ -1092,8 +1092,7 @@ condition inside it.
   form (`addShortLink`); a note when the page isn't live),
   **policies** (`PolicyCards`, `policies/policy-cards.tsx`; viewers
   see the cards with no forms), **payment** (`BILLING_VIEW` only, "Bought" / "Not bought
-  yet", Buildbase's subscription tab), **packs** ("Section packs",
-  `section-packs.tsx`, #196: owned and available packs; see Buying below),
+  yet", Buildbase's subscription tab),
   **selling** ("Selling", `selling/settings-row.tsx`, #187: only where
   `sellingVisible`; `seeSales` reads it, anyone else is told to ask an
   admin; until the page can sell, "Set up selling…" and a Start selling
@@ -1721,7 +1720,7 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     shape; `ink` for what the section is about, `soft` for the rest) on a
     32 by 24 board, drawn in `currentColor` so they follow light and dark.
     **A new section needs its drawing there**: `section-drawings.test.ts`
-    fails when a listed section (paid packs and selling included) has
+    fails when a listed section (selling included) has
     none, when two are alike or when a mark leaves the board, so a ui bump
     that adds a section fails until it's drawn. Look at a new one before
     committing: render the marks to a PNG with `sharp` (it's in
@@ -1733,36 +1732,15 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     (`[data-add-after]` "It goes below Profile.") and selects that section,
     so a pick or a pasted link lands below it. The picker remounts on each
     opening (`key`), so the search starts empty.
-  - **Locked sections**: a pack nobody can have yet is said nowhere
-    (#660, #667; owner, 24 Dec 2026, in place of "Show them locked" of
-    1 Dec and "show what isn't there yet as upcoming" of 4 Dec).
-    `packsOnShow` (src/lib/packs.ts) keeps the packs the page owns or can
-    buy now, and `sectionChoices({ packs })` lists locked sections of those
-    alone, none by default; `packsRowShown` drops Settings > Section packs
-    from the list and the sub-menu. Setting a pack's price in Buildbase
-    brings all of it back, so build its sections first (#197, #253), and
-    write its help guide then. For a pack on show, as PacksFlow draws it:
-    every section in it that isn't offered is listed after the free ones in
-    its group, with a lock and its pack's name (`[data-section-locked=
-<pack>]`). Picking one adds nothing: the list gives way to a note
-    (`[data-section-note=<type>]`, focus on its name) saying which pack
-    holds it, the pack's sections, and where to buy it;
-    "Back to sections" returns focus to its row with the search kept.
-    The lock (`[data-pack-lock]`, PackLockFlow, #196) reads "[Pack] pack ·
-    [price] for this page" (`packLockLine`), the price from the pack's
-    Buildbase offer (`packsShown`); "[Pack] pack · on this page" once
-    owned. The note sends the creator to Settings > Section packs
-    ("See section packs") to buy. Adding locked sections to the draft and
-    Publish's `pack-missing` line come with #197; until then nothing locked
-    can reach a page. The Media pack's players stay unlocked, added from a
-    pasted link as before. Every pack section that needs no key from
-    another service and draws without a script is offered free in
-    `EDITOR_BLOCKS` until the owner sets pack prices (owner, 14 Dec 2026:
-    "Keep it free now"); `KEPT_FREE` (src/lib/section-menu.ts) is
-    `LINK_BLOCKS` plus `EDITOR_BLOCKS`, so packs and Publish leave them
-    out, and #197's `pack_grants` keeps them on pages when packs come.
-    Left locked: Reviews, Live status and Contributions, which need a key
-    (#253); the Media pack has nothing locked, so Settings leaves it out.
+  - **No section packs** (owner, 27 Dec 2026: "Remove them", in place of
+    #196, #660 and #667): every section in ui's paid packs that Levuche
+    offers is in `EDITOR_BLOCKS` or `LINK_BLOCKS`, free, and the screens for
+    buying a pack are gone. Don't bring back locks, prices or "coming soon"
+    rows. `notOffered(type)` (src/lib/section-menu.ts) is a ui section
+    in a paid pack that's in neither list, today only Reviews (no free
+    review service allows it): never listed, and Publish holds back an old
+    draft that has one (`not-offered`). `src/lib/packs.ts` keeps the packs'
+    names only because Buildbase may still send an event about one.
     Top picks, Events and Locked
     link joined on 23 Dec 2026: Top picks is in ui's `selling` group but
     sells nothing, so `sellingSections` skips a section in that group that
@@ -2101,16 +2079,7 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   more. It only filters the preview, kept in editor state, never saved;
   arranging shows every section whatever is picked.
   Left out for now: players and embeds (dead on live pages), forms,
-  `client` blocks, feeds and products; paid-pack sections are listed
-  locked (`LOCKED_LABELS` names each, `LOCKED_HINTS` rewords a registry
-  `summary` that isn't in creators' words, `packSections` names a pack's
-  sections; a new ui pack section needs a `LOCKED_LABELS` name or the test
-  fails). Every list or count of a pack's sections, the panel's locked
-  ones, the locked section's note ("Growth pack: 12 sections") and
-  Settings > Section packs, comes from `packSectionTypes(pack)`, which
-  leaves out `KEPT_FREE` (the pasted-link players, free for now). Never
-  count a pack from `blocksInPack` directly: the panel and Settings then
-  list different sections (#696). `LINK_BLOCKS` (players, calendar, tickets, booking page)
+  `client` blocks, feeds and products. `LINK_BLOCKS` (players, calendar, tickets, booking page)
   are added only from a pasted link; `OFFERED_BLOCKS` is both, and is what
   `isEditorBlock`, `blockPanel`, the save actions and `pageBlocks` accept.
   A new offered block needs a `LABELS` name, a `HINTS` line and a
@@ -2948,9 +2917,8 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   published file, link, message or other benefit; its fix goes to
   `?open=selling`.
 - Free sections go ahead (rule 14): `needsSellingCheck(draft)` is false for
-  a page with no `sell` ref, no `selling`-group section and no paid-pack
-  section (the pasted-link players in `KEPT_FREE`, in `section-menu.ts`,
-  count as free). Then
+  a page with no `sell` ref, no `selling`-group section and no section
+  Levuche doesn't offer (`notOffered`, in `section-menu.ts`). Then
   nothing is loaded, no hidden `sellingSeen`, no lines, no summary, and the
   button keeps its word. The e2e test `selling-gates.spec.ts` guards it,
   with the stand-in's `/e2e/reads` showing no seller or item read.
@@ -3173,7 +3141,7 @@ the SDK now sends its own `checkout_started`: it's the second step of the
 staff funnel (`docs/FUNNEL.md`). Ids and amounts only, never a name, email
 or page address.
 
-## Buying: the page and section packs (`buy-actions.ts`, #196)
+## Buying: the page and its add-ons (`buy-actions.ts`)
 
 - Every buy form is `BuyForm` (`buy-form.tsx`, `feature` and `workspaceId`
   props, a hidden `workspaceId` field and a submit inside). It starts the
@@ -3190,19 +3158,17 @@ or page address.
   fallback when sign-in isn't configured (no SDK provider).
   `CheckoutReturn` (`src/components/checkout-return.tsx`) calls
   `useCheckoutCompleted` on the return pages (Publish, Settings, Domain)
-  for `done=paid|pack-paid|badge-paid`; the SDK sends the browser Purchase
+  for `done=paid|badge-paid`; the SDK sends the browser Purchase
   once Buildbase confirms it, once per checkout.
 - The checks are `checkBuy` in `buy-actions.ts`, shared by `buyAddOn` and
   `prepareBuy`. The slug comes from the browser,
-  so only `site` and the four `pack-<name>` features are taken
-  (`isAddOnFeature`). The offer is found by the feature it grants
+  so only the features the app sells are taken (`isSoldFeature`: `site`,
+  `pages`, `domain`, `no-badge`). The offer is found by the feature it grants
   (`addOnOffer`, `addOnFor`), never by slug, name or price; prices live in
   Buildbase (Billing > Add-ons).
 - `siteAction('buy', …)` (#438): `workspace:billing:manage` (owner and
   admins), checked on every call; screens show Buy by `getSite().allows('buy')`.
-  Anyone else lands on `done=not-allowed` (Publish) or `done=pack-not-allowed`
-  (Settings), and no checkout opens. e2e proves it by sending an admin's
-  form with an editor's cookie.
+  Anyone else lands on `done=not-allowed` (Publish) and no checkout opens.
 - The page itself is never offered twice (owner, 5 Dec 2026).
   `buyStep` (`src/lib/billing.ts`) decides the buy box: `buy`;
   `confirming` when back with `?done=paid` before the entitlement shows
@@ -3212,25 +3178,12 @@ or page address.
   nothing is sold. `checkBuy` refuses a bought page with
   `done=already-paid` and an unknown one with `done=unknown`, both saying
   nothing was charged. e2e covers both boxes in `publish.spec.ts`.
-- Owned packs come from `getSite().packs` (`ownedPacks` in
-  `src/lib/owned-packs.ts`, server only): the workspace's entitlement read
-  with `featureState(…, { strictAbsent: true })`. Buildbase fails open,
-  so only `granted` owns a pack. With no composed answer (no `standing`
-  and no plan) it's `known: false`: Settings says "Can't check right now",
-  locks show no price, nothing is sold (`done=pack-unknown`).
-- A pack's checkout comes back to `packsPath` (Settings, `?open=packs`,
-  `done=pack-paid|pack-not-paid|pack-owned|pack-not-for-sale|pack-not-bought`
-  and `pack=<name>`); `packOutcome` words it, and says "Thanks, the
-  [Pack] pack is yours for this page." only when the entitlement shows it.
-- Settings > Section packs (`section-packs.tsx`, row `packs`; not there
-  until a pack can be bought, `packsRowShown`) lists each
-  pack, owned or with its price and "Buy the [Pack] pack for [price]"
-  (admins) or "Ask an admin of this page to buy it." Its Buy is a plain
-  submit inside `BuyForm`, not `BuyButton`: `checkout_opened` counts pages only, for the
-  staff funnel.
-- `src/lib/packs.ts` has no Buildbase client and no @levuche/ui, so the
-  editor's client code imports it; keep `featureState` out of it (it
-  would bundle the SDK into the editor).
+- `getSite().noBadge` (`ownsNoBadge` in `src/lib/owns-no-badge.ts`, server
+  only) reads the workspace's entitlement with
+  `featureState(…, { strictAbsent: true })`: Buildbase fails open, so only
+  `granted` counts. With no composed answer (no `standing` and no plan) it's
+  null, and nothing is sold. Keep `featureState` out of client code: it would
+  bundle the SDK into the editor.
 
 ## Help (`/help`, `/help/[guide]`)
 
@@ -3390,8 +3343,7 @@ counts and size buckets only, never page text, links, names or emails.
   function parameters: prices from the product, fees from `feeSplit`. No
   money number in the file; the test fails on one (`$1`, `5%`).
 - Exports: `CREATOR_SELLING_WORDS`, `BUYER_SELLING_WORDS` (banned words and
-  "pack" checked), `SECTION_PACK_WORDS` (Levuche's own packs, the one place
-  "pack" is right), `STAFF_SELLING_WORDS` (/staff, may say Buildbase),
+  "pack" checked), `STAFF_SELLING_WORDS` (/staff, may say Buildbase),
   `STRIPE_AGREEMENT_SENTENCE` (the one exemption). Codes: `SELL_STATES`
   (the section's four states, typed as ui's `SellState` since ui 0.12.0),
   `BUY_STATES` (/buy), `SELLING_GATES` (a new gate needs its Needs a fix
@@ -3564,9 +3516,9 @@ saying "Copied." so a second press is heard (app#79).
   samples in `no-script-sections.test.ts`, `section-links.test.ts`,
   `retired-sections.test.ts`, `editor-players.test.ts` and
   `e2e/section-settings.ts`. Left out of `LINK_BLOCKS`, a Media pack section
-  shows in Add a section as a locked row with its type as its name, and
-  `section-menu.test.ts` fails: a ui bump that adds a pack section can't
-  merge without deciding to offer it or name it in `LOCKED_LABELS`.
+  counts as not offered and `section-menu.test.ts` fails: a ui bump that
+  adds a pack section can't merge without deciding to offer it or name it
+  there.
 - **One set of screen widths** (#1189): `GRID_BREAKPOINTS` is 48 and
   64 rem, so the grid's tablet starts at 768 px and its desktop at 1024 px
   (they were 672 and 896), and item counts switch at the same widths.

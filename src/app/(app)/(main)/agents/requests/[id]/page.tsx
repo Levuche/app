@@ -20,7 +20,6 @@ import type { Actor } from '@/lib/ops/access';
 import { policyDay } from '@/lib/policies';
 import { agentChangeLines } from '@/lib/publish';
 import { database, fileBucket } from '@/lib/sites';
-import { isPack, PACK_NAMES } from '@/lib/packs';
 import { seatOn } from '@/lib/waiting-requests';
 import { confirmAgentRequest, declineAgentRequest } from './actions';
 
@@ -69,10 +68,8 @@ function outcomeWords(request: AgentRequest) {
   if (request.tool === 'create_site' && at) return `Your new page is at ${at}.`;
   if (request.tool === 'change_address' && at)
     return `Your page is now at ${at}.`;
-  if (outcome.checkout_started === true)
-    return isPack(outcome.pack)
-      ? `The checkout opened. Once you pay, the ${PACK_NAMES[outcome.pack]} is yours for this page.`
-      : 'The checkout opened. Once you pay, the page can go live.';
+  if (request.tool === 'buy_site' && outcome.checkout_started === true)
+    return 'The checkout opened. Once you pay, the page can go live.';
   if (typeof outcome.invited === 'string')
     return `We emailed ${outcome.invited} an invitation.`;
   if (typeof outcome.removed === 'string')
@@ -289,8 +286,7 @@ export default async function AgentRequestPage({
                 className={buttonClasses('primary')}
                 busy="Confirming…"
               >
-                {request.tool === 'buy_site' ||
-                request.tool === 'buy_section_pack'
+                {request.tool === 'buy_site'
                   ? 'Confirm and go to checkout'
                   : 'Confirm'}
               </PressOnce>

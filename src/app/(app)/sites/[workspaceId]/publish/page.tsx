@@ -122,7 +122,6 @@ export default async function PublishPage({ params, searchParams }: Props) {
     paid,
     pagesOwned,
     paidKnown,
-    packs,
     memberNames,
     ownerName,
     who,
@@ -266,7 +265,6 @@ export default async function PublishPage({ params, searchParams }: Props) {
           sources: sellingSources({
             serverUrl: buildbase.serverUrl,
             sessionId: await currentSessionId(),
-            packs,
           }),
           prices: { page: paid ? null : cost },
         })

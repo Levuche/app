@@ -4,12 +4,11 @@ import '../test/load-ui.ts';
 
 const { DRAWING_HEIGHT, DRAWING_WIDTH, SECTION_DRAWINGS, sectionDrawing } =
   await import('./section-drawings.ts');
-const { findSections, PAID_PACKS } = await import('./section-menu.ts');
+const { findSections } = await import('./section-menu.ts');
 
-/** Every section "Add a section" can list, the selling and pack ones too. */
+/** Every section "Add a section" can list, the selling ones too. */
 const listed = findSections('', undefined, {
   selling: true,
-  packs: PAID_PACKS,
 }).map((choice) => choice.type as string);
 
 test('every section in Add a section has its own drawing', () => {

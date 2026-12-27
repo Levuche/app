@@ -9,7 +9,6 @@ const {
   BUYER_SELLING_WORDS,
   CREATOR_SELLING_WORDS,
   FAN_AFFILIATE_WORDS,
-  SECTION_PACK_WORDS,
   SELL_STATES,
   SELLING_GATES,
   STRIPE_AGREEMENT_SENTENCE,
@@ -65,13 +64,11 @@ const CREATOR_AND_BUYER = [
   ...strings(BUYER_SELLING_WORDS, 'buyer'),
   ...strings(FAN_AFFILIATE_WORDS, 'fan'),
 ];
-const PACK_WORDS = strings(SECTION_PACK_WORDS, 'pack');
 
 test('the words are all there', () => {
   // Enough strings that a broken walk can't pass by finding none.
   assert.ok(CREATOR_AND_BUYER.length > 100);
-  assert.ok(PACK_WORDS.length > 5);
-  for (const [at, text] of [...CREATOR_AND_BUYER, ...PACK_WORDS])
+  for (const [at, text] of CREATOR_AND_BUYER)
     assert.notEqual(text.trim(), '', `${at} is empty`);
 });
 
@@ -82,12 +79,6 @@ test('creator and buyer selling words hold no banned word, "pack" included', () 
       [],
       `${at}: “${text}” has a banned word`
     );
-});
-
-test('section pack words may say "pack", and nothing else banned', () => {
-  assert.ok(PACK_WORDS.some(([, text]) => PACK[1].test(text)));
-  for (const [at, text] of PACK_WORDS)
-    assert.deepEqual(banned(text, BANNED), [], `${at}: “${text}”`);
 });
 
 test('Stripe’s agreement sentence is the one exemption', () => {
@@ -110,7 +101,7 @@ test('Stripe’s agreement sentence is the one exemption', () => {
 
 test('no price, fee or percent is written in the words', () => {
   const money = /[$€£]\s*\d|\d\s*%|\d+\s*(cents?|dollars?)\b/i;
-  for (const [at, text] of [...CREATOR_AND_BUYER, ...PACK_WORDS])
+  for (const [at, text] of CREATOR_AND_BUYER)
     assert.doesNotMatch(text, money, `${at}: “${text}”`);
   // Placeholders go through: the fee comes from the page's fee rule.
   assert.equal(
@@ -165,18 +156,12 @@ test('a section whose product is not on sale is told so without "any more" (#103
 test('every selling gate has a Needs a fix line and a fix button', () => {
   const { needsAFix } = CREATOR_SELLING_WORDS.publish;
   for (const gate of SELLING_GATES) {
-    const words =
-      gate === 'pack-missing'
-        ? SECTION_PACK_WORDS.needsAFix['pack-missing']
-        : needsAFix[gate];
+    const words = needsAFix[gate];
     assert.ok(words, `${gate} has no words`);
     assert.ok(words.line('[Section]', '[B]').trim(), gate);
     assert.ok(words.fix?.('[A]', '[B]').trim(), `${gate} has no fix button`);
   }
-  assert.deepEqual(
-    Object.keys(needsAFix).sort(),
-    SELLING_GATES.filter((gate) => gate !== 'pack-missing').sort()
-  );
+  assert.deepEqual(Object.keys(needsAFix).sort(), [...SELLING_GATES].sort());
   // A section's line names the section.
   assert.equal(
     needsAFix['price-changed'].line('Featured product', '$[NEW PRICE]'),

@@ -14,8 +14,6 @@
  * Exports, and what the banned-words test checks:
  * - CREATOR_SELLING_WORDS and BUYER_SELLING_WORDS: every check, "pack"
  *   included (a creator sells a product, never a pack).
- * - SECTION_PACK_WORDS: Levuche's own section packs, the one place "pack"
- *   is right; every other check still applies.
  * - STAFF_SELLING_WORDS: the /staff screen, for Levuche's own team, which
  *   may name the provider; not shown to creators or buyers.
  * - STRIPE_AGREEMENT_SENTENCE: Stripe's own sentence, quoted as Stripe
@@ -147,7 +145,7 @@ export const SELLING_GATES = [
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
-  'pack-missing',
+  'not-offered',
 ] as const;
 
 export type SellingGateCode = (typeof SELLING_GATES)[number];
@@ -223,12 +221,9 @@ const SALE_SPLIT = {
 
 /**
  * The Needs a fix line and fix button for each selling gate on Publish
- * (SellingPublishFlow). pack-missing is about Levuche's own section packs:
- * its words are in SECTION_PACK_WORDS.needsAFix.
+ * (SellingPublishFlow).
  */
-const NEEDS_A_FIX: Readonly<
-  Record<Exclude<SellingGateCode, 'pack-missing'>, FixLine>
-> = {
+const NEEDS_A_FIX: Readonly<Record<SellingGateCode, FixLine>> = {
   'page-not-paid': {
     line: () => 'Buy your page to publish it.',
     fix: (price) => `Buy for ${price}`,
@@ -333,6 +328,12 @@ const NEEDS_A_FIX: Readonly<
     line: (section) =>
       `${section}: it can’t sell that product. Pick one of this page’s products that fits it.`,
     fix: () => 'Pick a product',
+  },
+  // A section ui has that Levuche doesn't offer, on an old draft.
+  'not-offered': {
+    line: (section) =>
+      `${section}: this section isn’t offered. Remove it to publish your page.`,
+    fix: () => 'Open the section',
   },
 };
 
@@ -2544,36 +2545,6 @@ export const BUYER_SELLING_WORDS = {
         'There’s nothing to pay on this order right now. Nothing was charged.',
     },
   },
-} as const;
-
-/**
- * Levuche's own section packs (PackLockFlow): the one set of creator words
- * where "pack" is right. Every other banned word is still checked.
- */
-export const SECTION_PACK_WORDS = {
-  lock: (pack: string, price: Money) => `${pack} pack · ${price} for this page`,
-  /** Under a pack section in Add a section until adding them lands (#197). */
-  addComesNext:
-    'Adding pack sections to a page is coming soon, so this section can’t go on a page yet.',
-  inDraft: {
-    title: (pack: string) => `Goes live once the ${pack} pack is bought`,
-    body: 'You can edit and preview it now; buy the pack before you publish.',
-    button: 'See the pack',
-  },
-  needsAFix: {
-    'pack-missing': {
-      line: (section: string, pack: string) =>
-        `${section}: it’s in the ${pack} pack, which this page hasn’t bought.`,
-      fix: (pack: string, price: Money) => `Buy the ${pack} pack for ${price}`,
-      /** When the pack's price can't be shown. */
-      fixNoPrice: (pack: string) => `Buy the ${pack} pack`,
-      remove: 'Remove the section',
-    },
-  },
-  checkoutNote: 'You pay on a secure checkout page, then come back here.',
-  bought: (pack: string) => `Thanks, the ${pack} pack is yours for this page.`,
-  keptPlayer: 'This player came with your page before packs. It stays.',
-  showAsPlayer: (pack: string) => `Show it as a player with the ${pack} pack`,
 } as const;
 
 /**

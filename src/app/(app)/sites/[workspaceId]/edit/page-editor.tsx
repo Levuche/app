@@ -115,7 +115,6 @@ import {
 import { panelOfPath, type Panel } from '@/lib/setting-panels';
 import { galleryUrl } from '@/lib/site';
 import { sectionHelpHref } from '@/lib/section-help';
-import type { PackShown } from '@/lib/packs';
 import {
   addBlock,
   type EditResult,
@@ -354,7 +353,6 @@ export function PageEditor({
   publishing,
   selling = false,
   canSell = false,
-  packs,
   withoutSections,
   addedByAgents = [],
   agentAsks = [],
@@ -418,11 +416,6 @@ export function PageEditor({
    * #186): on unless staff turned selling off for the page.
    */
   selling?: boolean;
-  /**
-   * Each paid pack: owned or not and its price, for the locks in Add a
-   * section (#196).
-   */
-  packs?: readonly PackShown[];
   /** Sections Levuche has no key for yet (section-keys.ts). */
   withoutSections?: readonly string[];
   /**
@@ -2710,9 +2703,7 @@ export function PageEditor({
               <SectionPicker
                 key={addOpened}
                 selling={selling}
-                packs={packs}
                 without={withoutSections}
-                packsHref={`/sites/${workspaceId}/settings?open=packs#packs`}
                 onPick={addPicked}
               />
             ) : null}

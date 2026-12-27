@@ -10,19 +10,15 @@ const { EDITOR_BLOCKS, blockPanel, newBlockProps } =
 const {
   SECTION_CHOICES,
   SHOWN_GROUPS,
-  PACK_NAMES,
-  PAID_PACKS,
   SELLING_CHOICES,
   canAdd,
   findSections,
-  KEPT_FREE,
-  packSections,
-  packSectionTypes,
+  notOffered,
   sectionChoices,
   sectionName,
   shownGroups,
 } = await import('./section-menu.ts');
-const { isEditorBlock, READ_BLOCKS } = await import('./blocks.ts');
+const { LINK_BLOCKS, READ_BLOCKS } = await import('./blocks.ts');
 const { isPostingBlock } = await import('./forms.ts');
 
 test('the panel offers every section once, named, explained and grouped', () => {
@@ -105,76 +101,25 @@ test('every section in the panel can be filled in there and needs nothing fetche
   }
 });
 
-test('a pack counts the same sections in the panel, its note and Settings (#696)', () => {
-  for (const pack of PAID_PACKS) {
-    const sold = packSectionTypes(pack);
-    // Every section in the pack, but the players kept free.
-    assert.deepEqual(
-      sold,
-      ui
-        .blocksInPack(pack)
-        .map((info) => info.id)
-        .filter((type) => !KEPT_FREE.has(type)),
-      pack
-    );
-    assert.ok(!sold.some((type) => KEPT_FREE.has(type)), pack);
-    // The panel locks exactly these, and the note and Settings name them.
-    assert.deepEqual(
-      SECTION_CHOICES.filter((c) => c.pack === pack)
-        .map((c) => c.type)
-        .sort(),
-      [...sold].sort(),
-      pack
-    );
-    assert.equal(packSections(pack).length, sold.length, pack);
+test('every section listed can be added, and Reviews isn’t offered', () => {
+  for (const choice of sectionChoices({ selling: true })) {
+    assert.ok(canAdd(choice), choice.type);
+    assert.equal(notOffered(choice.type), false, choice.type);
   }
-  // The Media pack's players come from a pasted link, free: not counted.
-  const media = packSections('media');
-  for (const name of [
-    'Spotify',
-    'SoundCloud',
-    'Apple Music',
-    'Deezer',
-    'Amazon Music',
-  ])
-    assert.ok(!media.some((one) => one.includes(name)), name);
-  assert.ok(
-    ui.blocksInPack('media').some((info) => KEPT_FREE.has(info.id)),
-    'the Media pack holds players kept free'
+  // ui keeps Reviews in a paid pack, and no free review service allows it.
+  // A ui bump that adds a pack section fails here until it's decided:
+  // offer it (EDITOR_BLOCKS or LINK_BLOCKS), or name it here.
+  assert.deepEqual(
+    (['growth', 'media', 'feeds', 'developer'] as const)
+      .flatMap((pack) => ui.blocksInPack(pack).map((info) => info.id))
+      .filter(notOffered),
+    ['review-summary']
   );
-});
-
-test('every section in a paid pack is listed locked, unless a link adds it', () => {
-  assert.deepEqual(PAID_PACKS, ['growth', 'media', 'feeds', 'developer']);
-  for (const pack of PAID_PACKS) {
-    assert.ok(PACK_NAMES[pack], pack);
-    const inPack = ui.blocksInPack(pack).map((info) => info.id);
-    assert.deepEqual(
-      SECTION_CHOICES.filter((c) => c.pack === pack)
-        .map((c) => c.type)
-        .sort(),
-      inPack.filter((type) => !isEditorBlock(type)).sort(),
-      pack
-    );
-    // The note and Settings name the sections the panel locks, one each.
-    assert.equal(packSections(pack).length, packSectionTypes(pack).length);
-    assert.ok(!packSections(pack).some((name) => inPack.includes(name)), pack);
-  }
-  // Core sections and the pack sections kept free have no lock, and a
-  // locked one is never added.
-  for (const choice of SECTION_CHOICES)
-    assert.equal(
-      Boolean(choice.pack),
-      ui.blockInfo(choice.type)?.pack !== 'core' && !KEPT_FREE.has(choice.type),
-      choice.type
-    );
-  assert.ok(!SECTION_CHOICES.some((c) => c.pack && canAdd(c)));
-  // Locked sections sit after the free ones in their group.
-  const feeds = findSections('', 'feeds', { packs: PAID_PACKS });
-  const firstLocked = feeds.findIndex((c) => c.pack);
-  assert.ok(firstLocked > 1);
-  assert.ok(feeds.slice(firstLocked).every((c) => c.pack));
-  assert.ok(feeds.slice(0, firstLocked).every(canAdd));
+  assert.equal(sectionName('review-summary'), 'Reviews');
+  assert.ok(!findSections('reviews').some((c) => c.type === 'review-summary'));
+  // The players a pasted link adds are offered, though not in the list.
+  for (const type of LINK_BLOCKS) assert.equal(notOffered(type), false, type);
+  assert.equal(notOffered('no-such-section'), false);
 });
 
 test('a new section from the panel starts empty', () => {
@@ -186,7 +131,7 @@ test('a new section from the panel starts empty', () => {
 
 test('search finds sections by name, what they are for and group', () => {
   const types = (query: string, group?: Parameters<typeof findSections>[1]) =>
-    findSections(query, group, { packs: PAID_PACKS }).map((c) => c.type);
+    findSections(query, group).map((c) => c.type);
   assert.equal(types('').length, SECTION_CHOICES.length);
   // Names come first.
   assert.equal(types('picture')[0], 'site-image');
@@ -215,30 +160,9 @@ test('search finds sections by name, what they are for and group', () => {
     ]
   );
   assert.deepEqual(types('fans', 'links'), []);
-  // A pack's name finds its sections.
-  assert.ok(types('growth pack').includes('review-summary'));
-  // Free ones are found by their own names, not the pack's.
-  assert.ok(!types('developer pack').includes('github-profile'));
-  assert.ok(!types('developer pack').includes('repo-card'));
-  assert.ok(!types('developer pack').includes('contribution-graph'));
-  assert.ok(!types('growth pack').includes('locked-link'));
+  // Packs aren't sold, so a pack's name finds nothing.
+  assert.deepEqual(types('growth pack'), []);
   assert.deepEqual(types('swipe'), ['image-carousel']);
-});
-
-test('a locked section is listed only while its pack is on show (#660)', () => {
-  // No pack to have: nothing locked, by list, group or search.
-  assert.ok(sectionChoices().every(canAdd));
-  assert.deepEqual(
-    sectionChoices(),
-    SECTION_CHOICES.filter((c) => !c.pack)
-  );
-  assert.ok(findSections('developer pack').every(canAdd));
-  assert.ok(!findSections('reviews').some((c) => c.type === 'review-summary'));
-  // One pack the page can buy: its sections alone, after the free ones.
-  const locked = sectionChoices({ packs: ['growth'] }).filter((c) => c.pack);
-  assert.ok(locked.length);
-  assert.ok(locked.every((c) => c.pack === 'growth'));
-  assert.deepEqual(sectionChoices({ packs: PAID_PACKS }), SECTION_CHOICES);
 });
 
 test('selling sections show only for a page in the selling pilot, where they can be added (#188)', () => {

@@ -11,7 +11,6 @@ import {
   BulletListIcon,
   CardIcon,
   GearIcon,
-  GridIcon,
   LinkIcon,
   PictureIcon,
   PinIcon,
@@ -42,7 +41,6 @@ import { hasSold } from '@/lib/selling/sold';
 import { sellingVisible } from '@/lib/selling/switches';
 import { LEGAL_HINTS, LEGAL_KINDS, LEGAL_LABELS, readLegal } from '@/lib/legal';
 import { badgeOutcome, badgeShown } from '@/lib/badge';
-import { packOutcome, PACKS, packsRowShown, packsShown } from '@/lib/packs';
 import { MAX_POLICIES, policyState } from '@/lib/policies';
 import { designColors, designScheme, readDesign } from '@/lib/design';
 import {
@@ -87,7 +85,6 @@ import {
   TagLinksSetting,
 } from '../sharing-settings';
 import { SearchConsoleSetting } from '../search-console-setting';
-import { packsValue, SectionPacks } from '../section-packs';
 import { ShortLinks } from '../short-links';
 import { BioLinks } from '../bio-links';
 import { EarlierVersions, PreviewLinkSetting } from '../versions';
@@ -99,7 +96,6 @@ type Props = {
   searchParams: Promise<{
     open?: string | string[];
     done?: string | string[];
-    pack?: string | string[];
     why?: string | string[];
     vpage?: string | string[];
     /** The old Settings > Selling tab (#1034), now a Selling screen. */
@@ -122,7 +118,6 @@ type Row =
   | 'policies'
   | 'footer'
   | 'payment'
-  | 'packs'
   | 'team'
   | 'more';
 /** Each row's name, the same in the sub-menu and on the row. */
@@ -135,7 +130,6 @@ const TITLES: Record<Row, string> = {
   policies: 'Your policies',
   footer: 'Footer',
   payment: 'Payment',
-  packs: 'Section packs',
   team: 'Team',
   more: 'More',
 };
@@ -150,7 +144,6 @@ const ICONS: Record<Row, React.ReactNode> = {
   policies: <ShieldIcon />,
   footer: <TextIcon />,
   payment: <CardIcon />,
-  packs: <GridIcon />,
   team: <UsersIcon />,
   more: <GearIcon />,
 };
@@ -162,7 +155,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     rows: ['name', 'domain', 'sharing', 'links', 'bio-links'],
   },
   { title: 'On the page', rows: ['policies', 'footer'] },
-  { title: 'Buying and selling', rows: ['payment', 'packs'] },
+  { title: 'Buying and selling', rows: ['payment'] },
   { title: 'People', rows: ['team'] },
   { title: 'Page status', rows: ['more'] },
 ];
@@ -263,7 +256,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     can,
     allows,
     paid,
-    packs,
     noBadge,
     memberNames,
     ownerName,
@@ -273,14 +265,9 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const store = siteStore(await database(), { workspaceId });
   const sitePages = await store.pages(site.id);
   const home = sitePages.find((page) => page.isHome);
-  // Prices only for packs the page can still buy; none when what it owns
-  // can't be read (fail closed).
-  // The own domain row says its yearly price too (#704), wherever own
-  // domains are open.
-  const pricesWanted =
-    (packs.known && PACKS.some((pack) => !packs.owned.has(pack))) ||
-    noBadge !== null ||
-    domainsAreOpen();
+  // Prices for hiding the badge, and for the own domain row (#704) wherever
+  // own domains are open; none when what the page holds can't be read.
+  const pricesWanted = noBadge !== null || domainsAreOpen();
   const [
     blocks,
     legal,
@@ -315,7 +302,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     // For the footer's small links to the site's own pages (#22).
     ownSite(await database(), { workspaceId, site, pages: sitePages }),
   ]);
-  const packList = packsShown(packs, offers);
   const domainOffered = domainsAreOpen() ? domainOffer(offers) : null;
   const domainPrice = domainOffered ? priceWords(domainOffered) : null;
   const badge = badgeShown(noBadge, offers);
@@ -386,12 +372,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     asked === row || (row === 'more' && IN_MORE.includes(asked));
   const said =
     badgeOutcome(first(query.done), noBadge, first(query.why)) ??
-    packOutcome(
-      first(query.done),
-      first(query.pack),
-      packs,
-      first(query.why)
-    ) ??
     outcome(first(query.done), {
       offline: site.status === 'offline',
       paid,
@@ -403,14 +383,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const current: Row | null = IN_MORE.includes(asked)
     ? 'more'
     : ((Object.keys(TITLES) as Row[]).find((row) => row === asked) ?? null);
-  // Section packs only once there is one to have (#667).
-  const packsShow = packsRowShown(packList);
-  const menu = packsShow
-    ? GROUPS
-    : GROUPS.map((group) => ({
-        ...group,
-        rows: group.rows.filter((row) => row !== 'packs'),
-      }));
 
   return (
     <>
@@ -424,7 +396,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           data-settings-menu
           className="w-app-sidebar hidden shrink-0 self-stretch lg:flex"
           current={current}
-          groups={menu.map((group) => ({
+          groups={GROUPS.map((group) => ({
             title: group.title,
             items: group.rows.map((row) => ({
               key: row,
@@ -651,21 +623,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   </Allowed>
                 )}
               </SettingRow>
-
-              {packsShow ? (
-                <SettingRow
-                  id="packs"
-                  title={TITLES['packs']}
-                  value={packsValue(packList)}
-                  open={open('packs')}
-                >
-                  <SectionPacks
-                    workspaceId={workspaceId}
-                    shown={packList}
-                    canBuy={allows('buy')}
-                  />
-                </SettingRow>
-              ) : null}
             </Group>
             <Group title={GROUPS[3].title}>
               <SettingRow
