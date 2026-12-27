@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SELLER_DETAILS_LIMITS } from '@buildbase/sdk';
 import {
   checkSellerContact,
+  LEGAL_NAME_MAX,
+  LEGAL_NAME_MIN,
   MAX_CONTACT_ADDRESS,
   readSellerContact,
+  sellerDetailsOf,
   withSellerContact,
   writeToHref,
 } from './seller-contact.ts';
@@ -99,5 +103,122 @@ test('an email in the address field is refused, and never shown (#1038)', () => 
   assert.deepEqual(
     checkSellerContact({ email: 'me@example.com', address: '1 Road\nTown' }),
     { contact: { email: 'me@example.com', address: '1 Road\nTown' } }
+  );
+});
+
+// Who sells (#1554): the legal name, person or business, and the address,
+// kept with the contact and passed to Buildbase.
+test('the limits are the ones Buildbase takes', () => {
+  assert.equal(LEGAL_NAME_MIN, SELLER_DETAILS_LIMITS.LEGAL_NAME_MIN);
+  assert.equal(LEGAL_NAME_MAX, SELLER_DETAILS_LIMITS.LEGAL_NAME_MAX);
+  assert.equal(MAX_CONTACT_ADDRESS, SELLER_DETAILS_LIMITS.ADDRESS_MAX);
+});
+
+test('who sells is read with the contact, cleaned, and only when it fits', () => {
+  assert.deepEqual(
+    readSellerContact({
+      contact: {
+        email: 'me@example.com',
+        legalName: '  Made Up   Studio ',
+        business: true,
+      },
+    }),
+    { email: 'me@example.com', legalName: 'Made Up Studio', business: true }
+  );
+  // Too short or too long is left out; a business that isn't true or
+  // false is left out; the email still shows.
+  assert.deepEqual(
+    readSellerContact({
+      contact: { email: 'me@example.com', legalName: 'A', business: 'yes' },
+    }),
+    { email: 'me@example.com' }
+  );
+  assert.deepEqual(
+    readSellerContact({
+      contact: {
+        email: 'me@example.com',
+        legalName: 'a'.repeat(LEGAL_NAME_MAX + 1),
+        business: false,
+      },
+    }),
+    { email: 'me@example.com', business: false }
+  );
+  // Without an email there's no contact at all, name or not.
+  assert.equal(
+    readSellerContact({ contact: { legalName: 'Made Up Studio' } }),
+    null
+  );
+});
+
+test('the typed legal name is checked by Buildbase’s limits', () => {
+  const typed = (legalName: string, needsLegalName = false) =>
+    checkSellerContact({
+      email: 'me@example.com',
+      address: '',
+      legalName,
+      business: 'person',
+      needsLegalName,
+    });
+  assert.deepEqual(typed('').contact, {
+    email: 'me@example.com',
+    business: false,
+  });
+  assert.equal(
+    typed('', true).errors?.legalName,
+    'Add your legal or business name.'
+  );
+  assert.equal(
+    typed('A').errors?.legalName,
+    `Use at least ${LEGAL_NAME_MIN} characters.`
+  );
+  assert.equal(
+    typed('a'.repeat(LEGAL_NAME_MAX + 1)).errors?.legalName,
+    `Use up to ${LEGAL_NAME_MAX} characters.`
+  );
+  assert.deepEqual(typed(' Made  Up ').contact, {
+    email: 'me@example.com',
+    legalName: 'Made Up',
+    business: false,
+  });
+  // A business is posted as "business"; anything else picks neither.
+  assert.equal(
+    checkSellerContact({
+      email: 'me@example.com',
+      address: '',
+      business: 'business',
+    }).contact?.business,
+    true
+  );
+  assert.equal(
+    'business' in
+      (checkSellerContact({
+        email: 'me@example.com',
+        address: '',
+        business: 'robot',
+      }).contact ?? {}),
+    false
+  );
+});
+
+test('who sells goes to Buildbase only with a legal name', () => {
+  assert.equal(sellerDetailsOf(null), null);
+  assert.equal(sellerDetailsOf({ email: 'me@example.com' }), null);
+  assert.deepEqual(
+    sellerDetailsOf({
+      email: 'me@example.com',
+      legalName: 'Made Up Studio',
+      business: true,
+      address: '1 Made Up Road\nTown',
+    }),
+    {
+      legalName: 'Made Up Studio',
+      business: true,
+      address: '1 Made Up Road\nTown',
+    }
+  );
+  // No address and no choice yet: left out, so Buildbase keeps its own.
+  assert.deepEqual(
+    sellerDetailsOf({ email: 'me@example.com', legalName: 'Made Up' }),
+    { legalName: 'Made Up' }
   );
 });

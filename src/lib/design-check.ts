@@ -494,6 +494,23 @@ function fontScriptFindings(
   return found;
 }
 
+/**
+ * Whether the page links to the creator's own profiles, from its social
+ * icons or its social cards (#1237). They become the page's sameAs, which
+ * ties it to them in search and AI answers (sites/src/structured-data.ts).
+ */
+export const hasOwnProfiles = (
+  pages: readonly Pick<CheckedPage, 'blocks'>[]
+): boolean =>
+  pages.some((page) =>
+    page.blocks.some(({ type, props }) =>
+      type === 'social-card'
+        ? socialCardHref(props.platform, props.handle, props.href) !== null
+        : type === 'social-icons' &&
+          [...objectsIn(props)].some(({ one }) => text(one.href).trim())
+    )
+  );
+
 /** Every finding for a site's draft, the worst first. */
 export function checkDesign(input: DesignCheckInput): DesignFinding[] {
   const found: DesignFinding[] = [...colourFindings(input.design)];
@@ -512,18 +529,7 @@ export function checkDesign(input: DesignCheckInput): DesignFinding[] {
   found.push(...hardToUseFindings([], input.design));
   found.push(...languageFinding(input.design, input.pages));
   found.push(...fontScriptFindings(input.design, input.pages));
-  // The creator's own profiles become the page's sameAs, which ties it to
-  // them in search and AI answers (sites/src/structured-data.ts), from its
-  // social icons and its social cards alike (#1237).
-  const hasProfiles = input.pages.some((page) =>
-    page.blocks.some(({ type, props }) =>
-      type === 'social-card'
-        ? socialCardHref(props.platform, props.handle, props.href) !== null
-        : type === 'social-icons' &&
-          [...objectsIn(props)].some(({ one }) => text(one.href).trim())
-    )
-  );
-  if (input.pages.length && !hasProfiles)
+  if (input.pages.length && !hasOwnProfiles(input.pages))
     found.push({
       kind: 'no-own-profiles',
       severity: 'low',

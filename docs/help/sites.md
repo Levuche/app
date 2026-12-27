@@ -108,6 +108,26 @@ away once every step is done.
 When your page is live and has changes visitors don't see yet, Home's next
 step is **Review and publish**, ahead of any steps left in the list.
 
+## Check what your page still needs
+
+Once you've added something to your page, Home has a **Page check**. Open it
+to see what helps people find your page, trust it and use it:
+
+- whether Google and others may list your page;
+- your name, a line that says what you do, and a description;
+- links to your own social accounts, and a way to reach you;
+- pictures described in words, and words that are easy to read;
+- a Privacy policy, if your page sells or asks for people's details;
+- answers to three common questions;
+- a page to read beside Home, if your site has several pages.
+
+A line ticks itself once it's there. The button on an open line takes you to
+the place to fix it. The check looks at your latest changes, so publish for
+visitors to see them. You can always publish without it, and visitors never
+see the list. A tick means that something is there, not how well it reads.
+
+Everyone who can edit the page sees the check. A viewer doesn't.
+
 ## Make another page
 
 Choose **Your pages** in the side menu, then **Make another page** at the
@@ -283,12 +303,6 @@ free for anyone to take.
 
 Deleting a page doesn't refund it. If you bring it back within 30 days, you
 don't have to buy it again.
-
-A page that people got something from, sold or free, can't be deleted: they
-keep their order pages and files. Where **Delete page** was, Settings says
-so. Want to stop? Take your products off your pages (see
-[Stop selling](selling.md#stop-selling)), or write to us at
-[levuche.com/contact](https://levuche.com/contact).
 
 ## If something goes wrong
 

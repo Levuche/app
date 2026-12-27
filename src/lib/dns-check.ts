@@ -96,9 +96,9 @@ export const DNS_RECORDS: readonly ExpectedRecord[] = [
   },
   {
     name: 'status.levuche.com',
-    type: 'CNAME',
+    type: 'A',
     expect: 'present',
-    why: 'the status page (DNS only, not proxied)',
+    why: "the status page's old name, which leads to its own address",
   },
   {
     name: 'levuche.page',

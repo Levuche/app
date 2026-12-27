@@ -15,16 +15,18 @@ import { stripeEstimateFor } from '@/lib/selling/fees';
 import { sellingPaths } from '@/lib/selling/gates';
 import { SELLING_HELP } from '@/lib/selling/help-places';
 import {
-  START_STEPS,
   type StartSelling,
   type StartStep,
+  startStepWords,
 } from '@/lib/selling/start-selling';
 import type { StartAgreeOutcome } from '@/lib/selling/start-agree';
 import { sellingVisible } from '@/lib/selling/switches';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { site as levuche } from '@/lib/site';
-import { addOnFor, getSite } from '@/lib/sites';
+import { siteStore } from '@/lib/db';
+import { readSellerContact, sellerDetailsOf } from '@/lib/seller-contact';
+import { addOnFor, database, getSite } from '@/lib/sites';
 import { WaitingRequests } from '@/components/waiting-requests';
 import { PressOnce } from '@/components/press-once';
 import { waitingRequests } from '@/lib/waiting-requests';
@@ -99,8 +101,12 @@ function Step({
   start: StartSelling;
   children?: ReactNode;
 }) {
-  const at = START_STEPS.indexOf(step);
+  // In the order they're done: who sells comes before payments while
+  // Buildbase asks for it (#1554).
+  const at = start.steps.findIndex((one) => one.step === step);
   const done = start.steps[at].done;
+  const of = start.steps.length;
+  const words = STEP[startStepWords(step, start.facts.needsDetails)];
   const current = start.current === step;
   const marker = (
     <span
@@ -128,10 +134,8 @@ function Step({
       >
         {marker}
         <span className={done ? 'text-lv-text' : 'text-lv-text-2'}>
-          <span className="sr-only">
-            {WORDS.stepOf(at + 1, START_STEPS.length)}:{' '}
-          </span>
-          {done ? STEP[step].done : STEP[step].title}
+          <span className="sr-only">{WORDS.stepOf(at + 1, of)}: </span>
+          {done ? words.done : words.title}
         </span>
       </li>
     );
@@ -146,12 +150,8 @@ function Step({
       <div className="flex items-start gap-3">
         {marker}
         <div className="flex min-w-0 flex-col">
-          <span className={hint}>
-            {WORDS.stepOf(at + 1, START_STEPS.length)}
-          </span>
-          <h2 className="text-app-heading m-0 font-semibold">
-            {STEP[step].title}
-          </h2>
+          <span className={hint}>{WORDS.stepOf(at + 1, of)}</span>
+          <h2 className="text-app-heading m-0 font-semibold">{words.title}</h2>
         </div>
       </div>
       {children}
@@ -163,7 +163,10 @@ function Step({
  * Start selling (#187): the checklist the page's owner works through once
  * to sell from it, each step ticked when done: buy the page, agree to the
  * Seller terms, set up payments with Stripe, add the contact email, add
- * the policies, add a first product. Only the owner sees it (`connectPayouts`, decided in
+ * the policies, add a first product. While Buildbase asks who sells
+ * (#1554), the contact step comes before payments and asks the legal name,
+ * person or business and address too; payments then passes them to
+ * Buildbase's own form (`sellerDetails`), so nothing is asked twice. Only the owner sees it (`connectPayouts`, decided in
  * #431); anyone else is told to ask them. Everything is read fresh and
  * fails closed: if anything didn't answer, nothing is ticked or offered.
  */
@@ -237,11 +240,217 @@ export default async function StartSellingPage({
         )
       : null;
   const terms = start.terms?.state === 'ready' ? start.terms : null;
+  // The contact as saved, so its step opens with it (and its `seen` is
+  // what's there), and payments starts with who sells (#1554).
+  const contact = readSellerContact(
+    await siteStore(await database(), { workspaceId }).legal(site.id)
+  );
+  const needsDetails = Boolean(start.facts.needsDetails);
   const asks = await selling();
   // Ready, with a product already in a section: say so, not "add one".
   const shown =
     start.current === null &&
     Object.keys(await productsOnPage(access)).length > 0;
+
+  const bodies: Record<StartStep, ReactNode> = {
+    buyPage: (
+      <>
+        <p className="m-0">{STEP.buyPage.body}</p>
+        {offer?.purchasable && offer.price ? (
+          <BuyForm
+            feature={SITE_FEATURE}
+            workspaceId={workspaceId}
+            className="flex flex-col gap-2"
+          >
+            <input type="hidden" name="workspaceId" value={workspaceId} />
+            <BuyButton
+              className={buttonClasses('primary', 'self-start')}
+              value={priceValue(offer.price)}
+              currency={offer.price.currency}
+            >
+              {STEP.buyPage.button(formatPrice(offer.price))}
+            </BuyButton>
+            <p className={hint}>{STEP.buyPage.note}</p>
+          </BuyForm>
+        ) : (
+          <Link
+            href={paths.buy}
+            className={buttonClasses('primary', 'self-start')}
+          >
+            {STEP.buyPage.fromPublish}
+          </Link>
+        )}
+      </>
+    ),
+    sellerTerms: (
+      <>
+        {!start.fee ? (
+          <p data-fee-cant-show className="m-0">
+            {WORDS.feeCantShow}
+          </p>
+        ) : example ? (
+          <div data-fee-example className="flex flex-col gap-2">
+            <p className="m-0">
+              {STEP.sellerTerms.feeIntro(
+                formatPrice({
+                  amount: example.split.buyerPays,
+                  currency: example.split.currency,
+                })
+              )}
+            </p>
+            <SaleSplit
+              split={{ ...example.split, free: false }}
+              labels={{
+                buyerPays: SPLIT.buyerPays,
+                fee: SPLIT.levucheFee(example.percent),
+                stripeFee: SPLIT.cardFee,
+                creatorGets: SPLIT.youGet,
+                free: SALE_SPLIT_LABELS.free,
+              }}
+            />
+            <p className={hint}>{SPLIT.payout}</p>
+          </div>
+        ) : (
+          <p data-fee-cant-show className="m-0">
+            {WORDS.feeCantShow}
+          </p>
+        )}
+        {!terms ? (
+          <p role="alert" data-terms-cant-show className="m-0">
+            {WORDS.termsCantShow}
+          </p>
+        ) : (
+          <>
+            <details
+              data-terms-text={terms.version}
+              className="border-lv-line rounded-app-md border px-4 py-3"
+            >
+              <summary className="cursor-pointer font-semibold">
+                {WORDS.termsText.summary}
+              </summary>
+              <div className="flex max-h-96 flex-col gap-3 overflow-y-auto pt-3">
+                <p className={hint}>{WORDS.termsText.version(terms.version)}</p>
+                <TermsText body={terms.body} />
+              </div>
+            </details>
+            {start.fee ? (
+              <form
+                action={agreeOnStart}
+                data-agree-form
+                className="flex flex-col gap-3"
+              >
+                <input type="hidden" name="workspaceId" value={workspaceId} />
+                <input type="hidden" name="version" value={terms.version} />
+                <input type="hidden" name="textHash" value={terms.textHash} />
+                <input
+                  type="hidden"
+                  name="feeRuleHash"
+                  value={start.fee.hash}
+                />
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    name="agree"
+                    value="yes"
+                    required
+                    className="mt-1 size-5 shrink-0"
+                  />
+                  <span>
+                    {STEP.sellerTerms.box.before}{' '}
+                    <a
+                      href={sellerTermsHref}
+                      target="_blank"
+                      rel="noopener"
+                      className={link}
+                    >
+                      {STEP.sellerTerms.box.sellerTerms}
+                    </a>{' '}
+                    {STEP.sellerTerms.box.and}{' '}
+                    <a
+                      href={levucheTermsHref}
+                      target="_blank"
+                      rel="noopener"
+                      className={link}
+                    >
+                      {STEP.sellerTerms.box.levucheTerms}
+                    </a>
+                  </span>
+                </label>
+                <PressOnce
+                  busy="Saving…"
+                  className={buttonClasses('primary', 'self-start')}
+                >
+                  {STEP.sellerTerms.button}
+                </PressOnce>
+              </form>
+            ) : null}
+          </>
+        )}
+      </>
+    ),
+    payments: (
+      <>
+        <p className="m-0">{STEP.payments.body}</p>
+        <SellerPayments
+          workspaceId={workspaceId}
+          canManage
+          pageName={site.name}
+          sellerDetails={sellerDetailsOf(contact)}
+          contactEmail={contact?.email}
+        />
+      </>
+    ),
+    contact: (
+      <>
+        <p className="m-0">
+          {needsDetails ? STEP.whoSells.body : STEP.contact.body}
+        </p>
+        <SellerContactForm
+          workspaceId={workspaceId}
+          canManage={allows('sell')}
+          saveFirst={
+            emailFirst(access, 'sell') ? savePageHref(workspaceId) : null
+          }
+          contact={contact}
+          needsLegalName={needsDetails}
+        />
+      </>
+    ),
+    policies: (
+      <>
+        <p className="m-0">{STEP.policies.body}</p>
+        <ul data-policies className="m-0 flex list-none flex-col gap-1 p-0">
+          {(['terms', 'refund', 'privacy'] as const).map((kind) => (
+            <li key={kind} data-policy={kind}>
+              <span className="font-semibold">{STEP.policies[kind]}</span>
+              {': '}
+              {start.facts.policies[kind]
+                ? STEP.policies.written
+                : start.facts.policyDrafts?.[kind]
+                  ? STEP.policies.draft
+                  : STEP.policies.notWritten}
+            </li>
+          ))}
+        </ul>
+        <Link
+          href={paths.policies}
+          className={buttonClasses('primary', 'self-start')}
+        >
+          {STEP.policies.button}
+        </Link>
+      </>
+    ),
+    firstProduct: (
+      <>
+        <p className="m-0">{STEP.firstProduct.body}</p>
+        <ProductsTable
+          workspaceId={workspaceId}
+          canManage={allows('sell')}
+          onPage={await productsOnPage(access)}
+        />
+      </>
+    ),
+  };
 
   return (
     <Frame>
@@ -251,7 +460,9 @@ export default async function StartSellingPage({
           data-agree-outcome={said}
           className="m-0 max-w-180 font-semibold"
         >
-          {WORDS.outcome[said]}
+          {said === 'agreed' && needsDetails && start.current === 'contact'
+            ? WORDS.agreedWhoSells
+            : WORDS.outcome[said]}
         </p>
       ) : null}
 
@@ -288,193 +499,11 @@ export default async function StartSellingPage({
         aria-label={WORDS.stepsLabel}
         className="m-0 flex max-w-180 list-none flex-col gap-0.5 p-0 has-[[data-products-table]]:max-w-300"
       >
-        <Step step="buyPage" start={start}>
-          <p className="m-0">{STEP.buyPage.body}</p>
-          {offer?.purchasable && offer.price ? (
-            <BuyForm
-              feature={SITE_FEATURE}
-              workspaceId={workspaceId}
-              className="flex flex-col gap-2"
-            >
-              <input type="hidden" name="workspaceId" value={workspaceId} />
-              <BuyButton
-                className={buttonClasses('primary', 'self-start')}
-                value={priceValue(offer.price)}
-                currency={offer.price.currency}
-              >
-                {STEP.buyPage.button(formatPrice(offer.price))}
-              </BuyButton>
-              <p className={hint}>{STEP.buyPage.note}</p>
-            </BuyForm>
-          ) : (
-            <Link
-              href={paths.buy}
-              className={buttonClasses('primary', 'self-start')}
-            >
-              {STEP.buyPage.fromPublish}
-            </Link>
-          )}
-        </Step>
-
-        <Step step="sellerTerms" start={start}>
-          {!start.fee ? (
-            <p data-fee-cant-show className="m-0">
-              {WORDS.feeCantShow}
-            </p>
-          ) : example ? (
-            <div data-fee-example className="flex flex-col gap-2">
-              <p className="m-0">
-                {STEP.sellerTerms.feeIntro(
-                  formatPrice({
-                    amount: example.split.buyerPays,
-                    currency: example.split.currency,
-                  })
-                )}
-              </p>
-              <SaleSplit
-                split={{ ...example.split, free: false }}
-                labels={{
-                  buyerPays: SPLIT.buyerPays,
-                  fee: SPLIT.levucheFee(example.percent),
-                  stripeFee: SPLIT.cardFee,
-                  creatorGets: SPLIT.youGet,
-                  free: SALE_SPLIT_LABELS.free,
-                }}
-              />
-              <p className={hint}>{SPLIT.payout}</p>
-            </div>
-          ) : (
-            <p data-fee-cant-show className="m-0">
-              {WORDS.feeCantShow}
-            </p>
-          )}
-          {!terms ? (
-            <p role="alert" data-terms-cant-show className="m-0">
-              {WORDS.termsCantShow}
-            </p>
-          ) : (
-            <>
-              <details
-                data-terms-text={terms.version}
-                className="border-lv-line rounded-app-md border px-4 py-3"
-              >
-                <summary className="cursor-pointer font-semibold">
-                  {WORDS.termsText.summary}
-                </summary>
-                <div className="flex max-h-96 flex-col gap-3 overflow-y-auto pt-3">
-                  <p className={hint}>
-                    {WORDS.termsText.version(terms.version)}
-                  </p>
-                  <TermsText body={terms.body} />
-                </div>
-              </details>
-              {start.fee ? (
-                <form
-                  action={agreeOnStart}
-                  data-agree-form
-                  className="flex flex-col gap-3"
-                >
-                  <input type="hidden" name="workspaceId" value={workspaceId} />
-                  <input type="hidden" name="version" value={terms.version} />
-                  <input type="hidden" name="textHash" value={terms.textHash} />
-                  <input
-                    type="hidden"
-                    name="feeRuleHash"
-                    value={start.fee.hash}
-                  />
-                  <label className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      name="agree"
-                      value="yes"
-                      required
-                      className="mt-1 size-5 shrink-0"
-                    />
-                    <span>
-                      {STEP.sellerTerms.box.before}{' '}
-                      <a
-                        href={sellerTermsHref}
-                        target="_blank"
-                        rel="noopener"
-                        className={link}
-                      >
-                        {STEP.sellerTerms.box.sellerTerms}
-                      </a>{' '}
-                      {STEP.sellerTerms.box.and}{' '}
-                      <a
-                        href={levucheTermsHref}
-                        target="_blank"
-                        rel="noopener"
-                        className={link}
-                      >
-                        {STEP.sellerTerms.box.levucheTerms}
-                      </a>
-                    </span>
-                  </label>
-                  <PressOnce
-                    busy="Saving…"
-                    className={buttonClasses('primary', 'self-start')}
-                  >
-                    {STEP.sellerTerms.button}
-                  </PressOnce>
-                </form>
-              ) : null}
-            </>
-          )}
-        </Step>
-
-        <Step step="payments" start={start}>
-          <p className="m-0">{STEP.payments.body}</p>
-          <SellerPayments
-            workspaceId={workspaceId}
-            canManage
-            pageName={site.name}
-          />
-        </Step>
-
-        <Step step="contact" start={start}>
-          <p className="m-0">{STEP.contact.body}</p>
-          <SellerContactForm
-            workspaceId={workspaceId}
-            canManage={allows('sell')}
-            saveFirst={
-              emailFirst(access, 'sell') ? savePageHref(workspaceId) : null
-            }
-            contact={null}
-          />
-        </Step>
-
-        <Step step="policies" start={start}>
-          <p className="m-0">{STEP.policies.body}</p>
-          <ul data-policies className="m-0 flex list-none flex-col gap-1 p-0">
-            {(['terms', 'refund', 'privacy'] as const).map((kind) => (
-              <li key={kind} data-policy={kind}>
-                <span className="font-semibold">{STEP.policies[kind]}</span>
-                {': '}
-                {start.facts.policies[kind]
-                  ? STEP.policies.written
-                  : start.facts.policyDrafts?.[kind]
-                    ? STEP.policies.draft
-                    : STEP.policies.notWritten}
-              </li>
-            ))}
-          </ul>
-          <Link
-            href={paths.policies}
-            className={buttonClasses('primary', 'self-start')}
-          >
-            {STEP.policies.button}
-          </Link>
-        </Step>
-
-        <Step step="firstProduct" start={start}>
-          <p className="m-0">{STEP.firstProduct.body}</p>
-          <ProductsTable
-            workspaceId={workspaceId}
-            canManage={allows('sell')}
-            onPage={await productsOnPage(access)}
-          />
-        </Step>
+        {start.steps.map(({ step }) => (
+          <Step key={step} step={step} start={start}>
+            {bodies[step]}
+          </Step>
+        ))}
       </ol>
     </Frame>
   );

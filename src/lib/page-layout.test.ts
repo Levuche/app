@@ -104,3 +104,35 @@ test('a profile with sections under it scrolls with the page (#637)', () => {
   ];
   assert.equal(staysInView('me', { desktop: apart, tablet: apart }), true);
 });
+
+test('a page with only a profile and a link or two is one centred column (ui#303)', () => {
+  const profile = { i: 'profile', kind: 'profile' as const };
+  const icons = { i: 'icons', kind: 'link' as const };
+  const button = { i: 'button', kind: 'link' as const };
+  for (const blocks of [
+    [profile, icons],
+    [profile, icons, button],
+  ]) {
+    const layouts = besideLayouts(blocks);
+    for (const screen of ['tablet', 'desktop'] as const) {
+      const layout = layouts[screen] ?? [];
+      assertFits(
+        layout,
+        blocks.map((block) => block.i),
+        screen
+      );
+      for (const item of layout) {
+        assert.equal(item.x * 2 + item.w, GRID_COLUMNS, `${screen}: ${item.i}`);
+        assert.equal(item.w, layout[0].w, `${screen}: ${item.i}`);
+      }
+    }
+    // In the middle there's nothing beside it to scroll past.
+    assert.equal(staysInView('profile', layouts, new Set(['profile'])), false);
+  }
+
+  // One section more, and the profile is in its column on the left again.
+  const more = besideLayouts([profile, icons, button, pasted]);
+  const place = more.desktop?.find((item) => item.i === 'profile');
+  assert.equal(place?.x, 0);
+  assert.equal(staysInView('profile', more, new Set(['profile'])), true);
+});

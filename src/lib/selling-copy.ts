@@ -80,6 +80,9 @@
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
+ * - Not on a board, added for the receipt sent again and two people
+ *   refunding one order (#1553): ordersTable.sheet.resend to hours, raced
+ *   and racedAll.
  * The owner picked sale card version B: the "I confirm the above" box,
  * saleCard.confirmBox, must be ticked before Put on sale works.
  */
@@ -451,6 +454,15 @@ export const CREATOR_SELLING_WORDS = {
         done: 'Contact email added',
         body: 'Buyers write to it about an order or a refund. They see it at checkout and on their order page.',
       },
+      /**
+       * The contact step while Buildbase asks who sells (#1554), before
+       * payments. Not on a board yet.
+       */
+      whoSells: {
+        title: 'Say who sells',
+        done: 'Who sells added',
+        body: 'Your receipts name who sells, by law. Add your legal or business name and the email buyers write to. Payments uses the same name, so it isn’t asked again.',
+      },
       policies: {
         title: 'Add your Terms, Refund and Privacy policies',
         done: 'Policies added',
@@ -505,6 +517,8 @@ export const CREATOR_SELLING_WORDS = {
     feeCantShow:
       'Levuche takes a small fee on each sale, only when you sell. The fee for a sale can’t be shown right now.',
     /** What Agree answers, back on the page. */
+    /** Agreed while who sells comes next (#1554). Not on a board yet. */
+    agreedWhoSells: 'Seller terms agreed. Next, say who sells.',
     outcome: {
       agreed: 'Seller terms agreed. Next, set up payments with Stripe.',
       changed:
@@ -993,6 +1007,25 @@ export const CREATOR_SELLING_WORDS = {
     address: 'Address buyers see (optional)',
     addressHint:
       'Your business or postal address, where your country asks sellers to show one.',
+    /*
+     * Who sells by law (#1554), in the same form. Not on a board yet. The
+     * lead says who reads them, as the issue asks.
+     */
+    legalName: 'Legal or business name',
+    legalNameOptional: 'Legal or business name (optional)',
+    legalNameHint:
+      'The name on your ID, or your business’s registered name. Buyers see it on their receipt and order page, beside your page’s name.',
+    sellAs: 'You sell as',
+    person: 'A person',
+    business: 'A business',
+    whoReads:
+      'Buyers see your legal name and address on their receipt and order page, and the address at checkout too. Each sale keeps them as they were the day it was paid, so a receipt always names who sold it.',
+    addressGoods: 'Needed before you sell something you ship.',
+    /** Saved here, but payments didn't take it. */
+    notPassed:
+      'Saved here, but your payments account didn’t take the change. Save again in a moment.',
+    /** Payments refused the name: say what to fix. */
+    notTaken: 'Your payments account didn’t take that. Fix what’s marked.',
     readOnly: 'Only the owner and admins can change these.',
     save: 'Save contact details',
     saving: 'Saving…',
@@ -1516,6 +1549,39 @@ export const CREATOR_SELLING_WORDS = {
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
         'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
+      /**
+       * Not on a board (#1553): someone else refunded the order while this
+       * sheet was open, so this press sent nothing back.
+       */
+      raced: (refunded: string, left: string) =>
+        `Someone else refunded this order while you had it open: ${refunded} has gone back in all, so nothing more was sent. ${left} is left to refund.`,
+      racedAll: (refunded: string) =>
+        `Someone else refunded this order while you had it open: ${refunded} has gone back in all, so nothing more was sent. Nothing is left to refund.`,
+      /** Not on a board (#1553): the buyer's receipt sent again. */
+      resend: 'Send the receipt again',
+      resending: 'Sending…',
+      resendLead:
+        'It goes to the address above and nowhere else, at most three times a day.',
+      resentTo: (address: string) => `Receipt sent again to ${address}.`,
+      resent_toast: 'Receipt sent again',
+      /** The wait in words: `waitWords` in selling/order-receipt.ts. */
+      resendSoon: (wait: string) =>
+        `It was sent less than a minute ago. Try again in ${wait}.`,
+      resendDay: (wait: string) =>
+        `It’s been sent three times today, the most for one day. You can send it again in ${wait}.`,
+      resendLimited:
+        'It was sent a moment ago, or three times today already. Try again later.',
+      resendGone:
+        'There’s no receipt to send for this order. The buyer’s email may have been removed.',
+      resendUnavailable: 'Sending a receipt again isn’t available yet.',
+      resendBroken:
+        'Receipts can’t be sent again right now. Write to us if it keeps happening.',
+      resendNotYours: 'Only the owner and admins can send a receipt again.',
+      resendFailed: 'The receipt didn’t send. Try again in a moment.',
+      seconds: (n: number) => (n === 1 ? '1 second' : `${n} seconds`),
+      minutes: (n: number) =>
+        n === 1 ? 'about a minute' : `about ${n} minutes`,
+      hours: (n: number) => (n === 1 ? 'about an hour' : `about ${n} hours`),
     },
     /** Not on a board yet (#401): sending an order, in its sheet. */
     shipping: {
@@ -2358,6 +2424,11 @@ export const BUYER_SELLING_WORDS = {
       title: 'Confirming your payment',
       body: 'This takes a few seconds. The page refreshes by itself.',
     },
+    /**
+     * Who sold it as they were the day it was paid (#1554): the legal name
+     * and address under the order. Not on a board yet.
+     */
+    soldBy: { title: 'Sold by' },
     paid: {
       title: 'Thanks, it’s yours',
       line: (order: string, email: string) =>

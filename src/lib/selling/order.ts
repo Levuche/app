@@ -120,6 +120,13 @@ export interface OrderView {
   refunded: { amount: number; currency: string };
   /** The seller's name, as Buildbase has it. */
   seller: string;
+  /**
+   * Who sold it as they were the day it was paid (#1554, Buildbase's
+   * `sellerAtSale`). Absent for an order from before, from an older
+   * Buildbase, and while the app doesn't ask sellers for it: the order
+   * page then names the seller by `seller` alone.
+   */
+  soldBy?: SoldBy | null;
   /** The workspace that sells it, which names its page; null if not one. */
   workspaceId: string | null;
   /** The buyer's email, for the receipt line; null when not given. */
@@ -130,6 +137,51 @@ export interface OrderView {
   notes: { kind: 'link' | 'message' | 'manual'; title: string; text: string }[];
   /** Something posted (#400); null for an order that ships nothing. */
   shipped: OrderShipped | null;
+}
+
+/**
+ * Who sold an order on the day it was paid (#1554): the name buyers saw,
+ * the legal one when known, and the address when given. Personal data:
+ * shown on the order page and never logged.
+ */
+export interface SoldBy {
+  name: string;
+  legalName: string | null;
+  address: string | null;
+}
+
+/**
+ * Buildbase's `sellerAtSale` as the order page shows it, or null when the
+ * order has none (or no name to show). Only the name, legal name and
+ * address are read: nothing else of the seller reaches the page.
+ */
+export function readSoldBy(value: unknown): SoldBy | null {
+  if (!value || typeof value !== 'object') return null;
+  const at = value as Record<string, unknown>;
+  const name = text(at.displayName, 200);
+  if (!name) return null;
+  const legalName = text(at.legalName, 200).replace(/\s+/g, ' ') || null;
+  const address =
+    text(at.address, 300)
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n') || null;
+  return { name, legalName, address };
+}
+
+/**
+ * Who sold it, in one line, as the receipt says it (the SDK's
+ * `soldByName`): the shown name, with the legal one beside it when it's
+ * another ("Made Up Pottery (Made Up Person)"). An order without
+ * `sellerAtSale` is named by the shown name alone.
+ */
+export function soldByLine(order: Pick<OrderView, 'seller' | 'soldBy'>) {
+  const at = order.soldBy;
+  if (!at) return order.seller;
+  return at.legalName && at.legalName !== at.name
+    ? `${at.name} (${at.legalName})`
+    : at.name;
 }
 
 /** An order paid in parts, as a deposit and the rest. Minor units. */
@@ -376,6 +428,7 @@ export function readOrderView(body: unknown): OrderView | null {
     parts: orderPartsOf(order),
     refunded: { amount: count(order.refunded), currency },
     seller: text(seller.displayName, 200),
+    soldBy: readSoldBy(order.sellerAtSale),
     workspaceId:
       subject.type === 'workspace' && typeof subject.id === 'string'
         ? subject.id

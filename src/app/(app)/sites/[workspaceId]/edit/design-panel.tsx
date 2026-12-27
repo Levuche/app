@@ -132,7 +132,7 @@ const FRAMES: { value: PageFrame; label: string; hint: string }[] = [
   {
     value: 'beside',
     label: 'Profile beside the rest',
-    hint: 'Your profile stays on the left as people scroll.',
+    hint: 'Your profile stays on the left as people scroll. With only one or two links, the page is one column.',
   },
   {
     value: 'column',

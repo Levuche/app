@@ -53,9 +53,8 @@ list** section, and confirm it: see
 - The button opens a short page with what they're buying and your policies.
   They give a name and an email, then pay by card with Stripe.
 - They land on their order page, where their files are ready to download.
-- They get a receipt by email that names you as the seller (see
-  [Seller details](selling.md#seller-details)) and links to their order
-  page, so they can come back to it.
+- They get a receipt by email that names you as the seller and links to
+  their order page, so they can come back to it.
 
 Each file can be downloaded a set number of times. A buyer who has used
 them all is told to ask you, so send them the file yourself.
@@ -76,8 +75,8 @@ isn't what you described, if they ask within 14 days.
 
 To refund, open the order under **Selling**, **Orders**, and choose
 **Refund**. The money goes back to the buyer's card and their downloads from
-that order stop working. The buyer gets an email once the money is on its
-way. See [Orders and refunds](selling.md#orders-and-refunds).
+that order stop working. See
+[Orders and refunds](selling.md#orders-and-refunds).
 
 ## Fees and tax
 
@@ -103,7 +102,7 @@ you aren't sure.
   refunded, or they've used up their downloads. If neither is true, ask them
   to open the link in their receipt again.
 - **A buyer lost the email.** Find their order by email under **Orders**, and
-  check that the address is spelled right. If it isn't, send them the file
-  yourself.
+  check that the address is spelled right. If it is, choose **Send the
+  receipt again**. If it isn't, send them the file yourself.
 - **Someone can't buy.** Buyers in some countries can't buy yet. See
   [Taxes when you sell](selling-tax.md) for which ones.
