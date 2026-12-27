@@ -166,7 +166,7 @@ export function BadgeSetting({
         )
       ) : (
         <p className="m-0" data-badge-soon="">
-          Hiding the badge is coming soon.
+          Hiding the badge can’t be bought right now.
         </p>
       )}
     </section>

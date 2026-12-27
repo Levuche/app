@@ -2120,7 +2120,7 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   shows up by itself. `NOT_YET` (in `blocks.ts`) leaves out settings ui has
   that Levuche doesn't fill in yet, and `NOT_YET_WORDS` rewords a choice
   that would promise them: the social card's `postLimit` and `postRatio`,
-  and "Large (latest posts coming soon)", until #5 fetches posts (#260).
+  and "Large, with your pictures", until #5 fetches posts (#260).
   `blockProblems` asks a social card for a username its platform can make
   a link from, or an address of its own (`socialCardProblem`; Discord and
   Spotify always need the address). Fields carry `data-setting` paths;

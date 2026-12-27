@@ -63,10 +63,12 @@ test('latest posts aren’t offered until Levuche fetches them', () => {
   const names = panel?.settings.map((field) => field.name) ?? [];
   assert.ok(!names.includes('postLimit'));
   assert.ok(!names.includes('postRatio'));
+  // The large size says only what it can show: the creator's own pictures.
+  assert.ok(names.includes('pictures'));
   const tile = panel?.settings.find((field) => field.name === 'tile');
   assert.equal(
     tile?.type === 'choice' ? tile.optionLabels?.['2x2'] : undefined,
-    'Large (latest posts coming soon)'
+    'Large, with your pictures'
   );
   // Saved before this, they're left out of the page as any unknown setting.
   assert.equal(

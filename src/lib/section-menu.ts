@@ -172,12 +172,6 @@ export interface SectionChoice {
    * packs hold and what each costs, but not added yet (#197).
    */
   pack?: PaidPack;
-  /**
-   * A selling section (#186), listed only on a page whose selling is
-   * visible (sellingVisible in src/lib/selling/switches.ts), but not added
-   * until its sale card comes.
-   */
-  soon?: true;
 }
 
 /**
@@ -191,9 +185,7 @@ export const canAdd = (
   type: EditorBlockType | SellingBlockType;
   pack: undefined;
 } =>
-  !choice.pack &&
-  !choice.soon &&
-  (isEditorBlock(choice.type) || isSellingBlock(choice.type));
+  !choice.pack && (isEditorBlock(choice.type) || isSellingBlock(choice.type));
 
 /**
  * The selling sections (#186): free (ui's core pack), listed only for a
