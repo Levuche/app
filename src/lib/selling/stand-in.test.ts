@@ -1116,6 +1116,105 @@ test('a workspace’s sales list its own orders, with the buyer, newest first (#
   );
 });
 
+test('a refund that saw an old total is refused with what is refunded and left now (#1553)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Raced', amount: 1200 });
+  const paid = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(paid.order._id, true);
+  const refund = (body: Record<string, unknown>) =>
+    call(
+      'POST',
+      `/api/v1/public/workspaces/${workspaceId}/sales/${paid.order._id}/refund`,
+      { headers: session, body }
+    );
+  // Somebody else refunds 500 in another tab.
+  await call('POST', '/e2e/order', {
+    body: { orderId: paid.order._id, refundedBy: 500 },
+  });
+  const raced = await refund({ seenRefunded: 0 });
+  fits('workspaces.sales.refund.create', raced, 409);
+  assert.deepEqual(
+    [
+      (raced.body as { refunded: number }).refunded,
+      (raced.body as { left: number }).left,
+    ],
+    [500, 700]
+  );
+  // Nothing went back for the refused one; with the total of now it goes.
+  const done = await refund({ seenRefunded: 500 });
+  fits('workspaces.sales.refund.create', done, 200);
+  assert.equal(
+    (done.body as { order: { refunded: number } }).order.refunded,
+    1200
+  );
+  // A platform from before the selling release refuses the field, as the
+  // SDK expects of it (it then asks again without it).
+  const old = await shop({ title: 'Old platform', amount: 1200 });
+  const oldPaid = (await checkout(old.id)).body as Checkout;
+  selling.finishCheckout(oldPaid.order._id, true);
+  await call('POST', '/e2e/old-platform', {
+    body: { workspaceId: old.workspaceId, on: true },
+  });
+  const path = `/api/v1/public/workspaces/${old.workspaceId}/sales/${oldPaid.order._id}/refund`;
+  const oldRefused = await call('POST', path, {
+    headers: session,
+    body: { seenRefunded: 0 },
+  });
+  assert.equal(oldRefused.status, 400);
+  fits(
+    'workspaces.sales.refund.create',
+    await call('POST', path, { headers: session, body: {} }),
+    200
+  );
+});
+
+test('a receipt goes again once a minute and three times a day, to the masked address (#1553)', async () => {
+  const { workspaceId, id } = await shop({ title: 'Receipted', amount: 1200 });
+  const paid = (await checkout(id)).body as Checkout;
+  selling.finishCheckout(paid.order._id, true);
+  const path = (orderId: string) =>
+    `/api/v1/public/workspaces/${workspaceId}/sales/${orderId}/receipt/resend`;
+  const resend = (orderId = paid.order._id) =>
+    call('POST', path(orderId), { headers: session });
+
+  const sent = await resend();
+  fits('workspaces.sales.receipt.resend.create', sent, 200);
+  assert.equal((sent.body as { sentTo: string }).sentTo, 'b•••@example.com');
+  // Again at once: the minute's one is used.
+  const soon = await resend();
+  fits('workspaces.sales.receipt.resend.create', soon, 429);
+  const wait = (soon.body as { retryAfter: number }).retryAfter;
+  assert.ok(wait >= 1 && wait <= 60, String(wait));
+  // Three sent an hour ago: the fourth in a day waits hours, not a minute.
+  await call('POST', '/e2e/order', {
+    body: { orderId: paid.order._id, receiptSends: 3 },
+  });
+  const day = await resend();
+  fits('workspaces.sales.receipt.resend.create', day, 429);
+  assert.ok((day.body as { retryAfter: number }).retryAfter > 60);
+  // An order never paid has no receipt.
+  const left = (await checkout(id, { email: 'left@example.com' }))
+    .body as Checkout;
+  selling.finishCheckout(left.order._id, false);
+  fits(
+    'workspaces.sales.receipt.resend.create',
+    await resend(left.order._id),
+    404
+  );
+  // Buildbase down.
+  await call('POST', '/e2e/order', {
+    body: { orderId: paid.order._id, receiptDown: true },
+  });
+  assert.equal((await resend()).status, 502);
+  // Before the selling release there is no such route.
+  await call('POST', '/e2e/old-platform', { body: { workspaceId, on: true } });
+  assert.equal((await resend()).status, 404);
+  // No email is kept in the log.
+  const calls = (await call('GET', '/e2e/calls', {
+    query: `workspaceId=${workspaceId}`,
+  })) as { body: unknown[] };
+  assert.ok(!JSON.stringify(calls.body).includes('@example.com'));
+});
+
 test('one order by its id, for the org’s key only (#279)', async () => {
   const { workspaceId, id } = await shop({ title: 'Sold pack', amount: 1200 });
   const { order } = (await checkout(id)).body as Checkout;

@@ -782,14 +782,14 @@ createServer(async (req, res) => {
       return { status: 403, body: { message: 'Not allowed' } };
     return undefined;
   };
-  // Changing selling settings needs workspace:selling:manage (#1554's
-  // seller details), as Buildbase checks it.
+  /**
+   * As `member`, for a change (a receipt sent again #1553, the seller's
+   * details #1554): Buildbase checks workspace:selling:manage.
+   */
   const manager = (workspaceId) => {
-    const refused = member(workspaceId);
-    if (refused) return refused;
-    if (
-      !PERMISSIONS[role(workspaceId, user)].includes('workspace:selling:manage')
-    )
+    if (!user) return { status: 401, body: { message: 'Session expired' } };
+    const given = role(workspaceId, user);
+    if (!given || !PERMISSIONS[given].includes('workspace:selling:manage'))
       return { status: 403, body: { message: 'Not allowed' } };
     return undefined;
   };

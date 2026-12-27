@@ -1974,6 +1974,15 @@ with `set_footer`. It isn't drawn inside the editor's page canvas.
   editor, its Publish sheet and the Publish screen, and each line opens its
   setting (`/edit?block=<id>&setting=<path>`, or `?tab=design&setting=customCss`).
   It never holds back a publish. `check_design` gives agents the same.
+- **The page check (#1650).** `src/lib/page-check.ts` puts what a page still
+  misses in one list on Home, for those who may edit it: search engines let
+  in, a name and a line that says what the creator does, a description for
+  every page, their own social accounts, a way to reach them, the list above,
+  a Privacy policy when the page needs one, three questions answered and,
+  for a site with several pages, one to read. It ticks itself from the draft
+  and stores nothing. It only warns, visitors never see it (a badge would
+  read as Levuche vouching for the creator), and its words never promise a
+  place on Google. Selling keeps its own list.
 
 ## Pictures
 

@@ -680,11 +680,11 @@ button per screen.
   Buildbase's Connected agents screen for disconnecting, only when
   `agentsOn`, app-agents skill) and **Help** are places in the shell's
   Levuche group. **Service status** opens the public
-  status page (`STATUS_URL`, https://status.levuche.com, Better Stack) in
+  status page (`STATUS_URL`, https://levuche.betteruptime.com, Better Stack) in
   a new tab; the Help page links to it too. Its checks are in
   docs/DEPLOY.md "Uptime and the status page". Link it only through
-  `STATUS_URL`: it is to become the page's own Better Stack address, which
-  doesn't go through our DNS (#1537, a TODO until the owner gives it).
+  `STATUS_URL`: it is the page's own Better Stack address, which doesn't go
+  through our DNS (#1537).
 - In e2e, use `e2e/shell.ts`: `pagePlace(page, 'Brand')` finds a place in
   the side menu or under More, `expectHere(page, 'Settings')` checks the
   current one, `accountButton(page)` the account. Scope a screen's own
@@ -1005,6 +1005,19 @@ condition inside it.
   every role sees their own. Same line on Publish's `data-live-link` card
   after the first publish (`done=published-1`) and under Settings > Links
   for your bios. No modal.
+- Page check (#1650, `page-check.tsx`, rules in `src/lib/page-check.ts`),
+  after the stats: a folded `<details data-page-check="open"|"done">` with
+  "N of M ready" (`[data-page-check-count]`) and the next open line, for
+  editors, once the page has something of its own or has been live; never on
+  a paused page or a showcase. Each `li[data-check=<id>][data-done]` that's
+  open says what's missing and has one outline link to the place to fix it,
+  so it never competes with the next step's primary button. It reads the
+  draft itself inside a `<Suspense>` (`PageCheckWaiting`). A new line goes in
+  `pageCheck`, with a test, and only for something the creator can fix; it
+  warns, never blocks (`publishProblems` does that), shows nothing to
+  visitors, and promises nothing about Google. A check that agents get too
+  is shared, not written twice (`hasOwnProfiles`, `draftAccessibility`,
+  `draftPrivacyReminder`). e2e: `page-check.spec.ts`.
 - Grid `grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]`; the
   right `<aside aria-label="Preview">` (xl only) holds `PagePreview`, which
   draws the page at 390 px into a 300×520 box inside `<PreviewMode>`,
@@ -2611,6 +2624,11 @@ props, path, value)` in `src/lib/section-links.ts` runs ui's own parser
   against the page's blocks, then `siteStore.saveLayout`). The board's
   tiles show names and sizes, not the sections themselves; Done shows the
   real page.
+- A page in the `beside` frame with only a profile and one or two `link`
+  blocks (social icons are one) is one centred column on a tablet and a
+  computer, until a third link, any other kind or a saved arrangement
+  (ui#303, from ui 0.32.8). The profile isn't sticky there. A test that needs
+  two columns gives the page a bigger section.
 - The paste listener is on `document` and ignores pastes into inputs,
   textareas, selects and contenteditable (the page's own words). The "Or
   paste a link" field in the Add card does the same for touch screens,
@@ -2988,6 +3006,36 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   delivered order with both parts paid couldn't be refunded from Orders.
   e2e: `services.spec.ts` presses it; the stand-in answers a refund as
   Buildbase does, `{ order, refund }`.
+- Two people refunding one order (#1553): every refund sends
+  `seenRefunded`, what the sheet showed as refunded (each step of an order
+  in parts sends what the step before left). `refundWhatIsLeft`
+  (`src/lib/selling/refund-race.ts`) runs the press on the hook's `refund`
+  and `useSalesApi().get`: after any refusal it reads the order again, and
+  a total that moved is a race (`raced`): nothing more is asked, the sheet
+  shows the order as read and says who was faster (`sheet.raced`,
+  `data-order-refund-raced`). Read the race from that re-read, not from
+  `useRefundSale().conflict` alone: the hook's state isn't there yet when
+  `refund` resolves; the sheet uses `conflict` only when the re-read fails.
+  A platform before the selling release refuses the field (400) and the
+  SDK asks again without it, so nothing else is needed for today's server.
+  `useRefundSale().refund` resolves null without asking anything until the
+  SDK has the signed-in user (`sellerKeyOf` needs the user id, even for a
+  workspace): the confirm button waits for `useSaaSAuth().user?.id`. Found
+  by `receipt-and-refund.spec.ts` on CI (26 Dec 2026), where a press in
+  the page's first moment sent nothing.
+- Send the receipt again (#1553): `order-receipt.tsx` under the buyer in
+  the order sheet, on `SalesApi.resendReceipt` (not `useResendReceipt`,
+  whose `errorCode` can't tell today's live server, a bare 404 with no
+  code, from Buildbase being down). `receiptRefusal` and
+  `receiptRefusalWords` (`src/lib/selling/order-receipt.ts`) say each
+  refusal: `RECEIPT_LIMITED` with `retryAfterSeconds` up to 60 is the
+  minute's, over 60 the day's three; `ORDER_NOT_FOUND`, a 409 (no order
+  page), 403, a bare 404 (no route yet: the button goes) and anything else
+  (try again). Shown by `mayResendReceipt`: `sell`, an order still paid,
+  with an email. From the browser as the person, so Buildbase checks
+  `workspace:selling:manage`. e2e: `receipt-and-refund.spec.ts`; the
+  stand-in has the route, its limits, the 409 race and
+  `/e2e/old-platform`.
 - Lines are `<li data-needs-fix data-selling-gate=<code>>` in the same list
   as `publishProblems`, one fix each (`gateLine`, words from
   `selling-copy.ts`). Fixes go to `sellingPaths(workspaceId)`: `/publish#buy`
