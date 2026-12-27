@@ -115,6 +115,48 @@ test('a notification opens what it is about', async ({ page, request }) => {
   );
 });
 
+test('one sent without a link, or with this app’s full address, opens too', async ({
+  page,
+  request,
+}) => {
+  const session = newCreator();
+  await signInAs(page, session);
+  const { id } = await draftPage(page, 'Bell screens');
+  await send(request, session, [
+    {
+      title: 'Invitation accepted',
+      event: 'workspace.invitation_accepted',
+      workspaceId: id,
+    },
+    {
+      title: 'New sale',
+      event: 'selling:sale',
+      workspaceId: id,
+      // As Buildbase sends one: the address as it was set, and the link
+      // through its own check, which a press here doesn't need.
+      url: `${APP}/sites/${id}/answers?order=o1`,
+      link: 'https://checked.example.com/link/abc',
+    },
+  ]);
+  await page.goto(`${APP}/sites/${id}`);
+  await bell(page).click();
+  await panel(page).getByText('Invitation accepted', { exact: true }).click();
+  await expect(page).toHaveURL(`${APP}/sites/${id}/settings?open=team#team`);
+
+  await bell(page).click();
+  await panel(page).getByText('New sale', { exact: true }).click();
+  await expect(page).toHaveURL(`${APP}/sites/${id}/answers?order=o1`);
+});
+
+test('a billing push opens the creator’s page, not "not found"', async ({
+  page,
+}) => {
+  await signInAs(page, newCreator());
+  const { id } = await draftPage(page, 'Billing push');
+  await page.goto(`${APP}/settings/billing`);
+  await expect(page).toHaveURL(`${APP}/sites/${id}`);
+});
+
 test('the bell sits right beside Publish and the panel fits', async ({
   page,
   request,
