@@ -3,10 +3,10 @@ import { expectNoA11yViolations } from './a11y';
 import { signedEvent } from './billing-event';
 import {
   APP,
+  draftPage,
   livePage,
   MOCK,
   newCreator,
-  newHandle,
   setRole,
   signInAs,
   SITES,
@@ -163,13 +163,10 @@ test('only the owner and admins see it', async ({ page, request }) => {
 
 test('the 14 days are said beside the Buy button', async ({ page }) => {
   await signInAs(page, newCreator());
-  await page.goto(`${APP}/new`);
-  await page.getByLabel('Page name').fill('Not bought yet');
-  await page.getByLabel('Address').fill(newHandle());
-  await page.getByRole('button', { name: 'Make the page' }).click();
-  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit/);
-  const id = page.url().split('/sites/')[1].split('/')[0];
+  // Nothing left to fix, so Publish offers to buy it.
+  const { id } = await draftPage(page, 'Not bought yet');
   await page.goto(`${APP}/sites/${id}/publish`);
+  await expect(page.getByRole('button', { name: /^Buy for/ })).toBeVisible();
   await expect(page.locator('[data-cancel-line]')).toContainText(
     'You can cancel within 14 days of paying'
   );
