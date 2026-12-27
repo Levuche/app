@@ -32,6 +32,7 @@ import {
 } from '@buildbase/sdk';
 import type { D1Database } from '@cloudflare/workers-types';
 import { NO_BADGE_FEATURE, PAGES_FEATURE, SITE_FEATURE } from './billing.ts';
+import { HOLD_WAS_CANCELLED, settleRefunded } from './cancel-store.ts';
 import { lapseDomain } from './domain-store.ts';
 import { DOMAIN_FEATURE } from './domains.ts';
 import {
@@ -229,6 +230,8 @@ export interface BillingEvent {
   reason: string | null;
   /** addon.revoked: a refunded upgrade gave the older rows back. */
   restored: boolean;
+  /** addon.revoked: every grant the purchase wrote. */
+  grantIds: string[];
 }
 
 /** The event in a parsed body, or null when it isn't one. */
@@ -271,6 +274,9 @@ export function readEvent(parsed: unknown): BillingEvent | null {
     reason,
     restored:
       Array.isArray(d.restoredGrantIds) && d.restoredGrantIds.length > 0,
+    grantIds: (Array.isArray(d.grantIds) ? d.grantIds : [])
+      .slice(0, 50)
+      .filter((one): one is string => text(one, ID) !== null),
   };
 }
 
@@ -497,6 +503,14 @@ async function record(
         )
         .bind(decision.site.id, event.workspaceId)
     );
+  // Something its creator cancelled (./cancel.ts) is paid back now.
+  if (
+    event.name === 'addon.revoked' &&
+    event.reason === 'refunded' &&
+    event.workspaceId &&
+    event.grantIds.length
+  )
+    statements.push(settleRefunded(db, event.workspaceId, event.grantIds));
   try {
     await db.batch(statements);
     return true;
@@ -644,6 +658,8 @@ export async function billingEventLog(db: D1Database, limit = 50) {
 export interface BillingHold {
   reason: string;
   at: string | null;
+  /** Whether the page's own people cancelled it, and it was paid back. */
+  cancelled: boolean;
 }
 
 /**
@@ -658,17 +674,21 @@ export async function billingHold(
 ): Promise<BillingHold | null> {
   const row = await db
     .prepare(
-      `SELECT billing_hold AS reason, billing_hold_at AS at FROM sites
-       WHERE id = ?1 AND workspace_id = ?2 AND status = 'offline'
-       AND billing_hold IS NOT NULL`
+      `SELECT s.billing_hold AS reason, s.billing_hold_at AS at,
+         ${HOLD_WAS_CANCELLED} AS cancelled
+       FROM sites s
+       WHERE s.id = ?1 AND s.workspace_id = ?2 AND s.status = 'offline'
+       AND s.billing_hold IS NOT NULL`
     )
     .bind(siteId, workspaceId)
-    .first<BillingHold>();
-  return row ?? null;
+    .first<Omit<BillingHold, 'cancelled'> & { cancelled: number }>();
+  return row ? { ...row, cancelled: row.cancelled === 1 } : null;
 }
 
 /** Why the page was taken down, in the creator's words. */
-export function holdWords(reason: string) {
+export function holdWords(reason: string, cancelled = false) {
+  if (cancelled)
+    return 'It was cancelled, and we’ve sent the money back, so it’s no longer bought.';
   if (reason === 'refunded')
     return 'Its payment was refunded or disputed, so it’s no longer bought.';
   if (reason === 'expired')

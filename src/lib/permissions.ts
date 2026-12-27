@@ -82,6 +82,8 @@ export const ACTIONS = {
   seeBought: MEMBER,
   /** Buy the page or packs, agree to Levuche's terms. */
   buy: BILLING_MANAGE,
+  /** Cancel what was bought from Levuche within 14 days of paying. */
+  cancelPurchase: BILLING_MANAGE,
   /** Receipts. */
   receipts: BILLING_VIEW,
   /** Connect the Stripe account that gets paid, accept Seller terms. */
@@ -295,6 +297,8 @@ export const WHO_CAN: Record<Action, string> = {
   delete: 'Only the owner can delete this page or bring it back.',
   seeBought: 'Only people on this page’s team can see this.',
   buy: 'Ask an admin to buy it.',
+  cancelPurchase:
+    'Only the owner and admins can cancel something bought for this page.',
   receipts: 'Only the owner and admins can see receipts.',
   connectPayouts:
     'Only the owner can connect the account that gets paid and accept the Seller terms.',

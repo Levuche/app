@@ -135,8 +135,9 @@ no longer reach your page, and your levuche.page address is the main one
 again. Afterwards you can delete what you added for Levuche in your
 domain's settings, at the company you bought it from.
 
-Removing it doesn't refund the year. To get that money back, write to us
-within 14 days of paying, as the
+Removing it doesn't refund the year. To get that money back,
+[cancel it](publishing.md#cancel-and-get-your-money-back) in **Settings**,
+under **Payment**, within 14 days of paying, as the
 [Refund policy](https://levuche.com/refunds) says.
 
 ## If something goes wrong

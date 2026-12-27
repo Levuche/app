@@ -150,6 +150,52 @@ test('a page of free sections publishes exactly as before', async ({
   expect(await sellingReads(request, id)).toEqual([]);
 });
 
+test('an old draft with a section Levuche doesn’t offer: removed, then it publishes', async ({
+  page,
+  request,
+}) => {
+  const { id, handle } = await readyPage(page, request);
+  d1(
+    `INSERT INTO blocks (id, page_id, type, props, position)
+     SELECT '${randomUUID()}', p.id, 'review-summary', '{}', 50
+     FROM pages p JOIN handles h ON h.site_id = p.site_id
+     WHERE h.handle = '${handle}' AND p.is_home = 1`
+  );
+
+  await page.goto(`${APP}/sites/${id}/publish`);
+  const gate = page.locator('[data-selling-gate="not-offered"]');
+  await expect(gate).toContainText(
+    'Reviews: this section isn’t offered. Remove it to publish your page.'
+  );
+  await expect(
+    page.getByRole('button', { name: 'Publish', exact: true })
+  ).toHaveCount(0);
+
+  // Its fix opens the section in the editor, where it can be removed.
+  await gate.getByRole('link', { name: 'Open the section' }).click();
+  await expect(page.locator('[data-section-not-offered]')).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.getByRole('button', { name: 'Remove Reviews' }).click();
+  await saved(page);
+  await page.goto(`${APP}/sites/${id}/publish`);
+  await expect(page.locator('[data-selling-gate]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'Version 1 is live.'
+  );
+});
+
+test('no section packs are sold: no row in Settings, though Buildbase lists them (#660)', async ({
+  page,
+  request,
+}) => {
+  const { id } = await readyPage(page, request);
+  await page.goto(`${APP}/sites/${id}/settings?open=packs#packs`);
+  await expect(page.locator('[data-setting-row="payment"]')).toBeVisible();
+  await expect(page.locator('[data-setting-row="packs"]')).toHaveCount(0);
+  await expect(page.getByText('Section packs')).toHaveCount(0);
+});
+
 test('a page that sells lists what needs a fix, each with one fix, and the server refuses it', async ({
   page,
   request,

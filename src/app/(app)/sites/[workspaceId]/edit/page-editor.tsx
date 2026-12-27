@@ -44,6 +44,7 @@ import { usePageLanguageWords } from '@/hooks/use-page-language-words';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import { IconButton } from '@/components/icon-button';
 import { pageBlocks } from '@/components/page-blocks';
+import { sectionName } from '@/lib/section-menu';
 import {
   type PageProduct,
   pickedItem,
@@ -1421,7 +1422,7 @@ export function PageEditor({
         kind: 'deleted',
         block,
         at,
-        label: blockPanel(block.type)?.label ?? block.type,
+        label: blockPanel(block.type)?.label ?? sectionName(block.type),
       });
     }
   };
@@ -2113,7 +2114,7 @@ export function PageEditor({
                 <ol className="m-0 flex list-none flex-col gap-2 p-0">
                   {blocks.map((block, i) => {
                     const info = blockPanel(block.type);
-                    const name = info?.label ?? block.type;
+                    const name = info?.label ?? sectionName(block.type);
                     const note = saleNote(
                       block,
                       addedByAgents.includes(block.id)
@@ -2421,6 +2422,34 @@ export function PageEditor({
                                   Remove
                                 </button>
                               </div>
+                            )}
+                          </div>
+                        ) : null}
+                        {/* One Levuche doesn't offer, on an old draft:
+                            nothing to set, only to remove (`not-offered`). */}
+                        {open && !info ? (
+                          <div
+                            id={`section-${block.id}`}
+                            data-section-not-offered
+                            className="border-lv-line flex flex-col gap-3 border-t p-4"
+                          >
+                            <p className="m-0">
+                              This section isn’t offered, so it can’t go on your
+                              live page.
+                            </p>
+                            {readOnly ? null : (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${name}`}
+                                className={buttonClasses(
+                                  'outline',
+                                  'self-start px-3'
+                                )}
+                                onClick={() => void removeSection(block.id)}
+                              >
+                                <TrashIcon />
+                                Remove
+                              </button>
                             )}
                           </div>
                         ) : null}

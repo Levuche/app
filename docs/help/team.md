@@ -24,6 +24,7 @@ under **Team**, and beside the page's tabs on a larger screen.
 | Change the page's name, picture and address                     |  Yes  |  Yes  |   No   |   No   |
 | Take the page down and put it back                              |  Yes  |  Yes  |   No   |   No   |
 | Buy the page, see receipts                                      |  Yes  |  Yes  |   No   |   No   |
+| Cancel something bought in the last 14 days                     |  Yes  |  Yes  |   No   |   No   |
 | Add, connect or remove the own domain                           |  Yes  |  Yes  |   No   |   No   |
 | Put things on sale                                              |  Yes  |  Yes  |   No   |   No   |
 | See, send on, download or delete form answers                   |  Yes  |  Yes  |   No   |   No   |
@@ -94,7 +95,8 @@ can't delete your Levuche account: delete the page or remove them first.
   form or a newsletter sign-up, and an email when the page goes offline
   because its payment was refunded, disputed or ended. Editors and viewers
   don't get these, and someone removed from the team stops getting them
-  straight away.
+  straight away. They also get one when something bought for the page is
+  cancelled.
 - **The owner** gets an email when someone leaves the page.
 - **Each person** gets their own invitation by email.
 

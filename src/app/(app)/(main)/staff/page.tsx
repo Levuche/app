@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { cn } from '@levuche/kit';
 import { billingEventLog, OUTCOME_WORDS } from '@/lib/billing-events';
 import { buttonClasses } from '@/lib/button';
+import { CANCEL_DAYS, payBackBy, purchaseName } from '@/lib/cancel';
+import { openCancellations } from '@/lib/cancel-store';
+import { dayWords } from '@/lib/domains';
 import {
   Table,
   TableBody,
@@ -45,6 +48,7 @@ import { requireStaff } from '@/lib/staff-session';
 import {
   allowSelling,
   close,
+  closeCancelled,
   pause,
   setSelling,
   testAlert,
@@ -69,6 +73,7 @@ const DONE: Record<string, string> = {
   paused: 'The site is paused. Its creator sees why.',
   unpaused: 'The site is back as it was before the pause.',
   closed: 'Those reports are closed. The site stays up.',
+  'cancel-closed': 'Marked as sorted. Nothing was paid back by this.',
   'no-reason': 'Choose a reason to pause the site.',
   ...SELLING.done,
   'alert-sent': 'Test alert sent. The email can take a few minutes.',
@@ -94,7 +99,7 @@ const when = (iso: string | null) =>
     : 'unknown';
 
 const BASE = '/staff';
-const PAGE_KEYS = ['rpage', 'ppage', 'bpage', 'lpage'];
+const PAGE_KEYS = ['rpage', 'ppage', 'cpage', 'bpage', 'lpage'];
 
 const link = 'text-lv-link font-semibold underline-offset-4 hover:underline';
 const card =
@@ -116,16 +121,25 @@ export default async function StaffPage({ searchParams }: Props) {
   const done = typeof params.done === 'string' ? params.done : undefined;
   const query = readTableQuery(params);
   const db = await database();
-  const [reported, paused, log, sellingOn, sellingOff, flips, billing] =
-    await Promise.all([
-      openReports(db),
-      pausedSites(db),
-      moderationLog(db, 500),
-      readKillSwitch(db),
-      sellingOffPages(db),
-      sellingSwitchLog(db),
-      billingEventLog(db, 500),
-    ]);
+  const [
+    reported,
+    paused,
+    log,
+    sellingOn,
+    sellingOff,
+    flips,
+    billing,
+    cancelled,
+  ] = await Promise.all([
+    openReports(db),
+    pausedSites(db),
+    moderationLog(db, 500),
+    readKillSwitch(db),
+    sellingOffPages(db),
+    sellingSwitchLog(db),
+    billingEventLog(db, 500),
+    openCancellations(db),
+  ]);
   const built = sellingBuilt(process.env);
   // One search for every list by page address, and pages for each list on
   // its own (#944), so a busy week stays readable.
@@ -142,6 +156,11 @@ export default async function StaffPage({ searchParams }: Props) {
   const pausedShown = pageOf(
     find(paused, (site) => site.handle),
     at('ppage'),
+    10
+  );
+  const cancelledShown = pageOf(
+    find(cancelled, (one) => one.handle),
+    at('cpage'),
     10
   );
   const billingShown = pageOf(
@@ -493,6 +512,80 @@ export default async function StaffPage({ searchParams }: Props) {
               </li>
             ))}
           </ol>
+        )}
+      </section>
+
+      <section aria-labelledby="cancellations" className="flex flex-col gap-4">
+        <h2 id="cancellations" className="text-app-heading m-0 font-semibold">
+          Money to pay back
+        </h2>
+        <p className="m-0">
+          What creators cancelled within {CANCEL_DAYS} days of paying, the
+          oldest first. In Buildbase, open Billing, then Grants, find the
+          purchase, press Refund and take the add-on back too. It then leaves
+          this list by itself. Mark one as sorted only when you pay it back
+          another way or it was asked too late.
+        </p>
+        {cancelled.length === 0 ? (
+          <p className="m-0">Nothing to pay back.</p>
+        ) : (
+          <>
+            <Table label="Money to pay back" stack>
+              <TableCaption>Money to pay back</TableCaption>
+              <TableHeader>
+                <tr>
+                  <TableHead>Bought</TableHead>
+                  <TableHead>Page</TableHead>
+                  <TableHead>Paid</TableHead>
+                  <TableHead>Cancelled</TableHead>
+                  <TableHead>Pay back by</TableHead>
+                  <TableHead>Sorted</TableHead>
+                </tr>
+              </TableHeader>
+              <TableBody>
+                {cancelledShown.rows.length === 0 ? (
+                  <TableEmpty colSpan={6}>
+                    Nothing matches. Try another search.
+                  </TableEmpty>
+                ) : (
+                  cancelledShown.rows.map((one) => (
+                    <TableRow key={one.id} data-cancellation={one.feature}>
+                      <TableCell className="font-semibold">
+                        {purchaseName(one.feature)} ({one.offerSlug})
+                      </TableCell>
+                      <TableCell label="Page" className="break-all">
+                        {one.handle ? siteAddress(one.handle) : 'no page'}
+                      </TableCell>
+                      <TableCell label="Paid">
+                        {one.paidAt
+                          ? when(one.paidAt)
+                          : 'Not known: check it in Buildbase'}
+                      </TableCell>
+                      <TableCell label="Cancelled">
+                        {when(one.askedAt)}
+                      </TableCell>
+                      <TableCell label="Pay back by">
+                        {dayWords(payBackBy(one.askedAt))}
+                      </TableCell>
+                      <TableCell label="Sorted">
+                        <form action={closeCancelled}>
+                          <input type="hidden" name="id" value={one.id} />
+                          <PressOnce
+                            busy="Saving…"
+                            aria-label={`Mark as sorted: ${purchaseName(one.feature)}, ${one.handle ? siteAddress(one.handle) : 'no page'}`}
+                            className={buttonClasses('outline', namedButton)}
+                          >
+                            Mark as sorted
+                          </PressOnce>
+                        </form>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+            {pager('cpage', cancelledShown, 'cancellations')}
+          </>
         )}
       </section>
 

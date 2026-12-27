@@ -30,12 +30,15 @@ import { WhenLiveNote } from '@/components/when-live';
 import { buttonClasses } from '@/lib/button';
 import { HOLD_DAYS, RESTORE_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
-import { GUEST_WORDS, savePageHref } from '@/lib/guest';
+import { GUEST_WORDS, savePageHref, shownEmail, shownName } from '@/lib/guest';
+import { requireUser } from '@/lib/buildbase';
 import { siteAddress } from '@/lib/handle';
 import { domainStore } from '@/lib/domain-store';
 import { domainState } from '@/lib/domains';
 import { domainOffer, domainsAreOpen } from '@/lib/site-domain';
 import { paidWords, priceWords } from '@/lib/billing';
+import { canCancel, purchasesHeld } from '@/lib/cancel';
+import { cancellationsOf } from '@/lib/cancel-store';
 import { aRole, ROLES_IN_A_LINE } from '@/lib/permissions';
 import { hasSold } from '@/lib/selling/sold';
 import { sellingVisible } from '@/lib/selling/switches';
@@ -68,6 +71,7 @@ import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
 import { DeleteSite, SoldPage } from '../delete-site';
 import { BadgeSetting } from '../badge-setting';
+import { CancelPurchases, type CancelRow } from '../cancel-purchases';
 import { ownSite } from '@/lib/own-site';
 import { FooterSettings } from '../footer-settings';
 import { LeavePage } from '../leave-page';
@@ -265,9 +269,14 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const store = siteStore(await database(), { workspaceId });
   const sitePages = await store.pages(site.id);
   const home = sitePages.find((page) => page.isHome);
-  // Prices for hiding the badge, and for the own domain row (#704) wherever
-  // own domains are open; none when what the page holds can't be read.
-  const pricesWanted = noBadge !== null || domainsAreOpen();
+  // What was bought in the last 14 days can be cancelled under Payment, by
+  // those who may buy (cancel.ts); it's read from the add-ons list.
+  const mayCancel = allows('cancelPurchase') && !guest;
+  // Prices too, for hiding the badge, and for the own domain row (#704)
+  // wherever own domains are open; none when what the page holds can't be
+  // read.
+  const pricesWanted =
+    (mayCancel && paid) || noBadge !== null || domainsAreOpen();
   const [
     blocks,
     legal,
@@ -283,6 +292,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     inspired,
     affiliate,
     own,
+    cancelled,
+    user,
   ] = await Promise.all([
     home ? store.blocks(home.id) : [],
     store.legal(site.id),
@@ -301,7 +312,21 @@ export default async function SettingsPage({ params, searchParams }: Props) {
     myAffiliate(),
     // For the footer's small links to the site's own pages (#22).
     ownSite(await database(), { workspaceId, site, pages: sitePages }),
+    mayCancel ? cancellationsOf(await database(), workspaceId) : null,
+    requireUser(),
   ]);
+  const cancelRows: CancelRow[] | null =
+    cancelled && offers
+      ? purchasesHeld(offers).flatMap((one) => {
+          const row = cancelled.get(one.grantId);
+          if (!row && !canCancel(one.paidAt)) return [];
+          const asked = row
+            ? { at: row.askedAt, closed: row.settledAs === 'closed' }
+            : null;
+          const { grantId, name, after, paidAt } = one;
+          return [{ grantId, name, after, paidAt, asked }];
+        })
+      : null;
   const domainOffered = domainsAreOpen() ? domainOffer(offers) : null;
   const domainPrice = domainOffered ? priceWords(domainOffered) : null;
   const badge = badgeShown(noBadge, offers);
@@ -622,6 +647,15 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     </SiteSettingButton>
                   </Allowed>
                 )}
+                {/* Shown when there is something to cancel, or when it
+                    can't be told on a page that is bought. */}
+                {mayCancel && (cancelRows ? cancelRows.length > 0 : paid) ? (
+                  <CancelPurchases
+                    workspaceId={workspaceId}
+                    rows={cancelRows}
+                    person={{ name: shownName(user), email: shownEmail(user) }}
+                  />
+                ) : null}
               </SettingRow>
             </Group>
             <Group title={GROUPS[3].title}>

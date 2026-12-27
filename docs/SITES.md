@@ -246,6 +246,41 @@ Setting it up is the owner's (docs/DEPLOY.md): the endpoint and its secret
 in the Buildbase console, development first, the Worker secret, and an
 Access bypass for this one path on app-dev.
 
+## Cancelling within 14 days
+
+Anything bought from Levuche (the page, several pages, an own-domain year,
+no-badge) can be cancelled within 14 days of paying, for all
+the money back, by the Refund policy. For buyers in the EU the law also asks
+for a button on the site itself, labelled "withdraw from contract here", then
+a second one that confirms, and an email with the date and time
+(`src/lib/cancel.ts`: keep `CANCEL_WORDS.button` and `.confirm` as they are).
+Levuche shows it to everyone. It covers Levuche's own sales, not what
+creators sell.
+
+- **Where.** Settings, Payment, Changed your mind? (`CancelPurchases`), for
+  the owner and admins (`cancelPurchase`). It lists each purchase the page
+  holds that can still be cancelled, from Buildbase's `held` rows, one per
+  `purchaseId`. `CancelLine` says it beside every Buy button.
+- **The 14 days.** Counted from when the grant was written, read from its
+  Buildbase id, so a year bought early counts from paying and not from when
+  it starts; then from `startsAt`. They end when the 14th day has ended in
+  every time zone. With neither readable the button still shows and the team
+  checks the day. When Buildbase can't list what the page holds, the row
+  says so.
+- **Asking.** `cancel-actions.ts` reads the purchase from Buildbase again,
+  writes one `cancellations` row per grant (a second press answers the
+  first one) and sends the confirmation to whoever pressed; after the
+  answer, the page's owner and other admins get it too, and the team's inbox
+  (`REPORT_ALERT_TO`) what to pay back and by when. A failed email doesn't
+  undo it: the screen says it didn't go. Nothing stops working yet.
+- **Paying back** is by hand, as Levuche never moves money: `/staff`, Money
+  to pay back, lists what's open. In Buildbase, Billing, Grants, Refund, with
+  the add-on taken back. Its `addon.revoked` (reason `refunded`) then does
+  what it always does and settles the row in the same batch
+  (`settleRefunded`, by `grantIds`), and Home and the offline email say the
+  page was cancelled (`HOLD_WAS_CANCELLED`). Mark as sorted closes one that
+  was paid back another way or asked too late.
+
 ## Publishing
 
 `/sites/<workspace id>/publish` (#21), under the Page tab. Admins and editors publish; viewers see the versions in Settings, under More.

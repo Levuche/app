@@ -132,6 +132,27 @@ Only the page's owner and admins can buy it. An editor sees who to ask.
 
 Your receipt is in **Settings**, under **Payment**.
 
+## Cancel and get your money back
+
+You can cancel anything you bought from Levuche within 14 days of paying and
+get all your money back: your page, several pages, your own domain
+or hiding the badge. You don't need a reason, and it doesn't matter if
+your page is live. Only the page's owner and admins can do it.
+
+1. In **Settings**, open **Payment** and find **Changed your mind?**. It
+   lists what you can still cancel, and until when.
+2. Choose **Withdraw from contract here** under the one you want to cancel.
+   (Those are the words the law in the EU asks for.)
+3. Read what stops, then choose **Confirm withdrawal**.
+
+You get an email with the day and time you cancelled. We send the money back
+to the card you paid with, usually within 5 working days, and what you bought
+works until then. When it's a page, it then goes offline. Your draft, its
+versions and your link are kept, so you can buy it again later.
+
+The [Refund policy](https://levuche.com/refunds) has the full rules. This is
+about what you buy from Levuche, not what people buy from you.
+
 ## If something goes wrong
 
 - **"Needs a fix"**: a section isn't finished. Something is missing, such as

@@ -26,6 +26,7 @@ import {
   readEvent,
   type Takedown,
 } from './billing-events.ts';
+import { askCancel, cancellationsOf } from './cancel-store.ts';
 import { siteStore } from './db.ts';
 import { pauseSite, unpauseSite } from './moderation.ts';
 import { starterBlocks } from './starter.ts';
@@ -241,6 +242,47 @@ test('a body that is not an event, or whose id differs from the header, is 400',
   assert.equal(await logged(d.id), null);
 });
 
+test('a refund of something its creator cancelled settles it, and says so', async () => {
+  const { store, site } = await liveSite('ws-bill-cancel', 'bill-cancel');
+  const ask = (grantId: string, feature: string) =>
+    askCancel(
+      db,
+      {
+        siteId: site.id,
+        workspaceId: 'ws-bill-cancel',
+        userId: 'creator-1',
+      },
+      { grantId, offerSlug: `${feature}-offer`, feature, paidAt: null }
+    );
+  await ask('g-page', 'site');
+  await ask('g-pack', 'pack-media');
+  // Another reason, or another purchase, settles nothing.
+  const kept = { grantIds: ['g-pack'], reason: 'max_per_subject' };
+  await send(refunded('ws-bill-cancel', kept));
+  await send(refunded('ws-bill-cancel', { grantIds: ['g-other', 'g-page'] }));
+  const rows = await cancellationsOf(db, 'ws-bill-cancel');
+  assert.equal(rows.get('g-page')?.settledAs, 'refunded');
+  assert.equal(rows.get('g-pack')?.settledAs, null);
+  assert.equal((await siteRow(site.id))?.status, 'offline');
+
+  const hold = await billingHold(db, 'ws-bill-cancel', site.id);
+  assert.equal(hold?.cancelled, true);
+  assert.match(holdWords('refunded', true), /was cancelled/);
+  assert.doesNotMatch(holdWords('refunded', true), /disputed/);
+
+  // Bought again and disputed another day: not a cancellation.
+  await db
+    .prepare(
+      `UPDATE sites SET billing_hold_at = '2099-01-01T00:00:00.000Z'
+       WHERE id = ?1`
+    )
+    .bind(site.id)
+    .run();
+  const later = await billingHold(db, 'ws-bill-cancel', site.id);
+  assert.equal(later?.cancelled, false);
+  assert.equal((await store.get(site.id))?.liveVersion, 1);
+});
+
 test('a refund of the page payment takes a live page offline, as Set offline does', async () => {
   const { store, site } = await liveSite('ws-bill-refund', 'bill-refund');
   const d = refunded('ws-bill-refund');
@@ -261,6 +303,7 @@ test('a refund of the page payment takes a live page offline, as Set offline doe
   // The creator sees why, and only for their own workspace.
   const hold = await billingHold(db, 'ws-bill-refund', site.id);
   assert.equal(hold?.reason, 'refunded');
+  assert.equal(hold?.cancelled, false);
   assert.ok(hold?.at);
   assert.equal(await billingHold(db, 'ws-someone-else', site.id), null);
   assert.match(holdWords('refunded'), /refunded or disputed/);

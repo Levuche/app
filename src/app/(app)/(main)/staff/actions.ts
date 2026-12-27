@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { closeCancellation } from '@/lib/cancel-store';
 import {
   closeReports,
   isReportReason,
@@ -94,6 +95,20 @@ export async function close(form: FormData) {
     actor: user.id,
   });
   done(closed ? 'closed' : 'not-changed');
+}
+
+/**
+ * Closes a cancellation that isn't paid back in Buildbase, whose own event
+ * closes the others (src/lib/billing-events.ts).
+ */
+export async function closeCancelled(form: FormData) {
+  const user = await requireStaff();
+  const closed = await closeCancellation(
+    await database(),
+    String(form.get('id') ?? ''),
+    user.id
+  );
+  done(closed ? 'cancel-closed' : 'not-changed');
 }
 
 /** The kill switch (#186): every page stops or starts taking orders. */

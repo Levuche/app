@@ -513,6 +513,12 @@ Home still says why, and the log shows `billing-email-failed lookup 401`.
 With no `BUILDBASE_API_TOKEN` at all, no creator email goes either.
 `REPORT_ALERT_TO` isn't needed for it.
 
+When a creator cancels something they bought from Levuche within 14 days
+([SITES.md](SITES.md#cancelling-within-14-days)), the same key sends the
+confirmation, and `REPORT_ALERT_TO` gets an email with what to pay back and
+by when. Without `REPORT_ALERT_TO` nobody on the team is told by email:
+look at **Money to pay back** on `/staff`.
+
 Billing events (#282, [SITES.md](SITES.md#billing-events)): a page whose
 payment is refunded, disputed or ended goes offline only once Buildbase
 sends its events to the app. Development first, then production, by the
