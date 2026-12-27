@@ -3618,7 +3618,13 @@ notification for every page the person is on. Don't use the SDK's
 the list whether or not email or push delivered it; sign-in codes never
 are. `notificationTarget` (`src/lib/notification-link.ts`) says what a press
 opens: Buildbase's own `/settings/billing` isn't a screen here, so it goes to
-Settings > Payment. The live connection needs Buildbase's `wss:` host in
+Settings > Payment (from a push, `BILLING_REDIRECTS` sends it to Your
+pages). An address on this app opens in it, and one sent without a link
+opens the screen in `SCREENS` for its event: a new kind that a creator acts
+on gets a line there. A push opens what Buildbase puts in it, never
+`SCREENS`: for a sale or a booking that is `terms.sellerScreens` in
+Buildbase's Selling settings (`order`, `booking`, `request`), one address
+each with `{workspaceId}` and `{orderId}`. The live connection needs Buildbase's `wss:` host in
 `connect-src` (`next.config.ts`); without it the list still refreshes each
 minute. Its look is fix 11 in `globals.css`. Tests: `e2e/notifications.spec.ts`, with `POST /e2e/notifications` on
 the stand-in Buildbase.
