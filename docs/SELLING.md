@@ -200,7 +200,9 @@ Levuche" and the published page's contact email with each checkout
 (`mailFrom`, `src/lib/selling/mail-from.ts`), and the order keeps them, so a
 reply to any of those reaches the seller. Orders from before keep Levuche's
 name and reply address, and a contact email changed later counts from the next
-order.
+order. The owner or an admin can have Buildbase send an order's receipt again
+from its sheet in Selling > Orders (#1553): to the address it was bought with
+only, once a minute and three times a day for each order.
 
 **Stopping.** `/stop-emails/<code>` in the app asks once, then keeps the stop
 in `buyer_email_stops`, for that page alone. Opening the link changes

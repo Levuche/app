@@ -163,6 +163,17 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+If someone else on your team refunded the order while you had it open,
+nothing more goes back: the order says how much has been refunded and
+what's left, so you can choose again.
+
+### Send a receipt again
+
+If a buyer can't find their receipt, open the order and choose **Send the
+receipt again**. It goes only to the email address they bought with, so
+check that it's spelled right. You can send it once a minute and three
+times a day. Only the owner and admins can send it.
+
 ### If a buyer disputes a payment
 
 A buyer can ask their bank to take a payment back. That's a dispute. The

@@ -80,6 +80,9 @@
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
+ * - Not on a board, added for the receipt sent again and two people
+ *   refunding one order (#1553): ordersTable.sheet.resend to hours, raced
+ *   and racedAll.
  * The owner picked sale card version B: the "I confirm the above" box,
  * saleCard.confirmBox, must be ticked before Put on sale works.
  */
@@ -1516,6 +1519,39 @@ export const CREATOR_SELLING_WORDS = {
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
         'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
+      /**
+       * Not on a board (#1553): someone else refunded the order while this
+       * sheet was open, so this press sent nothing back.
+       */
+      raced: (refunded: string, left: string) =>
+        `Someone else refunded this order while you had it open: ${refunded} has gone back in all, so nothing more was sent. ${left} is left to refund.`,
+      racedAll: (refunded: string) =>
+        `Someone else refunded this order while you had it open: ${refunded} has gone back in all, so nothing more was sent. Nothing is left to refund.`,
+      /** Not on a board (#1553): the buyer's receipt sent again. */
+      resend: 'Send the receipt again',
+      resending: 'Sending…',
+      resendLead:
+        'It goes to the address above and nowhere else, at most three times a day.',
+      resentTo: (address: string) => `Receipt sent again to ${address}.`,
+      resent_toast: 'Receipt sent again',
+      /** The wait in words: `waitWords` in selling/order-receipt.ts. */
+      resendSoon: (wait: string) =>
+        `It was sent less than a minute ago. Try again in ${wait}.`,
+      resendDay: (wait: string) =>
+        `It’s been sent three times today, the most for one day. You can send it again in ${wait}.`,
+      resendLimited:
+        'It was sent a moment ago, or three times today already. Try again later.',
+      resendGone:
+        'There’s no receipt to send for this order. The buyer’s email may have been removed.',
+      resendUnavailable: 'Sending a receipt again isn’t available yet.',
+      resendBroken:
+        'Receipts can’t be sent again right now. Write to us if it keeps happening.',
+      resendNotYours: 'Only the owner and admins can send a receipt again.',
+      resendFailed: 'The receipt didn’t send. Try again in a moment.',
+      seconds: (n: number) => (n === 1 ? '1 second' : `${n} seconds`),
+      minutes: (n: number) =>
+        n === 1 ? 'about a minute' : `about ${n} minutes`,
+      hours: (n: number) => (n === 1 ? 'about an hour' : `about ${n} hours`),
     },
     /** Not on a board yet (#401): sending an order, in its sheet. */
     shipping: {
