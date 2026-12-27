@@ -19,7 +19,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import { pageTheme } from '@/lib/page-fonts';
-import { firstSteps } from '@/lib/first-steps';
+import { firstSteps, hasOwnContent } from '@/lib/first-steps';
 import { siteAddress } from '@/lib/handle';
 import { domainStore } from '@/lib/domain-store';
 import { domainState } from '@/lib/domains';
@@ -36,6 +36,7 @@ import { previewSales } from '@/lib/selling/buy';
 import { sellsHere } from '@/lib/blocks';
 import { sellingNotices } from '@/lib/selling-events';
 import { site as levuche } from '@/lib/site';
+import { domainsAreOpen } from '@/lib/site-domain';
 import { SITE_STATUS } from '@/lib/site-status';
 import {
   databases,
@@ -52,6 +53,7 @@ import { BillingHoldNotice } from './billing-hold-notice';
 import { DeletedSite } from './deleted-site';
 import { ExampleIdeas } from './example-ideas';
 import { FirstSteps } from './first-steps';
+import { PageCheck, PageCheckWaiting } from './page-check';
 import { PagePreview } from './page-preview';
 import { PausedNotice } from './paused-notice';
 import { SellingNotices } from './selling-notices';
@@ -115,12 +117,22 @@ const badge =
  * none when all is done), and what's my link (to copy or share). Everything
  * set once or rarely is in Settings; editing is the Page tab. Under the
  * status, which version visitors see and when it was published (#21,
- * #25). Visits and clicks join as a fourth answer with #27. Last, for
- * editors, a few example pages to borrow sections from (#172).
+ * #25). Visits and clicks join as a fourth answer with #27. Then, for
+ * editors, the page check (#1650), folded, and a few example pages to
+ * borrow sections from (#172).
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const { site, role, isOwner, can, allows, paid, paidKnown, ownerName } =
-    await getSite((await params).workspaceId, true);
+  const {
+    site,
+    role,
+    isOwner,
+    can,
+    allows,
+    paid,
+    paidKnown,
+    pagesOwned,
+    ownerName,
+  } = await getSite((await params).workspaceId, true);
   const done = (await searchParams)?.done;
   // Now and then, pages deleted long enough ago go for good (#26).
   after(purgeOldSites);
@@ -479,6 +491,24 @@ export default async function SitePage({ params, searchParams }: Props) {
                   workspaceId={workspaceId}
                   siteId={site.id}
                   className={card}
+                />
+              </Suspense>
+            ) : null}
+
+            {/* What the page still misses (#1650), once it holds something of
+                the creator's. A showcase is the creator's to finish. */}
+            {editor &&
+            !paused &&
+            !site.showcaseFor &&
+            (site.liveVersion !== null || hasOwnContent(blocks)) ? (
+              <Suspense fallback={<PageCheckWaiting />}>
+                <PageCheck
+                  workspaceId={workspaceId}
+                  site={site}
+                  written={written}
+                  morePages={pagesOwned}
+                  selling={allows('seeSales')}
+                  ownDomain={allows('ownDomain') && !domain && domainsAreOpen()}
                 />
               </Suspense>
             ) : null}
