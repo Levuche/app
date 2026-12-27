@@ -6,6 +6,7 @@ import {
   livePage,
   MOCK,
   newCreator,
+  newHandle,
   setRole,
   signInAs,
   SITES,
@@ -20,8 +21,11 @@ test.skip(
   'Needs the stand-in Buildbase server, a local database and the sites Worker.'
 );
 
-const settings = (id: string) =>
-  `${APP}/sites/${id}/settings?open=payment#payment`;
+/** Opens Settings, Payment afresh: the same address again would only scroll. */
+async function openPayment(page: Page, id: string) {
+  await page.goto('about:blank');
+  await page.goto(`${APP}/sites/${id}/settings?open=payment#payment`);
+}
 const part = (page: Page) => page.locator('[data-cancel-purchases]');
 const PAGE_BUTTON = 'Withdraw from contract here: Your page';
 
@@ -41,7 +45,7 @@ test('a page can be cancelled within 14 days, and the refund then takes it offli
       }[]
     ).filter((one) => one.subject.includes(`${handle}.levuche.page`));
 
-  await page.goto(settings(id));
+  await openPayment(page, id);
   await expect(part(page)).toContainText('within 14 days of paying');
   await expect(part(page)).toContainText('You can cancel until');
   const button = part(page).getByRole('button', { name: PAGE_BUTTON });
@@ -77,7 +81,7 @@ test('a page can be cancelled within 14 days, and the refund then takes it offli
   expect(toPerson?.text).not.toContain(id);
   expect((await request.get(`${SITES}/${handle}`)).status()).toBe(200);
 
-  await page.goto(settings(id));
+  await openPayment(page, id);
   await expect(part(page)).toContainText('You cancelled this on');
   await expect(button).toHaveCount(0);
 
@@ -124,14 +128,14 @@ test('after 14 days there is nothing to cancel, and an extra has its own button'
   await request.post(`${MOCK}/e2e/paid`, {
     data: { workspaceId: id, daysAgo: 20 },
   });
-  await page.goto(settings(id));
+  await openPayment(page, id);
   await expect(page.locator('[data-setting-row="payment"]')).toBeVisible();
   await expect(part(page)).toHaveCount(0);
 
   await request.post(`${MOCK}/e2e/paid`, {
     data: { workspaceId: id, feature: 'pack-media' },
   });
-  await page.goto(settings(id));
+  await openPayment(page, id);
   await expect(part(page).locator('[data-cancel-row]')).toHaveCount(1);
   await expect(
     part(page).getByRole('button', { name: /^Withdraw from contract here: / })
@@ -149,10 +153,10 @@ test('only the owner and admins see it', async ({ page, request }) => {
   await setRole(request, id, admin, 'admin');
   await setRole(request, id, editor, 'editor');
   await signInAs(page, admin);
-  await page.goto(settings(id));
+  await openPayment(page, id);
   await expect(part(page)).toBeVisible();
   await signInAs(page, editor);
-  await page.goto(settings(id));
+  await openPayment(page, id);
   await expect(page.locator('[data-setting-row="payment"]')).toBeVisible();
   await expect(part(page)).toHaveCount(0);
 });
@@ -161,6 +165,7 @@ test('the 14 days are said beside the Buy button', async ({ page }) => {
   await signInAs(page, newCreator());
   await page.goto(`${APP}/new`);
   await page.getByLabel('Page name').fill('Not bought yet');
+  await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page).toHaveURL(/\/sites\/[^/]+\/edit/);
   const id = page.url().split('/sites/')[1].split('/')[0];

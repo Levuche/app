@@ -101,7 +101,7 @@ test.describe('layout', () => {
       `${site}/stats`,
       `${site}/answers`,
       `${site}/settings`,
-      `${site}/settings?open=payment#payment`,
+      `${site}/settings?open=payment`,
       `${site}/domain`,
       `${site}/policies`,
       `${site}/publish`,
