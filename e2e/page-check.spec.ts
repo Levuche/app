@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { expectNoA11yViolations } from './a11y';
 import { expectCleanLayout } from './layout';
@@ -8,6 +9,13 @@ import { APP, livePage, newCreator, setRole, signInAs } from './live-page';
  * tests of each line): folded, ticking itself as the page is filled in, each
  * open line leading to the place to fix it, and nothing for a viewer.
  */
+/**
+ * The card, once it's in its place: it streams in after the rest of Home, and
+ * for a moment the browser holds it a second time, out of sight.
+ */
+const checkOn = (page: Page) =>
+  page.locator('[data-page-check]').filter({ visible: true });
+
 test.skip(
   Boolean(process.env.E2E_BASE_URL),
   'Needs the stand-in Buildbase to sign in and pay.'
@@ -22,7 +30,7 @@ test('Home lists what a page still misses, and a line ticks once it is there', a
   const { id } = await livePage(page, request, 'Mia Rao');
   const home = `${APP}/sites/${id}`;
   await page.goto(home);
-  const check = page.locator('[data-page-check]');
+  const check = checkOn(page);
   const line = (name: string) => check.locator(`[data-check="${name}"]`);
 
   // Folded, it says how far it is and what's next.
@@ -84,7 +92,7 @@ test('the open list holds together at every width, in light and dark', async ({
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`${APP}/sites/${id}`);
-      const check = page.locator('[data-page-check]');
+      const check = checkOn(page);
       await check.locator('summary').click();
       await expect(check.locator('[data-check="questions"]')).toBeVisible();
       await expectCleanLayout(
@@ -113,7 +121,7 @@ test('an editor sees the page check without the owner’s lines, a viewer none o
 
   await signInAs(page, editor);
   await page.goto(`${APP}/sites/${id}`);
-  const check = page.locator('[data-page-check]');
+  const check = checkOn(page);
   await check.locator('summary').click();
   await expect(
     check.locator('[data-check="intro"]').getByRole('link')
