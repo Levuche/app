@@ -301,7 +301,9 @@ The owner can change their mind for 30 days: open the page and choose
 sections, versions and pictures are removed for good and the address is
 free for anyone to take.
 
-Deleting a page doesn't refund it. If you bring it back within 30 days, you
+Deleting a page doesn't refund it. If you paid in the last 14 days and want
+your money back, [cancel it](publishing.md#cancel-and-get-your-money-back)
+before you delete the page. If you bring it back within 30 days, you
 don't have to buy it again.
 
 ## If something goes wrong

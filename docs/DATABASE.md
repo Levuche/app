@@ -131,7 +131,10 @@ sorted; null for anything not shipped), and `policies.topic` (#349, #399).
 `0065_buyer_emails.sql` holds the emails creators write to buyers (#279,
 [SELLING.md](SELLING.md#emails-to-buyers-279)), and
 `0104_news_and_reminders.sql` the people who signed up for them and
-the reminders of unpaid checkouts.
+the reminders of unpaid checkouts. `0105_cancellations.sql` is for
+`cancellations`, what creators cancelled within 14 days of paying Levuche
+([SITES.md](SITES.md#cancelling-within-14-days)): Buildbase ids only, and
+kept when the page is removed for good, as a payment's record.
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:
@@ -195,6 +198,7 @@ addresses a page holds and its reports:
 | `form_answers`           | visitor's send through a form section: page, block, live version, the checked answers, how passing them on went; no IP or cookie (C7)                                                                                                                                                                                                    |
 | `news_signups`           | newsletter sign-up asked to confirm by email (#279): its answer, a one-way hash of page and address, when it was asked and confirmed; its id is the confirm link's code; goes with the answer                                                                                                                                            |
 | `billing_events`         | Buildbase billing or account event, by its id: name, workspace or user, site, add-on feature, reason and what the app did; replays change nothing; insert-only (#282, #1113)                                                                                                                                                             |
+| `cancellations`          | purchase from Levuche its creator cancelled within 14 days (0105): page, who, the grant, when paid and asked, and how it was settled (`refunded` or `closed`)                                                                                                                                                                            |
 | `selling_events`         | Buildbase selling event by its id: name, time, site, order, payout or seller id, one word of state, whether a page matched; never the buyer; replays change nothing; insert-only (#351)                                                                                                                                                  |
 
 A site's status is one of `unpublished`, `live`, `offline` (taken down by

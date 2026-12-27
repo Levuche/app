@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LockIcon } from '@/components/app-icons';
 import { BuyButton } from '@/components/buy-button';
+import { CancelLine } from '@/components/cancel-line';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
@@ -192,6 +193,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
             {label}
           </BuyButton>
         </BuyForm>
+        <CancelLine />
       </Allowed>
     ) : null;
 

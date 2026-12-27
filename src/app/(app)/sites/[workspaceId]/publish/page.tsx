@@ -5,6 +5,7 @@ import { AgentChangeList } from '@/components/agent-change-list';
 import { TeammatesNote } from '@/components/teammates-note';
 import { teammatesAtWork } from '@/lib/saved-part';
 import { BuyButton } from '@/components/buy-button';
+import { CancelLine } from '@/components/cancel-line';
 import { CheckoutReturn } from '@/components/checkout-return';
 import { TrackOutcome } from '@/components/track-outcome';
 import { AffiliateLine } from '@/components/affiliate-line';
@@ -378,6 +379,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
             You pay on a secure checkout page, then come back here to publish.
             Your receipt is kept in Settings, under Payment.
           </p>
+          <CancelLine />
         </BuyForm>
       ) : (
         <p className="m-0">{whyNotForSale(offer, need ?? undefined)}</p>
