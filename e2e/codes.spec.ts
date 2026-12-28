@@ -191,15 +191,18 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   // A date its field can't take is never dropped in silence, nor a time
   // with no day.
   const ends = form.getByRole('group', { name: /^Ends/ });
+  const time = ends.getByRole('combobox', { name: 'Time' });
   await ends.getByLabel('Day').fill('31 Jan 2020');
-  await form.getByRole('button', { name: 'Make code' }).click();
+  await ends.getByLabel('Day').press('Tab');
   await expect(ends).toContainText('or later');
+  await form.getByRole('button', { name: 'Make code' }).click();
   await expect(ends.getByLabel('Day')).toBeFocused();
   await ends.getByLabel('Day').fill('');
-  await ends.getByLabel('Time').fill('18:00');
+  await time.fill('18:00');
+  await expect(ends).not.toContainText('or later');
   await form.getByRole('button', { name: 'Make code' }).click();
   await expect(ends).toContainText('Choose a day too, or clear the time.');
-  await ends.getByLabel('Time').fill('');
+  await time.fill('');
   await expectNoA11yViolations(page, '#discount-code');
   await shot('form');
   await form.getByRole('button', { name: 'Make code' }).click();
