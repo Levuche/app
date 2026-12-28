@@ -1679,6 +1679,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     below", settings "Edit", delete "Remove", which removes at once).
     Read-only users get `<PreviewMode>` and no frame handlers. The editor
     owns the block list; blocks never draw their own editor buttons.
+  - **The frame adds nothing to the page's look.** `AS_ON_THE_PAGE`
+    (`edit/editor-preview.tsx`) makes a framed section fill its place and
+    takes the add button's room out of the gap below, so the preview's boxes
+    are the page's own. `e2e/arrange.spec.ts` checks it; anything new inside
+    the frame has to be positioned, not in the flow.
   - **Typing never waits for the page.** The preview is `EditorPreview`
     (`edit/editor-preview.tsx`), which draws the sections and the look from
     React's deferred copy: the key shows in its box, the page follows in
