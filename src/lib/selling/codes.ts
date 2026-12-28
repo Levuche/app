@@ -10,6 +10,9 @@
  */
 import { amountTyped, type PriceMode, typedAmount } from './price-terms.ts';
 import { cleanCode, fullCode, shownCode } from './code-names.ts';
+import { modeOf, type SaleCard } from './current.ts';
+import { serviceOf } from './services.ts';
+import { TIP_TYPE } from './tips.ts';
 
 export * from './code-names.ts';
 
@@ -307,6 +310,19 @@ export const codeInput = (draft: CodeDraft, siteId: string) => ({
  */
 export const takesCodes = (price: { mode?: PriceMode }) =>
   price.mode !== 'free' && price.mode !== 'pwyw';
+
+/**
+ * Whether what a section sells takes a code, as the buy page and the links
+ * with a code in them both ask: takesCodes, and not a tip or a service
+ * whose every package has a deposit. A free claim's press is kept as fixed
+ * at 0, so its mode is read with its amount.
+ */
+export const saleTakesCode = (
+  sale: Pick<SaleCard, 'typeKey' | 'priceMode' | 'amount' | 'service'>
+) =>
+  sale.typeKey !== TIP_TYPE &&
+  takesCodes({ mode: modeOf(sale) }) &&
+  !serviceOf(sale)?.tiers.every((tier) => tier.depositBps !== null);
 
 /** What a buyer is about to pay for, as a code is checked against it. */
 export interface CodeLine {

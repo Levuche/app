@@ -132,7 +132,7 @@ import {
   codeRefusedAt,
   codeTyped,
   fullCode,
-  takesCodes,
+  saleTakesCode,
   withCode,
   withoutCode,
 } from '../../src/lib/selling/codes.ts';
@@ -893,10 +893,7 @@ async function answerBuy(
       DISCOUNT_CODES: env.DISCOUNT_CODES,
     }) &&
     sale !== null &&
-    sale.typeKey !== TIP_TYPE &&
-    !isClaim(sale) &&
-    takesCodes({ mode: sale.priceMode ?? 'fixed' }) &&
-    !service?.tiers.every((one) => one.depositBps !== null);
+    saleTakesCode(sale);
   // A code the address brings stays on it, so a call's times keep it.
   const linkCode = takesCode ? cleanCode(url.searchParams.get(CODE_FIELD)) : '';
   let asksCode = takesCode && (hasCodes || linkCode !== '');
