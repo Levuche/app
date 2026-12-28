@@ -280,6 +280,17 @@ Keep the address to yourself. **Make a new address** ends the old one, and
 **Turn it off** ends it with none after. Changes can take a few hours to
 show, as each app looks when it likes.
 
+## Members
+
+Everyone who pays for your memberships: their tier, what they pay, when
+they pay next and how they stand. **Payment failed** means their card was
+refused: they get an email with a link to pay, and lose the membership if
+they don't in time.
+
+**End** stops someone's membership when the period they paid for ends, or
+right away. Ending it gives no money back: to do that, refund their order in
+**Orders** as well.
+
 ## Emails to buyers
 
 If your page offers it, **Emails** lets you write to people who bought

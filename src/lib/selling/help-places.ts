@@ -18,6 +18,7 @@ export const SELLING_HELP: Record<SellingTab, HelpPlace> = {
   orders: { guide: 'selling', place: 'orders-and-refunds' },
   requests: { guide: 'selling', place: 'requests' },
   bookings: { guide: 'selling', place: 'bookings' },
+  members: { guide: 'selling', place: 'members' },
   emails: { guide: 'selling', place: 'emails-to-buyers' },
   // Its own part of the guide comes with app#1027, once it's switched on.
   affiliates: { guide: 'selling', place: 'overview' },

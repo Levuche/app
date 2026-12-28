@@ -81,7 +81,7 @@
  *   card's lines (saleCard.membership), New membership and its form
  *   (productsTable.newMembership, sheet.membership), and what buyers read
  *   (BUYER_SELLING_WORDS.membership), who sees a section
- *   (section.whoSees), and the members area and a member's own page
+ *   (section.whoSees), Selling > Members (members), and the members area and a member's own page
  *   (MEMBER_WORDS).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
@@ -623,6 +623,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Calls people booked on your page. Move one, cancel it with a full refund, or mark who came.',
       },
+      members: {
+        name: 'Members',
+        intro:
+          'Who pays for your memberships, and when they pay next. End a membership here.',
+      },
       emails: {
         name: 'Emails',
         intro: 'Write to the buyers and sign-ups who said yes to your news.',
@@ -681,6 +686,7 @@ export const CREATOR_SELLING_WORDS = {
         requests:
           'Requests show here once your page can sell and a buyer orders a service.',
         bookings: 'Booked calls show here once your page can sell them.',
+        members: 'Your members show here once your page can sell memberships.',
         emails:
           'You can write to people here once your page can sell and someone says yes to your news.',
         affiliates:
@@ -929,6 +935,56 @@ export const CREATOR_SELLING_WORDS = {
       all: 'See all orders',
       none: 'No orders yet. They show here as soon as a buyer pays.',
       cantLoad: 'Can’t show your latest orders right now.',
+    },
+  },
+
+  /** Selling > Members (#386). Not on a board. */
+  members: {
+    label: 'Members',
+    all: 'All',
+    filtersLabel: 'Members by how they stand',
+    groups: {
+      active: 'Active',
+      trial: 'Free trial',
+      'payment-failed': 'Payment failed',
+      ending: 'Ending',
+      ended: 'Ended',
+    },
+    columns: {
+      member: 'Member',
+      tier: 'Tier',
+      next: 'Next payment',
+      status: 'Status',
+      end: 'End the membership',
+    },
+    every: MEMBERSHIP_LINES.every,
+    movesTo: (tier: string) => `Then moves to ${tier}`,
+    noDate: 'Waiting for a payment',
+    ends: 'Ends',
+    ended: 'Ended',
+    none: 'No members yet',
+    noneLead: 'When someone joins your membership, they show here.',
+    noneHere: 'Nobody here right now',
+    cantLoad: 'We can’t read your members right now.',
+    tryAgain: 'Try again',
+    more: (count: number) =>
+      `Showing your ${count} newest members. Older ones are in Orders.`,
+    end: {
+      button: 'End',
+      open: (name: string) => `End ${name}’s membership`,
+      title: 'End this membership?',
+      who: (name: string, tier: string) => `${name}, ${tier}`,
+      later:
+        'When this period ends: they keep what they paid for until then and aren’t charged again.',
+      now: 'Now: they lose the membership at once and aren’t charged again.',
+      refund:
+        'Ending it gives no money back. To give back what they paid, refund it in',
+      order: 'their order',
+      nowButton: 'End it now',
+      laterButton: 'End it when the period ends',
+      endedNow: 'The membership ended',
+      endsLater: 'It ends when this period does',
+      failed: 'That didn’t go through, so nothing changed. Try again.',
     },
   },
 
