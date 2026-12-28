@@ -85,7 +85,7 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
   await expect(link).toContainText('Goes to https://shop.example/sale');
   // Its tags are on the card, not only in its form (#1502).
   await expect(link.locator('[data-link-tags]')).toHaveText(
-    'Adds source instagram'
+    'Where you share it: instagram'
   );
   await expect(link.locator('[data-clicks]')).toHaveText('0 clicks');
   const qr = link.getByRole('link', { name: 'Download QR code' });
@@ -116,7 +116,7 @@ test('a creator makes a short link, fixes it, changes it and removes it', async 
   );
   await expect(link).toContainText('Goes to https://shop.example/summer');
   await expect(link.locator('[data-link-tags]')).toHaveText(
-    'Adds source instagram, campaign summer'
+    'Where you share it: instagram, What it’s for: summer'
   );
 
   await change.getByRole('button', { name: 'Remove this link' }).click();
