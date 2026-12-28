@@ -22,6 +22,7 @@ import {
 } from '@/lib/policy-pins';
 import { site } from '@/lib/site';
 import { database } from '@/lib/sites';
+import { publicSnapshot } from '@/lib/selling/members-only';
 import { pagePictureSizes } from '@/lib/sized-pictures';
 
 type Props = {
@@ -64,7 +65,9 @@ export default async function DraftPreview({ params, searchParams }: Props) {
   const states = previewStates(await searchParams);
   const db = await database();
   const found = await draftByPreviewToken(db, token);
-  const home = found?.draft.pages.find((page) => page.path === '');
+  // Anyone may have the link: no section for members (#383).
+  const home =
+    found && publicSnapshot(found.draft).pages.find((page) => page.path === '');
   if (!found || !home) notFound();
   const [policies, pictures] = await Promise.all([
     newestPolicies(db, found.siteId),

@@ -11,11 +11,13 @@ import {
 } from './membership-draft.ts';
 import {
   MEMBERS_RESOURCE,
+  MEMBERS_THANKS,
   membershipOf,
   membershipText,
   planOf,
   plansOf,
   readMembership,
+  readMembersNote,
   readMembershipText,
 } from './memberships.ts';
 
@@ -62,7 +64,8 @@ const holds = (item: Fields) => {
   const unique = (values: unknown[]) =>
     assert.equal(new Set(values).size, values.length);
   unique(all.map((one) => one.id));
-  unique(all.map((one) => one.rank));
+  // No rank: Buildbase then tells up from down by price.
+  for (const one of all) assert.equal('rank' in one, false);
   unique(all.map((one) => Object.values(one.optionValues as object).join('|')));
   unique(all.flatMap((one) => (one.prices as Fields[]).map((p) => p.id)));
   unique(tiers.map((one) => one.id));
@@ -102,6 +105,11 @@ test('a new membership sells each tier by the month and maybe the year', () => {
       kind: 'access',
       resourceType: MEMBERS_RESOURCE,
       resourceId: 'ws_1',
+    },
+    {
+      id: (item.benefits as Fields[])[1].id,
+      kind: 'message',
+      text: MEMBERS_THANKS,
     },
   ]);
 });
@@ -334,4 +342,41 @@ test('a buyer’s plan is one of those on sale', () => {
   assert.equal(planOf(terms, undefined), null);
   const one = { ...terms, tiers: [terms.tiers[1]] };
   assert.equal(planOf(one, undefined)?.tier.name, 'Friend');
+});
+
+test('the welcome and the invite are one benefit, always there', () => {
+  const benefit = (item: Fields) => {
+    const all = (item.benefits as Fields[]).filter(
+      (one) => one.kind === 'message'
+    );
+    assert.equal(all.length, 1);
+    return all[0];
+  };
+  const draft = membershipDraftOf(null);
+  const tier = { ...draft.tiers[0], name: 'Fan', month: '5' };
+  const plain = { ...draft, title: 'The club', tiers: [tier] };
+  const first = save({}, plain);
+  const { id } = benefit(first);
+  assert.equal(membershipDraftOf(first).welcome, '');
+  // Added, changed and cleared later: the same benefit, so members who
+  // joined before read it too.
+  const invite = 'https://chat.example/join';
+  const both = save(
+    first,
+    { ...membershipDraftOf(first), welcome: 'Hi\nyou', community: invite },
+    true
+  );
+  assert.equal(benefit(both).id, id);
+  assert.equal(membershipDraftOf(both).welcome, 'Hi\nyou');
+  assert.equal(membershipDraftOf(both).community, invite);
+  const cleared = save(
+    both,
+    { ...membershipDraftOf(both), welcome: '', community: '' },
+    true
+  );
+  assert.equal(benefit(cleared).id, id);
+  assert.deepEqual(readMembersNote(benefit(cleared).text), {
+    welcome: null,
+    community: null,
+  });
 });

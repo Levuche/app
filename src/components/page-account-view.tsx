@@ -42,6 +42,8 @@ export interface AccessView {
   /** Where the email is posted, and where Continue is. */
   action: string;
   continueAction?: string;
+  /** Sent on with the email and with Continue: where to go after (#383). */
+  fields?: Readonly<Record<string, string>>;
 }
 
 /** What `/account` shows a signed-in buyer. */
@@ -296,7 +298,9 @@ export function BuyerAccountView({
                     email={view.email}
                     invalid={view.invalid}
                     action={view.action}
+                    fields={view.fields}
                     continueAction={view.continueAction}
+                    continueFields={view.fields}
                     anotherHref={view.action}
                     backHref={home}
                   />

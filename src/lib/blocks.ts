@@ -61,6 +61,11 @@ import { ownFontStackName } from './own-font-refs.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
 import { BOOKING_CARD } from './selling/calls.ts';
+import {
+  canBeMembersOnly,
+  MEMBERS_ONLY,
+  membersOnlyValue,
+} from './selling/members-only.ts';
 import { MEMBERSHIP_TABLE } from './selling/memberships.ts';
 import { SERVICE_CARD } from './selling/services.ts';
 import {
@@ -338,6 +343,12 @@ function blockInfo(type: string): ReturnType<typeof kitBlockInfo> {
 /** Whether a block takes a product to sell (a `sell` setting in ui). */
 const sellsProducts = (type: string) =>
   Boolean(blockInfo(type)?.settings.some((field) => field.type === 'product'));
+
+/** Whether a creator may set a section to be for members only (#383). */
+export const takesMembersOnly = (type: string) =>
+  isSavedBlock(type) &&
+  !isSellingBlock(type) &&
+  canBeMembersOnly(type, sellsProducts(type));
 
 /**
  * The details a section shows that the app reads on the server and keeps
@@ -899,10 +910,18 @@ export function savedProps(
   const names = new Set([
     ...[...panel.settings, ...panel.look, ...panel.typed].map((f) => f.name),
     ...appOwnedSettings(type),
+    // Who sees it (#383), whatever the section: a save that sends it keeps
+    // it, and one that sends none means everyone.
+    MEMBERS_ONLY,
   ]);
+  const who = props[MEMBERS_ONLY];
+  if (who !== undefined && who !== null && !membersOnlyValue(who)) return null;
   const kept = Object.fromEntries(
     Object.entries(props).filter(
-      ([name, value]) => names.has(name) && value !== undefined
+      ([name, value]) =>
+        names.has(name) &&
+        value !== undefined &&
+        !(name === MEMBERS_ONLY && value === null)
     )
   );
   if (lengthProblems(type, kept).length) return null;

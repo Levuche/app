@@ -41,6 +41,37 @@ export type MembershipPeriod = (typeof MEMBERSHIP_PERIODS)[number];
  */
 export const MEMBERS_RESOURCE = 'levuche_members';
 
+/** What members read when the creator wrote no welcome. */
+export const MEMBERS_THANKS = 'Thank you for joining.';
+
+/**
+ * The welcome and the group's invite as the one `message` a membership
+ * gives: the welcome, then the link on a line of its own.
+ */
+export const membersNote = ({
+  welcome,
+  community,
+}: {
+  welcome: string;
+  community: string;
+}) =>
+  [welcome.trim() || MEMBERS_THANKS, community].filter(Boolean).join('\n\n');
+
+/** The two read back from it; null for one the creator didn't write. */
+export function readMembersNote(note: unknown): {
+  welcome: string | null;
+  community: string | null;
+} {
+  const lines = typeof note === 'string' ? note.trim().split('\n') : [];
+  const last = lines.at(-1)?.trim() ?? '';
+  const community = /^https:\/\/\S+$/.test(last) && URL.canParse(last);
+  const welcome = (community ? lines.slice(0, -1) : lines).join('\n').trim();
+  return {
+    welcome: welcome && welcome !== MEMBERS_THANKS ? welcome : null,
+    community: community ? last : null,
+  };
+}
+
 /** One period of a tier: a variant of the item at its price. */
 export interface MembershipPrice {
   variantId: string;

@@ -153,6 +153,7 @@ import { saleNote } from '@/lib/selling/sale-note';
 import { PolicyPins, type PinChoice } from '../policies/policy-pins';
 import { isTextField, LinkMenu, PastedNotice, pastedText } from './link-menu';
 import { SectionPicker } from './section-picker';
+import { membersNote, type TierChoice, WhoSees } from './who-sees';
 import { sectionHint } from '@/lib/arrange-hint';
 import { type AddedSection, ArrangeBoard, placeAdded } from './arrange-board';
 import { EditorPreview, type PreviewActions } from './editor-preview';
@@ -354,6 +355,7 @@ export function PageEditor({
   publishing,
   selling = false,
   canSell = false,
+  memberTiers = [],
   withoutSections,
   addedByAgents = [],
   agentAsks = [],
@@ -429,6 +431,8 @@ export function PageEditor({
    * they pick a selling section's product (#188); others read who does.
    */
   canSell?: boolean;
+  /** The tiers a section can be for (#383), once one was on sale. */
+  memberTiers?: readonly TierChoice[];
   /**
    * Agents' requests on this page that wait on them or that their own
    * agent asked (#786): each above the section it touches, the rest above
@@ -2176,6 +2180,14 @@ export function PageEditor({
                                   {note}
                                 </span>
                               ) : null}
+                              {membersNote(block.props, memberTiers) ? (
+                                <span
+                                  data-members-note
+                                  className="text-app-small text-lv-text-2 font-normal"
+                                >
+                                  {membersNote(block.props, memberTiers)}
+                                </span>
+                              ) : null}
                               {shows ? (
                                 <span
                                   data-state-note
@@ -2269,6 +2281,12 @@ export function PageEditor({
                                 onPutOnSale={(moved) => putOnSale(block, moved)}
                               />
                             ) : null}
+                            <WhoSees
+                              block={block}
+                              tiers={memberTiers}
+                              disabled={readOnly}
+                              onChange={(props) => change(block, props)}
+                            />
                             <AskedSetting.Provider
                               value={asked?.section === block.id ? asked : null}
                             >

@@ -119,7 +119,7 @@ export const buyersBase = (site: Located, config: SitesConfig) =>
 
 /** A path that stands there: the order page, sign-in and what's under them. */
 export const isBuyersPath = (path: string) =>
-  /^(order|access|account)(\/|$)/.test(path);
+  /^(order|access|account|members)(\/|$)/.test(path);
 
 /** Whether the host belongs to Levuche's own sites domain or dev host. */
 export function isOurHost(url: URL, config: SitesConfig) {

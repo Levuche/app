@@ -26,6 +26,7 @@ import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
 import { addedByAgents } from '@/lib/selling/sale-note';
 import { waitingRequests } from '@/lib/waiting-requests';
+import { membershipPresses, soldTiers } from '@/lib/selling/member-tiers';
 import { sellingVisible } from '@/lib/selling/switches';
 import { withoutKey } from '@/lib/section-keys';
 import {
@@ -109,6 +110,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     takenPaths,
     wholeDraft,
     own,
+    presses,
   ] = await Promise.all([
     store.blocks(open.id),
     store.layouts(open.id),
@@ -127,7 +129,12 @@ export default async function EditPage({ params, searchParams }: Props) {
     several ? store.draft(site.id) : null,
     // For links to the site's own pages (#22).
     ownSite(db, { workspaceId, site, pages }),
+    // The tiers a section can be for (#383): what Put on sale confirmed.
+    membershipPresses(db, site.id),
   ]);
+  const memberTiers = soldTiers(presses)
+    .tiers.filter((tier) => tier.offered)
+    .map(({ itemId, id, name }) => ({ itemId, id, name }));
   const live = new Set(livePages.map((page) => page.id));
   const cards = pages.map(
     ({ id, title, path, isHome, hidden, removed, ...words }): PageCard => ({
@@ -237,6 +244,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             ownerName={ownerName}
             selling={sellingVisible(site, process.env)}
             canSell={allows('sell')}
+            memberTiers={memberTiers}
             withoutSections={withoutKey(process.env)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}

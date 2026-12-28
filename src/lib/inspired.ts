@@ -1,6 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { PageSnapshot, SiteSnapshot } from './db.ts';
 import { isHandle } from './handle.ts';
+import { publicSnapshot } from './selling/members-only.ts';
 
 /*
  * Starting a page from another creator's look (#8): the "Get your own page"
@@ -63,7 +64,8 @@ export async function inspiredSource(
     .bind(like)
     .first<{ id: string; snapshot: string }>();
   if (!row) return null;
-  const snapshot = JSON.parse(row.snapshot) as SiteSnapshot;
+  // Another creator's page as its visitors see it: nothing for members.
+  const snapshot = publicSnapshot(JSON.parse(row.snapshot) as SiteSnapshot);
   const home =
     snapshot.pages.find((page) => page.path === '') ?? snapshot.pages[0];
   if (!home) return null;

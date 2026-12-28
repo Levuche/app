@@ -80,7 +80,9 @@
  *   (needsAFix 'membership-setup' and 'membership-changed'), the sale
  *   card's lines (saleCard.membership), New membership and its form
  *   (productsTable.newMembership, sheet.membership), and what buyers read
- *   (BUYER_SELLING_WORDS.membership).
+ *   (BUYER_SELLING_WORDS.membership), who sees a section
+ *   (section.whoSees), and the members area and a member's own page
+ *   (MEMBER_WORDS).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -415,6 +417,21 @@ export const CREATOR_SELLING_WORDS = {
       /** In the editor, before a membership is picked. */
       empty: 'Your tiers',
       emptyHint: 'Pick a membership in this section’s settings to show them.',
+    },
+    /** Who sees a section (#383), on a page that sold a membership. */
+    whoSees: {
+      label: 'Who sees it',
+      hint: 'Sections for members show on your members area, never on your page.',
+      /** Under it once it's for members. Its pictures keep an open address. */
+      pictures:
+        'Anyone who has the address of a picture in it can still open that picture.',
+      everyone: 'Everyone',
+      any: 'All members',
+      from: (tier: string) => `${tier} members and higher tiers`,
+      /** A tier it was set to that no membership here has now. */
+      gone: 'A tier you no longer have',
+      /** Under the section's name in the list. */
+      note: (who: string) => `Only for members: ${who}`,
     },
   },
 
@@ -2890,6 +2907,59 @@ export const BUYER_ACCOUNT_WORDS = {
         'If you didn’t ask for it, you can ignore this email. Nobody can sign in without the link.',
         `Sent by Levuche for ${creator}.`,
       ].join('\n\n'),
+  },
+} as const;
+
+/**
+ * The members area (#383) and a member's own membership (#384), beside the
+ * words ui's MembersArea and SubscriptionManage bring. Not on a board.
+ */
+export const MEMBER_WORDS = {
+  /** The browser tab, and the link to it from Your purchases. */
+  area: 'Members area',
+  open: 'Open the members area',
+  membership: 'Your membership',
+  closed: {
+    title: 'This is for members',
+    lead: (seller: string) =>
+      `Join ${seller}’s membership to see what’s in here.`,
+    /** Signed in, with no membership that opens it now. */
+    signedIn: (email: string) =>
+      `You’re signed in as ${email}, which has no membership here right now.`,
+    join: 'See the membership',
+    signIn: 'I’m a member: sign in',
+    account: 'Your purchases',
+  },
+  busy: 'We can’t check your membership right now. Please try again in a minute.',
+  /** In an open members area with no section for this member yet. */
+  empty: 'There’s nothing in here yet. Come back soon.',
+  /** What's beside a tier's name on the membership's page. */
+  tier: (tier: string, price: Money) => `${tier}, ${price}`,
+  stopped:
+    'You can’t open the members area right now. If you got a refund, it stays closed.',
+  /** A move that waits for the end of the period. */
+  moves: {
+    line: (tier: string) => `You move to ${tier} on`,
+    stay: 'Keep the tier I have',
+  },
+  /** By the month, on a membership that also sells years. */
+  yearly:
+    'To pay by the year instead, cancel this one. When it ends, join again and pick a year.',
+  monthly:
+    'To pay by the month instead, cancel this one. When it ends, join again and pick a month.',
+  nothingToday: 'Nothing today',
+  /** The price went up between the two presses. */
+  changed: 'What you pay today changed, so please check it again.',
+  /** Said once, after a press. */
+  done: {
+    cancelled: 'Your membership won’t renew. You keep it until it ends.',
+    kept: 'Your membership renews again as before.',
+    moved: 'You’re on your new tier.',
+    moves: 'Your new tier starts when this period ends.',
+    stays: 'You keep the tier you have.',
+    failed: 'That didn’t go through, so nothing changed.',
+    unsure:
+      'We didn’t get an answer in time. Check below how your membership stands before you try again.',
   },
 } as const;
 

@@ -139,6 +139,17 @@ remove a tier or a price later, members who already pay keep theirs, and
 new members get the new one. **Take off sale** stops new members joining;
 the ones you have stay and go on paying.
 
+Once it's been on sale, sections of your page have **Who sees it**. Set one
+to **All members**, or to a tier and the higher ones, and it leaves your
+page: only those members see it, in your **members area**, at your page's
+address with `/members` after it. Members sign in there with a link we
+email them. Someone who has a picture's own address can still open that
+picture.
+
+Members cancel, change tier or fix a failed payment themselves, under
+**Your purchases** at the bottom of your page. Someone who cancels keeps
+the membership until the time they paid for ends.
+
 ## Put a product on sale on your page
 
 A product reaches buyers through a section of your page.

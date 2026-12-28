@@ -65,7 +65,16 @@ const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
  */
 export function boughtFrom(
   answer: unknown,
-  { workspaceId, orderPath }: { workspaceId: string; orderPath: string }
+  {
+    workspaceId,
+    orderPath,
+    membershipPath,
+  }: {
+    workspaceId: string;
+    orderPath: string;
+    /** Where a member's own membership is (#384). */
+    membershipPath: string;
+  }
 ): BoughtPage | null {
   const page = inside(answer);
   if (!isRecord(page) || !Array.isArray(page.docs)) return null;
@@ -79,16 +88,21 @@ export function boughtFrom(
       !TOKEN.test(token)
     )
       return [];
+    const kind = Object.hasOwn(KIND, order.typeKey)
+      ? KIND[order.typeKey]
+      : 'other';
     return [
       {
         title: order.title,
-        kind: Object.hasOwn(KIND, order.typeKey)
-          ? KIND[order.typeKey]
-          : 'other',
+        kind,
         standing: order.standing,
         paidAt: order.paidAt,
         total: order.total,
-        href: `${orderPath}?order=${order.id}&token=${token}`,
+        // A membership's page needs the sign-in, so it takes no token.
+        href:
+          kind === 'membership'
+            ? `${membershipPath}?order=${order.id}`
+            : `${orderPath}?order=${order.id}&token=${token}`,
       },
     ];
   });
