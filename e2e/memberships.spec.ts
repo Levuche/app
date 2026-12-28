@@ -160,6 +160,9 @@ async function selling(page: Page, request: APIRequestContext, name: string) {
   };
 }
 
+/** The sign-in links used: each one works once. */
+const used = new Set<string>();
+
 /** Signs a buyer in on a page with the link it emails them. */
 async function signInOn(
   page: Page,
@@ -177,13 +180,15 @@ async function signInOn(
         to: { email: string };
         text?: string;
       }[];
-      const mail = sent.find(
-        (one) => one.to.email === email && one.text?.includes('/access/')
-      );
-      path = /\/[\w-]+\/access\/[0-9a-f]+/.exec(mail?.text ?? '')?.[0] ?? '';
+      path =
+        sent
+          .filter((one) => one.to.email === email)
+          .map((one) => /\/[\w-]+\/access\/[0-9a-f]+/.exec(one.text ?? '')?.[0])
+          .find((link) => link && !used.has(link)) ?? '';
       return path;
     })
     .toContain(`/${handle}/access/`);
+  used.add(path);
   await page.goto(`${SITES}${path}`);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(`${home}/account`);
