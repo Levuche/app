@@ -7,9 +7,10 @@
  * sell downloads at a fixed price or pay what you want (#188, #357), the
  * Tip jar sells tips, pay what you want only (#361), a Booking section
  * sells calls, at a fixed price or free (#369), a Service section sells
- * custom work at a fixed price (#348), and a Free download gives away a
- * free download, its own item type, priced free (#365). The price shown is
- * the item's, never typed (rule 2).
+ * custom work at a fixed price (#348), a Membership section sells a
+ * membership paid by the month or year (#346), and a Free download gives
+ * away a free download, its own item type, priced free (#365). The price
+ * shown is the item's, never typed (rule 2).
  *
  * Plain data and functions with only type imports (node's test runner
  * can't load ui's own code), so the editor's actions and the tests share
@@ -25,6 +26,11 @@ import {
   type PriceTerms,
   priceTerms,
 } from './price-terms.ts';
+import {
+  MEMBERSHIP_TABLE,
+  MEMBERSHIP_TYPE,
+  type MembershipTerms,
+} from './memberships.ts';
 import { SERVICE_TYPE, type ServiceTerms } from './services.ts';
 import { choicesOf, choicesText, isShipped, readChoices } from './shipped.ts';
 
@@ -70,6 +76,12 @@ export const PRODUCT_LENGTH_SHOWN = 'productLengthShown';
 export const PRODUCT_SERVICE_SHOWN = 'productServiceShown';
 
 /**
+ * The picked membership's tiers, prices and trial, drawn in for a
+ * Membership section (#346). Never saved, like PRODUCT_PRICE_SHOWN.
+ */
+export const PRODUCT_MEMBERSHIP_SHOWN = 'productMembershipShown';
+
+/**
  * The item types each selling section takes, by its type. A Free download
  * (`lead-magnet`, #365) gives away a `free-download`: its own Buildbase
  * type, priced free only and with no buyer-country list (the owner's call
@@ -91,6 +103,8 @@ export const SECTION_ITEM_TYPES: Readonly<
   'booking-card': [CALL_TYPE],
   // A Service section sells custom work (#348).
   'service-card': [SERVICE_TYPE],
+  // A Membership section sells a membership (#346).
+  [MEMBERSHIP_TABLE]: [MEMBERSHIP_TYPE],
 };
 
 /**
@@ -115,6 +129,7 @@ export const SECTION_PRICE_MODES: Readonly<
   // A call may be free (#344, B-S7): the buyer still picks a time.
   'booking-card': ['fixed', 'free'],
   'service-card': ['fixed'],
+  [MEMBERSHIP_TABLE]: ['fixed'],
 };
 
 /** What a selling section takes: its item types and its price modes. */
@@ -169,6 +184,8 @@ export interface PageProduct {
   bookingSlots?: number;
   /** Custom work (#348): its packages, deposit, delivery and questions. */
   service?: ServiceTerms;
+  /** A membership (#346): its tiers, prices and trial. */
+  membership?: MembershipTerms;
 }
 
 /**
@@ -193,6 +210,7 @@ export function pageProduct(
   if (item.typeKey === CALL_TYPE && !item.call) return null;
   // Custom work a page can't sell yet, such as one with no delivery time.
   if (item.typeKey === SERVICE_TYPE && !item.service) return null;
+  if (item.typeKey === MEMBERSHIP_TYPE && !item.membership) return null;
   if (pickRefusal(item, modes)) return null;
   const buyerChooses = BUYER_CHOOSES_TYPES.has(item.typeKey);
   const takes = (one: LiveItem['variants'][number]['prices'][number]) => {
@@ -205,7 +223,11 @@ export function pageProduct(
       (!isShipped(item.typeKey) || terms.priceMode === 'fixed')
     );
   };
+  // A membership's section names its first tier's month (#346), whatever
+  // order the item keeps its variants in.
+  const first = item.membership?.tiers[0].month.variantId;
   for (const variant of item.variants) {
+    if (first && variant.id !== first) continue;
     const price = variant.prices.find(takes);
     const terms = price && priceTerms(price);
     if (!variant.id || !price || !terms) continue;
@@ -224,6 +246,7 @@ export function pageProduct(
       ...(item.call ? { call: item.call } : {}),
       ...(variant.bookingSlots ? { bookingSlots: variant.bookingSlots } : {}),
       ...(item.service ? { service: item.service } : {}),
+      ...(item.membership ? { membership: item.membership } : {}),
     };
     // Ids ui wouldn't take never reach a page.
     if (itemSellOf(productSell(product))) return product;
@@ -355,6 +378,7 @@ export const productItem = (
   seller: { type: 'workspace', id: workspaceId },
   ...(product.call ? { call: product.call } : {}),
   ...(product.service ? { service: product.service } : {}),
+  ...(product.membership ? { membership: product.membership } : {}),
   variants: [
     {
       id: product.variantId,

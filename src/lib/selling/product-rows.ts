@@ -17,6 +17,8 @@ import {
 } from './price-terms.ts';
 import { choicesOf, choicesText, isShipped } from './shipped.ts';
 import { itemSellOf } from './products.ts';
+import { MEMBERSHIP_TYPE, readMembership } from './memberships.ts';
+import { productPriceWords } from './service-words.ts';
 import { SERVICE_TYPE } from './services.ts';
 import {
   matchesSearch,
@@ -31,11 +33,11 @@ import {
 /**
  * The kind of product an item type is, for the words of its sheet (#1280):
  * a free download, a tip, something shipped (#349), a call (#369), custom
- * work (#348) or (any other) a download. Each kind has its own sections on
+ * work (#348), a membership (#346) or (any other) a download. Each kind has its own sections on
  * the page.
  */
 export type ProductKind =
-  'download' | 'free' | 'tip' | 'shipped' | 'call' | 'service';
+  'download' | 'free' | 'tip' | 'shipped' | 'call' | 'service' | 'membership';
 
 export function productKind(typeKey: string | undefined): ProductKind {
   if (typeKey === 'free-download') return 'free';
@@ -43,6 +45,7 @@ export function productKind(typeKey: string | undefined): ProductKind {
   if (isShipped(typeKey)) return 'shipped';
   if (typeKey === CALL_TYPE) return 'call';
   if (typeKey === SERVICE_TYPE) return 'service';
+  if (typeKey === MEMBERSHIP_TYPE) return 'membership';
   return 'download';
 }
 
@@ -219,6 +222,9 @@ export function productRows(
       live && (isShipped(item.typeKey) || item.typeKey === SERVICE_TYPE)
         ? choicesText(choicesOf(allPrices(item), live.currency))
         : '';
+    // A membership says its lowest month (#346), or its first price when a
+    // page can't sell it yet.
+    const membership = readMembership(item);
     return [
       {
         id,
@@ -229,16 +235,25 @@ export function productRows(
           live && live.currency && (live.amount !== null || live.mode)
             ? live.mode === 'free'
               ? words.free
-              : choices
-                ? priceWords(
+              : membership
+                ? productPriceWords(
                     {
-                      amount: live.amount ?? 0,
+                      amount: membership.tiers[0].month.amount,
                       currency: live.currency,
-                      choices,
+                      membership,
                     },
                     words
                   )
-                : livePriceWords(live, words)
+                : choices
+                  ? priceWords(
+                      {
+                        amount: live.amount ?? 0,
+                        currency: live.currency,
+                        choices,
+                      },
+                      words
+                    )
+                  : livePriceWords(live, words)
             : '',
         amount: live
           ? live.mode === 'free'

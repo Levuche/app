@@ -18,6 +18,7 @@ const {
   sectionName,
   shownGroups,
 } = await import('./section-menu.ts');
+const { withoutKey } = await import('./section-keys.ts');
 const { LINK_BLOCKS, READ_BLOCKS } = await import('./blocks.ts');
 const { isPostingBlock } = await import('./forms.ts');
 
@@ -228,4 +229,14 @@ test('selling sections show only for a page in the selling pilot, where they can
     sectionChoices(selling).length,
     sectionChoices().length + SELLING_CHOICES.length
   );
+});
+
+test('a Membership is offered only where this deploy sells them (#346)', () => {
+  const offered = (env: Record<string, string>) =>
+    sectionChoices({ selling: true, without: withoutKey(env) }).some(
+      (choice) => choice.type === 'pricing-table'
+    );
+  assert.ok(!offered({ SELLING: 'on' }));
+  assert.ok(!offered({ MEMBERSHIPS: 'on' }));
+  assert.ok(offered({ SELLING: 'on', MEMBERSHIPS: 'on' }));
 });

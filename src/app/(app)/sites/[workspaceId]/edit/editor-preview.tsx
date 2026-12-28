@@ -55,6 +55,7 @@ import {
   pickedPrice,
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_LENGTH_SHOWN,
+  PRODUCT_MEMBERSHIP_SHOWN,
   PRODUCT_PRICE_SHOWN,
   PRODUCT_SERVICE_SHOWN,
 } from '@/lib/selling/products';
@@ -199,6 +200,10 @@ export const EditorPreview = memo(function EditorPreview({
                   // A service's packages, deposit and delivery time (#348).
                   ...(item?.service
                     ? { [PRODUCT_SERVICE_SHOWN]: item.service }
+                    : {}),
+                  // A membership's tiers and prices (#346).
+                  ...(item?.membership
+                    ? { [PRODUCT_MEMBERSHIP_SHOWN]: item.membership }
                     : {}),
                 },
               }

@@ -22,7 +22,11 @@ const order = (more: Record<string, unknown> = {}) => ({
   lines: [{ itemId: 'i', itemTitle: 'Wallpapers', typeKey: 'download' }],
   ...more,
 });
-const at = { workspaceId: 'ws', orderPath: '/maya/order' };
+const at = {
+  workspaceId: 'ws',
+  orderPath: '/maya/order',
+  membershipPath: '/maya/account/membership',
+};
 
 test('an order becomes a row that opens its own page', () => {
   const read = boughtFrom(

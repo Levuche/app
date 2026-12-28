@@ -168,6 +168,7 @@ const SELLING = new Set([
   'lead-magnet',
   'tip-jar',
   'service-card',
+  'pricing-table',
 ]);
 const LEFT_OUT = new Set([
   'form-section',

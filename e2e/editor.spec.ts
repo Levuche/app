@@ -524,11 +524,11 @@ test('the Add sidebar finds sections by group and by search', async ({
   const sections = sheet.locator('[data-section]');
 
   // Every section, under its group's heading, each with its own drawing:
-  // 64 to add, the five selling sections (Featured product, Product in a
-  // list, Free download, Tip jar and Service) among them now that every page can
-  // sell. All of them can be added: none is locked in a pack.
-  await expect(count).toHaveText('64 sections');
-  await expect(sections).toHaveCount(64);
+  // 65 to add, the six selling sections (Featured product, Product in a
+  // list, Free download, Tip jar, Service and Membership) among them now that
+  // every page can sell. All of them can be added: none is locked in a pack.
+  await expect(count).toHaveText('65 sections');
+  await expect(sections).toHaveCount(65);
   await expect(sheet.getByRole('heading', { name: 'Trust' })).toBeVisible();
   await expect(
     sheet.locator('[data-section="faq-list"] [data-section-preview]')
@@ -537,7 +537,7 @@ test('the Add sidebar finds sections by group and by search', async ({
   // group (#705): two sections in Trust are drawn differently.
   await expect(
     sheet.locator('[data-section] [data-section-preview] svg')
-  ).toHaveCount(64);
+  ).toHaveCount(65);
   const drawn = (type: string) =>
     sheet
       .locator(`[data-section="${type}"] [data-section-drawing="${type}"]`)
@@ -574,7 +574,7 @@ test('the Add sidebar finds sections by group and by search', async ({
     .getByRole('button', { name: 'Add a section', exact: true })
     .click();
   await expect(sheet.getByLabel('Find a section')).toHaveValue('');
-  await expect(count).toHaveText('64 sections');
+  await expect(count).toHaveText('65 sections');
 
   // Reviews isn't offered, so it isn't listed,
   // though the stand-in still lists the old packs' add-ons.

@@ -21,7 +21,13 @@ import type { SellingSources } from '../selling.ts';
 import type { LiveItem } from './gates.ts';
 import type { SellerTermsVersion } from './decisions.ts';
 import { migratedD1 } from '../../test/d1.ts';
-import { CALL, madeUpRate, madeUpService } from '../../test/selling-gates.ts';
+import {
+  CALL,
+  madeUpMembership,
+  madeUpRate,
+  madeUpService,
+} from '../../test/selling-gates.ts';
+import { membershipText } from './memberships.ts';
 import { serviceText } from './services.ts';
 import type { Shipping } from './shipped.ts';
 
@@ -574,6 +580,54 @@ const TURN_ON: Record<
           currency: 'usd',
           typeKey: 'service',
           service: serviceText(madeUpService(7)),
+        },
+        feeRuleHash: 'f'.repeat(64),
+        termsVersion: TERMS.version,
+      }
+    );
+    assert.ok(pressed);
+    return () => store().removeBlock(block.id);
+  },
+  'membership-setup': async () => {
+    // A Membership (#346) a page can't sell yet: a section of its own.
+    world.items.membership1 = {
+      ...liveItem('membership1'),
+      typeKey: 'membership',
+      call: null,
+      membership: null,
+    };
+    world.contents.membership1 = { v1: true };
+    const block = await store().addBlock(homeId, 'pricing-table', {
+      sell: { ...SELL, itemId: 'membership1' },
+    });
+    assert.ok(block);
+    return () => store().removeBlock(block.id);
+  },
+  'membership-changed': async () => {
+    // Put on sale with a 7 day trial, and it has 14 days now.
+    world.items.membership2 = {
+      ...liveItem('membership2'),
+      typeKey: 'membership',
+      call: null,
+      membership: madeUpMembership(14),
+    };
+    world.contents.membership2 = { v1: true };
+    const block = await store().addBlock(homeId, 'pricing-table', {
+      sell: { ...SELL, itemId: 'membership2' },
+    });
+    assert.ok(block);
+    const pressed = await sellingRecords(db, SELLS).recordSaleConfirmation(
+      { userId: HOLDER, via: 'dashboard' },
+      siteId,
+      {
+        blockId: block.id,
+        card: {
+          ...SELL,
+          itemId: 'membership2',
+          amount: MADE_UP_AMOUNT,
+          currency: 'usd',
+          typeKey: 'membership',
+          membership: membershipText(madeUpMembership(7)),
         },
         feeRuleHash: 'f'.repeat(64),
         termsVersion: TERMS.version,

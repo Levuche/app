@@ -37,6 +37,7 @@ import type {
   ServiceState,
 } from '@/lib/selling/service-progress';
 import { BUYER_ACCOUNT_WORDS, BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { readMembersNote } from '@/lib/selling/memberships';
 import { TIP_TYPE } from '@/lib/selling/tips';
 import { countryName } from '@/lib/stats-words';
 
@@ -339,6 +340,73 @@ function serviceParts(
   };
 }
 
+/** A membership (#382): when it's paid next, and where members go. */
+function MembershipPart({
+  order: { membership, id },
+  accountHref,
+}: {
+  order: Order;
+  accountHref?: string;
+}) {
+  if (!membership) return null;
+  const { price, period, freeUntil, nextOn, endsOn, over } = membership;
+  const words = BUYER_SELLING_WORDS.membership;
+  const each = words.every[period](formatPrice(price));
+  const line = over
+    ? words.order.over
+    : endsOn
+      ? words.order.ends(dueDay(endsOn))
+      : freeUntil
+        ? words.order.free(dueDay(freeUntil), each)
+        : nextOn
+          ? words.order.next(dueDay(nextOn), each)
+          : '';
+  const links = accountHref
+    ? [
+        ...(over
+          ? []
+          : [
+              {
+                href: accountHref.replace(/account$/, 'members'),
+                label: words.order.open,
+              },
+            ]),
+        {
+          href: `${accountHref}/membership?order=${id}`,
+          label: words.order.manage,
+        },
+      ]
+    : [];
+  return (
+    <section data-order-membership="" className="flex flex-col gap-2">
+      <p className="m-0 font-semibold">{words.order.title}</p>
+      {line ? <SiteText>{line}</SiteText> : null}
+      {links.map((one) => (
+        <a
+          key={one.href}
+          href={one.href}
+          className="text-site-link self-start text-sm font-semibold underline underline-offset-2"
+        >
+          {one.label}
+        </a>
+      ))}
+    </section>
+  );
+}
+
+/** A membership's welcome and its group's link, apart, as links and words. */
+const memberNotes = (notes: Order['notes']): Order['notes'] =>
+  notes.flatMap((note) => {
+    if (note.kind !== 'message') return [note];
+    const { welcome, community } = readMembersNote(note.text);
+    return [
+      ...(welcome ? [{ ...note, title: '', text: welcome }] : []),
+      ...(community
+        ? [{ kind: 'link' as const, title: '', text: community }]
+        : []),
+    ];
+  });
+
 /** A plain page that says why there's no order to show. */
 function Said({
   title,
@@ -473,7 +541,9 @@ export function OrderView({
       ? []
       : booking?.joinHref && !call?.joinUrl
         ? order.notes.filter((note) => note.text !== booking.joinHref)
-        : order.notes;
+        : order.membership
+          ? memberNotes(order.notes)
+          : order.notes;
     const paid = order.standing !== 'confirming';
     const tip = order.typeKey === TIP_TYPE;
     const work = service ? serviceParts(service, link, orderPath) : null;
@@ -532,12 +602,17 @@ export function OrderView({
             // A free claim (#365) reads "Free", never "$0.00".
             order.total.amount === 0
               ? BUYER_SELLING_WORDS.price.free
-              : came
-                ? SERVICE.paidOf(
-                    formatPrice({ amount: came.paid, currency: cur }),
-                    formatPrice(order.total)
+              : order.membership
+                ? // What it costs each time: a free trial has paid nothing.
+                  BUYER_SELLING_WORDS.membership.every[order.membership.period](
+                    formatPrice(order.membership.price)
                   )
-                : formatPrice(order.total)
+                : came
+                  ? SERVICE.paidOf(
+                      formatPrice({ amount: came.paid, currency: cur }),
+                      formatPrice(order.total)
+                    )
+                  : formatPrice(order.total)
           }
           seller={order.seller}
           state={
@@ -616,6 +691,9 @@ export function OrderView({
           <SiteText className="whitespace-pre-line" data-order-about>
             {summary}
           </SiteText>
+        ) : null}
+        {paid ? (
+          <MembershipPart order={order} accountHref={accountHref} />
         ) : null}
         {parts && !parts.payNow && parts.left ? (
           <SiteText data-order-rest="later">

@@ -335,4 +335,5 @@ test('what a section sells takes a code only with one price, paid at once', () =
   );
   assert.equal(saleTakesCode({ typeKey: 'call', amount: 0 }), false);
   assert.equal(saleTakesCode({ ...sale, typeKey: 'tip' }), false);
+  assert.equal(saleTakesCode({ ...sale, typeKey: 'membership' }), false);
 });

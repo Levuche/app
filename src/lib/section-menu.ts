@@ -176,6 +176,12 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     hint: CREATOR_SELLING_WORDS.section.service.hint,
     group: 'selling',
   },
+  {
+    type: 'pricing-table',
+    label: CREATOR_SELLING_WORDS.section.membership.name,
+    hint: CREATOR_SELLING_WORDS.section.membership.hint,
+    group: 'selling',
+  },
 ];
 
 /** Every section the panel can list, in its order: by group. */
@@ -217,7 +223,8 @@ export const SHOWN_GROUPS = SECTION_GROUPS.filter((group) =>
 export interface MenuOptions {
   /** Whether the page shows selling sections (sellingVisible). */
   selling?: boolean;
-  /** Sections left out: this Levuche has no key for them yet (withoutKey). */
+  /** Sections left out: this Levuche has no key for them yet, or doesn't
+   * sell them yet (withoutKey). */
   without?: readonly string[];
 }
 
@@ -234,7 +241,9 @@ export function sectionChoices({
   );
   if (!selling) return listed;
   return SECTION_GROUPS.flatMap((group) => [
-    ...SELLING_CHOICES.filter((choice) => choice.group === group.id),
+    ...SELLING_CHOICES.filter(
+      (choice) => choice.group === group.id && !without.includes(choice.type)
+    ),
     ...listed.filter((choice) => choice.group === group.id),
   ]);
 }

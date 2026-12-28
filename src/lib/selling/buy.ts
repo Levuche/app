@@ -29,6 +29,12 @@ import {
   SECTION_PRICE_MODES,
 } from './products.ts';
 import {
+  MEMBERSHIP_TYPE,
+  membershipOf,
+  type MembershipTerms,
+  readMembership,
+} from './memberships.ts';
+import {
   readService,
   SERVICE_TYPE,
   serviceOf,
@@ -70,6 +76,7 @@ export function previewSales(
     choices?: string | null;
     minutes?: number;
     service?: ServiceTerms;
+    membership?: MembershipTerms;
   }
 > {
   return Object.fromEntries(
@@ -90,6 +97,7 @@ export function previewSales(
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
         ...pinnedService(sale),
+        ...pinnedMembership(sale),
       },
     ])
   );
@@ -99,6 +107,14 @@ export function previewSales(
 export function pinnedService(sale: SaleCard): { service?: ServiceTerms } {
   const service = serviceOf(sale);
   return service ? { service } : {};
+}
+
+/** A membership's confirmed tiers, prices and trial (#346). */
+export function pinnedMembership(sale: SaleCard): {
+  membership?: MembershipTerms;
+} {
+  const membership = membershipOf(sale);
+  return membership ? { membership } : {};
 }
 
 /** A section of a published page, as the version's snapshot keeps it. */
@@ -262,7 +278,8 @@ export function soldHere(
  * Why a buyer can't buy, beyond the states every buy page has: the item
  * isn't sold in their country, or they are its seller.
  */
-export type BuyNote = 'not-sold-here' | 'own-product' | 'claimed-already';
+export type BuyNote =
+  'not-sold-here' | 'own-product' | 'claimed-already' | 'already-member';
 
 /**
  * The problem codes of Buildbase's refusal when the same email claims a
@@ -484,6 +501,10 @@ export function readBuyItem(
     ...(callOf(body) ? { call: callOf(body) } : {}),
     // Custom work (#348): compared with what its press confirmed.
     ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
+    // A membership (#346): the same.
+    ...(body.typeKey === MEMBERSHIP_TYPE
+      ? { membership: readMembership(body) }
+      : {}),
     variants: variants.map((variant) => ({
       id: String(variant.id ?? ''),
       ...slotsOf(variant),

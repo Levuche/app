@@ -47,6 +47,7 @@ import {
   withFiles,
 } from '@/lib/selling/download-files';
 import { PRODUCT_HELP } from '@/lib/selling/help-places';
+import { MEMBERSHIP_TYPE } from '@/lib/selling/memberships';
 import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { sellingTabPath } from '@/lib/selling/tabs';
@@ -72,6 +73,7 @@ import { withFreeLimit } from '@/lib/selling/seller-items';
 import { readTableQuery } from '@/lib/table';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { DownloadFilesOf } from './download-files';
+import { MembershipForm } from './membership-form';
 import { ServiceSetup } from './service-setup';
 import { NewCall } from './new-call';
 
@@ -92,6 +94,7 @@ type Open =
   | 'new-shipped'
   | 'new-call'
   | 'new-service'
+  | 'new-membership'
   | null;
 
 const NEW = 'new';
@@ -109,6 +112,8 @@ const NEW_SHIPPED = 'new-shipped';
 const NEW_CALL = 'new-call';
 /** A new service (#348), offered once the org has the service item type. */
 const NEW_SERVICE = 'new-service';
+/** A new membership (#346), offered once the org has the membership type. */
+const NEW_MEMBERSHIP = 'new-membership';
 const PARAM = 'product';
 
 /** The address with `?product=` set to `open`, or without it. */
@@ -320,6 +325,16 @@ export function ProductsTable({
                 {WORDS.newService}
               </button>
             ) : null}
+            {itemTypes.some((one) => one.key === MEMBERSHIP_TYPE) ? (
+              <button
+                type="button"
+                onClick={() => show(NEW_MEMBERSHIP)}
+                className={buttonClasses('outline')}
+                data-products-new-membership
+              >
+                {WORDS.newMembership}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => show(NEW)}
@@ -510,13 +525,15 @@ function ProductSheet({
   const toast = useToast();
   const newCall = open === NEW_CALL;
   const newService = open === NEW_SERVICE;
+  const newMembership = open === NEW_MEMBERSHIP;
   const isNew =
     open === NEW ||
     open === NEW_TIP ||
     open === NEW_FREE ||
     open === NEW_SHIPPED ||
     newCall ||
-    newService;
+    newService ||
+    newMembership;
   const newTip = open === NEW_TIP;
   const newFree = open === NEW_FREE;
   const newShipped = open === NEW_SHIPPED;
@@ -577,11 +594,13 @@ function ProductSheet({
           ? CALL_TYPE
           : newService
             ? SERVICE_TYPE
-            : isNew
-              ? DOWNLOAD_TYPE
-              : item?.typeKey;
-  // A new tip, free download or service takes only its own type: never
-  // another in its place.
+            : newMembership
+              ? MEMBERSHIP_TYPE
+              : isNew
+                ? DOWNLOAD_TYPE
+                : item?.typeKey;
+  // A new tip, free download, service or membership takes only its own
+  // type: never another in its place.
   const found =
     itemTypes.find((one) => one.key === typeKey) ??
     (open === NEW ? itemTypes[0] : undefined);
@@ -645,7 +664,9 @@ function ProductSheet({
             ? WORDS.sheet.newCallTitle
             : newService
               ? WORDS.sheet.newServiceTitle
-              : WORDS.sheet.newTitle
+              : newMembership
+                ? WORDS.sheet.newMembershipTitle
+                : WORDS.sheet.newTitle
     : item?.title?.trim() || (loading ? WORDS.sheet.loading : WORDS.untitled);
   const sections = id ? (onPage[id] ?? []) : [];
 
@@ -670,9 +691,13 @@ function ProductSheet({
           data-product-sheet={isNew ? NEW : id}
           className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]"
         >
-          {/* New call is Levuche's own form: the SDK's root would strip
-              the fill from its button. */}
-          <div className={newCall ? 'min-w-0' : flatEditor}>
+          {/* New call and a membership are Levuche's own forms: the SDK's
+              root would strip the fill from their buttons. */}
+          <div
+            className={
+              newCall || kind === 'membership' ? 'min-w-0' : flatEditor
+            }
+          >
             {crossed ? (
               <p
                 role="alert"
@@ -695,6 +720,15 @@ function ProductSheet({
                   onChanged();
                   onCreated(item._id);
                 }}
+              />
+            ) : type && kind === 'membership' ? (
+              <MembershipForm
+                key={isNew ? open : id}
+                workspaceId={workspaceId}
+                type={type}
+                item={isNew ? null : item}
+                canManage={canManage}
+                onSaved={(next) => void changed(next)}
               />
             ) : type ? (
               <ItemEditor
@@ -737,7 +771,7 @@ function ProductSheet({
             {newCall ? (
               <p className={hint}>{WORDS.sheet.call.starts(NEW_CALL_RULES)}</p>
             ) : isNew ? (
-              kind === 'shipped' ? null : (
+              kind === 'shipped' || kind === 'membership' ? null : (
                 <p className={hint}>
                   {newService
                     ? WORDS.sheet.service.saveFirst

@@ -15,6 +15,7 @@ import {
   feeSplitForNow,
   stripeEstimateFor,
 } from './fees.ts';
+import { plansOf } from './memberships.ts';
 import {
   itemSellOf,
   pageProduct,
@@ -195,6 +196,18 @@ export async function loadSaleCard(
     )
   );
   if (packages?.some((one) => !one)) return { missing: 'no-fees' };
+  // A membership (#346): the lines of one payment, for each tier and period.
+  const plans = [];
+  for (const plan of item.membership ? plansOf(item.membership) : []) {
+    const one = feeSplitForNow(
+      plan.amount,
+      card.currency,
+      rule,
+      stripeEstimateFor(load.env.STRIPE_FEE_ESTIMATE)
+    );
+    if (!one) return { missing: 'no-fees' };
+    plans.push({ plan, split: one });
+  }
   const terms = versionInEffect(versions, load.now ?? new Date());
   if (!terms) return { missing: 'no-terms' };
   const latest = await sellingRecords(load.db, workspaceId).latestConfirmation(
@@ -214,6 +227,9 @@ export async function loadSaleCard(
       ...(staleByLength(latest, card) ? { lengthChanged: true as const } : {}),
       ...(item.service && packages
         ? { service: { terms: item.service, splits: packages as FeeSplit[] } }
+        : {}),
+      ...(item.membership
+        ? { membership: { terms: item.membership, plans } }
         : {}),
       ...(staleByDetails(latest, card)
         ? { detailsChanged: true as const }

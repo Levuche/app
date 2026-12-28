@@ -174,6 +174,9 @@
 //   stock? }], questions? }: one variant for each package (deposit in basis
 //   points), its own `delivery_days` and questions, as Buildbase's item
 //   carries them, with content manual. Sent again, it replaces them.
+//   A membership (#346) is membership { trialDays?, tiers: [{ name, month,
+//   year?, perks? }] }: a variant for each tier and period, which renews
+//   (e2e/stand-in-memberships.mjs).
 //   draft true makes it a draft, never published (#1597).
 //   perBuyerLimit sets the variant's per-buyer limit, null takes it off; a
 //   new free-download has 1, as the app now makes them (#1279).
@@ -231,6 +234,11 @@
 // Every id, name and amount here is made up for the tests.
 import { MADE_UP_FAN_TERMS } from './stand-in-affiliates.mjs';
 import { createCoupons } from './stand-in-coupons.mjs';
+import {
+  createMemberships,
+  membershipOptions,
+  membershipVariants,
+} from './stand-in-memberships.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   availableSlots,
@@ -479,7 +487,13 @@ const GUEST_FIELDS = new Set([
 ]);
 
 /** What a newer Buildbase takes as well (`newer` in createSelling). */
-const NEWER_GUEST_FIELDS = new Set(['metadata', 'mayDiffer', 'mailFrom']);
+const NEWER_GUEST_FIELDS = new Set([
+  'metadata',
+  'mayDiffer',
+  'mailFrom',
+  // No second free trial (#382).
+  'skipTrial',
+]);
 
 /** A return URL Buildbase takes: https, or http on localhost. */
 function allowedReturn(value) {
@@ -636,9 +650,27 @@ export function createSelling({
     content: { url: MADE_UP_LINK },
   });
 
+  /** What a member has: the page's members area, and its welcome. */
+  const memberHoldings = (kept) => [
+    {
+      _id: hex24(`access:${kept.order._id}`),
+      kind: 'access',
+      state: 'available',
+      title: '',
+      itemTitle: kept.order.lines[0].itemTitle,
+      resource: { type: 'levuche_members', id: kept.workspaceId },
+    },
+    {
+      ...messageHolding(kept),
+      content: { text: 'Welcome in.\n\nhttps://chat.example/made-up' },
+    },
+  ];
+
   /** What a paid order holds: by its item's content. */
   const holdingsOf = (kept) => {
     const content = items.get(kept.order.lines[0].itemId)?.content;
+    if (content === 'membership')
+      return memberships.live(kept.order._id) ? memberHoldings(kept) : [];
     if (content === 'message') return [messageHolding(kept)];
     if (content === 'link') return [linkHolding(kept)];
     return [fileHolding(kept)];
@@ -703,6 +735,11 @@ export function createSelling({
       return [{ id: 'link', kind: 'link', url: MADE_UP_LINK }];
     if (content === 'message')
       return [{ id: 'message', kind: 'message', text: 'Made-up thanks.' }];
+    if (content === 'membership')
+      return [
+        { id: 'members', kind: 'access' },
+        { id: 'welcome', kind: 'message', text: 'Welcome in.' },
+      ];
     // Work the seller does after the sale (#348).
     if (content === 'manual') return [{ id: 'work', kind: 'manual' }];
     return [];
@@ -900,6 +937,16 @@ export function createSelling({
       if (one) one.stock = { mode: 'counted', available: left };
     }
     if (given.service) setService(entry, given.service);
+    if (given.membership) {
+      item.typeKey = 'membership';
+      item.options = membershipOptions(given.membership);
+      item.variants = membershipVariants(
+        given.membership,
+        given.currency ?? 'usd',
+        price
+      );
+      given.content ??= 'membership';
+    }
     const variant = item.variants[0];
     if (given.title !== undefined) item.title = given.title;
     if (given.typeKey !== undefined) item.typeKey = given.typeKey;
@@ -1101,6 +1148,14 @@ export function createSelling({
     invalid,
     itemOf: (id) => items.get(id),
     sellerId,
+  });
+
+  /** Memberships (#346): what an order of one starts. */
+  const memberships = createMemberships({
+    now,
+    apiToken,
+    refusal,
+    itemOf: (id) => items.get(id),
   });
 
   function log(entry) {
@@ -1365,6 +1420,7 @@ export function createSelling({
       }
     }
     depositParts(order, chosen);
+    memberships.open(order, chosen, body);
     // Work done by hand is owed until the seller marks it done.
     if (entry.content === 'manual') order.lines[0].fulfilment = 'due';
     if (slot.run) {
@@ -1517,6 +1573,7 @@ export function createSelling({
       return undefined;
     const at = iso();
     coupons.ended(kept.order, paid);
+    memberships.ended(kept.order, paid);
     const booked = kept.order.lines[0].booking;
     if (booked) booked.status = paid ? 'confirmed' : 'expired';
     if (kept.payingPart) {
@@ -1603,6 +1660,15 @@ export function createSelling({
       manager,
     });
     if (coded) return coded;
+
+    const renews = await memberships.route(method, path, {
+      headers,
+      query: params,
+      read,
+      member,
+      manager,
+    });
+    if (renews) return renews;
 
     // Test helpers.
     if (path === '/e2e/seller') {
@@ -1985,7 +2051,7 @@ export function createSelling({
         body: {
           order: kept.order,
           holdings: paid ? holdingsOf(kept) : [],
-          subscription: null,
+          subscription: memberships.of(kept.order._id),
         },
       };
     }
@@ -2650,13 +2716,16 @@ export function createSelling({
       const { order } = kept;
       // Each payment toward the order, the deposit and the rest apart.
       const paidParts = order.parts?.filter((one) => one.status === 'paid');
-      const payments = (paidParts ?? [{ index: 0, amount: order.total }]).map(
-        (one) => ({
-          id: hex24(`payment:${saleId}:${one.index}`),
-          amount: one.amount,
-          refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
-        })
-      );
+      // A membership joined with a free trial has paid nothing (#346).
+      const free = memberships.of(saleId)?.status === 'trialing';
+      const payments = (
+        paidParts ?? (free ? [] : [{ index: 0, amount: order.total }])
+      ).map((one) => ({
+        id: hex24(`payment:${saleId}:${one.index}`),
+        ...(paidParts ? {} : { kind: 'full', paidAt: order.paidAt }),
+        amount: one.amount,
+        refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
+      }));
       const view = () => ({ ...saleOf(kept), payments });
       if (!saleAct) return { status: 200, body: view() };
       const given = (await read()) ?? {};

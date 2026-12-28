@@ -220,3 +220,29 @@ test('a second press on the same sheet is a duplicate Buildbase refuses as a rac
   assert.deepEqual(bb.asked, [{ seenRefunded: 0 }]);
   assert.deepEqual(run.raced, { refunded: 1200, left: 0 });
 });
+
+test('a membership gives back the payment the sheet showed, or none', async () => {
+  const month = (n: number, at: string, refunded = 0) => ({
+    id: id(n),
+    kind: n === 21 ? 'full' : 'renewal',
+    amount: 1200,
+    refunded,
+    paidAt: `2027-0${at}-08T04:00:00.000Z`,
+  });
+  const member = (...payments: object[]) =>
+    sale({ subscriptionId: id(9), payments });
+  const [jan, feb] = [month(21, '1'), month(22, '2')];
+  const after = member(jan, month(22, '2', 1200));
+  const bb = buildbase([after], [member(jan, feb)]);
+  const run = await refundWhatIsLeft({ shown: shown(member(jan, feb)), ...bb });
+  assert.deepEqual(bb.asked, [{ paymentId: id(22), seenRefunded: 0 }]);
+  assert.equal(run.done, true);
+  // It renewed while the sheet was open: March isn't what was pressed for.
+  const later = buildbase([after], [member(jan, feb, month(23, '3'))]);
+  const none = await refundWhatIsLeft({
+    shown: shown(member(jan, feb)),
+    ...later,
+  });
+  assert.deepEqual(later.asked, []);
+  assert.deepEqual([none.done, none.raced], [false, null]);
+});

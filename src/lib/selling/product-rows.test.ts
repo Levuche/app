@@ -20,6 +20,7 @@ const words = {
   payWhatYouWant: (least: string) => `Pay what you want, from ${least}`,
   free: 'Free',
   from: (least: string) => `From ${least}`,
+  aMonth: (price: string) => `${price} a month`,
 };
 
 const item = (id: string, extra: Record<string, unknown> = {}) => ({

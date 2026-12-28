@@ -94,6 +94,58 @@ export interface OrderShipped {
   outside: boolean;
 }
 
+/** A membership bought with an order, as it stands now. */
+export interface OrderMembership {
+  /** What each payment is, in minor units, and how often. */
+  price: { amount: number; currency: string };
+  period: 'month' | 'year';
+  /** Free until then; ISO, null without a trial or once it's over. */
+  freeUntil: string | null;
+  /** The next payment's day; null while none is coming. */
+  nextOn: string | null;
+  /** Set to end, or over: when. */
+  endsOn: string | null;
+  over: boolean;
+}
+
+/** The membership in Buildbase's answer; null when it holds none that began. */
+export function readOrderMembership(value: unknown): OrderMembership | null {
+  const sub = record(value);
+  // A move that waits for the next period is what's paid then.
+  const amount =
+    count(record(record(sub.pendingChange).to).amount) ||
+    count(sub.nextPeriodAmount) ||
+    count(sub.amount);
+  const currency = text(sub.currency, 3).toLowerCase();
+  const { interval } = record(sub.recurring);
+  const at = (time: unknown) =>
+    Number.isNaN(Date.parse(text(time, 40))) ? null : text(time, 40);
+  const over = sub.status === 'ended';
+  if (
+    !amount ||
+    !/^[a-z]{3}$/.test(currency) ||
+    (interval !== 'month' && interval !== 'year') ||
+    !(
+      over ||
+      sub.status === 'trialing' ||
+      sub.status === 'active' ||
+      sub.status === 'past_due'
+    )
+  )
+    return null;
+  const ending = sub.cancelAtPeriodEnd === true;
+  const until = at(sub.currentPeriodEnd);
+  return {
+    price: { amount, currency },
+    period: interval,
+    freeUntil:
+      sub.status === 'trialing' && !ending ? (at(sub.trialEnd) ?? until) : null,
+    nextOn: sub.status === 'active' && !ending ? until : null,
+    endsOn: over ? at(sub.endedAt) : ending ? (at(sub.endsAt) ?? until) : null,
+    over,
+  };
+}
+
 /** What the order page shows of one order. */
 export interface OrderView {
   id: string;
@@ -138,6 +190,10 @@ export interface OrderView {
   files: OrderFile[];
   /** Links and messages the order delivers, available now. */
   notes: { kind: 'link' | 'message' | 'manual'; title: string; text: string }[];
+  /** A membership (#382): how it goes on; null for anything else. */
+  membership: OrderMembership | null;
+  /** Joined with a free trial, and nothing was ever paid. */
+  unpaid: boolean;
   /** Something posted (#400); null for an order that ships nothing. */
   shipped: OrderShipped | null;
 }
@@ -367,7 +423,11 @@ export function readOrderView(body: unknown): OrderView | null {
   const answer = record(body);
   const wrapped = answer.order && typeof answer.order === 'object';
   const order = wrapped
-    ? { ...record(answer.order), holdings: answer.holdings }
+    ? {
+        ...record(answer.order),
+        holdings: answer.holdings,
+        subscription: answer.subscription,
+      }
     : answer;
   if (typeof order._id !== 'string' || !HEX24.test(order._id)) return null;
   const currency = text(order.currency, 3).toLowerCase();
@@ -440,6 +500,11 @@ export function readOrderView(body: unknown): OrderView | null {
     email: text(buyer.email, 254) || null,
     files,
     notes,
+    membership: readOrderMembership(order.subscription),
+    unpaid:
+      !!order.subscription &&
+      Array.isArray(order.payments) &&
+      order.payments.length === 0,
     shipped: readShipped(order, lines, standing),
   };
 }
@@ -480,12 +545,15 @@ export function orderInvoicePath(orderPath: string, link: OrderLink) {
 
 /**
  * Whether the order page offers the invoice (#357): an order that was paid
- * and isn't refunded in full. Buildbase issues it on the first download.
+ * and isn't refunded in full. Not a free trial (#382), which paid nothing. Buildbase issues it on the first download.
  */
-export const hasInvoice = (order: Pick<OrderView, 'standing'>) =>
-  order.standing === 'paid' ||
-  order.standing === 'partly-refunded' ||
-  order.standing === 'disputed';
+export const hasInvoice = (
+  order: Pick<OrderView, 'standing'> & Partial<Pick<OrderView, 'unpaid'>>
+) =>
+  !order.unpaid &&
+  (order.standing === 'paid' ||
+    order.standing === 'partly-refunded' ||
+    order.standing === 'disputed');
 
 /** The grant and file a download address asks for; null if not one. */
 export function orderFileOf(url: URL) {

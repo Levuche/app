@@ -208,6 +208,8 @@ export const RESERVED_POLICY_SLUGS: ReadonlySet<string> = new Set([
   'invoice',
   'invoices',
   'logout',
+  // The page's members area (#383).
+  'members',
   'messages',
   'orders',
   'payment',
