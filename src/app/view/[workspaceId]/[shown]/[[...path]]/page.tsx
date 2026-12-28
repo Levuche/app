@@ -133,7 +133,10 @@ export default async function ViewFrame({ params }: Props) {
     <>
       <ScrollTogether />
       <CreatorPage
-        blocks={pageBlocks(blocks, undefined, drawing)}
+        blocks={pageBlocks(blocks, undefined, {
+          ...drawing,
+          title: untitled(page),
+        })}
         overlays={pageOverlaySheets(blocks, drawing)}
         frame={page.frame}
         // The creator's own arrangement on each screen, as live.

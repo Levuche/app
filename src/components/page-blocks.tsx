@@ -814,6 +814,12 @@ const sized = (
     ? { ...block, props: sizedProps(block.type, block.props, pictures) }
     : block;
 
+/** A page's or heading's words, to tell whether they say the same. */
+const plainTitle = (value: unknown) =>
+  typeof value === 'string' && value.trim()
+    ? value.trim().replace(/\s+/g, ' ').toLowerCase()
+    : null;
+
 /**
  * A page's saved blocks as the grid draws them, in reading order. A block
  * that isn't filled in yet is left out, or, in the editor (`unfinished`),
@@ -835,6 +841,7 @@ export function pageBlocks(
     pictures,
     preview = false,
     anchors = false,
+    title,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -885,8 +892,15 @@ export function pageBlocks(
      * draw as they did.
      */
     anchors?: boolean;
+    /**
+     * The page's name, where it has no profile to say it (untitled). The
+     * first Heading with the same words is drawn as the page's h1, in place
+     * of a second one only screen readers hear (CreatorPage's `title`).
+     */
+    title?: string | null;
   } = {}
 ): PageBlock[] {
+  let toName = plainTitle(title);
   const shownSales = forVisitors || preview ? sales : undefined;
   return readyBlocks(
     blocks,
@@ -897,8 +911,20 @@ export function pageBlocks(
   ).flatMap((block) => {
     if (block.overlay && !unfinished) return [];
     if (forVisitors && !blockShows(block.props.showWhen, states)) return [];
+    const namesPage =
+      toName !== null &&
+      block.type === 'section-heading' &&
+      !block.overlay &&
+      !block.missing.length &&
+      plainTitle(block.props.title) === toName;
+    if (namesPage) toName = null;
     const drawn = drawReady(
-      sized(block, pictures),
+      sized(
+        namesPage
+          ? { ...block, props: { ...block.props, headingAs: 'h1' } }
+          : block,
+        pictures
+      ),
       unfinished,
       forVisitors,
       forms,
@@ -913,6 +939,7 @@ export function pageBlocks(
         // tile, a small social card): ui's blockGridSize.
         size: blockGridSize(block.type, block.props),
         ...sectionStyle(block),
+        ...(namesPage ? { namesPage } : {}),
         children: block.overlay
           ? inOverlayNote(
               block.overlay,
@@ -921,9 +948,10 @@ export function pageBlocks(
             )
           : (anchors &&
                 !(typeof block.props.id === 'string' && block.props.id)) ||
-              // The form just sent: its own address comes back here
-              // (formAction), whatever name its creator gave it.
-              (isPostingBlock(block.type) && forms?.state?.blockId === block.id)
+              // The form or code just sent: its own address comes back here
+              // (formAction, unlockProps), whatever name its creator gave it.
+              ((isPostingBlock(block.type) || block.type === LOCKED_LINK) &&
+                forms?.state?.blockId === block.id)
             ? anchored(block.id, drawn)
             : drawn,
       },

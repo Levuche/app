@@ -49,7 +49,7 @@ test('a live page posts the code to itself, and never holds the link', () => {
   const html = draw();
   const [form] = /<form[^>]*>/.exec(html) ?? [''];
   assert.match(form, / method="post"/);
-  assert.match(form, / action="\?unlock=b1"/);
+  assert.match(form, / action="\?unlock=b1#s-b1"/);
   assert.doesNotMatch(html, /early-access|Clay 10/);
   assert.doesNotMatch(html, /<details[^>]* open/);
   // A wrong code opens the box again; another section's says nothing here.

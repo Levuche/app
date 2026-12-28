@@ -75,7 +75,7 @@ import {
 } from '../attention.ts';
 import { stylePresetStore } from '../style-preset-store.ts';
 import { overrides, presetKeys } from '../style-presets.ts';
-import { fillFromLink } from './link-fill.ts';
+import { fillFromLink, readAnswer, readForAgent } from './link-fill.ts';
 import {
   agentActor,
   type AgentContext,
@@ -858,7 +858,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
   name: 'add_section',
   title: 'Add a section to a page draft',
   description:
-    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty, except that a link card or player reads its link for a title, picture or cover it wasn’t sent. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: only the creator picks one, in Levuche.',
+    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty, except that a link card or player reads its link for a title, picture or cover it wasn’t sent, and a section that shows something from another site (a GitHub profile, repository or contributions, an npm package, a Twitch channel, newest videos, posts or episodes) is read from its link right away: the answer has read_now, or not_read with why. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: only the creator picks one, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -912,7 +912,10 @@ export const addSection = defineMcpTool<never, AgentContext>({
     await checkFontLimit(site, page.id, saved);
     // A link card or player reads its link, as a pasted one does.
     const read = await fillFromLink(ctx, site.site.id, kind, saved);
-    const block = await site.store.addBlock(page.id, kind, read.props);
+    // One that shows another site's details is read now, as the editor's
+    // button does, so it has something to show and Publish doesn't wait.
+    const shown = await readForAgent(ctx, site.site.id, kind, read.props);
+    const block = await site.store.addBlock(page.id, kind, shown.props);
     if (!block)
       throw new McpToolError(
         `A page holds up to ${MAX_BLOCKS} sections. Remove one first.`,
@@ -931,7 +934,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
       page.id,
       block,
       {},
-      read.props
+      shown.props
     );
     const added = (await site.store.blocks(page.id)).find(
       (b) => b.id === block.id
@@ -947,6 +950,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
               'The title, picture and other details it was missing were read from its link. Change any with update_section.',
           }
         : {}),
+      ...readAnswer(shown),
       ...(isSellingBlock(kind)
         ? {
             note: CREATOR_SELLING_WORDS.saleCard.addedByAssistant,
@@ -961,7 +965,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
   name: 'update_section',
   title: 'Change a section in the draft',
   description:
-    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. Read the section with get_page first: the creator may have changed it. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same, so pick colours further apart. Catch the eye (attention) plays on one section per page: giving a section a shine or a wiggle takes it off any other, and the answer lists those in attention_moved_from.',
+    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. A section that shows something from another site (a GitHub profile, a channel’s newest videos) is read again when its link changes, or when it hasn’t been read yet. Read the section with get_page first: the creator may have changed it. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same, so pick colours further apart. Catch the eye (attention) plays on one section per page: giving a section a shine or a wiggle takes it off any other, and the answer lists those in attention_moved_from.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -999,11 +1003,13 @@ export const updateSection = defineMcpTool<never, AgentContext>({
       block.props
     );
     await checkFontLimit(site, pageId, saved, block.id);
+    // Read again when its link changed, or when nothing was read yet.
+    const shown = await readForAgent(ctx, site.site.id, block.type, saved);
     // Saved only over the version just read, so a change the creator made
     // a moment ago isn't overwritten without a word.
     const result = await site.store.updateBlockIf(
       block.id,
-      saved,
+      shown.props,
       block.updatedAt
     );
     if (!result.ok)
@@ -1025,16 +1031,17 @@ export const updateSection = defineMcpTool<never, AgentContext>({
       pageId,
       block,
       block.props,
-      saved
+      shown.props
     );
     const now = (await site.store.blocks(pageId)).find(
       (b) => b.id === block.id
     );
     return {
       site_id,
-      section: sectionAnswer(now ?? { ...block, props: saved }),
-      ...(await styleWarningsOf(site, now?.props ?? saved)),
+      section: sectionAnswer(now ?? { ...block, props: shown.props }),
+      ...(await styleWarningsOf(site, now?.props ?? shown.props)),
       ...moved,
+      ...readAnswer(shown),
     };
   },
 });

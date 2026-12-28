@@ -11,6 +11,7 @@
  */
 import { isSafeHref } from '@levuche/ui';
 import { UNLOCK_QUERY, type FormState } from './forms.ts';
+import { madeAnchor } from './section-anchor.ts';
 
 export const LOCKED_LINK = 'locked-link';
 
@@ -54,7 +55,9 @@ export function rightCode(typed: unknown, code: unknown): boolean {
 
 /**
  * The props a live page adds to a locked link that asks for a code: where
- * the code is posted, and whether the one just typed was wrong.
+ * the code is posted, and whether the one just typed was wrong. The address
+ * ends at the section itself, as a form's does (formAction), so what a wrong
+ * code says is in view and not the top of the page.
  */
 export function unlockProps(
   props: Props,
@@ -63,7 +66,7 @@ export function unlockProps(
 ): { unlockAction?: string; unlockFailed?: true } {
   if (!asksForCode(props)) return {};
   return {
-    unlockAction: `?${UNLOCK_QUERY}=${encodeURIComponent(blockId)}`,
+    unlockAction: `?${UNLOCK_QUERY}=${encodeURIComponent(blockId)}#${madeAnchor(blockId)}`,
     ...(state?.blockId === blockId && state.status === 'error'
       ? { unlockFailed: true as const }
       : {}),
