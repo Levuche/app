@@ -182,8 +182,8 @@ export const publishDraft: HeldAction = {
     const { site, store, draft } = await publishable(actor, env, args.site_id);
     const note =
       typeof args.note === 'string' && args.note
-        ? `${args.note} (by an AI agent)`
-        : 'Published by an AI agent';
+        ? `${args.note} (by an AI assistant)`
+        : 'Published by an AI assistant';
     // YouTube's covers, copied so the live page loads nothing from Google.
     const covers = env.files
       ? await videoCovers(env.db, env.files, {

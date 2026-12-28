@@ -623,6 +623,66 @@ export const shippingRate: Schema = {
   },
 };
 
+/**
+ * workspaces.calendarSync.list, 200: the seller's calendar and meeting
+ * links (SellerCalendarSyncView, @buildbase/sdk 1.25). The OpenAPI answer
+ * is "not described yet"; the SDK's types describe it.
+ */
+export const calendarSync: Schema = {
+  type: 'object',
+  required: ['available', 'connections', 'meeting'],
+  properties: {
+    available: {
+      type: 'object',
+      required: ['google', 'microsoft', 'zoom'],
+      properties: {
+        google: { type: 'boolean' },
+        microsoft: { type: 'boolean' },
+        zoom: { type: 'boolean' },
+      },
+    },
+    connections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: [
+          'provider',
+          'status',
+          'accountEmail',
+          'readBusy',
+          'writeEvents',
+          'connectedAt',
+          'lastSyncAt',
+          'lastError',
+          'lastErrorAt',
+        ],
+        properties: {
+          provider: { type: 'string', enum: ['google', 'microsoft', 'zoom'] },
+          status: { type: 'string', enum: ['pending', 'active', 'error'] },
+          accountEmail: stringOrNull,
+          readBusy: { type: 'boolean' },
+          writeEvents: { type: 'boolean' },
+          connectedAt: stringOrNull,
+          lastSyncAt: stringOrNull,
+          lastError: stringOrNull,
+          lastErrorAt: stringOrNull,
+        },
+      },
+    },
+    meeting: {
+      type: 'object',
+      required: ['provider', 'linkUrl'],
+      properties: {
+        provider: {
+          type: 'string',
+          enum: ['none', 'google_meet', 'microsoft_teams', 'zoom', 'link'],
+        },
+        linkUrl: stringOrNull,
+      },
+    },
+  },
+};
+
 /** workspaces.shippingRates.list, 200: the workspace's own rates. */
 export const shippingRates: Schema = {
   type: 'object',
@@ -853,52 +913,39 @@ export const receiptLimited: Schema = {
 };
 
 /**
- * marketplace.sellers.list, 200 (#771). Not described yet; read in the dev
- * console on 2026-12-10 as a page of sellers, each with its id and
- * subject (the console hands it on under `data`).
+ * server.commerce.sellers.pause.create, 200: the seller as the app's server
+ * reads it (`SellerServerView`): no email, Stripe account or payout detail.
  */
-export const sellersPage: Schema = {
+export const pausedSeller: Schema = {
   type: 'object',
-  required: ['docs', 'hasNextPage', 'page', 'totalDocs', 'totalPages'],
+  required: ['id', 'workspaceId', 'status', 'pausedBy'],
+  properties: {
+    id: { type: 'string' },
+    workspaceId: { type: 'string' },
+    status: { type: 'string' },
+    pausedBy: { type: 'string', const: 'org' },
+  },
+};
+
+/**
+ * server.commerce.sellers.list, 200, asked for one workspace's seller (#771).
+ */
+export const serverSellers: Schema = {
+  type: 'object',
+  required: ['docs', 'next'],
   properties: {
     docs: {
       type: 'array',
       items: {
         type: 'object',
-        required: ['_id', 'subject', 'status'],
+        required: ['id', 'workspaceId', 'status'],
         properties: {
-          _id: { type: 'string' },
-          subject: {
-            type: 'object',
-            required: ['type', 'id'],
-            properties: {
-              type: { type: 'string', enum: ['user', 'workspace', 'org'] },
-              id: { type: 'string' },
-            },
-          },
+          id: { type: 'string' },
+          workspaceId: { type: 'string' },
           status: { type: 'string' },
         },
       },
     },
-    hasNextPage: { type: 'boolean' },
-    hasPrevPage: { type: 'boolean' },
-    limit: integer,
-    page: integer,
-    totalDocs: integer,
-    totalPages: integer,
-  },
-};
-
-/**
- * marketplace.sellers.pause.create, 200. Not described yet; the
- * description promises the seller with its history.
- */
-export const pausedSeller: Schema = {
-  type: 'object',
-  required: ['history'],
-  properties: {
-    status: { type: 'string', const: 'paused' },
-    history: { type: 'array' },
   },
 };
 
@@ -1083,6 +1130,18 @@ export const OPERATIONS = {
       404: commerceRefusal('ITEM_NOT_FOUND'),
     },
   },
+  // The creator's calendar and meeting links for calls (#265).
+  'workspaces.calendarSync.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/calendar-sync',
+    answers: { 200: calendarSync },
+  },
+  'workspaces.calendarSync.meeting.update': {
+    path: 'PUT /api/v1/public/workspaces/{workspaceId}/calendar-sync/meeting',
+    answers: {
+      200: calendarSync,
+      422: commerceRefusal('CALENDAR_SYNC_REFUSED'),
+    },
+  },
   'workspaces.shippingRates.list': {
     path: 'GET /api/v1/public/workspaces/{workspaceId}/shipping-rates',
     answers: { 200: shippingRates },
@@ -1131,12 +1190,12 @@ export const OPERATIONS = {
     path: 'POST /api/v1/public/token/exchange',
     answers: { 200: tokenExchange, 400: validationRefusal },
   },
-  'marketplace.sellers.list': {
-    path: 'GET /api/marketplace/sellers',
-    answers: { 200: sellersPage, 400: validationRefusal },
+  'server.commerce.sellers.list': {
+    path: 'GET /api/v1/server/commerce/sellers',
+    answers: { 200: serverSellers, 400: validationRefusal },
   },
-  'marketplace.sellers.pause.create': {
-    path: 'POST /api/marketplace/sellers/{id}/pause',
+  'server.commerce.sellers.pause.create': {
+    path: 'POST /api/v1/server/commerce/sellers/{id}/pause',
     answers: {
       200: pausedSeller,
       400: validationRefusal,

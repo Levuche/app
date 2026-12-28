@@ -9,6 +9,7 @@
  * the screen of an owner or admin (`seeSales`), and never logged or kept.
  */
 import { countryName } from '../stats-words.ts';
+import { orderCode } from './code-names.ts';
 import { orderPartsOf, type OrderStanding, standingOf } from './order.ts';
 
 const HEX24 = /^[a-f0-9]{24}$/;
@@ -222,6 +223,8 @@ export interface SaleDetail extends SaleRow {
   payments: SalePayment[];
   /** Each refund made, newest last. */
   refunds: { at: string; amount: number }[];
+  /** The discount code it was paid with (#263), and what it took off. */
+  discount: { code: string; off: number } | null;
   /** Buildbase's shape of the sale; a seller refunds only a storefront's. */
   shape: string;
   ship: SaleShip | null;
@@ -376,6 +379,7 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     inParts: parts !== null,
     payments: readPayments(order),
     refunds,
+    discount: orderCode(order),
     shape: text(order.shape, 40),
     ship: readShip(order, sold, row.standing),
   };

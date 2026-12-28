@@ -577,8 +577,9 @@ sends buyers to production. Even then no page sells until staff turn the
 kill switch on at `/staff`; every page may sell unless staff turned
 selling off for it there (the pilot ended with migration 0050). For
 the staff pause to pause a page's seller in Buildbase too, the API role of
-`BUILDBASE_API_TOKEN` also needs admin rights for marketplace sellers;
-without them the pause still works on levuche.page and `/staff` says the
+`BUILDBASE_API_TOKEN` also needs **read** and **create** on
+`marketplace_sellers`, and that environment's Buildbase the route
+`POST /api/v1/server/commerce/sellers/{id}/pause`; without either the pause still works on levuche.page and `/staff` says the
 seller was not paused.
 
 `WIND_DOWN` (a plain variable on the app) keeps a page that sold from being
@@ -586,8 +587,16 @@ deleted: Settings and an agent's `delete_site` say why instead, and any other
 page that can sell has its open checkouts ended by Buildbase first. Set it to
 `on` together with Buildbase's setting of that name for the same
 environment, dev first, once `sites.seller_ref` and `sites.first_order_at`
-are filled for the pages that sold before. Off unless set; then a page is
+are filled for the pages that sold before: run the data script
+`fill-sellers` with `--write` ([DATABASE.md](DATABASE.md), Scripts on a
+database). Off unless set; then a page is
 deleted as before.
+
+`DISCOUNT_CODES` (a plain variable, #263) switches on creators' discount
+codes: set it to `on` on both Workers, dev first. Buildbase needs no setting
+of its own: sellers' coupons come with selling, and the org key the sites
+Worker holds already checks one. Off, the screen isn't in the menu, and a
+buy page asks for no code and sends none, whatever its address says.
 
 `OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
 affiliate programs: set it to `on` on both Workers, dev first. On the sites
@@ -651,9 +660,10 @@ are kept in code (`src/lib/selling/fee-schedule.ts` for $5 to $100, and
 they rarely change; `STRIPE_FEE_ESTIMATE` on the app
 Worker, which other screens read too, replaces the estimate. The fee itself
 is Buildbase's fee rule, which the route
-reads from the org API (`GET /api/marketplace/settings`) with
-`BUILDBASE_API_TOKEN`: its API role also needs `marketplace_settings:read`,
-an admin right like the one the staff pause needs. Without it, or with a cap
+reads from the server API (`GET /api/v1/server/commerce/settings`) with
+`BUILDBASE_API_TOKEN`: its API role also needs `marketplace_settings:read`.
+Both this and the staff pause work with the app-server key the Workers
+already have; `/api/marketplace` refuses it. Without the right, or with a cap
 on the fee in that currency (the website's table has no cap), the route
 answers 503 and the fees page says the examples can't be shown.
 

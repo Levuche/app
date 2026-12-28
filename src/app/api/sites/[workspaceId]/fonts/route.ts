@@ -25,12 +25,12 @@ export const dynamic = 'force-dynamic';
 
 const ERRORS = {
   'wrong-type':
-    'This file isn’t a font that can be used. Use a WOFF2, WOFF, TTF or OTF file.',
+    'That isn’t a font file we can use. Try the file you downloaded with your font.',
   broken:
     'This font file is damaged and can’t be read. Try another copy of it.',
   restricted:
     'This font’s maker doesn’t let it be used on web pages, so it can’t be added. Ask them for a web licence, or pick another font.',
-  'too-big': `This font is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
+  'too-big': `This font is too big. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a web version of the same font.`,
   'too-many': `Your page has ${MAX_SITE_FONTS} font files. Remove fonts you don’t use and publish, then try again.`,
   'too-many-families': `Your page has ${MAX_SITE_FONT_FAMILIES} font families. Remove fonts you don’t use and publish, or ask us for more at ${CONTACT_URL}.`,
   full: `Your page’s ${megabytes(SITE_STORAGE_BYTES)} of pictures and fonts is full. Take out what you don’t use and publish, then try again.`,

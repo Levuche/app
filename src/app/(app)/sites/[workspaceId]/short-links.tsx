@@ -113,11 +113,11 @@ function TargetFields({ id, state }: { id: string; state: ShortLinkState }) {
       />
       <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
         <legend className="mb-2 p-0 font-semibold">
-          Tracking tags, if you want them
+          See where visitors came from (optional)
         </legend>
         <p className="text-lv-text-2 text-app-small m-0">
-          Added to the address as utm_source, utm_medium and utm_campaign, so
-          the site it goes to can tell where visitors came from.
+          Levuche adds these to the end of the address, so the site it goes to
+          can tell where visitors came from.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {LINK_TAGS.map((tag) => (
@@ -178,7 +178,7 @@ function LinkRow({
   const bare = link.address.replace(/^https:\/\//, '');
   // Its tracking tags, seen without opening the form (#1502).
   const tags = LINK_TAGS.filter((tag) => link[tag]).map(
-    (tag) => `${LINK_TAG_LABELS[tag].label.toLowerCase()} ${link[tag]}`
+    (tag) => `${LINK_TAG_LABELS[tag].label}: ${link[tag]}`
   );
   return (
     <li
@@ -204,7 +204,7 @@ function LinkRow({
               data-link-tags
               className="text-lv-text-2 text-app-small [overflow-wrap:anywhere]"
             >
-              Adds {tags.join(', ')}
+              {tags.join(', ')}
             </span>
           ) : null}
           <span className="text-app-small" data-clicks>

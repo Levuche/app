@@ -309,6 +309,8 @@ export function shippingOptions(
     quantity: number;
     /** One unit's weight, or null. */
     grams: number | null;
+    /** What a discount code takes off the goods (#263). */
+    off?: number;
   }
 ): ShippingOptions {
   const reach = item.countries.length ? item.countries : shipping.countries;
@@ -316,7 +318,7 @@ export function shippingOptions(
     ? item.packagingGrams
     : shipping.packagingGrams;
   const measures = {
-    subtotal: order.amount * order.quantity,
+    subtotal: order.amount * order.quantity - (order.off ?? 0),
     units: order.quantity,
     grams:
       order.grams === null ? null : (order.grams + packaging) * order.quantity,

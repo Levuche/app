@@ -19,7 +19,8 @@ import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
 import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
-import { callOf, slotsOf } from './selling/calls.ts';
+import { givesLink, readCallSetup } from './selling/call-links.ts';
+import { CALL_TYPE, callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
 import { readService, SERVICE_TYPE } from './selling/services.ts';
 import {
@@ -45,14 +46,12 @@ import {
 import {
   type DraftLike,
   type LiveItem,
-  type PacksOwned,
-  packSections,
+  unoffered,
   type SellingCheck,
   type SellingContext,
   sellingGates,
   sellingSections,
 } from './selling/gates.ts';
-import type { OwnedPacks } from './packs.ts';
 import { summaryOf } from './selling/products.ts';
 import { sellingRecords } from './selling/records.ts';
 import {
@@ -107,16 +106,16 @@ export interface SellingSources {
    */
   shipping(workspaceId: string): Promise<Shipping | null>;
   /**
+   * Whether every booked call gets a meeting link from the creator's own
+   * setting in Bookings (#265, workspaces.calendarSync). Asked only for a
+   * page selling a call that has no link or place of its own.
+   */
+  callLinks(workspaceId: string): Promise<boolean>;
+  /**
    * Levuche's fee rule now (`selling.feeRule` on the same answer as the
    * seller), null when it takes no fee (#198).
    */
   feeRule(workspaceId: string): Promise<BuildbaseFeeRule | null>;
-  /**
-   * The section packs the page owns: ownedPacks(entitlement) from getSite
-   * or the agent's site access (#196), passed to sellingSources. Without
-   * it a page owns none, so a pack section is held back (fail closed).
-   */
-  packs(): PacksOwned | Promise<PacksOwned>;
   /** The Seller terms versions published (#187 reads them for Start selling). */
   termsVersions():
     readonly SellerTermsVersion[] | Promise<readonly SellerTermsVersion[]>;
@@ -294,7 +293,13 @@ export function buildbaseSelling({
   fetchFn?: typeof fetch;
 }): Pick<
   SellingSources,
-  'seller' | 'item' | 'items' | 'feeRule' | 'contents' | 'shipping'
+  | 'seller'
+  | 'item'
+  | 'items'
+  | 'feeRule'
+  | 'contents'
+  | 'shipping'
+  | 'callLinks'
 > {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
@@ -354,6 +359,16 @@ export function buildbaseSelling({
       const list = readRates(await rates.json());
       if (!list) throw new SellingUnreadable('the shipping rates', 'shape');
       return reach ? { ...reach, rates: list } : null;
+    },
+    async callLinks(workspaceId) {
+      const answer = await get(
+        `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/calendar-sync`
+      );
+      if (!answer.ok)
+        throw new SellingUnreadable('the meeting links', answer.status);
+      const setup = readCallSetup(await answer.json());
+      if (!setup) throw new SellingUnreadable('the meeting links', 'shape');
+      return givesLink(setup);
     },
     async contents(workspaceId, itemId) {
       const at = `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}`;
@@ -531,30 +546,16 @@ export async function readAllSales({
   return { orders, more: true };
 }
 
-/** The packs seam's answer when the caller didn't say: none owned. */
-export const NO_PACKS_SOLD: PacksOwned = { known: true, owned: [] };
-
-/** What getSite or siteAccess knows of the page's packs, for the checks. */
-export function packsOwned(packs: OwnedPacks | undefined): PacksOwned {
-  if (!packs) return NO_PACKS_SOLD;
-  return packs.known
-    ? { known: true, owned: [...packs.owned] }
-    : { known: false };
-}
-
 /** The sources for a dashboard page or an agent tool, by its session. */
 export function sellingSources(
   config: {
     serverUrl: string;
     sessionId: string | null | undefined;
-    /** The packs the page owns (#196); none when left out. */
-    packs?: OwnedPacks;
   },
   overrides: Partial<SellingSources> = {}
 ): SellingSources {
   return {
     ...buildbaseSelling(config),
-    packs: () => packsOwned(config.packs),
     // A test build lists its own (SELLER_TERMS_VERSIONS in e2e/e2e.env).
     termsVersions: () => sellerTermsVersions(process.env),
     ...overrides,
@@ -632,15 +633,10 @@ export async function loadSellingContext(
   load: SellingLoad
 ): Promise<{ check: SellingCheck; context: SellingContext | null }> {
   const selling = sellingSections(load.draft);
-  const packs = packSections(load.draft);
-  if (!selling.length && !packs.length)
+  if (!selling.length && !unoffered(load.draft).length)
     return { check: { state: 'free' }, context: null };
   try {
-    const context = await readContext(
-      load,
-      selling.length > 0,
-      packs.length > 0
-    );
+    const context = await readContext(load, selling.length > 0);
     return { check: sellingGates(load.draft, context), context };
   } catch (error) {
     console.error(
@@ -665,11 +661,7 @@ export async function loadSellingStatus(
   load: SellingLoad
 ): Promise<{ check: SellingCheck; context: SellingContext } | null> {
   try {
-    const context = await readContext(
-      load,
-      true,
-      packSections(load.draft).length > 0
-    );
+    const context = await readContext(load, true);
     return { check: sellingGates(load.draft, context), context };
   } catch (error) {
     console.error(
@@ -684,8 +676,7 @@ export async function loadSellingStatus(
 
 async function readContext(
   load: SellingLoad,
-  hasSelling: boolean,
-  hasPacks: boolean
+  hasSelling: boolean
 ): Promise<SellingContext> {
   const { db, workspaceId, site, sources } = load;
   const base: SellingContext = {
@@ -700,7 +691,6 @@ async function readContext(
     items: {},
     policies: { terms: false, refund: false, privacy: false },
     contact: false,
-    packs: hasPacks ? await sources.packs() : NO_PACKS_SOLD,
     prices: load.prices,
   };
   if (!hasSelling) return base;
@@ -748,6 +738,15 @@ async function readContext(
     ),
     ships ? sources.shipping(workspaceId) : undefined,
   ]);
+  // A call with no link or place of its own can still get one from the
+  // creator's setting for all calls (#265), asked only when it matters.
+  const placeless = (item: LiveItem | null, at: number) =>
+    item?.typeKey === CALL_TYPE &&
+    contents[at] &&
+    item.variants.some((variant) => contents[at]?.[variant.id] !== true);
+  const linked = items.some(placeless)
+    ? await sources.callLinks(workspaceId)
+    : false;
   const withContents = items.map((item, at) => {
     const given = contents[at];
     if (!item || !given) return item;
@@ -755,7 +754,8 @@ async function readContext(
       ...item,
       variants: item.variants.map((variant) => ({
         ...variant,
-        ready: given[variant.id] === true,
+        ready:
+          given[variant.id] === true || (linked && item.typeKey === CALL_TYPE),
       })),
     };
   });

@@ -21,7 +21,6 @@ import { keptFiles } from '@/lib/files';
 import { policyCount, privacyReminder } from '@/lib/legal';
 import { ownSite } from '@/lib/own-site';
 import { policiesChanged } from '@/lib/policy-store';
-import { PACKS, packsShown } from '@/lib/packs';
 import { ownFiles } from '@/lib/publish';
 import { loadSellingContext, sellingSources } from '@/lib/selling';
 import { needsSellingCheck } from '@/lib/selling/gates';
@@ -69,24 +68,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * one of its settings (#734). `?made=1` is a page
  * a quick copy just made (#1110), and `?start=1` one the form just made,
  * which opens on the Design tab asking for its look first (#18): both count
- * as `site_created`. Publish is a sheet in the editor; the publish screen stays for
+ * as `site_created`. On a phone the first shows the page itself, since the
+ * person has just seen it, and not the list of its sections. Publish is a sheet in the editor; the publish screen stays for
  * buying the page and for what happened after.
  */
 export default async function EditPage({ params, searchParams }: Props) {
   const { workspaceId } = await params;
   const { page: wanted, block, tab, made, start, setting } = await searchParams;
   const access = await getSite(workspaceId);
-  const {
-    site,
-    can,
-    allows,
-    paid,
-    pagesOwned,
-    memberNames,
-    packs,
-    ownerName,
-    guest,
-  } = access;
+  const { site, can, allows, paid, pagesOwned, memberNames, ownerName, guest } =
+    access;
   const db = await database();
   const store = siteStore(db, { workspaceId });
   const pages = await store.pages(site.id);
@@ -102,12 +93,8 @@ export default async function EditPage({ params, searchParams }: Props) {
   const open = shownPages.find((page) => page.id === blockPage) ?? home;
   const canAddPages = sitePagesOn(process.env);
   const strip = pages.length > 1 || (canAddPages && can(SITE_EDIT));
-  // Prices for the locks in Add a section (#196), only for packs the page
-  // can still buy; none when what it owns can't be read (fail closed).
-  // Several pages' price too (#6), said before the first one is added.
+  // Several pages' price (#6), said before the first one is added.
   const pagesToBuy = canAddPages && !site.showcaseFor && !pagesOwned;
-  const pricesWanted =
-    pagesToBuy || (packs.known && PACKS.some((pack) => !packs.owned.has(pack)));
   const [
     saved,
     layouts,
@@ -130,7 +117,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     store.theme(site.id),
     sitePolicies(workspaceId, site.id),
     store.agentChanges(site.id, site.livePublishedAt),
-    pricesWanted ? listAddOns(workspaceId) : null,
+    pagesToBuy ? listAddOns(workspaceId) : null,
     teammatesAtWork(access),
     stylePresetStore(db, { workspaceId }).list(site.id),
     // For Ask an AI agent's third step, only where it shows.
@@ -190,7 +177,6 @@ export default async function EditPage({ params, searchParams }: Props) {
           sources: sellingSources({
             serverUrl: buildbase.serverUrl,
             sessionId: await currentSessionId(),
-            packs,
           }),
         })
       ).context
@@ -236,6 +222,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             initialSelected={typeof block === 'string' ? block : undefined}
             initialSetting={typeof setting === 'string' ? setting : undefined}
             initialTab={tab === 'design' ? 'design' : 'sections'}
+            initialView={made === '1' ? 'preview' : 'edit'}
             firstLook={start === '1'}
             logo={
               <LogoField
@@ -252,7 +239,6 @@ export default async function EditPage({ params, searchParams }: Props) {
             ownerName={ownerName}
             selling={sellingVisible(site, process.env)}
             canSell={allows('sell')}
-            packs={packsShown(packs, offers)}
             withoutSections={withoutKey(process.env)}
             addedByAgents={[...addedByAgents(agentChanges)]}
             agentAsks={agentAsks}

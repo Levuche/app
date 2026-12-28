@@ -199,6 +199,8 @@ export interface ShipFacts {
   gone?: string | null;
   /** Whatever the read says, as though none were taken: a press sent again. */
   held?: boolean;
+  /** What a discount code takes off the goods, in minor units (#263). */
+  off?: number;
 }
 
 type Sized = Choice & { left: number | null; min: number; max: number };
@@ -266,6 +268,7 @@ function reach(facts: ShipFacts, size: Sized | null, quantity: number) {
       currency,
       amount: size.amount,
       quantity,
+      off: facts.off,
       grams:
         facts.live.variants.find((one) => one.id === size.variantId)?.grams ??
         null,

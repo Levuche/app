@@ -58,7 +58,7 @@ export const FONT_ACCEPT = '.woff2,.woff,.ttf,.otf';
 export const FONT_WEIGHTS = [
   {
     id: 'variable',
-    label: 'Every weight (a variable font)',
+    label: 'Every weight (one file)',
     from: 100,
     to: 900,
   },

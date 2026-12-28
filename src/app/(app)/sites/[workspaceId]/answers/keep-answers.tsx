@@ -43,7 +43,7 @@ export function KeepAnswers({
       <p className="text-lv-text-2 m-0">
         Answers stay until you delete them, unless you choose a time here. Older
         ones are then deleted each night and can’t be brought back. Copies in
-        your email, your CSV files or another tool stay there.
+        your email, your spreadsheets or another tool stay there.
       </p>
       <form action={action} className="m-0 flex flex-col gap-3">
         <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -75,7 +75,8 @@ export function KeepAnswers({
                 : `${asked.older} answers are older than ${KEEP_WORDS[asked.days]} and will be deleted tonight.`}
             </p>
             <p className="text-lv-text-2 m-0">
-              Download a CSV first if you want to keep a copy.
+              Download your answers as a spreadsheet first if you want to keep a
+              copy.
             </p>
             <div className="flex flex-wrap gap-2">
               <PressOnce className={buttonClasses('danger')} busy="Saving…">

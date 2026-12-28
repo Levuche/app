@@ -12,7 +12,7 @@ export function ConnectedAgentsButton() {
       className={buttonClasses('outline', 'self-start')}
       onClick={() => openWorkspaceSettings('connected-agents')}
     >
-      See and disconnect your agents
+      See and disconnect your assistants
     </button>
   );
 }

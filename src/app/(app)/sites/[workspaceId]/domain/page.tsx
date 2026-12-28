@@ -246,10 +246,10 @@ export default async function DomainPage({ params, searchParams }: Props) {
                 <>
                   <p className="m-0">
                     {price
-                      ? `It’s ${price} for this page, with HTTPS set up for you.`
+                      ? `It’s ${price} for this page, and we make the address secure for you.`
                       : 'Own domains aren’t on sale right now.'}{' '}
-                    You need a domain from any registrar, such as Namecheap,
-                    GoDaddy or Cloudflare.
+                    You need a domain of your own. You can buy one from a
+                    company such as Namecheap, GoDaddy or Cloudflare.
                   </p>
                   {buyForm(
                     offer?.price
@@ -261,8 +261,8 @@ export default async function DomainPage({ params, searchParams }: Props) {
                 <>
                   <p className="m-0">
                     Your own domain is on until {dayWords(until!)}. Type the
-                    domain to use. A subdomain such as www.yourname.com or
-                    links.yourname.com works with every registrar.
+                    domain to use. An address that starts with www, such as
+                    www.yourname.com, always works.
                   </p>
                   <Allowed access={access} action="manage">
                     <ConnectDomain workspaceId={workspaceId} />
@@ -288,10 +288,12 @@ export default async function DomainPage({ params, searchParams }: Props) {
               {state === 'checking' || state === 'pointing' ? (
                 <>
                   <p className="m-0">
-                    Add these two records where your domain’s DNS is managed
-                    (often your registrar), then choose Check again. If your DNS
-                    host adds your domain to the name by itself, type only the
-                    first part, such as _levuche.www or www. Leave TTL on Auto.
+                    Add these two settings at the company you bought your domain
+                    from, then choose Check again.
+                    {/* words-ok: DNS, TTL. People look for them on that company’s screen. */}{' '}
+                    Look for a page called DNS there. If it adds your domain to
+                    the name by itself, type only the first part, such as
+                    _levuche.www or www. Leave TTL on Auto.
                   </p>
                   <div className="overflow-x-auto">
                     <table className="text-app-small w-full border-collapse text-left">
@@ -307,6 +309,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                           data-record="txt"
                           className="border-lv-line border-b"
                         >
+                          {/* words-ok: TXT. People pick it on the screen where they bought the domain. */}
                           <td className="py-2 pr-3 font-semibold">TXT</td>
                           <td className="py-2 pr-3 break-all">
                             {verifyName(row.hostname)}
@@ -316,7 +319,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                               {verifyValue(row.verifyCode)}
                               <CopyAddress
                                 compact
-                                label="Copy TXT value"
+                                label="Copy the first setting’s value"
                                 address={verifyValue(row.verifyCode)}
                                 url={verifyValue(row.verifyCode)}
                               />
@@ -324,6 +327,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                           </td>
                         </tr>
                         <tr data-record="cname">
+                          {/* words-ok: CNAME. People pick it on the screen where they bought the domain. */}
                           <td className="py-2 pr-3 font-semibold">CNAME</td>
                           <td className="py-2 pr-3 break-all">
                             {row.hostname}
@@ -333,7 +337,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
                               {CNAME_TARGET}
                               <CopyAddress
                                 compact
-                                label="Copy CNAME value"
+                                label="Copy the second setting’s value"
                                 address={CNAME_TARGET}
                                 url={CNAME_TARGET}
                               />
@@ -345,10 +349,10 @@ export default async function DomainPage({ params, searchParams }: Props) {
                   </div>
                   {looksBare(row.hostname) ? (
                     <p className="text-app-small m-0">
-                      Most registrars can’t put a CNAME on a bare domain like{' '}
+                      Many companies can’t connect an address without www, like{' '}
                       {row.hostname}. If yours can’t, remove this one, add www.
-                      {row.hostname} instead, and forward {row.hostname} to it
-                      at your registrar.
+                      {row.hostname} instead, and set {row.hostname} to forward
+                      to it where you bought it.
                     </p>
                   ) : null}
                 </>
@@ -356,26 +360,26 @@ export default async function DomainPage({ params, searchParams }: Props) {
 
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 <Check
-                  name="You own the domain (TXT)"
+                  name="You own the domain"
                   done={Boolean(row.verifiedAt)}
-                  words="Waiting for the TXT record"
+                  words="Waiting for the first setting"
                 />
                 <Check
-                  name="It points to Levuche (CNAME)"
+                  name="It opens your page"
                   done={row.hostnameStatus === 'active'}
                   words={
                     row.verifiedAt
                       ? statusWords(row.hostnameStatus)
-                      : 'After the TXT record'
+                      : 'After the first setting'
                   }
                 />
                 <Check
-                  name="HTTPS"
+                  name="It’s secure, with the padlock"
                   done={row.sslStatus === 'active'}
                   words={
                     row.verifiedAt
                       ? statusWords(row.sslStatus)
-                      : 'After the TXT record'
+                      : 'After the first setting'
                   }
                 />
               </ul>

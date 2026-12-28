@@ -199,10 +199,9 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
   `addon.revoked` names only the offer, so its feature is read from
   Buildbase's public add-on catalog (`/api/v1/public/<org>/add-ons`); with
   the catalog unreadable the event answers 503 and Buildbase retries.
-- **Section packs.** A `pack-…` revoke changes nothing at once: the publish
-  checks already refuse a page with a pack section it doesn't own
-  (`pack-missing`), so the next publish needs those sections taken out.
-  The live version keeps them until then.
+- **Section packs** aren't sold any more. A `pack-…` revoke, for one bought
+  while they were, is logged as `pack-locked` and changes nothing: the
+  sections are free.
 - **`payment.refunded`** is logged only: it names a charge, which may be a
   pack's, and a refund that takes an add-on back also sends
   `addon.revoked` (reason `refunded`), which does the work.
@@ -249,8 +248,8 @@ Access bypass for this one path on app-dev.
 
 ## Cancelling within 14 days
 
-Anything bought from Levuche (the page, several pages, a section pack, an
-own-domain year, no-badge) can be cancelled within 14 days of paying, for all
+Anything bought from Levuche (the page, several pages, an own-domain year,
+no-badge) can be cancelled within 14 days of paying, for all
 the money back, by the Refund policy. For buyers in the EU the law also asks
 for a button on the site itself, labelled "withdraw from contract here", then
 a second one that confirms, and an email with the date and time
@@ -645,7 +644,7 @@ can't cancel once it's all done. Their yes is a `start-now` row in
 yes keeps its own row. The EU needs a withdrawal button too, so custom work
 isn't sold there yet.
 
-**Levuche's own sales** (the page fee, packs, a domain, hiding the badge) are
+**Levuche's own sales** (the page fee, a domain, hiding the badge) are
 closed in the places of the first row only: `closedHere()` in
 `src/lib/closed-here.ts` is asked before every checkout.
 
@@ -918,6 +917,8 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
+- Optional `DISCOUNT_CODES`: `on` takes creators' discount codes on `/buy`
+  ([SELLING.md](SELLING.md#discount-codes-263)). Set it in the app Worker too.
 - Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
   ([below](#emails-from-the-seller-279)) and sends what creators write to
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
@@ -1671,6 +1672,22 @@ screen at `/staff/showcases`.
   once (they may be on a public page, and links don't end), and it can be
   claimed again; the team makes a new link to send privately. Turning it on
   brings back one that ended before showcases stopped ending.
+- **The page made on levuche.com's home page (owner, 28 Dec 2026).** Keep
+  this page there opens `/new?quick=1&made=1#made=<text>`: the page the
+  visitor typed on, picked and put in order, as JSON in base64url after the
+  `#`, so it reaches no server, log or ad tag in an address. The screen moves
+  it into the tab's storage as it opens (`src/lib/home-start-keep.ts`, a
+  day), so it is still there after signing in or starting as a guest, and the
+  quick copy sends it with its form. On a phone the editor then opens on
+  the page itself (`initialView`), not on its list of sections. It is the editor's own sections with
+  their settings, a design and a computer arrangement, so a new layout or
+  kind of page on levuche.com needs nothing here. `src/lib/home-start.ts`
+  drops every address but Levuche's own pictures (`levuche.com/home/pages/`)
+  and every CSS, then each section goes through `savedProps` and the design
+  through `readDesign`, as any save does. The address is the one the home
+  page showed when they typed a name and it's free, else with four letters
+  more. The same page again opens Your pages. The website writes it in
+  `src/lib/home/hand-off.ts`: release the app first.
 - **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
   `<handle>.levuche.page` home answers 200 with its draft, drawn by the
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),
@@ -1899,11 +1916,9 @@ with nothing to change.
   `src/lib/no-script-sections.test.ts`, which lists the few ui still draws
   with a script, each with its ui issue), in the
   "Add a section" sidebar, grouped and searchable (`src/lib/section-menu.ts`),
-  which also lists the sections of a paid pack the page can buy locked, with
-  their pack's name and its price for the page (#196; none while no pack has
-  a price, #660), so none of them can reach a page until
-  #197 adds them to the draft; a pack is bought per page in Settings >
-  Section packs, as a Buildbase add-on granting `pack-<name>`;
+  every one free: section packs aren't sold (owner, 27 Dec 2026), and a
+  section ui has that Levuche doesn't offer (Reviews) isn't listed and is
+  held back at Publish (`not-offered`);
   and `LINK_BLOCKS`, players, calendars, tickets and booking pages, which only
   a pasted link adds.
 - **Pasting a link (#12):** a link pasted anywhere in the editor (outside a

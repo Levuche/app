@@ -462,15 +462,6 @@ export const SECTION_DRAWINGS: Readonly<
     bar(22.3, 7.5, 1.9, 10.5),
     bar(25.6, 10.3, 1.9, 7.7),
   ],
-  'review-summary': [
-    star(6, 6.5, 2.5),
-    star(11.2, 6.5, 2.5),
-    star(16.4, 6.5, 2.5),
-    star(21.6, 6.5, 2.5),
-    star(26.8, 6.5, 2.5, 'soft'),
-    bar(4, 12.8, 21, 1.7, 'soft'),
-    bar(4, 16.6, 14, 1.7, 'soft'),
-  ],
   'latest-videos': [
     bar(3, 4, 12, 8.5, 'soft', 1.5),
     bar(17, 4, 12, 8.5, 'soft', 1.5),

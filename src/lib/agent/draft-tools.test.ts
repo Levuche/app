@@ -33,8 +33,7 @@ const { presetKeys } = await import('../style-presets.ts');
 const { OFFERED_BLOCKS } = await import('../blocks.ts');
 const { setSellingAllowed } = await import('../selling/switches.ts');
 const { CREATOR_SELLING_WORDS } = await import('../selling-copy.ts');
-const { sectionChoices, canAdd, PAID_PACKS } =
-  await import('../section-menu.ts');
+const { sectionChoices, canAdd } = await import('../section-menu.ts');
 const { LINK_BLOCKS } = await import('../blocks.ts');
 const { fileUrl } = await import('../files.ts');
 const { appUrl } = await import('../site.ts');
@@ -1493,19 +1492,11 @@ test('the catalog lists what the editor lists, for pages in and out of the pilot
         expected(true),
         tool.name
       );
-    const locked = sectionChoices({ selling: true, packs: PAID_PACKS }).filter(
-      (c) => c.pack
-    );
-    assert.ok(locked.length > 0);
     const { sections } = await call<Catalog>(getSectionCatalog, {
       site_id: MINE,
     });
-    for (const choice of locked)
-      assert.equal(
-        sections.some((one) => one.type === choice.type),
-        false,
-        choice.type
-      );
+    // ui has Reviews, but Levuche doesn't offer it.
+    assert.ok(!sections.some((one) => one.type === 'review-summary'));
   });
 });
 

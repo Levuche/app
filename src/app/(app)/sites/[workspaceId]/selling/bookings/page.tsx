@@ -10,6 +10,7 @@ import { database, getSite } from '@/lib/sites';
 import { setBookingFeed } from '../actions';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
 import { SellerCalls } from '../seller-screens';
+import { CallSetupCards } from './call-setup';
 
 const AREA = CREATOR_SELLING_WORDS.area;
 const FEED = CREATOR_SELLING_WORDS.bookings.feed;
@@ -23,7 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Selling > Bookings (#372): Buildbase's own list of the calls booked on
- * this page, to cancel with a full refund, move or mark who came, then a
+ * this page, to cancel with a full refund, move or mark who came, then the
+ * creator's calendar and meeting links (#265, `CallSetupCards`), then a
  * private address that puts them in the creator's own calendar app. The
  * owner and admins see it (`seeSales`); changing a booking or the address
  * needs `sell`, and Buildbase checks each change again.
@@ -47,6 +49,7 @@ export default async function SellingBookings({ params }: Props) {
   return (
     <SellingFrame tab="bookings">
       <SellerCalls workspaceId={workspaceId} canManage={canManage} />
+      {canManage ? <CallSetupCards workspaceId={workspaceId} /> : null}
       {canManage ? (
         <Card
           data-booking-feed={address ? 'on' : 'off'}

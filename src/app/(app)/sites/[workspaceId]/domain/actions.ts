@@ -41,15 +41,15 @@ const refused = (failed: string, _: DomainFormState, form: FormData) => ({
 const CHECKED: Record<CheckResult, { said?: string; failed?: string }> = {
   'not-owned': {
     failed:
-      'We can’t see the TXT record yet. Check it’s saved at your domain’s DNS, then try again in a few minutes.',
+      'We can’t see the first setting yet. Check it’s saved at the company you bought your domain from, then try again in a few minutes.',
   },
   pointing: {
-    said: 'You own this domain. Now we’re waiting for the CNAME record and the HTTPS certificate. This usually takes a few minutes, sometimes up to a day.',
+    said: 'You own this domain. Now we’re waiting for the second setting, and making the address secure. This usually takes a few minutes, sometimes up to a day.',
   },
   ready: { said: 'Your domain is ready and shows your page.' },
   'cloudflare-failed': {
     failed:
-      'We couldn’t set up HTTPS for this domain just now. Try again in a minute.',
+      'We couldn’t make this address secure just now. Try again in a minute.',
   },
   closed: { failed: 'Own domains aren’t open on this address yet.' },
 };
@@ -101,7 +101,7 @@ export const connectDomain = siteAction(
     revalidatePath(`/sites/${site.workspaceId}`, 'layout');
     return {
       domain: '',
-      said: `Added ${domain}. Now add the two records below at your domain’s DNS.`,
+      said: `Added ${domain}. Now add the two settings below at the company you bought it from.`,
     };
   }
 );

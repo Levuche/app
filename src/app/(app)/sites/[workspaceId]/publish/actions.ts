@@ -38,7 +38,7 @@ import { videoCovers } from '@/lib/video-covers';
 
 /** What every publish action works with, once the guard has let it in. */
 async function publishing(
-  { site, paid, pagesOwned, packs, memberNames }: SiteAccess,
+  { site, paid, pagesOwned, memberNames }: SiteAccess,
   form: FormData
 ) {
   const workspaceId = String(form.get('workspaceId'));
@@ -47,7 +47,6 @@ async function publishing(
     site,
     paid,
     pagesOwned,
-    packs,
     user: await requireUser(),
     members: new Set(memberNames.keys()),
     store: siteStore(await database(), { workspaceId }),
@@ -176,7 +175,7 @@ export const publishSite = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, paid, pagesOwned, packs, user, members, store } =
+    const { workspaceId, site, paid, pagesOwned, user, members, store } =
       await publishing(access, form);
     const db = await database();
     const draft = await store.draft(site.id);
@@ -197,7 +196,6 @@ export const publishSite = siteAction(
             sources: sellingSources({
               serverUrl: buildbase.serverUrl,
               sessionId: await currentSessionId(),
-              packs,
             }),
           })
         : null;
@@ -293,7 +291,7 @@ export const rollbackSite = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, paid, pagesOwned, packs, members, store } =
+    const { workspaceId, site, paid, pagesOwned, members, store } =
       await publishing(access, form);
     if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
     if (!paid) done(workspaceId, 'needs-buying');
@@ -324,7 +322,6 @@ export const rollbackSite = siteAction(
         sources: sellingSources({
           serverUrl: buildbase.serverUrl,
           sessionId: await currentSessionId(),
-          packs,
         }),
       });
       if (check.state === 'cant-check')

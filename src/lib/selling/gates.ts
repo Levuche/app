@@ -12,25 +12,13 @@
  * sheet runs the same checks on the sections as they are now.
  *
  * Free sections go ahead (levuche-selling rule 14): a draft with no
- * selling section and no section from a pack is `free`, and nothing here
+ * selling section and no section Levuche doesn't offer is `free`, and nothing here
  * or in the loader runs for it.
  */
-import {
-  blockInfo,
-  cleanSellRef,
-  isPaidPack,
-  sellKind,
-  type ItemSell,
-} from '@levuche/ui';
-import {
-  KEPT_FREE,
-  PACK_NAMES,
-  type PaidPack,
-  sectionName,
-} from '../section-menu.ts';
+import { blockInfo, cleanSellRef, sellKind, type ItemSell } from '@levuche/ui';
+import { notOffered, sectionName } from '../section-menu.ts';
 import {
   CREATOR_SELLING_WORDS,
-  SECTION_PACK_WORDS,
   SELLING_GATES,
   type SellingGateCode,
 } from '../selling-copy.ts';
@@ -89,17 +77,6 @@ export interface SellingSection {
   props: unknown;
 }
 
-/** A section from one of Levuche's paid section packs. */
-export interface PackSection {
-  blockId: string;
-  type: string;
-  label: string;
-  pack: PaidPack;
-}
-
-/** The players a pasted link adds, free for now (section-menu.ts). */
-export { KEPT_FREE };
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -140,28 +117,18 @@ export function sellingSections(draft: DraftLike): SellingSection[] {
     }));
 }
 
-/** The draft's sections from paid packs (KEPT_FREE aside), in page order. */
-export function packSections(draft: DraftLike): PackSection[] {
-  return blocksOf(draft).flatMap((block) => {
-    const pack = blockInfo(block.type)?.pack;
-    if (!pack || !isPaidPack(pack) || KEPT_FREE.has(block.type)) return [];
-    return [
-      {
-        blockId: block.id,
-        type: block.type,
-        label: sectionName(block.type),
-        pack: pack as PaidPack,
-      },
-    ];
-  });
-}
+/** The draft's sections that Levuche doesn't offer, in page order. */
+export const unoffered = (draft: DraftLike) =>
+  blocksOf(draft)
+    .filter((block) => notOffered(block.type))
+    .map((block) => ({ blockId: block.id, label: sectionName(block.type) }));
 
 /**
  * Whether the draft needs the selling checks at all. False for a page of
  * free sections: then nothing is loaded, shown or asked of Buildbase.
  */
 export const needsSellingCheck = (draft: DraftLike) =>
-  sellingSections(draft).length > 0 || packSections(draft).length > 0;
+  sellingSections(draft).length > 0 || unoffered(draft).length > 0;
 
 /** One price of a live item, as Buildbase sells it now. */
 export interface LivePrice {
@@ -231,13 +198,6 @@ export interface ConfirmedSale extends SaleCard {
 }
 
 /**
- * The section packs the page owns, as the packs code reads them from the
- * workspace's entitlement (strictAbsent); `known: false` fails closed.
- */
-export type PacksOwned =
-  { known: true; owned: readonly string[] } | { known: false };
-
-/**
  * What the checks compare the draft with: plain data, so the server hands
  * it to the editor as it is. Built by loadSellingContext.
  */
@@ -281,9 +241,8 @@ export interface SellingContext {
   shipping?: Shipping | null;
   /** The draft has an email buyers can write to (readSellerContact). */
   contact: boolean;
-  packs: PacksOwned;
   /** Prices in words for the fix buttons, when the caller knows them. */
-  prices?: { page?: string | null; packs?: Partial<Record<string, string>> };
+  prices?: { page?: string | null };
 }
 
 /** One Needs a fix line. */
@@ -299,8 +258,6 @@ export interface SellingGate {
   ships?: true;
   /** length-changed: a call's length now, in words (#369). */
   newLength?: string;
-  /** pack-missing: the pack the section is in. */
-  pack?: PaidPack;
 }
 
 /** A row of "Selling on this page": a section that's clear to go on sale. */
@@ -513,10 +470,9 @@ export function sellingGates(
   context: SellingContext | null
 ): SellingCheck {
   const selling = sellingSections(draft);
-  const packs = packSections(draft);
-  if (!selling.length && !packs.length) return { state: 'free' };
+  const held = unoffered(draft);
+  if (!selling.length && !held.length) return { state: 'free' };
   if (!context) return { state: 'cant-check' };
-  if (packs.length && !context.packs.known) return { state: 'cant-check' };
 
   const gates: SellingGate[] = [];
   const sales: SaleRow[] = [];
@@ -560,17 +516,12 @@ export function sellingGates(
     }
   }
 
-  if (context.packs.known) {
-    const owned = new Set(context.packs.owned);
-    for (const section of packs)
-      if (!owned.has(section.pack))
-        gates.push({
-          code: 'pack-missing',
-          blockId: section.blockId,
-          section: section.label,
-          pack: section.pack,
-        });
-  }
+  for (const section of held)
+    gates.push({
+      code: 'not-offered',
+      blockId: section.blockId,
+      section: section.label,
+    });
 
   return {
     state: 'checked',
@@ -608,18 +559,12 @@ export function sellingPaths(workspaceId: string) {
     /** Selling > Shipping (#349): where the page ships, and its rates. */
     sellingShipping: sellingTabPath(workspaceId, 'shipping'),
     policies: `${at}/settings?open=policies#policies`,
-    /** Settings > Section packs (#196). */
-    packs: `${at}/settings?open=packs#packs`,
     /** The section in the editor: its sale card (#189) is in its settings. */
     section: (blockId: string) => `${at}/edit?block=${blockId}`,
     /** See what buyers see (#189): the section's buyer journey. */
     buyers: (blockId: string) => `${at}/buyers/${blockId}`,
   };
 }
-
-/** A pack's name as the Needs a fix line writes it: "Growth". */
-export const packWord = (pack: PaidPack) =>
-  PACK_NAMES[pack].replace(/ pack$/, '');
 
 /**
  * Needs a fix, grouped (#1037): the page-wide lines first (section null),
@@ -675,18 +620,6 @@ export function gateLine(
     href: gate.blockId ? paths.section(gate.blockId) : paths.startSelling,
     blockId: gate.blockId,
   });
-  if (gate.code === 'pack-missing') {
-    const words = SECTION_PACK_WORDS.needsAFix['pack-missing'];
-    const pack = gate.pack ? packWord(gate.pack) : '';
-    const price = gate.pack ? context.prices?.packs?.[gate.pack] : undefined;
-    return {
-      code: gate.code,
-      line: words.line(section, pack),
-      fix: price ? words.fix(pack, price) : words.fixNoPrice(pack),
-      href: paths.packs,
-      blockId: null,
-    };
-  }
   const words = CREATOR_SELLING_WORDS.publish.needsAFix[gate.code];
   const line = words.line(
     section,

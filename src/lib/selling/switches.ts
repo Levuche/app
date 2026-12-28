@@ -42,6 +42,15 @@ export function sellingVisible(
 export const ownerAffiliatesOn = (env: SellingEnv): boolean =>
   sellingBuilt(env) && env.OWNER_AFFILIATES === 'on';
 
+/**
+ * Whether creators may make discount codes and buyers use them (#263): the
+ * deploy's `DISCOUNT_CODES`, the same on both Workers (docs/DEPLOY.md).
+ * Off, the screen isn't in the menu, its address leads to Selling, and the
+ * buy page asks for no code and takes none.
+ */
+export const discountCodesOn = (env: SellingEnv): boolean =>
+  sellingBuilt(env) && env.DISCOUNT_CODES === 'on';
+
 /** Production's app address: the dev-only skip below never applies there. */
 const PRODUCTION_APP_URL = 'https://app.levuche.com';
 

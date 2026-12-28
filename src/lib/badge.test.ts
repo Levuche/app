@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { IAddOnOffer } from '@buildbase/sdk';
 import { badgeOutcome, badgePath, badgeShown, mayHideBadge } from './badge.ts';
-import { isAddOnFeature } from './packs.ts';
+import { isSoldFeature } from './packs.ts';
 
 const offer = (over: Partial<IAddOnOffer> = {}) =>
   ({
@@ -89,8 +89,8 @@ test('showing the badge is always allowed; hiding needs the add-on', () => {
 });
 
 test('no-badge is an add-on the app sells', () => {
-  assert.equal(isAddOnFeature('no-badge'), true);
-  assert.equal(isAddOnFeature('no-badges'), false);
+  assert.equal(isSoldFeature('no-badge'), true);
+  assert.equal(isSoldFeature('no-badges'), false);
 });
 
 test('the buy comes back to Settings > Footer, saying what happened', () => {
@@ -118,6 +118,6 @@ test('the buy comes back to Settings > Footer, saying what happened', () => {
     badgeOutcome('badge-not-sold-here', false)!,
     /doesn’t sell in your country or region/
   );
-  assert.equal(badgeOutcome('pack-paid', true), null);
+  assert.equal(badgeOutcome('paid', true), null);
   assert.equal(badgeOutcome(undefined, true), null);
 });

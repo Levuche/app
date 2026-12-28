@@ -971,6 +971,7 @@ export const render: Renderer = {
           call={view.call}
           news={view.news}
           remind={view.remind}
+          code={view.code}
           home={withRef(`${site.base}/`, refIn(view.action) ?? null)}
           theme={designTheme(design)}
           footer={

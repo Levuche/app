@@ -427,6 +427,13 @@ held by `form-action`.
   `buyer_consents`. Never start a checkout that saves a card without it,
   and raise `CARD_WORDING_VERSION` when its words change. The same box
   carries a UK buyer's yes to start now (`start-now`).
+- A discount code (#263, `sites/src/codes.ts`) is asked for only on
+  something with one price, paid at once, and only while the page has a code
+  (`sites.codes_until`). Send Buildbase `fullCode(siteId, code)` and show
+  people `shownCode`: codes are one list for all of Buildbase, so each page's
+  start with its own hidden letters. The check is only for show; the checkout
+  decides, and `codeRefusedAt` reads its answer. A new product type that
+  takes codes says what they come off in `codeLine`.
 - Every order started on `/buy` gets an `order_origins` row in `keep()`
   (`docs/SITES.md` "Where an order came from"). A new way out of the press
   that has an order calls `keep()` first, and nothing in it but a service's
@@ -1369,6 +1376,13 @@ things watch for that:
   opens the same copy (`ownCopyOf`, by the person's own Buildbase id). Build
   any new link to it with `quickCopyHref` (`src/lib/quick-copy.ts`), which
   keeps only `utm_*` and `ref`.
+- A page made on levuche.com's home page comes to `/new?…&quick=1&made=1`
+  after the `#` (`src/lib/home-start.ts`, docs/SITES.md). The server never
+  sees it until the form is sent, so `/new` can't redirect on what is in it:
+  decide in `quickCopy`. Never log it or put it in a query. Its sections are
+  the editor's own and go through `savedProps`; keep `plain()` dropping every
+  address, since anyone can write such a link by hand. The editor opens on
+  the page itself on a phone (`initialView`), for this and any quick copy.
 - A copy leaves out the example's own "Make yours" band (#1107): any section
   that links to `/new` or `/like/` on the app, found by its link
   (`withoutMakeYours`, `src/lib/make-yours.ts`), so no showcase needs

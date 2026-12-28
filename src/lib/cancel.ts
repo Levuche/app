@@ -1,6 +1,6 @@
 // Taking back something bought from Levuche within 14 days of paying: the
-// page, several pages, a section pack, an own-domain year or hiding the
-// badge. The law in the EU asks for a button on the site itself, labelled
+// page, several pages, an own-domain year or hiding the badge, and a section
+// pack bought while they were sold. The law in the EU asks for a button on the site itself, labelled
 // "withdraw from contract here", then a second press that confirms, then an
 // email with the date and time; Levuche's Refund policy gives the same 14
 // days to everyone. Here: which purchases a page holds, when each was paid,
@@ -96,7 +96,8 @@ export function afterRefund(feature: string, anotherYear = false) {
     return 'Your domain then sends visitors to your levuche.page address.';
   if (feature === NO_BADGE_FEATURE)
     return 'The badge and “Made with Levuche” show on your page again.';
-  return 'Your live page stays as it is until you next publish. To publish its sections after that, you buy the pack again.';
+  // A section pack, bought while they were sold: its sections are free now.
+  return 'Your live page stays as it is, and its sections stay free.';
 }
 
 /**

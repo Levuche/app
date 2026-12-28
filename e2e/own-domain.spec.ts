@@ -90,10 +90,10 @@ test('the owner buys a domain year, adds a domain, and it goes live', async ({
   );
   // Each copy button says which value it copies, not "Copy link".
   await expect(
-    page.getByRole('button', { name: 'Copy TXT value' })
+    page.getByRole('button', { name: 'Copy the first setting’s value' })
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Copy CNAME value' })
+    page.getByRole('button', { name: 'Copy the second setting’s value' })
   ).toBeVisible();
   await expectNoA11yViolations(page);
   if (info.project.name === 'desktop' || info.project.name === 'phone')
@@ -163,7 +163,9 @@ test('a domain without its TXT record waits, and teammates only look', async ({
   await page.getByLabel('Domain', { exact: true }).fill(host);
   await page.getByRole('button', { name: 'Add domain' }).click();
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect(page.getByText(/We can’t see the TXT record yet/)).toBeVisible();
+  await expect(
+    page.getByText(/We can’t see the first setting yet/)
+  ).toBeVisible();
   await expect(page.locator('[data-domain-state="checking"]')).toBeVisible();
 
   // An editor sees the domain and its records, with no buttons to change it.

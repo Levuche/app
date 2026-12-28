@@ -144,6 +144,7 @@ test('pictures of the app for the redesign', async ({ page }, testInfo) => {
     ['selling', `/sites/${id}/selling`],
     ['selling-setup', `/sites/${id}/selling/setup`],
     ['selling-orders', `/sites/${id}/selling/orders`],
+    ['selling-codes', `/sites/${id}/selling/codes`],
     ['claim', '/claim'],
     ['affiliates', '/affiliates'],
     ['help', '/help'],

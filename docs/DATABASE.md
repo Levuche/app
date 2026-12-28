@@ -135,6 +135,9 @@ the reminders of unpaid checkouts. `0105_cancellations.sql` is for
 `cancellations`, what creators cancelled within 14 days of paying Levuche
 ([SITES.md](SITES.md#cancelling-within-14-days)): Buildbase ids only, and
 kept when the page is removed for good, as a payment's record.
+`0106_discount_codes.sql` is for `sites.codes_until`, until when the page
+has a discount code that works (#263; null for none): the codes themselves
+are Buildbase's ([SELLING.md](SELLING.md#discount-codes-263)).
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:
@@ -460,10 +463,11 @@ one. Two runs on one database wait for each other.
 - **Options are words and dashes only**, and a script refuses one it
   doesn't have.
 
-| Script          | What it does                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `row-counts`    | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables                                                                                                                                                                                                           |
-| `archive-legal` | Keeps every text a person can agree to in the terms archive (docs/DEPLOY.md, Terms archive): every version levuche.com has listed and every hash `consents`, `buyer_consents`, `fan_agreements`, `sale_confirmations` and `order_origins` keep. Writes only to the archive, never to the database. Its report's `missing` is the owner's list. Every deploy runs it too, with `--deploy` |
+| Script          | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `row-counts`    | Only reads: rows in each selling table, rows without a seller, and pages and sellers that don't name each other. Run it before and after a migration that touches these tables                                                                                                                                                                                                                                                                                                                                          |
+| `archive-legal` | Keeps every text a person can agree to in the terms archive (docs/DEPLOY.md, Terms archive): every version levuche.com has listed and every hash `consents`, `buyer_consents`, `fan_agreements`, `sale_confirmations` and `order_origins` keep. Writes only to the archive, never to the database. Its report's `missing` is the owner's list. Every deploy runs it too, with `--deploy`                                                                                                                                |
+| `fill-sellers`  | Gives pages that sold before 26 Dec 2026 their seller (`sites.seller_ref` and a row in `site_sellers`) and the day of their first order (`sites.first_order_at`), read from Buildbase. Fills only what is empty and never moves a day. Its report lists each page it changed, and under `withoutPage`, `emptied` and `otherSeller` what a person should look at. Run it before `WIND_DOWN` is turned on for that environment (docs/DEPLOY.md). Its key needs **read** on `marketplace_sellers` and `marketplace_orders` |
 
 **A new script** goes on the list in its own pull request:
 
@@ -514,6 +518,12 @@ production's and dev's database, checks the export (`backupProblems` in
 than half its rows since the night before. `<production|dev>/latest.json`
 names the newest good copy and its row counts.
 
+Tables the app trims by itself are in `TRIMMED_TABLES` and their rows are
+never compared: the nightly job forgets a checkout nobody paid after two
+days, with its answers, so `service_orders` and `order_answers` can lose
+half their rows in one night on a quiet database (#1666). A new nightly
+clean-up adds its table there in the same pull request.
+
 A run that saved nothing or whose check failed is red, and so is one without
 a bucket. A copy whose check failed is kept, with what was wrong and the
 counts beside it in `<production|dev>/<time>.problems.json`, and
@@ -521,6 +531,16 @@ counts beside it in `<production|dev>/<time>.problems.json`, and
 **Database backup failed** (label `ops`), or adds a comment while it's open:
 GitHub mails a failed schedule only to whoever last changed its time, so
 watch this repository's issues.
+
+When a check failed, read the `.problems.json` in the bucket (the dashboard
+shows it on the object's page). Every later night compares with the same
+`latest.json`, so the run stays red until the cause is gone: rows that
+came back, or a change here for rows that left on purpose.
+
+"couldn't export the database (Cloudflare code 10000)" means the key of the
+`backup` environment can read D1 but not export it. An export locks the
+database, so the key needs **D1 Edit**; **D1 Read** is enough only for the
+size check.
 
 The log and the issues are public: they say saved, failed and which step,
 never a count, a size or what Wrangler said (`scripts/quiet-wrangler.mjs`).

@@ -471,7 +471,9 @@ test('a guest is told to save their page before connecting an agent', async ({
     expect(answer.status()).toBe(403);
     const body = await answer.json();
     expect(body.token).toBe('');
-    expect(body.message).toBe('Save your page first, then connect an agent.');
+    expect(body.message).toBe(
+      'Save your page first, then connect an AI assistant.'
+    );
   }
 });
 
@@ -646,7 +648,7 @@ test('the creator looks over what an agent changed before it goes live', async (
   await page.locator('[data-open-publish]').click();
   await page.getByRole('link', { name: 'Look over the changes' }).click();
   await expect(page).toHaveURL(new URL(asked.publish_url).pathname);
-  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  const list = page.getByRole('region', { name: 'Changed by an AI assistant' });
   await expect(list).toContainText('Goes to https://shop.example/maya');
 
   // A change after the list was shown stops the publish.
@@ -770,7 +772,7 @@ test('an agent discards part of the draft; the creator sees it, and can put it b
   await page.waitForURL(/[?&]done=agent-changed/);
   await expect(page.getByText('nothing was published')).toBeVisible();
   await expect(page.locator('[data-discarded-changes]')).toContainText(
-    'An AI agent you connected discarded the design'
+    'An AI assistant you connected discarded the design'
   );
   await expect(design).toHaveCount(0);
   await expect(added).toHaveCount(1);
@@ -797,7 +799,7 @@ test('an agent discards part of the draft; the creator sees it, and can put it b
   expect(none.can_put_back.by_agent).toBe(true);
   await page.goto(`/sites/${siteId}/publish`);
   await expect(page.locator('[data-discarded-changes]')).toContainText(
-    'An AI agent you connected discarded'
+    'An AI assistant you connected discarded'
   );
   const back = await tool(request, token, 'put_back_discarded_changes', site);
   expect(back.put_back).toBeTruthy();
@@ -862,7 +864,7 @@ test('an agent asks to publish, and the creator confirms it in Levuche', async (
   await page.goto(`/sites/${siteId}`);
   const waiting = page.locator('#agent-requests');
   await expect(waiting).toContainText(
-    '1 request from an AI agent waits for you'
+    '1 request from an AI assistant waits for you'
   );
   await expect(waiting).toContainText('Waiting for you');
   await expectNoA11yViolations(page);
@@ -874,7 +876,7 @@ test('an agent asks to publish, and the creator confirms it in Levuche', async (
     .click();
   await expect(page).toHaveURL(new URL(asked.confirm_url).pathname);
   await expect(
-    page.getByRole('heading', { level: 1, name: 'An AI agent asks' })
+    page.getByRole('heading', { level: 1, name: 'An AI assistant asks' })
   ).toBeVisible();
   await expect(page.locator('[data-request-waiting]')).toHaveText(
     'Waiting for you'
@@ -1055,7 +1057,7 @@ test('an agent builds a whole page, and the creator publishes it', async ({
   const asked = await tool(request, token, 'publish_site', site);
   expect(asked.needs_fixing).toEqual([]);
   await page.goto(new URL(asked.publish_url).pathname);
-  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  const list = page.getByRole('region', { name: 'Changed by an AI assistant' });
   for (const line of [
     'Design: changed.',
     'Search and sharing, and link tagging: changed.',
@@ -1154,7 +1156,7 @@ test('an agent adds Featured product, never on sale, and can’t put it on sale'
 
   // Publish lists it under the agent's changes, as not on sale.
   await page.goto(`/sites/${siteId}/publish`);
-  const list = page.getByRole('region', { name: 'Changed by an AI agent' });
+  const list = page.getByRole('region', { name: 'Changed by an AI assistant' });
   await expect(list).toContainText('Featured product');
   await expect(list.locator('[data-sale-note]')).toHaveText(`${NOTE}.`);
   await expectNoA11yViolations(page);

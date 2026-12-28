@@ -1197,7 +1197,10 @@ export function DesignPanel({
           <legend className={top}>Custom style</legend>
           <SettingsFields
             // ui's own field and its help; the legend already says what it is.
-            fields={[{ ...PAGE_CUSTOM_STYLE_SETTING, label: 'CSS' }]}
+            // words-ok: CSS. Someone who writes it has to know which code it is.
+            fields={[
+              { ...PAGE_CUSTOM_STYLE_SETTING, label: 'Your own code (CSS)' },
+            ]}
             values={design.customCss ? { customCss: design.customCss } : {}}
             disabled={readOnly}
             onChange={(values) =>

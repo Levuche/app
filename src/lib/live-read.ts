@@ -74,6 +74,11 @@ export type LiveMiss =
   /** No answer, or one that isn't what was asked for. */
   | 'unread';
 
+/** What a podcast section needs, for anyone who pasted another link. */
+// words-ok: RSS. It’s what the button is called where they upload episodes.
+const PODCAST_LINK =
+  'Paste your podcast’s link from where you upload your episodes. It’s often called the RSS feed.';
+
 /** What the editor says for each, by section. */
 export function missMessage(type: LiveType, miss: LiveMiss): string {
   const later = 'Try again in a few minutes.';
@@ -98,22 +103,22 @@ export function missMessage(type: LiveType, miss: LiveMiss): string {
       return miss === 'wrong-link'
         ? 'Use your blog’s link, starting with https://.'
         : miss === 'empty'
-          ? 'That blog’s feed has no posts yet.'
+          ? 'That blog has no posts yet.'
           : miss === 'no-feed'
-            ? 'That page names no feed. Paste your blog’s feed link, often the blog’s address with /feed or /rss.xml after it.'
+            ? 'We can’t find posts on that page. Paste your blog’s own link, or try it with /feed or /rss.xml on the end.'
             : miss === 'not-found'
               ? 'There’s nothing at that link. Check it.'
               : `That blog didn’t answer. Check the link, or ${later.toLowerCase()}`;
     case 'podcast-episodes':
       return miss === 'wrong-link'
-        ? 'Use your podcast’s RSS feed link, starting with https://.'
+        ? PODCAST_LINK
         : miss === 'empty'
-          ? 'That feed has no episodes to play. Paste your podcast’s RSS feed link, from where you host it.'
+          ? `That podcast has no episodes to play. ${PODCAST_LINK}`
           : miss === 'no-feed'
-            ? 'That page isn’t a podcast feed. Paste the show’s RSS feed link, from where you host it.'
+            ? `That page isn’t a podcast’s own link. ${PODCAST_LINK}`
             : miss === 'not-found'
               ? 'There’s nothing at that link. Check it.'
-              : `That feed didn’t answer. Check the link, or ${later.toLowerCase()}`;
+              : `That podcast didn’t answer. Check the link, or ${later.toLowerCase()}`;
     case 'repo-card':
       return miss === 'wrong-link'
         ? 'Use a repository’s link, such as https://github.com/name/repo.'

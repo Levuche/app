@@ -57,9 +57,10 @@ details changed, or its new status, such as **On sale**.
 
 **New call** asks for its name, its price and your time zone, then opens the
 rest: how long a call is, the hours you take them, and whether buyers can
-cancel or move one. A price of 0 makes it a free call. Under **What a buyer gets**, add the meeting link, or a
-message with the place. Only people who book see it, and a call can't go on
-sale without one.
+cancel or move one. A price of 0 makes it a free call. Under **What a buyer
+gets**, add the meeting link, or a message with the place. Only people who
+book see it. A call can't go on sale without one, unless you set a link for
+every call in **Bookings**.
 
 Buyers pick from your free times, shown in their own time zone with yours
 beside it, then pay. The time is held for them while they do, and nobody
@@ -121,6 +122,33 @@ questions**:
 Changing a package, the deposit, the delivery time or a question asks you
 to confirm the section again.
 
+## Discount codes
+
+If your page offers them, **Discount codes** lets you give buyers some money
+off. Choose **New code** and pick a word people can remember, such as
+SUMMER. You can't change the word later.
+
+- **What it takes off** is a percentage of the price, or an amount of money.
+- **What it works on** is every product, or only the ones you pick.
+- **How many times it can be used** counts all buyers together. Leave it
+  empty for no limit.
+- **Each buyer can use it once** goes by the email address they buy with.
+- **Starts** and **Ends** are in your own time zone. Leave them empty to
+  start now and keep it going.
+
+Buyers type the code where they pay and see the new price before they do.
+From the menu beside a code, **Copy link** gives a link to a product with
+the code already typed in, for a post or a story. To show a code on your
+page, add the **Discount code** section and type it there.
+
+**Turn off** stops a code without losing it. **Delete code** ends it for
+good. Orders made with it stay as they are.
+
+The money off comes out of what you'd get, and shipping isn't discounted. A
+code never takes the whole price off: to give something away, make a
+[free download](free-downloads.md). Codes don't work on tips, on pay what
+you want, or on a service with a deposit.
+
 ## Put a product on sale on your page
 
 A product reaches buyers through a section of your page.
@@ -152,7 +180,7 @@ The page's owner or an admin picks the product and puts it on sale.
 
 **Orders** lists everything bought from your page. Find an order by
 buyer, email, order number, product or date, and press its row to open
-it. **Download CSV** saves the orders the search shows.
+it. **Download as a spreadsheet** saves the orders the search shows.
 
 An order shows what was bought, where the receipt went, and the money:
 what the buyer paid, Levuche's fee, and what you get before Stripe's
@@ -243,6 +271,17 @@ moves or is cancelled.
 If a booking took a time that was already full, the screen says so at the
 top. Move it or cancel it. This can happen when someone pays just after
 their held time ran out.
+
+**Links for your calls** says how buyers join. Leave it on each call's own
+link or place, or paste one link that every call uses. Where your page
+offers it, you can also connect Google Calendar, Outlook or Zoom, and each
+call gets a new link of its own. Add a backup link too: buyers get it if a
+new one can't be made. Buyers see the link on their order page.
+
+**Your calendar**, where your page offers it, connects your Google or
+Outlook calendar. Buyers then don't see times when you're busy, and booked
+calls are added to it. You can turn either off, or disconnect it. Buyers
+never see what's in your calendar.
 
 **Add your bookings to your calendar** makes a private address your own
 calendar app can read. Copy it, then add a calendar by address (or URL) in

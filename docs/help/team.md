@@ -15,25 +15,25 @@ under **Team**, and beside the page's tabs on a larger screen.
 - **Editor**: change the page and publish it.
 - **Viewer**: look at the page and its traffic without changing anything.
 
-| What you can do                                                 | Owner | Admin | Editor | Viewer |
-| --------------------------------------------------------------- | :---: | :---: | :----: | :----: |
-| Open the page, its draft, versions and traffic                  |  Yes  |  Yes  |  Yes   |  Yes   |
-| See who's on the team and their roles                           |  Yes  |  Yes  |  Yes   |  Yes   |
-| Change sections, style presets, brand, policies and short links |  Yes  |  Yes  |  Yes   |   No   |
-| Publish, go back to a version, turn on a preview link           |  Yes  |  Yes  |  Yes   |   No   |
-| Change the page's name, picture and address                     |  Yes  |  Yes  |   No   |   No   |
-| Take the page down and put it back                              |  Yes  |  Yes  |   No   |   No   |
-| Buy the page or section packs, see receipts                     |  Yes  |  Yes  |   No   |   No   |
-| Cancel something bought in the last 14 days                     |  Yes  |  Yes  |   No   |   No   |
-| Add, connect or remove the own domain                           |  Yes  |  Yes  |   No   |   No   |
-| Put things on sale                                              |  Yes  |  Yes  |   No   |   No   |
-| See, send on, download or delete form answers                   |  Yes  |  Yes  |   No   |   No   |
-| See teammates' emails and invitations waiting                   |  Yes  |  Yes  |   No   |   No   |
-| Invite, change a role, remove a teammate                        |  Yes  |  Yes  |   No   |   No   |
-| Accept the Seller terms and connect the account to pay          |  Yes  |  No   |   No   |   No   |
-| Delete the page and bring it back                               |  Yes  |  No   |   No   |   No   |
-| Put your affiliate code on the page's badge                     |  Yes  |  No   |   No   |   No   |
-| Leave the page                                                  |  No   |  Yes  |  Yes   |  Yes   |
+| What you can do                                               | Owner | Admin | Editor | Viewer |
+| ------------------------------------------------------------- | :---: | :---: | :----: | :----: |
+| Open the page, its draft, versions and traffic                |  Yes  |  Yes  |  Yes   |  Yes   |
+| See who's on the team and their roles                         |  Yes  |  Yes  |  Yes   |  Yes   |
+| Change sections, saved looks, brand, policies and short links |  Yes  |  Yes  |  Yes   |   No   |
+| Publish, go back to a version, turn on a preview link         |  Yes  |  Yes  |  Yes   |   No   |
+| Change the page's name, picture and address                   |  Yes  |  Yes  |   No   |   No   |
+| Take the page down and put it back                            |  Yes  |  Yes  |   No   |   No   |
+| Buy the page, see receipts                                    |  Yes  |  Yes  |   No   |   No   |
+| Cancel something bought in the last 14 days                   |  Yes  |  Yes  |   No   |   No   |
+| Add, connect or remove the own domain                         |  Yes  |  Yes  |   No   |   No   |
+| Put things on sale                                            |  Yes  |  Yes  |   No   |   No   |
+| See, send on, download or delete form answers                 |  Yes  |  Yes  |   No   |   No   |
+| See teammates' emails and invitations waiting                 |  Yes  |  Yes  |   No   |   No   |
+| Invite, change a role, remove a teammate                      |  Yes  |  Yes  |   No   |   No   |
+| Accept the Seller terms and connect the account to pay        |  Yes  |  No   |   No   |   No   |
+| Delete the page and bring it back                             |  Yes  |  No   |   No   |   No   |
+| Put your affiliate code on the page's badge                   |  Yes  |  No   |   No   |   No   |
+| Leave the page                                                |  No   |  Yes  |  Yes   |  Yes   |
 
 Where something isn't yours to change, the screen still shows it, with a
 line saying who can.
@@ -71,7 +71,7 @@ Nobody can change the owner's role or remove the owner.
 
 To stop working on a page someone else owns, open **Settings**, then
 **Team**, and choose **Leave this page**. Nothing on the page changes, and
-any AI agent you connected loses the page too. The page's owner gets an
+any AI assistant you connected loses the page too. The page's owner gets an
 email saying you left. An admin can invite you again.
 
 If you pay for the page's subscription, you stay on it until the
@@ -100,11 +100,11 @@ can't delete your Levuche account: delete the page or remove them first.
 - **The owner** gets an email when someone leaves the page.
 - **Each person** gets their own invitation by email.
 
-## AI agents
+## AI assistants
 
-An AI agent you connect works with your role on each page and never more.
-If your role changes, the agent's next request follows the new role. See
-[AI agents](ai-agents.md).
+An AI assistant you connect works with your role on each page and never more.
+If your role changes, the assistant's next request follows the new role. See
+[AI assistants](ai-agents.md).
 
 ## Working at the same time
 

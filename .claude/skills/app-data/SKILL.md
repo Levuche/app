@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0105, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, the terms archive (R2 TERMS_ARCHIVE), reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, recording a text someone agrees to, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0106, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, the terms archive (R2 TERMS_ARCHIVE), reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, recording a text someone agrees to, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -92,6 +92,7 @@ payment details.
 | `0103_showcase_removed_link`  | `showcase_takedowns.link_hash`: SHA-256 of the share link a showcase was removed from (NULL before it), so that link can say so and bring the page back (`removedShowcaseAtLink`, `bringBackFromLink` in `showcase-takedowns.ts`). Not unique: a link can be removed, brought back and removed again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `0104_news_and_reminders`     | #279. `news_signups` (site, `answer_id` → `form_answers` ON DELETE CASCADE, `email_key`, seller name, words version, `asked_at`, `confirmed_at`; the id is the confirm link's code): only a confirmed one gets a creator's news, its address read from the answer. `buyer_emails.audience`, `buyer_email_recipients.person` (`order` or `signup`). `checkout_reminders` (a selling table: order, stop code, site, hash, status, tries): the one reminder a buyer ticked for (`buyer_consents` kind `checkout-reminder`).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `0105_cancellations`          | `cancellations` (`src/lib/cancel-store.ts`): something bought from Levuche that its creator cancelled within 14 days of paying. One row per purchase (`UNIQUE (workspace_id, grant_id)`), written by `askCancel`, settled by Buildbase's `addon.revoked` (`settleRefunded` in the webhook's batch) or by the team (`closeCancellation`). Buildbase ids only: no name, email or amount. No foreign key, and kept by the purge: a payment's record.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `0106_discount_codes`         | `sites.codes_until`: until when the page has a discount code that works (#263), null for none, written by `keepCodesUntil` from Selling > Discount codes; `/buy` asks for a code by it. The codes are Buildbase's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -537,8 +538,8 @@ people in one browser clears localStorage too (`signInAs` in
   get none. Reasons in `KEEPS` (`max_per_subject`, `upgraded`,
   `version_moved`, `included_in_plan`) and refunded upgrades
   (`restoredGrantIds`) change nothing; any other reason fails closed.
-- Pack revokes only log: the publish gates' `pack-missing` already holds
-  pack sections back at the next publish. `payment.refunded` only logs: a
+- Pack revokes only log: packs aren't sold any more and their sections are
+  free. `payment.refunded` only logs: a
   charge can be a pack's, and Buildbase sends `addon.revoked` (reason
   `refunded`) when a refund takes an add-on back. Unknown events: 200,
   logged as `ignored`.
@@ -658,9 +659,10 @@ DESC`: two flips in one millisecond keep their order.
 - The open owner decisions (seller of record, who the seller is) live in
   `src/lib/selling/decisions.ts` only; no fee numbers or prices in app code.
 - Staff pause of a page also pauses its seller in Buildbase
-  (`pause-seller.ts`, `marketplace.sellers.pause.create` with
-  `BUILDBASE_API_TOKEN`, which then needs admin rights for marketplace
-  sellers); a 409 counts as already paused, and it never throws. Unpausing
+  (`pause-seller.ts`, `server.commerce.sellers.pause.create` with
+  `BUILDBASE_API_TOKEN`, whose role then needs read and create on
+  `marketplace_sellers`; never `/api/marketplace`, which refuses the app's
+  app-server key); a 409 counts as already paused, and it never throws. Unpausing
   the page does not resume the seller.
 - `setSeller` (`switches.ts`) writes `sites.seller_ref` (who sells now) and
   `site_sellers` (who sold when) in one batch, never one without the other;
@@ -684,12 +686,7 @@ confirmationIds)` inserts `version_sales` rows for the selling checks'
   holder counts only while still a member of the workspace (no setter yet:
   Start selling, #187, records it).
 - `SellingSources` (`src/lib/selling.ts`) are the checks' seams: Buildbase's
-  seller and items, `packs()` and `termsVersions()`. Pass `packs` (from
-  `getSite()` or the agent's site access, `ownedPacks(entitlement)`) to
-  `sellingSources` wherever the checks run (editor, Publish page and
-  action, `publish_site`, `get_selling_status`); the Seller terms card
-  reads no packs. Left out, it is `NO_PACKS_SOLD` and every pack
-  section is held back. `termsVersions()` reads
+  seller and items, and `termsVersions()`, which reads
   (`SELLER_TERMS_VERSIONS`). Tests stub them; the D1 contract test is
   `src/lib/selling/publish-gates.test.ts`.
 
@@ -726,6 +723,11 @@ the private report. Build one on `dataScript` (`scripts/data-script.mjs`) and
 add its name to the workflow's list (docs/DATABASE.md, Scripts on a
 database). `archive-legal` is one: it writes only to the terms archive,
 never to the database, and the deploy runs it too with `--deploy`.
+`fill-sellers` gives pages that sold before migration 0094's writers (26 Dec 2026) their seller and first order's day, from Buildbase; run it before
+`WIND_DOWN` is on for that environment, or a page that sold can still be
+deleted (28 Dec 2026: one page on dev was like that). It writes the day
+itself and not through `noteFirstOrder`, which would bring a page its owner
+deleted back.
 
 ## Terms archive (R2 `TERMS_ARCHIVE`, #1550)
 
@@ -787,7 +789,16 @@ by `BACKUP_BUCKET`; `backupProblems` (`src/lib/backup-check.ts`) refuses an
 export missing one of `NEEDED_TABLES`, with no sites, or one where a table
 of 10 or more rows lost over half since the night before. A failure is red
 and opens an issue. A new table we can't lose joins `NEEDED_TABLES` after its
-migration ran on production; a dropped one joins `GONE_TABLES`. That log is
+migration ran on production; a dropped one joins `GONE_TABLES`; one a nightly
+job trims by itself joins `TRIMMED_TABLES` (rows never compared), or a quiet
+night's clean-up turns the run red: dev lost over half of `service_orders`
+and `order_answers` when unpaid checkouts were forgotten (#1666). A failed
+check leaves `latest.json` on the last good night, so every later run is red
+until the cause is gone; the reason is in the bucket's `.problems.json`,
+which the dashboard shows on the object's page. The key of the `backup`
+environment needs **D1 Edit**: an export locks the database, and Cloudflare
+answers a D1 Read key with code 10000 (D1 Read is enough for the size
+check). The script tests need `npm ci` (`aws4fetch`, `wrangler`). That log is
 public: a script there runs Wrangler through `scripts/quiet-wrangler.mjs`,
 and counts go only in the bucket. Restore into a new empty
 database, never over the live one (docs/DATABASE.md, Backups). Pictures in

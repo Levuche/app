@@ -106,6 +106,7 @@ export function orderTexts(order: SaleDetail, words: OrderWords): string[] {
     words.money(order.total, order.currency),
     words.money(order.paid, order.currency),
     words.money(order.sellerAmount, order.currency),
+    order.discount?.code ?? '',
     order.currency,
     day,
     Number.isNaN(when.getTime())
@@ -197,6 +198,9 @@ export function ordersCsv(
       'Amount',
       'Refunded',
       'You get, before Stripe’s fees',
+      // Last, so a sheet made from an older download keeps its columns.
+      'Discount code',
+      'Discount',
     ],
     ...orders.map((order) => [
       order.id,
@@ -216,6 +220,8 @@ export function ordersCsv(
       words.money(order.paid, order.currency),
       words.money(order.refunded, order.currency),
       words.money(order.sellerAmount, order.currency),
+      order.discount?.code ?? '',
+      order.discount ? words.money(order.discount.off, order.currency) : '',
     ]),
   ]);
 }

@@ -118,6 +118,11 @@
 //   (itemTypes.get): the item type of something shipped, with the countries
 //   it may go to (MADE_UP_SHIPS_TO). The list of every type isn't answered,
 //   so the app offers no product kind the tests don't ask for.
+// - GET /api/v1/public/workspaces/:id/calendar-sync (#265), PUT its
+//   /meeting, POST its /:provider/connect, PATCH and DELETE its /:provider
+//   (workspaces.calendarSync.*): the seller's calendar and meeting links.
+//   Connecting skips the provider's own page: the seller is sent straight
+//   back with calendar_sync=connected. Busy times aren't taken off here.
 // - GET /api/v1/server/commerce/shipping-rates?sellerId= with the org API key
 //   (server.commerce.shippingRates.list, #400): the same rates, as the sites
 //   Worker reads them for /buy. A checkout of a shipped product is refused
@@ -126,6 +131,8 @@
 // - GET, POST /api/v1/public/workspaces/:id/sales/:orderId/shipments and
 //   POST .../shipments/:shipmentId/status: a sale's parcels, as its seller
 //   makes and moves them (#401).
+// - Sellers' discount codes (#263), and `couponCode` at a checkout: in
+//   e2e/stand-in-coupons.mjs.
 // - GET /api/docs/path?path=legal/seller-terms (or the fans' terms,
 //   legal/page-affiliate-terms) with the org API key: the
 //   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
@@ -133,13 +140,12 @@
 // - POST /api/v1/public/token/exchange (token.exchange.create): the org API
 //   key exchanged for a session, as the sites Worker does to read items for
 //   /buy (#190). Refused (401) for any other token.
-// - GET /api/marketplace/sellers?limit=&page= (marketplace.sellers.list, the
-//   org API key only): a page of every seller, for the staff pause to find
-//   a workspace's seller by subject (#771). 400 for a limit outside 1-100
-//   or a page below 1.
-// - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
-//   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
-//   it is already paused.
+// - GET /api/v1/server/commerce/sellers?workspaceId=
+//   (server.commerce.sellers.list, the org API key only): the seller of a
+//   workspace, for the staff pause (#771). 400 for any other filter.
+// - POST /api/v1/server/commerce/sellers/:id/pause
+//   (server.commerce.sellers.pause.create, the org API key only): pauses the
+//   seller; 409 SELLER_STATE_CONFLICT when it is already paused.
 //
 // Test helpers (test only, never in Buildbase):
 //
@@ -180,6 +186,9 @@
 //   does (name, amount, currency, countries and the rest).
 // - POST /e2e/take-slot { id, slotStart }: someone else takes every place
 //   on a call's time (#370), as a buyer paying meanwhile does.
+// - POST /e2e/calendar-sync { workspaceId, available?, status? }: which
+//   accounts can be connected (none, until a test says), and the state its
+//   connections are in now.
 // - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
 //   starts that many minutes from now, so its rules' windows close (#371).
 // - POST /e2e/stop-unsold { workspaceId, answer }: what the route below
@@ -221,6 +230,7 @@
 //
 // Every id, name and amount here is made up for the tests.
 import { MADE_UP_FAN_TERMS } from './stand-in-affiliates.mjs';
+import { createCoupons } from './stand-in-coupons.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   availableSlots,
@@ -521,6 +531,17 @@ export function createSelling({
   const invoicing = new Map();
   /** Workspace id -> its shipping rates (#349), oldest first. */
   const rates = new Map();
+  /** Workspace id -> its calendar and meeting links (#265). */
+  const calendarSyncs = new Map();
+  const calendarSyncOf = (workspaceId) => {
+    if (!calendarSyncs.has(workspaceId))
+      calendarSyncs.set(workspaceId, {
+        available: { google: false, microsoft: false, zoom: false },
+        connections: [],
+        meeting: { provider: 'none', linkUrl: null },
+      });
+    return calendarSyncs.get(workspaceId);
+  };
   /** Checkout and pause calls, oldest first. */
   const calls = [];
   /** Idempotency-Key -> what it asked, hashed, and the answer it got. */
@@ -1073,6 +1094,15 @@ export function createSelling({
     return { status: 200, body: guestBooking(kept) };
   }
 
+  /** Sellers' discount codes (#263), which a checkout may bring. */
+  const coupons = createCoupons({
+    now,
+    refusal,
+    invalid,
+    itemOf: (id) => items.get(id),
+    sellerId,
+  });
+
   function log(entry) {
     calls.push({ at: iso(), ...entry });
   }
@@ -1322,6 +1352,18 @@ export function createSelling({
       },
       body.amount
     );
+    if (body.couponCode) {
+      const refused = coupons.hold(
+        body.couponCode,
+        order,
+        entry.workspaceId,
+        body.email
+      );
+      if (refused) {
+        if (counted) variant.stock.available += quantity;
+        return refused;
+      }
+    }
     depositParts(order, chosen);
     // Work done by hand is owed until the seller marks it done.
     if (entry.content === 'manual') order.lines[0].fulfilment = 'due';
@@ -1474,6 +1516,7 @@ export function createSelling({
     if (!kept || (kept.order.checkout !== 'open' && !kept.payingPart))
       return undefined;
     const at = iso();
+    coupons.ended(kept.order, paid);
     const booked = kept.order.lines[0].booking;
     if (booked) booked.status = paid ? 'confirmed' : 'expired';
     if (kept.payingPart) {
@@ -1552,6 +1595,15 @@ export function createSelling({
     const read = async () => (body ? await body() : {});
     const params = query ?? new URLSearchParams();
 
+    const coded = await coupons.route(method, path, {
+      headers,
+      query: params,
+      read,
+      member,
+      manager,
+    });
+    if (coded) return coded;
+
     // Test helpers.
     if (path === '/e2e/seller') {
       if (method === 'GET') {
@@ -1607,6 +1659,15 @@ export function createSelling({
         given.map((one) => rateView(workspaceId, one))
       );
       return { status: 200, body: { docs: rates.get(workspaceId) } };
+    }
+    if (method === 'POST' && path === '/e2e/calendar-sync') {
+      const { workspaceId, available, status } = await read();
+      if (!workspaceId)
+        return { status: 400, body: { message: 'workspaceId' } };
+      const kept = calendarSyncOf(workspaceId);
+      Object.assign(kept.available, available);
+      if (status) for (const one of kept.connections) one.status = status;
+      return { status: 200, body: kept };
     }
     if (method === 'POST' && path === '/e2e/take-slot') {
       const { id, slotStart } = await read();
@@ -2218,6 +2279,63 @@ export function createSelling({
       return { status: 201, body: made };
     }
 
+    const [, syncWorkspace, syncPart, syncConnect] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/calendar-sync(?:\/(meeting|google|microsoft|zoom)(\/connect)?)?$/
+      ) ?? [];
+    if (syncWorkspace) {
+      const refused = member?.(syncWorkspace);
+      if (refused) return refused;
+      const kept = calendarSyncOf(syncWorkspace);
+      const own = kept.connections.find((one) => one.provider === syncPart);
+      if (method === 'GET' && !syncPart) return { status: 200, body: kept };
+      if (method === 'PUT' && syncPart === 'meeting') {
+        const { provider, linkUrl = null } = await read();
+        if (provider === 'link' && !linkUrl)
+          return refusal(
+            422,
+            'CALENDAR_SYNC_REFUSED',
+            'Add the meeting link to use.',
+            [
+              {
+                path: 'linkUrl',
+                code: 'link_required',
+                message: 'Add the meeting link to use.',
+              },
+            ]
+          );
+        kept.meeting = { provider, linkUrl };
+        return { status: 200, body: kept };
+      }
+      if (method === 'POST' && syncConnect) {
+        if (!kept.available[syncPart])
+          return refusal(409, 'CALENDAR_SYNC_UNAVAILABLE', 'Not set up');
+        const back = new URL((await read()).returnUrl);
+        back.searchParams.set('calendar_sync', 'connected');
+        kept.connections = [
+          ...kept.connections.filter((one) => one.provider !== syncPart),
+          {
+            provider: syncPart,
+            status: 'active',
+            accountEmail: 'creator@example.com',
+            readBusy: true,
+            writeEvents: true,
+            connectedAt: iso(),
+            lastSyncAt: null,
+            lastError: null,
+            lastErrorAt: null,
+          },
+        ];
+        return { status: 200, body: { url: back.href } };
+      }
+      if (syncPart && !own)
+        return refusal(404, 'CALENDAR_CONNECTION_NOT_FOUND', 'Not connected');
+      if (method === 'PATCH') Object.assign(own, await read());
+      else if (method === 'DELETE')
+        kept.connections = kept.connections.filter((one) => one !== own);
+      return { status: 200, body: kept };
+    }
+
     const [, ownWorkspace, ownItem] =
       path.match(/^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)$/) ??
       [];
@@ -2757,35 +2875,38 @@ export function createSelling({
       };
     }
 
-    if (path === '/api/marketplace/sellers' && method === 'GET') {
+    /** A seller as the app's server reads it (`SellerServerView`). */
+    const serverSeller = (one) => {
+      const seller = sellerAccount(one);
+      return {
+        id: seller._id,
+        workspaceId: one,
+        status: seller.status,
+        pausedBy: seller.status === 'paused' ? 'org' : null,
+      };
+    };
+
+    if (path === '/api/v1/server/commerce/sellers' && method === 'GET') {
       const token = (headers.authorization ?? '').replace(/^Bearer /, '');
       if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
-      const limit = Number(params.get('limit') ?? 20);
-      const page = Number(params.get('page') ?? 1);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-        return invalid('limit', 'limit must be 1 to 100');
-      if (!Number.isInteger(page) || page < 1)
-        return invalid('page', 'page must be 1 or more');
-      const all = [...sellers.keys()]
-        .map((one) => sellerAccount(one))
-        .filter(Boolean);
-      const totalPages = Math.max(1, Math.ceil(all.length / limit));
+      const wanted = params.get('workspaceId');
+      if (!wanted || [...params.keys()].some((key) => key !== 'workspaceId'))
+        return invalid('workspaceId', 'the stand-in lists by workspace only');
       return {
         status: 200,
         body: {
-          docs: all.slice((page - 1) * limit, page * limit),
-          totalDocs: all.length,
-          limit,
-          totalPages,
-          page,
-          hasPrevPage: page > 1,
-          hasNextPage: page < totalPages,
+          docs:
+            sellers.has(wanted) && sellerAccount(wanted)
+              ? [serverSeller(wanted)]
+              : [],
+          next: null,
         },
       };
     }
 
     const [, pausedSeller] =
-      path.match(/^\/api\/marketplace\/sellers\/([^/]+)\/pause$/) ?? [];
+      path.match(/^\/api\/v1\/server\/commerce\/sellers\/([^/]+)\/pause$/) ??
+      [];
     if (pausedSeller && method === 'POST') {
       const token = (headers.authorization ?? '').replace(/^Bearer /, '');
       if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
@@ -2811,15 +2932,7 @@ export function createSelling({
         );
       else {
         sellers.set(workspaceId, 'paused');
-        answer = {
-          status: 200,
-          body: {
-            ...sellerAccount(workspaceId),
-            history: [
-              { status: 'paused', reason: given?.reason ?? null, at: iso() },
-            ],
-          },
-        };
+        answer = { status: 200, body: serverSeller(workspaceId) };
       }
       log({
         kind: 'pause-seller',

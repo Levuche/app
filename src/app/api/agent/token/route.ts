@@ -62,7 +62,7 @@ export async function POST(request: Request) {
         token: '',
         message: guest
           ? GUEST_WORDS.agents
-          : 'This account cannot connect agents.',
+          : 'This account cannot connect an AI assistant.',
       },
       { status: 403, headers: { 'Cache-Control': 'no-store' } }
     );

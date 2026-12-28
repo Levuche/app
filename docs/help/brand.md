@@ -134,13 +134,13 @@ A page in Arabic, Urdu, Persian or Hebrew reads right to left once its
 language is set to one of them. A paragraph in one of these languages reads
 right to left on any page, and you can type it right to left in the editor.
 
-To use your own font, choose WOFF2, WOFF, TTF or OTF files under **Your
+To use your own font, choose the font files you downloaded under **Your
 own fonts**, tick that you may use the font on a web
 page and press **Add the font**. Its name, weight and style are read from
 each file, so a family's regular, bold and italic files can go in
 together. Type a name, or pick a weight or style, only to change what the
-file says. Choose a file for each weight and style, or one variable font
-for every weight. Several files are each checked by themselves: if one
+file says. Choose a file for each weight and style, or one file
+that holds every weight. Several files are each checked by themselves: if one
 can't be added, the others still are, and a line under the button says
 which went in and why the others didn't.
 
@@ -154,7 +154,7 @@ be added: ask the maker for a web licence, or pick another font.
 Fonts belong to the page you upload them to. A page can keep 20 font
 families, each in as many weights and styles as you need, and upload 30
 font files an hour. A file can be up to 10 MB as you send it; for now it
-has to be under 2 MB once kept, so a WOFF2 file works best. If you need
+has to be under 2 MB once kept, so a web version of the font works best. If you need
 more fonts, [contact us](https://levuche.com/contact).
 
 ## Text styles
@@ -263,12 +263,12 @@ to the new look's.
 
 ## Custom style
 
-For what no setting covers, write your own CSS under **Custom style**,
+For what no setting covers, write your own code (CSS) under **Custom style**,
 like `h2 { letter-spacing: -0.02em }`. It applies to every page; `body`
 or `&` means the page itself. A section has its own box too, under its
-**More** tab, for CSS on that section alone, which wins over the page's.
+**More** tab, for code on that section alone, which wins over the page's.
 
-Your CSS stays inside your page: it never changes the editor, the
+Your code stays inside your page: it never changes the editor, the
 Buildbase bar or another page. To keep your visitors safe, a few things
 are refused: pictures or fonts from other sites (`url()`, `@import`,
 `@font-face`), escapes like `\75`, nested rules, `position: fixed`, and
@@ -320,7 +320,8 @@ one in the [editor](editing.md).
   this page. Ask an admin to make you an editor.
 - **"This picture is too big"** or **"couldn't be opened"**: use a JPEG, PNG
   or WebP picture under 5 MB.
-- **"This file isn't a font that can be used"** or **"This font is too
-  big"**: use a WOFF2, WOFF, TTF or OTF font under 2 MB.
+- **"That isn't a font file we can use"** or **"This font is too
+  big"**: use the file you downloaded with your font, under
+  2 MB.
 - **Your live page still looks the same**: changes go live when you
   [publish](publishing.md).

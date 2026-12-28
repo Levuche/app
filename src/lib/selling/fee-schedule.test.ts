@@ -61,30 +61,27 @@ test('the rule is read with the org key; a refusal is none', async () => {
     }) as typeof fetch;
 
   assert.deepEqual(
-    await loadFeeRule(config, answer(200, { data: { feeRule: RULE } })),
+    await loadFeeRule(config, answer(200, { open: true, feeRule: RULE })),
     RULE
   );
-  assert.equal(sent[0].url, 'https://bb.example/api/marketplace/settings');
+  assert.equal(
+    sent[0].url,
+    'https://bb.example/api/v1/server/commerce/settings'
+  );
   assert.equal(
     (sent[0].init?.headers as Record<string, string>).Authorization,
     'Bearer org:not-a-key'
   );
+  assert.equal(await loadFeeRule(config, answer(200, { feeRule: null })), null);
   assert.equal(
-    await loadFeeRule(config, answer(200, { data: { feeRule: null } })),
-    null
-  );
-  assert.equal(
-    await loadFeeRule(
-      config,
-      answer(403, { code: 'ADMIN_SCOPE_REQUIRED', message: 'Admin only' })
-    ),
+    await loadFeeRule(config, answer(401, 'Unauthorized')),
     undefined
   );
   assert.equal(
-    await loadFeeRule(config, answer(200, { data: { feeRule: 'x' } })),
+    await loadFeeRule(config, answer(200, { feeRule: 'x' })),
     undefined
   );
-  assert.equal(await loadFeeRule(config, answer(200, { data: {} })), undefined);
+  assert.equal(await loadFeeRule(config, answer(200, {})), undefined);
   assert.equal(await loadFeeRule(null, answer(200, {})), undefined);
 });
 

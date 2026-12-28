@@ -24,7 +24,7 @@ export const GUEST_WORDS = {
   /** In place of joining the affiliate program (#1265). */
   affiliates: 'Save your page with an email to join.',
   /** Refused to an agent sign-in made as a guest (#1108). */
-  agents: 'Save your page first, then connect an agent.',
+  agents: 'Save your page first, then connect an AI assistant.',
   /** Refused to a guest who changes anything about selling (#1275). */
   selling: 'Add your email first, then set up selling.',
   /** Refused to a guest who puts a version of their page online (#1276). */
