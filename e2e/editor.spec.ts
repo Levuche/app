@@ -1745,7 +1745,7 @@ test('a creator writes custom style for the page and one section, checked and ke
   await page.goto(`/sites/${id}/edit`);
   const preview = page.locator('[data-preview-screen] [data-site]').first();
   const custom = page.locator('[data-design-custom-style]');
-  const css = custom.getByLabel('CSS', { exact: true });
+  const css = custom.getByLabel('Your own code (CSS)', { exact: true });
 
   // One section's own style, on its More tab.
   const profile = page.locator('[data-editor-block="creator-header"]');
