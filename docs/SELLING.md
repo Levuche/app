@@ -386,7 +386,7 @@ from the webhook's `onMemberEvent` and the sites Worker's daily job.
 | A dispute opens, or is lost                      | It ends with the period, or at once. Buildbase stops the access either way, but would go on charging |
 | The page is deleted, or not live for 7 days      | Its members' memberships end when the period they paid for does                                      |
 
-- Each is one row of `member_notices` (0107), written first: an event sent
+- Each is one row of `member_notices` (0108), written first: an event sent
   again does nothing. What doesn't go through stays undone, and the daily
   job reads the membership again before it tries (up to 8 times; an email
   not after 5 days). The webhook answers 200 either way.

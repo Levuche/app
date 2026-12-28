@@ -135,8 +135,8 @@ the reminders of unpaid checkouts. `0105_cancellations.sql` is for
 `cancellations`, what creators cancelled within 14 days of paying Levuche
 ([SITES.md](SITES.md#cancelling-within-14-days)): Buildbase ids only, and
 kept when the page is removed for good, as a payment's record.
-`0106_memberships.sql` adds what a Membership's sale card showed, and
-`0107_member_notices.sql` is for `member_notices`, what a membership's
+`0107_memberships.sql` adds what a Membership's sale card showed, and
+`0108_member_notices.sql` is for `member_notices`, what a membership's
 events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
@@ -178,7 +178,7 @@ addresses a page holds and its reports:
 | `agent_requests`         | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                                                                                                                                                       |
 | `agent_settings`         | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`               | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
-| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080), or a membership's tiers (0106); insert-only      |
+| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080), or a membership's tiers (0107); insert-only      |
 | `site_sellers`           | Buildbase seller: the site it sells or sold on, from when and until when (0094); never deleted                                                                                                                                                                                                                                           |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279; `card-on-file`, a yes to the card being charged the rest of a deposit, #348; `start-now`, a UK buyer's to work starting at once): order, section, wording version; once per order; no buyer details                              |
@@ -312,7 +312,7 @@ may read them, and no agent tool does. Purging a deleted site deletes them
 and the delivered files. The daily job deletes answers 180 days after
 delivery or a refund, and the whole row of a checkout nobody paid after 2
 days. `service_mails` (0083) says which email went for which order, and
-nothing else. `member_notices` (0107) says which email about a membership
+nothing else. `member_notices` (0108) says which email about a membership
 went, or which end is still to be asked for: ids, one word and times. The
 daily job deletes a row after 90 days.
 
